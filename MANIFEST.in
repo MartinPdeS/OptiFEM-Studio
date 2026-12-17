@@ -1,0 +1,5 @@
+include CHANGELOG.md
+recursive-include frontend *.ts *.tsx *.mjs *.json *.html *.css *.py
+prune frontend/node_modules
+recursive-include docs *.rst *.py
+recursive-include tests *.py
