@@ -2,7 +2,7 @@
 
 Build a cross-section or 3D model, inspect its mesh, run a study and compare fields in a local browser workspace. Start with an example such as **Mie sphere** or **Buried heat source**.
 
-Studio includes the React interface, local Python server and simulation worker. [OptiFEM](https://github.com/MartinPdeS/OptiFEM) provides the numerical solvers. This checkout targets OptiFEM 0.12.x.
+Studio includes the React interface, local Python server and simulation worker. [OptiFEM](https://github.com/MartinPdeS/OptiFEM) provides the numerical solvers. Studio supports OptiFEM 0.12.x and 0.13.x. Selectable compute backends require OptiFEM 0.13.x.
 
 ## Run locally
 

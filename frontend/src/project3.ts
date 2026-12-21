@@ -29,6 +29,8 @@ export function wavelengthGrid(p: Volume, steps: number): Vec {
 }
 export function prepare(input: Volume): Volume {
   const p = structuredClone(input);
+  p.compute ??= "cpu";
+  p.workers ??= 6;
   p.media ??= [];
   for (const m of p.media)
     if (m.model && Object.hasOwn(solids, m.model)) {

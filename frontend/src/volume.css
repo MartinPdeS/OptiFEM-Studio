@@ -676,3 +676,40 @@
   display: block;
   height: 100%;
 }
+
+.computeGuide {
+  margin: 10px 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.computeGuide summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent, var(--blue));
+}
+.computeGuide .computeBody p {
+  margin: 9px 0;
+  color: var(--mute);
+}
+.computeGuide b {
+  color: var(--ink);
+}
+.computeSample {
+  padding: 10px 12px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.computeSample div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.computeSample small {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--mute);
+}

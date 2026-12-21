@@ -600,9 +600,9 @@ customize the editor. Studio keeps recovery copies of unsaved drawings in
 browser storage. Run history, queued studies and computed fields live
 in the open tab. Save project JSON for later editing.
 
-**Export Python** downloads a script that calls ``OptiFEM.builder.calculate``
+**Export Python** downloads a script that calls ``optifem_studio.builder.calculate``
 with the resolved geometry and material properties. Run it with the same
-OptiFEM version to print metrics and write ``optifem-fields.csv`` in the
+Studio and OptiFEM versions to print metrics and write ``optifem-fields.csv`` in the
 working directory. If you change parameters or wavelength, re-export
 from Studio to refresh the resolved dimensions and dispersive indices.
 

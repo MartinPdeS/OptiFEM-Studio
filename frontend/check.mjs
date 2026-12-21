@@ -148,6 +148,11 @@ for (const plane of [-1, -0.41, 0, 0.22, 0.61, 1]) {
 assert.ok(Number.isNaN(interpolate(mesh, samples, [2.1, 0, 0])));
 
 const shared = prepare(preset("Buried heat source"));
+assert.equal(shared.compute, "cpu");
+assert.equal(shared.workers, 6);
+const explicit = prepare({ ...shared, compute: "metal", workers: 2 });
+assert.equal(explicit.compute, "metal");
+assert.equal(explicit.workers, 2);
 const previousHeat = shared.items[1].mat.q;
 assign(shared, 1, shared.items[0].medium);
 shared.media.find((m) => m.id === shared.items[0].medium).mat.k = 17;

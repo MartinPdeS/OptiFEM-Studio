@@ -11,7 +11,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 import numpy as np
 from PIL import Image, ImageDraw
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
 from optifem_studio.studio import _simulate
 
 if __name__ == "__main__":

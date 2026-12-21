@@ -29,6 +29,8 @@ export type Volume = {
   waveSteps?: number;
   ramPercent?: number;
   maxMinutes?: number;
+  compute?: "auto" | "direct" | "cpu" | "metal" | "cuda";
+  workers?: number;
   linearSolver?: "auto" | "direct" | "iterative";
   ellipticity?: number;
   shell?: number;
@@ -74,6 +76,10 @@ export type VolumeResult = {
   volumes: number[];
   quality: { minimum: number; median: number; aspect: number; histogram: number[]; total: number };
   fields: Scalar[];
+  compute?: string;
+  studySeconds?: number;
+  thermalResidual?: number;
+  electricResidual?: number;
   metrics: [string, number][];
   farField?: [number, number, number, number, number][];
   ports?: Record<string, number[]>;
@@ -275,6 +281,8 @@ export function parseVolume(input: unknown): Volume {
     !vector(p.grid) ||
     (p.angles !== undefined && (!vector(p.angles) || p.angles.some((a) => Math.abs(a) > 360))) ||
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
+    (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
+    (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
     (p.linearSolver !== undefined && !["auto", "direct", "iterative"].includes(p.linearSolver)) ||
     (p.ramPercent !== undefined && (!Number.isFinite(p.ramPercent) || p.ramPercent < 5 || p.ramPercent > 80)) ||
     (p.maxMinutes !== undefined && (!Number.isFinite(p.maxMinutes) || p.maxMinutes < 0 || p.maxMinutes > 1440)) ||

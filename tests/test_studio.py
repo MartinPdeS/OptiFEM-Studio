@@ -89,3 +89,14 @@ def test_studio_coupling(preset, coefficient):
     _, disabled = _simulate(**settings, **{coefficient: 0})
     assert abs(active.shift[0]) > 1e-8
     assert abs(disabled.shift[0]) < 1e-9
+
+
+@pytest.mark.parametrize("preset", ["Pockels strip", "Heated strip"])
+def test_studio_polarity(preset):
+    """Joule heat is even in bias and the first-order Pockels shift is odd."""
+    shifts = []
+    for voltage in (-2, 2):
+        _, study = _simulate(preset=preset, width=0.8, height=0.4, gap=voltage, core=2.2, cladding=1.44, target=1.95, resolution=14, count=1, wavelength=1550, order=1, symmetry="Full domain")
+        shifts.append(study.shift[0])
+    assert abs(shifts[0]) > 1e-6
+    np.testing.assert_allclose(shifts[0], shifts[1] if preset == "Heated strip" else -shifts[1], rtol=0.002, atol=0)

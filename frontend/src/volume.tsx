@@ -894,6 +894,31 @@ export function VolumeStudio() {
                     </option>
                   ))}
                 </select>
+                {!wave && !scattering && (
+                  <>
+                    <Choice
+                      label="Compute"
+                      value={p.compute!}
+                      choices={{ cpu: "CPU · CG", direct: "CPU · LU", auto: "Auto · CG", metal: "Metal GPU", cuda: "CUDA GPU" }}
+                      onChange={(v) => edit((d) => (d.compute = v as Volume["compute"]))}
+                    />
+                    <NumberBox label="CPU workers" value={p.workers!} min={1} max={64} integer onChange={(v) => edit((d) => (d.workers = v))} />
+                    <details className="computeGuide">
+                      <summary>CPU vs GPU</summary>
+                      <div className="computeBody">
+                        <p><b>Multicore CPU</b> shares assembly across workers. A single source may use fewer than six.</p>
+                        <p><b>GPU</b> can help on large meshes. Apple Metal uses mixed precision. NVIDIA CUDA uses double precision.</p>
+                        <p><b>Auto</b> keeps double precision. On a Mac, choose Metal to use the GPU.</p>
+                        <div className="computeSample">
+                          <strong>Example · six sources</strong>
+                          <div>CPU · 6 workers <b>44.5 ms</b></div>
+                          <div>GPU · Metal <b>94.5 ms</b></div>
+                          <small>13,824 nodes · Apple Silicon · median of three warm diffusion solves.</small>
+                        </div>
+                      </div>
+                    </details>
+                  </>
+                )}
                 {(wave || scattering) && (
                   <Choice
                     label="Linear solver"
@@ -1220,7 +1245,10 @@ export function VolumeStudio() {
                             Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>
                           </div>
                         )}
-                        {result.resources && result.peakBytes && (
+                        {result.studySeconds !== undefined && <div className="metric">Study time<b>{numeric(result.studySeconds, 3)} s</b></div>}
+                        {result.electricResidual !== undefined && <div className="metric">Free-node imbalance<b>{result.electricResidual.toExponential(2)} {p.physics === "static" ? "C" : "A"}</b></div>}
+                        {result.thermalResidual !== undefined && <div className="metric">Heat imbalance<b>{result.thermalResidual.toExponential(2)} W</b></div>}
+                        {result.peakBytes && (
                           <div className="metric">
                             Worker peak<b>{Math.ceil(result.peakBytes / 1048576).toLocaleString()} MiB</b>
                           </div>
@@ -1234,6 +1262,7 @@ export function VolumeStudio() {
                                 : "Sparse LU"}
                           </p>
                         )}
+                        {result.compute && <div>Compute · {result.compute}</div>}
                         {result.metrics.map(([key, value]) => (
                           <div className="metric" key={key}>
                             {key}

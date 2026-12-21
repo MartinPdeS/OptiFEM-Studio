@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from plotly import __file__ as plotly_file
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
 from .studio import preset_view, _PRESETS, _PARAMETERS, _COEFFICIENTS, _symmetries
 
 _ASSETS = Path(__file__).parent / "assets"

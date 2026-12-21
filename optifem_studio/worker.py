@@ -3,7 +3,7 @@
 import json
 import sys
 from importlib.util import find_spec
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
 
 
 def emit(*, stage):

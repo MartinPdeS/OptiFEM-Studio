@@ -11,7 +11,7 @@ export function pythonScript(p: Project) {
 import csv
 import json
 from pathlib import Path
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
 
 # Position and size in µm, vacuum wavelength in nm, Pockels r11 in pm/V.
 project = json.loads(r'''${literal}''')
