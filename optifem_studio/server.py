@@ -1,6 +1,7 @@
 """Loopback HTTP and WebSocket transport for the packaged Studio application."""
 
 import asyncio
+import numpy as np
 import OptiFEM
 from importlib.metadata import version
 import json
@@ -51,11 +52,21 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
-                if action == "preset":
+                if action == "device":
+                    try:
+                        from OptiFEM.experiments import response
+                    except ImportError as error:
+                        raise RuntimeError("Install the matching OptiFEM engine checkout for device experiments.") from error
+
+                    x, y = (np.asarray(project[key],dtype=float) for key in ("x","y"))
+                    if any(axis.ndim != 1 or not 1 <= len(axis) <= 101 for axis in (x,y)):
+                        raise ValueError("Use 1–101 samples per axis.")
+                    result = response(study=project["study"],x=x[None,:],y=y[:,None]).tolist()
+                elif action == "preset":
                     result = await run_in_threadpool(preset_view, request=project)
                 else:
                     result = await run_in_threadpool(calculate, project=project, solve=action == "solve")

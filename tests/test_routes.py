@@ -1,5 +1,6 @@
 """Studio HTTP and WebSocket integration tests."""
 
+from fastapi.testclient import TestClient
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -28,7 +29,6 @@ def test_builder_routes(blank_project):
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
     pytest.importorskip("plotly")
-    from fastapi.testclient import TestClient
 
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content
@@ -83,3 +83,37 @@ def test_studio_field_samples(blank_project):
     blank_project["bg"]["tensor"][0][0] = -1
     with pytest.raises(ValueError, match="positive definite"):
         calculate(project=blank_project, solve=True)
+
+
+def test_device_response():
+    """Verify SI conversion, Cartesian sampling and the MEMS stability guard."""
+    client = TestClient(create_app())
+    endpoint = "/api/section/device"
+    response = client.post(endpoint, json=dict(study="mzi", x=[0, 0.5e-6, 1e-6], y=[1e-6, 2e-6]))
+    np.testing.assert_allclose(response.json(), [[1, 0, 1], [1, 0.5, 0]], atol=1e-12)
+    assert client.post(endpoint, json=dict(study="mems", x=[12], y=[2e-6])).status_code == 400
+    assert client.post(endpoint, json=dict(study="mzi", x=[1] * 102, y=[1])).status_code == 400
+
+
+def test_section_feedback(blank_project):
+    """Check the integrated field directions and signs against a uniform conductor."""
+    blank_project["physics"]["optical"] = False
+    base = calculate(project=blank_project, solve=True)
+    field = next(field for field in base["fields"] if field["name"] == "Electric field")
+    np.testing.assert_allclose(np.array(field["planar"])[:, 0], 1e6)
+    coupled = calculate(project=dict(blank_project, feedback=0.01, featureResolution=2), solve=True)
+    assert dict(coupled["observables"])["Joule power (W/m)"] < dict(base["observables"])["Joule power (W/m)"]
+    assert float(dict(coupled["metrics"])["Temperature defect"].split()[0]) <= 1e-4
+
+    assert coupled["heatImbalance"] < 1e-6
+    disconnected = calculate(project=dict(blank_project, coupling={"joule": False}), solve=True)
+    assert dict(disconnected["observables"])["Peak temperature (K)"] == pytest.approx(293.15)
+    assert dict(disconnected["observables"])["Joule power (W/m)"] > 0
+
+
+def test_bend_controls(blank_project):
+    """Check attenuation units against the imaginary effective index."""
+    blank_project.update(physics=dict(optical=True, electric="off", heat=False), bend=dict(radius=5, absorber=0.15))
+    result = calculate(project=blank_project, solve=True)
+    index = float(dict(result["metrics"])["Mode 1 · Im(nₑff)"])
+    assert dict(result["observables"])["Mode 1 attenuation (dB/m)"] == pytest.approx(40 * np.pi * index / 1.55e-6 / np.log(10), rel=1e-4)

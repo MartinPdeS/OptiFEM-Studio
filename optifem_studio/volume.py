@@ -5,7 +5,7 @@ from math import prod
 from time import perf_counter
 import numpy as np
 from .builder import _number
-from OptiFEM import solve_scattering_3d
+from OptiFEM import FunctionSpace, solve_scattering_3d
 from ._resources import ScatteringBudget
 from OptiFEM.fullwave import solve_maxwell_3d
 from .mesh import fitted_mesh, scattering_size, triple
@@ -161,6 +161,29 @@ def calculate_volume(*, project, solve, progress=None):
     )
     if scattering:
         result["resources"] = estimate
+    if mode in ("heat", "current", "static", "joule") and not project.get("equations"):
+        if not isinstance(project.get("contacts", {}), dict):
+            raise ValueError("Invalid boundary assignments.")
+        bodies = [body for body in solids if body["op"] == "layer"]
+        for key, target in project.get("contacts", {}).items():
+            if not isinstance(target, dict) or "body" not in target:
+                continue
+            matches = [(index, body) for index, body in enumerate(bodies, 1) if body.get("name") == target["body"]]
+            plane = target.get("plane")
+            if len(matches) != 1 or plane not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+                raise ValueError(f"Choose a unique named box and plane for {key}.")
+            label, body = matches[0]
+            if body["kind"] != "box" or body.get("angle", 0):
+                raise ValueError("Named planes require an axis-aligned box.")
+            axis = "xyz".index(plane[0])
+            location = body["center"][axis] + (-0.5 if plane.endswith("min") else 0.5) * body["size"][axis]
+            group = cells[labels == label]
+            faces = np.concatenate([np.delete(group, i, axis=1) for i in range(4)])
+            unique, counts = np.unique(np.sort(faces, axis=1), axis=0, return_counts=True)
+            selected = unique[(counts == 1) & np.all(np.isclose(points[unique, axis], location, atol=1e-8 * body["size"][axis], rtol=0), axis=1)]
+            if not len(selected):
+                raise ValueError(f"Missing {key} plane. Check layer overlap and refine the mesh.")
+            result.setdefault("selections", {})[key] = selected.tolist()
     if not solve:
         return result
 
@@ -269,6 +292,28 @@ def calculate_volume(*, project, solve, progress=None):
                     ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
                 ]
             )
+            if project.get("irradiance") is not None:
+                if progress:
+                    progress(stage="Optical absorption → steady heat transfer")
+                irradiance = _number(value=project["irradiance"], low=0, high=1e16)
+                # Retain exactly the physical tetrahedra. Optical PML cells
+                # have no thermal meaning and must not conduct heat.
+                space = FunctionSpace(points=mesh.points[keep], cells=cells)
+                heat = ThermalSolver(mesh=space, conductivity=coefficient(key="k")[physical])
+                bath = _number(value=project["temperature"], low=0)
+                for side in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+                    heat.set_temperature(boundary=side, temperature=bath)
+                power = solution.cell_absorption * irradiance
+                density = power / mesh.measures
+                heat.add_heat_source(power_density=density[physical])
+                temperature = heat.solve(backend="cpu")
+                display(name="Absorbed power density", unit="W/m³", values=density)
+                fields.append(dict(name="Temperature", unit="K", values=temperature.values.tolist()))
+                absorbed = float(power[physical].sum())
+                metrics.extend([["Absorbed power (W)", absorbed], ["Peak temperature (K)", float(temperature.values.max())]])
+                result["thermalResidual"] = temperature.residual
+                if absorbed:
+                    result["heatImbalance"] = 100 * abs(absorbed + temperature.reactions.sum()) / absorbed
             result["resources"]["elapsedSeconds"] = perf_counter() - started
             result["farField"] = np.column_stack((solution.directions, np.sum(abs(solution.amplitude) ** 2, axis=1) * 1e12, solution.weights)).tolist()
             return result
@@ -291,7 +336,7 @@ def calculate_volume(*, project, solve, progress=None):
             ("E", "V/m", wave.electric),
             ("H", "A/m", wave.magnetic),
         ]:
-            display(name=f"|{symbol}|", unit=unit, values=np.linalg.norm(vector, axis=1))
+            display(name=f"|{symbol}|", unit=unit, values=np.linalg.norm(vector, axis=1), vectors=vector.real)
             for axis, component in zip("xyz", vector.T):
                 display(name=f"Re {symbol}{axis}", unit=unit, values=component.real)
                 display(name=f"Im {symbol}{axis}", unit=unit, values=component.imag)
@@ -339,6 +384,9 @@ def calculate_volume(*, project, solve, progress=None):
                 raise ValueError("Choose a domain face.")
             solver.set_dirichlet(boundary=target, value=value)
             return
+        if key in result.get("selections", {}):
+            solver.set_fixed_nodes(nodes=np.unique(result["selections"][key]), value=value)
+            return
         if not isinstance(target, dict) or target.get("meshId") != result["meshId"]:
             raise ValueError(f"Mesh changed. Reselect the {key} faces in Physics.")
         triangles = np.asarray(target.get("faces"))
@@ -361,16 +409,36 @@ def calculate_volume(*, project, solve, progress=None):
     compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
     bias = None
     solve_start = perf_counter()
+    if mode in ("heat", "joule"):
+        if progress:
+            progress(stage="Steady heat transfer")
+        heat = ThermalSolver(mesh=mesh, workers=workers, conductivity=coefficient(key="k"))
+        sink = project["sink"]
+        if sink not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+            raise ValueError("Choose a cooled face.")
+        prescribe(solver=heat, key="sink", default=sink, value=_number(value=project["temperature"], low=0))
+        heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
     if mode in ("static", "current", "joule"):
         if progress:
             progress(stage="Electrostatics" if mode == "static" else "DC conduction")
-        electric = ElectrostaticSolver(mesh=mesh, workers=workers, permittivity=coefficient(key="eps")) if mode == "static" else CurrentSolver(mesh=mesh, workers=workers, conductivity=coefficient(key="sigma"))
+        electric = (
+            ElectrostaticSolver(mesh=mesh, workers=workers, permittivity=coefficient(key="eps"))
+            if mode == "static"
+            else CurrentSolver(mesh=mesh, workers=workers, conductivity=coefficient(key="sigma"))
+        )
         axis = project["electrodes"]
         if axis not in ("x", "y", "z"):
             raise ValueError("Choose an electrode axis.")
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=_number(value=project["voltage"]))
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
-        bias = electric.solve(**compute)
+        if mode == "joule" and project.get("feedback") is not None:
+            from OptiFEM.feedback import electrothermal
+
+            pair = electrothermal(electrical=electric, thermal=heat, resistivity_slope=_number(value=project["feedback"], low=-1, high=1), **compute)
+            bias, thermal = pair.current, pair.temperature
+            metrics.extend([["Feedback iterations", len(pair.defects)], ["Temperature defect (K)", pair.defects[-1]]])
+        else:
+            bias = electric.solve(**compute)
         result["compute"] = f"{bias.backend.upper()} · {bias.precision}"
         result["electricResidual"] = bias.residual
         display(name="Potential", unit="V", values=bias.values, nodal=True)
@@ -390,17 +458,13 @@ def calculate_volume(*, project, solve, progress=None):
             display(name="Joule heating", unit="W/m³", values=bias.joule_heating)
             metrics.append(["Joule power (W)", bias.dissipated_power])
     if mode in ("heat", "joule"):
-        if progress:
-            progress(stage="Steady heat transfer")
-        heat = ThermalSolver(mesh=mesh, workers=workers, conductivity=coefficient(key="k"))
-        sink = project["sink"]
-        if sink not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
-            raise ValueError("Choose a cooled face.")
-        prescribe(solver=heat, key="sink", default=sink, value=_number(value=project["temperature"], low=0))
-        heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
-        if bias is not None:
-            heat.add_joule_heating(current=bias)
-        thermal = heat.solve(**compute)
+        if mode == "heat" or project.get("feedback") is None:
+            if bias is not None:
+                heat.add_joule_heating(current=bias)
+            thermal = heat.solve(**compute)
+        generated = float(heat.source @ mesh.measures) + (bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0)
+        if generated:
+            result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
         result["thermalResidual"] = thermal.residual
         display(

@@ -13,6 +13,23 @@ import {
 } from "lucide-react";
 import { Project, Selection, Result, Material, faces, title, numeric } from "./model";
 
+export function Feedback({ value, set }: { value?: number; set: (value?: number) => void }) {
+  return (
+    <>
+      <Check
+        label="Temperature → resistivity"
+        value={value !== undefined}
+        onChange={(checked) => set(checked ? 0.0039 : undefined)}
+      />
+      {value !== undefined && (
+        <>
+          <NumberBox label="Resistivity slope" unit="1/K" value={value} min={-1} max={1} onChange={set} />
+          <p>All regions · reference 293.15 K. Iterate DC and heat to a 0.0001 K cell temperature defect.</p>
+        </>
+      )}
+    </>
+  );
+}
 export function NumberBox({
   label,
   value,
@@ -393,9 +410,49 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
         {((physics.heat && physics.electric === "current") ||
           (physics.optical && (physics.heat || physics.electric !== "off"))) && (
           <Group name="Coupling">
-            {physics.heat && physics.electric === "current" && <p>Current → Joule heating</p>}
-            {physics.heat && physics.optical && <p>Temperature → Optical index</p>}
-            {physics.optical && physics.electric !== "off" && <p>Electric field → Pockels effect</p>}
+            {(["joule", "thermal", "pockels"] as const).map((key) => {
+              const active =
+                key === "joule"
+                  ? physics.heat && physics.electric === "current"
+                  : physics.optical && (key === "thermal" ? physics.heat : physics.electric !== "off");
+              if (!active) return null;
+              const connected = p.coupling?.[key] ?? true;
+              const messages = {
+                joule: "DC current → Joule heat",
+                thermal: "Temperature → Optical index",
+                pockels: "Electric field → Pockels effect",
+              };
+              return (
+                <div key={key} className="connection">
+                  <Check
+                    label={messages[key]}
+                    value={connected}
+                    onChange={(v) =>
+                      edit((d) => {
+                        (d.coupling ??= { joule: true, thermal: true, pockels: true })[key] = v;
+                        if (!v && key === "joule") delete d.feedback;
+                      })
+                    }
+                  />
+                  {connected && key === "joule" && (
+                    <Feedback
+                      value={p.feedback}
+                      set={(value) =>
+                        edit((d) => {
+                          if (value === undefined) delete d.feedback;
+                          else d.feedback = value;
+                        })
+                      }
+                    />
+                  )}
+                  {connected &&
+                    key !== "joule" &&
+                    ![p.bg, ...p.items.map((s) => s.mat)].some((m) => (key === "thermal" ? m.dn : m.r)) && (
+                      <p>Set {key === "thermal" ? "dn/dT" : "r₁₁"} in Materials for this link to have an effect.</p>
+                    )}
+                </div>
+              );
+            })}
           </Group>
         )}
       </>
@@ -489,7 +546,16 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           value={study.res}
           onChange={(v) => edit((d) => (d.study.res = v))}
         />
-        <p>Intervals along the longest side. Interfaces add nodes.</p>
+        <Choice
+          label="Feature spacing"
+          value={String(p.featureResolution ?? 1)}
+          choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
+          onChange={(v) => edit((d) => (d.featureResolution = +v))}
+        />
+        <p>
+          Minimum {p.featureResolution ?? 1} interval(s) between projected edges and curve anchors. Red cells have
+          quality below 0.1.
+        </p>
         <button className="outline" onClick={mesh}>
           Generate mesh <CornerDownLeft />
         </button>
@@ -512,6 +578,35 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               value={study.wavelength}
               onChange={(v) => edit((d) => (d.study.wavelength = v))}
             />
+            <Check
+              label="Bent guide with PML"
+              value={!!p.bend}
+              onChange={(v) =>
+                edit((d) => {
+                  if (v) d.bend = { radius: 5, absorber: Math.min(p.w, p.h) * 0.15 };
+                  else delete d.bend;
+                })
+              }
+            />
+            {p.bend && (
+              <>
+                <NumberBox
+                  label="Bend radius"
+                  unit="mm"
+                  min={0.001}
+                  value={p.bend.radius}
+                  onChange={(v) => edit((d) => (d.bend!.radius = v))}
+                />
+                <NumberBox
+                  label="PML thickness"
+                  unit="µm"
+                  min={0.0001}
+                  value={p.bend.absorber}
+                  onChange={(v) => edit((d) => (d.bend!.absorber = v))}
+                />
+                <p>Outer bend along +x. Vary PML, domain and resolution before interpreting mode attenuation.</p>
+              </>
+            )}
             <NumberBox
               label="Modes"
               min={1}

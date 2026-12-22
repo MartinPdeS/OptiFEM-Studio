@@ -33,6 +33,7 @@ export function volumeFigure(
     overlay: boolean;
     cross: boolean;
     arrows: number;
+    ghost?: boolean;
     normal?: Vec;
     pose?: object;
   },
@@ -129,6 +130,21 @@ export function volumeFigure(
   const threshold = low + (high - low) * level;
   const layers = p.items.filter((s) => s.op === "layer");
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
+  if (view === "Slice" && options.ghost) {
+    const skin = meshFaces(r, (i) => labels[i] || -1);
+    if (skin.length)
+      data.push({
+        type: "mesh3d",
+        ...components(points),
+        i: skin.map((f) => f[0]),
+        j: skin.map((f) => f[1]),
+        k: skin.map((f) => f[2]),
+        facecolor: skin.map((f) => color((f[3] - 1) * 2)),
+        opacity: 0.16,
+        hoverinfo: "skip",
+        showscale: false,
+      });
+  }
   if (view === "Solids" || surfaceView || view === "Streamlines") {
     round.forEach((s, i) => {
       const { vertices, triangles, rimCount } = curvedSurface(s);
@@ -476,7 +492,10 @@ export function volumeFigure(
       caps: { x: { show: false }, y: { show: false }, z: { show: false } },
     });
   }
-  const flux = surfaceView && options.paths ? r.fields.find((f) => f.vectors) : field;
+  const flux =
+    surfaceView && options.paths
+      ? r.fields.find((f) => (p.physics === "wave" ? f.name === "Power flow" : !!f.vectors))
+      : field;
   if ((view === "Streamlines" || (surfaceView && options.paths)) && flux?.vectors) {
     const flowAxis = surfaceView
       ? p.physics === "wave"

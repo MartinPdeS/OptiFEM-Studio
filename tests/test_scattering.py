@@ -40,3 +40,28 @@ def test_sphere_mie():
         np.testing.assert_allclose(result["fields"][4]["cellValues"], 1)
     assert np.all(errors[1] < errors[0])
     assert np.max(errors[1]) < 0.06
+
+
+def test_photothermal_power():
+    """Deposited heat integrates to optical absorption times irradiance."""
+    project = dict(
+        format=3,
+        physics="scattering",
+        grid=[4] * 3,
+        size=[1.2] * 3,
+        wavelength=1,
+        temperature=295,
+        bg=dict(n=1, loss=0, k=1.4),
+        items=[dict(kind="sphere", op="layer", center=[0] * 3, size=[0.4] * 3, mat=dict(n=1.2, loss=0.01, k=3))],
+    )
+    peaks = []
+    for irradiance in (1e8, 2e8):
+        result = calculate(project=dict(project, irradiance=irradiance), solve=True)
+        metrics = dict(result["metrics"])
+        fields = {field["name"]: field for field in result["fields"]}
+        density = fields["Absorbed power density"]["cellValues"]
+        assert np.dot(result["volumes"], density) * 1e-18 == pytest.approx(metrics["Absorption (µm²)"] * 1e-12 * irradiance, rel=1e-9, abs=1e-18)
+        assert result["heatImbalance"] < 1e-4
+        peaks.append(metrics["Peak temperature (K)"] - 295)
+    assert peaks[0] > 0
+    assert peaks[1] == pytest.approx(2 * peaks[0], rel=1e-5)

@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Plus, Trash2, ArrowRight, Check, AlertTriangle, Copy } from "lucide-react";
-import { NumberBox, Choice, Group } from "./controls";
+import { NumberBox, Choice, Group, Feedback } from "./controls";
 import { Volume, Medium, Contact, VolumeResult, Vec, Scalar, physics } from "./solid";
 import { indexAt, solids } from "./parameters";
 import {
@@ -42,7 +42,9 @@ export function Assignment({ p, selected, edit }: Omit<Common, "select">) {
       : [];
   const fields: (keyof Medium)[] =
     p.physics === "wave" || p.physics === "scattering"
-      ? ["n", "loss"]
+      ? p.physics === "scattering" && p.irradiance !== undefined
+        ? ["n", "loss", "k"]
+        : ["n", "loss"]
       : p.physics === "joule"
         ? ["sigma", "k"]
         : p.physics === "heat"
@@ -290,9 +292,11 @@ export function Boundaries({
               <small>
                 {typeof b === "string"
                   ? faces[b as keyof typeof faces]
-                  : b.meshId === r?.meshId
-                    ? b.faces.length + " triangles"
-                    : "Reselect"}
+                  : "body" in b
+                    ? b.body + " " + faces[b.plane as keyof typeof faces]
+                    : b.meshId === r?.meshId
+                      ? b.faces.length + " triangles"
+                      : "Reselect"}
               </small>
             </button>
           );
@@ -318,7 +322,7 @@ export function Boundaries({
         <p>
           {scope < 0
             ? "Click a domain face to assign " + contactNames[contact].toLowerCase() + "."
-            : "Select fitted faces. Shift-click to add or remove. Remeshing requires reselection."}
+            : "Shift-click to combine mesh faces. For remeshing, choose a named plane below."}
         </p>
         <Choice
           label={contactNames[contact]}
@@ -328,6 +332,35 @@ export function Boundaries({
             if (v !== "patch") edit((d) => ((d.contacts ??= {})[contact] = v));
           }}
         />
+        <select
+          aria-label="Named plane"
+          value={typeof value !== "string" && "body" in value ? JSON.stringify([value.body, value.plane]) : ""}
+          onChange={(event) => {
+            const [body, plane] = JSON.parse(event.target.value);
+            edit((d) => {
+              (d.contacts ??= {})[contact] = { body, plane };
+            });
+          }}
+        >
+          <option value="" disabled>
+            Named plane · survives remeshing
+          </option>
+          {layers
+            .filter(
+              (layer) =>
+                layer.kind === "box" &&
+                !layer.angle &&
+                layer.name &&
+                layers.filter((s) => s.name === layer.name).length === 1,
+            )
+            .flatMap((layer) =>
+              Object.entries(faces).map(([plane, label]) => (
+                <option key={layer.name + plane} value={JSON.stringify([layer.name, plane])}>
+                  {layer.name} · {label}
+                </option>
+              )),
+            )}
+        </select>
         {p.contacts && Object.keys(p.contacts).length > 0 && (
           <button onClick={() => edit((d) => delete d.contacts)}>Reset assignments</button>
         )}
@@ -337,6 +370,15 @@ export function Boundaries({
           <div className="coupling3">
             DC current <ArrowRight /> Joule heat <ArrowRight /> Thermal
           </div>
+          <Feedback
+            value={p.feedback}
+            set={(value) =>
+              edit((d) => {
+                if (value === undefined) delete d.feedback;
+                else d.feedback = value;
+              })
+            }
+          />
         </Group>
       )}
       {contacts(p).includes("sink") && (
@@ -458,6 +500,8 @@ export function parameters(p: Volume) {
     for (const k of ["diffusion", "reaction", "source"] as const) values["eq." + i + "." + k] = [row[k], "SI"];
   });
   if (!p.equations && (p.physics === "wave" || p.physics === "scattering")) values.wavelength = [p.wavelength, "µm"];
+  if (!p.equations && p.physics === "scattering" && p.irradiance !== undefined)
+    values.irradiance = [p.irradiance, "W/m²"];
   if (!p.equations && contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
   if (!p.equations && contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
   p.items.forEach((s, i) => {
@@ -500,7 +544,7 @@ export function variants(p: Volume, study: Series) {
       s.size[0] = v;
       if (s.kind === "cylinder" || s.kind === "sphere") s.size[1] = v;
       if (s.kind === "sphere") s.size[2] = v;
-    } else if (key === "wavelength" || key === "voltage" || key === "temperature") d[key] = v;
+    } else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
     return prepare(d);
   });
 }

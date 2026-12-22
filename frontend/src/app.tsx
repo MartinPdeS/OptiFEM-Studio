@@ -316,6 +316,14 @@ function App() {
       {home && (
         <Home
           newDrawing={() => add(blank())}
+          bend={() => {
+            const fiber = project("Step-index fiber");
+            fiber.name = "Bent fiber";
+            fiber.bend = { radius: 5, absorber: 7 };
+            fiber.study.res = 36;
+            fiber.study.order = 1;
+            add(fiber);
+          }}
           launch={launch}
           open={() => input.current?.click()}
           resume={visited.current ? enter : undefined}

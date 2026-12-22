@@ -3,6 +3,7 @@ import { Project, Point } from "./model";
 export type Vec = [number, number, number];
 export type Medium = { n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
+export type NamedPlane = { body: string; plane: string };
 export type Patch = { meshId: string; faces: Vec[] };
 export type Body = {
   bindings?: [string, string, string];
@@ -19,10 +20,12 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
+  feedback?: number;
+  irradiance?: number;
   parameters?: string;
   bindings?: [string, string, string];
   equations?: import("./equations").Equation[];
-  contacts?: Partial<Record<Contact, string | Patch>>;
+  contacts?: Partial<Record<Contact, string | Patch | NamedPlane>>;
   background?: string;
   media?: { custom?: boolean; id: string; name: string; mat: Medium; model?: string }[];
   name: string;
@@ -61,6 +64,8 @@ export type VolumeResult = {
   engine?: string;
   points: Vec[];
   meshId: string;
+  selections?: Partial<Record<Contact, Vec[]>>;
+  heatImbalance?: number;
   linearSolve?: { method: string; iterations: number };
   sampleIds?: number[];
   localTargets?: number[];
@@ -304,6 +309,10 @@ export function parseVolume(input: unknown): Volume {
       new Set(p.media.map((m) => m.id)).size !== p.media.length)
   )
     throw Error("Invalid material library.");
+  if (p.irradiance !== undefined && (!Number.isFinite(p.irradiance) || p.irradiance < 0 || p.irradiance > 1e16))
+    throw Error("Invalid irradiance.");
+  if (p.feedback !== undefined && (!Number.isFinite(p.feedback) || Math.abs(p.feedback) > 1))
+    throw Error("Invalid feedback slope.");
   if (
     p.contacts !== undefined &&
     (!p.contacts ||
@@ -311,11 +320,13 @@ export function parseVolume(input: unknown): Volume {
       Object.values(p.contacts).some((t) =>
         typeof t === "string"
           ? !/^[xyz]_(min|max)$/.test(t)
-          : !t ||
-            typeof t.meshId !== "string" ||
-            !Array.isArray(t.faces) ||
-            !t.faces.length ||
-            t.faces.some((face) => !vector(face) || face.some((v) => !Number.isInteger(v) || v < 0)),
+          : t && typeof t === "object" && "body" in t
+            ? typeof t.body !== "string" || !t.body || !/^[xyz]_(min|max)$/.test(t.plane)
+            : !t ||
+              typeof t.meshId !== "string" ||
+              !Array.isArray(t.faces) ||
+              !t.faces.length ||
+              t.faces.some((face) => !vector(face) || face.some((v) => !Number.isInteger(v) || v < 0)),
       ))
   )
     throw Error("Invalid contacts.");

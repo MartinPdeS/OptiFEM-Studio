@@ -212,3 +212,28 @@ def test_parallel_conductor_samples(volume):
     interface = np.isclose(np.asarray(data["points"])[:, 1], 0.3)
     blended = np.asarray(current["values"])[interface]
     assert blended.size and np.all((blended > 1e6) & (blended < 2.5e6))
+
+
+def test_feedback_and_heat_balance(volume):
+    """Resistive feedback lowers fixed-voltage power and preserves heat balance."""
+    initial = calculate(project=volume, solve=True)
+    result = calculate(project=dict(volume, feedback=0.004), solve=True)
+    assert result["heatImbalance"] < 1e-6
+    assert dict(result["metrics"])["Temperature defect (K)"] <= 1e-4
+    assert dict(result["metrics"])["Joule power (W)"] < dict(initial["metrics"])["Joule power (W)"]
+
+
+def test_named_plane_on_remesh(volume):
+    """Keep the sink on the upper surface of the same embedded box."""
+    body = dict(name="Plate", op="layer", kind="box", center=[0, 0, 0], size=[2, 1, 1], mat=dict(volume["bg"], q=1e14))
+    volume.update(physics="heat", items=[body], contacts={"sink": {"body": "Plate", "plane": "z_max"}})
+    for grid in ([8, 6, 4], [12, 9, 8]):
+        result = calculate(project=dict(volume, grid=grid), solve=True)
+        nodes = np.unique(result["selections"]["sink"])
+        assert len(nodes) > 3
+        np.testing.assert_allclose(np.asarray(result["points"])[nodes, 2], 0.5)
+        np.testing.assert_allclose(np.asarray(result["fields"][0]["values"])[nodes], 300)
+        assert max(result["fields"][0]["values"]) > 300
+    body["name"] = "Different"
+    with pytest.raises(ValueError, match="unique named"):
+        calculate(project=volume, solve=True)

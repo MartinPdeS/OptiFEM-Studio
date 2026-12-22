@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-22
+
+- Require OptiFEM 0.15.x for coupled DC heating, temperature-dependent resistivity and cell-resolved optical heating.
+- Explore ten reduced device experiments, a 3D photothermal study and a bent fiber with absorbing boundaries.
+- Compare two-parameter design grids and refine meshes using an observable and a tolerance.
+- Drag dimensions, retain named box contacts through remeshing and inspect field arrows, residuals and heat balance.
+- Export paired mesh and field figures and animated SVG phasors.
+
 ## 0.2.0 - 2026-12-22
 
 **Breaking change** — Studio 0.2.0 requires OptiFEM 0.14.x and opens only compressed `.ofem` projects. Keep Studio 0.1.0 available if you need to open older JSON projects.

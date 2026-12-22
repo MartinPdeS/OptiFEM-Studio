@@ -5,7 +5,7 @@ OptiFEM Studio
 
 Studio provides the browser interface for building 2D and 3D models,
 assigning materials, inspecting meshes and comparing results.
-The `OptiFEM <https://github.com/MartinPdeS/OptiFEM>`_ 0.14.x finite
+The `OptiFEM <https://github.com/MartinPdeS/OptiFEM>`_ finite
 element engine solves the equations locally on your machine.
 
 For a first study, choose **Thermal vias** under **Explore examples**.
@@ -16,12 +16,13 @@ cannot open COMSOL model files.
 Run Studio locally
 ------------------
 
-Install Studio from the checkout and launch it
-with the same interpreter.
+Studio 0.3 uses OptiFEM 0.15.x for feedback, device models, feature
+spacing and cell absorption. Install Studio from the checkout with
+Python 3.12 or newer. Pip installs the matching engine.
 
 .. code-block:: console
 
-   python -m pip install -e "."
+   python -m pip install .
    OptiFEM-Studio
 
 If port 8050 is busy, run ``OptiFEM-Studio --port 8051`` and use the new port
@@ -30,6 +31,86 @@ in the browser. The module command ``python -m optifem_studio`` also works.
 Open ``http://127.0.0.1:8050`` on the same machine. The server runs
 locally until you stop it with Ctrl+C. Leave the loopback binding in
 place. The app is designed for a single researcher.
+
+Design and convergence
+----------------------
+
+#. Open **Directional coupler → Study → Design & convergence**.
+   Choose **Design grid**. The first two controls vary both rail widths
+   together and the edge-to-edge gap. Sliders show a schematic XY
+   projection. The preview ignores Boolean clipping and depth.
+#. Choose **Ideal transfer at 50 µm**. Run the nine designs. The
+   two-mode estimate is the squared sine of π times the supermode
+   index splitting times the length divided by wavelength. It assumes
+   identical lossless guides and equal excitation of even and odd
+   modes. Check the mode shapes, especially near crossings.
+#. Select **Highest sample** to inspect the best tested point. Export
+   CSV before leaving the dialog. **Use selected inputs** copies that
+   design to the editor. Solve to inspect the full fields. Use a smaller
+   range around the new design for a finer search. Samples describe a
+   finite grid and give no guarantee of a global optimum.
+#. For a mesh study, open **Bragg reflector**, choose **Refine mesh**
+   and select **Transmission**. The sequence starts at half the base
+   resolution with up to eight levels, subject to resource limits.
+   With output PML the longitudinal interval stays fixed. Two successive
+   relative changes at or below tolerance stop the series. A zero
+   baseline followed by a nonzero sample cannot pass. This measures
+   mesh sensitivity only. Test domain size, PML and mode identity
+   separately. Completed rows remain available after an interrupted run
+   until the dialog closes or settings are reset.
+
+In a 2D drawing, drag a dimension label to resize about the center.
+Use **Mesh → Feature spacing** to increase subdivisions between projected
+geometry anchors. This refines strips across the domain, including narrow
+gaps. Red triangles have quality below 0.1. Inspect the element count
+before starting a grid. The time estimate uses completed samples.
+
+Multiphysics experiments
+------------------------
+
+* **Current bottleneck** — Open **Physics**. Disconnect Joule heat
+  and compare the temperature with the connected result. Turn on
+  **Temperature → resistivity** for either a 2D DC and heat study
+  or a 3D Joule model. The same coefficient α applies to all regions.
+  Resistivity is its reference value times 1 + α(T − 293.15 K).
+  The iteration uses cell means and 65% relaxation. It stops at a maximum
+  unrelaxed defect of 0.0001 K and fails after 40 pairs of solves or
+  when resistivity leaves its physical range. Check material validity.
+* **Heated strip** — Switch the thermal or electro-optic links in
+  Physics. A nonzero material response is required for an index change.
+  Choose Electric field or Heat flux to inspect directional arrows.
+* **Device experiments → Nanoparticle heating** — The quick estimate
+  assumes a geometric absorption cross section and an infinite bath.
+  Open the 3D FEM example and choose **Solve**. The Maxwell solution
+  integrates loss over each tetrahedron. Incident irradiance times
+  each cell's absorption cross section gives its deposited power.
+  The thermal solve excludes the optical PML, fixes all six physical
+  walls at the bath temperature and uses only optical heating. Inspect
+  the temperature, heat imbalance and absorbed power. Vary the bath
+  size. Optical fields retain unit incident amplitude and the index
+  stays fixed as temperature changes.
+
+**Device experiments** also covers balanced interferometers, thermo-optic
+switching, a single-resonance photonic crystal cavity, paraxial graded-index
+rays, plug-flow mixing, a single-port absorber, fiber bend clearance,
+stable parallel-plate MEMS deflection and directional coupling. These
+are parameterized reduced models. Each panel states its assumptions.
+The bend study estimates turning-point clearance only. It cannot
+predict attenuation in dB. Use **Open fiber FEM study** for the
+vector bend solver. The PML absorbs outgoing fields. Compare the
+reported total attenuation in dB/m over mesh, domain and PML thickness
+sweeps and verify that the mode stays in the core. The response map subsamples columns.
+The maximum and CSV use all 101 × 9 points.
+
+Publishing a study
+------------------
+
+Under **Model tree → Publish**, choose **Mesh and field** or **Mesh overlay**
+for a 2D report, SVG or PNG. In **Explore → Phase & vectors**, select E
+or H and download **Animated SVG**. Open the file in an SVG animation
+viewer. The animation reconstructs the transverse phasor over one period.
+Its playback speed is illustrative. For a 3D slice, turn on **Transparent
+solids** in plot settings to see where the cut crosses the model.
 
 Model tree and project files
 ----------------------------
@@ -184,7 +265,11 @@ of these interface accents.
    **Triangle** for individual facets and Shift-click to toggle them.
    A fixed potential or temperature applies to all vertices on each
    selected face, including shared vertices. Conflicting values are
-   rejected. Reselect fitted patches after a mesh change. Full-wave
+   rejected. Choose **Named plane** to bind a contact to a uniquely
+   named, axis-aligned box and side. Studio finds the boundary facets
+   again on each mesh. Check the highlighted area after Boolean edits.
+   Rename or rotate the box and you must reassign the contact.
+   Individual triangle picks still require reselection after remeshing. Full-wave
    ports remain on the two z planes.
 #. In **Mesh**, use a preset or enter a target spacing. Expand
    **Advanced intervals** for per-axis control. For example, 16
@@ -786,7 +871,7 @@ Adjacent fixed faces must agree at shared corners.
 Optical modes use the same mesh with thermal shifts relative to 293.15 K
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
-right and top walls are electric. Effects are steady and one-way.
+right and top walls are electric. The optical modes receive the steady fields without feeding back.
 The editor supports up to 24 shapes and 4–64 long-axis subdivisions.
 The optical solver limits the triangle count times the squared order to
 26,000. The solver uses straight segments for curved interfaces.

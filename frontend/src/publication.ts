@@ -14,6 +14,7 @@ export async function publish(
   font: number,
   width: number,
   limits?: number[],
+  layout = "field",
 ) {
   const selected = data.fields[field],
     name = model.name + "-" + selected.name;
@@ -43,7 +44,7 @@ export async function publish(
     );
     return;
   }
-  const height = Math.round(width * 0.7);
+  const height = Math.round(width * (layout === "paired" && !("volumes" in data) ? 0.49 : 0.7));
   let picture: string;
   if ("volumes" in data) {
     const plot = document.querySelector(".plots3 .js-plotly-plot");
@@ -80,6 +81,40 @@ export async function publish(
         return '<polygon points="' + c.map((j) => pts[j]).join(" ") + '" fill="rgb(' + rgb.join(",") + ')"/>';
       })
       .join("");
+    if (layout === "overlay") picture = '<g stroke="#cfdce6" stroke-width="0.45">' + picture + "</g>";
+    if (layout === "paired") {
+      const mesh = data.cells
+        .map((cell) => '<polygon points="' + cell.map((index) => pts[index]).join(" ") + '"/>')
+        .join("");
+      const scale = (width - 10 * font) / (2 * (width - 9 * font));
+      const offset = (height * (1 - scale)) / 2;
+      picture =
+        '<g transform="translate(0 ' +
+        offset +
+        ") scale(" +
+        scale +
+        ')" fill="none" stroke="#264869" stroke-width="1">' +
+        mesh +
+        '</g><g transform="translate(' +
+        (width / 2 - 4 * font) +
+        " " +
+        offset +
+        ") scale(" +
+        scale +
+        ')">' +
+        picture +
+        '</g><text x="' +
+        font +
+        '" y="' +
+        offset +
+        '">A · Mesh (' +
+        data.cells.length +
+        ' cells)</text><text x="' +
+        (width / 2 - 3 * font) +
+        '" y="' +
+        offset +
+        '">B · Field</text>';
+    }
     picture +=
       '<defs><linearGradient id="bar" x2="0" y2="100%">' +
       colors

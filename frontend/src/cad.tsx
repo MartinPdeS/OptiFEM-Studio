@@ -45,12 +45,18 @@ export function Cad(props: Props) {
       engine.current = null;
     };
   }, []);
-  const saved = useRef<{ eye: T.Vector3; target: T.Vector3; zoom: number; revision: number; up: T.Vector3; size: number } | null>(
-    null,
-  );
+  const saved = useRef<{
+    eye: T.Vector3;
+    target: T.Vector3;
+    zoom: number;
+    revision: number;
+    up: T.Vector3;
+    size: number;
+  } | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
-  const { p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, single } = props;
+  const { p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, single } =
+    props;
   useEffect(() => {
     const root = host.current!;
     const renderer = engine.current!;
@@ -92,7 +98,9 @@ export function Cad(props: Props) {
         h = root.clientHeight;
       if (!w || !h) return;
       const span =
-        size * Math.max(0.72, (0.82 * h) / w) * (mode === "Physics" && p.physics === "wave" ? 1 + p.pml / p.grid[2] : 1);
+        size *
+        Math.max(0.72, (0.82 * h) / w) *
+        (mode === "Physics" && p.physics === "wave" ? 1 + p.pml / p.grid[2] : 1);
       cam.top = span;
       cam.bottom = -span;
       cam.right = (span * w) / h;
@@ -119,7 +127,11 @@ export function Cad(props: Props) {
     if (frame || physics || !p.items.length || selected === -1) {
       const box = new T.LineSegments(
         new T.EdgesGeometry(domain),
-        new T.LineBasicMaterial({ color: light ? 0x557094 : 0x96bad9, transparent: true, opacity: physics ? 0.64 : 0.32 }),
+        new T.LineBasicMaterial({
+          color: light ? 0x557094 : 0x96bad9,
+          transparent: true,
+          opacity: physics ? 0.64 : 0.32,
+        }),
       );
       scene.add(box);
     }
@@ -231,7 +243,9 @@ export function Cad(props: Props) {
           }
           const next = structuredClone(s);
           next.center = solid.position.toArray().map((v) => +v.toPrecision(8)) as Vec;
-          next.size = s.size.map((v, k) => +Math.max(0.001, v * Math.abs(solid.scale.getComponent(k))).toPrecision(8)) as Vec;
+          next.size = s.size.map(
+            (v, k) => +Math.max(0.001, v * Math.abs(solid.scale.getComponent(k))).toPrecision(8),
+          ) as Vec;
           if (tool === "rotate") next.angle = +(((solid.rotation.z * 180) / Math.PI) % 360).toFixed(5);
           handlers.current.commit(i, next);
         });
@@ -305,7 +319,13 @@ export function Cad(props: Props) {
       if (faceSets.length) {
         const pick = new T.Mesh(
           fitted(faceSets),
-          new T.MeshBasicMaterial({ color: 0x76acd4, side: T.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false }),
+          new T.MeshBasicMaterial({
+            color: 0x76acd4,
+            side: T.DoubleSide,
+            transparent: true,
+            opacity: 0.18,
+            depthWrite: false,
+          }),
         );
         pick.add(
           new T.LineSegments(
@@ -318,11 +338,12 @@ export function Cad(props: Props) {
       }
       for (const key of contacts(p)) {
         const patch = boundary(p, key);
-        if (typeof patch === "string" || !r || patch.meshId !== r.meshId || patch.faces.some((f) => f.some((i) => !r.points[i])))
-          continue;
+        if (typeof patch === "string" || !r) continue;
+        const assigned = "body" in patch ? r.selections?.[key] : patch.meshId === r.meshId ? patch.faces : undefined;
+        if (!assigned || assigned.some((f) => f.some((i) => !r.points[i]))) continue;
         scene.add(
           new T.Mesh(
-            fitted(patch.faces),
+            fitted(assigned),
             new T.MeshBasicMaterial({
               color: highlight[key],
               side: T.DoubleSide,
@@ -370,7 +391,9 @@ export function Cad(props: Props) {
       const normal = h.face!.normal;
       const coplanar = single
         ? [face]
-        : faceSets.filter((f) => f.every((j) => Math.abs(normal.dot(new T.Vector3(...r.points[j]).sub(h.point))) < size * 1e-6));
+        : faceSets.filter((f) =>
+            f.every((j) => Math.abs(normal.dot(new T.Vector3(...r.points[j]).sub(h.point))) < size * 1e-6),
+          );
       handlers.current.mark(coplanar, e.shiftKey);
     };
     canvas.oncontextmenu = (e) => {

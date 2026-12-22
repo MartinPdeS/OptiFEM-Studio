@@ -40,6 +40,7 @@ export type VolumeState = {
     overlay: boolean;
     cross: boolean;
     arrows: number;
+    ghost?: boolean;
     grid: boolean;
     frame: boolean;
     paths: boolean;
@@ -209,6 +210,11 @@ export async function openArchive(file: File): Promise<Payload> {
           typeof f.name !== "string" ||
           typeof f.unit !== "string" ||
           f.values.length !== (dimension === 2 ? r.cells.length : r.points.length) ||
+          ("planar" in f &&
+            f.planar !== undefined &&
+            (!Array.isArray(f.planar) ||
+              f.planar.length !== r.cells.length ||
+              f.planar.some((v) => !Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)))) ||
           !f.values.every(Number.isFinite),
       )
     )

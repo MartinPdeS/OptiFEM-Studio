@@ -74,7 +74,10 @@ export function Lab({
       // Preserve the screen dimensions of Plotly's pixel-sized SVG and WebGL layers.
       element.style.setProperty("--plot-width", element.clientWidth + "px");
       element.style.setProperty("--plot-height", element.clientHeight + "px");
-      element.style.setProperty("--print-scale", String(Math.min(980 / element.clientWidth, 690 / element.clientHeight)));
+      element.style.setProperty(
+        "--print-scale",
+        String(Math.min(980 / element.clientWidth, 690 / element.clientHeight)),
+      );
     };
     window.addEventListener("beforeprint", preparePrint);
     return () => window.removeEventListener("beforeprint", preparePrint);
@@ -130,7 +133,11 @@ export function Lab({
       uirevision: style,
       xaxis: { title: { text: "x (µm)" }, gridcolor: "#8794a52e" },
       yaxis: { title: { text: "y (µm)" }, scaleanchor: "x", gridcolor: "#8794a52e" },
-      scene: { xaxis: { title: { text: "x (µm)" } }, yaxis: { title: { text: "y (µm)" } }, zaxis: { title: { text: unit } } },
+      scene: {
+        xaxis: { title: { text: "x (µm)" } },
+        yaxis: { title: { text: "y (µm)" } },
+        zaxis: { title: { text: unit } },
+      },
     };
     const traces: object[] = [
       {
@@ -173,7 +180,11 @@ export function Lab({
   }, [animate, vectors, freq]);
   const offset = component === "E" ? 0 : 6;
   const scale = useMemo(
-    () => Math.max(1e-30, ...(phasors ?? []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4]))),
+    () =>
+      Math.max(
+        1e-30,
+        ...(phasors ?? []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),
+      ),
     [phasors, offset],
   );
   const angle = (phase * Math.PI) / 180;
@@ -200,6 +211,52 @@ export function Lab({
     });
     return segments.sort(([a], [b]) => a - b);
   }, [cut, start, end, f, length, data]);
+  function animation() {
+    if (!frame.current || !phasors) return;
+    const image = frame.current.cloneNode(true) as SVGSVGElement;
+    const paths = image.querySelectorAll("path[data-cell]");
+    for (const path of paths) {
+      const v = phasors[Number(path.getAttribute("data-cell"))];
+      const frames = Array.from({ length: 37 }, (_, step) => {
+        const t = (step * Math.PI) / 18;
+        const [x, y] = [offset, offset + 1].map(
+          (k) => ((v[k] * Math.cos(t) + v[k + 3] * Math.sin(t)) * Math.max(p.w, p.h)) / (20 * scale),
+        );
+        return (
+          "M0 0L" +
+          x +
+          " " +
+          -y +
+          "M" +
+          (0.7 * x + 0.2 * y) +
+          " " +
+          (-0.7 * y + 0.2 * x) +
+          "L" +
+          x +
+          " " +
+          -y +
+          "M" +
+          (0.7 * x - 0.2 * y) +
+          " " +
+          (-0.7 * y - 0.2 * x) +
+          "L" +
+          x +
+          " " +
+          -y
+        );
+      });
+      path.setAttribute("transform", path.getAttribute("transform")!.split(" rotate")[0]);
+      path.setAttribute("d", frames[0]);
+      const motion = document.createElementNS(image.namespaceURI, "animate");
+      motion.setAttribute("attributeName", "d");
+      motion.setAttribute("dur", 1.8 / freq + "s");
+      motion.setAttribute("repeatCount", "indefinite");
+      motion.setAttribute("values", frames.join(";"));
+      path.appendChild(motion);
+    }
+    image.querySelector("title")!.textContent = p.name + " · " + component + " transverse field · mode " + (mode + 1);
+    download(new XMLSerializer().serializeToString(image), p.name + "-phase.svg");
+  }
   async function save() {
     if (vectors && frame.current) {
       download(new XMLSerializer().serializeToString(frame.current), p.name + ".svg");
@@ -235,8 +292,16 @@ export function Lab({
               <option>E</option>
               <option>H</option>
             </select>
+            <button onClick={animation}>Animated SVG</button>
             <button onClick={() => play(!animate)}>{animate ? <Pause /> : <Play />}Phase</button>
-            <input type="range" min={0} max={359} aria-label="Phase" value={phase} onChange={(e) => rotate(+e.target.value)} />
+            <input
+              type="range"
+              min={0}
+              max={359}
+              aria-label="Phase"
+              value={phase}
+              onChange={(e) => rotate(+e.target.value)}
+            />
             {Math.round(phase)}°
             <select aria-label="Speed" value={freq} onChange={(e) => speed(+e.target.value)}>
               <option value=".5">½×</option>
@@ -326,7 +391,10 @@ export function Lab({
               s.kind === "rectangle" ? (
                 <rect key={i} x={s.x - s.w / 2} y={-s.y - s.h / 2} width={s.w} height={s.h} />
               ) : s.kind === "polygon" ? (
-                <polygon key={i} points={s.points.map(([x, y]) => [s.x + x * s.w, -s.y - y * s.h].join(",")).join(" ")} />
+                <polygon
+                  key={i}
+                  points={s.points.map(([x, y]) => [s.x + x * s.w, -s.y - y * s.h].join(",")).join(" ")}
+                />
               ) : (
                 <ellipse key={i} cx={s.x} cy={-s.y} rx={s.w / 2} ry={s.h / 2} />
               ),
@@ -335,12 +403,15 @@ export function Lab({
           {phasors.map((v, i) => {
             if (i % Math.ceil(phasors.length / 600)) return null;
             const [x, y] = [0, 1].map((k) => data.cells[i].reduce((a, j) => a + data.points[j][k] / 3, 0));
-            const [u, w] = [offset, offset + 1].map((k) => (v[k] * Math.cos(angle) + v[k + 3] * Math.sin(angle)) / scale);
+            const [u, w] = [offset, offset + 1].map(
+              (k) => (v[k] * Math.cos(angle) + v[k + 3] * Math.sin(angle)) / scale,
+            );
             const l = (Math.hypot(u, w) * Math.max(p.w, p.h)) / 20;
             return (
               <path
                 key={i}
                 fill="none"
+                data-cell={i}
                 stroke="#77e1f4"
                 strokeWidth={p.w / 800}
                 transform={"translate(" + x + " " + -y + ") rotate(" + (-Math.atan2(w, u) * 180) / Math.PI + ")"}
@@ -368,7 +439,10 @@ export function Lab({
             {length.toFixed(5)} µm
             <button
               onClick={() =>
-                download(["start_um,end_um,value_" + unit, ...samples.map((row) => row.join(","))].join("\n"), "line.csv")
+                download(
+                  ["start_um,end_um,value_" + unit, ...samples.map((row) => row.join(","))].join("\n"),
+                  "line.csv",
+                )
               }
             >
               Export cut

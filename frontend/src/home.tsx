@@ -1,3 +1,4 @@
+import { Devices } from "./devices";
 import { useState } from "react";
 import { Box, Search, Plus, FolderOpen, History, Trash2, ArrowUpRight, PanelsTopLeft, FileBox } from "lucide-react";
 import { volumeCatalog } from "./solid";
@@ -8,6 +9,7 @@ import { Project } from "./model";
 export type LocalCopy = { id: string; model: Project; date: number };
 type Props = {
   newDrawing: () => void;
+  bend: () => void;
   open: () => void;
   launch: (name: ExampleName) => void;
   resume?: () => void;
@@ -33,7 +35,7 @@ const featured = [
 const priority = new Map(featured.map((name, index) => [name, index]));
 const topics = [...new Set(gallery.map((model) => model.group))].sort();
 
-export function Home({ newDrawing, open, launch, resume, drop, copies, load, remove }: Props) {
+export function Home({ bend, newDrawing, open, launch, resume, drop, copies, load, remove }: Props) {
   const [hasVolume] = useState(() => {
     try {
       return !!sessionStorage.getItem("ofem-volume");
@@ -96,6 +98,7 @@ export function Home({ newDrawing, open, launch, resume, drop, copies, load, rem
             <FolderOpen />
             Open project
           </button>
+          <Devices bend={bend} />
           {hasVolume && !resume && (
             <button onClick={() => location.assign("/?volume")}>
               <History />

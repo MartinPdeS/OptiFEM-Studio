@@ -37,6 +37,10 @@ export type Project = {
   parameters?: string;
   guides?: Point[];
   format: 2;
+  feedback?: number;
+  bend?: { radius: number; absorber: number };
+  coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
+  featureResolution?: number;
   equations?: import("./equations").Equation[];
   w: number;
   h: number;
@@ -51,11 +55,12 @@ export type Result = {
   cells: [number, number, number][];
   labels: number[];
   points: Point[];
-  fields: { expression?: string; name: string; unit: string; values: number[] }[];
+  fields: { planar?: Point[]; expression?: string; name: string; unit: string; values: number[] }[];
   metrics: [string, string][];
   observables: [string, number][];
   quality: number[];
   peakBytes?: number;
+  heatImbalance?: number;
   diagnostics?: { unknowns: number; residuals: number[] };
   phasors?: number[][][];
   seconds: number;
@@ -194,7 +199,16 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, guides, equations, ...base } = doc;
+  const { parameters, guides, equations, feedback, coupling, bend, featureResolution, ...base } = doc;
+  if (coupling !== undefined) validate(coupling, { joule: true, thermal: true, pockels: true });
+  if (bend !== undefined) {
+    validate(bend, { radius: 1, absorber: 1 });
+    if (bend.radius <= 0 || bend.absorber <= 0) throw Error("Invalid bend radius or PML.");
+  }
+  if (feedback !== undefined && (!Number.isFinite(feedback) || Math.abs(feedback) > 1))
+    throw Error("Invalid feedback slope.");
+  if (featureResolution !== undefined && ![1, 2, 3].includes(featureResolution))
+    throw Error("Invalid feature resolution.");
   if (parameters !== undefined && (typeof parameters !== "string" || parameters.length > 4096)) throw Error();
   if (guides !== undefined) {
     if (!Array.isArray(guides) || guides.length > 50) throw Error();

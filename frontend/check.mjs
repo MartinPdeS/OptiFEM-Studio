@@ -354,3 +354,18 @@ const resolvedVolume = prepare(boundVolume);
 assert.equal(resolvedVolume.size[0], 5);
 assert.equal(resolvedVolume.items[0].size[0], 1);
 assert.throws(() => prepare({ ...boundVolume, parameters: "pitch = -1 nm" }));
+
+const connected = project("Heated strip");
+connected.coupling = { joule: true, thermal: true, pockels: false };
+connected.feedback = 0.0039;
+connected.featureResolution = 2;
+assert.deepEqual(parse(structuredClone(connected)), connected);
+assert.throws(() => parse({ ...connected, feedback: Infinity }));
+assert.throws(() => parse({ ...connected, featureResolution: 0 }));
+const named = preset("Thermal vias");
+named.contacts = { sink: { body: "Via 1", plane: "z_min" } };
+assert.deepEqual(parseVolume(structuredClone(named)), named);
+assert.equal(validate(prepare(named)).length, 0);
+named.items[1].name = "Other";
+assert.ok(validate(prepare(named)).some((issue) => issue.mode === "Physics"));
+assert.throws(() => parseVolume({ ...named, irradiance: -1 }));

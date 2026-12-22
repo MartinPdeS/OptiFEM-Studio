@@ -36,6 +36,7 @@ type Props = {
   labels: boolean;
   grid: boolean;
   outlines: boolean;
+  vectors: boolean;
   zoomTo: (v: number) => void;
   project: Project;
   selected: Selection;
@@ -57,7 +58,16 @@ type Props = {
   message: (text: string) => void;
   cancel: () => void;
 };
-type Drag = { x: number; y: number; pan?: boolean; kind?: Kind; original?: Shape; corner?: Point; draft?: Shape };
+type Drag = {
+  dimension?: "w" | "h";
+  x: number;
+  y: number;
+  pan?: boolean;
+  kind?: Kind;
+  original?: Shape;
+  corner?: Point;
+  draft?: Shape;
+};
 export function Drawing(props: Props) {
   const node = useRef<HTMLCanvasElement>(null),
     coords = useRef<HTMLSpanElement>(null);
@@ -67,7 +77,20 @@ export function Drawing(props: Props) {
     if (!props.active) return;
     const canvas = node.current!,
       ctx = canvas.getContext("2d")!;
-    const { tool, view, data: modelData, fieldIndex, point, vertical, showMesh, snap, zoom, busy, probe, message } = props;
+    const {
+      tool,
+      view,
+      data: modelData,
+      fieldIndex,
+      point,
+      vertical,
+      showMesh,
+      snap,
+      zoom,
+      busy,
+      probe,
+      message,
+    } = props;
     // Pointer moves edit a private draft. Commit just one undo entry on release.
     const p = structuredClone(props.project);
     let selected = props.selected;
@@ -85,7 +108,8 @@ export function Drawing(props: Props) {
           ctx.isPointInPath(path(s), (e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio),
       );
     };
-    const group = (id: number) => p.items.flatMap((s, i) => (i === id || (s.group && s.group === p.items[id]?.group) ? [i] : []));
+    const group = (id: number) =>
+      p.items.flatMap((s, i) => (i === id || (s.group && s.group === p.items[id]?.group) ? [i] : []));
 
     if (tool !== "polygon") polygon.current = [];
     const vertices = polygon.current;
@@ -180,7 +204,11 @@ export function Drawing(props: Props) {
     const { low, high, log } = props;
     const floor = log ? Math.max(low, high * 1e-6) : low;
     const normalize = (v: number) =>
-      high === low ? 0.5 : log ? Math.log(Math.max(floor, v) / floor) / Math.log(high / floor) : (v - low) / (high - low);
+      high === low
+        ? 0.5
+        : log
+          ? Math.log(Math.max(floor, v) / floor) / Math.log(high / floor)
+          : (v - low) / (high - low);
     function shade(t: number) {
       const u = clamp(t, 0, 1) * (colors.length - 1),
         i = Math.min(Math.floor(u), colors.length - 2);
@@ -189,7 +217,8 @@ export function Drawing(props: Props) {
         [1, 3, 5]
           .map((k) =>
             Math.round(
-              parseInt(colors[i].slice(k, k + 2), 16) * (1 - u + i) + parseInt(colors[i + 1].slice(k, k + 2), 16) * (u - i),
+              parseInt(colors[i].slice(k, k + 2), 16) * (1 - u + i) +
+                parseInt(colors[i + 1].slice(k, k + 2), 16) * (u - i),
             ),
           )
           .join(",") +
@@ -203,7 +232,13 @@ export function Drawing(props: Props) {
       ctx.lineWidth = 0.6;
       modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
-        ctx.fillStyle = field ? shade(normalize(field.values[i])) : id ? color(id - 1) : "#283b50";
+        ctx.fillStyle = field
+          ? shade(normalize(field.values[i]))
+          : modelData.quality[i] < 0.1
+            ? "#ff504b"
+            : id
+              ? color(id - 1)
+              : "#283b50";
         ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : "rgba(181,212,237,.6)";
         ctx.beginPath();
         ctx.moveTo(...points[a]);
@@ -235,6 +270,34 @@ export function Drawing(props: Props) {
         if (vertical) segment(x, py(-p.h / 2), x, py(p.h / 2));
         else segment(px(-p.w / 2), y, px(p.w / 2), y);
         ctx.setLineDash([]);
+      }
+      if (props.vectors && field?.planar) {
+        const maximum = field.values.reduce((a, b) => Math.max(a, b), 0);
+        const occupied = new Set<string>();
+        ctx.save();
+        ctx.strokeStyle = "#fff";
+        ctx.shadowColor = "#102335";
+        ctx.shadowBlur = 2;
+        ctx.lineWidth = 1.35;
+        field.planar.forEach(([u, v], i) => {
+          const length = (19 * Math.hypot(u, v)) / maximum;
+          if (!(length > 1)) return;
+          const [a, b, c] = modelData.cells[i].map((index) => points[index]);
+          const x = (a[0] + b[0] + c[0]) / 3,
+            y = (a[1] + b[1] + c[1]) / 3;
+          const key = Math.floor(x / 24) + "," + Math.floor(y / 24);
+          if (occupied.has(key)) return;
+          occupied.add(key);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(-Math.atan2(v, u));
+          segment(-length / 2, 0, length / 2, 0);
+          const tip = Math.min(4, length * 0.45);
+          segment(length / 2 - tip, tip * 0.6, length / 2, 0);
+          segment(length / 2 - tip, -tip * 0.6, length / 2, 0);
+          ctx.restore();
+        });
+        ctx.restore();
       }
       if (point && field) {
         ctx.strokeStyle = "white";
@@ -445,19 +508,43 @@ export function Drawing(props: Props) {
         ctx.font = "11px ui-monospace,Menlo,monospace";
         edges.forEach(([a, b, c, d], i) => {
           const labels = [];
+          let missing = false;
           for (const key of ["electric", "heat"] as const) {
             if (key === "heat" ? !p.physics.heat : p.physics.electric === "off") continue;
             const condition = p.bc[key][i];
+            if (!p.bc[key].some((b) => b.type === "fixed" || (key === "heat" && b.type === "film" && b.value > 0))) {
+              missing = true;
+              labels.push(key === "heat" ? "Set sink" : "Set voltage");
+            }
+            if (condition.type === "flux" && condition.value !== 0) {
+              const direction = Math.sign(condition.value);
+              ctx.strokeStyle = "#ffb467";
+              ctx.lineWidth = 1.6;
+              for (const fraction of [0.24, 0.76]) {
+                ctx.save();
+                ctx.translate(a + (c - a) * fraction, b + (d - b) * fraction);
+                ctx.rotate([0, Math.PI, -Math.PI / 2, Math.PI / 2][i] + (direction < 0 ? Math.PI : 0));
+                segment(-12, 0, 12, 0);
+                segment(7, -4, 12, 0);
+                segment(7, 4, 12, 0);
+                ctx.restore();
+              }
+            }
             if (condition.type === "fixed") labels.push(condition.value + (key === "heat" ? " K" : " V"));
             else if (condition.type !== "free") labels.push(title(condition.type));
           }
-          if (p.physics.optical) labels.push((i === 0 ? p.bc.left : i === 2 ? p.bc.bottom : null) === "magnetic" ? "PMC" : "PEC");
+          if (p.physics.optical)
+            labels.push((i === 0 ? p.bc.left : i === 2 ? p.bc.bottom : null) === "magnetic" ? "PMC" : "PEC");
           if (!labels.length) return;
-          ctx.strokeStyle = ctx.fillStyle = i === props.face ? "#e29435" : ink("blue");
+          ctx.strokeStyle = ctx.fillStyle = missing ? "#ff7169" : i === props.face ? "#e29435" : ink("blue");
           ctx.lineWidth = 3;
           segment(a, b, c, d);
           ctx.textAlign = i === 0 ? "left" : i === 1 ? "right" : "center";
-          ctx.fillText(labels.join(" / "), (a + c) / 2 + (i === 0 ? 8 : i === 1 ? -8 : 0), (b + d) / 2 + (i === 2 ? -8 : 16));
+          ctx.fillText(
+            labels.join(" / "),
+            (a + c) / 2 + (i === 0 ? 8 : i === 1 ? -8 : 0),
+            (b + d) / 2 + (i === 2 ? -8 : 16),
+          );
         });
       }
       if (view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
@@ -565,7 +652,8 @@ export function Drawing(props: Props) {
       }
       if (tool === "polygon") {
         if (!inDomain([x, y])) return;
-        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12) return finishPolygon();
+        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12)
+          return finishPolygon();
         vertices.push([round(x), round(y)]);
         if (vertices.length === 16) finishPolygon();
         draw();
@@ -579,6 +667,20 @@ export function Drawing(props: Props) {
       }
       if (shape() && !shape()!.locked && !shape()!.hidden) {
         const s = shape()!;
+        const dimension =
+          s.w * scale > 42 &&
+          Math.abs(x - s.x) * scale < Math.min(40, (s.w * scale) / 2) &&
+          Math.abs((y - s.y - s.h / 2) * scale - 20) < 9
+            ? "w"
+            : s.h * scale > 24 && Math.abs(y - s.y) * scale < 11 && Math.abs((x - s.x - s.w / 2) * scale - 35) < 24
+              ? "h"
+              : null;
+        if (dimension) {
+          if (s.bind?.[dimension] || (s.kind === "circle" && s.bind?.w))
+            return message("Edit the bound parameter to change this dimension.");
+          drag = { dimension, x, y, original: copy(s) };
+          return;
+        }
         if (s.kind !== "circle" && Math.hypot((s.x - x) * scale, (s.y + s.h / 2 - y) * scale + 42) < 10) {
           rotation = true;
           drag = { x, y, original: copy(s) };
@@ -666,7 +768,20 @@ export function Drawing(props: Props) {
         drag.draft = { ...item(p, drag.kind, 0, 0, 1, 1), ...box(drag.x, drag.y, x, y, drag.kind) };
       } else {
         const s = drag.original!;
-        if (rotation) {
+        if (drag.dimension) {
+          const key = drag.dimension;
+          const horizontal = key === "w";
+          const limitX = p.w - 2 * Math.abs(s.x),
+            limitY = p.h - 2 * Math.abs(s.y);
+          const maximum = s.kind === "circle" ? Math.min(limitX, limitY) : horizontal ? limitX : limitY;
+          const length = clamp(
+            s[key] + (horizontal ? location[0] - drag.x : location[1] - drag.y),
+            Math.min(3 / scale, maximum),
+            maximum,
+          );
+          shape()![key] = round(length);
+          if (s.kind === "circle") shape()!.w = shape()!.h = round(length);
+        } else if (rotation) {
           const theta = Math.atan2(y - s.y, x - s.x) - Math.PI / 2,
             cs = Math.cos(theta),
             sn = Math.sin(theta);
@@ -674,7 +789,10 @@ export function Drawing(props: Props) {
             s.kind === "polygon"
               ? s.points
               : s.kind === "ellipse"
-                ? Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8) / 2, Math.sin((i * Math.PI) / 8) / 2])
+                ? Array.from({ length: 16 }, (_, i) => [
+                    Math.cos((i * Math.PI) / 8) / 2,
+                    Math.sin((i * Math.PI) / 8) / 2,
+                  ])
                 : [
                     [-0.5, -0.5],
                     [0.5, -0.5],

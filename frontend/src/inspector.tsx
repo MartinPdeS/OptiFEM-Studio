@@ -55,6 +55,7 @@ export function Inspector({
     [opened, open] = useState(false),
     [playing, play] = useState(false);
   const [error, fail] = useState(""),
+    [layout, setLayout] = useState("field"),
     [font, resize] = useState(20),
     [width, size] = useState(1400),
     [formula, write] = useState("f1 * 2");
@@ -87,7 +88,11 @@ export function Inspector({
           enabled &&
           !model.bc[key].some((c) => c.type === "fixed" || (key === "heat" && c.type === "film" && c.value > 0))
         )
-          warnings.push("Check " + key + " reference boundary.");
+          warnings.push(
+            key === "heat"
+              ? "Set a temperature or positive film coefficient on an outer edge."
+              : "Fix the voltage on an outer edge to set the electrical reference.",
+          );
       }
   }
   if (model.equations)
@@ -224,16 +229,28 @@ export function Inspector({
                             {name}
                           </button>
                         ))}
+                        {!model.equations &&
+                          model.format === 3 &&
+                          model.physics === "scattering" &&
+                          model.irradiance !== undefined && (
+                            <button onClick={() => go(m)}>Absorption → temperature</button>
+                          )}
                         <button onClick={() => show("Equations")}>Weak form editor</button>
                         {!model.equations &&
                           (model.format === 3
                             ? model.physics === "joule"
-                            : model.physics.heat && model.physics.electric === "current") && (
+                            : model.physics.heat &&
+                              model.physics.electric === "current" &&
+                              model.coupling?.joule !== false) && (
                             <button onClick={() => go(m)}>DC → Joule heating</button>
                           )}
-                        {!model.equations && model.format === 2 && model.physics.heat && model.physics.optical && (
-                          <button onClick={() => go(m)}>Thermal → optical index</button>
-                        )}
+                        {!model.equations &&
+                          model.format === 2 &&
+                          model.physics.heat &&
+                          model.physics.optical &&
+                          model.coupling?.thermal !== false && (
+                            <button onClick={() => go(m)}>Thermal → optical index</button>
+                          )}
                       </>
                     )}
                     {m === "Mesh" && (
@@ -295,6 +312,28 @@ export function Inspector({
                     <p>
                       {data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements
                     </p>
+                    {"heatImbalance" in data && data.heatImbalance !== undefined && (
+                      <p>
+                        Heat imbalance · {data.heatImbalance.toPrecision(3)}%
+                        {data.heatImbalance > 1 ? " · check sink and resolution" : ""}
+                      </p>
+                    )}
+                    {"ports" in data && data.ports && model.format === 3 && (
+                      <p>
+                        1 − R − T ·{" "}
+                        {(
+                          100 *
+                          (1 - Math.hypot(...data.ports.S11) ** 2 - Math.hypot(...data.ports.S21) ** 2)
+                        ).toPrecision(4)}
+                        % · Check losses, higher modes and termination.
+                      </p>
+                    )}
+                    {"thermalResidual" in data && data.thermalResidual !== undefined && (
+                      <p>Thermal free-node residual · {data.thermalResidual.toExponential(2)} W</p>
+                    )}
+                    {"electricResidual" in data && data.electricResidual !== undefined && (
+                      <p>Electrical free-node residual · {data.electricResidual.toExponential(2)}</p>
+                    )}
                     <p>Minimum quality {mesh?.toPrecision(3)}</p>
                     {"resources" in data && data.resources && (
                       <p>
@@ -314,7 +353,10 @@ export function Inspector({
                     ))}
                   </>
                 )}
-                <p>Compare a finer mesh before interpreting local peaks.</p>
+                <p>
+                  Mesh sensitivity · use Study → Design &amp; convergence. Check domain sensitivity separately by moving
+                  the outer walls.
+                </p>
               </>
             )}
             {page === "Datasets" && (
@@ -402,6 +444,16 @@ export function Inspector({
                     <h4>
                       {solvedField.name} · {solvedField.unit}
                     </h4>
+                    {model.format === 2 && (
+                      <label>
+                        Figure layout
+                        <select value={layout} onChange={(event) => setLayout(event.target.value)}>
+                          <option value="field">Field only</option>
+                          <option value="overlay">Mesh overlay</option>
+                          <option value="paired">Mesh and field</option>
+                        </select>
+                      </label>
+                    )}
                     <label>
                       Image width
                       <input type="number" min={800} max={4096} value={width} onChange={(e) => size(+e.target.value)} />
@@ -430,6 +482,8 @@ export function Inspector({
                             ["html", "svg", "png", "csv", "py"][i],
                             font,
                             width,
+                            undefined,
+                            layout,
                           ).catch((err) => fail(err.message));
                         }}
                       >

@@ -1,3 +1,4 @@
+import { Experiment } from "./experiment";
 import { ExampleGuide } from "./guide";
 import { PlaneControl } from "./plane";
 import { Inspector } from "./inspector";
@@ -68,7 +69,7 @@ import {
 } from "lucide-react";
 import { Chart } from "./presets";
 import { Gallery } from "./gallery";
-import { NumberBox, Choice, Group, FieldSummary, Modal } from "./controls";
+import { Check, NumberBox, Choice, Group, FieldSummary, Modal } from "./controls";
 import { color, download, numeric, parse } from "./model";
 import {
   Vec,
@@ -101,7 +102,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           try {
             const params = new URLSearchParams(location.search);
             const example = examples.find((name) => name === params.get("example"));
-            if (example) return preset(example);
+            if (example) {
+              const model = preset(example);
+              if (example === "Mie sphere" && params.has("heating")) model.irradiance = 1e9;
+              return model;
+            }
             const key = params.get("extrude");
             if (key && /^[a-f0-9-]+$/.test(key)) {
               const value = localStorage.getItem("extrude-" + key);
@@ -121,6 +126,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     const url = new URL(location.href);
     if (url.searchParams.has("example")) {
       url.searchParams.delete("example");
+      url.searchParams.delete("heating");
       window.history.replaceState(window.history.state, "", url);
     }
   }, []);
@@ -179,6 +185,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const future = useRef<Volume[]>([]);
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
+      ghost: false,
       overlay: false,
       cross: false,
       arrows: 0,
@@ -446,7 +453,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         }
       } else {
         const faces = new Map<string, Vec>();
-        if (append && typeof previous !== "string" && previous.meshId === mesh!.meshId)
+        if (append && typeof previous !== "string" && "meshId" in previous && previous.meshId === mesh!.meshId)
           for (const f of previous.faces) faces.set(f.join(), f);
         for (const f of value) if (!faces.delete(f.join())) faces.set(f.join(), f);
         if (faces.size) (d.contacts ??= {})[activeContact] = { meshId: mesh!.meshId, faces: [...faces.values()] };
@@ -462,7 +469,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     fail("");
     setRunId(out.id);
     compareTo(0);
-    pick(0);
+    pick(
+      out.project.physics === "scattering" && out.project.irradiance !== undefined
+        ? Math.max(
+            0,
+            out.data.fields.findIndex((f) => f.name === "Temperature"),
+          )
+        : 0,
+    );
     inspect(null);
     workspace("Results");
     toggleLeft(true);
@@ -1192,6 +1206,39 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     />
                     {scattering ? (
                       <>
+                        <Check
+                          label="Absorption → temperature"
+                          value={p.irradiance !== undefined}
+                          onChange={(v) =>
+                            edit((d) => {
+                              if (v) d.irradiance = 1e9;
+                              else delete d.irradiance;
+                            })
+                          }
+                        />
+                        {p.irradiance !== undefined && (
+                          <>
+                            <NumberBox
+                              label="Irradiance"
+                              unit="W/m²"
+                              min={0}
+                              max={1e16}
+                              value={p.irradiance}
+                              onChange={(v) => edit((d) => (d.irradiance = v))}
+                            />
+                            <NumberBox
+                              label="All outer walls"
+                              unit="K"
+                              min={0}
+                              value={p.temperature}
+                              onChange={(v) => edit((d) => (d.temperature = v))}
+                            />
+                            <p>
+                              Set k in Materials. Optical fields stay normalized to 1 V/m. Only absorbed light heats
+                              this model.
+                            </p>
+                          </>
+                        )}
                         {["Azimuth", "Elevation", "Polarization"].map((label, i) => (
                           <NumberBox
                             key={label}
@@ -1350,6 +1397,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Study" && (
             <>
+              <Experiment
+                base={draft}
+                apply={(m) => {
+                  if (m.format === 3) replace(m, selected);
+                }}
+              />
               <Study3
                 p={draft}
                 pending={!!warning || !mesh}
@@ -1490,9 +1543,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                             </b>
                           </div>
                         )}
+                        {result.heatImbalance !== undefined && (
+                          <div className="metric">
+                            Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
+                          </div>
+                        )}
                         {result.thermalResidual !== undefined && (
                           <div className="metric">
-                            Heat imbalance<b>{result.thermalResidual.toExponential(2)} W</b>
+                            Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
                           </div>
                         )}
                         {result.peakBytes && (
@@ -1669,7 +1727,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     key={v}
                     aria-pressed={view === v}
                     onClick={() => {
-                      if (v === "Streamlines" && !field.vectors) pick(result!.fields.findIndex((f) => f.vectors));
+                      if (v === "Streamlines" && !field.vectors)
+                        pick(result!.fields.findIndex((f) => (wave ? f.name === "Power flow" : !!f.vectors)));
                       show(v);
                     }}
                   >
@@ -1785,14 +1844,26 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   />
                 )}
                 {["Slice", "Clip"].includes(view) && (
-                  <label>
-                    Mesh overlay
-                    <input
-                      type="checkbox"
-                      checked={options.overlay}
-                      onChange={(e) => configure({ ...options, overlay: e.target.checked })}
-                    />
-                  </label>
+                  <>
+                    {view === "Slice" && (
+                      <label className="check">
+                        Transparent solids
+                        <input
+                          type="checkbox"
+                          checked={!!options.ghost}
+                          onChange={(event) => configure({ ...options, ghost: event.target.checked })}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Mesh overlay
+                      <input
+                        type="checkbox"
+                        checked={options.overlay}
+                        onChange={(e) => configure({ ...options, overlay: e.target.checked })}
+                      />
+                    </label>
+                  </>
                 )}
                 <label>
                   Manual limits

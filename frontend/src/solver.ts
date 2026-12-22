@@ -56,6 +56,12 @@ export function parameterList(p: Project) {
         set: (doc, n) => (doc.equations![i][k] = n),
       });
   });
+  if (!p.equations && p.physics.optical && p.bend) {
+    variables.push(
+      { key: "Bend radius", unit: "mm", value: p.bend.radius, set: (doc, n) => (doc.bend!.radius = n) },
+      { key: "PML thickness", unit: "µm", value: p.bend.absorber, set: (doc, n) => (doc.bend!.absorber = n) },
+    );
+  }
   if (!p.equations && p.physics.optical)
     variables.push({
       key: "Wavelength",

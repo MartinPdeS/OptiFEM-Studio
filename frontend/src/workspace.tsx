@@ -1,3 +1,4 @@
+import { Experiment } from "./experiment";
 import { ExampleGuide } from "./guide";
 import { Inspector } from "./inspector";
 import type { SectionState } from "./archive";
@@ -190,6 +191,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
   const [tab, panel] = useState(""),
     [menu, popup] = useState<Point | null>(null),
     [query, search] = useState("");
+  const [vectors, arrows] = useState(true);
   const [measuring, measure] = useState(false),
     [distance, read] = useState("");
   const [swap, flip] = useState(localStorage.getItem("layout") === "right");
@@ -727,7 +729,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             : tool !== "select"
               ? "Drag to draw or click once to place"
               : shape
-                ? "Drag to move · Corner handles resize"
+                ? "Drag dimensions to resize · Double-click for precision"
                 : "Choose a drawing tool to add a region";
   return (
     <div
@@ -880,6 +882,14 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
           </nav>
           <aside>
             {(mode === "Geometry" || mode === "Materials") && <div className="dock-title">{heading}</div>}
+            {mode === "Study" && (
+              <Experiment
+                base={p}
+                apply={(m) => {
+                  if (m.format === 2) update(m, "study");
+                }}
+              />
+            )}
             {node === "result" && result && current ? (
               <Results
                 current={{ project: p, data: result, run: runId }}
@@ -1034,6 +1044,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                     <FlaskConical />
                     Explore
                   </button>
+                  {current?.planar && <Check label="Arrows" value={vectors} onChange={arrows} />}
                   <Check label="Mesh" value={overlay} onChange={setOverlay} />
                   <div className="grow" />
                   <button onClick={() => download(csv(result), p.name + ".csv")}>
@@ -1172,6 +1183,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   grid={grid}
                   labels={labels}
                   outlines={outlines}
+                  vectors={vectors}
                   zoomTo={zoomTo}
                   paired={compare}
                   point={point}

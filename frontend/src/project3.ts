@@ -169,7 +169,9 @@ export function validate(p: Volume, r?: VolumeResult | null) {
         : p.physics === "heat"
           ? ["k"]
           : p.physics === "wave" || p.physics === "scattering"
-            ? ["n"]
+            ? p.physics === "scattering" && p.irradiance !== undefined
+              ? ["n", "k"]
+              : ["n"]
             : p.physics === "static"
               ? ["eps"]
               : ["sigma"];
@@ -189,7 +191,11 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {
     const b = boundary(p, key);
-    if (r && typeof b !== "string" && b.meshId !== r.meshId)
+    if (typeof b !== "string" && "body" in b) {
+      const layers = p.items.filter((item) => item.op === "layer" && item.name === b.body);
+      if (layers.length !== 1 || layers[0].kind !== "box" || layers[0].angle)
+        issues.push({ mode: "Physics", message: "Reassign " + contactNames[key] + " to a unique axis-aligned box." });
+    } else if (r && typeof b !== "string" && b.meshId !== r.meshId)
       issues.push({ mode: "Physics", message: "Reselect " + contactNames[key] + " after remeshing." });
   }
   if (

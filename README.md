@@ -4,6 +4,13 @@
 
 Studio runs locally in your browser. You can draw a 2D cross section or build a 3D model, assign materials, inspect the mesh and compare solved fields. [OptiFEM](https://github.com/MartinPdeS/OptiFEM) is the open-source finite element engine behind those calculations.
 
+## Explore a design
+
+- **Device experiments** gives you ten interactive reduced models, from a Mach–Zehnder interferometer to a MEMS actuator. Move the sliders, inspect a response map and download the samples.
+- **Nanoparticle heating → Open 3D FEM heating example** connects Maxwell absorption to steady heat transfer.
+- **Study → Design & convergence** runs finite element studies on your own model. Refine until an observable stabilizes, or vary two parameters, compare the response map and apply the best sampled inputs.
+- **Physics** lets you switch coupling paths on and off and iterate DC heating with temperature-dependent resistivity. **Model tree → Publish** can export a mesh and field side by side.
+
 ## Build a study
 
 1. Open a cross section or 3D volume. Try **Buried heat source** for conduction or **Mie sphere** for scattering.
@@ -11,7 +18,7 @@ Studio runs locally in your browser. You can draw a 2D cross section or build a 
 3. Review **Checks**, solve, and compare datasets. Drag either 3D view to rotate both. In **Plot settings**, enter a plane normal to cut a volume at an angle.
 4. Use **Publish** for an HTML report, CSV, Python, SVG or PNG. Save an **.ofem** archive to reopen inputs and solved fields.
 
-This checkout requires OptiFEM 0.14.x. The application opens only the new compressed `.ofem` format. Old JSON project files and COMSOL model files are unsupported. Browser recovery covers inputs only. Save solved projects explicitly before closing a tab.
+Studio 0.3 requires OptiFEM 0.15.x. The application opens only the new compressed `.ofem` format. Old JSON project files and COMSOL model files are unsupported. Browser recovery covers inputs only. Save solved projects explicitly before closing a tab.
 
 ## Run locally
 
