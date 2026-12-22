@@ -37,6 +37,7 @@ export type Project = {
   parameters?: string;
   guides?: Point[];
   format: 2;
+  equations?: import("./equations").Equation[];
   w: number;
   h: number;
   bg: Material;
@@ -46,10 +47,11 @@ export type Project = {
   study: { wavelength: number; target: number; res: number; order: number; count: number };
 };
 export type Result = {
+  engine?: string;
   cells: [number, number, number][];
   labels: number[];
   points: Point[];
-  fields: { name: string; unit: string; values: number[] }[];
+  fields: { expression?: string; name: string; unit: string; values: number[] }[];
   metrics: [string, string][];
   observables: [string, number][];
   quality: number[];
@@ -192,7 +194,7 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, guides, ...base } = doc;
+  const { parameters, guides, equations, ...base } = doc;
   if (parameters !== undefined && (typeof parameters !== "string" || parameters.length > 4096)) throw Error();
   if (guides !== undefined) {
     if (!Array.isArray(guides) || guides.length > 50) throw Error();
@@ -230,7 +232,13 @@ export function parse(doc: Project) {
   });
   return resolve(doc);
 }
-export function sample(modelData: Result, p: Project, fieldIndex: number, vertical: boolean, point: Point | null): Curve {
+export function sample(
+  modelData: Result,
+  p: Project,
+  fieldIndex: number,
+  vertical: boolean,
+  point: Point | null,
+): Curve {
   const field = modelData.fields[fieldIndex],
     along = vertical ? 1 : 0,
     cross = 1 - along;
@@ -251,5 +259,11 @@ export function sample(modelData: Result, p: Project, fieldIndex: number, vertic
       segments.push([Math.min(...positions), Math.max(...positions), field.values[index]]);
   });
   segments.sort((a, b) => a[0] - b[0]);
-  return { segments, field: field.name, vertical, length, caption: (vertical ? "x" : "y") + " = " + numeric(coordinate) + " µm" };
+  return {
+    segments,
+    field: field.name,
+    vertical,
+    length,
+    caption: (vertical ? "x" : "y") + " = " + numeric(coordinate) + " µm",
+  };
 }

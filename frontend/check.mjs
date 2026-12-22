@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -11,6 +11,7 @@ const built = await build({
   write: false,
 });
 const {
+  derive,
   expressions,
   prepare,
   scatteringCheck,
@@ -180,7 +181,9 @@ assert.deepEqual(candidates[0].grid, dense.grid);
 assert.ok(candidates[0].items[0].meshSize > 0.1);
 assert.equal(dense.items[0].meshSize, 0.1);
 assert.ok(
-  candidates.every((p) => p.grid[2] === 20 && p.pml === 4 && p.wavelength === dense.wavelength && validate(p).length === 0),
+  candidates.every(
+    (p) => p.grid[2] === 20 && p.pml === 4 && p.wavelength === dense.wavelength && validate(p).length === 0,
+  ),
 );
 assert.ok(meshLimit("Reduce mesh intervals or increase local spacing to stay within 16,000 tetrahedra."));
 assert.ok(!meshLimit("Ports need a lossless background."));
@@ -240,7 +243,11 @@ model.items[1].meshSize = 0.15;
 const coarse = structuredClone(model);
 rescaleGrid(coarse, [8, 6, 5]);
 assert.equal(coarse.items[1].meshSize, 0.3);
-const trial = { id: 1, project: coarse, data: { meshId: "a", cells: [0, 1], metrics: [["Power", 0]], fields: [current] } };
+const trial = {
+  id: 1,
+  project: coarse,
+  data: { meshId: "a", cells: [0, 1], metrics: [["Power", 0]], fields: [current] },
+};
 const refined = {
   id: 2,
   project: model,
@@ -306,3 +313,44 @@ assert.equal(scatteringCheck(checks.slice(1)), undefined);
 assert.equal(scatteringCheck(checks).stable, true);
 checks[2].data.metrics[3][1] = 5;
 assert.equal(scatteringCheck(checks).stable, false);
+
+// A tilted plane x + y + z = 0.5 cuts exactly three edges of this tetrahedron.
+const tilted = cutSection(
+  {
+    points: [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    cells: [[0, 1, 2, 3]],
+  },
+  [0, 2, 4, 6],
+  0,
+  0.5,
+  false,
+  [],
+  undefined,
+  [1, 1, 1],
+);
+assert.equal(tilted.triangles.length, 1);
+assert.deepEqual(tilted.intensity.slice().sort(), [1, 2, 3]);
+for (const [x, y, z] of tilted.vertices) assert.equal(x + y + z, 0.5);
+const fieldSamples = [
+  { name: "x", values: [3, 5] },
+  { name: "y", values: [4, 12] },
+];
+assert.deepEqual(derive(fieldSamples, "sqrt(f1^2 + f2^2)", "r", "m").values, [5, 13]);
+assert.deepEqual(derive(fieldSamples, "-f1^2 + 3e0", "r", "m").values, [-6, -22]);
+for (const invalid of ["f3", "f1/0", "constructor()", "1; 2", "sqrt(-1)", "f1.x"]) {
+  assert.throws(() => derive(fieldSamples, invalid, "r", "m"));
+}
+
+const boundVolume = preset("Buried heat source");
+boundVolume.parameters = "pitch = 500 nm";
+boundVolume.bindings = ["pitch * 10", "", ""];
+boundVolume.items[0].bindings = ["pitch * 2", "", ""];
+const resolvedVolume = prepare(boundVolume);
+assert.equal(resolvedVolume.size[0], 5);
+assert.equal(resolvedVolume.items[0].size[0], 1);
+assert.throws(() => prepare({ ...boundVolume, parameters: "pitch = -1 nm" }));

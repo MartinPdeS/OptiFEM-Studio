@@ -1,3 +1,6 @@
+import { ExampleGuide } from "./guide";
+import { Inspector } from "./inspector";
+import type { SectionState } from "./archive";
 import { Mode, Modes, physicsKind, PhysicsMark } from "./modes";
 import { Modal } from "./controls";
 import { Materials, ArrayTool, Parameters } from "./design";
@@ -12,7 +15,6 @@ import {
   Command,
   Ruler,
   FlaskConical,
-  Braces,
   Palette as Paint,
   Copy,
   ClipboardPaste,
@@ -80,41 +82,68 @@ const tools = {
 };
 type Props = {
   initial: Project;
+  session?: SectionState;
+  register: (snapshot?: () => SectionState) => void;
   active: boolean;
   light: boolean;
   change: (p: Project) => void;
   launch: (name: ExampleName) => void;
   save: (p: Project) => void;
 };
-export function Workspace({ initial, active, light, change, launch, save }: Props) {
+export function Workspace({ initial, active, light, change, launch, save, session, register }: Props) {
   const [p, set] = useState(initial),
-    [node, select] = useState<Selection>("domain"),
+    [node, select] = useState<Selection>(
+      session?.view === "result" ? "result" : session?.view === "mesh" ? "mesh" : "domain",
+    ),
     [tool, setTool] = useState<Tool>("select"),
-    [view, show] = useState<View>("design");
-  const [result, data] = useState<Result | null>(null),
-    [field, setField] = useState(0),
-    [point, probe] = useState<Point | null>(null),
-    [pin, setPin] = useState<Curve | null>(null);
-  const [vertical, direction] = useState(false),
+    [view, show] = useState<View>(session?.view ?? "design");
+  const [result, data] = useState<Result | null>(
+      session?.mesh ?? session?.runs.find((r) => r.run === session.runId)?.data ?? null,
+    ),
+    [field, setField] = useState(session?.field ?? 0),
+    [point, probe] = useState<Point | null>(session?.point ?? null),
+    [pin, setPin] = useState<Curve | null>(session?.pin ?? null);
+  const [vertical, direction] = useState(session?.vertical ?? false),
     [snap, snapping] = useState(true),
-    [overlay, setOverlay] = useState(false),
+    [overlay, setOverlay] = useState(session?.overlay ?? false),
     [zoom, zoomTo] = useState(1),
     [fit, reset] = useState(0);
   const [progress, setProgress] = useState(""),
     [error, message] = useState(""),
-    [scan, setScan] = useState<SweepData | null>(null);
+    [scan, setScan] = useState<SweepData | null>(session?.scan ?? null);
   const [left, toggleLeft] = useState(true);
-  const [reference, keep] = useState<Reference | null>(null),
-    [runId, numberRun] = useState(0),
-    [paired, pair] = useState(true);
-  const [palette, recolor] = useState<Palette | "Auto">("Auto"),
-    [log, setLog] = useState(false),
-    [outlines, outline] = useState(false);
+  const [reference, keep] = useState<Reference | null>(session?.reference ?? null),
+    [runId, numberRun] = useState(session?.runId ?? 0),
+    [paired, pair] = useState(session?.paired ?? true);
+  const [palette, recolor] = useState<Palette | "Auto">(session?.palette ?? "Auto"),
+    [log, setLog] = useState(session?.log ?? false),
+    [outlines, outline] = useState(session?.outlines ?? false);
   const [labels, label] = useState(true),
     [grid, showGrid] = useState(true),
     [focus, expand] = useState(false);
-  const studies = useStudies();
-  const [category, dropdown] = useState("");
+  const studies = useStudies(session);
+  useEffect(() => {
+    register(() => ({
+      runs: studies.runs,
+      jobs: studies.jobs,
+      logs: studies.logs,
+      scan,
+      view,
+      point,
+      pin,
+      vertical,
+      paired,
+      outlines,
+      field,
+      runId: result?.fields.length ? runId : 0,
+      palette,
+      reference,
+      overlay,
+      log,
+      mesh: result && !studies.runs.some((r) => r.data === result) ? result : null,
+    }));
+    return () => register();
+  });
   const [media, assigning] = useState(false);
   const mode: Mode =
     view === "mesh"
@@ -164,8 +193,11 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
   const [measuring, measure] = useState(false),
     [distance, read] = useState("");
   const [swap, flip] = useState(localStorage.getItem("layout") === "right");
-  const [keys, assign] = useState<Record<string, string>>(() => JSON.parse(localStorage.getItem("custom-keys") || "{}"));
-  const ids = typeof node === "number" ? [...new Set([node, ...extra])].filter((i) => p.items[i]).sort((a, b) => a - b) : [];
+  const [keys, assign] = useState<Record<string, string>>(() =>
+    JSON.parse(localStorage.getItem("custom-keys") || "{}"),
+  );
+  const ids =
+    typeof node === "number" ? [...new Set([node, ...extra])].filter((i) => p.items[i]).sort((a, b) => a - b) : [];
   const locked = ids.some((i) => p.items[i].locked);
   function pick(list: number[], append = false) {
     const all = append ? [...ids.filter((i) => !list.includes(i)), ...list.filter((i) => !ids.includes(i))] : list;
@@ -224,6 +256,8 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
     show("result");
     probe(null);
     fitView();
+    setField(0);
+    setScan(scan);
     panel("");
   }
   function library() {
@@ -291,33 +325,13 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
   const filtered = Object.keys(actions).filter((k) => k.toLowerCase().includes(query.toLowerCase()));
   function invoke(k: string) {
     popup(null);
-    dropdown("");
     open("");
     actions[k]?.();
   }
-  const menus: Record<string, string[]> = {
-    File: ["Save project", "Export Python", "Export PNG", "Extrude in 3D"],
-    Edit: [
-      "Undo",
-      "Redo",
-      "Undo history",
-      "Copy",
-      "Paste",
-      "Duplicate",
-      "Delete",
-      "Create array",
-      "Group or ungroup",
-      "Raise layer",
-      "Lower layer",
-      "Shortcut settings",
-    ],
-    View: ["Fit view", "Focus canvas", "Swap panels", "Clear guides", "Diagnostics", "Study runs", "Field explorer"],
-  };
   useEffect(() => {
     if (!active) return;
     function close() {
       popup(null);
-      dropdown("");
     }
     window.addEventListener("pointerdown", close);
     return () => window.removeEventListener("pointerdown", close);
@@ -337,9 +351,15 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
   const high = current ? Math.max(Math.max(...current.values), previous ? Math.max(...previous.values) : -Infinity) : 1;
   const useLog = log && low >= 0 && high > low;
   const map =
-    palette === "Auto" ? (current?.name === "Temperature" || current?.name === "Joule heating" ? "Thermal" : "Ocean") : palette;
+    palette === "Auto"
+      ? current?.name === "Temperature" || current?.name === "Joule heating"
+        ? "Thermal"
+        : "Ocean"
+      : palette;
   function exportPNG() {
-    const canvases = Array.from(document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas"));
+    const canvases = Array.from(
+      document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas"),
+    );
     const image = document.createElement("canvas");
     image.width = canvases.reduce((v, c) => v + c.width, 0);
     const header = Math.round(42 * devicePixelRatio);
@@ -452,7 +472,10 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
     zoomTo(1);
     reset((v) => v + 1);
   }
-  async function calculate(action: "mesh" | "solve", sweep?: { key: string; start: number; end: number; count: number }) {
+  async function calculate(
+    action: "mesh" | "solve",
+    sweep?: { key: string; start: number; end: number; count: number },
+  ) {
     if (worker.current) return;
     const job = new AbortController();
     worker.current = job;
@@ -471,6 +494,7 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
           report("Starting");
           const out = await run(copy, "solve", job.signal, report);
           if (job.signal.aborted) return;
+          studies.record(copy, out);
           if (!out.observables.length) throw Error("No numeric observables for this model.");
           series.labels = out.observables.map(([k]) => k);
           series.rows.push([v, ...out.observables.map(([, n]) => n)]);
@@ -560,9 +584,13 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.addEventListener("pointermove", move as EventListener);
     const target = e.currentTarget;
-    target.addEventListener("lostpointercapture", () => target.removeEventListener("pointermove", move as EventListener), {
-      once: true,
-    });
+    target.addEventListener(
+      "lostpointercapture",
+      () => target.removeEventListener("pointermove", move as EventListener),
+      {
+        once: true,
+      },
+    );
   }
   useEffect(() => {
     if (!active) return;
@@ -592,7 +620,6 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
       }
       if (k === "escape") {
         popup(null);
-        dropdown("");
         measure(false);
       }
       if (!mod && k === "f") {
@@ -639,7 +666,11 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
       } else if (k === "escape" && busy) cancel();
       else if (!mod && tool !== "polygon" && ["delete", "backspace"].includes(k)) remove();
       else if (!mod && view === "design" && ["v", "r", "c", "e", "p", "h"].includes(k))
-        setTool(({ v: "select", r: "rectangle", c: "circle", e: "ellipse", p: "polygon", h: "pan" } as Record<string, Tool>)[k]);
+        setTool(
+          ({ v: "select", r: "rectangle", c: "circle", e: "ellipse", p: "polygon", h: "pan" } as Record<string, Tool>)[
+            k
+          ],
+        );
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -674,12 +705,15 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
       </button>
     );
   }
-  const activePhysics = [
-    p.physics.electric === "current" ? "DC" : p.physics.electric === "static" ? "ES" : "",
-    p.physics.heat ? "Heat" : "",
-    p.physics.optical ? "EM" : "",
-  ].filter(Boolean);
-  const heading = shape?.name ?? (node === "boundary" ? "Boundaries" : node === "result" ? "Results" : title(String(node)));
+  const activePhysics = p.equations
+    ? p.equations.map((r) => r.name)
+    : [
+        p.physics.electric === "current" ? "DC" : p.physics.electric === "static" ? "ES" : "",
+        p.physics.heat ? "Heat" : "",
+        p.physics.optical ? "EM" : "",
+      ].filter(Boolean);
+  const heading =
+    shape?.name ?? (node === "boundary" ? "Boundaries" : node === "result" ? "Results" : title(String(node)));
   const welcome = !p.items.length && mode === "Geometry" && node === "domain" && tool === "select" && !measuring;
   const hint =
     view === "result"
@@ -698,7 +732,7 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
   return (
     <div
       hidden={!active}
-      data-physics={physicsKind(p.physics)}
+      data-physics={p.equations ? "equations" : physicsKind(p.physics)}
       className={"workspace work2 " + (swap ? "swapped " : "") + (!left || focus ? "left-off " : "")}
     >
       <div className="workflow">
@@ -712,38 +746,45 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
         >
           <PanelLeft />
         </button>
-        <div className="command-strip">
-          <button title="Commands (⌘ K)" onClick={library}>
-            <Command />
-            Commands
-          </button>
-          <button title="Parameters" onClick={() => open("Parameters")}>
-            <Braces />
-            Parameters
-          </button>
-          <button title="Export Python" onClick={() => pythonScript(p)}>
-            Python ↓
-          </button>
-        </div>
-        <Modes mode={mode} go={go} busy={busy} />
-        <div className="menu-strip">
-          {Object.entries(menus).map(([name, items]) => (
-            <div key={name} onPointerDown={(e) => e.stopPropagation()}>
-              <button className={name === category ? "active" : ""} onClick={() => dropdown(category === name ? "" : name)}>
-                {name}
-              </button>
-              {category === name && (
-                <div className="menu">
-                  {items.map((k) => (
-                    <button key={k} disabled={!actions[k]} onClick={() => invoke(k)}>
-                      {k}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <Modes mode={mode} go={go} busy={busy}>
+          <Inspector
+            model={p}
+            data={result}
+            field={field}
+            mode={mode}
+            busy={busy}
+            navigate={(m, i) => {
+              go(m);
+              if (i !== undefined) choose(i === -1 ? "domain" : i);
+            }}
+            parameters={() => open("Parameters")}
+            setField={setField}
+            hidden={p.items.flatMap((s, i) => (s.hidden ? [i] : []))}
+            toggle={(i) => edit((d) => (d.items[i].hidden = !d.items[i].hidden))}
+            equations={(rows) =>
+              edit((d) => {
+                if (rows) d.equations = rows;
+                else delete d.equations;
+              })
+            }
+            append={(f) => {
+              if (!result) return;
+              const next = { ...result, fields: [...result.fields, f] };
+              data(next);
+              studies.set((old) => old.map((r) => (r.run === runId ? { ...r, data: next } : r)));
+              choose("result");
+              setField(result.fields.length);
+            }}
+            runs={studies.runs.map((r) => "#" + r.run + " · " + r.project.name)}
+            current={studies.runs.findIndex((r) => r.run === runId)}
+            restore={(i) => restore(studies.runs[i])}
+            remove={(i) => studies.set((old) => old.filter((_, j) => i !== j))}
+          />
+        </Modes>
+        <button className="find-command" title="Commands (⌘ K)" onClick={library}>
+          <Command />
+          Commands
+        </button>
         <button
           className={busy ? "stop" : "primary"}
           id={active ? "solve" : undefined}
@@ -757,7 +798,7 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
           ) : (
             <>
               <Play />
-              Run study
+              {p.equations ? "Solve equations" : "Run study"}
             </>
           )}
         </button>
@@ -765,6 +806,7 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
       <main>
         <div className="model2 dock" key={mode}>
           <nav>
+            <ExampleGuide name={p.name} mode={mode} mesh={() => go("Mesh")} />
             <div className="dock-title">
               {mode}
               <small>{mode === "Geometry" || mode === "Materials" ? p.items.length + " regions" : ""}</small>
@@ -781,7 +823,13 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
                           i,
                           (s.group ? "↳ " : "") + s.name,
                           <Icon style={{ color: color(i) }} />,
-                          s.op !== "layer" ? s.op : p.physics.optical ? (s.mat.tensor ? "εᵣ" : "n " + numeric(s.mat.n, 5)) : "",
+                          s.op !== "layer"
+                            ? s.op
+                            : p.physics.optical
+                              ? s.mat.tensor
+                                ? "εᵣ"
+                                : "n " + numeric(s.mat.n, 5)
+                              : "",
                         )}
                         <button
                           title={s.hidden ? "Show in drawing" : "Hide in drawing · still solved"}
@@ -789,7 +837,10 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
                         >
                           {s.hidden ? <EyeOff /> : <Eye />}
                         </button>
-                        <button title={s.locked ? "Unlock" : "Lock"} onClick={() => edit((d) => (d.items[i].locked = !s.locked))}>
+                        <button
+                          title={s.locked ? "Unlock" : "Lock"}
+                          onClick={() => edit((d) => (d.items[i].locked = !s.locked))}
+                        >
                           {s.locked ? <Lock /> : <Unlock />}
                         </button>
                       </div>
@@ -857,7 +908,8 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
                   <section className="group">
                     Triangle {cell}
                     <p>
-                      Quality {result.quality[cell].toFixed(5)} · {p.items[result.labels[cell] - 1]?.name ?? "Background"}
+                      Quality {result.quality[cell].toFixed(5)} ·{" "}
+                      {p.items[result.labels[cell] - 1]?.name ?? "Background"}
                     </p>
                   </section>
                 )}
@@ -1017,13 +1069,19 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
                   onChange={(event) => {
                     const [axis, side] = event.target.value.split(":") as ["x" | "y", string];
                     const size = axis === "x" ? "w" : "h";
-                    if (ids.some((i) => p.items[i].bind?.[axis])) return message("Clear the position binding before aligning.");
+                    if (ids.some((i) => p.items[i].bind?.[axis]))
+                      return message("Clear the position binding before aligning.");
                     const left = Math.min(...ids.map((i) => p.items[i][axis] - p.items[i][size] / 2));
                     const right = Math.max(...ids.map((i) => p.items[i][axis] + p.items[i][size] / 2));
                     edit((d) => {
                       for (const i of ids) {
                         const s = d.items[i];
-                        s[axis] = side === "min" ? left + s[size] / 2 : side === "max" ? right - s[size] / 2 : (left + right) / 2;
+                        s[axis] =
+                          side === "min"
+                            ? left + s[size] / 2
+                            : side === "max"
+                              ? right - s[size] / 2
+                              : (left + right) / 2;
                       }
                     });
                     multi(extra);
@@ -1263,7 +1321,17 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
           style={{ left: clamp(menu[0], 4, innerWidth - 205), top: clamp(menu[1], 4, innerHeight - 304) }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {["Copy", "Paste", "Duplicate", "Create array", "Materials", "Parameters", "Delete", "Fit view", "Diagnostics"]
+          {[
+            "Copy",
+            "Paste",
+            "Duplicate",
+            "Create array",
+            "Materials",
+            "Parameters",
+            "Delete",
+            "Fit view",
+            "Diagnostics",
+          ]
             .filter((k) => actions[k])
             .map((k) => (
               <button key={k} onClick={() => invoke(k)}>
@@ -1366,10 +1434,11 @@ export function Workspace({ initial, active, light, change, launch, save }: Prop
         <div className="grow" />
         {result && (
           <small>
-            {result.cells.length.toLocaleString()} triangles {result.seconds ? " · " + result.seconds.toFixed(2) + " s" : ""}
+            {result.cells.length.toLocaleString()} triangles{" "}
+            {result.seconds ? " · " + result.seconds.toFixed(2) + " s" : ""}
           </small>
         )}
-        <PhysicsMark kind={physicsKind(p.physics)} label />
+        <PhysicsMark kind={p.equations ? "equations" : physicsKind(p.physics)} label />
       </footer>
       {error && (
         <button className="alert" role="alert" onClick={() => message("")}>

@@ -1,0 +1,218 @@
+import { prepare } from "./project3";
+import { parse, type Project, type Result, type Point, type View } from "./model";
+import { parseVolume, type Volume, type Vec, type VolumeResult } from "./solid";
+import type { Study } from "./presets";
+import type { Reference, Palette } from "./analysis";
+import type { Scan } from "./solver";
+import type { Run } from "./project3";
+import type { Series } from "./panels3";
+import { checkEquations } from "./equations";
+
+export type SectionState = {
+  runs: Reference[];
+  jobs: Project[];
+  logs: string[];
+  scan: Scan | null;
+  view: View;
+  point: Point | null;
+  pin: import("./model").Curve | null;
+  vertical: boolean;
+  paired: boolean;
+  outlines: boolean;
+  field: number;
+  runId: number;
+  palette: Palette | "Auto";
+  reference: Reference | null;
+  overlay: boolean;
+  log: boolean;
+  mesh: Result | null;
+};
+export type VolumeState = {
+  runs: Run[];
+  runId: number;
+  refId: number;
+  fieldIndex: number;
+  view: string;
+  axis: number;
+  position: number;
+  level: number;
+  options: {
+    overlay: boolean;
+    cross: boolean;
+    arrows: number;
+    grid: boolean;
+    frame: boolean;
+    paths: boolean;
+    local: boolean;
+    camera: string;
+    palette: string;
+    revision: number;
+    normal?: Vec;
+    pose?: object;
+  };
+  probes: Vec[];
+  hidden: number[];
+  quality: string;
+  meshView: string;
+  configs: { name: string; project: Volume; study: Series }[];
+  study: Series;
+  report: string[];
+  mesh: VolumeResult | null;
+  pair: boolean;
+  sampling: string;
+  manual: boolean;
+  low: number;
+  high: number;
+  log: boolean;
+};
+type Payload =
+  | { kind: "section"; model: Project; state: SectionState }
+  | { kind: "volume"; model: Volume; state: VolumeState }
+  | { kind: "guided"; model: Study; state: import("./presets").GuidedState };
+const limit = 256 * 1024 * 1024;
+export const runtime = () =>
+  fetch("/api/runtime").then((r) => {
+    if (!r.ok) throw Error("Runtime unavailable");
+    return r.json();
+  });
+export function downloadBlob(data: Blob, name: string) {
+  const url = URL.createObjectURL(data),
+    link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+export async function saveArchive(payload: Payload, name: string) {
+  const meta = await runtime();
+  if (new Blob([JSON.stringify(payload.model)]).size > 131072)
+    throw Error("Inputs exceed 128 KiB. Reduce selections before saving.");
+  const raw = new Blob([
+    JSON.stringify({ schema: "ofem/1", saved: new Date().toISOString(), runtime: meta, ...payload }),
+  ]);
+  if (raw.size > limit) throw Error("Project exceeds 256 MiB. Remove runs before saving.");
+  const compressed = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  downloadBlob(compressed, (name || "project") + ".ofem");
+}
+export async function openArchive(file: File): Promise<Payload> {
+  if (file.size > limit || !file.name.toLowerCase().endsWith(".ofem"))
+    throw Error("Choose a compressed .ofem project.");
+  const stream = file.stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const chunks: BlobPart[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await stream.cancel();
+      throw Error("Project exceeds 256 MiB.");
+    }
+    chunks.push(value);
+  }
+  const project = JSON.parse(await new Blob(chunks).text());
+  if (
+    project.schema !== "ofem/1" ||
+    typeof project.runtime?.engine !== "string" ||
+    !["guided", "section", "volume"].includes(project.kind)
+  )
+    throw Error("Unsupported archive.");
+  const payload = project as Payload;
+  if (payload.kind === "guided") {
+    const { options, output } = payload.state;
+    if (
+      !options ||
+      !Array.isArray(options.overlays) ||
+      !Number.isInteger(options.mode) ||
+      !payload.model?.settings ||
+      payload.model.optifem !== 1 ||
+      (output &&
+        (!Array.isArray(output.field?.data) || !Array.isArray(output.profile?.data) || !Array.isArray(output.metrics)))
+    )
+      throw Error("Invalid guided study.");
+    return payload;
+  }
+  const dimension = payload.kind === "volume" ? 3 : 2;
+  const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
+  if (payload.kind === "volume") models.push(...payload.state.configs.map((c) => c.project));
+  else models.push(...payload.state.jobs, ...(payload.state.reference ? [payload.state.reference.project] : []));
+  for (const model of models) {
+    if (model.format !== dimension || new Blob([JSON.stringify(model)]).size > 131072) throw Error("Invalid model.");
+    if (model.format === 2) parse(model);
+    else prepare(parseVolume(model));
+    if (model.equations) checkEquations(model.equations, dimension);
+  }
+  const state = payload.state;
+  if (!Number.isSafeInteger(state.runId) || state.runId < 0 || !Array.isArray(state.runs))
+    throw Error("Invalid study history.");
+  const ids = state.runs.map((r) => ("id" in r ? r.id : r.run));
+  if (new Set(ids).size !== ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1))
+    throw Error("Invalid run IDs.");
+  if (payload.kind === "volume") {
+    const s = payload.state;
+    if (
+      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"].includes(s.view) ||
+      ![0, 1, 2].includes(s.axis) ||
+      !s.options ||
+      !Array.isArray(s.probes) ||
+      !Array.isArray(s.hidden) ||
+      typeof s.quality !== "string" ||
+      typeof s.meshView !== "string" ||
+      !Array.isArray(s.configs) ||
+      !Array.isArray(s.report) ||
+      !s.study ||
+      !Number.isInteger(s.study.count) ||
+      s.study.count < 2 ||
+      s.study.count > 32 ||
+      ![s.position, s.level, s.low, s.high].every(Number.isFinite) ||
+      (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
+    )
+      throw Error("Invalid volume settings.");
+    const run = s.runs.find((r) => r.id === s.runId);
+    if (s.runId && (!run || !run.data.fields[s.fieldIndex])) throw Error("Missing volume solution.");
+  } else {
+    const s = payload.state;
+    if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
+      throw Error("Invalid section settings.");
+    if (s.view === "result" && !(s.mesh ?? s.runs.find((r) => r.run === s.runId)?.data)?.fields[s.field])
+      throw Error("Missing section solution.");
+  }
+  const results: (Result | VolumeResult)[] = payload.state.runs.map((r) => r.data);
+  if (payload.state.mesh) results.push(payload.state.mesh);
+  if (payload.kind === "section" && payload.state.reference) results.push(payload.state.reference.data);
+  for (const r of results) {
+    if (
+      dimension === 3 &&
+      (!("volumes" in r) ||
+        r.volumes.length !== r.cells.length ||
+        r.ratios.length !== r.cells.length ||
+        !r.quality ||
+        !Array.isArray(r.quality.histogram))
+    )
+      throw Error("Invalid tetrahedral mesh.");
+    if (
+      dimension === 2 &&
+      (!("observables" in r) || !Array.isArray(r.observables) || r.quality.length !== r.cells.length)
+    )
+      throw Error("Invalid triangular mesh.");
+    if (
+      !r.points.length ||
+      !r.cells.length ||
+      r.points.some((p) => p.length !== dimension || !p.every(Number.isFinite)) ||
+      r.cells.some(
+        (c) => c.length !== dimension + 1 || !c.every((i) => Number.isInteger(i) && i >= 0 && i < r.points.length),
+      ) ||
+      r.labels.length !== r.cells.length ||
+      !Array.isArray(r.metrics) ||
+      r.fields.some(
+        (f) =>
+          typeof f.name !== "string" ||
+          typeof f.unit !== "string" ||
+          f.values.length !== (dimension === 2 ? r.cells.length : r.points.length) ||
+          !f.values.every(Number.isFinite),
+      )
+    )
+      throw Error("Invalid result arrays.");
+  }
+  return payload;
+}

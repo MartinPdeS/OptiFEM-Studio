@@ -23,7 +23,7 @@ def volume():
     )
 
 
-@pytest.mark.parametrize("backend", fem.available_backends() if hasattr(fem, "available_backends") else [])
+@pytest.mark.parametrize("backend", fem.available_backends())
 def test_joule_compute(volume, backend):
     """Match both electrical and thermal stages to direct LU."""
     direct = calculate(project=volume, solve=True)
@@ -32,13 +32,10 @@ def test_joule_compute(volume, backend):
     assert dict(data["metrics"]) == pytest.approx(dict(direct["metrics"]), rel=1e-8)
 
 
-def test_direct_only_core(volume, monkeypatch):
-    """Support projects opened with the original 0.12 CPU solver."""
-    monkeypatch.delattr(fem, "available_backends", raising=False)
-    data = calculate(project=dict(volume, compute="cpu"), solve=True)
-    assert data["compute"] == "Direct CPU · float64"
-    with pytest.raises(ValueError, match="direct CPU"):
-        calculate(project=dict(volume, compute="cuda"), solve=True)
+def test_invalid_backend(volume):
+    """Reject an invalid compute backend rather than silently selecting CPU."""
+    with pytest.raises(ValueError):
+        calculate(project=dict(volume, compute="unknown"), solve=True)
 
 
 def test_joule_volume(volume):
@@ -82,10 +79,10 @@ def test_construction(volume):
         calculate(project=volume, solve=True)
 
 
-def test_wave_volume(volume):
+@pytest.mark.parametrize("method", ["direct","fgmres"])
+def test_wave_volume(volume,method):
     """Exclude computational absorber cells from the physical display grid."""
-    pytest.importorskip("scipy")
-    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16])
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16],linearSolver=method)
     result = calculate(project=volume, solve=True)
     assert len(result["points"]) == 5 * 5 * 17
     assert max(map(max, result["cells"])) < len(result["points"])
@@ -153,7 +150,6 @@ def test_sphere_refinement(volume):
 
 def test_fitted_pml(volume):
     """Keep the PML plane fixed when slab interfaces lie between grid lines."""
-    pytest.importorskip("scipy")
     slab = dict(kind="box", center=[0, 0, 0.017], size=[0.3, 0.25, 0.23], op="layer", mat=volume["bg"])
     volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16], items=[slab])
     result = calculate(project=volume, solve=True)

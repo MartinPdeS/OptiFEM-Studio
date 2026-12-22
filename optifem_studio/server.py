@@ -1,6 +1,8 @@
 """Loopback HTTP and WebSocket transport for the packaged Studio application."""
 
 import asyncio
+import OptiFEM
+from importlib.metadata import version
 import json
 from pathlib import Path
 import sys
@@ -34,6 +36,11 @@ def application():
     async def plotting():
         """Load the local Plotly runtime only for the example explorer."""
         return FileResponse(Path(plotly_file).parent / "package_data" / "plotly.min.js", media_type="text/javascript")
+
+    @app.get("/api/runtime")
+    async def runtime():
+        """Identify the numerical environment for portable study archives."""
+        return {"engine": OptiFEM.__version__, "studio":version("OptiFEM-Studio"), "python":sys.version.split()[0]}
 
     @app.get("/api/examples")
     async def presets():

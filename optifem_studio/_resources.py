@@ -105,14 +105,16 @@ class ScatteringBudget:
             Memory in MiB, rough seconds and an actionable blocking reason.
             Estimates are planning heuristics, not allocator or runtime caps.
         """
-        if solver not in ("auto", "direct", "iterative"):
+        if solver not in ("auto", "direct", "iterative", "fgmres"):
             raise ValueError("Choose automatic, direct or iterative Maxwell solution.")
-        iterative = solver == "iterative" or (solver == "auto" and unknowns >= 10000)
+        iterative = solver in ("iterative", "fgmres") or (solver == "auto" and unknowns >= 10000)
         # Native geometry, element matrices, COO conversion and result arrays.
         # GMRES stores a 140-vector complex basis and vertex patch inverses.
         # LU fill grows superlinearly on three-dimensional boxes.
         base = 128 + cells * (4 if self.order == 1 else 24) / 1024
         krylov = unknowns * (6 if self.order == 1 else 13) / 1024
+        if solver == "fgmres":
+            krylov += unknowns * 140 * 16 / _MIB
         factor = 240 * (unknowns / 10000) ** 1.55
         work = krylov if iterative else factor
         if solver == "auto" and 10000 <= unknowns < 16000:
@@ -129,4 +131,4 @@ class ScatteringBudget:
             reason = f"RAM estimate {peak:,} MiB exceeds the {self.limit:,} MiB budget. {advice}"
         elif self.minutes and seconds > 60 * self.minutes:
             reason = f"Estimated solve {ceil(seconds):,} s exceeds the {self.minutes:g} min budget. Coarsen the mesh or increase the time budget."
-        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="GMRES" if iterative else "LU", warning=reason)
+        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="FGMRES" if solver == "fgmres" else "GMRES" if iterative else "LU", warning=reason)

@@ -13,7 +13,7 @@ def sphere():
 
 
 def test_dynamic_budget(sphere):
-    """Pass the legacy cell limit and reject the same solve with less available memory."""
+    """Fit a large mesh and reject the same solve with less available memory."""
     sphere["grid"] = [15] * 3
     with patch("optifem_studio._resources.available_memory", return_value=(8192, False)):
         result = calculate(project=sphere, solve=False)
@@ -34,7 +34,6 @@ def test_dynamic_budget(sphere):
 @pytest.mark.parametrize("order", [1, 2])
 def test_exact_numbering(sphere, order):
     """Check that preflight includes fitted boundaries, PML and local enrichment."""
-    pytest.importorskip("scipy")
     sphere.update(order=order, grid=[4] * 3, linearSolver="iterative")
     with patch("optifem_studio._resources.available_memory", return_value=(8192, False)):
         preview = calculate(project=sphere, solve=False)

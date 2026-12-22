@@ -47,9 +47,23 @@ export function runJob<T>(
 export type Scan = { key: string; unit: string; labels: string[]; rows: number[][] };
 export function parameterList(p: Project) {
   const variables: { key: string; unit: string; set: (project: Project, n: number) => void; value: number }[] = [];
-  if (p.physics.optical)
-    variables.push({ key: "Wavelength", unit: "nm", value: p.study.wavelength, set: (doc, n) => (doc.study.wavelength = n) });
-  if (p.physics.electric !== "off")
+  p.equations?.forEach((row, i) => {
+    for (const k of ["diffusion", "reaction", "source"] as const)
+      variables.push({
+        key: row.name + " · " + k,
+        value: row[k],
+        unit: "SI",
+        set: (doc, n) => (doc.equations![i][k] = n),
+      });
+  });
+  if (!p.equations && p.physics.optical)
+    variables.push({
+      key: "Wavelength",
+      unit: "nm",
+      value: p.study.wavelength,
+      set: (doc, n) => (doc.study.wavelength = n),
+    });
+  if (!p.equations && p.physics.electric !== "off")
     p.bc.electric.forEach((bc, i) => {
       if (bc.type === "fixed")
         variables.push({

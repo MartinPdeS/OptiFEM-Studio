@@ -1,11 +1,9 @@
 """Optional local Studio workspace and chart checks."""
 
-import base64
-import json
 from unittest.mock import patch
 import numpy as np
 import pytest
-from optifem_studio.studio import main, _simulate, _figures, create_app, _read_project, _INPUTS
+from optifem_studio.studio import main, _simulate, _figures, create_app, _validate_project, _INPUTS
 
 
 def test_local_dashboard():
@@ -72,13 +70,12 @@ def test_studio_project():
     settings = dict.fromkeys(_INPUTS, 1)
     settings.update(preset="Pockels strip", symmetry="Full domain", gap=-5, r11=16.5)
     for changes in ({}, {"r11": float("inf")}, {"unknown": 2}, {"symmetry": "Ex parity"}, {"gap": True}, {"height": None}):
-        payload = json.dumps({"optifem": 1, "settings": settings | changes}).encode()
-        contents = "data:application/json;base64," + base64.b64encode(payload).decode()
+        data = {"optifem": 1, "settings": settings | changes}
         if changes:
             with pytest.raises(ValueError):
-                _read_project(contents=contents)
+                _validate_project(data=data)
         else:
-            assert _read_project(contents=contents) == settings
+            assert _validate_project(data=data) == settings
 
 
 @pytest.mark.parametrize(("preset", "coefficient"), [("Heated strip", "dndt"), ("Pockels strip", "r11")])

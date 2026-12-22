@@ -67,7 +67,11 @@ if __name__ == "__main__":
             name = model["name"]
             data = calculate(project=model, solve=True)
             physics = model["physics"]
-            if name == "Current bottleneck":
+            if name == "Diffusion relay":
+                quantity = "Signal"
+            elif name == "Drifting plume":
+                quantity = "Tracer"
+            elif name == "Current bottleneck":
                 quantity = "Joule heating"
             elif physics["heat"]:
                 quantity = "Temperature"

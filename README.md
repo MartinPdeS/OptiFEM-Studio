@@ -1,8 +1,17 @@
 # OptiFEM Studio
 
-Build a cross-section or 3D model, inspect its mesh, run a study and compare fields in a local browser workspace. Start with an example such as **Mie sphere** or **Buried heat source**.
+**Our goal is to make OptiFEM Studio an open-source equivalent of COMSOL Multiphysics for optics and coupled physics.**
 
-Studio includes the React interface, local Python server and simulation worker. [OptiFEM](https://github.com/MartinPdeS/OptiFEM) provides the numerical solvers. Studio supports OptiFEM 0.12.x and 0.13.x. Selectable compute backends require OptiFEM 0.13.x.
+Studio runs locally in your browser. You can draw a 2D cross section or build a 3D model, assign materials, inspect the mesh and compare solved fields. [OptiFEM](https://github.com/MartinPdeS/OptiFEM) is the open-source finite element engine behind those calculations.
+
+## Build a study
+
+1. Open a cross section or 3D volume. Try **Buried heat source** for conduction or **Mie sphere** for scattering.
+2. Open **Model tree** to inspect geometry, materials, physics, the mesh and studies. Use **Equations** to define up to four coupled steady scalar fields.
+3. Review **Checks**, solve, and compare datasets. Drag either 3D view to rotate both. In **Plot settings**, enter a plane normal to cut a volume at an angle.
+4. Use **Publish** for an HTML report, CSV, Python, SVG or PNG. Save an **.ofem** archive to reopen inputs and solved fields.
+
+This checkout requires OptiFEM 0.14.x. The application opens only the new compressed `.ofem` format. Old JSON project files and COMSOL model files are unsupported. Browser recovery covers inputs only. Save solved projects explicitly before closing a tab.
 
 ## Run locally
 

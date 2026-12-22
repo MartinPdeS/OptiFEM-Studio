@@ -16,9 +16,20 @@ import {
 export const modes = ["Geometry", "Materials", "Physics", "Mesh", "Study", "Results"] as const;
 export type Mode = (typeof modes)[number];
 const icons = [Box, SwatchBook, Orbit, Triangle, SlidersHorizontal, ChartSpline];
-export function Modes({ mode, go, busy }: { mode: Mode; go: (m: Mode) => void; busy?: boolean }) {
+export function Modes({
+  mode,
+  go,
+  busy,
+  children,
+}: {
+  children?: React.ReactNode;
+  mode: Mode;
+  go: (m: Mode) => void;
+  busy?: boolean;
+}) {
   return (
     <div className="work-modes" role="group" aria-label="Workspace">
+      {children}
       {modes.map((name, i) => {
         const Icon = icons[i];
         return (
@@ -49,6 +60,7 @@ const physicsMarks = {
   heat: [Flame, "Heat transfer"],
   joule: [Heater, "Joule heating"],
   coupled: [Layers, "Multiphysics"],
+  equations: [Orbit, "Custom equations"],
   off: [Orbit, "No active physics"],
 } as const;
 export function physicsKind({ optical, heat, electric }: Project["physics"]): keyof typeof physicsMarks {

@@ -21,6 +21,7 @@ type PlotAPI = {
   toImage: (el: Element, options: object) => Promise<string>;
   downloadImage: (el: Element, options: object) => Promise<void>;
   react: (el: HTMLElement, data: object[], layout: object, config: object) => Promise<void>;
+  relayout: (el: Element, changes: object) => Promise<void>;
   purge: (el: HTMLElement) => void;
   Plots: { resize: (el: HTMLElement) => void };
 };
@@ -50,10 +51,25 @@ export function Chart({
     };
   }, [interactive]);
   useEffect(() => {
-    const el = ref.current! as HTMLDivElement & { on: (key: string, fn: (event: { points: Position[] }) => void) => void };
+    const el = ref.current! as HTMLDivElement & {
+      on: (key: string, fn: (event: { points: Position[] }) => void) => void;
+    };
     let disposed = false;
     const handlePoint = ({ points }: { points: Position[] }) => {
       if (points[0]) onPoint.current?.(points[0]);
+    };
+    const sync = (event: Record<string, unknown>) => {
+      const pose = event["scene.camera"];
+      if (!pose || !interactive) return;
+      el.dataset.pose = JSON.stringify(pose);
+      const twin = el.closest(".twin")?.querySelectorAll(".js-plotly-plot");
+      twin?.forEach((other) => {
+        if (other === el || el.dataset.syncing) return;
+        const target = other as HTMLElement;
+        target.dataset.pose = el.dataset.pose;
+        target.dataset.syncing = "true";
+        window.Plotly.relayout(target, { "scene.camera": pose }).finally(() => delete target.dataset.syncing);
+      });
     };
     const obs = new ResizeObserver(() => {
       if (el.clientWidth) window.Plotly.Plots.resize(el);
@@ -78,6 +94,7 @@ export function Chart({
         );
         if (disposed) return;
         obs.observe(el);
+        if (interactive) (el as unknown as { on: (key: string, fn: typeof sync) => void }).on("plotly_relayout", sync);
         if (click) el.on("plotly_click", handlePoint);
       })
       .catch(() => {
@@ -87,6 +104,10 @@ export function Chart({
       disposed = true;
       obs.disconnect();
       if (interactive) {
+        (el as HTMLElement & { removeListener?: (key: string, fn: typeof sync) => void }).removeListener?.(
+          "plotly_relayout",
+          sync,
+        );
         (el as HTMLElement & { removeListener?: (key: string, fn: typeof handlePoint) => void }).removeListener?.(
           "plotly_click",
           handlePoint,
@@ -100,31 +121,54 @@ export function Chart({
   return <div className="chart" ref={ref} />;
 }
 const opts = (names: string[]) => Object.fromEntries(names.map((v) => [v, v]));
+export type GuidedState = {
+  output?: Output;
+  comparison?: { key: string; curves: object[]; caption: string };
+  options: {
+    quantity: string;
+    part: string;
+    direction: string;
+    overlays: string[];
+    mode: number;
+    probe: Position | null;
+  };
+};
 export function Preset({
+  session,
+  register,
   doc,
   active,
   light,
   change,
 }: {
   doc: Study;
+  session?: GuidedState;
+  register: (snapshot?: () => GuidedState) => void;
   active: boolean;
   light: boolean;
   change: (doc: Study, dirty: boolean) => void;
 }) {
   const [library, set] = useState<Record<string, { settings: Settings; symmetries: string[] }>>({});
-  const [out, result] = useState<Output>(),
+  const [out, result] = useState<Output | undefined>(session?.output),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [comparison, pin] = useState<{ key: string; curves: object[]; caption: string }>();
-  const [options, view] = useState({
-    quantity: "",
-    part: "Magnitude",
-    direction: "Auto",
-    overlays: ["Core"],
-    mode: 0,
-    probe: null as Position | null,
+  const [comparison, pin] = useState<GuidedState["comparison"]>(session?.comparison);
+  const [options, view] = useState(
+    session?.options ?? {
+      quantity: "",
+      part: "Magnitude",
+      direction: "Auto",
+      overlays: ["Core"],
+      mode: 0,
+      probe: null as Position | null,
+    },
+  );
+  const [solved, solve] = useState<Study | undefined>(session?.output ? doc : undefined);
+  useEffect(() => {
+    register(() => ({ output: out, comparison, options }));
+    return () => register();
   });
-  const [solved, solve] = useState<Study>();
+  const restored = useRef(!!session?.output);
   const s = doc.settings,
     n = s.preset,
     eme = n === "EME cavity",
@@ -141,6 +185,10 @@ export function Preset({
       .catch(() => warn("Cannot load examples."));
   }, []);
   useEffect(() => {
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     if (!solved) return;
     const controller = new AbortController();
     wait(true);
@@ -182,7 +230,9 @@ export function Preset({
       />
     );
   }
-  const key = [eme ? "ports" : out?.quantity, options.part, options.direction, options.overlays.includes("Log")].join("/");
+  const key = [eme ? "ports" : out?.quantity, options.part, options.direction, options.overlays.includes("Log")].join(
+    "/",
+  );
   const compare = comparison?.key === key;
   return (
     <div hidden={!active} className="workspace">
@@ -314,7 +364,10 @@ export function Preset({
                     label={k}
                     value={options.overlays.includes(k)}
                     onChange={(v) =>
-                      view({ ...options, overlays: v ? [...options.overlays, k] : options.overlays.filter((x) => x !== k) })
+                      view({
+                        ...options,
+                        overlays: v ? [...options.overlays, k] : options.overlays.filter((x) => x !== k),
+                      })
                     }
                   />
                 ))}
@@ -334,7 +387,11 @@ export function Preset({
                     onChange={(direction) => view({ ...options, direction })}
                   />
                 )}
-                <button onClick={() => pin(comparison ? undefined : { key, curves: out.curves, caption: n + " · " + out.title })}>
+                <button
+                  onClick={() =>
+                    pin(comparison ? undefined : { key, curves: out.curves, caption: n + " · " + out.title })
+                  }
+                >
                   <Pin />
                   {comparison ? "Unpin" : "Pin profile"}
                 </button>

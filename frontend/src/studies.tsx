@@ -31,12 +31,12 @@ print(output.resolve())
     p.name + ".py",
   );
 }
-export function useStudies() {
-  const [runs, set] = useState<Reference[]>([]),
-    [jobs, queue] = useState<Project[]>([]),
+export function useStudies(session?: import("./archive").SectionState) {
+  const [runs, set] = useState<Reference[]>(session?.runs ?? []),
+    [jobs, queue] = useState<Project[]>(session?.jobs ?? []),
     [stage, status] = useState(""),
-    [logs, write] = useState<string[]>([]);
-  const seq = useRef(0),
+    [logs, write] = useState<string[]>(session?.logs ?? []);
+  const seq = useRef(Math.max(0, ...runs.map((r) => r.run))),
     working = useRef<AbortController | null>(null);
   function log(msg: string) {
     write((prev) => [new Date().toLocaleTimeString() + "  " + msg, ...prev].slice(0, 200));
@@ -255,12 +255,16 @@ export function Dock({
                         strokeWidth="2"
                         points={logValues
                           .map((v, i) =>
-                            [3 + (274 * i) / Math.max(1, residuals.length - 1), 5 + (74 * (hi - v)) / (hi - lo || 1)].join(","),
+                            [
+                              3 + (274 * i) / Math.max(1, residuals.length - 1),
+                              5 + (74 * (hi - v)) / (hi - lo || 1),
+                            ].join(","),
                           )
                           .join(" ")}
                       />
                     </svg>
-                    {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} · {numeric(residuals.at(-1)!)}
+                    {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} ·{" "}
+                    {numeric(residuals.at(-1)!)}
                   </section>
                 )}
               </div>

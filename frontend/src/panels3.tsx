@@ -300,7 +300,11 @@ export function Boundaries({
         <Choice
           label="Pick on"
           value={String(scope)}
-          choices={{ "-1": "Domain planes", 0: "Outer mesh", ...Object.fromEntries(layers.map((s, i) => [i + 1, s.name])) }}
+          choices={{
+            "-1": "Domain planes",
+            0: "Outer mesh",
+            ...Object.fromEntries(layers.map((s, i) => [i + 1, s.name])),
+          }}
           onChange={(v) => setScope(+v)}
         />
         {scope >= 0 && (
@@ -375,7 +379,9 @@ export function Sizing({ p, edit, targets }: Pick<Common, "p" | "edit"> & { targ
         {["Coarse", "Normal", "Fine"].map((name, i) => (
           <button
             key={name}
-            aria-pressed={p.physics === "scattering" ? p.waveSteps === steps[i] : p.grid.every((n, k) => grids[i][k] === n)}
+            aria-pressed={
+              p.physics === "scattering" ? p.waveSteps === steps[i] : p.grid.every((n, k) => grids[i][k] === n)
+            }
             onClick={() =>
               edit((d) => {
                 rescaleGrid(d, grids[i]);
@@ -397,8 +403,8 @@ export function Sizing({ p, edit, targets }: Pick<Common, "p" | "edit"> & { targ
             onChange={(v) => edit((d) => (d.waveSteps = v))}
           />
           <p>
-            {p.waveSteps ? "Tracks wavelength and background index." : "Manual grid."} Zero local spacing adapts to curvature and
-            material wavelength.
+            {p.waveSteps ? "Tracks wavelength and background index." : "Manual grid."} Zero local spacing adapts to
+            curvature and material wavelength.
           </p>
         </>
       )}
@@ -408,13 +414,15 @@ export function Sizing({ p, edit, targets }: Pick<Common, "p" | "edit"> & { targ
         min={Math.max(...p.size) / maxIntervals}
         value={+spacing.toPrecision(6)}
         onChange={(v) =>
-          edit((d) => rescaleGrid(d, d.size.map((s) => Math.min(maxIntervals, Math.max(2, Math.ceil(s / v - 1e-6)))) as Vec))
+          edit((d) =>
+            rescaleGrid(d, d.size.map((s) => Math.min(maxIntervals, Math.max(2, Math.ceil(s / v - 1e-6)))) as Vec),
+          )
         }
       />
       {(p.physics === "wave" || p.physics === "scattering") && (
         <p>
-          {numeric(p.wavelength / Math.max(p.bg.n, ...p.items.map((s) => s.mat.n)) / spacing, 3)} base steps per shortest
-          wavelength
+          {numeric(p.wavelength / Math.max(p.bg.n, ...p.items.map((s) => s.mat.n)) / spacing, 3)} base steps per
+          shortest wavelength
         </p>
       )}
       {p.items.length > 0 && (
@@ -446,10 +454,15 @@ export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pm
 export type Series = { kind: StudyKind; key: string; start: number; end: number; count: number };
 export function parameters(p: Volume) {
   const values: Record<string, [number, string]> = {};
-  if (p.physics === "wave" || p.physics === "scattering") values.wavelength = [p.wavelength, "µm"];
-  if (contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
-  if (contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
-  p.items.forEach((s, i) => (values["size" + i] = [s.size[0], "µm"]));
+  p.equations?.forEach((row, i) => {
+    for (const k of ["diffusion", "reaction", "source"] as const) values["eq." + i + "." + k] = [row[k], "SI"];
+  });
+  if (!p.equations && (p.physics === "wave" || p.physics === "scattering")) values.wavelength = [p.wavelength, "µm"];
+  if (!p.equations && contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
+  if (!p.equations && contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
+  p.items.forEach((s, i) => {
+    if (!s.bindings?.[0]) values["size" + i] = [s.size[0], "µm"];
+  });
   return values;
 }
 export function variants(p: Volume, study: Series) {
@@ -474,6 +487,14 @@ export function variants(p: Volume, study: Series) {
           d,
           p.grid.map((n, i) => (i === 2 && p.physics === "wave" && p.pml ? n : Math.max(2, Math.round(n * v)))) as Vec,
         );
+    } else if (key.startsWith("eq.")) {
+      const [, index, coefficient] = key.split(".");
+      if (
+        !d.equations?.[+index] ||
+        !(coefficient === "diffusion" || coefficient === "reaction" || coefficient === "source")
+      )
+        throw Error("Choose a valid equation term.");
+      d.equations[+index][coefficient] = v;
     } else if (key.startsWith("size")) {
       const s = d.items[+key.slice(4)];
       s.size[0] = v;
@@ -517,7 +538,12 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
           </div>
           <div className="metric">
             Time per solve
-            <b>~{stats.seconds < 60 ? Math.max(1, Math.round(stats.seconds)) + " s" : numeric(stats.seconds / 60, 2) + " min"}</b>
+            <b>
+              ~
+              {stats.seconds < 60
+                ? Math.max(1, Math.round(stats.seconds)) + " s"
+                : numeric(stats.seconds / 60, 2) + " min"}
+            </b>
           </div>
         </>
       )}
@@ -545,7 +571,10 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
             {stats.fallback ? "fallback" : "at preview"}
           </p>
         )}
-        <p>5–80% per job · 40% default. Time budget 0 disables the check. Estimates can vary with hardware and convergence.</p>
+        <p>
+          5–80% per job · 40% default. Time budget 0 disables the check. Estimates can vary with hardware and
+          convergence.
+        </p>
       </details>
     </Group>
   );
@@ -574,7 +603,7 @@ export function Study3({
   }
   return (
     <>
-      <b>{physics[p.physics]}</b>
+      <b>{p.equations ? "Custom equations" : physics[p.physics]}</b>
       <Group name="Study setup">
         <Choice
           label="Study type"
@@ -584,7 +613,7 @@ export function Study3({
             sweep: "Parameter sweep",
             convergence: "Mesh convergence",
             sensitivity: "Sensitivity",
-            ...(p.physics === "wave" ? { pml: "PML sweep" } : {}),
+            ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
           }}
           onChange={(k) => update(key, k as StudyKind)}
         />
@@ -594,7 +623,14 @@ export function Study3({
               label="Parameter"
               value={key}
               choices={Object.fromEntries(
-                Object.keys(params).map((k) => [k, k.startsWith("size") ? p.items[+k.slice(4)].name + " · size X" : k]),
+                Object.keys(params).map((k) => [
+                  k,
+                  k.startsWith("eq.")
+                    ? p.equations![+k.split(".")[1]].name + " · " + k.split(".")[2]
+                    : k.startsWith("size")
+                      ? p.items[+k.slice(4)].name + " · size X"
+                      : k,
+                ]),
               )}
               onChange={(k) => update(k, study.kind)}
             />
@@ -604,13 +640,18 @@ export function Study3({
               value={study.start}
               onChange={(v) => setStudy({ ...study, start: v })}
             />
-            <NumberBox label="End" unit={params[key][1]} value={study.end} onChange={(v) => setStudy({ ...study, end: v })} />
+            <NumberBox
+              label="End"
+              unit={params[key][1]}
+              value={study.end}
+              onChange={(v) => setStudy({ ...study, end: v })}
+            />
             {study.kind === "sweep" && (
               <NumberBox
                 label="Samples"
                 integer
                 min={2}
-                max={8}
+                max={32}
                 value={study.count}
                 onChange={(v) => setStudy({ ...study, count: v })}
               />
@@ -713,7 +754,10 @@ export function Integrals({ r, p, field }: { r: VolumeResult; p: Volume; field: 
       <Choice
         label="Region"
         value={String(region)}
-        choices={{ 0: "Domain", ...Object.fromEntries(p.items.filter((s) => s.op === "layer").map((s, i) => [i + 1, s.name])) }}
+        choices={{
+          0: "Domain",
+          ...Object.fromEntries(p.items.filter((s) => s.op === "layer").map((s, i) => [i + 1, s.name])),
+        }}
         onChange={(s) => select(+s)}
       />
       <div className="metric">
@@ -802,7 +846,12 @@ export function Convergence({ runs, run }: { runs: Run[]; run: Run }) {
       </select>
       {last.count !== first.count && (
         <svg viewBox="0 0 240 54" className="spark" aria-label={quantity + " by tetrahedron count"}>
-          <polyline fill="none" stroke="currentColor" strokeWidth="1.5" points={plot.map((pt) => pt.join(",")).join(" ")} />
+          <polyline
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            points={plot.map((pt) => pt.join(",")).join(" ")}
+          />
           {plot.map(([x, y], i) => (
             <circle key={i} cx={x} cy={y} r={rows[i].id === run.id ? 4 : 2.5} fill="currentColor">
               <title>

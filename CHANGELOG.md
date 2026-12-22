@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-22
+
+**Breaking change** — Studio 0.2.0 requires OptiFEM 0.14.x and opens only compressed `.ofem` projects. Keep Studio 0.1.0 available if you need to open older JSON projects.
+
+- Browse 50 searchable 2D and 3D examples, inspect their meshes and try guided experiments.
+- Explore tracer drift, coupled diffusion, a dielectric bowtie, a Bragg reflector and thermal vias.
+
+- Save models and solved datasets together in a single project archive.
+- Add a shared model tree, coupled scalar equations, preflight checks, derived fields and study playback.
+- Link 3D comparison cameras, support oblique sections and export figures, data, reports and Python scripts.
+- Offer flexible GMRES for Maxwell studies. Move SciPy to the independent reference tests.
 
 ## 0.1.0 - 2026-12-22
 

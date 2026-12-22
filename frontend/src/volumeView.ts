@@ -33,6 +33,8 @@ export function volumeFigure(
     overlay: boolean;
     cross: boolean;
     arrows: number;
+    normal?: Vec;
+    pose?: object;
   },
   probes: Vec[],
 ) {
@@ -42,14 +44,20 @@ export function volumeFigure(
   const round = view === "Surface" && field?.corner ? [] : roundLayers(p);
   const surfaceView = view === "Surface";
   const size = Math.max(...p.size);
-  const fit = (compact ? 1.02 : 1.55) / size;
+  const fit = (compact ? 0.83 : 1.55) / size;
   const face = axes.indexOf(options.camera);
   const eye =
-    face < 0 ? { x: 1.42, y: -1.6, z: 1.1 } : { x: face === 0 ? 2.4 : 0, y: face === 1 ? -2.4 : 0, z: face === 2 ? 2.4 : 0 };
+    face < 0
+      ? { x: 1.42, y: -1.6, z: 1.1 }
+      : { x: face === 0 ? 2.4 : 0, y: face === 1 ? -2.4 : 0, z: face === 2 ? 2.4 : 0 };
   const scene: Record<string, unknown> = {
     aspectmode: "manual",
     aspectratio: { x: p.size[0] * fit, y: p.size[1] * fit, z: p.size[2] * fit },
-    camera: { eye, up: face === 2 ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 }, projection: { type: "orthographic" } },
+    camera: options.pose ?? {
+      eye,
+      up: face === 2 ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 },
+      projection: { type: "orthographic" },
+    },
     dragmode: "orbit",
     uirevision: String(options.revision),
   };
@@ -115,7 +123,9 @@ export function volumeFigure(
     showscale: true,
   };
   const grid = p.grid;
-  const plane = p.size[axis] * (position - 0.5);
+  const normal = view === "Slice" || view === "Clip" ? options.normal : undefined;
+  const plane =
+    (normal ? normal.reduce((sum, n, i) => sum + Math.abs(n) * p.size[i], 0) : p.size[axis]) * (position - 0.5);
   const threshold = low + (high - low) * level;
   const layers = p.items.filter((s) => s.op === "layer");
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
@@ -127,7 +137,11 @@ export function volumeFigure(
         max = Math.max(...intensity);
       const symmetric = Math.max(Math.abs(min), Math.abs(max));
       const local =
-        !options.range && !options.log && options.local && layers.length === 1 && max - min > 1e-10 * Math.max(1e-30, symmetric);
+        !options.range &&
+        !options.log &&
+        options.local &&
+        layers.length === 1 &&
+        max - min > 1e-10 * Math.max(1e-30, symmetric);
       const tint = p.items[selected] === s ? "#ffb35f" : color(layers.indexOf(s) * 2);
       const rgb = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16));
       // Shade only the design preview. Keep scalar colors independent of illumination.
@@ -243,7 +257,7 @@ export function volumeFigure(
           owners: faces.map((f) => f[4]),
           wire: meshEdges(points, elements ? faces.filter((f) => f[3] !== 0) : faces),
         }
-      : section(r, values, axis, plane, position === 0, shell, field?.corner);
+      : section(r, values, axis, plane, position === 0, shell, field?.corner, normal);
     if (view === "Mesh") {
       if (whole && elements && options.meshView !== "Solids") {
         const domain = faces.filter((f) => !f[3]);
@@ -338,7 +352,7 @@ export function volumeFigure(
             hoverinfo: "skip",
           });
       }
-      if (view === "Slice" && layers.length > smooth.size) {
+      if (view === "Slice" && !normal && layers.length > smooth.size) {
         // Section triangles duplicate their vertices. Match endpoints in
         // physical coordinates to keep only interfaces between regions.
         const edges = new Map<string, number>(),
@@ -373,7 +387,7 @@ export function volumeFigure(
           ...components(wire),
           hoverinfo: "skip",
         });
-      if (view === "Slice" && options.cross)
+      if (view === "Slice" && !normal && options.cross)
         for (const d of [0, 1, 2].filter((k) => k !== axis)) {
           const cut = section(r, values, d, 0, false, [], field?.corner);
           data.push({
@@ -401,7 +415,7 @@ export function volumeFigure(
       });
     }
   }
-  if (view === "Slice") {
+  if (view === "Slice" && !normal) {
     const u = (axis + 1) % 3,
       v = (axis + 2) % 3;
     for (const s of round) {
@@ -447,7 +461,8 @@ export function volumeFigure(
     const steps = grid.map((n) => Math.max(28, n));
     for (let i = 0; i <= steps[0]; i++)
       for (let j = 0; j <= steps[1]; j++)
-        for (let k = 0; k <= steps[2]; k++) lattice.push([i, j, k].map((t, d) => p.size[d] * (t / steps[d] - 0.5)) as Vec);
+        for (let k = 0; k <= steps[2]; k++)
+          lattice.push([i, j, k].map((t, d) => p.size[d] * (t / steps[d] - 0.5)) as Vec);
 
     data.push({
       type: iso ? "isosurface" : "volume",

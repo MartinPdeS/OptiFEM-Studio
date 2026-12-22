@@ -2,6 +2,7 @@
 
 from time import perf_counter
 import numpy as np
+import OptiFEM
 from OptiFEM.materials import AnisotropicMaterial
 from OptiFEM.waveguide import Waveguide
 from OptiFEM.multiphysics import CurrentSolver, ElectricalProperties, ElectrostaticSolver, MultiphysicsMaterial, ThermalProperties, ThermalSolver
@@ -80,7 +81,7 @@ def calculate(*, project, solve, progress=None):
     if isinstance(project, dict) and project.get("format") == 3:
         from .volume import calculate_volume
 
-        return calculate_volume(project=project, solve=solve, progress=progress)
+        return dict(calculate_volume(project=project, solve=solve, progress=progress), engine=OptiFEM.__version__)
     start = perf_counter()
     if project["format"] != 2 or not isinstance(project["items"], list) or len(project["items"]) > 24:
         raise ValueError("Choose an OptiFEM project with at most 24 shapes.")
@@ -127,13 +128,28 @@ def calculate(*, project, solve, progress=None):
     fields = []
     metrics = []
     observables = []
-    result = dict(points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
+    result = dict(engine=OptiFEM.__version__,points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
     triangles = space.points[space.cells]
     sides = np.roll(triangles, -1, axis=1) - triangles
     twice_area = np.abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
     result["quality"] = (2 * np.sqrt(3) * twice_area / np.sum(sides**2, axis=(1, 2))).tolist()
     result["seconds"] = perf_counter() - start
     if not solve:
+        return result
+    if "equations" in project:
+        from .equations import solve_equations
+
+        # Waveguide labels retain Boolean operand slots, while overrides
+        # are numbered by material layers in both editors.
+        layer_numbers = np.cumsum([0, *(op == "layer" for op in operations)])
+        solved, means, residual = solve_equations(space=space,labels=layer_numbers[section.labels],equations=project["equations"],progress=progress)
+        for name,unit,values in solved:
+            fields.append(dict(name=name,unit=unit,values=values[space.cells].mean(axis=1).tolist()))
+        observables.extend(means)
+        metrics.extend([[key,f"{value:.8g}"] for key,value in means])
+        metrics.append(["Relative residual", f"{residual:.3g}"])
+        result["diagnostics"] = dict(unknowns=len(space.points)*len(solved),residuals=[residual])
+        result["seconds"] = perf_counter() - start
         return result
     physics = project["physics"]
     boundaries = project["bc"]

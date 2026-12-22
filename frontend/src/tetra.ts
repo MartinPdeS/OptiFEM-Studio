@@ -2,7 +2,11 @@ import type { Vec, VolumeResult, Scalar } from "./solid";
 
 type Mesh = Pick<VolumeResult, "points" | "cells">;
 const difference = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function buildIndex({ points, cells }: Mesh) {
@@ -15,7 +19,8 @@ function buildIndex({ points, cells }: Mesh) {
       low[k] = Math.min(low[k], point[k]);
       high[k] = Math.max(high[k], point[k]);
     }
-  const bin = (x: number, k: number) => Math.min(n - 1, Math.max(0, Math.floor((n * (x - low[k])) / (high[k] - low[k]))));
+  const bin = (x: number, k: number) =>
+    Math.min(n - 1, Math.max(0, Math.floor((n * (x - low[k])) / (high[k] - low[k]))));
   const rows = new Float64Array(9 * cells.length);
   cells.forEach((cell, i) => {
     const [a, b, c, d] = cell.map((j) => points[j]);
@@ -30,7 +35,8 @@ function buildIndex({ points, cells }: Mesh) {
     const start = [0, 1, 2].map((k) => bin(Math.min(a[k], b[k], c[k], d[k]), k));
     const end = [0, 1, 2].map((k) => bin(Math.max(a[k], b[k], c[k], d[k]), k));
     for (let x = start[0]; x <= end[0]; x++)
-      for (let y = start[1]; y <= end[1]; y++) for (let z = start[2]; z <= end[2]; z++) bins[(x * n + y) * n + z].push(i);
+      for (let y = start[1]; y <= end[1]; y++)
+        for (let z = start[2]; z <= end[2]; z++) bins[(x * n + y) * n + z].push(i);
   });
   return (pt: Vec) => {
     const candidates = bins[(bin(pt[0], 0) * n + bin(pt[1], 1)) * n + bin(pt[2], 2)];
@@ -126,17 +132,20 @@ export function section(
   first: boolean,
   shell: number[][] = [],
   corner?: CornerValue,
+  normal?: Vec,
 ) {
   const vertices: Vec[] = [],
     intensity: number[] = [],
     triangles: Vec[] = [],
     wire: Vec[] = [];
-  const u = (axis + 1) % 3,
-    v = (axis + 2) % 3;
+  // Dropping the dominant normal coordinate gives a nondegenerate projection.
+  const projected = normal ? normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs))) : axis;
+  const u = (projected + 1) % 3,
+    v = (projected + 2) % 3;
   const owners: number[] = [];
   const coordinates: number[][] = [];
   const { points, cells } = mesh;
-  const distances = points.map((pt) => (pt[axis] - plane) * (first ? -1 : 1));
+  const distances = points.map((pt) => ((normal ? dot(pt, normal) : pt[axis]) - plane) * (first ? -1 : 1));
   const tolerance = distances.reduce((m, d) => Math.max(m, Math.abs(d)), 0) * 1e-12;
   const signed = distances.map((d) => (Math.abs(d) < tolerance ? 0 : d));
   for (const group of [cells, shell]) {

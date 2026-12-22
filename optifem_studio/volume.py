@@ -5,20 +5,11 @@ from math import prod
 from time import perf_counter
 import numpy as np
 from .builder import _number
-from OptiFEM.scattering import _scattering_dofs, solve_scattering_3d
+from OptiFEM import solve_scattering_3d
 from ._resources import ScatteringBudget
 from OptiFEM.fullwave import solve_maxwell_3d
-import OptiFEM as fem
-from OptiFEM import _native
-from OptiFEM.space import FunctionSpace, _workers
+from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
-
-
-def _triple(*, values, low=-1e4, high=1e4):
-    """Validate three Cartesian entries with inclusive bounds."""
-    if not isinstance(values, list) or len(values) != 3:
-        raise ValueError("Expected three Cartesian entries.")
-    return np.array([_number(value=v, low=low, high=high) for v in values], dtype=float)
 
 
 def calculate_volume(*, project, solve, progress=None):
@@ -41,7 +32,7 @@ def calculate_volume(*, project, solve, progress=None):
         Geometry uses µm in the editor and meters in the native mesh.
     """
     started = perf_counter()
-    mode = project["physics"]
+    mode = "heat" if "equations" in project else project["physics"]
     if project["format"] != 3 or mode not in (
         "heat",
         "static",
@@ -51,14 +42,15 @@ def calculate_volume(*, project, solve, progress=None):
         "scattering",
     ):
         raise ValueError("Choose a supported 3D study.")
-    size = _triple(values=project["size"], low=0.001)
-    divisions = _triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" else 48))
+    size = triple(values=project["size"], low=0.001)
+    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" else 48))
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
     grid = divisions.astype(int)
     layers = project["pml"] if mode == "wave" else 0
     if type(layers) is not int or layers not in (0, *range(4, 17)):
         raise ValueError("Use zero or 4–16 PML layers.")
+    resources = None
     scattering = mode == "scattering"
     order = project.get("order", 1) if scattering else 1
     if scattering:
@@ -91,74 +83,7 @@ def calculate_volume(*, project, solve, progress=None):
     extent[2] += layers * spacing[2]
     if scattering:
         extent = extended * spacing
-    sample = _native.Sample(extent * 1e-6, -(extent if scattering else size) * 0.5e-6)
-    planes = [size[2] * 0.5e-6] if layers else []
-    # Scale feature targets with the linear resolution relative to Studio's Normal grid.
-    normal_count = 216 if scattering else 5 * 5 * 20 if mode == "wave" else 16 * 12 * 10
-    local_scale = np.cbrt(normal_count / np.prod(grid))
-    # Maxwell already resolves the longitudinal direction with many short intervals.
-    base_target = max(spacing) * (1 if mode == "wave" else 0.8)
-    targets = []
-    caps = {}
-    for i, s in enumerate(solids):
-        name = str(i)
-        center = _triple(values=s["center"])
-        radii = _triple(values=s["size"], low=1e-6) / 2
-        angle = np.deg2rad(_number(value=s.get("angle", 0), low=-360, high=360))
-        cosine, sine = np.cos(angle), np.sin(angle)
-        rotation = np.array([[cosine, -sine, 0], [sine, cosine, 0], [0, 0, 1]])
-        extent_xy = abs(rotation) @ radii if s["kind"] in ("box", "extrusion") else radii
-        if np.any(np.abs(center) + extent_xy > size / 2 + 1e-10):
-            raise ValueError("Keep each solid inside the physical domain.")
-        if scattering and np.any(np.abs(center) + extent_xy >= size / 2):
-            raise ValueError("Leave background around the scatterer on all six sides.")
-        lower = np.maximum(center - extent_xy, -size / 2)
-        upper = np.minimum(center + extent_xy, size / 2)
-        kind = s["kind"]
-        requested = _number(value=s.get("meshSize", 0), low=0, high=1e4)
-        target = 0
-        if kind == "box" and abs(sine * cosine) > 1e-12:
-            sample.add_solid(name, "box", center * 1e-6, radii * 1e-6, rotation)
-            target = min(radii) / 2
-        elif kind == "box":
-            sample.add_box(name, lower * 1e-6, (upper - lower) * 1e-6)
-        elif kind == "sphere" and radii[0] == radii[1] == radii[2]:
-            sample.add_sphere(name, center * 1e-6, radii[0] * 1e-6)
-            target = radii[0] / 3
-        elif kind == "extrusion" or (kind == "cylinder" and radii[0] == radii[1]):
-            polygon = []
-            if kind == "extrusion":
-                vertices = np.asarray(s["points"], dtype=float)
-                if vertices.ndim != 2 or vertices.shape[1] != 2 or not 3 <= len(vertices) <= 32 or not np.all(abs(vertices) <= 0.5):
-                    raise ValueError("Use 3–32 polygon vertices in the normalized footprint.")
-                polygon = (center[:2] + (2 * vertices * radii[:2]) @ rotation[:2, :2].T) * 1e-6
-            sample.add_footprint(name, lower * 1e-6, upper * 1e-6, polygon)
-            caps[i] = (lower[2], upper[2])
-            planes.extend(z * 1e-6 for z in caps[i] if abs(z) < size[2] / 2)
-            target = min(radii[:2]) / (1 if mode == "wave" else 2)
-        else:
-            raise ValueError("Check primitive type and diameters.")
-        if scattering and target:
-            # Resolve the shorter local material wavelength as well as curvature.
-            local_index = _number(value=s["mat"]["n"], low=1e-12, high=100) if s["op"] == "layer" else 1
-            wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
-            if order == 2:
-                target *= 1.8
-            base_target = min(max(spacing) * (0.9 if order == 2 else 0.5), wavelength / (local_index * (6 if order == 2 else 8)))
-        target = requested or min(target * local_scale, base_target)
-        targets.append(float(target))
-        if target:
-            sample.refine_region(name, target * 1e-6, 0)
-    if scattering:
-        # Force mesh planes at both ends of each physical axis.
-        sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
-    try:
-        native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes)
-    except OverflowError as error:
-        if scattering:
-            raise ValueError(f"Mesh preview exceeds {budget:,} tetrahedra under the {resources.limit:,} MiB RAM budget. Increase local spacing or raise the RAM share.") from error
-        raise ValueError(f"Reduce mesh intervals or increase local spacing to stay within {budget:,} tetrahedra.") from error
-    mesh = FunctionSpace._from_native(space=native)
+    mesh, memberships, caps, targets = fitted_mesh(extent=extent, size=size, grid=grid, spacing=spacing, mode=mode, layers=layers, order=order, solids=solids, project=project, budget=budget, resources=resources)
     points = mesh.points * 1e6
     centers = points[mesh.cells].mean(axis=1)
     physical = np.all(abs(centers) < size / 2, axis=1) if scattering else centers[:, 2] < size[2] / 2
@@ -203,8 +128,7 @@ def calculate_volume(*, project, solve, progress=None):
         if project["bg"]["loss"] != 0:
             raise ValueError("Free-space scattering requires a lossless background.")
         active = (index + 1j * loss) ** 2 != project["bg"]["n"] ** 2
-        numbering, unknowns = _scattering_dofs(points=mesh.points, cells=np.sort(mesh.cells, axis=1), active=active, order=order, local_order=True)
-        del numbering
+        unknowns = scattering_size(mesh=mesh, active=active, order=order)
         estimate = resources.estimate(cells=len(labels), unknowns=unknowns, solver=solver)
         if solve and estimate["warning"]:
             raise ValueError(estimate["warning"])
@@ -258,7 +182,7 @@ def calculate_volume(*, project, solve, progress=None):
     if scattering or mode == "wave":
         wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
         if scattering:
-            azimuth, elevation, tilt = np.deg2rad(_triple(values=project.get("angles", [0, 0, 0])))
+            azimuth, elevation, tilt = np.deg2rad(triple(values=project.get("angles", [0, 0, 0])))
             horizontal = np.array([-np.sin(azimuth), np.cos(azimuth), 0])
             direction = np.array([np.cos(elevation) * np.cos(azimuth), np.cos(elevation) * np.sin(azimuth), np.sin(elevation)])
             polarization = np.cos(tilt) * horizontal + np.sin(tilt) * np.cross(direction, horizontal)
@@ -391,6 +315,16 @@ def calculate_volume(*, project, solve, progress=None):
             ]
         )
         return result
+    if "equations" in project:
+        from .equations import solve_equations
+
+        solved, means, residual = solve_equations(space=mesh,labels=labels,equations=project["equations"],progress=progress)
+        for name, unit, values in solved:
+            display(name=name,unit=unit,values=values,nodal=True)
+        metrics.extend(means)
+        metrics.append(["Relative residual",residual])
+        result["studySeconds"]=perf_counter()-started
+        return result
     contacts = project.get("contacts", {})
     if not isinstance(contacts, dict):
         raise ValueError("Invalid boundary assignments.")
@@ -423,14 +357,8 @@ def calculate_volume(*, project, solve, progress=None):
         solver.set_fixed_nodes(nodes=np.unique(triangles), value=value)
 
     backend = project.get("compute", "direct")
-    workers = _workers(workers=project.get("workers", 1))
+    workers = project.get("workers", 1)
     compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
-    # OptiFEM 0.12.0 predates selectable static solver backends.
-    if not hasattr(fem, "available_backends"):
-        if backend not in ("cpu", "direct", "auto"):
-            raise ValueError("This OptiFEM installation supports only direct CPU solves.")
-        compute = {}
-        result["compute"] = "Direct CPU · float64"
     bias = None
     solve_start = perf_counter()
     if mode in ("static", "current", "joule"):
@@ -443,8 +371,7 @@ def calculate_volume(*, project, solve, progress=None):
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=_number(value=project["voltage"]))
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
         bias = electric.solve(**compute)
-        if compute:
-            result["compute"] = f"{bias.backend.upper()} · {bias.precision}"
+        result["compute"] = f"{bias.backend.upper()} · {bias.precision}"
         result["electricResidual"] = bias.residual
         display(name="Potential", unit="V", values=bias.values, nodal=True)
         display(
@@ -474,8 +401,7 @@ def calculate_volume(*, project, solve, progress=None):
         if bias is not None:
             heat.add_joule_heating(current=bias)
         thermal = heat.solve(**compute)
-        if compute:
-            result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
+        result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
         result["thermalResidual"] = thermal.residual
         display(
             name="Heat flux",

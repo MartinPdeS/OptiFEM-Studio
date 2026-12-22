@@ -175,7 +175,10 @@ function Medium({
               <Choice
                 label="Optical model"
                 value={mat.model ?? ""}
-                choices={{ "": "Custom values", ...Object.fromEntries(Object.entries(solids).map(([id, m]) => [id, m[0]])) }}
+                choices={{
+                  "": "Custom values",
+                  ...Object.fromEntries(Object.entries(solids).map(([id, m]) => [id, m[0]])),
+                }}
                 onChange={setModel}
               />
               <fieldset className="material-values" disabled={!!mat.model}>
@@ -372,6 +375,8 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
+  if (p.equations && (node === "physics" || node === "boundary"))
+    return <p>Custom equations active · Model tree → Equations</p>;
   if (node === "physics")
     return (
       <>
@@ -547,7 +552,9 @@ export function FieldSummary({ field, min, max }: { field: { name: string; unit:
           <span className="extreme" key={index}>
             {index ? "Domain max" : "Domain min"}
             <strong title={String(value)}>
-              {Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 1e-3) ? value.toExponential(4) : numeric(value)}
+              {Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 1e-3)
+                ? value.toExponential(4)
+                : numeric(value)}
             </strong>
           </span>
         ))}

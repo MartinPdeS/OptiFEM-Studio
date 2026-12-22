@@ -381,12 +381,6 @@
 .work2 .work-modes button {
   padding: 0 10px;
 }
-.work2 .command-strip {
-  order: 1;
-}
-.work2 .menu-strip {
-  margin-left: auto;
-}
 .work2 .workflow #solve,
 .work2 .workflow .stop {
   order: 2;
@@ -442,15 +436,6 @@
     display: block;
   }
 }
-@media (max-width: 1470px) {
-  .workspace.work2 .command-strip button {
-    font-size: 0;
-    gap: 0;
-  }
-  .workspace.work2 .command-strip button:last-child {
-    display: none;
-  }
-}
 @media (max-width: 1070px) {
   .workspace.work2 .work-modes button {
     font-size: 11px;
@@ -476,9 +461,6 @@
     display: none;
   }
   .work2 .model2 .tree:empty {
-    display: none;
-  }
-  .work2 .workflow .menu-strip {
     display: none;
   }
 }
@@ -615,6 +597,7 @@
   --tone: #f59e6b;
   --tone-dark: #9b480e;
 }
+[data-physics="equations"],
 [data-physics="coupled"] {
   --tone: #2dd4bf;
   --tone-dark: #007568;
@@ -842,4 +825,36 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     max-height: calc(90dvh - 154px);
   }
+}
+
+.work2 .find-command {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--mute);
+  font-size: 12px;
+}
+.example-guide {
+  margin: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--area);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.example-guide summary {
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.example-guide p {
+  margin: 6px 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.example-guide button {
+  font-size: 12px;
 }

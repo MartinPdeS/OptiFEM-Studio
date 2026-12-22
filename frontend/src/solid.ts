@@ -5,6 +5,7 @@ export type Medium = { n: number; loss: number; eps: number; sigma: number; k: n
 export type Contact = "terminal" | "ground" | "sink";
 export type Patch = { meshId: string; faces: Vec[] };
 export type Body = {
+  bindings?: [string, string, string];
   angle?: number;
   medium?: string;
   name: string;
@@ -18,6 +19,9 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
+  parameters?: string;
+  bindings?: [string, string, string];
+  equations?: import("./equations").Equation[];
   contacts?: Partial<Record<Contact, string | Patch>>;
   background?: string;
   media?: { custom?: boolean; id: string; name: string; mat: Medium; model?: string }[];
@@ -31,7 +35,7 @@ export type Volume = {
   maxMinutes?: number;
   compute?: "auto" | "direct" | "cpu" | "metal" | "cuda";
   workers?: number;
-  linearSolver?: "auto" | "direct" | "iterative";
+  linearSolver?: "auto" | "direct" | "iterative" | "fgmres";
   ellipticity?: number;
   shell?: number;
   order?: number;
@@ -45,6 +49,7 @@ export type Volume = {
   wavelength: number;
 };
 export type Scalar = {
+  expression?: string;
   quadratic?: number[];
   name: string;
   unit: string;
@@ -53,6 +58,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  engine?: string;
   points: Vec[];
   meshId: string;
   linearSolve?: { method: string; iterations: number };
@@ -102,6 +108,8 @@ export const volumeCatalog = [
   ["Scattering post", "Maxwell", "Guided TEM wave along an off-center cylinder’s axis."],
   ["Broadside cylinder", "Maxwell", "Illuminate a finite cylinder from the side in free space."],
   ["Mie sphere", "Maxwell", "Compare scattering and absorption with a homogeneous sphere reference."],
+  ["Bragg reflector", "Maxwell", "Reflect a guided wave with three quarter-wave layers."],
+  ["Thermal vias", "Thermal", "Trace heat down three pillars to a cooled base."],
   ["Blank volume", "Custom", "Start with an empty domain and build your own 3D model."],
 ] as const;
 export const examples = volumeCatalog.map(([name]) => name);
@@ -140,6 +148,33 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Bragg reflector":
+      p.physics = "wave";
+      p.size = [0.3, 0.25, 1.5];
+      p.grid = [5, 4, 48];
+      p.items = [-0.375, 0, 0.375].map((z, index) => {
+        const layer = body("box", [0.3, 0.25, 0.125]);
+        layer.center[2] = z;
+        layer.mat.n = 2;
+        layer.name = "Layer " + (index + 1);
+        return layer;
+      });
+      break;
+    case "Thermal vias": {
+      const heater = body("box", [3, 1, 0.2]);
+      heater.center[2] = 0.5;
+      heater.mat.q = 3e14;
+      heater.name = "Heater";
+      p.items.push(heater);
+      for (const x of [-1, 0, 1]) {
+        const via = body("box", [0.5, 0.5, 1.4]);
+        via.center = [x, 0, -0.3];
+        via.mat.k = 80;
+        via.name = "Via " + (x + 2);
+        p.items.push(via);
+      }
+      break;
+    }
     case "Buried heat source": {
       const heater = body("box", [1.5, 1, 0.4]);
       heater.center = [0.25, 0, 0.4];
@@ -205,8 +240,15 @@ export function preset(name: string): Volume {
   return p;
 }
 export function extrude(section: Project): Volume {
-  if ([section.bg, ...section.items.map((s) => s.mat)].some((m) => m.tensor)) throw Error("Extrusion requires scalar indices.");
+  if ([section.bg, ...section.items.map((s) => s.mat)].some((m) => m.tensor))
+    throw Error("Extrusion requires scalar indices.");
   const p = preset("Blank volume");
+  if (section.equations)
+    p.equations = section.equations.map((row) => ({
+      ...row,
+      drift: [...row.drift, 0],
+      faces: [...row.faces, { kind: "flux", value: 0 }, { kind: "flux", value: 0 }],
+    }));
   p.name = section.name + " · 3D";
   p.size = [section.w, section.h, Math.max(section.w, section.h)];
   p.grid = [18, 18, 6];
@@ -235,7 +277,10 @@ export function extrude(section: Project): Volume {
     t.mat = { ...s.mat, loss: s.mat.loss ?? 0 };
     if (s.kind === "polygon") t.points = s.points;
     if (s.kind === "ellipse")
-      t.points = Array.from({ length: 32 }, (_, i) => [Math.cos((i * Math.PI) / 16) / 2, Math.sin((i * Math.PI) / 16) / 2]);
+      t.points = Array.from({ length: 32 }, (_, i) => [
+        Math.cos((i * Math.PI) / 16) / 2,
+        Math.sin((i * Math.PI) / 16) / 2,
+      ]);
     return t;
   });
   return p;
@@ -243,7 +288,8 @@ export function extrude(section: Project): Volume {
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
   const vector = (v: Vec) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-  const medium = (m: Medium) => Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
+  const medium = (m: Medium) =>
+    Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
   if (
     p.media !== undefined &&
     (!Array.isArray(p.media) ||
@@ -283,7 +329,7 @@ export function parseVolume(input: unknown): Volume {
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
     (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
     (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
-    (p.linearSolver !== undefined && !["auto", "direct", "iterative"].includes(p.linearSolver)) ||
+    (p.linearSolver !== undefined && !["auto", "direct", "iterative", "fgmres"].includes(p.linearSolver)) ||
     (p.ramPercent !== undefined && (!Number.isFinite(p.ramPercent) || p.ramPercent < 5 || p.ramPercent > 80)) ||
     (p.maxMinutes !== undefined && (!Number.isFinite(p.maxMinutes) || p.maxMinutes < 0 || p.maxMinutes > 1440)) ||
     (p.waveSteps !== undefined && (!Number.isFinite(p.waveSteps) || p.waveSteps < 2 || p.waveSteps > 24)) ||

@@ -1,7 +1,6 @@
-"""Local browser workspace. Launch with the OptiFEM command."""
+"""Local browser workspace. Launch with the OptiFEM-Studio command."""
 
 import argparse
-import base64
 import json
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -50,30 +49,8 @@ def _symmetries(*, preset):
     return symmetries
 
 
-def _read_project(*, contents):
-    """Read versioned Studio input values without executing or solving a project.
-
-    Parameters
-    ----------
-    contents : str
-        Base64 upload URL for a JSON study, limited to 16 KiB.
-
-    Returns
-    -------
-    dict
-        Finite scalar inputs. The solver checks physical limits on Run.
-    """
-    if not isinstance(contents, str) or len(contents) > 22000:
-        raise ValueError("Invalid study size.")
-    payload = base64.b64decode(contents.partition(",")[2], validate=True)
-    if len(payload) > 16384:
-        raise ValueError("Invalid study size.")
-    data = json.loads(payload)
-    return _validate_project(data=data)
-
-
 def _validate_project(*, data):
-    """Validate a version 1 study for both file and browser requests."""
+    """Validate a guided study request."""
     if not isinstance(data, dict) or data.get("optifem") != 1:
         raise ValueError("Unsupported study format.")
     values = data["settings"]
@@ -366,7 +343,7 @@ def create_app():
     Returns
     -------
     fastapi.FastAPI
-        Offline editor, legacy examples, REST and WebSocket solver endpoints.
+        Offline editor, guided studies, REST and WebSocket solver endpoints.
         Install the optional GUI dependencies to use this factory.
     """
     from .server import application

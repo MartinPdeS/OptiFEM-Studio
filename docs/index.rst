@@ -1,5 +1,20 @@
-Multiphysics Studio
-===================
+OptiFEM Studio
+==============
+
+**Our goal is to make OptiFEM Studio an open-source equivalent of COMSOL Multiphysics for optics and coupled physics.**
+
+Studio provides the browser interface for building 2D and 3D models,
+assigning materials, inspecting meshes and comparing results.
+The `OptiFEM <https://github.com/MartinPdeS/OptiFEM>`_ 0.14.x finite
+element engine solves the equations locally on your machine.
+
+For a first study, choose **Thermal vias** under **Explore examples**.
+Inspect the mesh and solve to see how three pillars carry heat to a
+cooled base. Studio saves projects in its own ``.ofem`` format and
+cannot open COMSOL model files.
+
+Run Studio locally
+------------------
 
 Install Studio from the checkout and launch it
 with the same interpreter.
@@ -16,10 +31,113 @@ Open ``http://127.0.0.1:8050`` on the same machine. The server runs
 locally until you stop it with Ctrl+C. Leave the loopback binding in
 place. The app is designed for a single researcher.
 
+Model tree and project files
+----------------------------
+
+Open **Model tree** in either editor. The six branches share a model,
+from geometry through results. Select a region to edit its properties.
+An eye hides a shape in the viewport while keeping it in the mesh.
+Open **Checks** before solving and after meshing. Geometry checks,
+missing references and sampling warnings help identify input problems.
+The six-interval wavelength and half-wavelength absorber checks are
+heuristics. They do not measure numerical error. Resource estimates depend
+on the study. A worker peak is a measurement from a completed run.
+
+In 3D open **Model tree → Global parameters**. Enter
+``pitch = 500 nm``, select the domain and bind the X size to
+``pitch * 10``. Select a solid and set its X size to ``pitch * 2``.
+Choose **Apply parameters** to resolve both lengths in µm.
+Clear an expression before editing that size directly.
+
+**Save** downloads a compressed ``.ofem`` file for the active project.
+Reopen it from the home screen. Section and volume archives include
+the model, solved datasets with their original inputs, mesh connectivity,
+field samples, probes, selected plot settings and runtime versions.
+Section archives also capture pending jobs and sweep samples. Volume
+archives capture configurations and the displayed camera. Guided studies
+store the inputs and current plot output. Editing a solved model can
+make the displayed data stale. Check the original inputs before comparing.
+
+The archive is gzip-compressed UTF-8 JSON with schema ``ofem/1``.
+Studio limits expanded archives to 256 MiB and model inputs to 128 KiB.
+Open only trusted projects. Old JSON project files are unsupported.
+Raw field JSON is a data export. Browser recovery and local drawing
+copies cover inputs only. Save an archive before closing a tab.
+Large series consume memory. Remove unneeded runs in **Datasets**.
+
+Build a coupled study
+---------------------
+
+Start a blank cross section or a blank volume. Open **Model tree →
+Equations**. Each row describes a steady scalar field on the shared
+linear mesh. For field :math:`u_i` and scalar test function :math:`t`,
+Studio assembles
+
+.. math::
+
+   \int_\Omega D_i \nabla t \cdot \nabla u_i +
+   t \left( b_i \cdot \nabla u_i + a_i u_i +
+   \sum_{j\ne i} c_{ij} u_j \right)\,d\Omega
+   = \int_\Omega t f_i\,d\Omega + \int_{\Gamma_N} t g_i\,d\Gamma .
+
+Use SI coefficients even though geometry dimensions are shown in µm.
+For a dimensionless concentration, D is in m²/s, drift b in m/s,
+reaction a and coupling c in 1/s, source f in 1/s and g in m/s.
+The flux input is :math:`g_i=D_i\nabla u_i\cdot n` with outward
+normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
+
+#. Leave **u** at its defaults. The −X and +X values are 0 and 1.
+   The remaining faces have zero flux. Choose **Apply equations**
+   and **Solve equations**. The exact solution varies linearly from
+   left to right with a domain mean of 0.5.
+#. Reopen **Equations** and choose **+ Field**. For **v** set the
+   reaction to 1, source to 2 and both X boundaries to **Flux** with
+   value 0. Its exact solution is the constant 2.
+#. Select **u**, set the coefficient of **v** to 3 and the source
+   to 6. The coupling balances the source. Solve and verify both means
+   and the relative residual in **Checks**.
+#. Change a material's diffusion, reaction or source to introduce a
+   regional override. Region numbers follow material layers in drawing
+   order, starting with background 0. Review overrides after reordering
+   or deleting geometry. **Study** can sweep a default coefficient.
+   Overrides stay fixed during a sweep.
+#. Choose **Use built-in physics** in the equation editor to return to
+   the built-in problem. Custom equations replace the built-in solve.
+   They do not add fields to a Maxwell or thermal study.
+
+Use one to four real fields and up to 40,000 nodal unknowns before
+constraints. The assembler uses continuous linear elements and a direct
+sparse solve. Avoid unstabilized drift in advection-dominated regimes.
+A small projected residual checks the algebraic system. Repeat on a
+finer mesh and verify physical balance.
+
+Compare and publish
+-------------------
+
+* **Datasets** lists runs in reverse order. Drag the timeline or use
+  **Play runs** to move through a sweep. A section restore also restores
+  its drawing. The volume editor retains the current draft. Compare two
+  volume solutions side by side and rotate either view to link cameras.
+* For **Slice** or **Clip**, open **Plot settings → Oblique plane**.
+  Enter a nonzero normal such as (1, 1, 1). The position slider sets the
+  signed distance from the center. Choose X, Y or Z to reset.
+* With a solved dataset, enter a derived expression such as
+  ``sqrt(f1^2 + f2^2)`` for two orthogonal components in the same units.
+  The list maps identifiers to fields. Section expressions use cell
+  samples and volume expressions use nodal values. The user supplies
+  the output unit. Studio rejects non-finite results.
+* **Publish** exports a self-contained HTML report with the current
+  figure, metrics, definitions and resolved inputs. CSV contains samples
+  in µm coordinates. Python reproduces the underlying solve, excluding
+  derived expressions. Use a matching Studio and engine environment.
+  Section SVGs contain vector polygons. Volume SVGs embed the current
+  rasterized WebGL plot. Image width and title size are configurable.
+
+
 Solve a three-dimensional volume
 --------------------------------
 
-Choose **3D Studio** on the home screen or go directly to
+Choose **New 3D model** on the home screen or go directly to
 ``http://127.0.0.1:8050/?volume``. The three spatial coordinates are
 independent. The separate **3D surface** option in the cross-section
 editor uses height to display a scalar.
@@ -116,7 +234,7 @@ of these interface accents.
    probes and profiles follow this choice. At an interface a point
    probe can fall on either side. Move slightly into the material to
    sample a specific side. **Subtract** compares nodal averages.
-#. **Save** downloads version 3 inputs. **Open** restores them.
+#. **Save** downloads an **.ofem** project. **Open** restores it.
    **Export fields** writes JSON with inputs, nodes in µm, zero-based
    tetrahedra, material labels, volumes in µm³, quality, fields and metrics. For derived fields
    use ``cellValues`` for centroid samples. Exported ``values`` are volume-weighted
@@ -144,8 +262,8 @@ gives an absolute difference instead. The changes measure sensitivity
 to the mesh and do not bound the error. Inspect peaks and integral
 quantities separately.
 
-**Results** retains up to eight solutions in the open 3D session. Opening
-a different project or reloading the browser clears them. Editing a
+**Results** retains completed runs in memory. Save an archive before
+opening a different project or reloading the browser. Editing a
 model preserves its solved snapshots. **Restore** copies a snapshot's
 inputs back to the editor. Choose **Compare with** for side-by-side
 plots of matching quantities on equal domains, or **Subtract** for
@@ -156,7 +274,7 @@ integral uses cell samples when available. Surface integrals use nodal
 values over the region's entire fitted boundary.
 
 To reuse a drawing, choose **Extrude in 3D** in the 2D command palette
-or open a version 2 file in 3D Studio. The transfer copies the current
+or open a section archive in 3D Studio. The transfer copies the current
 geometry and scalar properties. Ellipses become 32-sided polygons.
 Recheck the study, boundaries, thicknesses and resolution after transfer.
 Parameter bindings, tensors, mode settings and coupled optical responses
@@ -270,7 +388,8 @@ The quadratic interpolation also applies to slice probes. **Raw elements**
 shows the original centroid magnitudes. Reconstruction only affects
 visualization. Cross sections use quadrature on the solved field.
 
-**Physics → Linear solver** chooses sparse LU or restarted GMRES.
+**Physics → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
+Flexible GMRES stores a second search basis and needs additional memory.
 Automatic selection uses GMRES from 10,000 free unknowns, with
 overlapping vertex patches. A small imaginary shift stabilizes each
 patch inverse. The residual uses the original system, and an unconverged
@@ -383,7 +502,7 @@ complex amplitudes with the two-interface analytical solution.
 Draw a project from scratch
 ---------------------------
 
-Select **New drawing** on the workspace home screen or bookmark
+Select **New 2D drawing** on the workspace home screen or bookmark
 ``http://127.0.0.1:8050/?editor`` to open a blank 4 µm by 3 µm domain. The optical model
 is enabled and the first solve waits for **Run study**. For a first
 calculation, click **Add rectangle**, then **Run study**.
@@ -416,15 +535,14 @@ calculation, click **Add rectangle**, then **Run study**.
    the field, direction and axis length match. **CSV** writes
    centroid coordinates in µm and field samples for each triangle.
 
-**Save JSON** stores geometry, coefficients, boundaries and study settings
-as JSON. **Open** restores the drawing. Recompute to see results.
-The file excludes meshes and pinned profiles. **New** starts an empty
-project. Drop a JSON file on the home screen to open it.
+**Save .ofem** stores the project with solved results. **Open** restores
+the drawing and datasets. **New** starts an empty project. Drop an
+archive on the home screen to open it.
 
 **Keep locally** saves an editable drawing in this browser on this host
 and port. Click the home icon to access saved models. Click **Keep locally**
 again after editing to update the same copy. Clearing site data removes
-these copies. Download JSON for a portable backup.
+these copies. Save an archive for a portable backup.
 
 Compare two runs
 ^^^^^^^^^^^^^^^^
@@ -450,10 +568,37 @@ Reference runs remain in memory until cleared or the project closes.
 Explore the example library
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Choose **All 36 examples** on the home screen or **Examples** in the editor. Filter by physics or search a name
-or description. Each selection opens in a new tab. Thirty-five models open
-as editable drawings. **EME cavity** opens the preset studio. Select
-**Run study** to compute the fields for the current inputs.
+Search **Explore examples** on the home screen by name, physics or field.
+Use **2D** or **3D** to narrow the results. A card opens an editable
+model, except for **EME cavity**, which opens the guided studio.
+Choose **Inspect mesh** to see how the geometry is discretized, then
+run the model. **Try this** in Results suggests a comparison.
+In the 2D editor, **Commands** opens a searchable list of tools,
+including **Parameters** and **Export Python**.
+
+Five experiments to try
+"""""""""""""""""""""""
+
+* **Drifting plume** — Solve the tracer equation. In **Model tree →
+  Equations**, change **Drift bx** from 0.008 m/s to zero and apply.
+  Solve again to see the plume move closer to the injector.
+* **Diffusion relay** — Compare **Pump** and **Signal**. The second
+  field spreads farther from each source. Set the coupling in the
+  Signal equation to zero to switch off the signal.
+* **Dielectric bowtie** — Inspect the mesh between the tips. Move the
+  right triangle's center from 0.81 to 1.17 µm along x. Compare the
+  electric field in the gap. Sharp-tip peaks depend on mesh resolution.
+* **Bragg reflector** — Three layers of index 2 are each 0.125 µm
+  thick, with 0.25 µm gaps of index 1. At a vacuum wavelength of
+  1 µm each has a quarter wavelength of optical thickness. Change
+  the wavelength to 1.4 µm. On the supplied grid, reflected power
+  drops from about 93% to 58% of incident power.
+* **Thermal vias** — Reduce each pillar's conductivity from 80 to
+  1.4 W/(m·K), matching the background. With the base held at
+  293.15 K, the peak rises from about 299 K to 315 K on this mesh.
+
+More models by topic
+""""""""""""""""""""
 
 * **Photonics** — Compare the silicon strip with a 100 nm slot or
   switch between the two modes of the directional coupler.
@@ -471,9 +616,8 @@ as editable drawings. **EME cavity** opens the preset studio. Select
 
 The library images are cropped previews of the default solutions.
 Each field uses its own linear color range. Use the result color bar
-and probe for quantitative comparisons. The editor uses version 2
-files. The preset studio at ``/examples`` retains the six original
-studies and their version 1 files.
+and probe for quantitative comparisons. The guided workspace at ``/examples`` provides six studies using the same
+archive format.
 
 Experiments to try
 ^^^^^^^^^^^^^^^^^^
@@ -598,7 +742,7 @@ final value. Iteration histories are available for the subspace solver.
 Use **Swap panels** and **Shortcut settings** in the command palette to
 customize the editor. Studio keeps recovery copies of unsaved drawings in
 browser storage. Run history, queued studies and computed fields live
-in the open tab. Save project JSON for later editing.
+in the open tab. Save an archive for later editing.
 
 **Export Python** downloads a script that calls ``optifem_studio.builder.calculate``
 with the resolved geometry and material properties. Run it with the same
@@ -664,7 +808,7 @@ Run the heated strip at 2 V. Choose **Pin profile**, change the bias to
 coordinates and values. **Unpin** removes it. Mode numbers refer to each
 solve independently. Check mode identity before comparing branches.
 
-**Save** downloads the current inputs as JSON. **Open** restores them.
+**Save** downloads a guided study archive. **Open** restores it.
 Run the study to recompute the solution after editing.
 
 Inspect a cross section

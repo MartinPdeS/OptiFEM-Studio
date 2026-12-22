@@ -25,6 +25,9 @@ export const additions = [
   ["Layered capacitor", "Electrical", "Compare voltage drops across three dielectric layers."],
   ["Dielectric shell", "Electrical", "Probe the cavity inside a high-permittivity ring."],
   ["Tilted inclusion", "Electrical", "Inspect field concentration at the tips of a diamond."],
+  ["Drifting plume", "Transport", "Follow a tracer as a current carries it away from a small injector."],
+  ["Diffusion relay", "Transport", "See two localized pumps feed a broader signal."],
+  ["Dielectric bowtie", "Electrical", "Find the electric field hot spot between two pointed tips."],
 ] as const;
 export const catalog = [
   ["Directional coupler", "Photonics", "Compare the two supermodes across a 200 nm gap."],
@@ -147,7 +150,11 @@ function experiment(name: ExampleName): Project {
     p.study.order = 1;
     p.study.res = 36;
   } else if (category === "Thermal" || category === "Electrical") {
-    p.physics = { optical: false, electric: category === "Electrical" ? "static" : "off", heat: category === "Thermal" };
+    p.physics = {
+      optical: false,
+      electric: category === "Electrical" ? "static" : "off",
+      heat: category === "Thermal",
+    };
     p.study.res = 48;
     p.bg.eps = 1;
   } else {
@@ -156,10 +163,64 @@ function experiment(name: ExampleName): Project {
     p.study.target = 2.5;
   }
   switch (name) {
+    case "Drifting plume":
+    case "Diffusion relay": {
+      const relay = name === "Diffusion relay";
+      p.w = 6;
+      p.h = 3;
+      p.physics = { optical: false, electric: "off", heat: false };
+      p.study.res = 60;
+      p.study.order = 1;
+      const reaction = relay ? 30000 : 800;
+      const source = { diffusion: 1e-9, reaction, source: relay ? 50000 : 10000 };
+      disk(relay ? "Left pump" : "Injector", relay ? -1.05 : -1.6, 0, 0.48, {});
+      if (relay) disk("Right pump", 1.05, 0, 0.48, {});
+      p.equations = [
+        {
+          name: relay ? "Pump" : "Tracer",
+          unit: "1",
+          diffusion: 1e-9,
+          reaction,
+          source: 0,
+          drift: relay ? [0, 0] : [0.008, 0.001],
+          coupling: relay ? [0, 0] : [0],
+          regions: relay ? { 1: source, 2: { ...source } } : { 1: source },
+          faces: Array.from({ length: 4 }, () => ({ kind: "fixed", value: 0 })),
+        },
+      ];
+      if (relay)
+        p.equations.push({
+          name: "Signal",
+          unit: "1",
+          diffusion: 2e-9,
+          reaction: 1700,
+          source: 0,
+          drift: [0, 0],
+          coupling: [-22000, 0],
+          regions: {},
+          faces: Array.from({ length: 4 }, () => ({ kind: "fixed", value: 0 })),
+        });
+      break;
+    }
+    case "Dielectric bowtie":
+      p.w = 4;
+      p.h = 2;
+      p.study.res = 60;
+      for (const sign of [-1, 1]) {
+        region(sign < 0 ? "Left tip" : "Right tip", "polygon", sign * 0.81, 0, 1.5, 1.7, { eps: 50 }, [
+          [sign * 0.5, -sign * 0.5],
+          [sign * 0.5, sign * 0.5],
+          [-sign * 0.5, 0],
+        ]);
+      }
+      break;
     case "Three-guide array":
       p.parameters = "width = 450 nm\ngap = 160 nm\npitch = width + gap";
       for (const i of [-1, 0, 1]) {
-        rect("Rail " + (i + 2), 0, 0, 0.45, 0.22, {}).bind = { x: i === 0 ? "0 nm" : i < 0 ? "-pitch" : "pitch", w: "width" };
+        rect("Rail " + (i + 2), 0, 0, 0.45, 0.22, {}).bind = {
+          x: i === 0 ? "0 nm" : i < 0 ? "-pitch" : "pitch",
+          w: "width",
+        };
       }
       p.study.count = 3;
       p.study.target = 2.35;
@@ -232,7 +293,8 @@ function experiment(name: ExampleName): Project {
       break;
     case "Thermal crosstalk":
       p.physics.heat = true;
-      for (const x of [-0.48, 0.48]) rect(x < 0 ? "Heated rail" : "Passive rail", x, 0, 0.5, 0.22, { q: x < 0 ? 4e14 : 0 });
+      for (const x of [-0.48, 0.48])
+        rect(x < 0 ? "Heated rail" : "Passive rail", x, 0, 0.5, 0.22, { q: x < 0 ? 4e14 : 0 });
       p.study.count = 2;
       break;
     case "Push-pull modulator":

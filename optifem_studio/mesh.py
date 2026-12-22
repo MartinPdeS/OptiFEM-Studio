@@ -1,0 +1,103 @@
+"""3D mesh planning and the OptiFEM 0.14 native membership interface.
+
+The engine currently exposes overlap masks and exact edge numbering only
+through native bindings. Keep those calls here, outside the study builder.
+"""
+
+import numpy as np
+from OptiFEM import FunctionSpace, _native
+from OptiFEM.scattering import _scattering_dofs
+from .builder import _number
+
+
+def triple(*, values, low=-1e4, high=1e4):
+    """Validate three Cartesian entries with inclusive bounds."""
+    if not isinstance(values, list) or len(values) != 3:
+        raise ValueError("Expected three Cartesian entries.")
+    return np.array([_number(value=v, low=low, high=high) for v in values], dtype=float)
+
+
+def scattering_size(*, mesh, active, order):
+    """Count free Maxwell unknowns with the engine's exact numbering."""
+    _, count = _scattering_dofs(points=mesh.points, cells=np.sort(mesh.cells, axis=1), active=active, order=order, local_order=True)
+    return count
+
+
+def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources):
+    """Fit the solids and return the mesh, membership masks, caps and targets.
+
+    Geometry and target lengths are in micrometers on the Studio side.
+    The returned FunctionSpace uses meters.
+    """
+    scattering = mode == "scattering"
+    sample = _native.Sample(extent * 1e-6, -(extent if scattering else size) * 0.5e-6)
+    planes = [size[2] * 0.5e-6] if layers else []
+    # Scale feature targets with the linear resolution relative to Studio's Normal grid.
+    normal_count = 216 if scattering else 5 * 5 * 20 if mode == "wave" else 16 * 12 * 10
+    local_scale = np.cbrt(normal_count / np.prod(grid))
+    # Maxwell already resolves the longitudinal direction with many short intervals.
+    base_target = max(spacing) * (1 if mode == "wave" else 0.8)
+    targets = []
+    caps = {}
+    for i, s in enumerate(solids):
+        name = str(i)
+        center = triple(values=s["center"])
+        radii = triple(values=s["size"], low=1e-6) / 2
+        angle = np.deg2rad(_number(value=s.get("angle", 0), low=-360, high=360))
+        cosine, sine = np.cos(angle), np.sin(angle)
+        rotation = np.array([[cosine, -sine, 0], [sine, cosine, 0], [0, 0, 1]])
+        extent_xy = abs(rotation) @ radii if s["kind"] in ("box", "extrusion") else radii
+        if np.any(np.abs(center) + extent_xy > size / 2 + 1e-10):
+            raise ValueError("Keep each solid inside the physical domain.")
+        if scattering and np.any(np.abs(center) + extent_xy >= size / 2):
+            raise ValueError("Leave background around the scatterer on all six sides.")
+        lower = np.maximum(center - extent_xy, -size / 2)
+        upper = np.minimum(center + extent_xy, size / 2)
+        kind = s["kind"]
+        requested = _number(value=s.get("meshSize", 0), low=0, high=1e4)
+        target = 0
+        if kind == "box" and abs(sine * cosine) > 1e-12:
+            sample.add_solid(name, "box", center * 1e-6, radii * 1e-6, rotation)
+            target = min(radii) / 2
+        elif kind == "box":
+            sample.add_box(name, lower * 1e-6, (upper - lower) * 1e-6)
+        elif kind == "sphere" and radii[0] == radii[1] == radii[2]:
+            sample.add_sphere(name, center * 1e-6, radii[0] * 1e-6)
+            target = radii[0] / 3
+        elif kind == "extrusion" or (kind == "cylinder" and radii[0] == radii[1]):
+            polygon = []
+            if kind == "extrusion":
+                vertices = np.asarray(s["points"], dtype=float)
+                if vertices.ndim != 2 or vertices.shape[1] != 2 or not 3 <= len(vertices) <= 32 or not np.all(abs(vertices) <= 0.5):
+                    raise ValueError("Use 3–32 polygon vertices in the normalized footprint.")
+                polygon = (center[:2] + (2 * vertices * radii[:2]) @ rotation[:2, :2].T) * 1e-6
+            sample.add_footprint(name, lower * 1e-6, upper * 1e-6, polygon)
+            caps[i] = (lower[2], upper[2])
+            planes.extend(z * 1e-6 for z in caps[i] if abs(z) < size[2] / 2)
+            target = min(radii[:2]) / (1 if mode == "wave" else 2)
+        else:
+            raise ValueError("Check primitive type and diameters.")
+        if scattering and target:
+            # Resolve the shorter local material wavelength as well as curvature.
+            local_index = _number(value=s["mat"]["n"], low=1e-12, high=100) if s["op"] == "layer" else 1
+            wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
+            if order == 2:
+                target *= 1.8
+            base_target = min(max(spacing) * (0.9 if order == 2 else 0.5), wavelength / (local_index * (6 if order == 2 else 8)))
+        target = requested or min(target * local_scale, base_target)
+        targets.append(float(target))
+        if target:
+            sample.refine_region(name, target * 1e-6, 0)
+    if scattering:
+        # Force mesh planes at both ends of each physical axis.
+        sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
+    try:
+        native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes)
+    except OverflowError as error:
+        if scattering:
+            raise ValueError(
+                f"Mesh preview exceeds {budget:,} tetrahedra under the {resources.limit:,} MiB RAM budget. Increase local spacing or raise the RAM share."
+            ) from error
+        raise ValueError(f"Reduce mesh intervals or increase local spacing to stay within {budget:,} tetrahedra.") from error
+    mesh = FunctionSpace._from_native(space=native)
+    return mesh, memberships, caps, targets
