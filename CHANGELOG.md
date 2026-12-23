@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 - Use the Tetra logo in the Studio header, browser tab, README and documentation.
 - Match Studio accents to the active physics in light and dark themes. Material colors and result palettes retain their original meaning.
 - Align the 2D and 3D project bars. Keep the project name and Solve visible on small screens and use the OptiFEM logo to return home.
@@ -50,7 +52,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.5.0
 [0.4.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.4.0
 [0.3.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.1.0...v0.2.0
