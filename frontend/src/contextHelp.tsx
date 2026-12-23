@@ -35,10 +35,13 @@ export function ContextHelp({ idle }: { idle?: string }) {
         timer = window.setTimeout(() => show(""), 5000);
       }
     }
+    const sample=(event:Event)=>show((event as CustomEvent).detail.text);
+    scope.addEventListener("field-sample",sample);
     const events = ["pointerover", "pointerout", "pointerdown", "focusin", "focusout"];
     for (const name of events) scope.addEventListener(name, update, true);
     return () => {
       window.clearTimeout(timer);
+      scope.removeEventListener("field-sample",sample);
       for (const name of events) scope.removeEventListener(name, update, true);
     };
   }, []);

@@ -1,3 +1,4 @@
+import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
 import { parseQuantity } from "./quantities";
 import { useLayoutEffect, useRef } from "react";
@@ -124,7 +125,7 @@ export function Cad(props: Props) {
       .set(-1, -3, 5)
       .normalize()
       .multiplyScalar(size * 3);
-    renderer.shadowMap.enabled = mode === "Geometry";
+    renderer.shadowMap.enabled = mode === "Geometry" && (props.presentation || grid);
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     sun.castShadow = renderer.shadowMap.enabled;
     sun.shadow.mapSize.set(2048, 2048);
@@ -143,7 +144,7 @@ export function Cad(props: Props) {
     const objects: T.Mesh[] = [];
     const layers = p.items.filter((s) => s.op === "layer");
     const domain = new T.BoxGeometry(...p.size);
-    if (!props.presentation && (frame || physics || !p.items.length || selected === -1)) {
+    if (!props.presentation && (frame || physics || !p.items.length || (mode !== "Geometry" && selected === -1))) {
       const box = new T.LineSegments(
         new T.EdgesGeometry(domain),
         new T.LineBasicMaterial({
@@ -180,7 +181,7 @@ export function Cad(props: Props) {
       }
     const axes = new T.AxesHelper(size * 0.13);
     axes.position.set(...(p.size.map((v) => -v / 2) as Vec));
-    axes.visible = !props.presentation;
+    axes.visible = !props.presentation && grid;
     scene.add(axes);
     function fitted(faces: Vec[]) {
       const g = new T.BufferGeometry();
@@ -209,18 +210,14 @@ export function Cad(props: Props) {
       const mid = p.media?.findIndex((m) => m.id === s.medium) ?? i;
       const active = mode === "Materials" ? selected === i : selected === i && (editing || physics);
       const tint = mode === "Materials" ? color(mid) : color(Math.max(layer - 1, 0) * 2);
-      const raw = group && r && !manipulating;
-      const [x, y, z] = s.size;
-      let g: T.BufferGeometry;
-      if (raw) g = fitted(exterior(r, layer));
-      else if (s.kind === "sphere") g = new T.SphereGeometry(x / 2, 80, 48);
-      else if (s.kind === "cylinder") g = new T.CylinderGeometry(x / 2, x / 2, z, 80).rotateX(Math.PI / 2);
-      else if (s.kind === "extrusion")
-        g = new T.ExtrudeGeometry(new T.Shape(s.points.map(([u, v]) => new T.Vector2(u * x, v * y))), {
-          depth: z,
-          bevelEnabled: false,
-        }).translate(0, 0, -z / 2);
-      else g = new T.BoxGeometry(x, y, z);
+      const fittedGroup = group && mode !== "Geometry" && r;
+      const tools: Body[] = [];
+      if (group && !fittedGroup) {
+        for (let j = i + 1; j < p.items.length && p.items[j].op !== "layer"; j++) {
+          if (mode !== "Geometry" || !hidden.includes(j)) tools.push(p.items[j]);
+        }
+      }
+      const g = fittedGroup ? fitted(exterior(fittedGroup, layer)) : designSolid(s, tools);
       const ghost = operand || (physics && scope > 0) || (mode === "Materials" && !active && selected >= 0);
       const material = new T.MeshStandardMaterial({
         color: active && editing ? 0xffbe66 : tint,
@@ -229,12 +226,15 @@ export function Cad(props: Props) {
         side: T.DoubleSide,
         transparent: ghost,
         opacity: ghost ? 0.23 : 1,
+        polygonOffset: operand,
+        polygonOffsetFactor: operand ? -1 : 0,
+        polygonOffsetUnits: operand ? -1 : 0,
         depthWrite: !ghost,
       });
       const solid = new T.Mesh(g, material);
       solid.castShadow = solid.receiveShadow = mode === "Geometry" && !ghost;
       solid.userData.item = i;
-      if (!raw) {
+      if (!fittedGroup) {
         solid.position.set(...s.center);
         solid.rotation.z = ((s.angle ?? 0) * Math.PI) / 180;
       }
@@ -242,7 +242,7 @@ export function Cad(props: Props) {
       solid.userData.layer = layer;
       scene.add(solid);
       objects.push(solid);
-      if ((!props.presentation || paper) && s.kind !== "sphere")
+      if (!tools.length && (!props.presentation || paper) && s.kind !== "sphere")
         solid.add(
           new T.LineSegments(
             new T.EdgesGeometry(g, 22),
@@ -328,7 +328,17 @@ export function Cad(props: Props) {
         transform.setScaleSnap(snap ? 0.1 : null);
         transform.attach(solid);
         scene.add(transform.getHelper());
+        const transformedBody = () => {
+          const next = structuredClone(s);
+          next.center = solid.position.toArray().map((v) => +v.toPrecision(8)) as Vec;
+          next.size = s.size.map(
+            (v, k) => +Math.max(0.001, v * Math.abs(solid.scale.getComponent(k))).toPrecision(8),
+          ) as Vec;
+          if (tool === "rotate") next.angle = +(((solid.rotation.z * 180) / Math.PI) % 360).toFixed(5);
+          return next;
+        };
         transform.addEventListener("objectChange", () => {
+          edited = true;
           const a = transform.axis ?? "";
           if (tool === "translate" && snap) {
             guides.forEach(({ targets, marker }, k) => {
@@ -351,22 +361,21 @@ export function Cad(props: Props) {
             badge.textContent =
               s.size.map((v, k) => numeric(Math.abs(v * solid.scale.getComponent(k)), 5)).join(" × ") + " µm";
           }
+          // Operands keep their world positions when editing the base primitive.
+          if (tools.length && !solid.scale.toArray().includes(0)) {
+            const preview = designSolid(transformedBody(), tools);
+            solid.geometry.dispose();
+            solid.geometry = preview.scale(1 / solid.scale.x, 1 / solid.scale.y, 1 / solid.scale.z);
+          }
           draw();
         });
         transform.addEventListener("dragging-changed", (e) => {
           dragging = !!e.value;
           orbit.enabled = !dragging;
-          if (dragging) {
-            edited = true;
-            return;
-          }
+          // A handle can cover another part. A press without motion is still a pick.
+          if (dragging || !edited) return;
           badge.hidden = true;
-          const next = structuredClone(s);
-          next.center = solid.position.toArray().map((v) => +v.toPrecision(8)) as Vec;
-          next.size = s.size.map(
-            (v, k) => +Math.max(0.001, v * Math.abs(solid.scale.getComponent(k))).toPrecision(8),
-          ) as Vec;
-          if (tool === "rotate") next.angle = +(((solid.rotation.z * 180) / Math.PI) % 360).toFixed(5);
+          const next = transformedBody();
           if (copyOnMove) {
             next.name += " copy";
             next.op = "layer";
@@ -506,7 +515,14 @@ export function Cad(props: Props) {
       const rect = canvas.getBoundingClientRect();
       mouse.set((2 * (e.clientX - rect.left)) / rect.width - 1, 1 - (2 * (e.clientY - rect.top)) / rect.height);
       ray.setFromCamera(mouse, cam);
-      return ray.intersectObjects(physics ? targets : objects, false)[0];
+      const intersection = ray.intersectObjects(physics ? targets : objects, false)[0];
+      if (!intersection) return;
+      const { object, faceIndex } = intersection;
+      const source = mode === "Geometry" && faceIndex != null && object instanceof T.Mesh
+        ? object.geometry.userData.faceSources?.[faceIndex]
+        : undefined;
+      const item = source ? p.items.indexOf(source) : -1;
+      return { ...intersection, item: item >= 0 ? item : object.userData.item };
     }
     const hover =
       method === "triangles" && faceSets.length
@@ -560,7 +576,7 @@ export function Cad(props: Props) {
       )
         return;
       const h = hit(e);
-      if (!h?.face || h.object.userData.item !== selected) return;
+      if (!h?.face || h.item !== selected) return;
       const normal = h.face.normal.toArray(),
         axis = normal.findIndex((v) => Math.abs(v) > 0.99999);
       const sketch = e.shiftKey && body.kind === "box" && p.items.length < 24;
@@ -615,7 +631,7 @@ export function Cad(props: Props) {
     canvas.addEventListener("pointerup", finishFace, true);
     canvas.addEventListener("pointercancel", finishFace, true);
     canvas.ondblclick = (e) => {
-      if (!editing || !body || hit(e)?.object.userData.item !== selected) return;
+      if (!editing || !body || hit(e)?.item !== selected) return;
       const input = root
         .closest(".work3")
         ?.querySelector<HTMLInputElement>(
@@ -706,7 +722,7 @@ export function Cad(props: Props) {
       }
       const intersection = hit(e);
       const obj = intersection?.object;
-      const item = obj && p.items[obj.userData.item];
+      const item = intersection && p.items[intersection.item];
       tooltip.hidden = !item;
       if (item) {
         const rect = canvas.getBoundingClientRect();
@@ -752,7 +768,7 @@ export function Cad(props: Props) {
         if (!h) return;
         if (measuringPoints.length === 3) measuringPoints.length = 0;
         const point = h.point.clone();
-        const item = p.items[h.object.userData.item];
+        const item = p.items[h.item];
         if (snap && !item.angle && item.kind === "box") {
           for (let k = 0; k < 3; k++) {
             const mid = item.center[k],
@@ -785,7 +801,7 @@ export function Cad(props: Props) {
       }
       if (!physics) {
         if (editing || mode === "Materials")
-          handlers.current.choose(h?.object.userData.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
+          handlers.current.choose(h?.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
         return;
       }
       if (h?.object.userData.contact && !handlers.current.mark) {
@@ -852,7 +868,7 @@ export function Cad(props: Props) {
         }
         handlers.current.assign(value, e.clientX, e.clientY);
       }
-      if (editing && h) handlers.current.menu(h.object.userData.item, e.clientX, e.clientY);
+      if (editing && h) handlers.current.menu(h.item, e.clientX, e.clientY);
     };
     canvas.onpointerleave = () => {
       tooltip.hidden = true;

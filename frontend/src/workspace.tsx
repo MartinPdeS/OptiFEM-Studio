@@ -1,3 +1,5 @@
+import { AnalysisDrawer, Swipe } from "./ResultTools";
+import { RegionSummary, Trace } from "./insights";
 import { checks, type Finding } from "./checks";
 import { ScaleRange } from "./ScaleRange";
 import { automaticPalette, companionVector } from "./fieldScale";
@@ -66,7 +68,7 @@ import {
   download,
   clamp,
 } from "./model";
-import { Profile, Results, Reference, Palette, palettes } from "./analysis";
+import { Profile, PointReading, Results, cellAt, Reference, Palette, palettes } from "./analysis";
 import { Focus, ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
 import { Properties, Check } from "./controls";
 import { Drawing } from "./drawing";
@@ -110,22 +112,25 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const timeline = solution?.timeline;
   const last = timeline ? timeline.samples[0].length - 1 : 0;
   const index = Math.min(frame, last);
-  const result = solution && timeline && index !== last ? {
+  const result = useMemo(()=>solution && timeline && index !== last ? {
     ...solution,
     fields: solution.fields.map((f, i) => timeline.samples[i] ? { ...f, values: timeline.samples[i][index] } : f),
-  } : solution;
+  } : solution,[solution,timeline,index,last]);
   function data(next: Result | null) {
     setSolution(next);
     seek(Number.MAX_SAFE_INTEGER);
   }
   const [path, drawPath] = useState<Point[] | null>(session?.path ?? null),
-    [profile, expandProfile] = useState(session?.profile ?? false),
     [contours, contour] = useState(session?.contours ?? false);
-  const [smoothMap, smooth] = useState(session?.smoothMap ?? !!initial.transient);
+  const [drawer,openDrawer]=useState(session?.profile?"Profile":"");
+  const profile=drawer==="Profile";
+  const [measurement,setMeasurement]=useState({run:-1,label:-1});
+  const [swipe,split]=useState(false);
+  const [flowLines,showFlow]=useState(false);
+  const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
   const [scaleBar, showBar] = useState(session?.scaleBar ?? true);
   const [bounds, limits] = useState<[number, number] | null>(session?.bounds ?? null);
-  const colorControls = useRef<HTMLDivElement>(null);
   const [vertical, direction] = useState(session?.vertical ?? false),
     [snap, snapping] = useState(true),
     [overlay, setOverlay] = useState(session?.overlay ?? false),
@@ -140,8 +145,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const [palette, recolor] = useState<Palette | "Auto">(session?.palette ?? "Auto"),
     [log, setLog] = useState(session?.log ?? false),
     [outlines, outline] = useState(session?.outlines ?? true);
-  const [labels, label] = useState(true),
-    [grid, showGrid] = useState(true),
+  const designLabels = useState(false), otherLabels = useState(true),
+    designGrid = useState(false), otherGrid = useState(true),
     [focus, expand] = useState(false);
   const studies = useStudies(session);
   useEffect(() => {
@@ -187,6 +192,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             : media
               ? "Materials"
               : "Geometry";
+  const [grid, showGrid] = mode === "Geometry" ? designGrid : otherGrid;
+  const [labels, label] = mode === "Geometry" ? designLabels : otherLabels;
   const inspector = useRef<(page: InspectorPage) => void>(null);
   const [region, setRegion] = useState(session?.selected ?? -1);
   const selectedRegion = typeof node === "number" ? node : node === "domain" ? -1 : region;
@@ -386,6 +393,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       ? reference.data.fields.findIndex((f) => f.name === current.name && f.unit === current.unit)
       : -1;
   const compare = view === "result" && paired && other >= 0 && reference?.run !== runId;
+  const readingCell=useMemo(()=>result && timeline ? cellAt(result,point??[0,0]):-1,[result,timeline,point]);
   const previous = compare ? reference!.data.fields[other] : null;
   const minimum = current
     ? Math.min(Math.min(...current.values), previous ? Math.min(...previous.values) : Infinity)
@@ -412,7 +420,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       : palette;
   function exportPNG() {
     const canvases = Array.from(
-      document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas"),
+      document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas:not(.stream-overlay)"),
     );
     const image = document.createElement("canvas");
     image.width = canvases.reduce((v, c) => v + c.width, 0);
@@ -436,6 +444,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         canvas.width - 28 * devicePixelRatio,
       );
       ctx.drawImage(canvas, x, header);
+      const stream=canvas.parentElement?.querySelector<HTMLCanvasElement>(".stream-overlay");
+      if(stream)ctx.drawImage(stream,x,header,canvas.width,canvas.height);
       x += canvas.width;
     });
     const link = document.createElement("a");
@@ -945,7 +955,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 ))}
               </div>
             )}
-            {mode === "Geometry" && <ModelEquations model={p} />}
             {(node === "physics" || node === "boundary") && (
               <ModelEquations
                 model={p}
@@ -1054,8 +1063,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                       limits(null);
                     } catch(e) {message((e as Error).message);}
                   }}
-                  region={target}
-                  frame={index}
+                  swipe={swipe} split={split}
                   current={{ project: p, data: result, run: runId, timeNs }}
                   reference={reference}
                   store={(r) => {
@@ -1067,10 +1075,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   field={field}
                   select={setField}
                   other={other}
-                  point={point}
-                  probe={probe}
+                  probe={v=>{probe(v);openDrawer(timeline?.samples[field]?"Time history":"Probes")}}
                 />
-                <ModelEquations model={p} />
+                <ModelEquations model={p}/>
               </>
             ) : node === "sweep" && sweep ? (
               <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
@@ -1224,6 +1231,36 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                     </Options>
                   )}
                   <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
+                  {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
+                  {vector && <span data-help="Trace the planar field. Motion indicates direction only, not physical speed."><Check label="Streamlines" value={flowLines} onChange={showFlow}/></span>}
+                  <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
+                  <div className="grow" />
+                  <button
+                    className="plot-trigger"
+                    popoverTarget={active ? "plot-settings" : undefined}
+                    aria-label="Plot settings"
+                    data-help="Adjust the color limits or show cell contours."
+                  >
+                    <SlidersHorizontal />
+                    <span>Plot settings</span>
+                  </button>
+                  <button className="active" onClick={() => open("Field explorer")}>
+                    <FlaskConical />
+                    Explore
+                  </button>
+                </>
+              )
+            )}
+          </div>
+          {active && view === "result" && current && (
+            <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
+              <div className="spread">
+                <strong>Plot settings</strong>
+                <button popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings">
+                  <X />
+                </button>
+              </div>
+              <div className="group color-controls">
                   <label
                     className="palette-picker"
                     data-help="Auto chooses a palette for the field. Signed values use a balanced scale."
@@ -1260,48 +1297,12 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   >
                     <ScanLine />
                   </button>
-                  {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
-                  <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
-                  <div className="grow" />
-                  <button
-                    className="plot-trigger"
-                    popoverTarget={active ? "plot-settings" : undefined}
-                    aria-label="Plot settings"
-                    data-help="Adjust the color limits or show cell contours."
-                  >
-                    <SlidersHorizontal />
-                    <span>Plot settings</span>
-                  </button>
-                  <button className="active" onClick={() => open("Field explorer")}>
-                    <FlaskConical />
-                    Explore
-                  </button>
-                </>
-              )
-            )}
-          </div>
-          {active && view === "result" && current && (
-            <div ref={colorControls} popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-              <div className="spread">
-                <strong>Plot settings</strong>
-                <button popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings">
-                  <X />
-                </button>
-              </div>
-              <div className="group color-controls">
-                <div className="scale-quantity">{current.name}</div>
-                <ScaleRange values={current.values} low={low} high={high} log={useLog} palette={map} set={limits}/>
-                <NumberBox label="Minimum" fixedUnit unit={current.unit} value={+low.toPrecision(7)} onChange={(v) => { if (v < high) limits([v, high]); }} />
-                <NumberBox label="Maximum" fixedUnit unit={current.unit} value={+high.toPrecision(7)} onChange={(v) => { if (v > low) limits([low, v]); }} />
                 <div data-help="Area-weighted interpolation within each material. Probes and exports retain cell samples.">
                   <Check label="Smooth within materials" value={smoothMap} onChange={smooth} />
                 </div>
                 <Check label={smoothMap ? "Isolines" : "Cell contours"} value={contours} onChange={contour} />
                 {smoothMap && contours && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
                 <Check label="Scale bar" value={scaleBar} onChange={showBar} />
-                <button disabled={!bounds} onClick={() => limits(null)}>
-                  Auto range
-                </button>
               </div>
             </div>
           )}
@@ -1384,7 +1385,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               </button>
             </div>
           )}
-          <div className={"plots " + (compare ? "paired" : "")}>
+          <div className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
+            {compare && swipe && <Swipe key={runId}/>}
             {(compare ? [false, true] : [false]).map((ref) => (
               <div key={String(ref)} className="viewport">
                 {view === "result" && (compare || focus) && (
@@ -1395,12 +1397,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   </div>
                 )}
                 <Drawing
-                  editScale={() => {
-                    const el = colorControls.current;
-                    if (!el) return;
-                    if (!el.matches(":popover-open")) el.showPopover();
-                    el.querySelector("input")?.focus();
-                  }}
                   selectedCell={cell}
                   smoothMap={smoothMap}
                   contourLabels={contourLabels}
@@ -1456,6 +1452,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   labels={labels}
                   outlines={outlines}
                   vectors={vectors}
+                  streamlines={flowLines && !!vector}
+                  selectRegion={i=>{
+                    setMeasurement({run:runId,label:i});
+                    if(drawer!=="Probes")openDrawer("Integrals");
+                  }}
                   zoomTo={zoomTo}
                   paired={compare}
                   point={point}
@@ -1464,7 +1465,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   busy={busy && !singleSolve.current}
                   commit={update}
                   select={choose}
-                  probe={probe}
+                  probe={v=>{probe(v);if(!profile)openDrawer("Probes")}}
                   message={message}
                   cancel={() => setTool("select")}
                 />
@@ -1490,13 +1491,15 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 )}
               </div>
             ))}
+            {view==="result" && current && <ScaleRange key={field} values={current.values} reference={previous?.values}
+              low={low} high={high} log={useLog} palette={map} unit={current.unit} set={limits} manual={!!bounds} reset={()=>limits(null)}/>}
           </div>
           {view === "result" && result && current && (
-            <Profile
+            <AnalysisDrawer active={drawer} select={openDrawer}
+              panels={{
+              Profile:<Profile
               path={path}
               drawPath={drawPath}
-              expanded={profile}
-              expand={expandProfile}
               data={result}
               project={p}
               field={field}
@@ -1508,7 +1511,12 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               direction={direction}
               pin={pin}
               setPin={setPin}
-            />
+            />,
+            Probes:<PointReading data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
+            "Time history":timeline?.samples[field] && readingCell>=0 && <Trace samples={timeline.samples[field]} index={readingCell} frame={index}
+              duration={timeline.duration} unit={current.unit} seek={seek}/>,
+            Integrals:<RegionSummary data={result} project={p} region={measurement.run===runId?measurement.label:-1} field={field} select={label=>setMeasurement({run:runId,label})}/>
+          }}/>
           )}
           <div className="under">
             {active && view === "result" && timeline?.samples[field] && (

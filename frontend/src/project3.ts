@@ -224,11 +224,11 @@ export function difference(current: Run, reference: Run, f: Scalar, relative = f
   }
   return { name: "Δ " + f.name, unit: f.unit, values };
 }
-export function exterior(r: VolumeResult, label: number) {
+export function exterior(r: VolumeResult, label: number, all = label === 0) {
   const table = new Map<number, Vec>();
   const n = r.points.length;
   r.cells.forEach((tet, i) => {
-    if (label && r.labels[i] !== label) return;
+    if (!all && r.labels[i] !== label) return;
     for (let d = 0; d < 4; d++) {
       const face = tet.filter((_, k) => k !== d).sort((a, b) => a - b) as Vec;
       const key = (face[0] * n + face[1]) * n + face[2];

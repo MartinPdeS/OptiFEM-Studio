@@ -254,8 +254,15 @@ def calculate(*, project, solve, progress=None):
         observables.append(("Peak electric field (V/m)", float(np.max(np.linalg.norm(bias.electric_field, axis=1)))))
         if current:
             observables.append(("Joule power (W/m)", float(bias.dissipated_power)))
+            voltages = {side["value"] for side in boundaries["electric"] if side["type"] == "fixed"}
+            if len(voltages) == 2 and bias.dissipated_power > 0 and not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
+                resistance_depth = (max(voltages) - min(voltages)) ** 2 / bias.dissipated_power
+                metrics.append(["Resistance × depth", f"{resistance_depth:.6g} Ω m"])
             fields.append(dict(name="Joule heating", unit="W/m³", values=bias.joule_heating.tolist()))
             metrics.append(["Joule power", f"{bias.dissipated_power:.5g} W/m"])
+        else:
+            energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ space.measures)
+            metrics.append(["Stored energy", f"{energy:.6g} J/m"])
     if temperature is not None:
         metrics.append(["Thermal free-node residual", f"{temperature.residual:.3g}"])
         fields.append(dict(name="Heat flux", unit="W/m²", values=np.linalg.norm(temperature.flux, axis=1).tolist(), planar=temperature.flux.tolist()))
@@ -268,6 +275,9 @@ def calculate(*, project, solve, progress=None):
         fields.insert(0, dict(name="Temperature", unit="K", values=temperature.cell_values.tolist()))
         observables.append(("Peak temperature (K)", float(temperature.values.max())))
         metrics.append(["Peak temperature", f"{temperature.values.max():.6g} K"])
+        sinks = {side["value"] for side in boundaries["heat"] if side["type"] == "fixed"}
+        if len(sinks) == 1:
+            metrics.append(["Peak above sink", f"{temperature.values.max() - next(iter(sinks)):.6g} K"])
     if physics["optical"] is True:
         order = study["order"]
         count = study["count"]

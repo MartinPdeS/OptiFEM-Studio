@@ -278,9 +278,8 @@
   border: 0;
   font-size: 12px;
 }
-.mesh-axes summary span {
-  float: right;
-  color: var(--mute);
+.work3 .refinement .mesh-region:not(:has(i)) {
+  padding-left: 14px;
 }
 .work3 .mesh-sizing {
   border: 0;
@@ -342,14 +341,14 @@
 }
 .work3 .refinement .mesh-region[aria-pressed="true"] {
   color: var(--accent);
-  background: transparent;
+  background: var(--tint);
 }
 .work3 .refinement svg {
   width: 15px;
   height: 15px;
 }
 .work3 .refinement output {
-  width: 82px;
+  min-width: 66px;
   font-size: 12px;
   white-space: nowrap;
   text-align: center;

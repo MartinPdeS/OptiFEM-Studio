@@ -42,6 +42,8 @@ def test_builder_routes(blank_project):
         assert socket.receive_json()["result"]["observables"] == result["observables"]
         assert socket.receive()["type"] == "websocket.close"
     assert result["observables"][0][1] == pytest.approx(1e6)
+    energy = float(dict(result["metrics"])["Stored energy"].split()[0])
+    assert energy == pytest.approx(3 * 8.8541878128e-12, rel=1e-5, abs=0)
     assert set(result["labels"]) == {0, 1}
     np.testing.assert_allclose(result["fields"][1]["values"], 1e6, rtol=1e-9)
     blank_project["items"][0]["x"] = 1
@@ -62,6 +64,7 @@ def test_editor_voltage_scaling(blank_project):
         assert all(len(field["values"]) == len(mesh["cells"]) for field in result["fields"])
         values = dict(result["metrics"])
         assert float(values["Joule power"].split()[0]) == pytest.approx(2 * voltage**2)
+        assert values["Resistance × depth"] == "0.5 Ω m"
         metrics.append(values)
     assert float(metrics[1]["Mode 1 · Re(nₑff)"]) > float(metrics[0]["Mode 1 · Re(nₑff)"])
 

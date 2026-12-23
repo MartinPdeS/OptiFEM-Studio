@@ -53,6 +53,7 @@ export type VolumeState = {
     linked?: boolean;
     resultGrid?: boolean;
     isolines?: boolean;
+    contourLabels?:boolean;
     animate?: boolean;
     density?: number;
     probeSeeds?: boolean;
@@ -191,7 +192,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
-      [s.options.isolines,s.options.animate,s.options.linked,s.options.resultGrid,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
+      [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
       (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
       !Array.isArray(s.probes) ||
       !Array.isArray(s.hidden) ||
@@ -262,6 +263,8 @@ export async function openArchive(file: File): Promise<Payload> {
       (!("volumes" in r) ||
         r.volumes.length !== r.cells.length ||
         r.ratios.length !== r.cells.length ||
+        (r.primitiveBits !== undefined && (!Array.isArray(r.primitiveBits) || r.primitiveBits.length !== r.cells.length ||
+          r.primitiveBits.some(mask => !Number.isInteger(mask) || mask < 0 || mask >= 2 ** 24))) ||
         !r.quality ||
         !Array.isArray(r.quality.histogram))
     )

@@ -1,7 +1,9 @@
+import { formatQuantity } from "./quantities";
+import { sampleAt } from "./ResultTools";
 import { FieldRaster } from "./fieldRaster";
 import { companionVector, recoverCorners, crossing, levels, fraction } from "./fieldScale";
 import { Palette, palettes, cellAt } from "./analysis";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useMemo } from "react";
 import {
   Project,
   Shape,
@@ -20,7 +22,8 @@ import {
 } from "./model";
 
 type Props = {
-  editScale: () => void;
+  streamlines:boolean;
+  selectRegion:(index:number)=>void;
   selectedCell: number;
   path: Point[] | null;
   drawPath: (points: Point[]) => void;
@@ -87,6 +90,54 @@ type ResultLayer = {
 };
 
 export function Drawing(props: Props) {
+  const pointer=useRef<HTMLSpanElement>(null);
+  const flowCanvas=useRef<HTMLCanvasElement>(null);
+  const transform=useRef({cx:0,cy:0,scale:1,width:0,height:0});
+  const data=props.data;
+  const values=props.active && props.view==="result" && props.smoothMap && data?.fields[props.fieldIndex]?.values;
+  const recovered=useMemo(()=>data && values ? recoverCorners(data,values):undefined,[data,values]);
+  const vectors=data && props.view==="result" && props.streamlines &&
+    companionVector(data.fields.filter(f=>f.planar),data.fields[props.fieldIndex]?.name)?.planar;
+  useLayoutEffect(()=>{
+    if(!props.active||!vectors||!data)return;
+    const target=flowCanvas.current!,ctx=target.getContext("2d")!;
+    const worker=new Worker("/assets/flowWorker.js");
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame=0;
+    worker.onmessage=({data:lines}:{data:Point[][]})=>{
+      const path=new Path2D();
+      for(const line of lines){
+        path.moveTo(...line[0]);
+        for(let i=1;i<line.length;i++)path.lineTo(...line[i]);
+      }
+      let last=-Infinity;
+      const paint=(time:number)=>{
+        frame=requestAnimationFrame(paint);
+        if(time-last<32 || !target.clientWidth)return;
+        last=time;
+        const {cx,cy,scale,width,height}=transform.current;
+        const ratio=window.devicePixelRatio||1;
+        if(target.width!==Math.round(width*ratio))target.width=Math.round(width*ratio);
+        if(target.height!==Math.round(height*ratio))target.height=Math.round(height*ratio);
+        ctx.setTransform(ratio,0,0,ratio,0,0);
+        ctx.clearRect(0,0,width,height);
+        ctx.translate(cx,cy);
+        ctx.scale(scale,-scale);
+        ctx.lineWidth=2.3/scale;
+        ctx.strokeStyle="rgba(10,20,36,.55)";
+        ctx.setLineDash([]);
+        ctx.stroke(path);
+        ctx.lineWidth=1.3/scale;
+        ctx.strokeStyle="white";
+        ctx.setLineDash([9/scale,8/scale]);
+        ctx.lineDashOffset=reduced?0:-time*.035/scale;
+        ctx.stroke(path);
+      };
+      frame=requestAnimationFrame(paint);
+    };
+    worker.postMessage({mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
+    return ()=>{worker.terminate();cancelAnimationFrame(frame);ctx.resetTransform();ctx.clearRect(0,0,target.width,target.height)};
+  },[props.active,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
   const resultLayer = useRef<ResultLayer | null>(null);
   const raster = useRef<FieldRaster | null>(null);
   useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);
@@ -197,33 +248,26 @@ export function Drawing(props: Props) {
       ctx.stroke();
     }
     function paintLayers() {
-      // Compose each Boolean group on a transparent surface before stacking it.
-      const temp = document.createElement("canvas");
-      temp.width = canvas.width;
-      temp.height = canvas.height;
-      const brush = temp.getContext("2d")!;
-      brush.setTransform(ctx.getTransform());
-      let invisible = false;
-      for (let i = 0; i < p.items.length; i++) {
-        const s = p.items[i];
-        if (s.op === "layer") {
-          if (i) ctx.drawImage(temp, 0, 0, width, height);
-          brush.clearRect(0, 0, width, height);
-          brush.fillStyle = color(i);
+      // Paint each additive path through its subsequent cuts. Later unions
+      // start a new contribution, so an earlier cut cannot eat a later union.
+      let layer = 0;
+      for (const [i, shape] of p.items.entries()) {
+        if (shape.op === "layer") layer = i;
+        if (p.items[layer].hidden || shape.hidden || (shape.op !== "layer" && shape.op !== "union")) continue;
+        ctx.save();
+        for (let j=i+1;j<p.items.length && p.items[j].op!=="layer";j++) {
+          const tool=p.items[j];
+          if (tool.hidden || tool.op==="union") continue;
+          const clip=path(tool);
+          if (tool.op==="subtract") {
+            clip.rect(0,0,width,height);
+            ctx.clip(clip,"evenodd");
+          } else ctx.clip(clip);
         }
-        if (s.op === "layer") invisible = !!s.hidden;
-        if (invisible || s.hidden) continue;
-        brush.globalCompositeOperation = (
-          {
-            layer: "source-over",
-            union: "source-over",
-            subtract: "destination-out",
-            intersect: "destination-in",
-          } as const
-        )[s.op];
-        brush.fill(path(s));
+        ctx.fillStyle=color(layer);
+        ctx.fill(path(shape));
+        ctx.restore();
       }
-      ctx.drawImage(temp, 0, 0, width, height);
     }
     const colors = palettes[props.palette];
     const { low, high, log } = props;
@@ -252,10 +296,10 @@ export function Drawing(props: Props) {
       if (!modelData) return;
       const points = modelData.points.map(([x, y]): Point => [px(x), py(y)]);
       let corners: number[][] | undefined;
-      if (field && props.smoothMap) {
+      if (field && recovered) {
         try {
           raster.current ??= new FieldRaster();
-          corners = recoverCorners(modelData, field.values);
+          corners = recovered;
           raster.current.draw(ctx,width,height,points,modelData.cells,corners,props.palette,low,high,log);
         } catch {
           corners = undefined;
@@ -324,7 +368,7 @@ export function Drawing(props: Props) {
           ctx.font="11px system-ui";
           ctx.textAlign="center";
           for(const [iso,[x,y]] of labels) {
-            const text=numeric(iso,4);
+            const text=formatQuantity(iso,field.unit,4);
             const w=ctx.measureText(text).width+10;
             ctx.fillStyle="#101826dd";
             ctx.beginPath();ctx.roundRect(x-w/2,y-9,w,18,4);ctx.fill();
@@ -346,7 +390,7 @@ export function Drawing(props: Props) {
           });
         }
         if (props.outlines) {
-          ctx.strokeStyle = "rgba(255,255,255,.82)";
+          ctx.strokeStyle = "rgba(255,255,255,.58)";
           ctx.lineWidth = 1.15;
           const edges = new Map<number, number>();
           modelData.cells.forEach((cell, i) =>
@@ -389,6 +433,7 @@ export function Drawing(props: Props) {
         if (!layer?.arrows) {
           const maximum = vector.values.reduce((a, b) => Math.max(a, b), 0);
           const occupied = new Set<string>();
+          const spacing = clamp(Math.sqrt(width*height/850),22,38);
           vector.planar.forEach(([u, v], i) => {
             const magnitude = Math.hypot(u, v);
             const length = (19 * magnitude) / maximum;
@@ -397,13 +442,14 @@ export function Drawing(props: Props) {
             const points = modelData.points;
             const x = (px(points[a][0]) + px(points[b][0]) + px(points[c][0])) / 3;
             const y = (py(points[a][1]) + py(points[b][1]) + py(points[c][1])) / 3;
-            const key = Math.floor(x / 24) + "," + Math.floor(y / 24);
+            if(x < -12 || x > width+12 || y < -12 || y > height+12)return;
+            const key = Math.floor(x / spacing) + "," + Math.floor(y / spacing);
             if (occupied.has(key)) return;
             occupied.add(key);
             // Canvas y increases downwards. Rotate the shaft and both wings in screen space.
             const dx = u / magnitude, dy = -v / magnitude;
             const endX = x + dx * length / 2, endY = y + dy * length / 2;
-            const tip = Math.min(4, length * 0.45);
+            const tip = Math.min(4.5, length * 0.55);
             arrows.moveTo(endX - dx * length, endY - dy * length);
             arrows.lineTo(endX, endY);
             for (const side of [-0.6, 0.6]) {
@@ -452,6 +498,7 @@ export function Drawing(props: Props) {
         top = py(p.h / 2),
         w = p.w * scale,
         h = p.h * scale;
+      transform.current={cx,cy,scale,width,height};
       const step = gridStep();
       // Keep one display-sized snapshot below the interactive overlays. Bypass
       // the cache during drags and high-resolution capture (32 MiB RGBA limit).
@@ -793,10 +840,6 @@ export function Drawing(props: Props) {
       if (e.button !== 0 || busy) return;
       const [x, y] = position(e);
       if (view === "result") {
-        if (e.clientY - canvas.getBoundingClientRect().top >= height - 38) {
-          props.editScale();
-          return;
-        }
         if (inDomain([x, y])) {
           if (props.placingProbe) {
             probe([x, y]);
@@ -804,6 +847,9 @@ export function Drawing(props: Props) {
             if (props.path.length >= 256) return message("Profile limit reached. Restart the path to draw another.");
             const last = props.path.at(-1);
             if (!last || Math.hypot(last[0] - x, last[1] - y) * scale >= 2) props.drawPath([...props.path, [x, y]]);
+          } else if(modelData && !props.reference){
+            const cell=cellAt(modelData,[x,y]);
+            if(cell>=0)props.selectRegion(modelData.labels[cell]);
           }
         }
         return;
@@ -937,10 +983,16 @@ export function Drawing(props: Props) {
         }
       }
       coords.current!.textContent = location.map((v) => v.toFixed(3)).join(", ") + " µm";
-      if (!drag && view === "result" && modelData && inDomain(location)) {
-        const f = modelData.fields[fieldIndex],
-          i = cellAt(modelData, location);
-        if (i >= 0) coords.current!.textContent += " · " + numeric(f.values[i], 6) + " " + f.unit;
+      if (field && modelData) {
+        const i=!drag && inDomain(location)?cellAt(modelData,location):-1;
+        const coordsText=coords.current!.textContent;
+        coords.current!.textContent="";
+        if(i<0)sampleAt(canvas);
+        else {
+          const label=p.items[modelData.labels[i]-1]?.name??"Background";
+          const readout=[field,...(vector && vector!==field?[vector]:[])].map(f=>f.name+" "+formatQuantity(f.values[i],f.unit,5));
+          sampleAt(canvas,[label,...readout,coordsText].join(" · "),field.values[i],location);
+        }
       }
       if (!drag) return;
       if (drag.pan) {
@@ -1130,9 +1182,18 @@ export function Drawing(props: Props) {
     };
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.onpointerleave = () => {
+      if(field)sampleAt(canvas);
       if (coords.current) coords.current.textContent = "";
     };
     // observe() also reports the initial size, already painted synchronously below.
+    const scope=canvas.closest(".work2");
+    const highlight=(event:Event)=>{
+      const point=(event as CustomEvent).detail;
+      const dot=pointer.current!;
+      dot.hidden=!point;
+      if(point){dot.style.left=px(point[0])+"px";dot.style.top=py(point[1])+"px"}
+    };
+    if(field)scope?.addEventListener("trace-point",highlight);
     const observer = new ResizeObserver(() => {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) draw();
     });
@@ -1141,6 +1202,8 @@ export function Drawing(props: Props) {
     window.addEventListener("keydown", key);
     draw();
     return () => {
+      scope?.removeEventListener("trace-point",highlight);
+      if(pointer.current)pointer.current.hidden=true;
       observer.disconnect();
       canvas.removeEventListener("capture-resolution",draw);
       canvas.removeEventListener("wheel", wheel);
@@ -1159,6 +1222,8 @@ export function Drawing(props: Props) {
         id={props.active && !props.reference ? "canvas" : undefined}
         tabIndex={0}
       />
+      {vectors && <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>}
+      <span ref={pointer} hidden className="trace-dot"/>
       <span ref={coords} className="coords" />
     </>
   );

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Show the original shapes in Geometry and keep Boolean solids intact during selection and editing. Grid and label overlays are optional.
+- Select individual parts in the mesh or the local refinement list. Edit all three axis intervals directly.
+- Inspect fields with a shared interactive colorbar, live readings, linked profiles and a collapsible measurement drawer.
+- Compare aligned runs with Swipe, trace animated 2D streamlines and label 3D slice contours.
+- Report weighted means, electrostatic energy, resistance and temperature rise where the model supports them.
+
 ## [0.6.0] - 2026-12-23
 
 - Toggle heat flux and electric field arrows without redrawing the full 2D mesh.

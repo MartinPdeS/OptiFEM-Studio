@@ -1,6 +1,6 @@
 import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Box, Square, Triangle, Minus, Plus, RotateCcw } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
 import {
@@ -297,14 +297,14 @@ export function Sizing({
             shortest wavelength
           </p>
         )}
-        <details className="mesh-axes">
-          <summary>
-            Axis intervals <span>{p.grid.join(" × ")}</span>
-          </summary>
+        <fieldset className="geometry-vector mesh-axes">
+          <legend>Axis intervals</legend>
           {["x", "y", "z"].map((axis, i) => (
             <NumberBox
               key={axis}
               label={"N" + axis}
+              shortLabel={axis.toUpperCase()}
+              help={"Number of base intervals along " + axis.toUpperCase() + "."}
               integer
               min={2}
               max={maxIntervals}
@@ -317,7 +317,7 @@ export function Sizing({
               }
             />
           ))}
-        </details>
+        </fieldset>
       </section>
       {p.items.length > 0 && (
         <section
@@ -340,19 +340,17 @@ export function Sizing({
             const finer = target / 1.25;
             return (
               <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
-                {solid.op === "layer" ? (
-                  <button
-                    className="mesh-region"
-                    aria-pressed={selected === i}
-                    data-help="Highlight this region in the Elements view."
-                    onClick={() => select(selected === i ? -1 : i)}
-                  >
+                <button
+                  className="mesh-region"
+                  aria-pressed={selected === i}
+                  data-help="Highlight this part in the Elements view."
+                  onClick={() => select(selected === i ? -1 : i)}
+                >
+                  {solid.op === "layer" && (
                     <i style={{ background: selected === i ? "#f6b95e" : color(layers.indexOf(solid) * 2) }} />
-                    {solid.name}
-                  </button>
-                ) : (
-                  <span>{solid.name}</span>
-                )}
+                  )}
+                  {solid.name}
+                </button>
                 {!!solid.meshSize && (
                   <button
                     aria-label={"Reset " + solid.name + " to automatic sizing"}
@@ -622,12 +620,37 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
       interpolate(r, field.values, a.map((v, k) => v + ((b[k] - v) * i) / 100) as Vec, field.corner),
     ]);
   }, [r, field, points]);
+  const chart=useRef<SVGSVGElement>(null);
+  const [cursor,mark]=useState<number|null>(null);
+  useEffect(()=>{
+    const scope=chart.current?.closest(".work3");
+    const track=(event:Event)=>{
+      const position=(event as CustomEvent).detail.position;
+      if(!position)return mark(null);
+      const [a,b]=points.slice(-2);
+      const delta=b.map((v,i)=>v-a[i]);
+      const t=delta.reduce((sum,d,i)=>sum+d*(position[i]-a[i]),0)/(Math.hypot(...delta)**2||1);
+      mark(Math.round(Math.min(1,Math.max(0,t))*100));
+    };
+    scope?.addEventListener("field-sample",track);
+    return ()=>scope?.removeEventListener("field-sample",track);
+  },[points]);
   if (!line.length) return null;
   const min = Math.min(...line.map((v) => v[1])),
     max = Math.max(...line.map((v) => v[1]));
   return (
     <Group name="Last two probes">
-      <svg viewBox="0 0 244 84" className="spark">
+      <svg ref={chart} viewBox="0 0 244 84" className="spark" preserveAspectRatio="none"
+        onPointerMove={event=>{
+          const rect=event.currentTarget.getBoundingClientRect();
+          const t=Math.max(0,Math.min(1,((event.clientX-rect.left)*244/rect.width-2)/240));
+          const [a,b]=points.slice(-2);
+          mark(Math.round(t*100));
+          const detail=a.map((v,i)=>v+t*(b[i]-v));
+          event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point",{detail}));
+        }}
+        onPointerLeave={event=>{mark(null);event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point"));}}>
+        {cursor!==null && <path d={"M"+(2+cursor*2.4)+" 0v84"} stroke="var(--ink)" strokeWidth=".5"/>}
         <polyline
           fill="none"
           stroke="currentColor"
@@ -636,7 +659,8 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
         />
       </svg>
       <p>
-        {numeric(line.at(-1)![0])} µm · {numeric(min)} – {numeric(max)} {field.unit}
+        {cursor!==null ? numeric(line[cursor][0])+" µm · "+numeric(line[cursor][1])+" "+field.unit :
+          numeric(line.at(-1)![0])+" µm · "+numeric(min)+" – "+numeric(max)+" "+field.unit}
       </p>
       <button
         onClick={() =>
@@ -662,11 +686,11 @@ export function Integrals({ r, p, field, region, select }: {
       bulk = 0,
       border = 0;
     r.cells.forEach((tet, i) => {
-      if (region && r.labels[i] !== region) return;
+      if (region >= 0 && r.labels[i] !== region) return;
       volume += r.volumes[i];
       bulk += r.volumes[i] * (field.cellValues?.[i] ?? tet.reduce((v, j) => v + field.values[j] / 4, 0));
     });
-    for (const [a, b, c] of exterior(r, region)) {
+    for (const [a, b, c] of exterior(r, region, region<0)) {
       const u = r.points[a].map((v, k) => v - r.points[c][k]),
         v = r.points[b].map((x, k) => x - r.points[c][k]);
       const measure = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
@@ -681,7 +705,7 @@ export function Integrals({ r, p, field, region, select }: {
         <Choice
           label="Region"
           value={String(region)}
-          choices={{ 0: "Domain", ...Object.fromEntries(layers.map((s, i) => [i + 1, s.name])) }}
+          choices={{ "-1": "Domain", ...Object.fromEntries([...new Set(r.labels)].map(label=>[label,layers[label-1]?.name??"Background"])) }}
           onChange={(s) => select(+s)}
         />
       )}

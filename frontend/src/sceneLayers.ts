@@ -54,6 +54,41 @@ const rayShader = `
 export function buildLayer(layer: Layer, domain: Vec, linearFloat: boolean) {
   const geometry = layer.type === "volume" ? new T.BoxGeometry(...domain) : new T.BufferGeometry();
   if (layer.type === "lines") {
+    if(layer.directions){
+      // Project each vector into the camera plane. Pixel offsets keep the wings
+      // legible through zoom and preserve foreshortening of the shaft.
+      const positions:number[]=[],directions:number[]=[],glyph:number[]=[];
+      layer.points.forEach((point,i)=>{
+        for(const [x,y] of [[-8,0],[8,0],[8,0],[3,3],[8,0],[3,-3]]){
+          positions.push(...point);
+          directions.push(...layer.directions![i]);
+          glyph.push(x,y);
+        }
+      });
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setAttribute("direction",new T.Float32BufferAttribute(directions,3));
+      geometry.setAttribute("glyph",new T.Float32BufferAttribute(glyph,2));
+      const size=new T.Vector2();
+      const material=new T.ShaderMaterial({
+        uniforms:{size:{value:size}},depthWrite:false,transparent:true,
+        vertexShader:`
+          attribute vec3 direction;
+          attribute vec2 glyph;
+          uniform vec2 size;
+          void main(){
+            vec2 dir=(mat3(modelViewMatrix)*direction).xy;
+            vec2 side=vec2(-dir.y,dir.x);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            gl_Position.xy+=2.*(dir*glyph.x+side*glyph.y)/size*gl_Position.w;
+            gl_Position.z-=.00005;
+          }`,
+        fragmentShader:"void main(){gl_FragColor=vec4(1.);}"
+      });
+      const lines=new T.LineSegments(geometry,material);
+      lines.onBeforeRender=renderer=>{renderer.getSize(size)};
+      lines.renderOrder=5;
+      return lines;
+    }
     const points: number[] = [],
       colors: number[] = [];
     const color = layer.line.color;

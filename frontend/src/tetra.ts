@@ -240,7 +240,8 @@ export function meshFaces({ points, cells }: Mesh, region: (cell: number) => num
           0;
         faces.set(key, inward ? [a, e, b, label, c] : [a, b, e, label, c]);
       } else if (prev[3] === label) faces.delete(key);
-      else if (!prev[3]) faces.set(key, [prev[0], prev[2], prev[1], label, c]);
+      else if (!prev[3]) faces.set(key, [prev[0], prev[2], prev[1], label, c, prev[4]]);
+      else prev[5] = c;
     }
   }
 

@@ -6,9 +6,13 @@ Select **New 2D drawing** on the workspace home screen or bookmark
 is enabled and the first solve waits for **Solve**. For a first
 calculation, click **Add rectangle**, then **Solve**.
 
+**Geometry** draws the shapes and cuts from your project. The grid and
+region labels start hidden. Use **Toggle grid** and **Toggle region
+labels** on the canvas to show them. Snapping works with the grid hidden.
+
 #. In **Domain**, set the dimensions and background index. The origin
    is at the center with positive y upwards.
-#. Choose **Rectangle**, **Circle** or **Ellipse** and drag on the grid.
+#. Choose **Rectangle**, **Circle** or **Ellipse** and drag on the canvas.
    Click once for a default size. For **Polygon**, click 3–16 vertices
    in perimeter order and click the first again to close. Polygons must
    be convex. Escape cancels a drawing. Hold Alt to bypass grid snapping.
@@ -97,11 +101,20 @@ The minimum and maximum describe the selected field across the domain.
 They stay unchanged when you adjust the plot's color limits. Scroll
 past the measurements to review solution metrics and equations.
 
-In 2D **Results**, click the colorbar or open **Plot settings** to set
-display limits. The histogram counts samples in each color interval.
-Drag its handles to adjust contrast. **Auto range** restores the full
-scale. The default palette uses Inferno for temperature, Magma for
-intensity and Balance for signed fields.
+In both editors, drag either handle on the colorbar to adjust contrast.
+Click a number to enter an exact limit in the displayed unit. Double-click
+the bar or choose **Auto range** to reset it. The histogram shows sample
+counts on a square-root scale. Hover over the field to see its value
+in the footer and a marker on the scale. In 2D the reading comes from
+the solved cell, even when smoothing is on. The default palette uses
+Inferno for temperature, Magma for intensity and Balance for signed fields.
+
+Open **Twin heaters** and solve. In **Plot settings**, switch off
+**Smooth within materials** to see individual cells. Turn on **Streamlines**
+to follow the heat flux. Moving dashes show direction only. The paths
+step along cell vectors and stop at boundaries or near another path.
+The arrows show relative strength. For a numerical measurement, open
+**Integrals** and select a region. The mean is weighted by triangle area.
 
 **Cell contours** outlines ten color bands of the raw triangle data.
 **Smooth within materials** recovers nodal values with area weights
@@ -115,8 +128,12 @@ Choose **Publish** for an SVG, PNG or printable figure. Select
 SVG and PNG support transparent backgrounds. Use **Print / PDF** to
 save a PDF through the browser.
 
-Expand **Line profile** and
-choose **Place probe**, then click the map once to move the cut.
+Open **Profile** below the plot. Move across the graph to locate the
+sample on the field. Hover over the field to track the nearest position
+along the cut. Choose **Place probe** and click once to move a straight cut.
+For transient studies, **Time history** plots the probe across frames.
+Click the trace to jump to a frame. The peak slope is the largest change
+in maximum cell temperature between saved frames divided by the time step.
 Press Escape to cancel placement. For a bent cut, choose
 **Draw path** and click at least two points. Each additional click extends
 the path. The graph and CSV use distance from the first point in µm.
@@ -132,7 +149,10 @@ Compare two runs
 #. Run again. Both maps share a color range, zoom and probe. Choose
    **Place probe** and click either map or enter x and y to compare values at the same physical position.
    Each mesh supplies its own cell value. At a shared edge, either adjacent
-   cell may be selected. The inspector shows current minus reference.
+   cell may be selected. The **Probes** drawer shows current minus reference.
+   Choose **Swipe** to drag a divider between aligned maps. **Δ field**
+   subtracts at current cell centers. **Δ / peak (%)** divides the difference
+   by the largest absolute reference sample and requires a nonzero peak.
 #. Click the line profile to move the probe along the cut. Switch between
    horizontal and vertical cuts. The profile download includes the start
    and end of each cell segment in µm and the sampled value for each run.
@@ -144,6 +164,13 @@ differences. The solver ranks modes independently and normalizes each
 mode to its own peak. **Log** uses a floor of one millionth of the maximum
 for nonnegative fields. The probe and CSV retain the original values.
 Reference runs remain in memory until cleared or the project closes.
+
+For electrostatics, stored energy per depth integrates half the product
+of the electric field and displacement over the section. For two imposed
+voltages without an additional current source, Studio divides the squared
+voltage difference by Joule power per depth to obtain resistance times
+depth in Ω m. Divide by the physical depth in meters to obtain ohms.
+A nodal temperature peak can exceed the highest cell average.
 
 Explore the example library
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^

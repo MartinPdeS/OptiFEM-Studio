@@ -6,6 +6,15 @@ Choose **New 3D model** on the home screen or go directly to
 independent. The separate **3D surface** option in the cross-section
 editor uses height to display a scalar.
 
+**Geometry** shows the original solids and their Boolean operations.
+In **Comb capacitor**, click the **Drive** bar and then click any
+finger to edit it individually. Hover over a face to see which part
+you will select. In **Perforated bridge**, click the inside wall of
+the circular hole to select **Bore**. Changing the mesh
+density leaves these shapes unchanged. Open **Mesh** to inspect the
+approximation used by the solver. Use **Axes and grid** or **Domain
+frame** when you need a spatial reference.
+
 In **Geometry**, choose **Presentation view** beside the camera to hide
 handles, axes, outlines and the grid. Orbit the shaded model and export
 a PNG. Switch the view off to manipulate solids again. Contact shading
@@ -105,7 +114,7 @@ Heat transfer uses peach, DC conduction mint and electrostatics violet.
 Wave models use blue and scattering uses cyan. Joule heating uses gold,
 electrothermal feedback uses rose and other combinations use periwinkle.
 Custom equations use blue-grey. The footer names the model and the
-equations in Geometry, Physics and Results identify the active fields. For example,
+equations in Physics and Results identify the active fields. For example,
 enabling Joule heating adds σ|∇V|² to the heat source. Material colors
 and field palettes keep their own scales.
 
@@ -175,10 +184,12 @@ and field palettes keep their own scales.
    Reassign a contact if you rename its solid. Fixed values apply to
    all vertices of the selection. Shared vertices cannot take conflicting
    values. Full-wave ports remain on the two z planes.
-#. In **Mesh**, use a preset or enter a target spacing. Expand
-   **Axis intervals** for per-axis control. For example, 16
+#. In **Mesh**, use a preset or enter a target spacing. Edit X, Y and Z
+   directly under **Axis intervals**. For example, 16
    intervals across 4 µm give a base spacing of 0.25 µm. Under
-   **Local refinement**, click **+** twice beside a solid to reduce
+   **Local refinement**, select a part by name or click its surface in
+   **Elements**. In **Comb capacitor**, each finger can be highlighted
+   separately from its bar. Click **+** twice beside a solid to reduce
    its target from 0.25 to 0.20 and then 0.16 µm. Each click divides
    the spacing by 1.25 when the full step fits. Studio keeps the current
    mesh visible while checking a new size. If a 20% reduction exceeds
@@ -222,10 +233,12 @@ and field palettes keep their own scales.
    values. For **Streamlines**, choose a vector quantity and move the
    seed plane. Rotate so that the paths are visible.
 #. In **Results**, select a field at the top of the sidebar. Open
-   **Plot settings** on the plot toolbar for color limits, sampling
-   and overlays. The available controls follow the current view.
-   Press Escape to close the panel. Solution metrics, probes,
-   comparisons and integrals stay in the results sidebar.
+   **Plot settings** for sampling and overlays. Drag the colorbar handles
+   to adjust contrast, click a limit to type it, or double-click the bar
+   to reset. For **Slice** and **Clip**, drag the double arrow at the left
+   of the view to move the cutting plane. On a slice, enable **Isolines**
+   and **Label isolines** to read contour values in the displayed field unit.
+   Open **Probes** or **Integrals** below the plot for measurements.
 #. For derived fields such as current density, open **Plot settings**
    and select **Sampling** in **Slice**, **Clip** or **Surface**. **By material** averages incident
    cell samples by volume separately for each region at a vertex.
@@ -263,21 +276,33 @@ gives an absolute difference instead. The changes measure sensitivity
 to the mesh and do not bound the error. Inspect peaks and integral
 quantities separately.
 
+The domain mean uses tetrahedron volumes and solved cell samples or
+linear nodal averages. The electrostatic energy integrates half the dot
+product of the electric field and displacement. For a DC solve with
+nonzero bias and power, resistance is the squared terminal voltage
+divided by dissipated power. The temperature rise uses the prescribed
+sink temperature. Transmission and reflection in the port model cover
+the TEM mode only. Missing power can include other modes.
+
 **Results** retains completed runs in memory. Save an archive before
 opening a different project or reloading the browser. Editing a
 model preserves its solved snapshots. **Restore** copies a snapshot's
 inputs back to the editor. Choose **Compare with** for side-by-side
-plots of matching quantities on equal domains, or **Subtract** for
+plots of matching quantities on equal domains. With **Swipe**, drag the
+divider to compare the same view at a shared scale. Use **Subtract** for
 the difference on the selected solution's nodes. The reference field
-is interpolated onto those nodes. **Export fields** writes the original
+is interpolated onto those nodes. The percentage uses the peak absolute
+reference value as the denominator and requires a nonzero peak.
+**Export fields** writes the original
 selected solution.
 
-Under **Point probe**, enter coordinates in µm and press **+**, or
+Under **Probes**, enter coordinates in µm and press **+**, or
 choose **Place probe** and click the 3D field. Drag instead to place both
 endpoints of a line profile. Drag a numbered pin to reposition a probe on
 the visible field. Each pick ends placement.
 Escape cancels it. Numbers on the plot match the readings in the
-sidebar. The last two probes define a line profile. Select another field
+drawer. The last two probes define a line profile. Hover over **Profile**
+to locate samples in the volume. Select another field
 to update the readings at the same positions. Selecting a scalar field
 while viewing **Streamlines** switches the plot to **Slice**. The volume
 integral uses cell samples when available. Surface integrals use nodal

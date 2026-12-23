@@ -1071,7 +1071,7 @@ label.number > div > input:not([type="checkbox"]) {
 
 .scale-range { position:relative; margin:4px 8px 12px; color:var(--mute); }
 .scale-range svg {display:block;width:100%;height:55px;overflow:visible}
-#plot-settings .scale-range input {
+.live-scale .scale-range input {
   position:absolute; top:39px; left:-7px; width:calc(100% + 14px); height:18px;
   pointer-events:none; appearance:none; padding:0; margin:0; border:none; background:none;
 }
@@ -1137,3 +1137,86 @@ label.number > div > input:not([type="checkbox"]) {
 .display-tools label {display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--mute)}
 .display-tools input[type=range] {width:clamp(72px,8vw,128px);accent-color:var(--accent)}
 .work3 .v-tools:has(.cad-tools:disabled) .cad-tools {display:none}
+
+/* The interactive scale covers the static legend retained for image exports. */
+.work2 .plots { position:relative }
+.work3 .v-canvas:has(.live-scale) .flow-scale {visibility:hidden;pointer-events:none}
+.live-scale {
+  display:flex; align-items:center; gap:9px; position:absolute; z-index:5;
+  inset:auto 0 0; height:40px; padding:0 12px; background:var(--area);
+  color:var(--ink); font-size:12px; font-variant-numeric:tabular-nums;
+}
+.live-scale small {color:var(--mute);white-space:nowrap;font-size:12px}
+.live-scale button {min-width:0;padding:0 5px;color:var(--ink);white-space:nowrap}
+.live-scale button:not(:last-child),.live-scale .scale-entry {width:10ch;text-align:center;padding:0;font:inherit}
+.live-scale .scale-entry {min-width:0; height:28px}
+.live-scale button:last-child svg {width:14px}
+.live-scale .scale-range {flex:1;min-width:34px;margin:0 7px;height:32px;cursor:crosshair}
+.live-scale .scale-range svg {height:28px;opacity:.5}
+.live-scale .scale-range span {position:absolute;bottom:5px;height:8px;border-radius:4px}
+.live-scale .scale-range input {top:14px;width:calc(100% + 14px)}
+.live-scale .scale-range i {
+  position:absolute;pointer-events:none;top:2px;bottom:1px;
+  width:2px;background:white;box-shadow:0 0 2px 1px #0e162a;
+}
+.results-drawer {border-top:1px solid var(--line);background:var(--panel);flex:none;font-size:12px}
+.results-drawer nav {display:flex;gap:4px;overflow:auto;padding:2px 8px;align-items:center}
+.results-drawer nav button {padding:0 10px;white-space:nowrap;color:var(--mute);font-size:12px;height:30px}
+.results-drawer nav button[aria-expanded=true] {color:var(--blue);background:var(--raised)}
+.drawer-body {max-height:clamp(125px,25vh,260px);overflow:auto;border-top:1px solid var(--line);padding:8px 16px}
+.drawer-body:has(.profile){padding:0}
+.drawer-body .group,.drawer-body .measure3 {margin:0;padding:0;border:0}
+.drawer-body .measure3,.drawer-body .group:has(.integral-measure) {display:flex;gap:16px;flex-wrap:wrap;align-items:start}
+.drawer-body .measure3 > * {min-width:min(235px,100%);flex:1}
+.drawer-body .integral-measure {flex:1;min-width:185px}
+.drawer-body .probe-location {max-width:440px}
+.drawer-body .spark,.drawer-body .history-trace svg {height:100px;width:100%;cursor:crosshair}
+.drawer-body .history-trace {max-width:400px;margin:auto}
+.drawer-body .region-summary {padding:0;max-width:680px}
+.drawer-body .row {display:flex;flex-wrap:wrap}
+.field-summary {padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
+.field-summary .metric {font-size:12px;padding:4px 0}
+.trace-dot {position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;width:11px;height:11px;background:white;border:2px solid #142339;box-shadow:0 0 0 1px white}
+.work2 .viewport .stream-overlay {background:transparent;inset:0;pointer-events:none;clip-path:inset(0 0 40px)}
+.swiping {--split:50%;overflow:hidden}
+.swiping > .viewport,.plots3.swiping > div {position:absolute;inset:0;width:100%;height:100%}
+.swiping > .viewport + .viewport,.plots3.swiping > div + div {clip-path:inset(0 0 0 var(--split));border:0}
+.swiping .run-label,.plots3.swiping strong {left:15%;bottom:auto;top:8px}
+.swiping .viewport + .viewport .run-label,.plots3.swiping > div + div strong {left:80%}
+.split-line {position:absolute;left:var(--split);width:100%;top:0;bottom:40px;z-index:4;border-left:2px solid white;box-shadow:0 0 4px #112;pointer-events:none}
+.split-line input[type=range] {appearance:none;position:absolute;left:calc(-1 * var(--split));top:50%;width:100%;margin:0;border:0;padding:0;background:transparent;pointer-events:none}
+.split-line input::-webkit-slider-thumb {appearance:none;background:var(--blue);border:2px solid white;width:22px;height:32px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
+.split-line input::-moz-range-thumb {background:var(--blue);border:2px solid white;width:20px;height:30px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
+.vol .plane-grip {position:absolute;left:10px;z-index:3;background:var(--panel);border:1px solid var(--line);color:var(--blue);cursor:ns-resize;touch-action:none;transform:translateY(-50%);height:34px;width:24px;padding:0}
+@media(max-width:650px){
+ .live-scale {padding:0 4px;gap:2px;font-size:10px}
+ .live-scale small {font-size:10px}
+ .live-scale button:not(:last-child),.live-scale .scale-entry {width:8ch}
+ .results-drawer nav button {padding:0 6px}
+}
+
+.work3 .v-canvas:has(.live-scale) .view-actions {bottom:50px}
+.work3 .v-canvas:has(.live-scale) .plots3 strong {bottom:50px}
+.work3 .v-canvas:has(.live-scale) .plots3.swiping strong {bottom:auto}
+.work3 .v-canvas:has(.live-scale) .plots3 {bottom:40px}
+.work3 .swiping .split-line {bottom:0}
+
+.work2 .results-drawer nav {visibility:visible}
+.work3 .diagnostics {color:var(--mute);margin:8px 0}
+.work3 .diagnostics summary {cursor:pointer;font-size:12px;padding:4px 0}
+.work3 .reading3 .metric {gap:8px}
+.work3 .reading3 .metric b {white-space:nowrap}
+@media(max-width:900px){
+ .vol.work3 .v-center:has(.drawer-body),
+ .workspace.work2 .stage:has(.drawer-body) {height:auto;min-height:max(590px,70dvh)}
+ .work2 .stage:has(.drawer-body) .plots {min-height:290px}
+ .work3 .v-center:has(.drawer-body) .v-canvas {min-height:290px}
+}
+
+.iso-tag {position:absolute;transform:translate(-50%,-50%);pointer-events:none;background:#101826cf;color:white;font-size:10px;padding:2px 4px;border-radius:4px}
+.split-line input:focus-visible {outline:none!important;box-shadow:none}
+.split-line:focus-within {border-color:var(--blue)}
+
+.domain-range button strong {font-size:14px;line-height:1.55}
+.work3 .field-summary,.work2 .field-summary {padding-inline:10px}
+.work2 .swiping .run-label {top:2px;max-width:33%}

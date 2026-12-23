@@ -91,11 +91,17 @@ def calculate_volume(*, project, solve, progress=None):
     media = [project["bg"]]
     groups = []
     bits = np.asarray(memberships)
+    # Keep primitive membership for picking, separate from solver material labels.
+    compound = any(s["op"] != "layer" for s in solids)
+    if compound:
+        primitive_bits = np.zeros(len(centers), dtype=np.uint32)
     for i, s in enumerate(solids):
         mask = (bits & (1 << i)) != 0
         if i in caps:
             bottom, top = caps[i]
             mask &= (centers[:, 2] > bottom) & (centers[:, 2] < top)
+        if compound:
+            primitive_bits[mask] |= 1 << i
         op = s["op"]
         if not mask.any():
             raise ValueError("A solid has no sampled cells. Increase the mesh density or enlarge it.")
@@ -159,6 +165,8 @@ def calculate_volume(*, project, solve, progress=None):
         fields=fields,
         metrics=metrics,
     )
+    if compound:
+        result["primitiveBits"] = primitive_bits[physical].tolist()
     if scattering:
         result["resources"] = estimate
     if mode in ("heat", "current", "static", "joule") and not project.get("equations"):
@@ -468,6 +476,12 @@ def calculate_volume(*, project, solve, progress=None):
             )
             display(name="Joule heating", unit="W/m³", values=bias.joule_heating)
             metrics.append(["Joule power (W)", bias.dissipated_power])
+            if project["voltage"] and bias.dissipated_power > 0:
+                metrics.append(["Resistance (Ω)", project["voltage"] ** 2 / bias.dissipated_power])
+        else:
+            energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ mesh.measures)
+            metrics.append(["Stored energy (J)", energy])
+        metrics.append(["Peak electric field (V/m)", float(np.linalg.norm(bias.electric_field, axis=1).max())])
     if mode in ("heat", "joule"):
         if mode == "heat" or project.get("feedback") is None:
             if bias is not None:
@@ -487,5 +501,6 @@ def calculate_volume(*, project, solve, progress=None):
         display(name="Temperature", unit="K", values=thermal.values, nodal=True)
         fields.insert(0, fields.pop())
         metrics.append(["Peak temperature (K)", float(thermal.values.max())])
+        metrics.append(["Peak above sink (K)", float(thermal.values.max() - project["temperature"])])
     result["studySeconds"] = perf_counter() - solve_start
     return result

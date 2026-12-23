@@ -704,9 +704,7 @@ export function ResultFields({
           >
             <span>{i ? "Maximum" : "Minimum"}</span>
             <strong data-help={String(value) + " " + field.unit}>
-              {Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 1e-3)
-                ? value.toExponential(4)
-                : numeric(value)}
+              {formatQuantity(value,field.unit,5)}
             </strong>
           </button>
         ))}

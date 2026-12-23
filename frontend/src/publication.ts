@@ -29,7 +29,7 @@ export async function captureVolume(width:number,height:number,light:boolean) {
       const w=source.width*scale,h=source.height*scale;
       ctx.drawImage(captureScene(source,Math.ceil(Math.max(w,h))),x+(span-w)/2,(height-h)/2-font,w,h);
       const rect=source.getBoundingClientRect();
-      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.axis-label")){
+      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.axis-label,.iso-tag:not([hidden])")){
         const box=tag.getBoundingClientRect();
         ctx.fillText(tag.textContent??"",x+(span-w)/2+(box.left-rect.left)*w/rect.width,(height-h)/2-font+(box.bottom-rect.top)*h/rect.height);
       }

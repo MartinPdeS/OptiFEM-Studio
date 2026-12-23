@@ -1,3 +1,5 @@
+import { formatQuantity } from "./quantities";
+import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
@@ -13,7 +15,7 @@ export type SceneData = {
   heightMap?: boolean;
   domain: Vec;
   data: Layer[];
-  marks: { at: Vec; text: string }[];
+  marks: { at: Vec; text: string; contour?:boolean }[];
   ink: string;
   grid: boolean;
 };
@@ -30,6 +32,7 @@ export function SceneView({
   click?: (point: Pick) => void;
   comparison?: boolean;
   interaction?: {
+    region?:(point:Vec)=>string;
     draw?: (a: Vec, b: Vec, done: boolean) => void;
     move: (index: number, point: Vec) => void;
     outline?: Vec[];
@@ -65,8 +68,14 @@ export function SceneView({
     root.appendChild(tooltip);
     const draw = () => {
       gl.render(scene, camera);
+      const placed:T.Vector3[]=[];
       for (const { node, at } of tags) {
         const pos = at.clone().project(camera);
+        if(node.classList.contains("iso-tag")){
+          node.hidden=placed.some(p=>Math.abs(p.x-pos.x)*root.clientWidth<184 && Math.abs(p.y-pos.y)*root.clientHeight<48);
+          if(node.hidden)continue;
+        }
+        placed.push(pos);
         node.style.left = 50 + 50 * pos.x + "%";
         node.style.top = 50 - 50 * pos.y + "%";
       }
@@ -162,11 +171,12 @@ export function SceneView({
         scene.add(obj);
         objects.push(obj);
       }
-      labels.forEach(({ at, text }, i) => {
+      labels.forEach(({ at, text, contour }, i) => {
         const node = document.createElement("span");
         node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
         node.textContent = text;
-        if (actions.current && /^\d+$/.test(text)) {
+        if(contour)node.className="iso-tag";
+        else if (actions.current && /^\d+$/.test(text)) {
           node.dataset.pin = text;
           node.dataset.help = "Drag to move this probe on the visible field.";
         }
@@ -233,22 +243,23 @@ export function SceneView({
               y: point.y,
               z: point.z,
               data: { type: layer.type },
-              label: numeric(value) + " " + layer.scale.unit,
+              value, label: formatQuantity(value,layer.scale.unit,5),
             };
         }
         return;
       }
       if (layer.type !== "surface") return;
       const { x, y, z } = hit.point;
+      let value:number|undefined;
       let label = layer.name ?? "";
       if (layer.intensity && hit.faceIndex != null && hit.barycoord) {
         const face = layer.triangles[hit.faceIndex];
-        const value = layer.perCell
+        value = layer.perCell
           ? layer.intensity[hit.faceIndex]
           : hit.barycoord.toArray().reduce((s, w, k) => s + w * layer.intensity![face[k]], 0);
-        label = numeric(value) + " " + (layer.scale?.unit ?? "");
+        label = formatQuantity(value,layer.scale?.unit ?? "",5);
       }
-      return { x, y, z, data: { type: layer.type, meta: layer.meta }, label };
+      return { x, y, z, data: { type: layer.type, meta: layer.meta }, value, label };
     };
     // Capture on the persistent host so a redraw can replace the picked marker.
     let drag: { id: number; pin: number; origin: Vec; x: number; y: number } | undefined;
@@ -293,9 +304,33 @@ export function SceneView({
       const hit = pick(e);
       if (hit) onPick.current?.(hit);
     };
+    const scope=root.closest(".work3");
+    const dot=document.createElement("span");
+    dot.className="trace-dot";
+    dot.hidden=true;
+    root.appendChild(dot);
+    const highlight=(event:Event)=>{
+      const point=(event as CustomEvent).detail;
+      dot.hidden=!point;
+      if(point){
+        const position=new T.Vector3(...point).project(camera);
+        dot.style.left=50+50*position.x+"%";
+        dot.style.top=50-50*position.y+"%";
+      }
+    };
+    scope?.addEventListener("trace-point",highlight);
     canvas.onpointermove = (e) => {
       if (e.buttons) return;
       const hit = pick(e);
+      if(actions.current || comparison){
+        if(!hit)sampleAt(root);
+        else {
+          const point:Vec=[hit.x,hit.y,hit.z];
+          const region=actions.current?.region?.(point);
+          sampleAt(root,[region,hit.label,point.map(n=>numeric(Math.abs(n)<size*1e-12?0:n,4)).join(", ")+" µm"].filter(Boolean).join(" · "),hit.value,point);
+        }
+        return;
+      }
       tooltip.hidden = !hit;
       if (hit) {
         tooltip.textContent =
@@ -307,7 +342,7 @@ export function SceneView({
         tooltip.style.top = Math.max(0, e.offsetY - 35) + "px";
       }
     };
-    canvas.onpointerleave = () => (tooltip.hidden = true);
+    canvas.onpointerleave = () => {tooltip.hidden=true;sampleAt(root)};
     return () => {
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
@@ -318,6 +353,8 @@ export function SceneView({
         line.material.dispose();
         line.geometry.dispose();
       }
+      scope?.removeEventListener("trace-point",highlight);
+      dot.remove();
       tooltip.remove();
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
       canvas.remove();

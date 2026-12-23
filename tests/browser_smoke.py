@@ -133,18 +133,16 @@ try:
         assert not page.get_by_role("combobox", name="Field", exact=True).count()
         fields.get_by_role("button", name="Potential").click()
         assert "Potential" in fields.locator("[aria-pressed=true]").inner_text()
-        assert "Auto · Viridis" in page.locator(".palette option:checked").inner_text()
         domain = page.locator(".domain-range").inner_text()
-        page.get_by_role("button", name="Plot settings", exact=True).click()
-        settings = page.get_by_role("dialog", name="Plot settings")
-        assert settings.locator(".number > div > small").all_inner_texts() == ["V", "V"]
-        settings.get_by_label("Minimum", exact=True).fill("-1.5")
-        settings.get_by_label("Maximum", exact=True).focus()
+        assert "Auto · Viridis" in page.locator(".palette option:checked").text_content()
+        page.get_by_role("button", name="Edit minimum color limit").click()
+        minimum = page.get_by_label("Minimum", exact=True)
+        minimum.fill("-1.5")
+        minimum.press("Enter")
         assert page.locator(".domain-range").inner_text() == domain
-        settings.get_by_role("button", name="Auto range").click()
-        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Auto range").click()
         fields.get_by_role("button", name="Temperature").click()
-        assert "Auto · Inferno" in page.locator(".palette option:checked").inner_text()
+        assert "Auto · Inferno" in page.locator(".palette option:checked").text_content()
         canvas = page.locator("#canvas")
         arrows = page.get_by_label("Heat flux arrows", exact=True)
         assert arrows.is_checked()
@@ -169,6 +167,10 @@ try:
                 delete context.fill;
             }
         }""")
+        canvas.hover()
+        page.locator(".live-scale i").wait_for()
+        assert "Temperature" in page.locator(".context-help").inner_text()
+        page.get_by_role("button", name="Probes", exact=True).click()
         bounds = canvas.bounding_box()
         probe_tool = page.get_by_role("button", name="Place probe", exact=True)
         coordinate = page.locator(".probe-location input").first
@@ -183,12 +185,13 @@ try:
         assert placed_x != initial_x
         canvas.click()
         assert coordinate.input_value() == placed_x
+        page.get_by_role("button", name="Profile", exact=True).click()
         page.get_by_text("Draw path", exact=True).click()
         bounds = canvas.bounding_box()
-        for horizontal, vertical in [(0.35, 0.4), (0.5, 0.5), (0.65, 0.4)]:
+        for horizontal, vertical in [(0.45, 0.4), (0.5, 0.5), (0.55, 0.4)]:
             canvas.click(position={"x": bounds["width"] * horizontal, "y": bounds["height"] * vertical})
         path_label = page.locator(".profile header small").first.inner_text()
-        assert "µm" in path_label
+        assert "µm" in path_label, (path_label, bounds)
         with TemporaryDirectory() as folder:
             with page.expect_download() as save:
                 page.get_by_title("Save project", exact=True).click()
@@ -211,7 +214,7 @@ try:
         for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
             search.fill(example)
             page.locator(".home-grid .model").click()
-            equations.wait_for()
+            page.locator(".work-modes [data-view=design][aria-pressed=true]").wait_for()
             bar = page.locator("header.studio-bar")
             assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
             assert bar.get_by_role("button", name="Workspace home").count() == 1
@@ -234,11 +237,12 @@ try:
                 assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
             assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
             assert page.locator("[data-view=result]").is_disabled()
-            assert ("b·∇" if example == "Drifting plume" else "∇T") in equations.inner_text()
+            assert not equations.count()
             assert not page.locator("[data-view=settings], .edit-material").count()
             if example == "Thermal vias":
                 solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
                 move_tool = page.get_by_role("button", name="Move", exact=True)
+                assert page.locator("footer .node-count").inner_text() == "— nodes"
                 solid_canvas.click()
                 assert move_tool.get_attribute("aria-pressed") == "true"
                 assert not page.locator(".cad-size:visible").count()
@@ -313,6 +317,7 @@ try:
                 material.select_option(label="Via 1 material")
             page.locator(".work-modes [data-view=physics]").click()
             equations.wait_for()
+            assert ("b·∇" if example == "Drifting plume" else "∇T") in equations.inner_text()
             if example == "Thermal vias":
                 heater = page.get_by_label("Heater", exact=True)
                 suffix = heater.locator("..").locator("small")
@@ -345,9 +350,10 @@ try:
                 quality.get_by_text("11,520", exact=True).wait_for()
                 assert "Tetrahedra" in quality.inner_text()
                 assert not page.get_by_role("button", name="Rebuild mesh").count()
-                page.locator(".mesh-axes summary").click()
+                assert not page.locator(".mesh-axes summary").count()
+                for axis in ("Nx", "Ny", "Nz"):
+                    assert page.get_by_label(axis, exact=True).is_visible()
                 assert page.get_by_label("Nx", exact=True).input_value() == "16"
-                page.locator(".mesh-axes summary").click()
                 via = page.get_by_role("group", name="Via 1 refinement")
                 assert not via.locator("input").count()
                 finer = via.get_by_role("button", name="More refinement for Via 1")
@@ -517,11 +523,14 @@ try:
                 flux.click()
                 assert flux.get_attribute("aria-pressed") == "true"
                 fields.get_by_role("button", name="Temperature", exact=False).click()
+                page.get_by_role("button", name="Integrals", exact=True).click()
                 assert page.get_by_role("heading", name="Integrals", exact=True).is_visible()
                 assert page.get_by_role("group", name="Volume", exact=True).inner_text().count("Volume") == 1
                 assert "m²" in page.get_by_role("group", name="Surface", exact=True).inner_text()
+                page.get_by_role("button", name="Probes", exact=True).click()
                 assert page.locator(".probe-grid .number > div > small").all_inner_texts() == ["µm"] * 3
                 assert page.locator(".probe-grid label > span").all_inner_texts() == ["X", "Y", "Z"]
+                page.get_by_role("button", name="Probes", exact=True).click()
                 plot = page.locator(".plots3 .scene-view canvas").first
                 plot.wait_for()
                 page.get_by_role("button", name="Look along y").click()
@@ -561,13 +570,15 @@ try:
                 page.mouse.move(center_x+45, center_y+30, steps=4)
                 page.mouse.up()
                 page.get_by_role("button", name="Clear region").click()
-                assert page.locator(".point-input").count() == 1
+                page.get_by_role("button", name="Integrals", exact=True).click()
+                assert not page.locator(".drawer-body").count()
                 probe_tool.click()
                 page.mouse.move(center_x-40, center_y)
                 page.mouse.down()
                 page.mouse.move(center_x+40, center_y, steps=4)
                 page.mouse.up()
                 page.get_by_role("button", name="Export profile").wait_for()
+                page.get_by_role("button", name="Probes", exact=True).click()
                 assert page.locator(".v-probe").count() == 2
                 for index in (2,1):
                     page.get_by_role("button", name=f"Remove probe {index}").click()
@@ -617,7 +628,7 @@ try:
                 settings.click()
                 page.get_by_label("Animate direction").check()
                 page.keyboard.press("Escape")
-                assert "W/m²" in page.locator(".flow-scale").inner_text()
+                assert "W/m²" in page.locator(".live-scale small").inner_text()
                 fields.get_by_role("button", name="Temperature").click()
                 assert page.get_by_role("button", name="Slice", exact=True).get_attribute("aria-pressed") == "true"
             page.set_viewport_size({"width": 320, "height": 800})
@@ -627,7 +638,43 @@ try:
             page.set_viewport_size({"width": 1366, "height": 800})
             page.goto(url.split("?")[0])
         page.get_by_role("button", name="Resume 3D draft").click()
-        page.get_by_role("region", name="Governing equations").wait_for()
+        page.locator(".tree3").wait_for()
+        assert not equations.count()
+        comb = browser.new_page(viewport={"width": 1280, "height": 800})
+        comb.on("pageerror", lambda error: errors.append(str(error)))
+        comb.goto(url + "&example=Comb%20capacitor")
+        viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+        # Top faces in the default isometric view. The first finger's move
+        # handle overlaps the second finger at this point.
+        for x, y, part in (
+            (332, 266, "Drive"),
+            (418, 309, "Drive finger 1"),
+            (460, 283, "Drive finger 2"),
+            (502, 257, "Drive finger 3"),
+            (332, 266, "Drive"),
+        ):
+            viewport.hover(position={"x": x, "y": y})
+            assert comb.locator(".cad-hint").inner_text() == part
+            viewport.click(position={"x": x, "y": y})
+            assert comb.locator(".tree3 [aria-pressed=true]").inner_text().split(" · ")[-1] == part
+        comb.locator("[data-view=mesh]").click()
+        comb.locator(".mesh-sizing:not([disabled])").wait_for()
+        active_part = comb.locator(".mesh-region[aria-pressed=true]")
+        mesh_canvas = comb.locator(".work3 canvas:visible")
+        for x, y, part in (
+            (332, 266, "Drive"),
+            (418, 283, "Drive finger 1"),
+            (460, 260, "Drive finger 2"),
+            (502, 236, "Drive finger 3"),
+        ):
+            mesh_canvas.click(position={"x": x, "y": y})
+            assert active_part.inner_text() == part
+        comb.get_by_role("button", name="Return finger 2", exact=True).click()
+        assert active_part.inner_text() == "Return finger 2"
+        comb.get_by_role("button", name="More refinement for Drive finger 3", exact=True).click()
+        comb.locator(".mesh-sizing:not([disabled])").wait_for()
+        assert active_part.inner_text() == "Drive finger 3"
+        comb.close()
         sphere = browser.new_page(viewport={"width": 1366, "height": 768})
         sphere.on("pageerror", lambda error: errors.append(str(error)))
         sphere.goto(url.split("?")[0])
@@ -726,9 +773,9 @@ try:
         page.get_by_role("button", name="Plot settings", exact=True).click()
         page.get_by_label("Smooth within materials").check()
         page.get_by_label("Isolines").check()
-        page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
-        page.get_by_text("Auto range", exact=True).click()
         page.keyboard.press("Escape")
+        page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
+        page.get_by_role("button", name="Auto range").click()
         page.get_by_role("button", name="Reverse playback").click()
         page.get_by_role("button", name="Loop playback").click()
         page.get_by_role("button", name="Play", exact=True).click()

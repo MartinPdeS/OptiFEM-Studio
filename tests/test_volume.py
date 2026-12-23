@@ -43,6 +43,8 @@ def test_joule_volume(volume):
     data = calculate(project=volume, solve=True)
     metrics = dict(data["metrics"])
     assert metrics["Joule power (W)"] == pytest.approx(12e-6)
+    assert metrics["Resistance (Ω)"] == pytest.approx(4 / 12e-6)
+    assert metrics["Peak above sink (K)"] == pytest.approx(metrics["Peak temperature (K)"] - 300)
     # The exact temperature profile is quadratic. Test P1 peak convergence.
     errors = [abs(metrics["Peak temperature (K)"] - 301)]
     for n in (2, 3):
@@ -54,7 +56,10 @@ def test_joule_volume(volume):
     assert len(data["cells"]) == 6 * 8 * 6 * 4
     assert len(data["points"]) == 9 * 7 * 5
     volume["physics"] = "static"
-    fields = calculate(project=volume, solve=True)["fields"]
+    capacitor = calculate(project=volume, solve=True)
+    expected_energy = 0.5 * 8.8541878128e-12 * (5e5)**2 * 24e-18
+    assert dict(capacitor["metrics"])["Stored energy (J)"] == pytest.approx(expected_energy, rel=1e-7, abs=0)
+    fields = capacitor["fields"]
     np.testing.assert_allclose(fields[1]["values"], 5e5, rtol=1e-10)
 
 
@@ -70,9 +75,13 @@ def test_construction(volume):
     )
     volume["items"] = [solid]
     initial = calculate(project=volume, solve=False)
+    assert "primitiveBits" not in initial
     original = np.dot(initial["volumes"], initial["labels"])
     volume["items"].append(dict(solid, kind="cylinder", size=[1, 1, 2], op="subtract"))
     perforated = calculate(project=volume, solve=False)
+    masks = np.asarray(perforated["primitiveBits"])
+    assert np.any(masks == 3)
+    np.testing.assert_array_equal(perforated["labels"], masks == 1)
     assert 0 < np.dot(perforated["volumes"], perforated["labels"]) < original
     volume["grid"] = [48, 48, 48]
     with pytest.raises(ValueError, match="Reduce"):

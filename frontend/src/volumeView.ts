@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import { locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
 import { extremePoint } from "./tetra";
@@ -9,7 +10,7 @@ export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface"
 const axes = ["x", "y", "z"];
 export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
 export type Layer =
-  | { type: "lines"; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
+  | { type: "lines"; directions?:Vec[]; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
   | {
       type: "surface";
       points: Vec[];
@@ -83,6 +84,7 @@ export function volumeFigure(
     paths: boolean;
     sliceFlow?: boolean;
     isolines?: boolean;
+    contourLabels?:boolean;
     density?: number;
     probeSeeds?: boolean;
     showMax?: boolean;
@@ -134,6 +136,7 @@ export function volumeFigure(
       : automaticPalette(field?.name ?? "", false);
   const lut = palettes[palette];
   let cut: ReturnType<typeof section> | undefined;
+  const labelsByValue=new Map<number,Vec>();
   const trajectories: { points: Vec[]; values: number[] }[] = [];
   const bottom = options.range?.[0] ?? (signed ? -limit : low),
     top = options.range?.[1] ?? (signed ? limit : high);
@@ -227,7 +230,7 @@ export function volumeFigure(
   const elements = options.quality === "wire";
   const faces = whole
     ? meshFaces(r, (c) => {
-        if (options.meshView === "Solids" && !labels[c]) return -1;
+        if (!elements && options.meshView === "Solids" && !labels[c]) return -1;
         return elements ? labels[c] : 1;
       })
     : [];
@@ -253,23 +256,40 @@ export function volumeFigure(
         scale,
       });
     } else if (geometry && surface.length) {
-      // Compact per-material traces make an interface pick independent of shared vertex IDs.
-      layers.forEach((layer, i) => {
-        const part = surface.filter((f) => f[3] === i + 1);
-        if (!part.length) return;
+      // A material can contain several independently refinable primitives.
+      // Compare both cells at the interface so even a removed bore is pickable.
+      const bases = layers.map(layer => p.items.indexOf(layer));
+      const parts = new Map<number, number[][]>();
+      for (const face of surface) {
+        const base = bases[face[3] - 1];
+        let item = base;
+        if (r.primitiveBits && view === "Mesh") {
+          const inside = r.primitiveBits[face[4]];
+          const outside = r.primitiveBits[face[5]] ?? 0;
+          for (let j = base + 1; j < p.items.length && p.items[j].op !== "layer"; j++) {
+            const bit = 1 << j;
+            const op = p.items[j].op;
+            if (!((inside ^ outside) & bit)) continue;
+            if (op === "intersect" && face[5] === undefined) continue;
+            if (op === "subtract" ? outside & bit : inside & bit) item = j;
+          }
+        }
+        if (!parts.has(item)) parts.set(item, []);
+        parts.get(item)!.push(face);
+      }
+      for (const [item, part] of parts) {
         const nodes = [...new Set(part.flatMap((f) => f.slice(0, 3)))];
         const indices = new Map(nodes.map((n, j) => [n, j]));
-        const item = p.items.indexOf(layer);
         data.push({
           type: "surface",
           meta: item,
-          name: layer.name,
+          name: p.items[item].name,
           points: nodes.map((n) => points[n]),
           triangles: part.map((f) => f.slice(0, 3).map((n) => indices.get(n)!)),
-          color: item === selected ? "#f6b95e" : color(i * 2),
+          color: item === selected ? "#f6b95e" : color((part[0][3] - 1) * 2),
           opacity: whole ? 1 : 0.28,
         });
-      });
+      }
     } else if (surface.length)
       data.push({
         type: "surface",
@@ -350,6 +370,8 @@ export function volumeFigure(
               iso,
             );
             if (line.length === 2) {
+              if(options.contourLabels && !labelsByValue.has(iso) && bands.indexOf(iso)%2===0)
+                labelsByValue.set(iso,line[0] as Vec);
               // Offset both sides by a fraction of a pixel to avoid coplanar depth fighting.
               for (const sign of [-1, 1]) {
                 for (const pt of line)
@@ -363,44 +385,21 @@ export function volumeFigure(
           data.push({ type: "lines", points: paths, line: { color: "#f8fbff", width: 2.4 }, opacity: 1 });
       }
       if (options.arrows && field?.vectors && view === "Slice") {
-        // Sample actual section triangles in uniform screen-independent bins.
-        // Arrow length is constant to make small vector directions legible.
-        const arrows: Vec[] = [],
-          seen = new Set<string>();
-        const u = (axis + 1) % 3,
-          v = (axis + 2) % 3,
-          length = (Math.min(p.size[u], p.size[v]) * 0.65) / options.arrows;
-        const peak = Math.max(...field.values);
-        const gap: Vec = [NaN, NaN, NaN];
-        triangles.forEach((tri, i) => {
-          const vector = field.vectors![owners[i]],
-            norm = Math.hypot(...vector);
-          if (norm <= peak * 1e-10) return;
-          const center = [0, 1, 2].map((k) => tri.reduce((a, j) => a + vertices[j][k] / 3, 0)) as Vec;
-          const key = [u, v].map((k) => Math.floor((center[k] / p.size[k] + 0.5) * options.arrows)).join();
-          if (seen.has(key)) return;
+        const points:Vec[]=[], directions:Vec[]=[];
+        const seen=new Set<string>();
+        const peak=field.values.reduce((a,b)=>Math.max(a,b),0);
+        const density=options.arrows;
+        triangles.forEach((tri,i)=>{
+          const vector=field.vectors![owners[i]],norm=Math.hypot(...vector);
+          if(norm<=peak*1e-10)return;
+          const center=[0,1,2].map(k=>tri.reduce((sum,node)=>sum+vertices[node][k]/3,0)) as Vec;
+          const key=center.map((v,k)=>Math.floor((v/p.size[k]+.5)*density+1e-9)).join();
+          if(seen.has(key))return;
           seen.add(key);
-          const dir = vector.map((x) => x / norm);
-          const side: Vec = Math.abs(dir[2]) < 0.9 ? [-dir[1], dir[0], 0] : [0, -dir[2], dir[1]];
-          const wing = 0.16 / Math.hypot(...side);
-          const tip = center.map((x, k) => x + dir[k] * length) as Vec;
-          arrows.push(
-            center,
-            tip,
-            gap,
-            ...[-1, 1].flatMap((sign) => [
-              tip,
-              tip.map((x, k) => x + length * (-0.31 * dir[k] + sign * wing * side[k])) as Vec,
-              gap,
-            ]),
-          );
+          points.push(center);
+          directions.push(vector.map(v=>v/norm) as Vec);
         });
-        if (arrows.length)
-          data.push({
-            type: "lines",
-            points: arrows,
-            line: { color: "#f6fbff", width: 3 },
-          });
+        if(points.length)data.push({type:"lines",points,directions,line:{color:"#ffffff",width:1}});
       }
       if (view === "Slice" && !normal && layers.length > smooth.size) {
         // Section triangles duplicate their vertices. Match endpoints in
@@ -608,10 +607,11 @@ export function volumeFigure(
       opacity: layeredFlow ? 0.66 : 1,
     });
   }
-  const marks = geometry ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
+  const marks: {at:Vec;text:string;contour?:boolean}[] = geometry ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
   if (options.showMax && field && !geometry && high > low) {
     const peak = extremePoint(r, field, high);
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }
+  for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
   return { data, marks, domain: p.size, grid: options.grid, ink, cut, trajectories, palette, bottom, top, plane };
 }

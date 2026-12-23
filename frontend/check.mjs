@@ -1,9 +1,10 @@
+import { Vector3 } from "three";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -11,7 +12,8 @@ const built = await build({
   write: false,
 });
 const {
-  checks, previewRefinement, recoverVolume, saveDraft, runJob,
+  designSolid, body: designBody,
+  cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
@@ -605,3 +607,56 @@ for (const source of ["1 V + 2", "2 K", "1 V / 0", "1 V / 2 V", "1 V * 2 V", "al
   delete globalThis.WebSocket;
   delete globalThis.location;
 }
+
+{
+const squareMesh = { points:[[-1,-1],[1,-1],[1,1],[-1,1]], cells:[[0,1,2],[0,3,2]] };
+assert.equal(cellAt(squareMesh,[.4,-.2]),0);
+assert.equal(cellAt(squareMesh,[-.4,.2]),1);
+assert.equal(cellAt(squareMesh,[0,0]),0);
+assert.equal(cellAt(squareMesh,[1.1,0]),-1);
+const lines=traceFlow(squareMesh,[[1,0],[1,0]],2,2);
+assert.ok(lines.length>0);
+for(const line of lines) for(const [i,[x,y]] of line.entries()){
+  assert.ok(Math.abs(x)<=1 && Math.abs(y)<=1);
+  assert.equal(y,line[0][1]);
+  if(i)assert.ok(x>line[i-1][0]);
+}
+assert.deepEqual(traceFlow(squareMesh,[[0,0],[0,0]],2,2),[]);
+}
+
+// Signed volume catches reversed faces. Surface area also catches interior
+// walls left behind when the fingers meet their bus along a shared plane.
+function measureSolid(base, tools) {
+  const geometry = designSolid(base, tools);
+  const position = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  let volume = 0, area = 0;
+  for (let i = 0; i < position.count; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map(j => new Vector3().fromBufferAttribute(position, j));
+    const cross = b.sub(a).cross(c.sub(a));
+    assert.ok(cross.dot(new Vector3().fromBufferAttribute(normals, i)) >= -1e-7);
+    area += cross.length() / 2;
+    volume += a.dot(cross) / 6;
+  }
+  geometry.dispose();
+  return { volume, area };
+}
+
+const combItems = preset("Comb capacitor").items;
+for (const start of [0, 4]) {
+  const { volume, area } = measureSolid(combItems[start], combItems.slice(start + 1, start + 4));
+  assert.ok(Math.abs(volume - 1.5625) < 1e-6);
+  assert.ok(Math.abs(area - 16.75) < 1e-6);
+}
+const [beam, bore] = preset("Perforated bridge").items;
+assert.ok(Math.abs(measureSolid(beam, [bore]).volume - (2.4 - 0.4 * Math.PI * 0.475 ** 2)) < 0.0004);
+const cube = designBody("box", [2, 2, 2]);
+for (const [op, expected] of [["union", 12], ["subtract", 4], ["intersect", 4]]) {
+  const tool = { ...cube, op, center: [1, 0, 0] };
+  assert.ok(Math.abs(measureSolid(cube, [tool]).volume - expected) < 1e-6, op);
+}
+
+const cavity = { ...designBody("sphere", [1, 1, 1]), op: "subtract" };
+assert.ok(Math.abs(measureSolid(cube, [cavity]).volume - (8 - Math.PI / 6)) < 0.005);
+const prism = { ...designBody("extrusion", [1, 1, 1]), angle: 30, op: "intersect" };
+assert.ok(Math.abs(measureSolid(cube, [prism]).volume - 0.5) < 1e-6);

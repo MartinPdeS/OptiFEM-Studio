@@ -42,7 +42,8 @@ export class FieldRaster {
     high: number,
     log: boolean,
   ) {
-    this.renderer.setSize(ctx.canvas.width, ctx.canvas.height, false);
+    if(this.renderer.domElement.width!==ctx.canvas.width || this.renderer.domElement.height!==ctx.canvas.height)
+      this.renderer.setSize(ctx.canvas.width, ctx.canvas.height, false);
     if (palette !== this.palette) {
       this.texture.dispose();
       const colors = palettes[palette];

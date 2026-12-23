@@ -71,6 +71,7 @@ export type VolumeResult = {
   linearSolve?: { method: string; iterations: number };
   sampleIds?: number[];
   localTargets?: number[];
+  primitiveBits?: number[];
   resources?: {
     availableMiB: number;
     budgetMiB: number;
