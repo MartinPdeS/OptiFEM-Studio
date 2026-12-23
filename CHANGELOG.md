@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
 - Toggle heat flux and electric field arrows without redrawing the full 2D mesh.
 - Browse the example gallery across the full width of the window.
 
@@ -73,7 +75,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.6.0
 [0.5.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.5.0
 [0.4.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.4.0
 [0.3.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.2.0...v0.3.0
