@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 - Solve a self-heating microbridge, twin bead capacitor and insulated microheater with computed previews and illustrated walkthroughs.
 - Inspect equations, set values beside boundary surfaces and select electrothermal feedback directly. Keep named solid surfaces and cylinder caps across remeshing.
 - Explore the redesigned geometry, materials, mesh and results panels. Keep the last working mesh when refinement exceeds the budget.
@@ -35,7 +37,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.4.0
 [0.3.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.1.0
