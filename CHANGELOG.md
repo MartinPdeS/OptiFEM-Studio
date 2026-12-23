@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
 - Show the original shapes in Geometry and keep Boolean solids intact during selection and editing. Grid and label overlays are optional.
 - Select individual parts in the mesh or the local refinement list. Edit all three axis intervals directly.
 - Inspect fields with a shared interactive colorbar, live readings, linked profiles and a collapsible measurement drawer.
@@ -81,7 +83,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.7.0
 [0.6.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.6.0
 [0.5.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.5.0
 [0.4.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.4.0
