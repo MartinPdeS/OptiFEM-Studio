@@ -1,66 +1,51 @@
 import { Options } from "./options";
 import { useState } from "react";
-import { Download, Play } from "lucide-react";
+import { Download } from "lucide-react";
 import { Project, download, numeric } from "./model";
 import { Scan, parameterList } from "./solver";
 import { Group, NumberBox } from "./controls";
 
-export function Sweep({
-  project,
-  busy,
-  execute,
-  scan,
-}: {
+export type SweepPlan = { key: string; start: number; end: number; count: number };
+
+export function sweepPlan(parameter: { key: string; value: number }, count = 5): SweepPlan {
+  return { key: parameter.key, start: parameter.value * 0.9, end: parameter.value * 1.1 || 1, count };
+}
+
+export function Sweep({ project, plan, change, scan, busy }: {
   project: Project;
-  busy: boolean;
-  execute: (key: string, start: number, end: number, count: number) => void;
+  plan: SweepPlan;
+  change: (plan: SweepPlan) => void;
   scan: Scan | null;
+  busy: boolean;
 }) {
   const params = parameterList(project);
-  const [key, setKey] = useState(params[0].key),
-    [start, a] = useState(params[0].value * 0.9),
-    [end, b] = useState(params[0].value * 1.1 || 1),
-    [count, c] = useState(5),
-    [series, setSeries] = useState(0);
-  const param = params.find((v) => v.key === key) ?? params[0];
+  const [series, setSeries] = useState(0);
+  const param = params.find((v) => v.key === plan.key) ?? params[0];
   const metric = scan && series < scan.labels.length ? series : 0;
   const ys = scan?.rows.map((r) => r[metric + 1]) ?? [];
   const low = Math.min(...ys),
     high = Math.max(...ys);
   return (
     <>
-      <Group name="Parameter sweep" help="Each sample solves a copy of the active model. Mode numbers follow solver rank.">
-        <Options
-          label="Sweep parameter"
-          value={param.key}
-          onPick={(nextValue) => {
-            const pick = params.find((item) => item.key === nextValue)!;
-            setKey(pick.key);
-            a(pick.value * 0.9);
-            b(pick.value * 1.1 || 1);
-          }}
-        >
-          {params.map((x) => (
-            <option key={x.key}>{x.key}</option>
-          ))}
-        </Options>
-        <NumberBox label="Start" unit={param.unit} value={start} onChange={a} />
-        <NumberBox label="Stop" unit={param.unit} value={end} onChange={b} />
-        <NumberBox label="Samples" value={count} min={2} max={41} integer onChange={c} />
-        <button
-          className="primary full"
-          disabled={busy || start === end}
-          onClick={() => {
-            setSeries(0);
-            execute(param.key, start, end, count);
-          }}
-        >
-          <Play />
-          Run sweep
-        </button>
-      </Group>
+      <fieldset disabled={busy} className="sweep-inputs">
+        <Group help="Each sample solves a copy of the active model. Mode numbers follow solver rank.">
+          <Options
+            label="Sweep parameter"
+            value={param.key}
+            onPick={(key) => change(sweepPlan(params.find((item) => item.key === key)!, plan.count))}
+          >
+            {params.map((x) => (
+              <option key={x.key}>{x.key}</option>
+            ))}
+          </Options>
+          <NumberBox label="Start" unit={param.unit} scaleWith={plan.end} value={plan.start} onChange={(start) => change({ ...plan, start })} />
+          <NumberBox label="Stop" unit={param.unit} scaleWith={plan.start} value={plan.end} onChange={(end) => change({ ...plan, end })} />
+          <NumberBox label="Samples" value={plan.count} min={2} max={41} integer onChange={(count) => change({ ...plan, count })} />
+          {plan.start === plan.end && <p role="alert">Choose different start and stop values.</p>}
+        </Group>
+      </fieldset>
       {scan && ys.length > 0 && (
-        <Group name={scan.key}>
+        <Group name={scan.key === plan.key ? scan.rows.length + " samples" : scan.key}>
           <Options label="Sweep quantity" value={metric} onPick={(nextValue) => setSeries(+nextValue)}>
             {scan.labels.map((text, i) => (
               <option key={text} value={i}>

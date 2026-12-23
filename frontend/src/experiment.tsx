@@ -414,7 +414,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
               {active.map((a, i) => (
                 <div key={i}>
                   <Options
-                    caption={(i ? "Rows" : "Columns") + " · " + a.unit}
+                    caption={i ? "Rows" : "Columns"}
                     label={i ? "Row parameter" : "Column parameter"}
                     value={indices[i]}
                     onPick={(nextValue) => {
@@ -424,7 +424,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                   >
                     {axes.map((axis, j) => (
                       <option key={j} value={j} disabled={indices[1 - i] === j}>
-                        {axis.key}
+                        {axis.key}{axis.unit && " · " + axis.unit}
                       </option>
                     ))}
                   </Options>

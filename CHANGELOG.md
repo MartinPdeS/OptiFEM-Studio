@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- Use the Tetra logo in the Studio header, browser tab, README and documentation.
+- Match Studio accents to the active physics in light and dark themes. Material colors and result palettes retain their original meaning.
+- Align the 2D and 3D project bars. Keep the project name and Solve visible on small screens and use the OptiFEM logo to return home.
+- Keep status, node and element counts, help and model type in consistent positions across all six tabs in both workspaces.
+- Simplify the 3D Mesh toolbar to Elements, Quality and Cell size. The quality summary still counts poor tetrahedra.
+- Show Move handles when selecting a solid. Use Command or Ctrl to resize. Select Place probe before picking a point in Results.
+- Scale numeric fields and material properties with SI prefixes. Enter a number in the displayed unit or type a compatible unit explicitly.
+- Show units inside numeric fields and reserve space for hover and keyboard help. Explain which wave patterns contribute to reported port powers.
+- Simplify the six workspace tabs, keep the 3D viewport clear of redundant toolbars and run 2D sweeps from the main solve button.
+- Show a single material summary for empty domains and keep the selected region visible without repeating its name in the inspector.
+- Refine a selected region, resize solids from their faces and sketch rectangular pads. Probe extremes, compare 2D fields, inspect probe histories and export playback.
+- Run time-dependent 2D heat studies with the transient OptiFEM engine. Play the Heat pulses example, inspect temperature and heat flux at each step, and save the time history with the project.
+
 ## [0.4.0] - 2026-12-23
 
 - Solve a self-heating microbridge, twin bead capacitor and insulated microheater with computed previews and illustrated walkthroughs.

@@ -47,6 +47,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 801px) {
+  .work3:not(.no-model) .splitter {
+    display: block;
+  }
   .work3.no-model .splitter {
     display: none;
   }
@@ -64,16 +67,6 @@
   padding: 16px 18px;
   font-size: 12px;
   scrollbar-width: thin;
-}
-.work3 .bar input[aria-label="Volume name"] {
-  max-width: 215px;
-  width: 18vw;
-  background: transparent;
-  border-color: transparent;
-  font-size: 13px;
-}
-.work3 .bar input[aria-label="Volume name"]:hover {
-  border-color: var(--line);
 }
 .title3,
 .work3 .v-left label,
@@ -179,12 +172,6 @@
   margin-bottom: 5px;
   font-weight: 600;
 }
-.geometry-vector legend small {
-  font-size: 11px;
-  color: var(--mute);
-  font-weight: 400;
-  margin-left: 4px;
-}
 .work3 .v-left .geometry-vector .number {
   min-width: 0;
   display: grid;
@@ -202,9 +189,6 @@
   text-align: right;
   padding: 0 7px;
   color: var(--ink);
-}
-.geometry-vector .number small {
-  display: none;
 }
 .work3 .geometry-vector .metric {
   display: grid;
@@ -382,14 +366,8 @@
   .vol.work3.no-model .v-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .work3 .splitter,
-  .work3 .bar input[aria-label="Volume name"],
-  .work3 .bar button[title^="Commands"] {
+  .work3 .splitter {
     display: none;
-  }
-  .work3 .bar {
-    position: static;
-    flex-wrap: wrap;
   }
   .work3 .v-left {
     visibility: visible;
@@ -428,10 +406,6 @@
     flex: 1;
     padding: 5px 3px;
     min-height: 46px;
-  }
-  .work3 footer {
-    flex-wrap: wrap;
-    gap: 6px;
   }
 }
 .workspace.work2 .workflow {
@@ -602,20 +576,6 @@
   color: var(--mute);
 }
 
-.material-values {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.material-values:disabled .number input {
-  color: var(--mute);
-  opacity: 0.8;
-  cursor: default;
-  background: transparent;
-}
 .vol .fit-mesh {
   display: inline-flex;
   margin-left: 12px;
@@ -644,17 +604,38 @@
   background: var(--tint);
 }
 
-:is(.work2, .work3, .tabs > div) {
-  --accent: #65c8ff;
-  --blue: var(--accent);
+/* Keep data palettes and region colors independent of the model accent. */
+[data-physics="heat"] { --dark-accent: #ffb386; --light-accent: #a14312; }
+[data-physics="current"] { --dark-accent: #68dfbe; --light-accent: #006952; }
+[data-physics="static"] { --dark-accent: #c3adff; --light-accent: #6740ae; }
+[data-physics="wave"] { --dark-accent: #65c8ff; --light-accent: #0260a1; }
+[data-physics="scattering"] { --dark-accent: #64dce9; --light-accent: #006976; }
+[data-physics="joule"] { --dark-accent: #f5ca75; --light-accent: #885900; }
+[data-physics="electrothermal"] { --dark-accent: #ffa9b9; --light-accent: #a13559; }
+[data-physics="coupled"] { --dark-accent: #a6baff; --light-accent: #4256ac; }
+[data-physics="equations"] { --dark-accent: #a3c6d9; --light-accent: #395e75; }
+
+[data-physics] {
+  --accent: var(--dark-accent, #65c8ff);
   --tint: color-mix(in srgb, var(--accent) 15%, var(--panel));
   --on-accent: #101723;
   accent-color: var(--accent);
 }
-.light :is(.work2, .work3, .tabs > div) {
-  --accent: #0260a1;
+.light [data-physics] {
+  --accent: var(--light-accent, #0260a1);
   --on-accent: #fff;
   --tint: color-mix(in srgb, var(--accent) 11%, var(--panel));
+}
+:is(.work2, .work3) {
+  --blue: #65c8ff;
+}
+.light :is(.work2, .work3) {
+  --blue: #0260a1;
+}
+.studio-bar .project-title .dimension {
+  color: var(--accent, var(--mute));
+  background: var(--tint);
+  border-color: transparent;
 }
 .physics-mark {
   display: inline-flex;
@@ -669,23 +650,10 @@
   height: 16px;
   stroke-width: 2;
 }
-.tabs .physics-mark {
-  margin-left: 4px;
-}
-.work3 .bar .physics-mark {
-  margin-left: 7px;
-}
 .work2 input:is([type="checkbox"], [type="range"]) {
   accent-color: var(--accent);
 }
-.work3 .bar button.primary,
-.work2 .workflow button.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-.work3 .bar button.primary:hover:not(:disabled),
-.work2 .workflow button.primary:hover:not(:disabled) {
+.bar .model-actions .primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 .work3 .v-canvas {
@@ -820,8 +788,7 @@
     margin: 0 7px 0 4px;
     box-shadow: -6px 0 6px var(--panel);
   }
-  .work3 .v-tools .plot-trigger span,
-  .work2 footer .physics-mark {
+  .work3 .v-tools .plot-trigger span {
     display: none;
   }
 }
@@ -1011,4 +978,93 @@
 }
 .connection .check input:checked:before {
   transform: translateX(13px);
+}
+
+.work2 .time-strip {
+  flex: 0 0 40px;
+  padding: 0 14px;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.work2 .time-strip input {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.work2 .time-strip output {
+  min-width: 100px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace .domain-range button, .vol .domain-range button {
+  display:block;
+  text-align:left;
+  height:auto;
+  padding:4px;
+  color:var(--mute);
+  font-size:12px;
+  background:transparent;
+}
+.domain-range button:hover strong, .domain-range button:focus-visible strong { color:var(--blue); }
+.domain-range button:hover { border-color:var(--blue); }
+.region-summary, .history-trace { margin: 10px 0; color: var(--mute); font-size:12px; }
+.region-summary { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.region-summary summary { cursor:pointer; color:var(--ink); }
+.history-trace svg { display:block; width:100%; margin-top:6px; }
+
+.bar .model-actions .primary {
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.workspace.work2 .workflow .work-modes {width:100%; max-width:100%;}
+.work2 footer .activity-toggle { color:var(--mute); height:24px; font-size:12px; }
+.work2 .under:has(.time-strip) {overflow-x:auto;}
+.work2 .under .time-strip { display:flex; align-items:center; flex:1 0 230px; padding:0; border-top:none; gap:8px; }
+.work2 .under:has(.time-strip) .grow {display:none;}
+@media(max-width:1100px){
+  .work2 .under .snapshot-label {display:none;}
+}
+
+.work2 .study-choice {
+  padding: 14px;
+}
+.work2 .study-choice .direct-options {
+  width: 100%;
+}
+.work2 .sweep-inputs {
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+
+/* Keep the suffix inside the border even on the three-axis editors. */
+label.number > div > small {
+  flex: none;
+  color: var(--mute);
+  font-size: 11px;
+  white-space: nowrap;
+}
+label.number > div > input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  text-align: right;
+  padding: 0 4px;
+}
+.work3 .v-left :is(.geometry-vector, .probe-grid) label.number > div {
+  gap: 0;
+  padding-right: 5px;
+}
+.work3 .v-left :is(.geometry-vector, .probe-grid) label.number small {
+  font-size: 10px;
+}
+
+.plots3[data-probing="true"] .gl-container canvas,
+.plots3[data-probing="true"] .draglayer .drag {
+  cursor: crosshair !important;
 }

@@ -1,8 +1,8 @@
 Run Studio locally
 ==================
 
-Studio uses OptiFEM 0.15.x for feedback, device models, feature
-spacing and cell absorption. Use Python 3.12, 3.13 or 3.14. Pip installs the matching engine.
+Studio requires OptiFEM 0.16.x for time-dependent heat transfer and local
+mesh refinement. Use Python 3.12, 3.13 or 3.14. Pip installs the matching engine.
 
 .. code-block:: console
 

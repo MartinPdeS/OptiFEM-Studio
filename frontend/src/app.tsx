@@ -1,9 +1,10 @@
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
-import { physicsKind, PhysicsMark } from "./modes";
+import { physicsKind } from "./modes";
+import { StudioBar } from "./StudioBar";
 import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Sun, Moon, FolderOpen, Save, Plus, X, Keyboard, Library, House, HardDrive, Check } from "lucide-react";
+import { X, HardDrive, Check } from "lucide-react";
 import { Gallery } from "./gallery";
 import { project, ExampleName, catalog, additions } from "./catalog";
 import { blank, parse, Project } from "./model";
@@ -15,6 +16,8 @@ import "./app.css";
 import "./studio.css";
 type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
+const requested = new URLSearchParams(location.search).get("example");
+const example = catalog.find(([name]) => name === requested)?.[0];
 const study: Study = { optifem: 1, settings: { preset: "EME cavity" } };
 const label = (d: Doc) => ("format" in d ? d.name : d.settings.preset);
 for (const edge of ["left", "right"]) {
@@ -22,15 +25,16 @@ for (const edge of ["left", "right"]) {
   if (size > 150 && size < 650) document.documentElement.style.setProperty("--" + edge, size + "px");
 }
 function App() {
+  const [actions, mountActions] = useState<HTMLDivElement | null>(null);
   const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
   const snapshots = useRef(new Map<number, () => SectionState>());
   const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
 
   const [tabs, update] = useState<Tab[]>([
-      { id: 1, doc: location.pathname === "/examples" ? study : blank(), dirty: false },
+      { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
     ]),
     [id, focus] = useState(1);
-  const [home, goHome] = useState(location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
+  const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
   const visited = useRef(!home);
   const [copies, remember] = useState<LocalCopy[]>(() => {
     try {
@@ -98,8 +102,13 @@ function App() {
   document.documentElement.classList.toggle("light", light);
   const active = tabs.find((t) => t.id === id)!;
   useEffect(() => {
-    document.querySelector(".tabs .active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [id]);
+    const list = document.querySelector(".studio-bar .tabs");
+    const current = list?.querySelector(".active");
+    if (!list || !current) return;
+    const observer = new ResizeObserver(() => current.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [id, home, volume]);
   function launch(name: ExampleName) {
     add(name === "EME cavity" ? study : project(name));
   }
@@ -195,54 +204,32 @@ function App() {
   if (volume) return <VolumeStudio initial={volume} />;
   return (
     <>
-      <header className="bar">
-        <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />
-        {home && <span className="studio-mark">Studio</span>}
-        <button hidden={home} title="Workspace home" onClick={() => (home ? enter() : goHome(true))}>
-          <House />
-        </button>
-        <button hidden={home} title="New project" onClick={() => add(blank())}>
-          <Plus />
-          <span>New</span>
-        </button>
-        <button hidden={home} title="Open project" onClick={() => input.current?.click()}>
-          <FolderOpen />
-          <span>Open</span>
-        </button>
-        <input
-          hidden
-          ref={input}
-          type="file"
-          accept=".ofem"
-          onChange={(e) => {
-            open(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        {!home && "format" in active.doc && (
-          <button className="local" title="Keep locally" onClick={keep}>
+      <StudioBar
+        home={home}
+        physics={"format" in active.doc ? physicsKind(active.doc) : undefined}
+        dimension={"format" in active.doc ? "2D" : "Guided"}
+        light={light}
+        onHome={() => goHome(true)}
+        onNew={() => add(blank())}
+        onOpen={() => input.current?.click()}
+        onExamples={() => show("Examples")}
+        onSave={() => save(active.doc)}
+        disableSave={"settings" in active.doc && !active.doc.settings.order}
+        localCopy={"format" in active.doc && (
+          <button title="Keep locally" aria-label="Keep locally" aria-pressed={saved === active.doc} onClick={keep}>
             {saved === active.doc ? <Check /> : <HardDrive />}
-            <span>{saved === active.doc ? "Saved" : "Keep locally"}</span>
           </button>
         )}
-        <button
-          hidden={home}
-          title="Save project"
-          disabled={"settings" in active.doc && !active.doc.settings.order}
-          onClick={() => save(active.doc)}
-        >
-          <Save />
-          <span>Save .ofem</span>
-        </button>
-        <button hidden={home} className="browse" title="Examples" onClick={() => show("Examples")}>
-          <Library />
-          <span>Examples</span>
-        </button>
-        {home && <div className="grow" />}
-        <div hidden={home} className="tabs">
+        onShortcuts={() => show("Keyboard shortcuts")}
+        onTheme={() => {
+          localStorage.setItem("theme", light ? "dark" : "light");
+          theme(!light);
+        }}
+        mountActions={mountActions}
+      >
+        <div className="tabs">
           {tabs.map((t) => (
             <div key={t.id} className={id === t.id ? "active" : ""}>
-              {"format" in t.doc && <PhysicsMark kind={physicsKind(t.doc)} />}
               {id === t.id && "format" in t.doc ? (
                 <input
                   aria-label="Project name"
@@ -263,20 +250,17 @@ function App() {
             </div>
           ))}
         </div>
-
-        <button title="Keyboard shortcuts" onClick={() => show("Keyboard shortcuts")}>
-          <Keyboard />
-        </button>
-        <button
-          title="Switch theme"
-          onClick={() => {
-            localStorage.setItem("theme", light ? "dark" : "light");
-            theme(!light);
-          }}
-        >
-          {light ? <Moon /> : <Sun />}
-        </button>
-      </header>
+      </StudioBar>
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept=".ofem"
+        onChange={(e) => {
+          open(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       {home && recover.length > 0 && (
         <div className="recovery">
           Unsaved drawings · {recover.length}
@@ -335,6 +319,7 @@ function App() {
       {tabs.map(({ id: key, doc, state, guided }) =>
         "format" in doc ? (
           <Workspace
+            actions={actions}
             key={key}
             initial={doc}
             session={state}
@@ -404,3 +389,6 @@ createRoot(document.getElementById("root")!).render(
 );
 import "./workbench.css";
 import "./bench.css";
+import "./materials/materials.css";
+import "./help.css";
+import "./studioBar.css";

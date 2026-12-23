@@ -9,6 +9,8 @@ import type { Series } from "./panels3";
 import { checkEquations } from "./equations";
 
 export type SectionState = {
+  selected?: number;
+  frame?: number;
   path?: Point[] | null;
   profile?: boolean;
   contours?: boolean;
@@ -32,6 +34,7 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
+  selected?: number;
   runs: Run[];
   runId: number;
   refId: number;
@@ -151,6 +154,8 @@ export async function openArchive(file: File): Promise<Payload> {
   const state = payload.state;
   if (!Number.isSafeInteger(state.runId) || state.runId < 0 || !Array.isArray(state.runs))
     throw Error("Invalid study history.");
+  if (state.selected !== undefined && (!Number.isInteger(state.selected) || state.selected < -1 || state.selected >= payload.model.items.length))
+    throw Error("Invalid selection.");
   const ids = state.runs.map((r) => ("id" in r ? r.id : r.run));
   if (new Set(ids).size !== ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1))
     throw Error("Invalid run IDs.");
@@ -206,6 +211,7 @@ export async function openArchive(file: File): Promise<Payload> {
       throw Error("Invalid display option.");
     if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
       throw Error("Invalid section settings.");
+    if (s.frame !== undefined && (!Number.isSafeInteger(s.frame) || s.frame < 0)) throw Error("Invalid frame.");
     if (s.view === "result" && !(s.mesh ?? s.runs.find((r) => r.run === s.runId)?.data)?.fields[s.field])
       throw Error("Missing section solution.");
   }
@@ -213,6 +219,16 @@ export async function openArchive(file: File): Promise<Payload> {
   if (payload.state.mesh) results.push(payload.state.mesh);
   if (payload.kind === "section" && payload.state.reference) results.push(payload.state.reference.data);
   for (const r of results) {
+    if ("timeline" in r && r.timeline !== undefined) {
+      const t = r.timeline;
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== 2 ||
+          t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
+          t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
+            series.some(values => !Array.isArray(values) || values.length !== r.cells.length || !values.every(Number.isFinite))) ||
+          !Array.isArray(t.ranges) || t.ranges.length !== t.samples.length ||
+          t.ranges.some(pair => !Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite) || pair[0] > pair[1]))
+        throw Error("Invalid time history.");
+    }
     if (
       dimension === 3 &&
       (!("volumes" in r) ||

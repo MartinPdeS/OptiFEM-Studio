@@ -1,14 +1,16 @@
-import type { Equation } from "./equations";
-import { Lock } from "lucide-react";
+import type { Equation } from "../equations";
+import { Check, Lock } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 export function MaterialRegions({
   regions,
   caption,
+  editing = false,
   select,
 }: {
   regions: { id: number; name: string; description: string; tint?: string; active: boolean; locked?: boolean }[];
-  caption: string;
+  caption?: string;
+  editing?: boolean;
   select: (id: number, append: boolean) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -22,12 +24,33 @@ export function MaterialRegions({
       else if (delta + row.offsetHeight > root.clientHeight)
         root.scrollTop += delta + row.offsetHeight - root.clientHeight;
     }
-  }, [active]);
+  }, [active, regions.length]);
+  if (regions.length === 1) {
+    return (
+      <section className="material-regions single-region" aria-label="Material regions">
+        <h3>{regions[0].name}</h3>
+      </section>
+    );
+  }
+  if (regions.length === 2 && !caption) {
+    return (
+      <section className="material-regions region-pair" aria-label="Material regions" data-help="Shift-click to assign both regions together.">
+        <h3>Region</h3>
+        <div className="direct-options">
+          {regions.map((region) => (
+            <button type="button" key={region.id} aria-pressed={region.active} onClick={(event) => select(region.id, event.shiftKey)}>
+              {region.name}
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="material-regions" data-help="Shift-click rows to assign several regions together. Define materials in Material library." aria-label="Material regions">
       <div className="material-columns">
         <span>Region</span>
-        <span>{caption}</span>
+        {caption && <span>{caption}</span>}
       </div>
       <div ref={list} className="material-list">
         {regions.map((region) => (
@@ -42,7 +65,11 @@ export function MaterialRegions({
               {region.name}
               {region.locked && <Lock aria-label="Locked" />}
             </span>
-            <small>{region.description}</small>
+            {!caption || (region.active && editing) ? (
+              region.active && <Check aria-hidden="true" />
+            ) : (
+              <small>{region.description}</small>
+            )}
           </button>
         ))}
       </div>
@@ -52,8 +79,7 @@ export function MaterialRegions({
 
 export function RegionCoefficients({ rows, region }: { rows: Equation[]; region: number }) {
   return (
-    <section className="region-coefficients">
-      <p>Custom equations use these SI coefficients. Edit them in Physics → Edit equations.</p>
+    <section className="region-coefficients" data-help="Custom equations use these SI coefficients. Edit them in Physics → Edit equations.">
       {rows.map((row) => {
         const values = row.regions[region] ?? row;
         return (

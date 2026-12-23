@@ -27,7 +27,6 @@ export function volumeFigure(
     local: boolean;
     revision: number;
     quality: string;
-    inspectCell?: number;
     meshView?: string;
     range?: number[];
     log: boolean;
@@ -217,7 +216,6 @@ export function volumeFigure(
   const faces = whole
     ? meshFaces(r, (c) => {
         if (options.meshView === "Solids" && !labels[c]) return -1;
-        if (options.quality === "poor") return r.ratios[c] < 0.1 ? 1 : -1;
         return elements ? labels[c] : 1;
       })
     : [];
@@ -228,13 +226,6 @@ export function volumeFigure(
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
         });
-    const style = geometry
-      ? {
-          facecolor: surface.map((f) => (layers[f[3] - 1] === p.items[selected] ? "#f6b95e" : color((f[3] - 1) * 2))),
-          flatshading: true,
-          opacity: view === "Mesh" && !whole ? 0.3 : 1,
-        }
-      : { ...scale, showscale: !surfaceView || !round.length, intensity: values };
     if (view === "Clip") for (const f of surface) shell.push(f);
     else if (surfaceView && field?.corner && surface.length) {
       // Duplicate face vertices so adjacent elements can retain different values.
@@ -251,6 +242,22 @@ export function volumeFigure(
         lighting: { ambient: 1, diffuse: 0, specular: 0 },
         hovertemplate: "%{intensity:.5g} " + field.unit + "<extra></extra>",
       });
+    } else if (geometry && surface.length) {
+      // Compact per-material traces make an interface pick independent of shared vertex IDs.
+      layers.forEach((layer, i) => {
+        const part = surface.filter(f => f[3] === i+1);
+        if (!part.length) return;
+        const nodes = [...new Set(part.flatMap(f => f.slice(0,3)))];
+        const indices = new Map(nodes.map((n,j) => [n,j]));
+        const item = p.items.indexOf(layer);
+        data.push({
+          type: "mesh3d", meta:item, name:layer.name, ...components(nodes.map(n => points[n])),
+          i:part.map(f=>indices.get(f[0])), j:part.map(f=>indices.get(f[1])), k:part.map(f=>indices.get(f[2])),
+          color:item === selected ? "#f6b95e" : color(i*2), opacity:whole ? 1 : 0.28,
+          flatshading:true, lighting:{ambient:0.75,diffuse:0.38,specular:0.03},
+          hovertemplate:"%{fullData.name} · Select for refinement<extra></extra>",
+        });
+      });
     } else if (surface.length)
       data.push({
         type: "mesh3d",
@@ -258,10 +265,8 @@ export function volumeFigure(
         i: surface.map((f) => f[0]),
         j: surface.map((f) => f[1]),
         k: surface.map((f) => f[2]),
-        ...style,
-        lighting: geometry
-          ? { ambient: 0.75, diffuse: 0.38, specular: 0.03, facenormalsepsilon: 1e-14 }
-          : { ambient: 1, diffuse: 0, specular: 0 },
+        ...scale, showscale: !surfaceView || !round.length, intensity: values,
+        lighting: { ambient: 1, diffuse: 0, specular: 0 },
         hovertemplate: "x %{x:.4g} · y %{y:.4g} · z %{z:.4g} µm<extra></extra>",
       });
   }
@@ -276,36 +281,6 @@ export function volumeFigure(
         }
       : section(r, values, axis, plane, position === 0, shell, field?.corner, normal);
     if (view === "Mesh") {
-      if (options.inspectCell !== undefined) {
-        const ids = [...new Set(owners)].filter(
-          (i) => Number.isInteger(i) && r.cells[i] && (options.quality !== "poor" || r.ratios[i] < 0.1),
-        );
-        const centers = ids.map(
-          (i) => [0, 1, 2].map((axis) => r.cells[i].reduce((sum, id) => sum + r.points[id][axis] / 4, 0)) as Vec,
-        );
-        data.push({
-          type: "scatter3d",
-          mode: "markers",
-          ...components(centers),
-          customdata: ids,
-          marker: { size: 3, color: "#27b9dd", opacity: 0.78 },
-          hovertemplate: "Tetrahedron %{customdata}<extra></extra>",
-        });
-        const cell = r.cells[options.inspectCell];
-        if (cell) {
-          const vertices = cell.map((id) => points[id]);
-          data.push({
-            type: "mesh3d",
-            ...components(vertices),
-            i: [0, 0, 0, 1],
-            j: [1, 1, 2, 2],
-            k: [2, 3, 3, 3],
-            color: "#ffbb55",
-            hoverinfo: "skip",
-            showscale: false,
-          });
-        }
-      }
       if (whole && elements && options.meshView !== "Solids") {
         const domain = faces.filter((f) => !f[3]);
         if (domain.length)
@@ -319,18 +294,16 @@ export function volumeFigure(
           });
       }
       if (!elements) {
-        const size = options.quality === "size",
-          poor = options.quality === "poor";
+        const size = options.quality === "size";
         const metrics = size ? r.volumes.map((v) => Math.cbrt(v)) : r.ratios;
-        const shown = triangles.filter((_, i) => !poor || metrics[owners[i]] < 0.1);
-        if (shown.length)
+        if (triangles.length)
           data.push({
             type: "mesh3d",
             ...components(vertices),
-            i: shown.map((f) => f[0]),
-            j: shown.map((f) => f[1]),
-            k: shown.map((f) => f[2]),
-            intensity: owners.map((i) => metrics[i]).filter((v) => !poor || v < 0.1),
+            i: triangles.map((f) => f[0]),
+            j: triangles.map((f) => f[1]),
+            k: triangles.map((f) => f[2]),
+            intensity: owners.map((i) => metrics[i]),
             intensitymode: "cell",
             colorscale: size
               ? "Viridis"

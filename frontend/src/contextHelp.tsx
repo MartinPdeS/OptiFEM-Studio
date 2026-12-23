@@ -15,8 +15,8 @@ export function ContextHelp({ idle }: { idle?: string }) {
       )
         return "";
       const source = target.closest<HTMLElement>("[data-help],button[aria-label],button[title]");
-      if (!source || source.hasAttribute("title")) return "";
-      return source.dataset.help || source.getAttribute("aria-label") || "";
+      if (!source) return "";
+      return source.dataset.help || source.getAttribute("title") || source.getAttribute("aria-label") || "";
     }
     function update(event: Event) {
       const touch = event instanceof PointerEvent && event.pointerType === "touch";

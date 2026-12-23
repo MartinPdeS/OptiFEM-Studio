@@ -430,3 +430,6 @@ export function parseVolume(input: unknown): Volume {
       throw Error("Invalid solid.");
   return p;
 }
+
+export type VolumeEdit = (change: (p: Volume) => void, id?: number) => void;
+export type VolumeSelection = { p: Volume; edit: VolumeEdit; selected: number; select: (i: number) => void };

@@ -328,12 +328,14 @@ export function Lab({
               <>
                 <NumberBox
                   label="Min"
+                  fixedUnit unit={unit}
                   value={limits?.[0] ?? low}
                   max={limits?.[1] ?? high}
                   onChange={(v) => bounds([v, limits?.[1] ?? high])}
                 />
                 <NumberBox
                   label="Max"
+                  fixedUnit unit={unit}
                   min={limits?.[0] ?? low}
                   value={limits?.[1] ?? high}
                   onChange={(v) => bounds([limits?.[0] ?? low, v])}

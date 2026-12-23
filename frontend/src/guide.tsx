@@ -1,7 +1,7 @@
 import type { Project } from "./model";
 import { Fragment, useState } from "react";
 import { Plus, ArrowLeftRight, X, SquareFunction } from "lucide-react";
-import { PhysicsMark } from "./modes";
+import { PhysicsMark, physicsMarks } from "./modes";
 import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume } from "./solid";
 
 type Field = Exclude<Volume["physics"], "joule" | "scattering">;
@@ -92,7 +92,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
       ]);
     }
     if (heat)
-      rows.push(["heat", "Heat transfer", <>−∇·(k∇T) = Q{joule ? " + σ|∇V|²" : absorption ? <sub>abs</sub> : null}</>]);
+      rows.push(["heat", "Heat transfer", <>{model.format === 2 && model.transient ? "ρc ∂T/∂t " : ""}−∇·(k∇T) = Q{joule ? " + σ|∇V|²" : absorption ? <sub>abs</sub> : null}</>]);
     if (joule && model.feedback !== undefined) rows.push(["joule", "Resistivity feedback", "ρ(T) = ρ₀[1 + α(T − T₀)]"]);
   }
 
@@ -101,6 +101,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
     rows.sort((a, b) => sequence.indexOf(a[0]) - sequence.indexOf(b[0]));
   }
   if (!editor && !rows.length) return null;
+  const singleField = rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
   const choices: PhysicsChoice[] = ["heat", "static", "current", "joule", "electrothermal", "wave", "scattering"];
   const options = choices.filter((kind) =>
     model.format === 3
@@ -113,7 +114,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
   return (
     <>
       <section className={editor ? "governing active-fields" : "governing"} aria-label="Governing equations">
-        {editor && (
+        {editor && (model.equations || rows.length > 1) && (
           <h3>
             {model.equations
               ? "Custom equations"
@@ -150,9 +151,9 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
             <div>
               {editor && <PhysicsMark kind={kind} />}
               <span>
-                <small>{name}</small>
+                <small>{singleField ? quantities[kind] : name}</small>
                 {formula}
-                {editor && quantities[kind] && <em>{quantities[kind]}</em>}
+                {editor && !singleField && quantities[kind] && <em>{quantities[kind]}</em>}
               </span>
               {editor?.dimension === 2 && kind !== "equations" && kind !== "joule" && kind !== "scattering" && (
                 <button

@@ -357,10 +357,6 @@ button.primary {
   }
 }
 @media (max-width: 1160px) {
-  .bar .local span,
-  .bar [title="Save project"] span {
-    display: none;
-  }
   .home-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -462,13 +458,6 @@ button.primary {
   }
   .start h4 {
     grid-column: 1/-1;
-  }
-  .bar .browse span {
-    display: none;
-  }
-  .bar .browse {
-    margin-left: auto;
-    margin-right: 0;
   }
   .bar img {
     margin-right: 0;

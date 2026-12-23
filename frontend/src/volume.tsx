@@ -1,5 +1,5 @@
+import { Materials3, ProjectMaterials } from "./materials/volume";
 import { MeshQuality } from "./meshPanel";
-import { ContextHelp } from "./contextHelp";
 import { Options } from "./options";
 import { ExperimentControls, checks, Promote, globalDials } from "./bench";
 import { Experiment } from "./experiment";
@@ -7,7 +7,8 @@ import { ModelEquations, PhysicsSections } from "./guide";
 import { PlaneControl } from "./plane";
 import { Inspector, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
-import { Modes, Mode, modes, PhysicsMark } from "./modes";
+import { StudioBar } from "./StudioBar";
+import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
 import { Cad, Tool } from "./cad";
 import {
   Issue,
@@ -25,8 +26,6 @@ import {
   ProbeInput,
   Convergence,
   Integrals,
-  Materials3,
-  ProjectMaterials,
   Boundaries,
   Sizing,
   Study3,
@@ -38,7 +37,6 @@ import {
 } from "./panels3";
 import { Contact, FaceMode, BoundaryTarget } from "./solid";
 import {
-  Crosshair,
   SlidersHorizontal,
   X,
   Eye,
@@ -56,18 +54,13 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Box,
   Download,
-  FolderOpen,
-  Library,
   Play,
   Square,
   Trash2,
   ArrowUp,
   ArrowDown,
-  Sun,
-  Moon,
   Copy,
   Undo2,
-  House,
   Grid3X3,
   Scan,
   Maximize2,
@@ -81,7 +74,7 @@ import {
 } from "lucide-react";
 import { Chart } from "./presets";
 import { Gallery } from "./gallery";
-import { ResistivitySlope, Check, NumberBox, Choice, Group, ResultFields, Modal } from "./controls";
+import { ProbeTool, ResistivitySlope, Check, NumberBox, Choice, Group, ResultFields, Modal } from "./controls";
 import { color, download, numeric, parse } from "./model";
 import {
   Vec,
@@ -98,11 +91,18 @@ import {
   parseVolume,
   extrude,
 } from "./solid";
-import { displayField } from "./tetra";
+import { displayField, extremePoint } from "./tetra";
 import { interpolate, roundLayers } from "./surfaces";
 import { views, volumeFigure } from "./volumeView";
 import { runJob } from "./solver";
 import "./volume.css";
+
+const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
+
+function meshDisplay(saved?: string): keyof typeof meshDisplays {
+  if (saved === "poor") return "quality";
+  return saved === "size" || saved === "quality" ? saved : "wire";
+}
 
 const axes = ["x", "y", "z"];
 const kinds = { box: "Box", cylinder: "Cylinder", sphere: "Sphere", extrusion: "Extrusion" };
@@ -145,7 +145,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     }
   }, []);
   const [materialLibrary, openMaterialLibrary] = useState(false);
-  const [selected, select] = useState(-1),
+  const [selected, select] = useState(session?.selected ?? -1),
     [mesh, setResult] = useState<VolumeResult | null>(session?.mesh ?? null),
     [error, fail] = useState(""),
     [stage, status] = useState(""),
@@ -156,7 +156,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     [level, threshold] = useState(session?.level ?? 0.45),
     [light, theme] = useState(localStorage.getItem("theme") === "light");
   const [probes, setProbes] = useState<Vec[]>(session?.probes ?? []);
+  const [placingProbe, setPlacingProbe] = useState(false);
   function inspect(point: Vec | null) {
+    setPlacingProbe(false);
     setProbes((old) => (point ? [...old, point].slice(-12) : []));
   }
   const [mode, workspace] = useState<Mode>(session?.runId ? "Results" : session?.view === "Mesh" ? "Mesh" : "Geometry");
@@ -181,9 +183,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [study, setStudy] = useState<Series>(session?.study ?? { kind: "single", key: "", start: 0, end: 1, count: 4 });
   const [report, summary] = useState<string[]>(session?.report ?? []);
   const [meshView, setMeshView] = useState(session?.meshView ?? "Full mesh");
-  const [meshCell, selectCell] = useState<number | undefined>();
-  useEffect(() => selectCell(undefined), [mesh, mode]);
-  const [quality, qualityMode] = useState(session?.quality ?? "wire");
+  const [quality, qualityMode] = useState(meshDisplay(session?.quality));
   const [panelWidth, width] = useState(306);
   const [manual, range] = useState(session?.manual ?? false),
     [low, lower] = useState(session?.low ?? 0),
@@ -222,6 +222,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           : "flat"
         : "triangles";
   const stale = run && JSON.stringify(run.project) !== JSON.stringify(draft);
+  const [savedRegion, changeSavedRegion] = useState({run:0, region:0});
+  const region = stale ? (savedRegion.run === runId ? savedRegion.region : 0)
+    : Math.max(0, layers.indexOf(p.items[selected]) + 1);
   const future = useRef<Volume[]>([]);
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
@@ -275,6 +278,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         .flat()
         .reduce((sum, v) => sum + v * v, 0)
     : 0;
+  useEffect(() => setPlacingProbe(false), [mode, view, runId, fieldIndex]);
   const current = p.items[selected];
   const round = current?.kind === "sphere" || current?.kind === "cylinder";
   const viewing = !!field && view !== "Solids" && view !== "Mesh";
@@ -287,6 +291,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
   const scattering = !p.equations && p.physics === "scattering",
     wave = !p.equations && p.physics === "wave";
+  const modelKind = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
   const boundaries = mode === "Physics" && !wave && !scattering && !p.equations && editingFaces;
   const canvas = useRef<HTMLDivElement>(null);
   const [compact, resize] = useState(window.innerWidth <= 800);
@@ -312,7 +317,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             {
               ...options,
               meshView,
-              inspectCell: meshCell,
               quality,
               range: extent,
               paths: options.paths && (!delta || pair),
@@ -336,7 +340,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       probes,
       quality,
       meshView,
-      meshCell,
       extent,
       delta,
       pair,
@@ -392,7 +395,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (!next.items.length && meshView === "Solids") setMeshView("Full mesh");
     if (next.items.length !== draft.items.length) {
       hide([]);
-      changeTool("select");
+      changeTool(id >= 0 ? "translate" : "select");
       setPicking(null);
     }
     if (
@@ -414,25 +417,23 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   function choose(i: number) {
     second(-1);
     select(i);
-    changeTool("select");
+    changeTool(i >= 0 ? "translate" : "select");
     toggleLeft(true);
   }
+  const previousResultView = useRef("Slice");
   function go(m: Mode) {
+    if (mode === "Results") previousResultView.current = view;
     second(-1);
     if (checkingSize && m !== "Mesh") active.current?.abort();
     workspace(m);
     setEditingFaces(false);
     toggleLeft(true);
     menu(null);
-    changeTool("select");
-    inspect(null);
+    changeTool(m === "Geometry" && selected >= 0 ? "translate" : "select");
     if (m === "Materials" && draft.items[selected]?.op !== "layer") select(-1);
     if (m === "Physics") setPicking(null);
     if (m === "Results") {
-      show("Slice");
-      pick(0);
-      range(false);
-      logarithm(false);
+      show(previousResultView.current);
     } else show(m === "Mesh" ? "Mesh" : "Solids");
   }
   function load(next: Volume) {
@@ -729,6 +730,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     function key(e: KeyboardEvent) {
       if (library || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
+        setPlacingProbe(false);
         commands(false);
         addMenu(false);
         menu(null);
@@ -747,7 +749,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
       if (control && k === "s") {
         e.preventDefault();
-        document.querySelector<HTMLButtonElement>(".work3 .bar .save-volume")?.click();
+        document.querySelector<HTMLButtonElement>(".work3 .bar .save-project")?.click();
         return;
       }
       if (control && k === "enter") {
@@ -755,6 +757,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         calculate(true, { batch: mode === "Study" });
         return;
       }
+      if (e.shiftKey && k === "f") {e.preventDefault();toggleLeft(!left);return;}
       if (mode !== "Geometry") return;
       if (!control && k === "v") changeTool("select");
       if (control && k === "d") {
@@ -780,17 +783,32 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const cutNormal = ["Slice", "Clip"].includes(view) ? options.normal : undefined;
   const sample = Math.round(position * 1000);
   const count = p.grid[0] * p.grid[1] * (p.grid[2] + (wave ? p.pml : 0));
-  const unsupported = wave && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
+  const multimode = wave && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
+  const powerNotice = multimode && (
+    <p
+      className="warn"
+      tabIndex={0}
+      data-help="Other wave patterns can carry power too. A shortfall in reflected plus transmitted power does not necessarily mean the material absorbed it."
+    >
+      This guide may carry other wave patterns at this wavelength. Reflection and transmission count only the input pattern (TEM).
+    </p>
+  );
   function selectRegion(index: number) {
     if (mode !== "Geometry" && (mode !== "Materials" || (index >= 0 && draft.items[index]?.op !== "layer")))
       go("Geometry");
     choose(index);
   }
+  const hasTools = mode === "Geometry" || mode === "Mesh" || mode === "Results" || boundaries || !webgl;
+  const focusButton = !compact && (
+    <button title={expanded ? "Restore panels" : "Focus viewport"} onClick={() => toggleLeft(expanded)}>
+      {expanded ? <Minimize2 /> : <Maximize2 />}
+    </button>
+  );
   const regions = (
     <div className="tree3">
       <button aria-pressed={selected < 0} onClick={() => selectRegion(-1)}>
         <Box />
-        Domain<small>{draft.size.join(" × ")} µm</small>
+        Domain{selected >= 0 && <small>{draft.size.join(" × ")} µm</small>}
       </button>
       {draft.items.map((s, i) => {
         const Icon =
@@ -843,6 +861,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   );
   return (
     <div
+      data-physics={modelKind}
       className={"vol work3" + (left ? "" : " no-model")}
       style={{ "--panel3": panelWidth + "px" } as React.CSSProperties}
       onPointerDown={() => {
@@ -850,166 +869,141 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         addMenu(false);
       }}
     >
-      <header className="bar">
-        <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />
-        <button aria-label="Workspace home" onClick={() => location.assign("/")}>
-          <House />
-        </button>
-        <b>3D Studio</b>
-        <PhysicsMark
-          kind={p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p)}
-        />
+      <StudioBar
+        dimension="3D"
+        light={light}
+        onHome={() => location.assign("/")}
+        onExamples={() => browse(true)}
+        disableExamples={solving}
+        onOpen={() => input.current?.click()}
+        onTheme={() => theme(!light)}
+        onSave={() => {
+          const plot = document.querySelector(".plots3 .js-plotly-plot") as
+            | (HTMLElement & { layout?: { scene?: { camera?: object } } })
+            | null;
+          const pose = plot?.dataset.pose ? JSON.parse(plot.dataset.pose) : plot?.layout?.scene?.camera;
+          saveArchive(
+            {
+              kind: "volume",
+              model: draft,
+              state: {
+                runs,
+                runId: run?.id ?? 0,
+                refId,
+                selected,
+                fieldIndex,
+                view,
+                axis,
+                position,
+                level,
+                options: { ...options, pose },
+                probes,
+                hidden,
+                quality,
+                meshView,
+                configs,
+                study,
+                report,
+                mesh: mesh && !run ? mesh : null,
+                pair,
+                relative,
+                sampling,
+                manual,
+                low,
+                high,
+                log,
+              },
+            },
+            draft.name,
+          ).catch((e) => fail(e.message));
+        }}
+        actions={<>
+          <div className="bar-history">
+            <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo(false)}>
+              <Undo2 />
+            </button>
+            <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}>
+              <Redo2 />
+            </button>
+          </div>
+          <SolveAction busy={solving} blocked={blocked}
+            label={mode === "Study" && study.kind !== "single" ? "Run study" : draft.equations ? "Solve equations" : "Solve"}
+            action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Study"})} />
+        </>}
+      >
         <input
           aria-label="Volume name"
           maxLength={70}
           key={draft.name}
           defaultValue={draft.name}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") e.currentTarget.value = draft.name;
+            if (e.key === "Escape" || e.key === "Enter") e.currentTarget.blur();
+          }}
           onBlur={(e) => {
-            if (e.target.value.trim() && e.target.value !== draft.name) replace({ ...draft, name: e.target.value });
+            const name = e.target.value.trim() || draft.name;
+            e.target.value = name;
+            if (name !== draft.name) replace({ ...draft, name });
           }}
         />
-        <button title="Examples" aria-haspopup="dialog" disabled={solving} onClick={() => browse(true)}>
-          <Library /> Examples
-        </button>
-        <button title="Open 3D project or extrude drawing" onClick={() => input.current?.click()}>
-          <FolderOpen />
-          Open
-        </button>
-        <input
-          ref={input}
-          hidden
-          type="file"
-          accept=".ofem"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (!file) return;
-            try {
-              const archive = await openArchive(file);
-              if (archive.kind === "guided") throw Error();
-              if (archive.kind === "section") {
-                const next = extrude(archive.model);
-                load(next);
-                return;
-              }
-              load(archive.model);
-              history.current = [];
-              future.current = [];
-              const state = archive.state;
-              serial.current = Math.max(0, ...state.runs.map((r) => r.id));
-              store(state.runs);
-              setRunId(state.runId);
-              compareTo(state.refId);
-              pick(state.fieldIndex);
-              orient(state.axis);
-              move(state.position);
-              threshold(state.level);
-              configure(state.options);
-              setProbes(state.probes);
-              hide(state.hidden);
-              qualityMode(state.quality);
-              setMeshView(state.meshView);
-              saveConfigs(state.configs);
-              setStudy(state.study);
-              summary(state.report);
-              setResult(state.mesh);
-              paired(state.pair);
-              percent(state.relative ?? false);
-              setSampling(state.sampling);
-              range(state.manual);
-              lower(state.low);
-              upper(state.high);
-              logarithm(state.log);
-              workspace(state.runId ? "Results" : state.view === "Mesh" ? "Mesh" : "Geometry");
-              show(state.view);
-            } catch (e) {
-              fail(
-                e instanceof Error && e.message.startsWith("Extrusion")
-                  ? e.message
-                  : "Choose a valid 2D or 3D Studio .ofem archive.",
-              );
+      </StudioBar>
+      <input
+        ref={input}
+        hidden
+        type="file"
+        accept=".ofem"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          try {
+            const archive = await openArchive(file);
+            if (archive.kind === "guided") throw Error();
+            if (archive.kind === "section") {
+              const next = extrude(archive.model);
+              load(next);
+              return;
             }
-          }}
-        />
-        <button
-          className="save-volume"
-          title="Save 3D project"
-          onClick={() => {
-            const plot = document.querySelector(".plots3 .js-plotly-plot") as
-              | (HTMLElement & { layout?: { scene?: { camera?: object } } })
-              | null;
-            const pose = plot?.dataset.pose ? JSON.parse(plot.dataset.pose) : plot?.layout?.scene?.camera;
-            saveArchive(
-              {
-                kind: "volume",
-                model: draft,
-                state: {
-                  runs,
-                  runId: run?.id ?? 0,
-                  refId,
-                  fieldIndex,
-                  view,
-                  axis,
-                  position,
-                  level,
-                  options: { ...options, pose },
-                  probes,
-                  hidden,
-                  quality,
-                  meshView,
-                  configs,
-                  study,
-                  report,
-                  mesh: mesh && !run ? mesh : null,
-                  pair,
-                  relative,
-                  sampling,
-                  manual,
-                  low,
-                  high,
-                  log,
-                },
-              },
-              draft.name,
-            ).catch((e) => fail(e.message));
-          }}
-        >
-          <Download />
-          Save
-        </button>
-        <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo(false)}>
-          <Undo2 />
-        </button>
-        <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}>
-          <Redo2 />
-        </button>
-        <span className="grow" />
-        <button aria-label="Switch theme" onClick={() => theme(!light)}>
-          {light ? <Moon /> : <Sun />}
-        </button>
-        {solving ? (
-          <button onClick={() => active.current?.abort()}>
-            <Square />
-            Stop
-          </button>
-        ) : (
-          <button
-            className="primary"
-            disabled={blocked}
-            data-help={
-              blocked
-                ? "Resolve model errors or mesh limits before solving."
-                : solving
-                  ? "Stop the current calculation."
-                  : "Build the mesh and solve the active equations."
-            }
-            onClick={() => calculate(true, { batch: mode === "Study" })}
-          >
-            <Play />
-            {mode === "Study" && study.kind !== "single" ? "Run study" : draft.equations ? "Solve equations" : "Solve"}
-          </button>
-        )}
-      </header>
+            load(archive.model);
+            history.current = [];
+            future.current = [];
+            const state = archive.state;
+            serial.current = Math.max(0, ...state.runs.map((r) => r.id));
+            store(state.runs);
+            setRunId(state.runId);
+            select(state.selected ?? -1);
+            compareTo(state.refId);
+            pick(state.fieldIndex);
+            orient(state.axis);
+            move(state.position);
+            threshold(state.level);
+            configure(state.options);
+            setProbes(state.probes);
+            hide(state.hidden);
+            qualityMode(meshDisplay(state.quality));
+            setMeshView(state.meshView);
+            saveConfigs(state.configs);
+            setStudy(state.study);
+            summary(state.report);
+            setResult(state.mesh);
+            paired(state.pair);
+            percent(state.relative ?? false);
+            setSampling(state.sampling);
+            range(state.manual);
+            lower(state.low);
+            upper(state.high);
+            logarithm(state.log);
+            workspace(state.runId ? "Results" : state.view === "Mesh" ? "Mesh" : "Geometry");
+            show(state.view);
+          } catch (e) {
+            fail(
+              e instanceof Error && e.message.startsWith("Extrusion")
+                ? e.message
+                : "Choose a valid 2D or 3D Studio .ofem archive.",
+            );
+          }
+        }}
+      />
       <Modes solved={!!runs.length} mode={mode} go={go} busy={solving}>
         <Inspector
           openLibrary={() => openMaterialLibrary(true)}
@@ -1060,10 +1054,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       <section className="v-layout">
         <aside className="v-left" key={mode}>
           {mode === "Geometry" && <ModelEquations model={p} />}
-          {mode !== "Physics" && mode !== "Materials" && mode !== "Mesh" && mode !== "Results" && (
-            <div className="title3">
-              <strong>{mode === "Geometry" ? "Solids" : mode}</strong>
-              {mode === "Geometry" && (
+          {mode === "Geometry" && (
+            <>
+              <div className="title3">
+                <strong>Solids</strong>
                 <div onPointerDown={(e) => e.stopPropagation()}>
                   <button
                     className="parameter-link"
@@ -1091,12 +1085,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-          )}
-          {mode === "Geometry" && (
-            <>
-              {regions}
+              </div>
+              {draft.items.length > 0 && regions}
               {multi >= 0 && (
                 <Group name={"Combine with " + p.items[multi].name}>
                   <div className="segments3">
@@ -1136,7 +1126,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </div>
                 </Group>
               )}
-              <Group name={current ? kinds[current.kind] : "Domain"}>
+              <Group name={current ? kinds[current.kind] : draft.items.length ? undefined : "Domain"}>
                 {current && (
                   <>
                     <div className="solid-actions">
@@ -1185,9 +1175,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       />
                     )}
                     <fieldset className="geometry-vector">
-                      <legend>
-                        Center <small>µm</small>
-                      </legend>
+                      <legend>Center</legend>
                       {axes.map((a, i) => (
                         <NumberBox
                           key={a}
@@ -1202,7 +1190,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </>
                 )}
                 <fieldset className={round ? "geometry-round" : "geometry-vector"}>
-                  <legend>Size {!round && <small>µm</small>}</legend>
+                  <legend>Size</legend>
                   {axes.map((a, i) => {
                     if (round && (i === 1 || (i === 2 && current.kind === "sphere"))) return null;
                     const binding = (current ?? p).bindings?.[i];
@@ -1213,8 +1201,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                             {round ? (i === 0 ? "Diameter" : "Depth") : a.toUpperCase()} · {binding}
                           </span>
                           <b>
-                            {(current ?? p).size[i]}
-                            {round ? " µm" : ""}
+                            {(current ?? p).size[i]} µm
                           </b>
                         </div>
                       );
@@ -1345,7 +1332,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               {(scattering || wave) && (
                 <Group name="Excitation">
                   <NumberBox
-                    label="Vacuum λ"
+                    label="Vacuum wavelength"
+                    help="Wavelength in free space. A wider guide or shorter wavelength can allow additional wave patterns."
                     unit="µm"
                     min={0.001}
                     value={p.wavelength}
@@ -1355,6 +1343,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     <>
                       <Check
                         label="Absorption → temperature"
+                        help="Use absorbed light as the only heat source. Set the incoming intensity and outer wall temperature."
                         value={p.irradiance !== undefined}
                         onChange={(v) =>
                           edit((d) => {
@@ -1381,13 +1370,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                             value={p.temperature}
                             onChange={(v) => edit((d) => (d.temperature = v))}
                           />
-                          <p>Only absorbed light heats this model.</p>
                         </>
                       )}
                       {["Azimuth", "Elevation", "Polarization"].map((label, i) => (
                         <NumberBox
                           key={label}
                           label={label}
+                          help={["Direction from +X toward +Y.", "Angle toward +Z.", "Rotation of the electric field about the wave vector."][i]}
                           unit="°"
                           min={-360}
                           max={360}
@@ -1402,19 +1391,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       ))}
                       <NumberBox
                         label="Ellipticity"
+                        help="0° is linear polarization. ±45° is circular."
                         unit="°"
                         min={-45}
                         max={45}
                         value={p.ellipticity ?? 0}
                         onChange={(v) => edit((d) => (d.ellipticity = v))}
                       />
-                      <p>
-                        <span style={{ color: "#f5b35e" }}>k</span> from +X toward +Y, elevation toward +Z.
-                        <br />
-                        <span style={{ color: "#52d5ef" }}>E</span> rotates about k · 1 V/m
-                        <br />
-                        0° linear · ±45° circular
-                      </p>
+                      <p>Incident field · 1 V/m</p>
                       <Choice
                         label="PML per side"
                         value={String(p.shell ?? 2)}
@@ -1423,6 +1407,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       />
                       <Choice
                         label="Nédélec"
+                        help="Local second order adds detail on scatterer edges and faces, with a limit of 16,000 tetrahedra."
                         value={String(p.order ?? 1)}
                         choices={{ 1: "First order", 2: "Local second order" }}
                         onChange={(v) =>
@@ -1432,21 +1417,23 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                           })
                         }
                       />
-                      {p.order === 2 && <p>Enriches scatterer edges and faces. Limit 16,000 tetrahedra.</p>}
                     </>
                   ) : (
                     <>
                       <Choice
                         label="Output"
+                        help="Matched uses the input wave’s impedance. A perfectly matched layer (PML) absorbs outgoing waves beyond the +Z end. The number sets its thickness in mesh cells."
                         value={String(p.pml)}
                         choices={{ 0: "Matched", 4: "PML · 4", 8: "PML · 8", 12: "PML · 12", 16: "PML · 16" }}
                         onChange={(s) => edit((d) => (d.pml = Number(s)))}
                       />
-                      <p>
-                        +z TEM · E along y<br />
-                        PEC ±y · PMC ±x · 1 V/m
+                      <p
+                        tabIndex={0}
+                        data-help="In a transverse electromagnetic (TEM) wave, both fields point across the guide. The walls at ±Y are perfect electric conductors. The walls at ±X are perfect magnetic conductors."
+                      >
+                        The wave travels along +Z. The electric field points along Y (1 V/m).
                       </p>
-                      {unsupported && <p className="warn">Higher modes may propagate. Powers include only TEM.</p>}
+                      {powerNotice}
                     </>
                   )}
                 </Group>
@@ -1542,19 +1529,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Mesh" && (
             <>
-              {mesh && meshCell !== undefined && (
-                <section className="inspect-cell">
-                  {meshCell === -1 && <p>Select a marker to inspect its tetrahedron.</p>}
-                  {mesh.cells[meshCell] && (
-                    <div>
-                      <b>Tetrahedron {meshCell}</b>
-                      <p>Nodes · {mesh.cells[meshCell].join(", ")}</p>
-                      <p>Volume · {numeric(mesh.volumes[meshCell], 5)} µm³</p>
-                      <p>Quality · {numeric(mesh.ratios[meshCell], 5)}</p>
-                    </div>
-                  )}
-                </section>
-              )}
               <Sizing
                 p={p}
                 edit={resizeMesh}
@@ -1567,7 +1541,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 }}
                 targets={mesh?.localTargets}
               />
-              {wave && <p className="warn">Check convergence before interpreting TEM powers.</p>}
+              {wave && <p className="warn">Refine the mesh and check that reflection and transmission stay stable.</p>}
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
               {mesh && <MeshQuality result={mesh} />}
               {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
@@ -1575,6 +1549,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Study" && (
             <>
+              <Study3 p={draft} study={study} setStudy={setStudy} />
               <ExperimentControls
                 busy={solving}
                 ready={!checks(draft, mesh).some((f) => f.severity === "Error")}
@@ -1603,13 +1578,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   if (m.format === 3) replace(m, selected);
                 }}
               />
-              <Study3 p={draft} study={study} setStudy={setStudy} />
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
-              <Group name="Configurations · this tab">
+              <Group name="Configurations" help="Keep and restore study inputs for this tab.">
                 <div className="row">
                   <input
                     aria-label="Configuration name"
-                    placeholder="Study name"
+                    placeholder="Name"
                     value={configName}
                     maxLength={45}
                     onChange={(e) => titleConfig(e.target.value)}
@@ -1670,6 +1644,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       field={field}
                       min={min}
                       max={max}
+                      locate={value => {
+                        const at = extremePoint(run.data, field, value);
+                        if (!at) return;
+                        inspect(at);
+                        if (view === "Slice" || view === "Clip") {
+                          const n = options.normal;
+                          const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
+                            n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
+                          move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
+                        }
+                      }}
                     />
                   )}
                   {stale && (
@@ -1754,8 +1739,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                               </strong>
                             </div>
                           ))}
+                        {probes.length === 2 && <div className="metric">Distance
+                          <b>{numeric(Math.hypot(...probes[0].map((x,i) => x-probes[1][i])))} µm</b></div>}
                         {field && probes.length > 1 && <Profile points={probes} r={result} field={field} />}
-                        {field && <Integrals key={run.id} p={p} r={result} field={field} />}
+                        {field && <Integrals key={run.id} p={p} r={result} field={field} region={region}
+                          select={i => stale ? changeSavedRegion({run:run.id,region:i}) : choose(i ? p.items.indexOf(layers[i-1]) : -1)} />}
                         {field && min === max && (
                           <p className="warn">{view === "Slice" ? "Constant field." : "Constant field. Use Slice."}</p>
                         )}
@@ -1819,13 +1807,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         ))}
                         {wave && (
                           <>
-                            <div className="metric">
-                              TEM power sum<b>{numeric(balance, 6)}</b>
+                            <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
+                              Reflected + transmitted<b>{numeric(balance, 6)}</b>
                             </div>
                             {balance > 1.001 && (
                               <p className="warn">Power exceeds input. Check grid and termination convergence.</p>
                             )}
-                            <p>Port powers · |S₁₁|² and |S₂₁|²</p>
+                            {powerNotice}
                           </>
                         )}
                         {wave && result.metrics.at(-1)![1] < 8 && (
@@ -1890,7 +1878,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           }}
         />
         <section className="v-center">
-          <div className="v-tools">
+          <div className="v-tools" hidden={!hasTools}>
             {mode === "Geometry" && (
               <>
                 {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
@@ -1900,8 +1888,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       key={t}
                       data-help={
                         [
-                          "Pick a solid to edit its dimensions. Shift-click a second layer to combine them.",
-                          "Drag the handles to move the selected solid.",
+                          "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
+                          "Drag an arrow to move. Alt-drag to copy. Command-click for Scale handles (Ctrl on Windows or Linux).",
                           "Drag a handle to resize the selected solid.",
                           "Rotate a box or extrusion around the z axis.",
                         ][i]
@@ -1925,42 +1913,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 </button>
               </>
             )}
-            {mode === "Materials" && <span>Color by material</span>}
-            {mode === "Physics" && p.equations && <span>{p.equations.map((field) => field.name).join(" · ")}</span>}
-            {mode === "Physics" && !p.equations && (
-              <span>
-                {scattering
-                  ? "Plane wave · PML on all six sides"
-                  : wave
-                    ? "TEM · Input −Z → Output +Z"
-                    : !boundaries
-                      ? physicsChoices[activePhysics(p)]
-                      : "Assign " +
-                        contactNames[activeContact].toLowerCase() +
-                        " · " +
-                        (layers[scope - 1]?.name ?? "Domain")}
-              </span>
-            )}
-            {mode === "Study" && (
-              <span>
-                {p.equations ? "Custom equations" : physicsChoices[activePhysics(p)]} · {study.kind}
-              </span>
+            {boundaries && (
+              <span>Assign {contactNames[activeContact].toLowerCase()} · {layers[scope - 1]?.name ?? "Domain"}</span>
             )}
             {mode === "Mesh" &&
-              ["wire", "quality", "poor", "size"].map((k, i) => (
-                <button key={k} aria-pressed={quality === k} onClick={() => qualityMode(k)}>
-                  {["Elements", "Quality", "Below 0.1", "Cell size"][i]}
+              (Object.keys(meshDisplays) as (keyof typeof meshDisplays)[]).map((key) => (
+                <button key={key} aria-pressed={quality === key} onClick={() => qualityMode(key)}>
+                  {meshDisplays[key]}
                 </button>
               ))}
-            {mode === "Mesh" && mesh && (
-              <button
-                className="inspect-trigger"
-                data-help="Select a mesh marker to see its nodes, volume and quality."
-                aria-pressed={meshCell !== undefined}
-                onClick={() => selectCell(meshCell === undefined ? -1 : undefined)}
-              >
-                <Crosshair /> Inspect cells
-              </button>
+            {mode === "Results" && viewing && view !== "Streamlines" && (
+              <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
             )}
             {mode === "Results" &&
               field &&
@@ -1998,16 +1961,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 <span>Plot settings</span>
               </button>
             )}
-            {!compact && (
-              <button
-                title={expanded ? "Restore panels" : "Focus viewport"}
-                onClick={() => {
-                  toggleLeft(expanded);
-                }}
-              >
-                {expanded ? <Minimize2 /> : <Maximize2 />}
-              </button>
-            )}
+            {hasTools && focusButton}
           </div>
           {viewing && (
             <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
@@ -2026,7 +1980,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       value={options.palette}
                       onChange={(e) => configure({ ...options, palette: e.target.value })}
                     >
-                      {["Viridis", "Ocean", "Thermal", "Gray"].map((n) => (
+                      {["Viridis", "Ocean", "Thermal", "Gray", "Balance"].map((n) => (
                         <option key={n}>{n}</option>
                       ))}
                     </select>
@@ -2132,8 +2086,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 </label>
                 {manual && (
                   <>
-                    <NumberBox label="Lower" value={+low.toPrecision(9)} onChange={lower} />
-                    <NumberBox label="Upper" value={+high.toPrecision(9)} onChange={upper} />
+                    <NumberBox label="Lower" fixedUnit unit={field.unit} value={+low.toPrecision(9)} onChange={lower} />
+                    <NumberBox label="Upper" fixedUnit unit={field.unit} value={+high.toPrecision(9)} onChange={upper} />
                     {high <= low && <p className="warn">Upper must exceed lower.</p>}
                   </>
                 )}
@@ -2168,9 +2122,29 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           <div
             ref={canvas}
             className="v-canvas"
+            onClickCapture={e => {
+              if (!viewing || !(e.target as Element).closest(".colorbar")) return;
+              const panel = document.getElementById("plot-settings");
+              if (panel && !panel.matches(":popover-open")) panel.showPopover();
+              range(true);
+              if (!manual) {lower(min);upper(max);}
+              requestAnimationFrame(()=>panel?.querySelector<HTMLInputElement>('[aria-label="Lower"]')?.focus());
+            }}
+            onPointerDownCapture={e => {
+              if (!e.shiftKey || e.button !== 0 || !["Clip","Slice"].includes(view) || !(e.target as Element).closest(".plots3")) return;
+              e.stopPropagation();
+              const el = e.currentTarget;
+              el.setPointerCapture(e.pointerId);
+              const start = e.clientY;
+              el.onpointermove = event => {
+                if (event.pointerId === e.pointerId)
+                  move(Math.max(view === "Clip" ? .001 : 0, Math.min(1, position + (start-event.clientY)/el.clientHeight)));
+              };
+              el.onlostpointercapture = () => {el.onpointermove=null;el.onlostpointercapture=null;};
+            }}
             data-help={
               view !== "Solids"
-                ? undefined
+                ? placingProbe ? "Click the field to place one probe. Escape cancels." : undefined
                 : boundaries
                   ? faceMode === "triangles"
                     ? "Click a triangle. Shift-click to add or remove triangles."
@@ -2183,7 +2157,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     ? "Select a solid to assign a material. Drag to orbit and scroll to zoom."
                     : mode === "Geometry"
                       ? current
-                        ? current.name + " · " + current.size.join(" × ") + " µm · Drag to orbit and scroll to zoom."
+                        ? current.kind === "box" && !current.angle
+                          ? "Drag an arrow to move. Command-drag a face to resize (Ctrl on Windows or Linux). Shift-drag a face to add a pad."
+                          : "Drag an arrow to move. Command-click for Scale handles (Ctrl on Windows or Linux)."
                         : "Shift-click two layers to combine them. Drag to orbit and scroll to zoom."
                       : undefined
             }
@@ -2207,7 +2183,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 contact={activeContact}
                 scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
                 method={faceMode}
-                choose={(index, add) => {
+                choose={(index, add, scale) => {
                   if (
                     add &&
                     mode === "Geometry" &&
@@ -2218,7 +2194,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     current?.op === "layer"
                   )
                     second(index);
-                  else choose(index);
+                  else {
+                    choose(index);
+                    if (scale && index >= 0 && mode === "Geometry") changeTool("scale");
+                  }
+                }}
+                editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
+                insert={body => {
+                  if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
                 }}
                 commit={(i, s) => edit((d) => (d.items[i] = s), i)}
                 menu={(id, x, y) => {
@@ -2228,25 +2211,19 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 mark={boundaries && (faceMode === "flat" || faceMode === "triangles") ? mark : undefined}
               />
             ) : figure ? (
-              <div className={otherPlot ? "plots3 twin" : "plots3"}>
+              <div className={otherPlot ? "plots3 twin" : "plots3"} data-probing={placingProbe}>
                 <div>
                   {otherPlot && <strong>#{runId}</strong>}
                   <Chart
                     fig={figure}
                     interactive
-                    click={({ x, y, z, data, customdata }) => {
-                      if (
-                        mode === "Mesh" &&
-                        meshCell !== undefined &&
-                        customdata !== undefined &&
-                        mesh?.cells[customdata]
-                      ) {
-                        selectCell(customdata);
-                        toggleLeft(true);
+                    click={({ x, y, z, data }) => {
+                      if (mode === "Mesh" && typeof data?.meta === "number") {
+                        choose(data.meta);
                         return;
                       }
                       if (
-                        viewing &&
+                        viewing && placingProbe &&
                         typeof z === "number" &&
                         [x, y, z].every(Number.isFinite) &&
                         data?.type !== "scatter3d"
@@ -2264,7 +2241,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       fig={otherPlot}
                       interactive
                       click={({ x, y, z, data }) => {
-                        if (typeof z === "number" && [x, y, z].every(Number.isFinite) && data?.type !== "scatter3d") {
+                        if (placingProbe && typeof z === "number" && [x, y, z].every(Number.isFinite) && data?.type !== "scatter3d") {
                           inspect([x, y, z]);
                           toggleLeft(true);
                         }
@@ -2283,17 +2260,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             )}
             {(figure || cad) && webgl && (
               <>
-                {viewing && (
+                {viewing && (view === "Surface" || view === "Streamlines") && (
                   <div className="view-corner result-caption">
-                    <strong>{field.name}</strong>
                     <span>
                       {view === "Surface"
                         ? field.corner
                           ? "Fitted faces · " + field.unit
                           : "Interpolated on boundary"
-                        : view === "Streamlines"
-                          ? "Interpolated trajectories"
-                          : view + " · " + field.unit}
+                        : "Interpolated trajectories"}
                     </span>
                   </div>
                 )}
@@ -2314,6 +2288,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   ))}
                 </div>
                 <div className="view-actions">
+                  {!hasTools && focusButton}
                   <button
                     aria-label="Axes and grid"
                     aria-pressed={options.grid}
@@ -2418,9 +2393,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {name}
                 </button>
               ))}
-            {view === "Mesh" && quality === "poor" && result && !result.quality.histogram[0] && (
-              <span>No elements below 0.1</span>
-            )}
             {(["Slice", "Clip", "Streamlines"].includes(view) || (view === "Mesh" && meshView === "Section")) && (
               <>
                 {axes.map((a, i) => (
@@ -2437,7 +2409,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 ))}
                 <input
                   aria-label="Plane position"
-                  data-help="Move the section along the selected normal."
+                  data-help="Move the section along the selected normal, or Shift-drag up and down in the viewport."
                   type="range"
                   min={view === "Clip" || view === "Mesh" ? 1 : 0}
                   max={1000}
@@ -2520,38 +2492,27 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
         </Modal>
       )}
-      <footer>
-        <span className={"v-state" + (stage ? " busy" : warning ? " issue" : "")}>
-          {stage ||
-            (warning
-              ? "Check model"
-              : stale
-                ? "Saved result · model differs"
-                : result?.fields.length
-                  ? "Solved"
-                  : "Ready")}
-        </span>
-        {mode !== "Mesh" && result && (
-          <>
-            <span>{result.points.length.toLocaleString()} nodes</span>
-            <span>{result.cells.length.toLocaleString()} tetrahedra</span>
-          </>
-        )}
-        <ContextHelp
-          key={mode}
-          idle={
-            view === "Solids"
-              ? "Drag to orbit · Scroll to zoom"
-              : mode === "Mesh"
-                ? "Select a region to highlight it in Elements."
-                : undefined
-          }
-        />
-        <PhysicsMark
-          kind={p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p)}
-          label
-        />
-      </footer>
+      <StudioFooter
+        mode={mode}
+        kind={modelKind}
+        status={stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
+        busy={!!stage}
+        issue={!!warning}
+        detail={stage || warning || (stale ? "This saved result uses a different model. Counts describe the displayed run." : undefined)}
+        mesh={result}
+        elements="tetrahedra"
+        idle={
+          mode === "Materials"
+            ? "Colors show material assignments. Edit properties in the material library."
+            : mode === "Physics" && scattering
+              ? "Plane wave with absorbing layers on all six sides."
+              : view === "Solids"
+                ? "Drag to orbit · Scroll to zoom"
+                : mode === "Mesh"
+                  ? "Select a region to highlight it in Elements."
+                  : undefined
+        }
+      />
     </div>
   );
 }

@@ -60,6 +60,7 @@ type Props = {
   light: boolean;
   commit: (p: Project, index: number) => void;
   select: (key: Selection) => void;
+  placingProbe: boolean;
   probe: (point: Point) => void;
   message: (text: string) => void;
   cancel: () => void;
@@ -120,6 +121,7 @@ export function Drawing(props: Props) {
     if (tool !== "polygon") polygon.current = [];
     const vertices = polygon.current;
     let [panX, panY] = pan.current;
+    let copyOnMove = false;
     let drag: Drag | null = null,
       width = 0,
       height = 0,
@@ -557,7 +559,7 @@ export function Drawing(props: Props) {
           for (const key of ["electric", "heat"] as const) {
             if (key === "heat" ? !p.physics.heat : p.physics.electric === "off") continue;
             const condition = p.bc[key][i];
-            if (!p.bc[key].some((b) => b.type === "fixed" || (key === "heat" && b.type === "film" && b.value > 0))) {
+            if (!(key === "heat" && p.transient) && !p.bc[key].some((b) => b.type === "fixed" || (key === "heat" && b.type === "film" && b.value > 0))) {
               missing = true;
               labels.push(key === "heat" ? "Set sink" : "Set voltage");
             }
@@ -576,7 +578,9 @@ export function Drawing(props: Props) {
               }
             }
             if (condition.type === "fixed") labels.push(condition.value + (key === "heat" ? " K" : " V"));
-            else if (condition.type !== "free") labels.push(title(condition.type));
+            else if (condition.type === "film") labels.push("h " + numeric(condition.value) + " · " + numeric(condition.ambient) + " K");
+            else if (condition.type === "flux") labels.push(numeric(condition.value) + (key === "heat" ? " W/m²" : p.physics.electric === "static" ? " C/m²" : " A/m²"));
+            else if (!missing && key === "heat") labels.push("Insulated");
           }
           if (p.physics.optical)
             labels.push((i === 0 ? p.bc.left : i === 2 ? p.bc.bottom : null) === "magnetic" ? "PMC" : "PEC");
@@ -618,7 +622,9 @@ export function Drawing(props: Props) {
           ctx.fillText(text, tx, ty + 4);
         }
       }
-      canvas.style.cursor = tool === "pan" ? "grab" : tool === "select" && view === "design" ? "default" : "crosshair";
+      canvas.style.cursor = tool === "pan" ? "grab" :
+        view === "result" ? (props.placingProbe || props.path ? "crosshair" : "default") :
+        tool === "select" && view === "design" ? "default" : "crosshair";
     }
     function finishPolygon() {
       if (vertices.length < 3) return message("Place at least three vertices.");
@@ -661,6 +667,7 @@ export function Drawing(props: Props) {
       props.editDimension(e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h");
     };
     canvas.onpointerdown = (e) => {
+      copyOnMove = false;
       if (!props.paired && (tool === "pan" || (zoom > 1 && (e.button === 1 || (e.shiftKey && view !== "design"))))) {
         canvas.setPointerCapture(e.pointerId);
         drag = { pan: true, x: e.clientX - panX, y: e.clientY - panY };
@@ -674,13 +681,12 @@ export function Drawing(props: Props) {
           return;
         }
         if (inDomain([x, y])) {
-          if (props.path) {
+          if (props.placingProbe) {
+            probe([x, y]);
+          } else if (props.path) {
             if (props.path.length >= 256) return message("Profile limit reached. Restart the path to draw another.");
             const last = props.path.at(-1);
             if (!last || Math.hypot(last[0] - x, last[1] - y) * scale >= 2) props.drawPath([...props.path, [x, y]]);
-          } else {
-            canvas.setPointerCapture(e.pointerId);
-            probe([x, y]);
           }
         }
         return;
@@ -751,7 +757,7 @@ export function Drawing(props: Props) {
         }
         const v = corners(shape()!),
           index = v.findIndex(([a, b]) => Math.hypot(a - x, b - y) * scale < 11);
-        if (index !== -1) {
+        if (index !== -1 && (e.metaKey || e.ctrlKey || e.pointerType === "touch")) {
           drag = { x, y, corner: v[(index + 2) % 4], original: copy(shape()) };
           return;
         }
@@ -771,6 +777,7 @@ export function Drawing(props: Props) {
         props.pick(group(index), true);
         return;
       }
+      copyOnMove = e.altKey && p.items[index].op === "layer";
       selected = index;
       moving = props.ids.includes(index) ? props.ids : group(index);
       if (moving.some((i) => p.items[i].locked)) {
@@ -794,17 +801,6 @@ export function Drawing(props: Props) {
     }
     canvas.onpointermove = (e) => {
       const location = position(e);
-      if (
-        view === "result" &&
-        !props.path &&
-        e.buttons === 1 &&
-        canvas.hasPointerCapture(e.pointerId) &&
-        !drag &&
-        inDomain(location)
-      ) {
-        probe(location);
-        return;
-      }
       if (boxStart) {
         end = location;
         draw();
@@ -972,7 +968,14 @@ export function Drawing(props: Props) {
       } else if (typeof selected === "number") {
         if (JSON.stringify(movement.original) !== JSON.stringify(shape())) {
           p.items[selected] = tidyShape(p, shape()!);
-          props.commit(p, selected);
+          if (copyOnMove && moving.length === 1) {
+            const duplicate = copy(p.items[selected]);
+            p.items[selected] = copy(props.project.items[selected]);
+            duplicate.name += " copy";
+            delete duplicate.group;
+            delete duplicate.bind;
+            add(duplicate);
+          } else props.commit(p, selected);
         } else props.pick(moving.length ? moving : [selected], false);
       }
     };

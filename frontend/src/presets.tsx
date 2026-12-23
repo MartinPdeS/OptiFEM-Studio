@@ -17,7 +17,7 @@ type Output = {
   indices: number[];
   csv: string;
 };
-type Position = { customdata?: number; x: number; y: number; z?: number; data?: { meta?: number; type?: string } };
+type Position = { x: number; y: number; z?: number; data?: { meta?: number; type?: string } };
 type PlotAPI = {
   toImage: (el: Element, options: object) => Promise<string>;
   downloadImage: (el: Element, options: object) => Promise<void>;

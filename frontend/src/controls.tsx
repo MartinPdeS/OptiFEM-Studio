@@ -1,11 +1,13 @@
 import { MeshPresets, MeshQuality } from "./meshPanel";
 import { ContextHelp } from "./contextHelp";
-import { decimalInput, decimalValue } from "./decimal";
+import { decimalInput } from "./decimal";
+import { displayQuantity, formatQuantity, parseQuantity } from "./quantities";
 import { Options } from "./options";
 import { Promote } from "./bench";
 import { expressions, solids } from "./parameters";
 import { ReactNode, useEffect, useRef } from "react";
 import {
+  Crosshair,
   Copy,
   Trash2,
   FlipHorizontal2,
@@ -15,7 +17,20 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { Project, Selection, Result, Material, faces, title, numeric } from "./model";
+import { supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
+
+export function ProbeTool({ active, toggle }: { active: boolean; toggle: () => void }) {
+  return (
+    <button
+      aria-pressed={active}
+      className={active ? "active" : ""}
+      data-help="Pick one point on the field. Press Escape to cancel."
+      onClick={toggle}
+    >
+      <Crosshair /> Place probe
+    </button>
+  );
+}
 
 export function ResistivitySlope({ value, set }: { value: number; set: (value: number) => void }) {
   return (
@@ -36,6 +51,8 @@ export function NumberBox({
   value,
   onChange,
   unit = "",
+  fixedUnit = false,
+  scaleWith,
   min = -1e18,
   max = 1e18,
   integer = false,
@@ -46,23 +63,26 @@ export function NumberBox({
   value: number;
   onChange: (n: number) => void;
   unit?: string;
+  fixedUnit?: boolean;
+  scaleWith?: number;
   min?: number;
   max?: number;
   integer?: boolean;
   help?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const shown = integer || fixedUnit ? { value, unit } : displayQuantity(value, unit, scaleWith);
+  const text = !integer && Math.abs(shown.value) >= 1e9 ? shown.value.toExponential() : String(shown.value);
+  const hint = [
+    help,
+    unit === "µm" ? "Enter a length in the displayed unit, 500 nm, or an expression like 1 µm / 2." :
+      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : undefined,
+  ].filter(Boolean).join(" ") || undefined;
   useEffect(() => {
-    if (ref.current) ref.current.value = String(value);
-  }, [value]);
+    if (ref.current) ref.current.value = text;
+  }, [text, shown.unit]);
   return (
-    <label
-      className="number"
-      data-help={
-        help ??
-        (unit === "µm" ? "Enter a length in µm, a value such as 500 nm, or an expression like 1 µm / 2." : undefined)
-      }
-    >
+    <label className="number" data-help={hint}>
       <span>{shortLabel ?? label}</span>
       <div>
         <input
@@ -70,17 +90,18 @@ export function NumberBox({
           aria-label={label}
           {...(integer ? { type: "number", step: 1 } : decimalInput)}
           inputMode={unit === "µm" ? "text" : integer ? "numeric" : "decimal"}
-          aria-description={help}
+          aria-description={[shown.unit, hint].filter(Boolean).join(". ") || undefined}
           min={min}
           max={max}
-          defaultValue={value}
+          defaultValue={text}
           onKeyDown={(e) => {
-            if (e.key === "Escape") e.currentTarget.value = String(value);
+            if (e.key === "Escape") e.currentTarget.value = text;
             if (["Enter", "Escape"].includes(e.key)) e.currentTarget.blur();
           }}
           onBlur={(e) => {
             const el = e.currentTarget;
-            let n = decimalValue(el.value);
+            if (el.value === text) return;
+            let n = parseQuantity(el.value, shown.unit, unit);
             if (unit === "µm" && Number.isNaN(n)) {
               try {
                 n = expressions("").length(el.value.trim());
@@ -89,14 +110,14 @@ export function NumberBox({
               }
             }
             if (!Number.isFinite(n) || n < min || n > max || !el.checkValidity()) {
-              el.value = String(value);
+              el.value = text;
               return;
             }
-            el.value = String(value);
+            el.value = text;
             if (value !== n) onChange(n);
           }}
         />
-        {unit && <small>{unit}</small>}
+        {shown.unit && <small>{shown.unit}</small>}
       </div>
     </label>
   );
@@ -149,16 +170,17 @@ export function Check({
     </label>
   );
 }
-export function Group({ name, children, help }: { name: string; children: ReactNode; help?: string }) {
+export function Group({ name, children, help }: { name?: string; children: ReactNode; help?: string }) {
   return (
     <section className="group" data-help={help}>
-      <h3>{name}</h3>
+      {name && <h3>{name}</h3>}
       {children}
     </section>
   );
 }
 export function Modal({ close, heading, children }: { close: () => void; heading: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const withHelp = ["Parameters", "Material library", "Equations", "Publish"].includes(heading);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -177,8 +199,12 @@ export function Modal({ close, heading, children }: { close: () => void; heading
             <X />
           </button>
         </header>
-        {children}
-        {heading === "Parameters" && <ContextHelp />}
+        {withHelp ? (
+          <>
+            <div className="dialog-content">{children}</div>
+            <ContextHelp />
+          </>
+        ) : children}
       </div>
     </dialog>
   );
@@ -191,7 +217,7 @@ function Medium({ mat, project }: { mat: Material; project: Project }) {
       <div className="metric">
         {label}
         <b>
-          {numeric(mat[k] ?? 0, 7)} {unit}
+          {formatQuantity(mat[k] ?? 0, unit)}
         </b>
       </div>
     );
@@ -221,6 +247,9 @@ function Medium({ mat, project }: { mat: Material; project: Project }) {
       {heat && (
         <Group name="Thermal properties">
           {value("k", "Thermal k", "W/m/K")}
+          {project.transient && <div className="metric" data-help="Volumetric heat capacity ρc. Set this in the material library.">
+            Heat capacity <b>{formatQuantity(mat.capacity ?? 2e6, "J/m³/K")}</b>
+          </div>}
           {value("q", "Heat source", "W/m³")}
           {optical && value("dn", "dn/dT", "1/K")}
         </Group>
@@ -246,7 +275,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
   if (materialsOnly) return <Medium project={p} mat={typeof node === "number" ? p.items[node].mat : p.bg} />;
   if (node === "domain")
     return (
-      <Group name="Simulation domain">
+      <Group name={p.items.length ? "Dimensions" : "Domain"}>
         {(["w", "h"] as const).map((k) => (
           <NumberBox
             key={k}
@@ -393,7 +422,15 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     );
   }
   if (p.equations && (node === "physics" || node === "boundary")) return null;
-  if (node === "physics") return null;
+  if (node === "physics") return p.transient ? (
+    <Group name="Initial temperature">
+      <Choice label="Profile" value={p.transient.profile} choices={{uniform: "Uniform", pulses: "Two pulses"}}
+        help="Two Gaussian spots add 100 K and 60 K to the base temperature at the start."
+        onChange={v => edit(d => d.transient!.profile = v === "pulses" ? "pulses" : "uniform")} />
+      <NumberBox label={p.transient.profile === "uniform" ? "Temperature" : "Base temperature"}
+        unit="K" min={0} value={p.transient.initial} onChange={v => edit(d => d.transient!.initial = v)} />
+    </Group>
+  ) : null;
   if (node === "boundary")
     return (
       <>
@@ -457,7 +494,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           );
         })}
         {physics.optical && (
-          <Group name="Optical walls">
+          <Group name="Optical walls" help="The right and top walls are fixed as perfect electric conductors.">
             {(["left", "bottom"] as const).map((k) => (
               <Choice
                 key={k}
@@ -467,7 +504,6 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
                 onChange={(v) => edit((d) => (d.bc[k] = v === "pec" ? null : "magnetic"))}
               />
             ))}
-            <p>Right and top are perfect electric conductors.</p>
           </Group>
         )}
       </>
@@ -504,9 +540,10 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
+  if (node === "study" && supportsTime(p)) return null;
   if (node === "study")
     return (
-      <Group name="Study settings">
+      <Group name={physics.optical ? "Mode search" : undefined}>
         {physics.optical ? (
           <>
             <NumberBox
@@ -518,6 +555,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             />
             <Check
               label="Bent guide with PML"
+              help="The bend faces +X. Vary the domain size and absorbing layer (PML) thickness to check attenuation."
               value={!!p.bend}
               onChange={(v) =>
                 edit((d) => {
@@ -542,7 +580,6 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
                   value={p.bend.absorber}
                   onChange={(v) => edit((d) => (d.bend!.absorber = v))}
                 />
-                <p>Outer bend along +x. Vary PML, domain and resolution before interpreting mode attenuation.</p>
               </>
             )}
             <NumberBox
@@ -570,7 +607,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             />
           </>
         ) : (
-          <p>Steady-state calculation.</p>
+          <div className="metric">Solution <b>Stationary</b></div>
         )}
       </Group>
     );
@@ -587,7 +624,9 @@ export function ResultFields({
   field,
   min,
   max,
+  locate,
 }: {
+  locate: (value: number) => void;
   fields: Quantity[];
   label: string;
   run: number;
@@ -646,14 +685,18 @@ export function ResultFields({
         data-help="Extremes across the current field. Adjusting the plot color limits leaves these values unchanged."
       >
         {[min, max].map((value, i) => (
-          <div key={i}>
-            <span>{i ? "Domain max" : "Domain min"}</span>
+          <button
+            key={i}
+            onClick={() => locate(value)}
+            data-help={"Move the probe to the " + (i ? "maximum" : "minimum") + " across the full domain."}
+          >
+            <span>{i ? "Maximum" : "Minimum"}</span>
             <strong data-help={String(value) + " " + field.unit}>
               {Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 1e-3)
                 ? value.toExponential(4)
                 : numeric(value)}
             </strong>
-          </div>
+          </button>
         ))}
       </div>
     </section>

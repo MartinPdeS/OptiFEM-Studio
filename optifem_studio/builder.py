@@ -129,7 +129,14 @@ def calculate(*, project, solve, progress=None):
         anchors = sum(7 if item["kind"] in ("ellipse", "circle") else len(item["points"]) + 1 if item["kind"] == "polygon" else 2 for item in project["items"])
         if resolution + (anchors + 1) * features > 195:
             raise ValueError("Too many feature anchors. Reduce subdivisions or simplify the geometry.")
-    section = guide.mesh(region_operations=operations, **({"feature_resolution": features} if features > 1 else {}))
+    refinement = {f"region{i}": item["refinement"] for i, item in enumerate(project["items"], 1) if "refinement" in item}
+    sizing = {"feature_resolution": features} if features > 1 else {}
+    if refinement:
+        if any(type(factor) is not int or not 1 <= factor <= 4 for factor in refinement.values()):
+            raise ValueError("Choose local refinement from 1 to 4.")
+        sizing["region_refinement"] = refinement
+        sizing["max_triangles"] = 80000
+    section = guide.mesh(region_operations=operations, **sizing)
     if len(section.space.cells) > 80000:
         raise ValueError("Simplify the geometry or reduce the resolution for interactive viewing.")
     space = section.space
@@ -144,6 +151,9 @@ def calculate(*, project, solve, progress=None):
     result["seconds"] = perf_counter() - start
     if not solve:
         return result
+    time = project.get("transient")
+    if time is not None and (not isinstance(time, dict) or "equations" in project or project["physics"] != dict(heat=True, optical=False, electric="off")):
+        raise ValueError("Time-dependent studies require heat transfer alone.")
     if "equations" in project:
         from .equations import solve_equations
 
@@ -180,6 +190,44 @@ def calculate(*, project, solve, progress=None):
         thermal = ThermalSolver(mesh=section)
         _boundaries(solver=thermal, conditions=boundaries["heat"])
         thermal.add_heat_source(power_density=np.array([_number(value=data["q"]) for data in sources])[section.labels])
+        if time is not None:
+            if not hasattr(thermal, "transient_problem"):
+                raise ValueError("This study requires an OptiFEM engine with transient heat support.")
+            duration = _number(value=time["duration"], low=1e-6, high=1e12)
+            steps = time["steps"]
+            if type(steps) is not int or not 1 <= steps <= 200:
+                raise ValueError("Choose 1 to 200 time steps.")
+            if len(space.cells) * (steps + 1) > 1500000:
+                raise ValueError("Reduce the number of time steps or mesh resolution to store this history.")
+            capacity = np.array([_number(value=data.get("capacity", 2e6), low=1) for data in sources])[section.labels]
+            problem = thermal.transient_problem(heat_capacity=capacity)
+            initial = np.full(len(space.points), _number(value=time["initial"], low=0), dtype=float)
+            if time["profile"] == "pulses":
+                x, y = space.points.T / size[:, None] * 1e6
+                initial += 100 * np.exp(-((6 * x + 1.4) ** 2 + (3 * y) ** 2) / 0.32**2)
+                initial += 60 * np.exp(-((6 * x - 1.4) ** 2 + (3 * y) ** 2) / 0.7**2)
+            elif time["profile"] != "uniform":
+                raise ValueError("Choose a uniform temperature or two heat pulses.")
+            initial[problem.dofs] = problem.values
+            times = np.linspace(0, duration * 1e-9, steps + 1)
+            if progress is not None:
+                progress(stage="Integrating heat transfer")
+            # Backward Euler damps abrupt boundary changes for uniform starts.
+            theta = 0.5 if time["profile"] == "pulses" and all(c["type"] == "free" for c in boundaries["heat"]) else 1
+            history = [initial]
+            history.extend(state.values for state in problem.integrate(initial=initial, times=times, theta=theta))
+            basis = OptiFEM.AffineElements(space=space)
+            temperatures = np.array([values[space.cells].mean(axis=1) for values in history])
+            flux = np.array([thermal.coefficient * np.linalg.norm(basis.gradient(values=values), axis=1) for values in history])
+            for name, unit, samples in (("Temperature", "K", temperatures), ("Heat flux", "W/m²", flux)):
+                fields.append(dict(name=name, unit=unit, values=samples[-1].tolist()))
+            result["timeline"] = dict(duration=duration, samples=[temperatures.tolist(), flux.tolist()],
+                                      ranges=[[float(a.min()), float(a.max())] for a in (temperatures, flux)])
+            peak = float(history[-1].max())
+            observables.append(("Final peak temperature (K)", peak))
+            metrics.extend([["Final peak temperature", f"{peak:.6g} K"], ["Integrator", "Crank–Nicolson" if theta == 0.5 else "Backward Euler"]])
+            result["seconds"] = perf_counter() - start
+            return result
     if joule and physics["heat"] and project.get("feedback") is not None:
         from OptiFEM.feedback import electrothermal
 

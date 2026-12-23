@@ -51,13 +51,13 @@ export function MeshQuality({ result }: { result: Result | VolumeResult }) {
       <h3>Mesh quality</h3>
       <div className="mesh-stats">
         <div>
-          Elements<strong>{result.cells.length.toLocaleString("en-US")}</strong>
+          {"volumes" in result ? "Tetrahedra" : "Triangles"}<strong>{result.cells.length.toLocaleString("en-US")}</strong>
         </div>
         <div>
           Nodes<strong>{result.points.length.toLocaleString("en-US")}</strong>
         </div>
-        <div>
-          Below 0.1<strong className={poor ? "warn" : "good"}>{poor.toLocaleString("en-US")}</strong>
+        <div data-help="Elements with a mean ratio below 0.1.">
+          Poor<strong className={poor ? "warn" : "good"}>{poor.toLocaleString("en-US")}</strong>
         </div>
       </div>
       {result.cells.length > 0 && (

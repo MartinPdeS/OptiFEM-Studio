@@ -1,6 +1,7 @@
 import { blank, example, item, Project, Kind, Material, Point } from "./model";
 import { resolve } from "./parameters";
 export const additions = [
+  ["Heat pulses", "Thermal", "Play 20 ns of diffusion and see which hot spot cools faster."],
   ["Three-guide array", "Photonics", "Vary the pitch and find the mode with a dark center."],
   ["Air-hole fiber", "Fibers", "Change the diameter of six holes around a doped core."],
   ["Thermal crosstalk", "Coupled", "Heat one rail and compare both optical modes."],
@@ -47,6 +48,18 @@ export const catalog = [
 export type ExampleName = (typeof catalog)[number][0];
 export function project(name: Exclude<ExampleName, "EME cavity">): Project {
   switch (name) {
+    case "Heat pulses": {
+      const p = blank();
+      p.name = name;
+      p.w = 6;
+      p.study.res = 48;
+      p.bg.k = 10;
+      p.bg.capacity = 2e6;
+      p.physics = { heat: true, optical: false, electric: "off" };
+      p.bc.heat.forEach(face => face.type = "free");
+      p.transient = { duration: 20, steps: 40, initial: 293.15, profile: "pulses" };
+      return p;
+    }
     case "Slot waveguide": {
       const p = example("Directional coupler");
       p.name = name;

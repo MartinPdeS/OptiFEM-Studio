@@ -1,7 +1,7 @@
 import { Bindings } from "./bindings";
 import { useImperativeHandle, useEffect, useState } from "react";
 import { BookOpen, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
-import { Modal } from "./controls";
+import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import type { Project, Result } from "./model";
 import { type Volume, type VolumeResult, type Scalar } from "./solid";
@@ -335,20 +335,8 @@ export function Inspector({
                           </select>
                         </label>
                       )}
-                      <label>
-                        Image width
-                        <input
-                          type="number"
-                          min={800}
-                          max={4096}
-                          value={width}
-                          onChange={(e) => size(+e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Font size
-                        <input type="number" min={12} max={36} value={font} onChange={(e) => resize(+e.target.value)} />
-                      </label>
+                      <NumberBox label="Image width" unit="px" min={800} max={4096} integer value={width} onChange={size} />
+                      <NumberBox label="Font size" unit="px" min={12} max={36} integer value={font} onChange={resize} />
                       <p>
                         {model.format === 3
                           ? "Image exports embed the current WebGL view as pixels."

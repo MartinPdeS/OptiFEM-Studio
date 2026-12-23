@@ -4,16 +4,6 @@
   height: 100dvh;
   background: var(--base);
 }
-.vol .bar {
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-  gap: 8px;
-  flex-shrink: 0;
-}
-.vol .bar b {
-  margin-right: 16px;
-  white-space: nowrap;
-}
 .v-layout {
   display: grid;
   grid-template-columns: 235px minmax(0, 1fr) 260px;
@@ -156,11 +146,6 @@
 .vol .v-controls input[type="range"] {
   width: 140px;
 }
-.vol footer {
-  display: flex;
-  gap: 18px;
-  padding: 6px 12px;
-}
 .vol input[aria-label="Volume name"] {
   font-weight: 600;
 }
@@ -171,26 +156,11 @@
   .vol aside {
     padding: 8px;
   }
-  .vol .bar img {
-    margin: 0;
-  }
 }
 @media (max-width: 800px) {
   .vol {
     overflow: auto;
     display: block;
-  }
-  .vol .bar {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    flex-wrap: wrap;
-    padding: 6px;
-    gap: 1px;
-  }
-  .vol .bar b,
-  .vol .bar img {
-    display: none;
   }
   .v-layout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -215,22 +185,8 @@
 }
 
 @media (max-width: 800px) {
-  .vol .bar button {
-    font-size: 11px;
-    padding: 0 4px;
-  }
-  .vol .bar .grow {
-    display: none;
-  }
-  .vol .bar {
-    justify-content: space-between;
-  }
-  .vol .bar svg {
-    width: 13px;
-  }
 }
 .vol {
-  --accent: #65c8ff;
   --glass: #16212ee8;
   --stage: #0a1019;
   --glow: #1b2b40;
@@ -239,14 +195,12 @@
   --line: #253245;
   --raised: #1b2737;
   --mute: #9badc3;
-  --tint: #1d3851;
   --ink: #e0eaf8;
   background: var(--base);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .light .vol {
-  --accent: #0260a1;
   --glass: #ffffffeb;
   --stage: #e9eff6;
   --glow: #fff;
@@ -255,43 +209,12 @@
   --line: #d5dfe9;
   --raised: #edf3fa;
   --mute: #52657e;
-  --tint: #dceeff;
   --ink: #1f334a;
 }
 .vol button {
   transition:
     background 0.12s,
     color 0.12s;
-}
-.vol .bar {
-  padding: 10px 17px;
-  background: var(--base);
-  gap: 5px;
-}
-.vol .bar img {
-  margin-right: 12px;
-  width: 119px;
-}
-.vol .bar b {
-  font-weight: 550;
-  letter-spacing: 0.3px;
-  border-right: 1px solid var(--line);
-  padding-right: 18px;
-  margin-right: 8px;
-}
-.vol .bar button[aria-pressed] {
-  background: none;
-  color: var(--mute);
-}
-.vol .bar button[aria-pressed="true"] {
-  color: var(--accent);
-}
-.vol .bar button.primary {
-  color: #fff;
-  background: #1876d7;
-  box-shadow: inset 0 1px 0 #ffffff35;
-  font-weight: 600;
-  letter-spacing: 0.2px;
 }
 .vol button.primary:hover {
   background: #1b89ea;
@@ -485,31 +408,6 @@
   padding: 0;
   cursor: ew-resize;
 }
-.vol footer {
-  background: var(--base);
-  border-top: 1px solid var(--line);
-  height: 31px;
-  color: var(--mute);
-  font-size: 11px;
-}
-.v-state {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.v-state:before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: #4bd1ab;
-  border-radius: 50%;
-}
-.v-state.busy:before {
-  background: #6bbcf9;
-}
-.v-state.issue:before {
-  background: #ee9651;
-}
 @media (min-width: 801px) {
   .vol.no-model .v-left,
   .vol.no-inspector .v-right {
@@ -529,29 +427,14 @@
   .vol aside {
     padding: 10px;
   }
-  .vol .bar {
-    padding: 7px;
-    gap: 2px;
-  }
-  .vol .bar b {
-    display: none;
-  }
-  .vol .bar img {
-    width: 103px;
-  }
   .vol .v-tools button {
     padding: 0 6px;
   }
 }
 @media (max-width: 800px) {
-  .vol .bar button[title$="panel"],
   .vol .v-tools button[title$="viewport"],
   .vol .v-tools button[title="Restore panels"] {
     display: none;
-  }
-  .vol .bar {
-    gap: 1px;
-    padding: 6px;
   }
   .vol .v-center {
     height: max(490px, 68dvh);
@@ -582,12 +465,6 @@
   }
   .vol .v-add button {
     justify-content: center;
-  }
-  .vol footer {
-    gap: 5px;
-    font-size: 10px;
-    flex-wrap: wrap;
-    height: auto;
   }
 }
 
@@ -695,4 +572,42 @@
   margin-top: 8px;
   font-size: 11px;
   color: var(--mute);
+}
+
+.cad .cad-hint, .cad .cad-contact {
+  position: absolute;
+  pointer-events: none;
+  padding: 5px 8px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  box-shadow: 0 2px 6px #0002;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+.cad .cad-contact { transform:translate(-50%, -50%);border-color:currentColor; }
+
+.vol .plots3 .colorbar { cursor: pointer; pointer-events: all; }
+.vol .view-cameras { width:82px;height:64px; background:none;border:0;box-shadow:none;padding:0; }
+.vol .view-cameras button { position:absolute; width:27px;height:27px;background:var(--panel);border:1px solid var(--axis);border-radius:3px; }
+.vol .view-cameras button:first-child { left:-12px; top:0; border:0; background:var(--glass); }
+.vol .view-cameras button:nth-child(2) { left:48px;top:24px;transform:skewY(-28deg); }
+.vol .view-cameras button:nth-child(3) { left:21px;top:24px;transform:skewY(28deg); }
+.vol .view-cameras button:nth-child(4) { left:35px;top:4px;transform:matrix(1,.53,-1,.53,0,0); }
+.vol .view-cameras button:hover { background:var(--tint);border-color:var(--blue); }
+
+.vol .v-tools[hidden] { display: none; }
+
+.integral-measure {
+  margin-top: 6px;
+}
+.integral-measure .metric:first-child {
+  color: var(--ink);
+  font-weight: 550;
+}
+.integral-measure .metric + .metric {
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
 }

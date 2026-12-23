@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -11,6 +11,9 @@ const built = await build({
   write: false,
 });
 const {
+  displayQuantity, formatQuantity, parseQuantity,
+  referenceSamples,
+  extremePoint,
   pathSample,
   onPath,
   triangleArea,
@@ -64,7 +67,11 @@ for (const [name] of catalog) {
   if (name === "EME cavity") continue;
   const model = project(name);
   assert.equal(model.name, name);
-  assert.ok(model.items.length > 0 && model.items.length <= 24);
+  if (name === "Heat pulses") {
+    assert.equal(model.items.length, 0);
+    assert.equal(model.transient.steps, 40);
+    assert.throws(() => parse({...model, transient: {...model.transient, steps: 0}}));
+  } else assert.ok(model.items.length > 0 && model.items.length <= 24);
   for (const shape of model.items) {
     assert.ok(2 * Math.abs(shape.x) + shape.w <= model.w + 1e-10, name);
     assert.ok(2 * Math.abs(shape.y) + shape.h <= model.h + 1e-10, name);
@@ -431,3 +438,28 @@ assert.equal(triangleArea(splitSquare, 0), 0.5);
 const relativeChange = difference(base, base, shifted, true);
 assert.equal(relativeChange.unit, "%");
 assert.ok(relativeChange.values.every((v) => Math.abs(v - 200 / Math.max(...samples.map(Math.abs))) < 1e-8));
+
+const squareMesh = { points: [[0,0],[1,0],[0,1],[1,1]], cells: [[0,1,2],[1,3,2]] };
+const reordered = { ...squareMesh, cells: [...squareMesh.cells].reverse() };
+assert.deepEqual(referenceSamples(reordered, squareMesh, [4,7]), [7,4]);
+assert.throws(() => referenceSamples(reordered, {...squareMesh, cells: [[0,1,2]]}, [4]), /cover/);
+const singleTet = { points: [[0,0,0],[1,0,0],[0,1,0],[0,0,1]], cells: [[0,1,2,3]] };
+assert.deepEqual(extremePoint(singleTet, {values: [0,1,2,3]}, 2), [0,1,0]);
+assert.deepEqual(extremePoint(singleTet, {corner: () => 7}, 7), [0.25,0.25,0.25]);
+
+// Unit prefixes affect presentation only, including for already-prefixed model units.
+for (const [value, unit, expected, suffix] of [
+  [1e14, "W/m³", 100, "TW/m³"], [2e6, "J/m³/K", 2, "MJ/m³/K"],
+  [-0.0000123, "V", -12.3, "µV"], [0.012, "µm", 12, "nm"],
+  [0.5, "µm", 0.5, "µm"], [1000, "ns", 1, "µs"], [999.999, "S/m", 999.999, "S/m"],
+  [0, "nm", 0, "nm"], [1e14, "custom", 1e14, "custom"], [0.0039, "1/K", 0.0039, "1/K"],
+]) {
+  assert.deepEqual(displayQuantity(value, unit), { value: expected, unit: suffix });
+  assert.equal(parseQuantity(String(expected), suffix, unit), value);
+}
+assert.equal(formatQuantity(1e14, "W/m³"), "100 TW/m³");
+assert.equal(parseQuantity("500 GW/m³", "TW/m³", "W/m³"), 5e11);
+assert.equal(parseQuantity("1.2e-2", "TW/m³", "W/m³"), 1.2e10);
+assert.ok(Number.isNaN(parseQuantity("4 W/m²", "TW/m³", "W/m³")));
+assert.deepEqual(displayQuantity(0, "W/m³", 3e14), { value: 0, unit: "TW/m³" });
+assert.deepEqual(displayQuantity(-2e12, "W/m³", 3e14), { value: -2, unit: "TW/m³" });

@@ -6,7 +6,15 @@ Choose **New 3D model** on the home screen or go directly to
 independent. The separate **3D surface** option in the cross-section
 editor uses height to display a scalar.
 
-Use the tabs above the canvas to move between tasks. On a narrow
+Numeric fields choose an SI prefix for large or small values. For example,
+a heat source of 1e14 W/m³ appears as 100 TW/m³. A bare number
+uses the displayed unit. You can also enter 500 GW/m³ directly.
+The unit updates when you press Enter or leave the field. Project files
+and solver inputs keep their original units.
+
+The top bar shows the dimension and editable project name. Click the
+OptiFEM logo to return home. **Open** loads a project and **Save**
+downloads an .ofem file. Use the tabs above the canvas to move between tasks. On a narrow
 screen, scroll below the canvas to edit the current selection.
 **Checks** groups findings by destination. Select a finding to open
 the relevant settings. After solving, **Runs** opens saved solutions
@@ -19,8 +27,10 @@ define materials from any workspace. **Materials** assigns them to
 regions and shows the active properties for the selection. **Mesh** controls resolution, **Study** configures
 runs and **Results** displays solved fields.
 
-Hover over a control or focus it with the keyboard to read its hint
-in the bottom status bar. On a touchscreen, tap a control to show
+The bottom bar keeps the same layout on every tab. It shows the current
+status, node and element counts, contextual help and the model physics.
+A dash means no mesh is available yet. In Results the counts describe
+the displayed run. Hover over a control or focus it to read its hint. On a touchscreen, tap a control to show
 the hint briefly. Tapping also activates the control. The **Parameters**
 dialog shows its own hints below the form. Warnings and validation
 messages stay visible alongside the model.
@@ -68,8 +78,12 @@ electrical solve precedes heat transfer and optical modes. Temperature
 feedback iterates the electrical and thermal solves. Optical heating
 in 3D runs the scattering solve first.
 
-The interface uses one accent color. The equations in Geometry,
-Physics and Results identify the active fields. For example,
+The selected tab, Solve button and status bar follow the model physics.
+Heat transfer uses peach, DC conduction mint and electrostatics violet.
+Wave models use blue and scattering uses cyan. Joule heating uses gold,
+electrothermal feedback uses rose and other combinations use periwinkle.
+Custom equations use blue-grey. The footer names the model and the
+equations in Geometry, Physics and Results identify the active fields. For example,
 enabling Joule heating adds σ|∇V|² to the heat source. Material colors
 and field palettes keep their own scales.
 
@@ -78,8 +92,9 @@ and field palettes keep their own scales.
    search for a model or field. Escape closes the gallery without
    changing the model. Selecting a card replaces the current project
    and clears its saved results. Choose **Buried heat source** and select the heater
-   in the viewport or tree. **Move**, **Scale** and **Rotate Z** offer
-   handles. Rotation applies to boxes and polygon extrusions. Enter
+   in the viewport or tree. Drag a **Move** arrow to reposition it.
+   Command-click a solid (Ctrl-click on Windows or Linux) to show **Scale**
+   handles. You can also choose **Scale** or **Rotate Z** in the toolbar. Rotation applies to boxes and polygon extrusions. Enter
    lengths in µm, or type an expression such as 850 nm or 1 µm / 2.
    Press Escape to return to selection. Shift-click a second layer in
    the tree to combine it with the first.
@@ -96,9 +111,13 @@ and field palettes keep their own scales.
    material before changing it for one region. An optical model sets
    the real index at the chosen wavelength. Check the remaining
    properties separately.
-#. In **Materials**, select a region in the list or on the canvas.
-   Shift-click rows to select additional regions. Choose **Assigned
-   material** to link them to a project material. The volumetric heat
+#. In **Materials**, an empty domain with one material shows its name
+   and properties directly. Add another material in **Material library**
+   to make assignment choices available. Select a region in the panel
+   or on the canvas. **Domain** covers the space outside the solids.
+   For a sphere with two materials, choose **Sphere** under **Region**,
+   then select its material. Shift-click to assign several regions
+   together. The volumetric heat
    source stays with its region. Custom equations use the region
    coefficients defined in **Physics → Edit equations**.
 #. In **Physics → Boundaries**, choose the terminal, ground or heat sink.
@@ -146,7 +165,8 @@ and field palettes keep their own scales.
    and fitted solid surfaces. Choose **Solids** to hide the background
    or **Section** to move a plane through the interior tetrahedra.
    **Quality** and **Cell size** color exposed faces by their owning
-   tetrahedra. **Below 0.1** isolates poor elements. Box faces
+   tetrahedra. **Poor** in the mesh summary counts tetrahedra with a
+   mean ratio below 0.1 across the entire mesh. Box faces
    and extrusion caps align with mesh planes. The mesher splits shared
    edges at curved and polygonal sides, which are piecewise planar.
    Small features and sharp corners can be missed. Refine and compare
@@ -214,7 +234,8 @@ is interpolated onto those nodes. **Export fields** writes the original
 selected solution.
 
 Under **Point probe**, enter coordinates in µm and press **+**, or
-click the 3D field. Numbers on the plot match the readings in the
+choose **Place probe** and click the 3D field. Each pick ends placement.
+Escape cancels it. Numbers on the plot match the readings in the
 sidebar. The last two probes define a line profile. Select another field
 to update the readings at the same positions. Selecting a scalar field
 while viewing **Streamlines** switches the plot to **Slice**. The volume
@@ -234,7 +255,7 @@ Inspect a dielectric sphere
 
 Choose **Dielectric sphere** and click **Solve**. **Surface** shows the
 interpolated voltage on the sphere and electric field lines through
-the surrounding volume. Click a field point to inspect its coordinates
+the surrounding volume. Choose **Place probe** and click a field point to inspect its coordinates
 and value. Switch from potential to electric field to examine the poles.
 For potential, probes and slices interpolate nodal values inside the containing tetrahedron.
 Volume and isosurface plots resample this field on a regular display grid. Derived quantities can be smoothed across material jumps.
@@ -422,7 +443,10 @@ until near fields no longer affect the projections.
 Reported reflection and transmission are the squared magnitudes of
 the TEM amplitudes at the physical end planes. Complex S11 and S21
 are exported as real and imaginary pairs. Above cutoff, these quantities
-exclude higher-order modes. Check power balance and convergence with
+exclude higher-order modes. A wider guide or shorter wavelength can
+allow other field patterns to carry power. The reported sum can then
+fall below one even without absorption. Hover over the input wave or
+focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
 transmission to exceed unity. The GUI permits 2,000 base grid cells and
@@ -446,3 +470,17 @@ and unit complex transmission. For 2 × 2 × 8, 4 × 4 × 16 and 6 × 6 × 24
 grid cells the absolute complex transmission errors were approximately
 0.0602, 0.0144 and 0.00634. The dielectric slab test also compares both
 complex amplitudes with the two-interface analytical solution.
+
+Edit a solid on the canvas
+--------------------------
+
+Select a box and hold **Command** on macOS or **Ctrl** on Windows or Linux
+while dragging a face to resize it. On an axis-aligned box,
+hold **Shift** and drag a rectangle on a face to add a raised pad.
+Use the same resize shortcut on the outer face of the pad to set the height. To copy a
+solid, hold **Alt** while dragging its translation handle.
+
+In **Results**, select a field minimum or maximum to move the probe
+there. For a constant cell value the probe sits at the tetrahedron
+centroid. For discontinuous corner values the probe sits just inside
+the chosen element so the adjacent material does not supply the reading.

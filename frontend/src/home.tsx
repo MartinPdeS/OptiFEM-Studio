@@ -26,6 +26,7 @@ const gallery = [
     .map(([name, group, hint]) => ({ name, group, hint, dimension: "3D" as const })),
 ];
 const featured = [
+  "Heat pulses",
   "Drifting plume",
   "Thermal vias",
   "Directional coupler",

@@ -169,8 +169,7 @@ button.primary:hover:not(:disabled) {
 .tabs svg {
   width: 14px;
 }
-.tabs i,
-footer #state:before {
+.tabs i {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -416,14 +415,6 @@ footer {
   gap: 16px;
   color: var(--mute);
 }
-footer #state {
-  color: var(--ink);
-}
-footer #state:before {
-  content: "";
-  background: #41c396;
-  margin-right: 9px;
-}
 .group {
   padding: 16px;
   border-bottom: 1px solid var(--line);
@@ -586,11 +577,10 @@ dialog::backdrop {
   .workflow button {
     padding: 0 6px;
   }
-  .bar span,
+  .bar:not(.studio-bar) span,
   .splitter,
   .panel-toggle,
   .steps svg,
-  footer small,
   .empty,
   nav .dock-title,
   .tree small,
@@ -645,9 +635,6 @@ dialog::backdrop {
 }
 .bar button {
   color: var(--mute);
-}
-.bar .browse {
-  color: var(--blue);
 }
 .tabs {
   flex: 1;
@@ -704,10 +691,6 @@ dialog::backdrop {
 }
 .steps svg {
   width: 15px;
-}
-#solve {
-  min-width: 116px;
-  height: 33px;
 }
 .dock-title {
   font-size: 14px;
@@ -980,17 +963,6 @@ dialog:has(.gallery) {
     padding: 6px;
     gap: 3px;
   }
-  .bar .browse {
-    margin-right: auto;
-  }
-  .bar .browse span {
-    display: inline;
-  }
-  .tabs {
-    order: 10;
-    flex: 0 0 100%;
-    margin: 1px 0 0;
-  }
   .workflow {
     display: flex;
     padding: 5px 6px;
@@ -998,10 +970,6 @@ dialog:has(.gallery) {
   }
   .steps button {
     padding: 0 7px;
-  }
-  #solve {
-    min-width: 0;
-    padding: 0 10px;
   }
   .filters {
     flex-direction: column-reverse;
@@ -1049,7 +1017,7 @@ dialog:has(.gallery) {
 }
 @media (max-width: 550px) {
   .model svg,
-  .bar [title="Keyboard shortcuts"] {
+  .bar:not(.studio-bar) [title="Keyboard shortcuts"] {
     display: none;
   }
   .model span:last-child {
@@ -1075,10 +1043,6 @@ dialog:has(.gallery) {
   }
 }
 @media (max-width: 370px) {
-  .bar .browse span,
-  #solve svg {
-    display: none;
-  }
   .steps button {
     padding: 0 5px;
   }

@@ -1,13 +1,15 @@
+import { RegionSummary, Trace } from "./insights";
 import { useState, useMemo } from "react";
 import { Camera, Columns2, Trash2, ChevronDown, ChevronUp, Download, Pin, LocateFixed } from "lucide-react";
 import { Result, Point, Project, Curve, pathSample, onPath, sample, numeric, download } from "./model";
 import { NumberBox, Group, ResultFields } from "./controls";
 
-export type Reference = { project: Project; data: Result; run: number };
+export type Reference = { timeNs?: number; project: Project; data: Result; run: number };
 export const palettes = {
   Ocean: ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
   Thermal: ["#100828", "#48216e", "#942c68", "#db503b", "#fd9d23", "#fcffa4"],
   Viridis: ["#440154", "#443983", "#31688e", "#21918c", "#35b779", "#90d743", "#fde725"],
+  Balance: ["#204fa1","#469ad3","#b6dce9","#f6f6ed","#fac090","#da5c44","#962844"],
   Gray: ["#111111", "#ffffff"],
 };
 export type Palette = keyof typeof palettes;
@@ -24,6 +26,7 @@ export function cellAt(data: Result, [x, y]: Point) {
   });
 }
 export function Results({
+  frame, region, difference,
   current,
   reference,
   store,
@@ -35,6 +38,9 @@ export function Results({
   point,
   probe,
 }: {
+  frame: number;
+  region: number;
+  difference: (relative:boolean)=>void;
   current: Reference;
   reference: Reference | null;
   store: (r: Reference | null) => void;
@@ -62,10 +68,14 @@ export function Results({
         index={field}
         select={select}
         field={f}
+        locate={value => {
+          const nodes = data.cells[f.values.indexOf(value)];
+          if (nodes) probe([0,1].map(k => nodes.reduce((sum,id) => sum + data.points[id][k]/3, 0)) as Point);
+        }}
         min={Math.min(...f.values)}
         max={Math.max(...f.values)}
       />
-      <Group name="Point probe" help="Click the field or enter coordinates to measure the selected quantity.">
+      <Group name="Point probe" help="Choose Place probe and click the field, or enter coordinates here.">
         <div className="probe-location">
           {(["x", "y"] as const).map((axis, k) => {
             const half = (k ? project.h : project.w) / 2;
@@ -89,6 +99,8 @@ export function Results({
           {project.items[data.labels[i] - 1]?.name ?? "Background"}
           <b>{a == null ? "—" : numeric(a, 7) + " " + f.unit}</b>
         </div>
+        {data.timeline?.samples[field] && i >= 0 && <Trace samples={data.timeline.samples[field]} index={i}
+          frame={frame} duration={data.timeline.duration} unit={f.unit} />}
         {b != null && a != null && (
           <>
             <div className="metric">
@@ -106,16 +118,17 @@ export function Results({
           </>
         )}
       </Group>
+      <RegionSummary data={data} project={project} region={region} field={field} />
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
             <Camera />
-            Keep run {run} as reference
+            Keep as reference
           </button>
         ) : (
           <>
             <div className="spread">
-              <span>Reference · Run {reference.run}</span>
+              <span>Reference · Run {reference.run}{reference.timeNs !== undefined && " · "+numeric(reference.timeNs)+" ns"}</span>
               <button title="Clear reference" onClick={() => store(null)}>
                 <Trash2 />
               </button>
@@ -131,6 +144,10 @@ export function Results({
                 {compare ? "Show current only" : "Compare fields"}
               </button>
             )}
+            {compare && other >= 0 && <div className="row compare-fields">
+              <button onClick={()=>difference(false)} data-help="Add the displayed frame minus the stored reference, sampled at triangle centres.">Δ field</button>
+              <button onClick={()=>difference(true)} data-help="Add the difference as a percentage of the peak absolute reference value.">Δ / peak (%)</button>
+            </div>}
             {other < 0 ? (
               <p>Choose a shared field on the same domain.</p>
             ) : reference.run === run ? (

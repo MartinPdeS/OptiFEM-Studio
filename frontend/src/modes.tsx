@@ -1,6 +1,7 @@
+import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  Waves,
+  Play, Square, Waves,
   Zap,
   Flame,
   Cable,
@@ -65,7 +66,7 @@ export function Modes({
   );
 }
 
-const physicsMarks = {
+export const physicsMarks = {
   scattering: [Waves, "Free-space scattering"],
   wave: [Waves, "Electromagnetics"],
   static: [Zap, "Electrostatics"],
@@ -80,12 +81,14 @@ const physicsMarks = {
 export function physicsKind({
   physics: { optical, heat, electric },
   coupling,
+  feedback,
   equations,
 }: Project): keyof typeof physicsMarks {
   if (equations) return "equations";
   if (optical) return heat || electric !== "off" ? "coupled" : "wave";
-  if (heat)
-    return electric === "current" && coupling?.joule !== false ? "joule" : electric !== "off" ? "coupled" : "heat";
+  if (heat && electric === "current" && coupling?.joule !== false)
+    return feedback === undefined ? "joule" : "electrothermal";
+  if (heat) return electric === "off" ? "heat" : "coupled";
   return electric;
 }
 export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physicsMarks; label?: boolean }) {
@@ -96,4 +99,48 @@ export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physic
       {label && name}
     </span>
   );
+}
+
+export function StudioFooter({
+  mode, kind, status, busy, issue, detail, mesh, elements, idle, children,
+}: {
+  mode: Mode;
+  kind: keyof typeof physicsMarks;
+  status: string;
+  busy: boolean;
+  issue?: boolean;
+  detail?: string;
+  mesh?: { points: { length: number }; cells: { length: number } } | null;
+  elements: "triangles" | "tetrahedra";
+  idle?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <footer className="studio-footer">
+      <span className={"studio-status" + (busy ? " busy" : issue ? " issue" : "")}
+        data-help={detail || (busy ? status : undefined)} aria-live="polite">
+        <span>{status}</span>
+      </span>
+      <span className="node-count">{mesh?.points.length.toLocaleString("en-US") ?? "—"} nodes</span>
+      <span className="element-count">{mesh?.cells.length.toLocaleString("en-US") ?? "—"} {elements}</span>
+      <ContextHelp key={mode} idle={idle} />
+      {children}
+      <PhysicsMark kind={kind} label />
+    </footer>
+  );
+}
+
+export function SolveAction({busy, blocked, label, action, id}: {
+  busy: boolean; blocked?: boolean; label: string; action: () => void; id?: string;
+}) {
+  const hint = busy ? "Stop the current calculation."
+    : label === "Run sweep" ? (blocked ? "Choose different start and stop values." : "Solve a copy of the model for each sample.")
+    : blocked ? "Resolve model errors or mesh limits before solving."
+    : "Build the mesh and solve the active equations.";
+  const [verb, ...detail] = (busy ? "Stop" : label).split(" ");
+  return <button id={id} disabled={!busy && blocked} className={busy ? "stop" : "primary"} data-help={hint}
+    aria-label={busy ? "Stop" : label} onClick={action}>
+    {busy ? <Square /> : <Play />}
+    <span>{verb}{detail.length > 0 && <span className="solve-detail">{" " + detail.join(" ")}</span>}</span>
+  </button>;
 }

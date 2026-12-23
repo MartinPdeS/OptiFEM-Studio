@@ -117,3 +117,40 @@ def test_bend_controls(blank_project):
     result = calculate(project=blank_project, solve=True)
     index = float(dict(result["metrics"])["Mode 1 · Im(nₑff)"])
     assert dict(result["observables"])["Mode 1 attenuation (dB/m)"] == pytest.approx(40 * np.pi * index / 1.55e-6 / np.log(10), rel=1e-4)
+
+
+def test_transient_section(blank_project):
+    """Uniform heating has a linear temperature history in an insulated film."""
+    project = blank_project
+    project["physics"] = dict(heat=True, optical=False, electric="off")
+    project["bg"].update(q=2e15, capacity=4e6)
+    project["bc"]["heat"] = [dict(type="free", value=0)] * 4
+    project["transient"] = dict(duration=20, steps=4, initial=300, profile="uniform")
+    result = calculate(project=project, solve=True)
+    for index, values in enumerate(result["timeline"]["samples"][0]):
+        np.testing.assert_allclose(values, 300 + index * 2.5, atol=1e-8, rtol=0)
+    assert result["fields"][0]["values"] == result["timeline"]["samples"][0][-1]
+    project["transient"]["profile"] = "pulses"
+    project["bg"]["q"] = 0
+    result = calculate(project=project, solve=True)
+    frames = result["timeline"]["samples"][0]
+    assert max(frames[0]) > max(frames[-1]) > 300
+    project["transient"]["steps"] = 0
+    with pytest.raises(ValueError, match="steps"):
+        calculate(project=project, solve=True)
+    project["physics"]["optical"] = True
+    with pytest.raises(ValueError, match="alone"):
+        calculate(project=project, solve=True)
+
+
+def test_region_refinement(blank_project):
+    """Refine the projected grid around a rectangle and reject invalid factors."""
+    item = dict(kind="rectangle", w=0.5, h=0.3, x=0, y=0, op="layer", mat=blank_project["bg"])
+    blank_project["items"].append(item)
+    base = calculate(project=blank_project, solve=False)
+    item["refinement"] = 2
+    refined = calculate(project=blank_project, solve=False)
+    assert len(refined["cells"]) > len(base["cells"])
+    item["refinement"] = 5
+    with pytest.raises(ValueError, match="refinement"):
+        calculate(project=blank_project, solve=False)

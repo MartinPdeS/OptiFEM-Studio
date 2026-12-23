@@ -12,8 +12,9 @@ calculation, click **Add rectangle**, then **Solve**.
    Click once for a default size. For **Polygon**, click 3–16 vertices
    in perimeter order and click the first again to close. Polygons must
    be convex. Escape cancels a drawing. Hold Alt to bypass grid snapping.
-#. Select an object on the canvas or in the tree. Drag it to move, use
-   a corner to resize or enter exact values in the properties panel.
+#. Select an object on the canvas or in the tree. Drag it to move.
+   Hold Command on macOS or Ctrl on Windows or Linux and drag a corner
+   to resize. On touchscreens, drag the corner directly.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
    Press F to fit the view and Shift+F to hide or restore the model panel.
@@ -37,12 +38,12 @@ calculation, click **Add rectangle**, then **Solve**.
    the field, direction and axis length match. **CSV** writes
    centroid coordinates in µm and field samples for each triangle.
 
-**Save .ofem** stores the project with solved results. **Open** restores
+**Save** downloads an .ofem project with solved results. **Open** restores
 the drawing and datasets. **New** starts an empty project. Drop an
 archive on the home screen to open it.
 
 **Keep locally** saves an editable drawing in this browser on this host
-and port. Click the home icon to access saved models. Click **Keep locally**
+and port. Click the OptiFEM logo to access saved models. Click **Keep locally**
 again after editing to update the same copy. Clearing site data removes
 these copies. Save an archive for a portable backup.
 
@@ -87,10 +88,9 @@ of mean ratios and how many elements fall below 0.1. Hover over a
 histogram bin to read its count in the status bar.
 
 Select a triangle in **Mesh** for its area, quality and node numbers.
-In 3D, choose **Inspect cells** and select a marker. Each marker locates
-a tetrahedron associated with a displayed face or section. Use a section
-to reach interior cells. Mesh warnings are preliminary and cannot
-establish convergence.
+In 3D, choose **Quality** and move a **Section** through the mesh to
+check the shape of interior tetrahedra. Mesh warnings are preliminary
+and cannot establish convergence.
 
 In both editors, **Results** lists the available fields and their units.
 The minimum and maximum describe the selected field across the domain.
@@ -101,7 +101,8 @@ In 2D **Results**, click the colorbar or open **Plot settings** to set
 display limits. **Cell
 contours** outlines changes between ten color bands of the cell data.
 For interpolated contours, use **Explore**. Expand **Line profile** and
-drag the probe across the map to move the cut. For a bent cut, choose
+choose **Place probe**, then click the map once to move the cut.
+Press Escape to cancel placement. For a bent cut, choose
 **Draw path** and click at least two points. Each additional click extends
 the path. The graph and CSV use distance from the first point in µm.
 Each segment retains its cell value. A path on an interface can sample
@@ -112,10 +113,9 @@ contours and color limits. Changing the domain size clears the path.
 Compare two runs
 ^^^^^^^^^^^^^^^^
 
-#. Open **Directional coupler**, run the study and choose **Keep run 1
-   as reference**. In **Geometry**, set **Rail 1** center x to −0.55 µm.
-#. Run again. Both maps share a color range, zoom and probe. Click either
-   map or enter x and y to compare values at the same physical position.
+#. Open **Directional coupler**, run the study and choose **Keep as reference**. In **Geometry**, set **Rail 1** center x to −0.55 µm.
+#. Run again. Both maps share a color range, zoom and probe. Choose
+   **Place probe** and click either map or enter x and y to compare values at the same physical position.
    Each mesh supplies its own cell value. At a shared edge, either adjacent
    cell may be selected. The inspector shows current minus reference.
 #. Click the line profile to move the probe along the cut. Switch between
@@ -239,7 +239,7 @@ Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.
 
 Select **Sweep**, choose a variable, start, stop and sample count, then
-click **Run sweep**. Each sample solves a copy of the drawing. Compare
+click **Run sweep** in the top bar. Each sample solves a copy of the drawing. Compare
 modes by field shape because the plotted mode numbers follow solver rank.
 Use **Stop** to interrupt an editor calculation. Completed sweep samples
 remain available for CSV export until the next edit or sweep.
@@ -338,6 +338,33 @@ After solving, select a field and choose **Explore**.
   can appear as embedded images. **PDF** opens the browser print dialog.
   Choose landscape and enable background graphics for a dark theme.
 
+Time-dependent heat transfer
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Heat pulses** from the home screen. In **Results**, press **Play**
+or drag the time slider. The initially hotter spot on the left cools
+faster. Both temperature and heat flux use a fixed colour range across
+time for each field. Domain limits and probes follow the current frame.
+Saving an .ofem archive keeps the time history and selected frame.
+
+To use another 2D heat model, enable heat transfer alone and choose
+**Study → Time dependent**. Set the duration in ns and adjust the number
+of equal steps. In **Physics**, set the initial temperature in K.
+**Two pulses** adds Gaussian peaks of 100 K and 60 K to that baseline.
+The spots scale with the domain. In the 6 × 3 µm example their centres
+are at x = ±1.4 µm on the midline, with respective 1/e radii of 0.32
+and 0.70 µm.
+
+Insulated edges are allowed on all four sides. Prescribed temperatures
+apply from the initial frame. Check each region's volumetric heat capacity
+in **Materials**. The default is 2 × 10⁶ J/(m³ K). Use **Material library**
+to define a different value. Sources and material properties stay constant.
+The solver uses Crank–Nicolson for the insulated two-pulse profile and
+backward Euler otherwise. Refine both the mesh and the time steps to
+check convergence. Storage is limited to 200 steps and 1.5 million
+triangle samples per field across all frames. These studies require
+an OptiFEM installation with ``ThermalSolver.transient_problem``.
+
 Coupling and limits
 ^^^^^^^^^^^^^^^^^^^
 
@@ -356,3 +383,22 @@ right and top walls are electric. The optical modes receive the steady fields wi
 The editor supports up to 24 shapes and 4–64 long-axis subdivisions.
 The optical solver limits the triangle count times the squared order to
 26,000. The solver uses straight segments for curved interfaces.
+
+Refine and compare a region
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Current bottleneck**, select **Neck** and switch to **Mesh**.
+Use **+** to double the subdivisions across the neck. The structured
+grid extends these lines across the domain, so nearby regions also gain
+triangles. Overlapping refinements use the largest factor. If a change
+exceeds the preview budget, the previous mesh stays visible.
+
+Solve again and compare the same quantity in both runs. **Δ field**
+subtracts the reference value sampled at each current triangle's centroid.
+The percentage view divides the difference by the largest absolute
+reference value across the entire field. It is undefined for an all-zero
+reference. Differences between meshes include sampling effects.
+
+In **Heat pulses**, click **Maximum** to probe the hottest cell in
+the displayed frame. Play the study to track that fixed location through
+time. Video export requires a browser with canvas recording support.

@@ -16,7 +16,7 @@ def test_local_dashboard():
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content
     assert client.get("/examples").status_code == 200
-    for asset in ("app.css", "app.js", "logo-light.svg", "logo-dark.svg"):
+    for asset in ("app.css", "app.js", "favicon.svg", "logo-light.svg", "logo-dark.svg"):
         assert client.get("/assets/" + asset).status_code == 200
     settings = client.get("/api/examples").json()["EME cavity"]["settings"]
     response = client.post("/api/section/preset", json={"optifem": 1, "settings": settings})

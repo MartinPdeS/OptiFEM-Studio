@@ -261,3 +261,26 @@ export function meshEdges(points: Vec[], faces: number[][]) {
     }
   return wire;
 }
+
+// Resolve the displayed sample, including side-specific corner values and P2 edge nodes.
+export function extremePoint(mesh: VolumeResult, field: DisplayField, value: number): Vec | undefined {
+  if (!field.corner) return mesh.points[field.values.indexOf(value)];
+  if (field.corner.evaluate && field.quadratic && mesh.sampleIds) {
+    const id = field.quadratic.indexOf(value);
+    const slot = mesh.sampleIds.indexOf(id);
+    if (slot < 0) return;
+    const tet = mesh.cells[Math.floor(slot / 10)], local = slot % 10;
+    if (local < 4) return mesh.points[tet[local]];
+    const [a,b] = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]][local-4];
+    return mesh.points[tet[a]].map((v,k) => (v + mesh.points[tet[b]][k])/2) as Vec;
+  }
+  for (let i=0;i<mesh.cells.length;i++) {
+    const tet = mesh.cells[i];
+    const node = tet.find(n => field.corner!(i,n) === value);
+    if (node === undefined) continue;
+    const constant = tet.every(n => field.corner!(i,n) === value);
+    const center = [0,1,2].map(k => tet.reduce((sum,n) => sum + mesh.points[n][k]/4,0)) as Vec;
+    // Stay on the selected material's side of a discontinuous interface.
+    return constant ? center : center.map((v,k) => mesh.points[node][k] * (1-1e-6) + v * 1e-6) as Vec;
+  }
+}

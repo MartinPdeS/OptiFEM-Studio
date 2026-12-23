@@ -1,20 +1,20 @@
-import { ContextHelp } from "./contextHelp";
-import { MaterialRegions, RegionCoefficients } from "./materialRegions";
-import { decimalInput, decimalValue } from "./decimal";
+import { createPortal } from "react-dom";
+import { RegionCoefficients } from "./materials/regions";
+import { Materials, SectionAssignment, SectionRegions } from "./materials/section";
 import { Options } from "./options";
-import { triangleArea } from "./model";
-import { LinkControl } from "./controls";
+import { HeatStudy, Timeline } from "./transient";
+import { supportsTime, referenceSamples, triangleArea } from "./model";
+import { ProbeTool, LinkControl, Modal, NumberBox } from "./controls";
 import { ExperimentControls, checks, globalDials, type Finding } from "./bench";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Inspector, type InspectorPage } from "./inspector";
 import type { SectionState } from "./archive";
-import { Mode, Modes, physicsKind, PhysicsMark } from "./modes";
-import { Modal } from "./controls";
-import { Materials, SectionAssignment, ArrayTool, Parameters } from "./design";
+import { Mode, Modes, SolveAction, physicsKind, StudioFooter } from "./modes";
+import { ArrayTool, Parameters } from "./design";
 import { Dock, useStudies, pythonScript } from "./studies";
 import { Lab } from "./lab";
-import { resolve, solids } from "./parameters";
+import { resolve } from "./parameters";
 import {
   X,
   Eye,
@@ -46,7 +46,6 @@ import {
   Play,
   Square,
   Magnet,
-  ChartNoAxesCombined,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -71,7 +70,7 @@ import { Drawing } from "./drawing";
 import { run, parameterList, Scan as SweepData } from "./solver";
 import { catalog, ExampleName } from "./catalog";
 import { previews } from "./previews";
-import { Sweep } from "./scan";
+import { Sweep, sweepPlan, type SweepPlan } from "./scan";
 const tools = {
   select: MousePointer2,
   rectangle: RectangleHorizontal,
@@ -81,6 +80,7 @@ const tools = {
   pan: Hand,
 };
 type Props = {
+  actions: HTMLDivElement | null;
   initial: Project;
   session?: SectionState;
   register: (snapshot?: () => SectionState) => void;
@@ -90,19 +90,31 @@ type Props = {
   launch: (name: ExampleName) => void;
   save: (p: Project) => void;
 };
-export function Workspace({ initial, active, light, change, launch, save, session, register }: Props) {
+export function Workspace({ actions: toolbar, initial, active, light, change, launch, save, session, register }: Props) {
   const [p, set] = useState(initial),
     [node, select] = useState<Selection>(
-      session?.view === "result" ? "result" : session?.view === "mesh" ? "mesh" : "domain",
+      session?.view === "result" ? "result" : session?.view === "mesh" ? "mesh" : session && initial.items[session.selected ?? -1] ? session.selected! : "domain",
     ),
     [tool, setTool] = useState<Tool>("select"),
     [view, show] = useState<View>(session?.view ?? "design");
-  const [result, data] = useState<Result | null>(
+  const [solution, setSolution] = useState<Result | null>(
       session?.mesh ?? session?.runs.find((r) => r.run === session.runId)?.data ?? null,
     ),
     [field, setField] = useState(session?.field ?? 0),
     [point, probe] = useState<Point | null>(session?.point ?? null),
     [pin, setPin] = useState<Curve | null>(session?.pin ?? null);
+  const [frame, seek] = useState(session?.frame ?? Number.MAX_SAFE_INTEGER);
+  const timeline = solution?.timeline;
+  const last = timeline ? timeline.samples[0].length - 1 : 0;
+  const index = Math.min(frame, last);
+  const result = solution && timeline && index !== last ? {
+    ...solution,
+    fields: solution.fields.map((f, i) => timeline.samples[i] ? { ...f, values: timeline.samples[i][index] } : f),
+  } : solution;
+  function data(next: Result | null) {
+    setSolution(next);
+    seek(Number.MAX_SAFE_INTEGER);
+  }
   const [path, drawPath] = useState<Point[] | null>(session?.path ?? null),
     [profile, expandProfile] = useState(session?.profile ?? false),
     [contours, contour] = useState(session?.contours ?? false);
@@ -148,11 +160,15 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
       reference,
       overlay,
       log,
-      mesh: result && !studies.runs.some((r) => r.data === result) ? result : null,
+      frame: index,
+      selected: target,
+      mesh: solution && !studies.runs.some((r) => r.data === solution) ? solution : null,
     }));
     return () => register();
   });
+  const [sweep, setSweep] = useState<SweepPlan | null>(null);
   const [media, assigning] = useState(false);
+  const modelKind = physicsKind(p);
   const mode: Mode =
     view === "mesh"
       ? "Mesh"
@@ -166,13 +182,17 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
               ? "Materials"
               : "Geometry";
   const inspector = useRef<(page: InspectorPage) => void>(null);
-  const selectedRegion = useRef<number | "domain">("domain");
+  const [region, setRegion] = useState(session?.selected ?? -1);
+  const selectedRegion = typeof node === "number" ? node : node === "domain" ? -1 : region;
+  const target = p.items[selectedRegion] ? selectedRegion : -1;
+  useEffect(() => {
+    if (typeof node === "number" || node === "domain") setRegion(typeof node === "number" ? node : -1);
+  }, [node]);
   function go(m: Mode) {
-    if (typeof node === "number" || node === "domain") selectedRegion.current = node;
     expand(false);
     assigning(m === "Materials");
     if (m === "Materials") {
-      let i = selectedRegion.current;
+      let i = target;
       if (typeof i === "number") {
         while (i >= 0 && p.items[i]?.op !== "layer") i--;
         choose(i >= 0 ? i : "domain");
@@ -190,8 +210,8 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
               ? "study"
               : typeof node === "number"
                 ? node
-                : mode === "Physics" && typeof selectedRegion.current === "number" && p.items[selectedRegion.current]
-                  ? selectedRegion.current
+                : target >= 0
+                  ? target
                   : "domain",
     );
   }
@@ -292,7 +312,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     Physics: () => choose("physics"),
     "Study settings": () => choose("study"),
     "Preview mesh": () => choose("mesh"),
-    "Run study": () => calculate("solve"),
+    "Run study": runStudy,
     "Queue configuration": () => {
       studies.queue((v) => [...v, structuredClone(p)]);
       panel("Queue");
@@ -349,6 +369,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     actions[k]?.();
   }
   const current = result?.fields[field];
+  const timeNs = timeline ? timeline.duration * index / last : undefined;
   const lastField = useRef<string | null>(null);
   useEffect(() => {
     if (current) lastField.current = current.name;
@@ -365,7 +386,11 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
   const maximum = current
     ? Math.max(Math.max(...current.values), previous ? Math.max(...previous.values) : -Infinity)
     : 1;
-  const [low, high] = bounds ?? [minimum, maximum];
+  const limit = Math.max(Math.abs(minimum), Math.abs(maximum));
+  const range = current?.name.startsWith("Δ ") ? [-limit,limit] : timeline?.ranges[field];
+  const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
+  const [placingProbe, setPlacingProbe] = useState(false);
+  useEffect(() => setPlacingProbe(false), [active, view, field, runId, path, point]);
   const displayKey = useRef({ field, runId, w: p.w, h: p.h });
   useEffect(() => {
     const previous = displayKey.current;
@@ -376,7 +401,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
   const useLog = log && low >= 0 && high > low;
   const map =
     palette === "Auto"
-      ? current?.name === "Temperature" || current?.name === "Joule heating"
+      ? current?.name.startsWith("Δ ") ? "Balance" : current?.name === "Temperature" || current?.name === "Joule heating"
         ? "Thermal"
         : "Ocean"
       : palette;
@@ -451,7 +476,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     multi([]);
     measure(false);
     if (result?.fields.length && !reference && runId && p.w === next.w && p.h === next.h)
-      keep({ data: result, project: p, run: runId });
+      keep({ data: result, project: p, run: runId, timeNs });
     const snapshot = JSON.stringify(next);
     const saved = studies.runs.find((r) => JSON.stringify(r.project) === snapshot);
     data(saved?.data ?? null);
@@ -466,9 +491,33 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     set(next);
     change(next);
   }
+  async function sizeMesh(fn: (draft: Project) => void) {
+    if (worker.current) return;
+    const candidate = structuredClone(p);
+    fn(candidate);
+    const job = new AbortController();
+    worker.current = job;
+    message("");
+    setProgress("Checking mesh");
+    try {
+      const preview = await run(candidate, "mesh", job.signal, setProgress);
+      if (job.signal.aborted) return;
+      if (candidate.transient && preview.cells.length * (candidate.transient.steps + 1) > 1500000)
+        throw Error("Reduce the time steps before refining this mesh.");
+      if (candidate.physics.optical && !candidate.equations && preview.cells.length * candidate.study.order ** 2 > 26000)
+        throw Error("Reduce the field order or resolution before refining this mesh.");
+      update(candidate, "mesh");
+      data(preview);
+    } catch (e) {
+      if (!job.signal.aborted) message((e as Error).message);
+    } finally {
+      if (worker.current === job) cancel();
+    }
+  }
   function edit(fn: (draft: Project) => void) {
     const next = structuredClone(p);
     fn(next);
+    if (!supportsTime(next)) delete next.transient;
     update(next);
   }
   function undo(redo = false) {
@@ -501,10 +550,11 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     zoomTo(1);
     reset((v) => v + 1);
   }
-  async function calculate(
-    action: "mesh" | "solve",
-    sweep?: { key: string; start: number; end: number; count: number },
-  ) {
+  function runStudy() {
+    if (node !== "sweep") return calculate("solve");
+    if (sweep && sweep.start !== sweep.end) return calculate("solve", sweep);
+  }
+  async function calculate(action: "mesh" | "solve", sweep?: SweepPlan) {
     if (worker.current) return;
     const job = new AbortController();
     worker.current = job;
@@ -574,11 +624,15 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
     }
   }
   useEffect(() => {
+    if (active && initial.transient && !session && !solution) calculate("solve");
+  }, []);
+  useEffect(() => {
     if (!active || view !== "mesh" || result || busy || error) return;
     const timer = setTimeout(() => calculate("mesh"), 400);
     return () => clearTimeout(timer);
   }, [active, p, view, result, error]);
   function choose(n: Selection) {
+    if (n === "sweep") setSweep(sweepPlan(parameterList(p)[0]));
     if (typeof n !== "number" && n !== "domain") assigning(false);
     multi([]);
     measure(false);
@@ -649,6 +703,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
       }
       if (k === "escape") {
         measure(false);
+        setPlacingProbe(false);
       }
       if (!mod && k === "f") {
         e.shiftKey ? expand((v) => !v) : fitView();
@@ -690,7 +745,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
         duplicate();
       } else if (mod && k === "enter") {
         e.preventDefault();
-        calculate("solve");
+        runStudy();
       } else if (k === "escape" && busy) cancel();
       else if (!mod && tool !== "polygon" && ["delete", "backspace"].includes(k)) remove();
       else if (!mod && mode === "Geometry" && ["v", "r", "c", "e", "p", "h"].includes(k))
@@ -732,14 +787,12 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
       </button>
     );
   }
-  const heading =
-    shape?.name ?? (node === "boundary" ? "Boundaries" : node === "result" ? "Results" : title(String(node)));
   const welcome = !p.items.length && mode === "Geometry" && node === "domain" && tool === "select" && !measuring;
   const hint =
     view === "result"
-      ? "Click the field to position the probe"
+      ? placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Choose Place probe to measure a point."
       : view === "mesh"
-        ? "Inspect element boundaries before solving"
+        ? "Click a triangle to inspect it and refine its region"
         : tool === "polygon"
           ? "Click vertices in order. Click the first point to close."
           : tool === "pan"
@@ -747,7 +800,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             : tool !== "select"
               ? "Drag to draw or click once to place"
               : shape
-                ? "Drag dimensions to resize · Double-click for precision"
+                ? "Drag to move · Command-drag a corner to resize (Ctrl on Windows or Linux) · Alt-drag to duplicate"
                 : "Choose a drawing tool to add a region";
   function locate(issue: Finding) {
     if (issue.boundary) {
@@ -759,7 +812,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
   }
   const regions = (
     <>
-      {row("domain", "Domain", <Box />, p.w + " × " + p.h + " µm")}
+      {row("domain", "Domain", <Box />, node === "domain" ? "" : p.w + " × " + p.h + " µm")}
       {p.items.map((s, i) => {
         const Icon = tools[s.kind];
         return (
@@ -782,11 +835,10 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
           </div>
         );
       })}
-      {!p.items.length && <p className="empty">No regions yet</p>}
     </>
   );
   return (
-    <div hidden={!active} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
+    <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="workflow">
         <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy}>
           <Inspector
@@ -822,7 +874,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             }
             append={(f) => {
               if (!result) return;
-              const next = { ...result, fields: [...result.fields, f] };
+              const next = { ...solution!, fields: [...solution!.fields, f] };
               data(next);
               studies.set((old) => old.map((r) => (r.run === runId ? { ...r, data: next } : r)));
               choose("result");
@@ -846,25 +898,19 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             remove={(i) => studies.set((old) => old.filter((_, j) => i !== j))}
           />
         </Modes>
-        <button
-          className={busy ? "stop" : "primary"}
-          id={active ? "solve" : undefined}
-          data-help={busy ? "Stop the current calculation." : "Build the mesh and solve the active equations."}
-          aria-label={busy ? "Stop" : p.equations ? "Solve equations" : "Solve"}
-          onClick={() => (busy ? cancel() : calculate("solve"))}
-        >
-          {busy ? (
-            <>
-              <Square />
-              Stop
-            </>
-          ) : (
-            <>
-              <Play />
-              {p.equations ? "Solve equations" : "Solve"}
-            </>
-          )}
-        </button>
+        {toolbar && active && createPortal(<>
+          <div className="bar-history">
+            <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo()}><Undo2 /></button>
+            <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}><Redo2 /></button>
+          </div>
+          <SolveAction
+            id="solve"
+            busy={busy}
+            blocked={node === "sweep" && sweep?.start === sweep?.end}
+            label={node === "sweep" ? "Run sweep" : p.equations ? "Solve equations" : "Solve"}
+            action={busy ? cancel : runStudy}
+          />
+        </>, toolbar)}
       </div>
       <main>
         <div className="model2 dock" key={mode}>
@@ -908,57 +954,12 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
               />
             )}
             {mode === "Materials" && (
-              <MaterialRegions
-                caption={
-                  p.equations
-                    ? "Coefficients"
-                    : p.physics.optical
-                      ? "Optical model"
-                      : p.physics.electric === "current"
-                        ? "σ (S/m)"
-                        : p.physics.electric === "static"
-                          ? "εᵣ"
-                          : p.physics.heat
-                            ? "k (W/m K)"
-                            : "Index"
-                }
-                select={(id, append) => (id === -1 ? choose("domain") : pick([id], append))}
-                regions={[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i, region) => {
-                  const item = p.items[i],
-                    mat = item?.mat ?? p.bg;
-                  const description = p.equations
-                    ? p.equations.some((row) => row.regions[region])
-                      ? "Override"
-                      : "Default"
-                    : p.physics.optical
-                      ? mat.tensor
-                        ? "Tensor"
-                        : (mat.model && solids[mat.model]?.[0]) || "n = " + numeric(mat.n, 5)
-                      : numeric(
-                          p.physics.electric === "current"
-                            ? mat.sigma
-                            : p.physics.electric === "static"
-                              ? mat.eps
-                              : p.physics.heat
-                                ? mat.k
-                                : mat.n,
-                          5,
-                        );
-                  return {
-                    id: i,
-                    name: item?.name ?? "Background",
-                    active: i < 0 ? node === "domain" : ids.includes(i),
-                    description,
-                    tint: i < 0 ? undefined : color(i),
-                    locked: item?.locked,
-                  };
-                })}
-              />
+              <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
             )}
-            {mode !== "Physics" && mode !== "Materials" && mode !== "Mesh" && mode !== "Results" && (
-              <div className="dock-title">
-                {mode}
-                {mode === "Geometry" && (
+            {mode === "Geometry" && (
+              <>
+                <div className="dock-title">
+                  Regions
                   <button
                     className="parameter-link"
                     data-help="Define named lengths and use expressions to drive dimensions."
@@ -966,18 +967,18 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   >
                     Parameters
                   </button>
-                )}
+                </div>
+                {p.items.length > 0 && <div className="tree">{regions}</div>}
+              </>
+            )}
+            {mode === "Study" && (
+              <div className="study-choice">
+                <Options label="Study type" value={node} onPick={(value) => choose(value === "sweep" ? "sweep" : "study")}>
+                  <option value="study">Single solve</option>
+                  <option value="sweep">Sweep</option>
+                </Options>
               </div>
             )}
-            <div className="tree">
-              {mode === "Geometry" && regions}
-              {mode === "Study" && (
-                <>
-                  {row("study", "Study setup", <SlidersHorizontal />)}
-                  {row("sweep", "Sweep", <ChartNoAxesCombined />, scan ? scan.rows.length + " samples" : "")}
-                </>
-              )}
-            </div>
             {reference && mode !== "Results" && (
               <div className="stored">
                 <Camera />
@@ -989,10 +990,9 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             )}
           </nav>
           <aside>
-            {mode === "Geometry" && <div className="dock-title">{heading}</div>}
             {mode === "Materials" && (
               <div className="region-editor">
-                <strong>{ids.length > 1 ? ids.length + " regions" : node === "domain" ? "Background" : heading}</strong>
+                {ids.length > 1 && <strong>{ids.length} regions</strong>}
                 {locked ? (
                   <p>Unlock the selection in Geometry to assign materials.</p>
                 ) : (
@@ -1012,29 +1012,38 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                 )}
               </div>
             )}
-            {mode === "Study" && node === "study" && (
-              <ExperimentControls
-                busy={busy}
-                ready={!checks(p, result).some((f) => f.severity === "Error")}
-                run={() => calculate("solve")}
-                variables={[
-                  ...globalDials(p, update, message),
-                  ...parameterList(p).map((v) => ({ ...v, set: (value: number) => edit((d) => v.set(d, value)) })),
-                ]}
-              />
-            )}
-            {mode === "Study" && (
-              <Experiment
-                base={p}
-                apply={(m) => {
-                  if (m.format === 2) update(m, "study");
-                }}
-              />
-            )}
+            {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
             {node === "result" && result && current ? (
               <>
                 <Results
-                  current={{ project: p, data: result, run: runId }}
+                  difference={relative => {
+                    if (!previous || !solution || !reference) return;
+                    try {
+                      const peak = Math.max(...previous.values.map(Math.abs));
+                      if (relative && !peak) return message("The reference peak is zero.");
+                      const baseline = referenceSamples(result, reference.data, previous.values);
+                      const values = current.values.map((v,i)=>(v-baseline[i])*(relative ? 100/peak : 1));
+                      if (!values.every(Number.isFinite)) return message("Difference outside numerical range.");
+                      const instant = timeline?.samples[field] ? " at "+numeric(timeline.duration*index/last)+" ns" : "";
+                      const refTime = reference.timeNs ?? reference.data.timeline?.duration;
+                      const name = "Δ "+current.name+instant+" − run "+reference.run+
+                        (refTime !== undefined ? " at "+numeric(refTime)+" ns" : "")+(relative ? " (%)" : "");
+                      const nextField = {name,unit:relative ? "%" : current.unit,values};
+                      const fields = [...solution.fields];
+                      const found = fields.findIndex(f=>f.name===name);
+                      const nextIndex = found < 0 ? fields.length : found;
+                      fields[nextIndex] = nextField;
+                      const next = {...solution,fields};
+                      setSolution(next);
+                      studies.set(old=>old.map(r=>r.run===runId ? {...r,data:next} : r));
+                      pair(false);
+                      setField(nextIndex);
+                      limits(null);
+                    } catch(e) {message((e as Error).message);}
+                  }}
+                  region={target}
+                  frame={index}
+                  current={{ project: p, data: result, run: runId, timeNs }}
                   reference={reference}
                   store={(r) => {
                     keep(r);
@@ -1050,23 +1059,32 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                 />
                 <ModelEquations model={p} />
               </>
-            ) : node === "sweep" ? (
-              <Sweep
-                project={p}
-                busy={busy}
-                execute={(key, start, end, count) => calculate("solve", { key, start, end, count })}
-                scan={scan}
-              />
+            ) : node === "sweep" && sweep ? (
+              <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
             ) : (
               <>
+                {node === "mesh" && target >= 0 && (
+                  <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
+                    <h3>{p.items[target].name}</h3>
+                    <div className="option-row">Local refinement
+                      <div className="row">
+                        <button aria-label="Less local refinement" disabled={busy || (p.items[target].refinement ?? 1) <= 1}
+                          onClick={() => sizeMesh(d => { const s = d.items[target]; if (s.refinement === 2) delete s.refinement; else s.refinement = (s.refinement ?? 2) - 1; })}><Minus/></button>
+                        <output>{p.items[target].refinement ?? 1}×</output>
+                        <button aria-label="More local refinement" disabled={busy || (p.items[target].refinement ?? 1) >= 4}
+                          onClick={() => sizeMesh(d => d.items[target].refinement = (d.items[target].refinement ?? 1) + 1)}><Plus/></button>
+                      </div>
+                    </div>
+                  </section>
+                )}
                 {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
                   <section className="group">
                     Triangle {cell}
                     <p>Nodes · {result.cells[cell].join(", ")}</p>
                     <p>Area · {numeric(triangleArea(result, cell), 5)} µm²</p>
                     <p>
-                      Quality {result.quality[cell].toFixed(5)} ·{" "}
-                      {p.items[result.labels[cell] - 1]?.name ?? "Background"}
+                      Quality {result.quality[cell].toFixed(5)}
+                      {target !== result.labels[cell] - 1 && " · " + (p.items[result.labels[cell] - 1]?.name ?? "Background")}
                     </p>
                   </section>
                 )}
@@ -1092,7 +1110,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                       key={node}
                       node={node}
                       p={p}
-                      edit={edit}
+                      edit={mode === "Mesh" ? sizeMesh : edit}
                       duplicate={duplicate}
                       remove={remove}
                       result={result}
@@ -1100,6 +1118,25 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   )}
                 </fieldset>
               </>
+            )}
+            {mode === "Study" && node === "study" && (
+              <ExperimentControls
+                busy={busy}
+                ready={!checks(p, result).some((f) => f.severity === "Error")}
+                run={() => calculate("solve")}
+                variables={[
+                  ...globalDials(p, update, message),
+                  ...parameterList(p).map((v) => ({ ...v, set: (value: number) => edit((d) => v.set(d, value)) })),
+                ]}
+              />
+            )}
+            {mode === "Study" && (
+              <Experiment
+                base={p}
+                apply={(m) => {
+                  if (m.format === 2) update(m, "study");
+                }}
+              />
             )}
           </aside>
         </div>
@@ -1173,6 +1210,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                       ))}
                     </Options>
                   )}
+                  <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
                   <label
                     className="palette-picker"
                     data-help="Auto selects Thermal for temperature and Joule heating, and Ocean for other quantities."
@@ -1238,39 +1276,9 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                 </button>
               </div>
               <div className="group color-controls">
-                <div className="scale-quantity">
-                  {current.name} · {current.unit}
-                </div>
-                <label>
-                  Minimum{" "}
-                  <input
-                    key={"low" + low}
-                    aria-label="Minimum"
-                    {...decimalInput}
-                    defaultValue={low}
-                    onBlur={(e) => {
-                      const v = decimalValue(e.currentTarget.value);
-                      if (v === low) return;
-                      if (Number.isFinite(v) && v < high) limits([v, high]);
-                      else e.currentTarget.value = String(low);
-                    }}
-                  />
-                </label>
-                <label>
-                  Maximum{" "}
-                  <input
-                    key={"high" + high}
-                    aria-label="Maximum"
-                    {...decimalInput}
-                    defaultValue={high}
-                    onBlur={(e) => {
-                      const v = decimalValue(e.currentTarget.value);
-                      if (v === high) return;
-                      if (Number.isFinite(v) && v > low) limits([low, v]);
-                      else e.currentTarget.value = String(high);
-                    }}
-                  />
-                </label>
+                <div className="scale-quantity">{current.name}</div>
+                <NumberBox label="Minimum" fixedUnit unit={current.unit} value={low} onChange={(v) => { if (v < high) limits([v, high]); }} />
+                <NumberBox label="Maximum" fixedUnit unit={current.unit} value={high} onChange={(v) => { if (v > low) limits([low, v]); }} />
                 <Check label="Cell contours" value={contours} onChange={contour} />
                 <button disabled={!bounds} onClick={() => limits(null)}>
                   Auto range
@@ -1364,6 +1372,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   <div className="run-label">
                     {ref ? "Reference" : "Run"} {ref ? reference!.run : runId}{" "}
                     {compare && " · " + (ref ? reference!.project.name : p.name)}
+                    {compare && (ref ? reference?.data.timeline : timeline) && " · " + numeric(ref ? (reference!.timeNs ?? reference!.data.timeline!.duration) : timeNs!) + " ns"}
                   </div>
                 )}
                 <Drawing
@@ -1376,6 +1385,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   selectedCell={cell}
                   contours={contours}
                   profile={profile}
+                  placingProbe={placingProbe}
                   path={profile ? path : null}
                   drawPath={drawPath}
                   materialsOnly={mode === "Materials"}
@@ -1389,6 +1399,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                   }}
                   inspect={(i) => {
                     inspect(i);
+                    if (result && i >= 0) setRegion(result.labels[i] - 1);
                     expand(false);
                   }}
                   measure={measuring}
@@ -1484,12 +1495,9 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
             />
           )}
           <div className="under">
-            <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo()}>
-              <Undo2 />
-            </button>
-            <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}>
-              <Redo2 />
-            </button>
+            {active && view === "result" && timeline?.samples[field] && (
+              <Timeline key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
+            )}
             {view === "design" && (
               <>
                 <button aria-label="Toggle grid" aria-pressed={grid} onClick={() => showGrid(!grid)}>
@@ -1530,9 +1538,9 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
                 </button>
               </>
             )}
-            <button data-help="Save canvas snapshot" onClick={exportPNG}>
+            <button aria-label="Snapshot" data-help="Save canvas snapshot" onClick={exportPNG}>
               <ImageDown />
-              Snapshot
+              <span className="snapshot-label">Snapshot</span>
             </button>
             <div className="grow" />
             <button aria-label="Zoom out" onClick={() => zoomTo(Math.max(0.5, zoom / 1.25))}>
@@ -1550,7 +1558,7 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
           </div>
         </div>
       </main>
-      {!focus && (
+      {!focus && tab && (
         <Dock
           tab={tab}
           open={panel}
@@ -1628,37 +1636,40 @@ export function Workspace({ initial, active, light, change, launch, save, sessio
           )}
         </Modal>
       )}
-      <footer>
-        <span id={active ? "state" : undefined}>
-          {progress || (result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
-        </span>
-        <ContextHelp
-          key={mode}
-          idle={
-            mode === "Materials"
-              ? "Select regions to assign a material. Shift-click to select several."
-              : mode === "Physics"
-                ? !p.equations && (p.physics.heat || p.physics.electric !== "off")
-                  ? "Select a domain edge to edit its boundary conditions."
-                  : "Review the governing equations and field settings."
-                : mode === "Study"
-                  ? "Configure a single solve or parameter sweep."
-                  : hint
-          }
-        />
-        {result && mode !== "Mesh" && (
-          <small>
-            {result.cells.length.toLocaleString()} triangles{" "}
-            {result.seconds ? " · " + result.seconds.toFixed(2) + " s" : ""}
-          </small>
-        )}
-        <PhysicsMark kind={physicsKind(p)} label />
-      </footer>
       {error && (
         <button className="alert" role="alert" onClick={() => message("")}>
           {error} ×
         </button>
       )}
+      <StudioFooter
+        mode={mode}
+        kind={modelKind}
+        status={progress || (result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
+        busy={busy}
+        detail={progress || (result?.seconds ? "Solve time " + result.seconds.toFixed(2) + " s" : undefined)}
+        mesh={result}
+        elements="triangles"
+        idle={
+          mode === "Materials"
+            ? p.items.length
+              ? "Shift-click to assign several regions."
+              : "Define templates in the material library."
+            : mode === "Physics"
+              ? !p.equations && (p.physics.heat || p.physics.electric !== "off")
+                ? "Select a domain edge to edit its boundary conditions."
+                : "Review the governing equations and field settings."
+              : mode === "Study"
+                ? "Configure a single solve or parameter sweep."
+                : hint
+        }
+      >
+        {!focus && !tab && (
+          <button className="activity-toggle" onClick={() => panel("Console")}
+            data-help="Open the solver console, queue, diagnostics and undo history.">
+            Activity{studies.jobs.length ? " · " + studies.jobs.length : ""}
+          </button>
+        )}
+      </StudioFooter>
     </div>
   );
 }

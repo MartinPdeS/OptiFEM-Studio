@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>OptiFEM</title>
-  <path fill="#0862cf" d="M32 1 59 16V48L32 63 5 48V16Z"/>
-  <path fill="#0acbc7" d="M32 1 59 16V48L32 32Z"/>
-  <path fill="#123793" d="M5 16 32 32V63L5 48Z"/>
-  <path fill="none" stroke="#abf8ff" stroke-width="2.6" d="M5 16 59 48M5 48 59 16M32 1V63"/>
-  <circle cx="32" cy="32" r="7" fill="#ffb63f" stroke="#fff9dd" stroke-width="2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 -4 128 128" role="img" aria-label="OptiFEM"><title>OptiFEM</title><desc>A single finite element</desc><defs><linearGradient id="ice" x1="0" y1="0" x2=".82" y2="1"><stop stop-color="#66f8de"/><stop offset="1" stop-color="#2fc9e3"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2=".82" y2="1"><stop stop-color="#3de0ea"/><stop offset="1" stop-color="#2683ef"/></linearGradient><linearGradient id="deep" x1="0" y1="0" x2=".82" y2="1"><stop stop-color="#51aeff"/><stop offset="1" stop-color="#6654eb"/></linearGradient></defs><path fill="url(#sea)" d="M61 7 61 74 6 106Z"/><path fill="url(#ice)" d="M68 7 123 106 68 74Z"/><path fill="url(#deep)" d="M64.5 81 119 112 10 112Z"/><path fill="#ffffff" opacity=".23" d="M61 7V74L33 56Z"/></svg>
