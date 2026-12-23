@@ -11,6 +11,11 @@ export function run(
   return runJob<Result>(project, action, signal, progress);
 }
 
+// Store serialized previews only. Each consumer receives independent arrays.
+// Resource estimates depend on live machine conditions and must be recomputed.
+const previews = new Map<string, string>();
+const maxCharacters = 4 * 1024 * 1024;
+
 export function runJob<T>(
   project: object,
   action: "solve" | "mesh",
@@ -22,6 +27,14 @@ export function runJob<T>(
       reject(new Error("Cancelled"));
       return;
     }
+    const request = JSON.stringify({ action, project });
+    const cached = previews.get(request);
+    if (cached) {
+      previews.delete(request);
+      previews.set(request, cached);
+      resolve(JSON.parse(cached).result);
+      return;
+    }
     const url = new URL("/api/run", location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
@@ -30,13 +43,25 @@ export function runJob<T>(
       reject(new Error("Cancelled"));
     };
     signal.addEventListener("abort", cancel, { once: true });
-    socket.onopen = () => socket.send(JSON.stringify({ action, project }));
+    socket.onopen = () => socket.send(request);
     socket.onmessage = (event) => {
       if (signal.aborted) return;
       const msg = JSON.parse(event.data);
       if (msg.stage) progress(msg.stage);
       if (msg.error) reject(new Error(msg.error));
-      if (msg.result) resolve(msg.result);
+      if (msg.result) {
+        if (action === "mesh" && !msg.result.resources && event.data.length + request.length <= maxCharacters) {
+          previews.set(request, event.data);
+          let size = 0;
+          for (const [key, value] of previews) size += key.length + value.length;
+          for (const [key, value] of previews) {
+            if (size <= maxCharacters && previews.size <= 6) break;
+            previews.delete(key);
+            size -= key.length + value.length;
+          }
+        }
+        resolve(msg.result);
+      }
     };
     socket.onclose = () => {
       signal.removeEventListener("abort", cancel);

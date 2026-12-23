@@ -535,11 +535,12 @@
   color: var(--mute);
 }
 @media (max-width: 800px) {
+  .plots3.twin > div + div {border-left:0;border-top:1px solid var(--line);}
   .plots3.twin {
     flex-direction: column;
   }
   .work3 .v-center:has(.twin) {
-    height: 90vh;
+    height: max(540px, calc(100dvh - 282px));
   }
 }
 .vol .model-warning {
@@ -1064,7 +1065,75 @@ label.number > div > input:not([type="checkbox"]) {
   font-size: 10px;
 }
 
-.plots3[data-probing="true"] .gl-container canvas,
-.plots3[data-probing="true"] .draglayer .drag {
+.plots3[data-probing="true"] canvas {
   cursor: crosshair !important;
 }
+
+.scale-range { position:relative; margin:4px 8px 12px; color:var(--mute); }
+.scale-range svg {display:block;width:100%;height:55px;overflow:visible}
+#plot-settings .scale-range input {
+  position:absolute; top:39px; left:-7px; width:calc(100% + 14px); height:18px;
+  pointer-events:none; appearance:none; padding:0; margin:0; border:none; background:none;
+}
+.scale-range input::-webkit-slider-thumb {
+  appearance:none; cursor:ew-resize; pointer-events:auto; background:var(--panel);
+  border:2px solid var(--ink); width:14px; height:18px; border-radius:4px;
+}
+.scale-range input::-moz-range-thumb {
+  cursor:ew-resize; pointer-events:auto; background:var(--panel);
+  border:2px solid var(--ink); width:11px; height:15px; border-radius:4px;
+}
+.scale-range small { display:block; text-align:center; margin-top:7px; color:var(--warn); }
+.cut-map,.flow-scene canvas {position:absolute;inset:0;width:100%;height:100%;color:var(--mute)}
+.flow-scene {overflow:hidden}
+@media (max-width: 720px) {
+  .work3 .flow-scale { bottom:55px; font-size:11px; }
+  .work2 .under .time-strip { flex-basis:440px;gap:3px; }
+}
+.work2 .time-strip button[aria-pressed=true] {color:var(--accent); background:var(--tint);}
+.work3 .v-controls[hidden] {display:none;}
+.flow-scale,.flow-empty,.flow-pin {position:absolute;z-index:1;pointer-events:none}
+.flow-scale {
+  display:flex;gap:12px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;
+  bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:7px 12px;border-radius:6px;background:var(--panel);color:var(--ink);
+}
+.flow-scale i {width:clamp(54px,15vw,230px);height:8px;border-radius:3px}
+.flow-empty,.flow-pin {top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:6px 12px;border-radius:5px}
+.flow-pin {color:#182234;background:#ffcb63;padding:3px 6px}
+@media (max-width: 800px) {
+  .vol .plots3.twin ~ .view-cameras { right: 56px; }
+}
+.cad-tools {display:contents;}
+
+/* A changing sign, exponent or unit must never move a slider under the pointer. */
+.vol .v-controls input[type="range"] + span {
+  flex: 0 0 10ch;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vol .v-controls input[aria-label="Threshold"] + span { flex-basis: 18ch; }
+.vol .v-controls button[aria-label$=" phase"] { min-width: 76px; font-variant-numeric:tabular-nums; }
+.scene-view,.field-map,.profile-plot {position:relative;overflow:hidden;min-width:0;min-height:0}
+.scene-view canvas,.field-map svg,.profile-plot svg {display:block;position:absolute;inset:0;width:100%;height:100%}
+.field-tip,.axis-label {position:absolute;z-index:2;pointer-events:none;white-space:nowrap;font-size:11px;color:var(--ink);background:var(--panel);padding:4px 7px;border-radius:4px}
+.axis-label {transform:translate(-50%,0);color:var(--mute)}
+.work3 .cad-dimension {
+  position:absolute;z-index:2;transform:translate(-50%,-50%);white-space:nowrap;cursor:text;
+  font:500 12px system-ui;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--panel);
+  border:1px solid var(--axis);border-radius:5px;padding:4px 7px;user-select:none;
+}
+.cad-dimension[data-help]:hover {border-color:var(--accent)}
+.cad-dimension input {width:86px;text-align:right}
+.scene-view [data-pin] {touch-action:none;pointer-events:auto;cursor:grab;user-select:none}
+.work3 .surface-menu {max-width:215px;padding:8px}
+.surface-menu strong {display:block;padding:6px;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.surface-menu button span {margin-left:auto;font-variant-numeric:tabular-nums;color:var(--mute)}
+.pattern-form {display:grid;gap:12px;padding:15px;width:min(380px,83vw)}
+.pattern-form svg {width:100%;height:145px;background:var(--stage);border-radius:6px}
+.pattern-form [role=alert] {font-size:12px;color:var(--accent);margin:0}
+.command-search {width:calc(100% - 24px);margin:10px 12px 0}
+.display-tools {display:flex;align-items:center;gap:15px;padding:7px 12px;overflow:auto;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px;flex-shrink:0}
+.display-tools label {display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--mute)}
+.display-tools input[type=range] {width:clamp(72px,8vw,128px);accent-color:var(--accent)}
+.work3 .v-tools:has(.cad-tools:disabled) .cad-tools {display:none}

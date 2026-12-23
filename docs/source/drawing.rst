@@ -98,9 +98,24 @@ They stay unchanged when you adjust the plot's color limits. Scroll
 past the measurements to review solution metrics and equations.
 
 In 2D **Results**, click the colorbar or open **Plot settings** to set
-display limits. **Cell
-contours** outlines changes between ten color bands of the cell data.
-For interpolated contours, use **Explore**. Expand **Line profile** and
+display limits. The histogram counts samples in each color interval.
+Drag its handles to adjust contrast. **Auto range** restores the full
+scale. The default palette uses Inferno for temperature, Magma for
+intensity and Balance for signed fields.
+
+**Cell contours** outlines ten color bands of the raw triangle data.
+**Smooth within materials** recovers nodal values with area weights
+and interpolates them inside each triangle using WebGL 2. Each material
+has its own values at a shared vertex. Choose **Isolines** to follow
+constant values on that map. **Label isolines** adds spaced readings. Smoothing changes the displayed peaks.
+Probes, profiles and the **Publish** vector figure retain cell values.
+
+Choose **Publish** for an SVG, PNG or printable figure. Select
+**Mesh and field** to show the triangulation alongside the result.
+SVG and PNG support transparent backgrounds. Use **Print / PDF** to
+save a PDF through the browser.
+
+Expand **Line profile** and
 choose **Place probe**, then click the map once to move the cut.
 Press Escape to cancel placement. For a bent cut, choose
 **Draw path** and click at least two points. Each additional click extends
@@ -342,7 +357,8 @@ Time-dependent heat transfer
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Open **Heat pulses** from the home screen. In **Results**, press **Play**
-or drag the time slider. The initially hotter spot on the left cools
+or drag the time slider. Step one frame at a time, reverse the playback
+order or loop the playback. Video export records one forward pass. The initially hotter spot on the left cools
 faster. Both temperature and heat flux use a fixed colour range across
 time for each field. Domain limits and probes follow the current frame.
 Saving an .ofem archive keeps the time history and selected frame.

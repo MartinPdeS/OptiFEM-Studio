@@ -11,6 +11,12 @@
 .work-modes .workspace-actions button.has-findings {
   color: var(--warn, #e69237);
 }
+.work-modes .workspace-actions button[data-action="checks"]:not(.has-findings) svg {
+  color: #38ad85;
+}
+.work-modes .workspace-actions button[data-blocked="true"] {
+  color: #ef6262;
+}
 .workspace-actions b {
   border-radius: 8px;
   padding: 1px 5px;

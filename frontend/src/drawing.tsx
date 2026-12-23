@@ -1,3 +1,5 @@
+import { FieldRaster } from "./fieldRaster";
+import { companionVector, recoverCorners, crossing, levels, fraction } from "./fieldScale";
 import { Palette, palettes, cellAt } from "./analysis";
 import { useLayoutEffect, useRef } from "react";
 import {
@@ -24,6 +26,9 @@ type Props = {
   drawPath: (points: Point[]) => void;
   profile: boolean;
   contours: boolean;
+  smoothMap: boolean;
+  contourLabels: boolean;
+  scaleBar: boolean;
   materialsOnly: boolean;
   ids: number[];
   pick: (ids: number[], append: boolean) => void;
@@ -75,13 +80,25 @@ type Drag = {
   corner?: Point;
   draft?: Shape;
 };
+type ResultLayer = {
+  key: unknown[];
+  image: HTMLCanvasElement;
+  arrows?: Path2D;
+};
+
 export function Drawing(props: Props) {
+  const resultLayer = useRef<ResultLayer | null>(null);
+  const raster = useRef<FieldRaster | null>(null);
+  useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);
   const node = useRef<HTMLCanvasElement>(null),
     coords = useRef<HTMLSpanElement>(null);
   const pan = useRef<Point>([0, 0]),
     polygon = useRef<Point[]>([]);
   useLayoutEffect(() => {
-    if (!props.active) return;
+    if (!props.active) {
+      resultLayer.current = null;
+      return;
+    }
     const canvas = node.current!,
       ctx = canvas.getContext("2d")!;
     const {
@@ -211,12 +228,7 @@ export function Drawing(props: Props) {
     const colors = palettes[props.palette];
     const { low, high, log } = props;
     const floor = log ? Math.max(low, high * 1e-6) : low;
-    const normalize = (v: number) =>
-      high === low
-        ? 0.5
-        : log
-          ? Math.log(Math.max(floor, v) / floor) / Math.log(high / floor)
-          : (v - low) / (high - low);
+    const normalize = (v: number) => fraction(v,low,high,log);
     function shade(t: number) {
       const u = clamp(t, 0, 1) * (colors.length - 1),
         i = Math.min(Math.floor(u), colors.length - 2);
@@ -233,12 +245,25 @@ export function Drawing(props: Props) {
         ")"
       );
     }
+    const field = view === "result" ? modelData?.fields[fieldIndex] : undefined;
+    const vector = field && modelData && companionVector(modelData.fields.filter(f => f.planar), field.name);
+
     function paintMesh() {
       if (!modelData) return;
-      const field = view === "result" ? modelData.fields[fieldIndex] : null;
       const points = modelData.points.map(([x, y]): Point => [px(x), py(y)]);
+      let corners: number[][] | undefined;
+      if (field && props.smoothMap) {
+        try {
+          raster.current ??= new FieldRaster();
+          corners = recoverCorners(modelData, field.values);
+          raster.current.draw(ctx,width,height,points,modelData.cells,corners,props.palette,low,high,log);
+        } catch {
+          corners = undefined;
+          props.message("Smooth maps require WebGL 2. Showing raw elements.");
+        }
+      }
       ctx.lineWidth = 0.6;
-      modelData.cells.forEach(([a, b, c], i) => {
+      if (!corners || showMesh) modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
         ctx.fillStyle = field
           ? shade(normalize(field.values[i]))
@@ -253,7 +278,7 @@ export function Drawing(props: Props) {
         ctx.lineTo(...points[b]);
         ctx.lineTo(...points[c]);
         ctx.closePath();
-        ctx.fill();
+        if (!corners) ctx.fill();
         ctx.stroke();
       });
       if (view === "mesh" && modelData.cells[props.selectedCell]) {
@@ -270,7 +295,43 @@ export function Drawing(props: Props) {
         ctx.stroke();
       }
       if (field) {
-        if (props.contours && high > low) {
+        if (props.contours && corners && high > low) {
+          const values = levels(low, high, log);
+          const labels = new Map<number,Point>();
+          ctx.beginPath();
+          modelData.cells.forEach((tri,i)=>{
+            const v = corners![i], min = Math.min(...v), max = Math.max(...v);
+            const coordinates = tri.map(n=>points[n]);
+            for (const iso of values) {
+              if (min >= iso || max < iso) continue;
+              const [a,b] = crossing(coordinates,v,iso);
+              if (!b) continue;
+              if (props.contourLabels && values.indexOf(iso)%2===0 && !labels.has(iso) && a[0]>56 && a[0]<width-56 && a[1]>32 && a[1]<height-90 &&
+                  [...labels.values()].every(([x,y])=>Math.abs(a[0]-x)>83 || Math.abs(a[1]-y)>32)) {
+                labels.set(iso,[a[0],a[1]]);
+              }
+              ctx.moveTo(a[0],a[1]);
+              ctx.lineTo(b[0],b[1]);
+            }
+          });
+          ctx.strokeStyle="rgba(10,18,38,.48)";
+          ctx.lineWidth=2;
+          ctx.stroke();
+          ctx.strokeStyle="rgba(255,255,255,.82)";
+          ctx.lineWidth=.85;
+          ctx.stroke();
+          ctx.save();
+          ctx.font="11px system-ui";
+          ctx.textAlign="center";
+          for(const [iso,[x,y]] of labels) {
+            const text=numeric(iso,4);
+            const w=ctx.measureText(text).width+10;
+            ctx.fillStyle="#101826dd";
+            ctx.beginPath();ctx.roundRect(x-w/2,y-9,w,18,4);ctx.fill();
+            ctx.fillStyle="#fff";ctx.fillText(text,x,y+4);
+          }
+          ctx.restore();
+        } else if (props.contours && high > low) {
           const edges = new Map<number, number>();
           ctx.strokeStyle = "rgba(16,24,39,.63)";
           ctx.lineWidth = 1;
@@ -297,6 +358,11 @@ export function Drawing(props: Props) {
             }),
           );
         }
+      }
+    }
+
+    function paintAnnotations(layer: ResultLayer | null) {
+      if (field) {
         ctx.strokeStyle = "rgba(255,255,255,.7)";
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 5]);
@@ -318,32 +384,41 @@ export function Drawing(props: Props) {
         else if (props.profile) segment(px(-p.w / 2), y, px(p.w / 2), y);
         ctx.setLineDash([]);
       }
-      if (props.vectors && field?.planar) {
-        const maximum = field.values.reduce((a, b) => Math.max(a, b), 0);
-        const occupied = new Set<string>();
+      if (props.vectors && vector?.planar && modelData) {
+        const arrows = layer?.arrows ?? new Path2D();
+        if (!layer?.arrows) {
+          const maximum = vector.values.reduce((a, b) => Math.max(a, b), 0);
+          const occupied = new Set<string>();
+          vector.planar.forEach(([u, v], i) => {
+            const magnitude = Math.hypot(u, v);
+            const length = (19 * magnitude) / maximum;
+            if (!(length > 1) || !Number.isFinite(length)) return;
+            const [a, b, c] = modelData.cells[i];
+            const points = modelData.points;
+            const x = (px(points[a][0]) + px(points[b][0]) + px(points[c][0])) / 3;
+            const y = (py(points[a][1]) + py(points[b][1]) + py(points[c][1])) / 3;
+            const key = Math.floor(x / 24) + "," + Math.floor(y / 24);
+            if (occupied.has(key)) return;
+            occupied.add(key);
+            // Canvas y increases downwards. Rotate the shaft and both wings in screen space.
+            const dx = u / magnitude, dy = -v / magnitude;
+            const endX = x + dx * length / 2, endY = y + dy * length / 2;
+            const tip = Math.min(4, length * 0.45);
+            arrows.moveTo(endX - dx * length, endY - dy * length);
+            arrows.lineTo(endX, endY);
+            for (const side of [-0.6, 0.6]) {
+              arrows.moveTo(endX - tip * (dx + side * dy), endY - tip * (dy - side * dx));
+              arrows.lineTo(endX, endY);
+            }
+          });
+          if (layer) layer.arrows = arrows;
+        }
         ctx.save();
         ctx.strokeStyle = "#fff";
         ctx.shadowColor = "#102335";
         ctx.shadowBlur = 2;
         ctx.lineWidth = 1.35;
-        field.planar.forEach(([u, v], i) => {
-          const length = (19 * Math.hypot(u, v)) / maximum;
-          if (!(length > 1)) return;
-          const [a, b, c] = modelData.cells[i].map((index) => points[index]);
-          const x = (a[0] + b[0] + c[0]) / 3,
-            y = (a[1] + b[1] + c[1]) / 3;
-          const key = Math.floor(x / 24) + "," + Math.floor(y / 24);
-          if (occupied.has(key)) return;
-          occupied.add(key);
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(-Math.atan2(v, u));
-          segment(-length / 2, 0, length / 2, 0);
-          const tip = Math.min(4, length * 0.45);
-          segment(length / 2 - tip, tip * 0.6, length / 2, 0);
-          segment(length / 2 - tip, -tip * 0.6, length / 2, 0);
-          ctx.restore();
-        });
+        ctx.stroke(arrows);
         ctx.restore();
       }
       if (point && field) {
@@ -354,7 +429,7 @@ export function Drawing(props: Props) {
       }
     }
     function draw() {
-      const ratio = window.devicePixelRatio || 1;
+      const ratio = Math.max(window.devicePixelRatio || 1, Number(canvas.dataset.captureRatio)||0);
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
@@ -378,8 +453,25 @@ export function Drawing(props: Props) {
         w = p.w * scale,
         h = p.h * scale;
       const step = gridStep();
-      ctx.fillStyle = css.backgroundColor;
-      ctx.fillRect(0, 0, width, height);
+      // Keep one display-sized snapshot below the interactive overlays. Bypass
+      // the cache during drags and high-resolution capture (32 MiB RGBA limit).
+      const cacheable = vector?.planar && !drag && !canvas.dataset.captureRatio &&
+        canvas.width * canvas.height <= 8 * 1024 * 1024;
+      const key = [modelData, fieldIndex, low, high, log, props.palette, props.smoothMap,
+        showMesh, props.contours, props.contourLabels, props.outlines, props.grid,
+        css.backgroundColor, ink("grid"), ink("axis"), width, height, ratio, cx, cy, scale, p.w, p.h];
+      const previous = resultLayer.current;
+      let layer = cacheable && previous && key.every((value, i) => previous.key[i] === value)
+        ? previous : null;
+      if (layer) {
+        ctx.save();
+        ctx.resetTransform();
+        ctx.drawImage(layer.image, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = css.backgroundColor;
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.font = "11px ui-monospace, Menlo, monospace";
       ctx.fillStyle = ink("mute");
       ctx.save();
@@ -391,7 +483,7 @@ export function Drawing(props: Props) {
       ctx.clip();
       ctx.strokeStyle = ink("grid");
       ctx.lineWidth = 0.6;
-      if (props.grid) {
+      if (props.grid && !layer) {
         for (let i = -Math.floor((w / (2 * step * scale)) * 5); i <= Math.floor((w / (2 * step * scale)) * 5); i++) {
           const x = px((i * step) / 5);
           ctx.globalAlpha = i % 5 === 0 ? 1 : 0.46;
@@ -437,7 +529,18 @@ export function Drawing(props: Props) {
           }
           ctx.font = "11px ui-monospace,Menlo,monospace";
         }
-      } else paintMesh();
+      } else if (!layer) {
+        paintMesh();
+        if (cacheable) {
+          const image = previous?.image ?? document.createElement("canvas");
+          image.width = canvas.width;
+          image.height = canvas.height;
+          image.getContext("2d")!.drawImage(canvas, 0, 0);
+          layer = { key, image };
+        }
+      }
+      resultLayer.current = layer;
+      if (field) paintAnnotations(layer);
       ctx.restore();
       ctx.strokeStyle = ink("axis");
       ctx.lineWidth = 1;
@@ -533,15 +636,29 @@ export function Drawing(props: Props) {
         const field = modelData.fields[fieldIndex],
           lo = floor,
           hi = high;
+        if (props.scaleBar && width>255) {
+          const target = Math.min(width*.22,110)/scale;
+          const decade = 10 ** Math.floor(Math.log10(target));
+          const length = (target/decade >= 5 ? 5 : target/decade >= 2 ? 2 : 1)*decade;
+          const start = width-48-length*scale;
+          ctx.save();
+          ctx.strokeStyle = ctx.fillStyle = ink("ink");
+          ctx.lineWidth=1.5;
+          segment(start,height-49,width-48,height-49);
+          for (const x of [start,width-48]) segment(x,height-53,x,height-45);
+          ctx.textAlign="right";
+          ctx.fillText(numeric(length)+" µm",start-7,height-45);
+          ctx.restore();
+        }
         const grad = ctx.createLinearGradient(46, 0, width - 46, 0);
         colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
         ctx.fillStyle = lo === hi ? shade(0.5) : grad;
         ctx.fillRect(46, height - 31, width - 92, 8);
         ctx.fillStyle = ink("mute");
         ctx.textAlign = "left";
-        ctx.fillText((floor > low ? "≤" : "") + numeric(lo), 46, height - 6);
+        ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
         ctx.textAlign = "right";
-        ctx.fillText(numeric(hi), width - 46, height - 6);
+        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), width - 46, height - 6);
         ctx.textAlign = "center";
         ctx.fillText((log ? "log · " : "") + field.unit, width / 2, height - 6);
       }
@@ -1015,12 +1132,17 @@ export function Drawing(props: Props) {
     canvas.onpointerleave = () => {
       if (coords.current) coords.current.textContent = "";
     };
-    const observer = new ResizeObserver(draw);
+    // observe() also reports the initial size, already painted synchronously below.
+    const observer = new ResizeObserver(() => {
+      if (canvas.clientWidth !== width || canvas.clientHeight !== height) draw();
+    });
     observer.observe(canvas);
+    canvas.addEventListener("capture-resolution",draw);
     window.addEventListener("keydown", key);
     draw();
     return () => {
       observer.disconnect();
+      canvas.removeEventListener("capture-resolution",draw);
       canvas.removeEventListener("wheel", wheel);
       canvas.onpointerleave = null;
       canvas.oncontextmenu = null;

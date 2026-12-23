@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Minus, Pause, Play, Plus, Video, Square } from "lucide-react";
+import { Minus, Pause, Play, Plus, Video, Square, StepBack, StepForward, Repeat, Rewind } from "lucide-react";
 import { Choice, Group, NumberBox } from "./controls";
 import { numeric, type Project } from "./model";
 
@@ -39,9 +39,12 @@ export function Timeline({ duration, last, index, seek }: {
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
   const [playing, play] = useState(false);
+  const [reverse, backwards] = useState(false);
+  const [loop, repeat] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [recording, setRecording] = useState(false);
   const [failure, warn] = useState("");
+  const capture = useRef<HTMLCanvasElement|null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const supported = typeof MediaRecorder !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function";
@@ -58,9 +61,14 @@ export function Timeline({ duration, last, index, seek }: {
     const source = strip.current?.closest(".stage")?.querySelector<HTMLCanvasElement>("#canvas");
     if (!source) { setRecording(false); return; }
     const chunks: Blob[] = [];
+    // Render the actual triangles at recording resolution instead of enlarging the finished bitmap.
+    capture.current=source;
+    source.dataset.captureRatio=String(Math.min(4,1920/Math.max(source.clientWidth,source.clientHeight,1)));
+    source.dispatchEvent(new Event("capture-resolution"));
     const stream = source.captureStream(30);
     try {
-      const current = new MediaRecorder(stream);
+      const mimeType=["video/mp4;codecs=avc1.42E028","video/webm;codecs=vp9","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+      const current = new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:8_000_000});
       recorder.current = current;
       current.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       current.onstop = () => {
@@ -83,22 +91,40 @@ export function Timeline({ duration, last, index, seek }: {
       warn("Recording unavailable");
     }
   }, [recording,index,duration]);
+  useEffect(()=>{
+    if(!recording)return;
+    return ()=>{
+      const source=capture.current;
+      if(!source)return;
+      delete source.dataset.captureRatio;
+      source.dispatchEvent(new Event("capture-resolution"));
+      capture.current=null;
+    };
+  },[recording]);
   useEffect(() => {
     if (!playing) return;
-    if (index >= last) {
+    const end = reverse ? 0 : last;
+    if (index === end && (!loop || recording)) {
       play(false);
-      if (recorder.current?.state === "recording") recorder.current.stop();
+      if (recorder.current?.state === "recording") {
+        const current=recorder.current;
+        setTimeout(()=>{if(current.state==="recording")current.stop();},100);
+      }
       return;
     }
-    const timer = setTimeout(() => seek(index + 1), Math.max(60, Math.min(300, 5000 / last)) / speed);
+    const timer = setTimeout(() => seek(index === end ? last - end : index + (reverse ? -1 : 1)), Math.max(60, Math.min(300, 5000 / last)) / speed);
     return () => clearTimeout(timer);
-  }, [playing, index, last, seek, speed]);
+  }, [playing, index, last, seek, speed, reverse, loop, recording]);
   return (
     <div ref={strip} className="time-strip">
+      <button disabled={recording || !index} aria-label="Previous frame" onClick={()=>{play(false);seek(index-1)}}><StepBack/></button>
       <button disabled={recording} aria-label={playing ? "Pause" : "Play"} onClick={() => {
-        if (index === last) seek(0);
+        if (!playing && index === (reverse ? 0 : last)) seek(reverse ? last : 0);
         play(!playing);
       }}>{playing ? <Pause /> : <Play />}</button>
+      <button disabled={recording || index>=last} aria-label="Next frame" onClick={()=>{play(false);seek(index+1)}}><StepForward/></button>
+      <button disabled={recording} aria-label="Reverse playback" aria-pressed={reverse} onClick={()=>backwards(!reverse)}><Rewind/></button>
+      <button disabled={recording} aria-label="Loop playback" aria-pressed={loop} onClick={()=>repeat(!loop)}><Repeat/></button>
       <button disabled={recording} aria-label="Playback speed" data-help="Cycle between 1×, 2× and half speed."
         onClick={()=>setSpeed(speed === 2 ? 0.5 : speed*2)}>{speed}×</button>
       <input disabled={recording} aria-label="Time frame" type="range" min={0} max={last} value={index}
@@ -110,7 +136,7 @@ export function Timeline({ duration, last, index, seek }: {
         onClick={()=>{
           play(false);
           if(recording) recorder.current?.stop();
-          else {seek(0);setRecording(true);}
+          else {backwards(false);seek(0);setRecording(true);}
         }}>{recording ? <Square/> : <Video/>}</button>)}
     </div>
   );

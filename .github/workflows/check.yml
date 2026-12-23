@@ -30,16 +30,27 @@ jobs:
           python -m pip install build "martinpdes-maintenance==0.2.9"
           make quality release-check PYTHON=python
           python -m build
-      - name: Allow time for the matching compiled engine wheel to reach PyPI
+      - name: Install the matching engine wheel
         timeout-minutes: 50
         run: |
           engine=$(python -c 'import tomllib; print(next(dep for dep in tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"] if dep.startswith("OptiFEM>")))')
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            # Exercise the supported minimum even before its wheels reach PyPI.
+            minimum=$(python -c 'from packaging.requirements import Requirement; import sys; print(next(s.version for s in Requirement(sys.argv[1]).specifier if s.operator == ">="))' "$engine")
+            python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/engine" \
+              "git+https://github.com/MartinPdeS/OptiFEM.git@v$minimum"
+            python -m pip install --no-deps --no-index --find-links "$RUNNER_TEMP/engine" "$engine"
+            exit 0
+          fi
+
+          # A Studio release must be installable with a published binary.
           for attempt in {1..46}; do
             if python -m pip install --no-deps --only-binary=:all: --no-cache-dir "$engine"; then
               exit 0
             fi
             sleep 60
           done
+          echo "::error::No published wheel for $engine. Check the OptiFEM PyPI release."
           exit 1
       - name: Install built wheel and checks
         run: python -m pip install dist/*.whl pytest httpx scipy "MartinPdeS-docs>=0.11.0,<0.12"

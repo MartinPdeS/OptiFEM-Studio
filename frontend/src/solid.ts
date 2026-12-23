@@ -130,6 +130,8 @@ export const volumeCatalog = [
   ["Insulated microheater", "Thermal", "Compare a hot core inside an insulating shell with a bare heater."],
   ["Self-heating microbridge", "Coupled", "Drive a narrow resistive neck and test how self-heating changes the power."],
   ["Thermal vias", "Thermal", "Trace heat down three pillars to a cooled base."],
+  ["Comb capacitor", "Electrical", "Explore fringing fields between interleaved fingers at 1 V."],
+  ["Fabry-Perot cavity", "Maxwell", "Detune a pair of dielectric mirrors and follow the standing wave."],
   ["Blank volume", "Custom", "Start with an empty domain and build your own 3D model."],
 ] as const;
 export const examples = volumeCatalog.map(([name]) => name);
@@ -168,6 +170,39 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Comb capacitor": {
+      p.physics = "static";
+      p.voltage = 1;
+      p.size = [5, 3, 1.5];
+      p.grid = [20, 12, 6];
+      for (const sign of [-1, 1]) {
+        const bus = body("box", [0.5, 2.5, 0.5]);
+        bus.name = sign < 0 ? "Drive" : "Return";
+        bus.center[0] = sign * 1.75;
+        p.items.push(bus);
+        for (let i = 0; i < 3; i++) {
+          const finger = body("box", [2.5, 0.25, 0.5]);
+          finger.op = "union";
+          finger.name = bus.name + " finger " + (i + 1);
+          finger.center = [sign * 0.25, (i - 1) * 0.75 + sign * 0.1875, 0];
+          p.items.push(finger);
+        }
+      }
+      p.contacts = { terminal: { body: "Drive", surface: true }, ground: { body: "Return", surface: true } };
+      break;
+    }
+    case "Fabry-Perot cavity":
+      p.physics = "wave";
+      p.size = [0.25, 0.25, 1.5];
+      p.grid = [4, 4, 48];
+      for (const sign of [-1, 1]) {
+        const mirror = body("box", [0.25, 0.25, 0.125]);
+        mirror.name = sign < 0 ? "Input mirror" : "Output mirror";
+        mirror.center[2] = sign * 0.3125;
+        mirror.mat.n = 2;
+        p.items.push(mirror);
+      }
+      break;
     case "Bragg reflector":
       p.physics = "wave";
       p.size = [0.3, 0.25, 1.5];

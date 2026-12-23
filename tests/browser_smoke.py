@@ -22,12 +22,17 @@ try:
             time.sleep(0.25)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
-        page = browser.new_page(locale="nl-NL")
+        page = browser.new_context(locale="nl-NL").new_page()
         assert page.evaluate("(1.5).toLocaleString()") == "1,5"
         page.set_default_timeout(10000)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url.split("?")[0])
+        page.set_viewport_size({"width": 1920, "height": 900})
+        layout = page.locator(".home-layout")
+        assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
+        assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
+        page.set_viewport_size({"width": 1280, "height": 720})
         page.get_by_text("Device experiments").click()
         page.get_by_text("Mach–Zehnder interferometer").first.click()
         page.locator(".response-chart").wait_for()
@@ -128,7 +133,7 @@ try:
         assert not page.get_by_role("combobox", name="Field", exact=True).count()
         fields.get_by_role("button", name="Potential").click()
         assert "Potential" in fields.locator("[aria-pressed=true]").inner_text()
-        assert "Auto · Ocean" in page.locator(".palette option:checked").inner_text()
+        assert "Auto · Viridis" in page.locator(".palette option:checked").inner_text()
         domain = page.locator(".domain-range").inner_text()
         page.get_by_role("button", name="Plot settings", exact=True).click()
         settings = page.get_by_role("dialog", name="Plot settings")
@@ -139,8 +144,31 @@ try:
         settings.get_by_role("button", name="Auto range").click()
         page.keyboard.press("Escape")
         fields.get_by_role("button", name="Temperature").click()
-        assert "Auto · Thermal" in page.locator(".palette option:checked").inner_text()
+        assert "Auto · Inferno" in page.locator(".palette option:checked").inner_text()
         canvas = page.locator("#canvas")
+        arrows = page.get_by_label("Heat flux arrows", exact=True)
+        assert arrows.is_checked()
+        # Check rendering work directly, independent of CI machine speed.
+        assert arrows.evaluate("""async checkbox => {
+            const canvas = document.querySelector("#canvas");
+            const context = canvas.getContext("2d");
+            const original = canvas.toDataURL();
+            let fills = 0;
+            context.fill = function (...args) {
+                fills++;
+                return CanvasRenderingContext2D.prototype.fill.apply(this, args);
+            };
+            try {
+                checkbox.click();
+                await new Promise(requestAnimationFrame);
+                const hidden = canvas.toDataURL();
+                checkbox.click();
+                await new Promise(requestAnimationFrame);
+                return hidden !== original && canvas.toDataURL() === original && fills === 0;
+            } finally {
+                delete context.fill;
+            }
+        }""")
         bounds = canvas.bounding_box()
         probe_tool = page.get_by_role("button", name="Place probe", exact=True)
         coordinate = page.locator(".probe-location input").first
@@ -216,6 +244,16 @@ try:
                 assert not page.locator(".cad-size:visible").count()
                 solid_canvas.click(modifiers=["Meta"])
                 assert page.get_by_role("button", name="Scale", exact=True).get_attribute("aria-pressed") == "true"
+                assert page.locator(".cad-dimension").count() == 3
+                page.locator(".tree3").get_by_text("Via 1", exact=True).click()
+                page.get_by_role("button", name="Create array", exact=True).click()
+                page.get_by_role("button", name="Circular", exact=True).click()
+                page.get_by_label("Instances", exact=True).fill("3")
+                page.get_by_label("Instances", exact=True).press("Tab")
+                page.get_by_role("button", name="Add 2 copies").click()
+                assert page.locator(".tree3 > div").count() == 6
+                page.keyboard.press("Control+z")
+                assert page.locator(".tree3 > div").count() == 4
                 page.locator(".tree3").get_by_text("Via 1", exact=True).click()
                 assert move_tool.get_attribute("aria-pressed") == "true"
                 for width in (390, 1366):
@@ -292,7 +330,9 @@ try:
                 sections = page.get_by_role("group", name="Physics settings")
                 sink = page.get_by_role("combobox", name="Region", exact=True)
                 assert not sink.count()
-                sections.get_by_role("button", name="Boundaries").click()
+                solid_canvas.click(button="right")
+                page.get_by_role("group", name="Assign boundary").get_by_role("button", name="Heat sink").click()
+                page.get_by_role("button", name="Reset surfaces").click()
                 assert "∇T" in equations.inner_text()
                 sink.select_option(label="Via 1")
                 page.get_by_role("button", name="+X", exact=True).click()
@@ -482,22 +522,71 @@ try:
                 assert "m²" in page.get_by_role("group", name="Surface", exact=True).inner_text()
                 assert page.locator(".probe-grid .number > div > small").all_inner_texts() == ["µm"] * 3
                 assert page.locator(".probe-grid label > span").all_inner_texts() == ["X", "Y", "Z"]
-                plot = page.locator(".plots3 .js-plotly-plot").first
-                page.wait_for_function("typeof document.querySelector('.plots3 .js-plotly-plot')?.emit === 'function'")
-                # Exercise the Plotly event independently of GPU picking and frame timing.
-                click_field = """el => { el.emit('plotly_click', {points: [
-                    {x: 0.25, y: 0, z: 0, data: {type: 'mesh3d'}}
-                ]}); }"""
-                plot.evaluate(click_field)
+                plot = page.locator(".plots3 .scene-view canvas").first
+                plot.wait_for()
+                page.get_by_role("button", name="Look along y").click()
+                page.wait_for_timeout(400)
+                box = plot.bounding_box()
+                center_x = box["x"] + box["width"] / 2
+                center_y = box["y"] + box["height"] / 2
+                page.mouse.move(center_x, center_y)
+                page.mouse.down()
+                page.mouse.move(center_x + 45, center_y + 15, steps=5)
+                page.mouse.up()
+                page.mouse.wheel(0, -90)
+                slider = page.get_by_role("slider", name="Plane position")
+                track = slider.bounding_box()
+                views = []
+                for key in (None, "ArrowRight", "ArrowLeft"):
+                    if key:
+                        slider.press(key)
+                    assert slider.bounding_box() == track
+                    with page.expect_download() as saved:
+                        page.get_by_title("Save 3D project", exact=True).click()
+                    with gzip.open(saved.value.path()) as archive:
+                        views.append(json.load(archive)["state"]["options"]["pose"])
+                assert views[0] == views[1] == views[2]
+                original_canvas = plot.element_handle()
+                for representation in ("Volume", "Isosurface", "Slice"):
+                    page.get_by_role("button", name=representation, exact=True).click()
+                    assert plot.evaluate("(node, original) => node === original", original_canvas)
+                    if representation != "Slice":
+                        page.get_by_role("slider", name="Threshold").press("ArrowRight")
+                with page.expect_download() as exported:
+                    page.get_by_role("button", name="Download plot as PNG").click()
+                assert exported.value.path().read_bytes().startswith(b"\x89PNG")
+                page.get_by_role("button", name="Measure slice region").click()
+                page.mouse.move(center_x-45, center_y-30)
+                page.mouse.down()
+                page.mouse.move(center_x+45, center_y+30, steps=4)
+                page.mouse.up()
+                page.get_by_role("button", name="Clear region").click()
+                assert page.locator(".point-input").count() == 1
+                probe_tool.click()
+                page.mouse.move(center_x-40, center_y)
+                page.mouse.down()
+                page.mouse.move(center_x+40, center_y, steps=4)
+                page.mouse.up()
+                page.get_by_role("button", name="Export profile").wait_for()
+                assert page.locator(".v-probe").count() == 2
+                for index in (2,1):
+                    page.get_by_role("button", name=f"Remove probe {index}").click()
+                plot.click()
                 assert not page.locator(".v-probe").count()
                 probe_tool.click()
                 page.keyboard.press("Escape")
                 assert probe_tool.get_attribute("aria-pressed") == "false"
                 probe_tool.click()
-                plot.evaluate(click_field)
+                plot.click()
                 page.locator(".v-probe").wait_for()
                 assert probe_tool.get_attribute("aria-pressed") == "false"
-                plot.evaluate(click_field)
+                before_drag = page.locator(".v-probe code").inner_text()
+                page.locator('.scene-view [data-pin="1"]').hover()
+                page.mouse.down()
+                page.mouse.move(center_x+45, center_y+15, steps=4)
+                page.mouse.up()
+                assert page.locator(".v-probe code").inner_text() != before_drag
+                plot.click()
                 assert page.locator(".v-probe").count() == 1
                 page.get_by_role("button", name="Remove probe 1").click()
                 page.get_by_label("Probe X", exact=True).fill("0.5")
@@ -509,7 +598,26 @@ try:
                 assert "W/m²" in reading.inner_text()
                 page.get_by_role("button", name="Remove probe 1").click()
                 assert not reading.count()
+                fields.get_by_role("button", name="Temperature").click()
+                settings = page.get_by_role("button", name="Plot settings", exact=True)
+                settings.click()
+                page.get_by_role("checkbox", name="Linked section").check()
+                page.get_by_label("Isolines", exact=True).check()
+                page.keyboard.press("Escape")
+                section = page.locator("canvas.cut-map")
+                section.click()
+                assert not reading.count()
+                probe_tool.click()
+                section.click()
+                reading.wait_for()
+                assert " K" in reading.inner_text()
+                page.get_by_role("button", name="Remove probe 1").click()
                 page.get_by_role("button", name="Streamlines", exact=True).click()
+                page.locator(".flow-scene canvas").wait_for()
+                settings.click()
+                page.get_by_label("Animate direction").check()
+                page.keyboard.press("Escape")
+                assert "W/m²" in page.locator(".flow-scale").inner_text()
                 fields.get_by_role("button", name="Temperature").click()
                 assert page.get_by_role("button", name="Slice", exact=True).get_attribute("aria-pressed") == "true"
             page.set_viewport_size({"width": 320, "height": 800})
@@ -612,6 +720,21 @@ try:
         page.get_by_role("button", name="Pause", exact=True).click()
         timeline.press("Home")
         assert timeline.get_attribute("aria-valuetext") == "0 ns"
+        page.get_by_role("button", name="Next frame").click()
+        assert timeline.input_value() == "1"
+        page.get_by_role("button", name="Previous frame").click()
+        page.get_by_role("button", name="Plot settings", exact=True).click()
+        page.get_by_label("Smooth within materials").check()
+        page.get_by_label("Isolines").check()
+        page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
+        page.get_by_text("Auto range", exact=True).click()
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Reverse playback").click()
+        page.get_by_role("button", name="Loop playback").click()
+        page.get_by_role("button", name="Play", exact=True).click()
+        page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber > 0")
+        page.get_by_role("button", name="Pause", exact=True).click()
+        timeline.press("Home")
         page.locator(".domain-range").get_by_text("Maximum", exact=True).click()
         page.get_by_role("img", name="Point probe over time").wait_for()
         with TemporaryDirectory() as folder:
@@ -692,6 +815,63 @@ try:
         page.locator('[aria-label="Sweep result"] circle').nth(1).wait_for(timeout=30000)
         study.get_by_role("button", name="Single solve").click()
         assert page.locator("#solve").inner_text() == "Solve"
+        page.goto(url + "&example=Empty%20TEM%20guide")
+        presentation = page.get_by_role("button", name="Presentation view")
+        presentation.click()
+        assert page.get_by_role("button", name="Axes and grid").is_disabled()
+        presentation.click()
+        assert page.get_by_role("button", name="Axes and grid").is_enabled()
+        page.locator(".bar .primary").click()
+        page.get_by_role("group", name="3D field").get_by_role("button", name="Re Ey").click(timeout=30000)
+        page.get_by_role("button", name="Play phase").click()
+        page.wait_for_function("""() => {
+            const button = document.querySelector('[aria-label="Pause phase"]');
+            return button && button.textContent.trim() !== '0°';
+        }""")
+        page.get_by_role("button", name="Pause phase").click()
+        page.goto(url.split("?")[0] + "examples")
+        page.get_by_role("button", name="Run study").click()
+        page.locator(".field-map image").wait_for(timeout=45000)
+        assert page.locator(".profile-plot").get_by_text("Reflection", exact=True).is_visible()
+        assert page.locator(".profile-plot").get_by_text("Transmission", exact=True).is_visible()
+        page.goto(url + "&example=Thermal%20vias")
+        assert not page.get_by_role("button", name="Move", exact=True).count()
+        page.get_by_role("button", name="Parameters", exact=True).click()
+        page.get_by_label("Volume parameters").fill("pitch = 500 nm")
+        page.get_by_role("button", name="Apply parameters").click()
+        size_x = page.get_by_label("Size x", exact=True)
+        size_x.fill("pitch * 12")
+        size_x.press("Enter")
+        page.get_by_text("X · pitch * 12", exact=True).wait_for()
+        size_y = page.get_by_label("Size y", exact=True)
+        size_y.fill("5 µm + 500 nm")
+        size_y.press("Enter")
+        assert size_y.input_value() == "5.5"
+        page.get_by_role("button", name="Undo", exact=True).click()
+        assert size_y.input_value() == "3"
+        page.get_by_role("button", name="Redo", exact=True).click()
+        recovered = page.context.new_page()
+        recovered.on("pageerror", lambda error: errors.append(str(error)))
+        recovered.goto(url.split("?")[0])
+        recovered.get_by_role("button", name="Resume 3D draft").click()
+        recovered.get_by_text("X · pitch * 12", exact=True).wait_for()
+        assert recovered.get_by_label("Size y", exact=True).input_value() == "5.5"
+        recovered.close()
+
+        for address in (url + "&example=Thermal%20vias", url.split("?")[0] + "?example=Current%20bottleneck"):
+            page.goto(address)
+            page.get_by_role("button", name="Solve", exact=True).click()
+            page.locator(".work-modes [data-view=physics]").click()
+            if "volume" in address:
+                name = page.get_by_label("Volume name")
+                name.fill("Revised vias")
+                name.press("Enter")
+            page.locator("[data-action=runs]").wait_for(timeout=30000)
+            assert page.locator(".work-modes [data-view=physics]").get_attribute("aria-pressed") == "true"
+            if "volume" in address:
+                assert name.input_value() == "Revised vias"
+                page.locator("[data-action=runs]").click()
+                assert "Earlier inputs" in page.locator("dialog").inner_text()
         assert not errors, errors
         browser.close()
 finally:

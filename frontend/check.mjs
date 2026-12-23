@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -11,7 +11,8 @@ const built = await build({
   write: false,
 });
 const {
-  displayQuantity, formatQuantity, parseQuantity,
+  checks, previewRefinement, recoverVolume, saveDraft, runJob,
+  pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
   pathSample,
@@ -310,7 +311,7 @@ assert.equal(trace.triangles.length, 4);
 assert.equal(trace.owners.length, 4);
 trace.vertices.forEach(([x], i) => assert.ok(Math.abs(trace.intensity[i] - x * x) < 1e-12));
 assert.ok(Math.abs(interpolate(recoveredMesh, quadratic.values, [0.3, 0.1, 0.2], quadratic.corner) - 0.09) < 1e-12);
-const checks = [1, 1.02, 1.03].map((v, i) => ({
+const convergenceChecks = [1, 1.02, 1.03].map((v, i) => ({
   data: {
     cells: Array(i + 1),
     metrics: [
@@ -321,10 +322,10 @@ const checks = [1, 1.02, 1.03].map((v, i) => ({
     ],
   },
 }));
-assert.equal(scatteringCheck(checks.slice(1)), undefined);
-assert.equal(scatteringCheck(checks).stable, true);
-checks[2].data.metrics[3][1] = 5;
-assert.equal(scatteringCheck(checks).stable, false);
+assert.equal(scatteringCheck(convergenceChecks.slice(1)), undefined);
+assert.equal(scatteringCheck(convergenceChecks).stable, true);
+convergenceChecks[2].data.metrics[3][1] = 5;
+assert.equal(scatteringCheck(convergenceChecks).stable, false);
 
 // A tilted plane x + y + z = 0.5 cuts exactly three edges of this tetrahedron.
 const tilted = cutSection(
@@ -463,3 +464,144 @@ assert.equal(parseQuantity("1.2e-2", "TW/m³", "W/m³"), 1.2e10);
 assert.ok(Number.isNaN(parseQuantity("4 W/m²", "TW/m³", "W/m³")));
 assert.deepEqual(displayQuantity(0, "W/m³", 3e14), { value: 0, unit: "TW/m³" });
 assert.deepEqual(displayQuantity(-2e12, "W/m³", 3e14), { value: -2, unit: "TW/m³" });
+
+const recoveryMesh = {
+  points: [[0,0],[1,0],[0,1],[0,-2],[-1,0]],
+  cells: [[0,1,2],[0,3,1],[0,2,4]],
+  labels: [1,1,2],
+};
+const original = [1,4,50];
+assert.deepEqual(recoverCorners(recoveryMesh, original), [[3,3,1],[3,4,3],[50,50,50]]);
+assert.deepEqual(original,[1,4,50]);
+assert.deepEqual(crossing([[0,0],[2,0],[0,2]],[0,2,2],1),[[1,0],[0,1]]);
+assert.deepEqual(crossing([[0,0],[2,0],[0,2]],[1,1,1],1),[]);
+assert.equal(fraction(4,4,4,false),.5);
+for (const log of [true,false]) {
+  levels(0,100,log).forEach((value,i)=>assert.ok(Math.abs(fraction(value,0,100,log)-(i+1)/10)<1e-10));
+}
+assert.equal(automaticPalette("Temperature",false),"Inferno");
+assert.equal(automaticPalette("Δ Temperature",true),"Balance");
+assert.ok(Math.abs(phaseSamples([1],[2],90)[0]-2)<1e-12);
+assert.ok(Math.abs(phaseSamples([1],[2],180)[0]+1)<1e-12);
+assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temperature").name,"Heat flux");
+
+// A plane intersecting a unit tetrahedron has either three or four crossings.
+{
+ const points=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]], cells=[[0,1,2,3]];
+ for (const [field,count] of [[([x])=>x,1],[([x,y])=>x+y,2]]){
+   const iso=isosurface(points,cells,points.map(field),.25);
+   assert.equal(iso.triangles.length,count);
+   assert.ok(iso.points.every(p=>field(p)===.25));
+ }
+ assert.equal(isosurface(points,cells,[0,0,0,1],1).triangles.length,0);
+ const cube=Array.from({length:8},(_,i)=>[0,1,2].map(k=>((i>>k)&1)-.5));
+ const mesh={points:cube,cells:[[0,1,3,7],[0,1,5,7],[0,2,3,7],[0,2,6,7],[0,4,5,7],[0,4,6,7]]};
+ const scalar=([x,y,z])=>x+2*y+4*z;
+ const field={values:cube.map(scalar),limits:[-3.5,3.5],unit:"K",name:"Temperature"};
+ const layers=[.25,.75].map(level=>volumeFigure({size:[1,1,1],grid:[2,2,2],items:[]},mesh,"Volume",field,2,.5,level,false,-1,{},[]).data[0]);
+ assert.equal(layers[0].samples,layers[1].samples);
+ assert.equal(layers[1].threshold,1.75);
+ const {samples,dimensions:[nx,ny,nz]}=layers[0];
+ for(let k=0;k<nz;k++) for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){
+   const expected=scalar([i/(nx-1)-.5,j/(ny-1)-.5,k/(nz-1)-.5]);
+   assert.ok(Math.abs(samples[i+nx*(j+ny*k)]-expected)<2e-7);
+ }
+}
+
+// Integrate f(x,y) = 2x + y over a rectangle straddling a diagonal.
+{
+ const cut = {vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],triangles:[[0,1,2],[0,2,3]],intensity:[0,2,3,1]};
+ const stats=regionStats(cut,[.75,.75,0],[.25,.25,0],[1,0,0],[0,1,0]);
+ assert.deepEqual(stats,{area:.25,integral:.375,average:1.5});
+ const clipped=regionStats(cut,[-2,-1,0],[.5,2,0],[1,0,0],[0,1,0]);
+ assert.ok(Math.abs(clipped.integral-.5)<1e-12 && Math.abs(clipped.area-.5)<1e-12);
+ const project={size:[6,6,6],items:[{name:"A",kind:"box",center:[1,0,0],size:[1,.5,.5]}]};
+ const ring=pattern(project,0,4,1,0,0,true,[0,0]);
+ assert.equal(ring.error,"");
+ assert.equal(ring.copies.length,3);
+ assert.ok(Math.abs(ring.copies[0].center[0])<1e-12 && ring.copies[0].center[1]===1);
+ assert.equal(ring.copies[0].angle,90);
+ assert.equal(pattern(project,0,3,2,-1,1,false,[0,0]).copies.length,5);
+ assert.ok(pattern(project,0,2,1,2,0,false,[0,0]).error);
+ assert.ok(pattern(project,0,5,5,0,0,false,[0,0]).error);
+ assert.deepEqual(alignment(.52,1,[0,2],.03),{position:.5,guide:0});
+ assert.equal(alignment(.52,1,[0,2],.01),undefined);
+}
+
+assert.equal(parseQuantity("(2 + 3) × 4", "mV", "V"), 0.02);
+assert.equal(parseQuantity("1 V + 50 mV", "mV", "V"), 1.05);
+assert.equal(parseQuantity("1 µm / 2 + 50 nm", "nm", "µm"), 0.55);
+assert.equal(parseQuantity("500 GW/m³ / 2", "TW/m³", "W/m³"), 2.5e11);
+assert.equal(parseQuantity("290 K + 3 K", "K", "K"), 293);
+for (const source of ["1 V + 2", "2 K", "1 V / 0", "1 V / 2 V", "1 V * 2 V", "alert(1)", "1 / (1 / 0)"])
+  assert.ok(Number.isNaN(parseQuantity(source, "mV", "V")), source);
+
+{
+  const result = { ...refined.data, quality: {minimum: 0.5}, volumes: [], heatImbalance: 1 };
+  assert.ok(!checks(model, result).some(f => f.message.includes("imbalance")));
+  assert.ok(checks(model, {...result, heatImbalance: 1.1}).some(f => f.message.includes("imbalance")));
+  assert.ok(checks(prepare(particle), {...result, metrics: [["Energy mismatch (%)", 3.1]]})
+    .some(f => f.mode === "Study" && f.severity === "Warning"));
+  const wave = prepare(preset("Scattering post"));
+  assert.ok(checks(wave, {...result, ports: {S11:[0,0], S21:[1,0]}, metrics: [["Min. steps / λ", 7]]})
+    .some(f => f.message.includes("eight steps")));
+  for (const [power, warn] of [[0.5, false], [1, false], [1.01, true]])
+    assert.equal(checks(wave, {...result, ports: {S11:[0,0], S21:[0, Math.sqrt(power)]}})
+      .some(f => f.message.includes("power exceed")), warn);
+
+  const signal = new AbortController().signal;
+  const step = await previewRefinement(coarse, trial.data, model, undefined, signal, async candidate => {
+    if (candidate.grid[0] > 12) throw Error("Mesh preview exceeds 16,000 tetrahedra");
+    return result;
+  });
+  assert.equal(step.model.grid[0], 12);
+  assert.equal(step.data, result);
+  assert.equal(coarse.grid[0], 8);
+  assert.equal(model.grid[0], 16);
+  const target = structuredClone(model);
+  target.items[1].meshSize = 0.1;
+  const local = await previewRefinement(model, result, target, 1, signal, async candidate => {
+    assert.deepEqual(candidate.grid, model.grid);
+    assert.deepEqual(candidate.items[0], model.items[0]);
+    return candidate.items[1].meshSize < 0.125 ? {resources:{warning:"RAM estimate"}} : trial.data;
+  });
+  assert.equal(local.model.items[1].meshSize, 0.125);
+  await assert.rejects(previewRefinement(model, result, target, 1, AbortSignal.abort(), async () => result), /abort/i);
+  await assert.rejects(previewRefinement(model, result, target, 1, signal, async () => { throw Error("Invalid solid"); }), /Invalid solid/);
+
+  const stores = {};
+  globalThis.window = Object.fromEntries(["sessionStorage", "localStorage"].map(store => [store, {
+    getItem: () => stores[store], setItem: (_, value) => { stores[store] = value; },
+  }]));
+  assert.deepEqual(saveDraft(model, true), []);
+  saveDraft(coarse, false);
+  assert.deepEqual(recoverVolume().grid, coarse.grid);
+  stores.sessionStorage = "{";
+  assert.deepEqual(recoverVolume().grid, model.grid);
+  window.localStorage.setItem = () => {throw Error("Quota exceeded");};
+  assert.deepEqual(saveDraft(model, true), ["localStorage"]);
+  delete globalThis.window;
+
+  const requests = [];
+  globalThis.location = new URL("http://localhost/");
+  globalThis.WebSocket = class {
+    constructor() { queueMicrotask(() => this.onopen()); }
+    send(request) {
+      requests.push(request);
+      this.onmessage({data:JSON.stringify({result:{cells:[1], resources:request.includes("dynamic") ? {} : undefined}})});
+      this.onclose();
+    }
+  };
+  const first = await runJob(model,"mesh",signal,()=>{});
+  first.cells[0] = 4;
+  assert.equal((await runJob(model,"mesh",signal,()=>{})).cells[0], 1);
+  assert.equal(requests.length, 1);
+  await runJob(coarse,"mesh",signal,()=>{});
+  for (let i=0; i<2; i++) {
+    await runJob(model,"solve",signal,()=>{});
+    await runJob({name:"dynamic"},"mesh",signal,()=>{});
+  }
+  assert.equal(requests.length, 6);
+  delete globalThis.WebSocket;
+  delete globalThis.location;
+}

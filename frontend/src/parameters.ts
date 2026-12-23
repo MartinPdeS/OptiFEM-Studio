@@ -67,49 +67,52 @@ export function indexAt(key: string, nm: number) {
 }
 type Value = [number, number];
 const units: Record<string, number> = { nm: 0.001, um: 1, µm: 1, mm: 1000, m: 1e6 };
+const tokenPattern = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_µ]\w*|[^\s]/g;
+export function evaluate(source: string, vars: Map<string, Value>, scales = units, lexer = tokenPattern) {
+  if (source.length > 180) throw Error("Expression too long");
+  const tokens = source.match(lexer) ?? [];
+  let i = 0;
+  function term(level = 0): Value {
+    const t = tokens[i++];
+    let v: Value;
+    if (t === "(") {
+      v = term();
+      if (tokens[i++] !== ")") throw Error("Expected )");
+    } else if (t === "-" || t === "+") {
+      const [a, b] = term(3);
+      v = [t === "-" ? -a : a, b];
+    } else if (vars.has(t)) v = vars.get(t)!;
+    else if (Number.isFinite(Number(t)))
+      v = Object.hasOwn(scales, tokens[i]) ? [Number(t) * scales[tokens[i++]], 1] : [Number(t), 0];
+    else throw Error("Unknown parameter " + (t ?? ""));
+    while (i < tokens.length) {
+      const op = tokens[i],
+        rank = op === "+" || op === "-" ? 1 : op === "*" || op === "/" ? 2 : 0;
+      if (rank <= level) break;
+      i++;
+      const [a, b] = term(rank);
+      if (rank === 1 && v[1] !== b) throw Error("Different dimensions cannot be added");
+      v = op === "*" ? [v[0] * a, v[1] + b] : op === "/" ? [v[0] / a, v[1] - b] : [v[0] + (op === "+" ? a : -a), b];
+    }
+    if (!Number.isFinite(v[0])) throw Error("Non-finite result");
+    return v;
+  }
+  const result = term();
+  if (i !== tokens.length || !Number.isFinite(result[0])) throw Error("Invalid expression: " + source);
+  return result;
+}
+
 export function expressions(input: string) {
   const vars = new Map<string, Value>();
-  function evaluate(source: string) {
-    if (source.length > 180) throw Error("Expression too long");
-    const tokens = source.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_µ]\w*|[^\s]/g) ?? [];
-    let i = 0;
-    function term(level = 0): Value {
-      const t = tokens[i++];
-      let v: Value;
-      if (t === "(") {
-        v = term();
-        if (tokens[i++] !== ")") throw Error("Expected )");
-      } else if (t === "-" || t === "+") {
-        const [a, b] = term(3);
-        v = [t === "-" ? -a : a, b];
-      } else if (vars.has(t)) v = vars.get(t)!;
-      else if (Number.isFinite(Number(t)))
-        v = Object.hasOwn(units, tokens[i]) ? [Number(t) * units[tokens[i++]], 1] : [Number(t), 0];
-      else throw Error("Unknown parameter " + (t ?? ""));
-      while (i < tokens.length) {
-        const op = tokens[i],
-          rank = op === "+" || op === "-" ? 1 : op === "*" || op === "/" ? 2 : 0;
-        if (rank <= level) break;
-        i++;
-        const [a, b] = term(rank);
-        if (rank === 1 && v[1] !== b) throw Error("Lengths and scalars cannot be added");
-        v = op === "*" ? [v[0] * a, v[1] + b] : op === "/" ? [v[0] / a, v[1] - b] : [v[0] + (op === "+" ? a : -a), b];
-      }
-      return v;
-    }
-    const result = term();
-    if (i !== tokens.length || !Number.isFinite(result[0])) throw Error("Invalid expression: " + source);
-    return result;
-  }
   for (const line of input.split("\n").filter((x) => x.trim())) {
     const match = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
     if (!match || vars.has(match[1]) || Object.hasOwn(units, match[1])) throw Error("Use unique names, one per line");
-    vars.set(match[1], evaluate(match[2]));
+    vars.set(match[1], evaluate(match[2], vars));
   }
   return {
     vars,
     length: (expr: string) => {
-      const [v, d] = evaluate(expr);
+      const [v, d] = evaluate(expr, vars);
       if (d !== 1) throw Error("Use a length, e.g. 500 nm");
       return +v.toPrecision(12);
     },

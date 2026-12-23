@@ -69,9 +69,9 @@ if __name__ == "__main__":
             physics = model["physics"]
             if name == "Diffusion relay":
                 quantity = "Signal"
-            elif name == "Drifting plume":
+            elif name in ("Drifting plume", "Reactive screen"):
                 quantity = "Tracer"
-            elif name == "Current bottleneck":
+            elif name in ("Current bottleneck", "Serpentine heater"):
                 quantity = "Joule heating"
             elif physics["heat"]:
                 quantity = "Temperature"
@@ -103,6 +103,7 @@ if __name__ == "__main__":
                 "Silicon strip": 1.55,
                 "Slot waveguide": 1.75,
                 "Directional coupler": 2.4,
+                "Defect lattice": 2.5,
             }.get(name, model["w"])
             cells = mesh.get_trifinder()(
                 *np.meshgrid(

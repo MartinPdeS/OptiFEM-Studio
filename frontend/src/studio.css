@@ -57,12 +57,10 @@ button.primary {
   background: var(--area);
 }
 .home-layout {
-  max-width: 1340px;
-  margin: auto;
-  padding: clamp(34px, 7vh, 84px) 5%;
+  padding: clamp(34px, 7vh, 84px) clamp(24px, 2.5vw, 48px);
   display: grid;
   grid-template-columns: 235px minmax(0, 1fr);
-  gap: clamp(38px, 5vw, 86px);
+  gap: clamp(32px, 3vw, 56px);
 }
 .home h1,
 .home h2 {
@@ -147,7 +145,7 @@ button.primary {
 }
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 18px;
 }
 .home-grid .model {

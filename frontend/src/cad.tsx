@@ -1,6 +1,9 @@
-import { useEffect, useRef } from "react";
+import { alignment, dimensions } from "./inspection";
+import { parseQuantity } from "./quantities";
+import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
+import { bindOrbit, type StudioCamera } from "./camera";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
 import { namedPlanes, boundary, contacts, exterior } from "./project3";
@@ -16,16 +19,19 @@ type Props = {
   light: boolean;
   tool: Tool;
   snap: boolean;
-  camera: string;
-  revision: number;
+  presentation: boolean;
+  appearance: { spread: number; opacity: number; cut: number; paper: boolean };
+  measuring: boolean;
+  assign: (value: BoundaryTarget, x: number, y: number) => void;
+  rig: StudioCamera;
   grid: boolean;
   frame: boolean;
   contact: Contact;
   scope: number;
   method: FaceMode | null;
   choose: (i: number, append: boolean, scale: boolean) => void;
-  insert: (body:Body) => void;
-  editContacts: (key:Contact) => void;
+  insert: (body: Body) => void;
+  editContacts: (key: Contact) => void;
   commit: (i: number, s: Body) => void;
   mark?: (value: BoundaryTarget | Vec[], append: boolean) => void;
   menu: (i: number, x: number, y: number) => void;
@@ -34,32 +40,19 @@ const highlight = { terminal: 0xfaa954, ground: 0x44cbbc, sink: 0x599eff };
 export function Cad(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<T.WebGLRenderer | null>(null);
-  useEffect(() => {
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  useLayoutEffect(() => {
+    const renderer = props.rig.attach(host.current!, "3D model");
     engine.current = renderer;
-    const canvas = renderer.domElement;
-    canvas.setAttribute("aria-label", "3D model");
-    host.current!.appendChild(canvas);
     return () => {
-      renderer.dispose();
-      renderer.forceContextLoss();
-      canvas.remove();
+      renderer.domElement.remove();
       engine.current = null;
     };
-  }, []);
-  const saved = useRef<{
-    eye: T.Vector3;
-    target: T.Vector3;
-    zoom: number;
-    revision: number;
-    up: T.Vector3;
-    size: number;
-  } | null>(null);
+  }, [props.rig]);
+  const refresh = useRef<() => void>(() => {});
   const handlers = useRef(props);
   handlers.current = props;
-  const { p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, method } =
-    props;
-  useEffect(() => {
+  const { p, r, mode, selected, hidden, tool, snap, light, rig, grid, frame, contact, scope, method } = props;
+  useLayoutEffect(() => {
     const root = host.current!;
     const renderer = engine.current!;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -67,53 +60,46 @@ export function Cad(props: Props) {
     const scene = new T.Scene(),
       size = Math.max(...p.size);
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, size * 0.001, size * 100);
-    const previous = saved.current;
-    const restore = previous && previous.revision === revision && size === previous.size;
-    cam.up.set(0, 0, 1);
-    if (restore) {
-      cam.up.copy(previous.up);
-      cam.position.copy(previous.eye);
-      cam.zoom = previous.zoom;
-    } else {
-      if (camera === "z") cam.up.set(0, 1, 0);
-      cam.position
-        .set(
-          ...((camera === "x"
-            ? [1, 0, 0]
-            : camera === "y"
-              ? [0, -1, 0]
-              : camera === "z"
-                ? [0, 0, 1]
-                : [1.26, -1.7, 1.14]) as Vec),
-        )
-        .normalize()
-        .multiplyScalar(size * 5);
-    }
-    const orbit = new OrbitControls(cam, canvas);
-    if (restore) orbit.target.copy(previous.target);
-    orbit.minZoom = 0.12;
-    orbit.maxZoom = 80;
-    orbit.update();
     const body = p.items[selected];
+    const { paper } = props.appearance;
+    if (paper) scene.background = new T.Color("#ffffff");
+
     const badge = document.createElement("output");
     badge.className = "cad-size";
     badge.hidden = true;
     root.appendChild(badge);
-    const tags: {el: HTMLSpanElement; at:T.Vector3}[] = [];
+    const tags: { el: HTMLSpanElement; at: T.Vector3 }[] = [];
     const tooltip = document.createElement("span");
     tooltip.className = "cad-hint";
     tooltip.hidden = true;
     root.appendChild(tooltip);
     const gridLines: T.GridHelper[] = [];
+    // Only shade the geometry preview. The quantitative renderer never uses this pass.
+    const occlusion =
+      props.presentation && renderer.extensions.has("EXT_color_buffer_float")
+        ? new SSAOPass(scene, cam, 1, 1, 16)
+        : null;
+    if (occlusion) {
+      occlusion.renderToScreen = true;
+      occlusion.ssaoMaterial.defines.PERSPECTIVE_CAMERA = 0;
+      occlusion.kernelRadius = size * 0.09;
+      occlusion.minDistance = 0.00002;
+      occlusion.maxDistance = 0.002;
+    }
     const draw = () => {
       const detail = Math.min(3, Math.max(0, Math.floor(Math.log2(cam.zoom))));
-      gridLines.forEach((lines,i)=>lines.visible=i===detail);
-      for (const {el,at} of tags) {
+      gridLines.forEach((lines, i) => (lines.visible = i === detail));
+      for (const { el, at } of tags) {
         const location = at.clone().project(cam);
-        el.style.left = ((location.x+1)*50)+"%";
-        el.style.top = ((1-location.y)*50)+"%";
+        el.style.left = (location.x + 1) * 50 + "%";
+        el.style.top = (1 - location.y) * 50 + "%";
       }
       renderer.render(scene, cam);
+      if (occlusion && canvas.width && canvas.height) {
+        occlusion.setSize(canvas.width, canvas.height);
+        // Screen output bypasses the composer buffers.
+        occlusion.render(renderer, occlusion.ssaoRenderTarget, occlusion.blurRenderTarget, 0, false);
+      }
     };
     const resize = new ResizeObserver(() => {
       const w = root.clientWidth,
@@ -134,14 +120,17 @@ export function Cad(props: Props) {
     resize.observe(root);
     scene.add(new T.HemisphereLight(0xe4f1ff, 0xb7bdcd, 1.55));
     const sun = new T.DirectionalLight(0xfff4e3, 2.1);
-    sun.position.set(-1, -3, 5).normalize().multiplyScalar(size*3);
+    sun.position
+      .set(-1, -3, 5)
+      .normalize()
+      .multiplyScalar(size * 3);
     renderer.shadowMap.enabled = mode === "Geometry";
-    renderer.shadowMap.type = T.PCFShadowMap;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
     sun.castShadow = renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(1024,1024);
-    Object.assign(sun.shadow.camera, {left:-size,right:size,bottom:-size,top:size,near:size,far:size*5});
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -size, right: size, bottom: -size, top: size, near: size, far: size * 5 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = size*0.001;
+    sun.shadow.normalBias = size * 0.001;
     sun.shadow.bias = -0.00015;
     scene.add(sun);
     const rim = new T.DirectionalLight(0xbde3ff, 1.3);
@@ -150,11 +139,11 @@ export function Cad(props: Props) {
     const physics = mode === "Physics";
     const wave = p.physics === "wave" || p.physics === "scattering";
     const plane = physics && !!props.mark && !wave && scope === -1;
-    const editing = mode === "Geometry";
+    const editing = mode === "Geometry" && !props.presentation && !props.measuring;
     const objects: T.Mesh[] = [];
     const layers = p.items.filter((s) => s.op === "layer");
     const domain = new T.BoxGeometry(...p.size);
-    if (frame || physics || !p.items.length || selected === -1) {
+    if (!props.presentation && (frame || physics || !p.items.length || selected === -1)) {
       const box = new T.LineSegments(
         new T.EdgesGeometry(domain),
         new T.LineBasicMaterial({
@@ -166,22 +155,32 @@ export function Cad(props: Props) {
       scene.add(box);
     }
     if (editing && grid) {
-      const shadow = new T.Mesh(new T.PlaneGeometry(size*1.35,size*1.35),new T.ShadowMaterial({opacity:0.22,depthWrite:false}));
-      shadow.position.z = -p.size[2]/2-size*.003;
+      const shadow = new T.Mesh(
+        new T.PlaneGeometry(size * 1.35, size * 1.35),
+        new T.ShadowMaterial({ opacity: 0.22, depthWrite: false }),
+      );
+      shadow.position.z = -p.size[2] / 2 - size * 0.003;
       shadow.receiveShadow = true;
       scene.add(shadow);
     }
-    if (grid) for (let i=0;i<4;i++) {
-      const floor = new T.GridHelper(size * 1.35, 24*2**i, light ? 0x7d8f9e : 0x54718c, light ? 0xa9bbc8 : 0x40536e);
-      floor.rotateX(Math.PI / 2);
-      floor.position.z = -p.size[2] / 2 - size * 0.002;
-      floor.material.transparent = true;
-      floor.material.opacity = 0.42;
-      gridLines.push(floor);
-      scene.add(floor);
-    }
+    if (grid)
+      for (let i = 0; i < 4; i++) {
+        const floor = new T.GridHelper(
+          size * 1.35,
+          24 * 2 ** i,
+          light ? 0x7d8f9e : 0x54718c,
+          light ? 0xa9bbc8 : 0x40536e,
+        );
+        floor.rotateX(Math.PI / 2);
+        floor.position.z = -p.size[2] / 2 - size * 0.002;
+        floor.material.transparent = true;
+        floor.material.opacity = 0.42;
+        gridLines.push(floor);
+        scene.add(floor);
+      }
     const axes = new T.AxesHelper(size * 0.13);
     axes.position.set(...(p.size.map((v) => -v / 2) as Vec));
+    axes.visible = !props.presentation;
     scene.add(axes);
     function fitted(faces: Vec[]) {
       const g = new T.BufferGeometry();
@@ -204,7 +203,7 @@ export function Cad(props: Props) {
       const layer = layers.indexOf(s) + 1;
       const group = layer > 0 && p.items[i + 1] && p.items[i + 1].op !== "layer";
       const operand = layer === 0;
-      if (hidden.includes(i) && editing) return;
+      if (hidden.includes(i) && mode === "Geometry") return;
       const manipulating = editing && selected === i && tool !== "select";
       if (operand && !(editing && selected === i)) return;
       const mid = p.media?.findIndex((m) => m.id === s.medium) ?? i;
@@ -225,23 +224,25 @@ export function Cad(props: Props) {
       const ghost = operand || (physics && scope > 0) || (mode === "Materials" && !active && selected >= 0);
       const material = new T.MeshStandardMaterial({
         color: active && editing ? 0xffbe66 : tint,
-        roughness: 0.5,
-        metalness: 0.08,
+        roughness: 0.64,
+        metalness: 0.04,
         side: T.DoubleSide,
         transparent: ghost,
         opacity: ghost ? 0.23 : 1,
         depthWrite: !ghost,
       });
       const solid = new T.Mesh(g, material);
-      solid.castShadow = solid.receiveShadow = editing && !ghost;
+      solid.castShadow = solid.receiveShadow = mode === "Geometry" && !ghost;
       solid.userData.item = i;
       if (!raw) {
         solid.position.set(...s.center);
         solid.rotation.z = ((s.angle ?? 0) * Math.PI) / 180;
       }
+      solid.userData.initialZ = solid.position.z;
+      solid.userData.layer = layer;
       scene.add(solid);
       objects.push(solid);
-      if (s.kind !== "sphere")
+      if ((!props.presentation || paper) && s.kind !== "sphere")
         solid.add(
           new T.LineSegments(
             new T.EdgesGeometry(g, 22),
@@ -252,19 +253,93 @@ export function Cad(props: Props) {
             }),
           ),
         );
+      if (manipulating && tool === "scale") {
+        const round = s.kind === "sphere" || s.kind === "cylinder";
+        for (let k = 0; k < 3; k++) {
+          if (round && (k === 1 || (k === 2 && s.kind === "sphere"))) continue;
+          const el = document.createElement("span");
+          el.className = "cad-dimension";
+          const prefix = round && k === 0 ? "Ø" : "XYZ"[k];
+          el.textContent = prefix + " " + numeric(s.size[k]) + " µm";
+          if (!s.bindings?.[k]) {
+            el.dataset.help = "Double-click to type a dimension. Enter applies it. Escape cancels.";
+            el.ondblclick = () => {
+              if (el.querySelector("input")) return;
+              const input = document.createElement("input");
+              input.setAttribute("aria-label", "Edit " + prefix + " dimension");
+              input.value = String(s.size[k]);
+              const original = el.textContent;
+              el.replaceChildren(input, " µm");
+              input.focus();
+              input.select();
+              input.onkeydown = (e) => {
+                e.stopPropagation();
+                if (e.key === "Escape") {
+                  input.onblur = null;
+                  el.textContent = original;
+                }
+                if (e.key === "Enter") input.blur();
+              };
+              input.onblur = () => {
+                el.textContent = original;
+                const value = parseQuantity(input.value, "µm", "µm");
+                if (!Number.isFinite(value) || value < 0.001 || value === s.size[k]) return;
+                const next = structuredClone(s);
+                next.size[k] = value;
+                if (round && k === 0) {
+                  next.size[1] = value;
+                  if (s.kind === "sphere") next.size[2] = value;
+                }
+                handlers.current.commit(i, next);
+              };
+            };
+          }
+          root.appendChild(el);
+          const at = new T.Vector3()
+            .setComponent(k, -s.size[k] / 2 - size * 0.06)
+            .applyQuaternion(solid.quaternion)
+            .add(solid.position);
+          tags.push({ el, at });
+        }
+      }
       if (manipulating) {
         transform.setMode(tool);
         transform.setSpace(tool === "translate" ? "world" : "local");
         transform.setSize(0.78);
         transform.showX = transform.showY = tool !== "rotate";
         transform.showZ = true;
-        transform.setTranslationSnap(snap ? size / 80 : null);
+        const extent = dimensions(s);
+        const guides = [0, 1, 2].map((k) => {
+          const targets = [-p.size[k] / 2, 0, p.size[k] / 2];
+          p.items.forEach((other, j) => {
+            if (i === j || hidden.includes(j)) return;
+            const half = dimensions(other)[k] / 2;
+            targets.push(other.center[k] - half, other.center[k], other.center[k] + half);
+          });
+          const marker = new T.LineSegments(
+            new T.EdgesGeometry(new T.BoxGeometry(...p.size.map((v, j) => (j === k ? 0 : v)))),
+            new T.LineBasicMaterial({ color: 0x45e6de, depthTest: false, transparent: true }),
+          );
+          marker.visible = false;
+          scene.add(marker);
+          return { targets, marker };
+        });
         transform.setRotationSnap(snap ? Math.PI / 12 : null);
         transform.setScaleSnap(snap ? 0.1 : null);
         transform.attach(solid);
         scene.add(transform.getHelper());
         transform.addEventListener("objectChange", () => {
           const a = transform.axis ?? "";
+          if (tool === "translate" && snap) {
+            guides.forEach(({ targets, marker }, k) => {
+              if (!a.includes("XYZ"[k])) return;
+              const value = solid.position.getComponent(k);
+              const match = alignment(value, extent[k], targets, (7 * 2 * cam.top) / (cam.zoom * canvas.clientHeight));
+              solid.position.setComponent(k, match?.position ?? (Math.round((value * 80) / size) * size) / 80);
+              marker.visible = !!match;
+              if (match) marker.position.setComponent(k, match.guide);
+            });
+          }
           if (s.kind === "sphere")
             solid.scale.setScalar(
               Math.max(0.01, a.startsWith("X") ? solid.scale.x : a.startsWith("Y") ? solid.scale.y : solid.scale.z),
@@ -273,7 +348,8 @@ export function Cad(props: Props) {
             solid.scale.x = solid.scale.y = Math.max(0.01, a.startsWith("Y") ? solid.scale.y : solid.scale.x);
           if (tool === "scale") {
             badge.hidden = false;
-            badge.textContent = s.size.map((v, k) => numeric(Math.abs(v * solid.scale.getComponent(k)), 5)).join(" × ") + " µm";
+            badge.textContent =
+              s.size.map((v, k) => numeric(Math.abs(v * solid.scale.getComponent(k)), 5)).join(" × ") + " µm";
           }
           draw();
         });
@@ -301,13 +377,14 @@ export function Cad(props: Props) {
       }
     });
     const targets: T.Mesh[] = [];
-    const contactTag = (key:Contact, at:T.Vector3) => {
+    const contactTag = (key: Contact, at: T.Vector3) => {
       const el = document.createElement("span");
       el.className = "cad-contact";
-      el.style.color = "#"+highlight[key].toString(16);
-      el.textContent = key === "ground" ? "⏚  0 V" : key === "terminal" ? numeric(p.voltage)+" V" : numeric(p.temperature)+" K";
+      el.style.color = "#" + highlight[key].toString(16);
+      el.textContent =
+        key === "ground" ? "⏚  0 V" : key === "terminal" ? numeric(p.voltage) + " V" : numeric(p.temperature) + " K";
       root.appendChild(el);
-      tags.push({el,at});
+      tags.push({ el, at });
     };
     const names = ["x_max", "x_min", "y_max", "y_min", "z_max", "z_min"];
     const faceSets = physics && method !== "surface" && scope >= 0 && r && !wave ? exterior(r, scope) : [];
@@ -363,7 +440,7 @@ export function Cad(props: Props) {
         if (plane || (key && !props.mark)) targets.push(side);
         if (key) {
           side.userData.contact = key;
-          contactTag(key,side.position.clone());
+          contactTag(key, side.position.clone());
         }
       });
       if (p.physics === "wave")
@@ -449,37 +526,76 @@ export function Cad(props: Props) {
       hover.visible = false;
       hover.renderOrder = 3;
       scene.add(hover);
-
     }
     let down = [0, 0];
     // Work in the projection of the face normal so the opposite face stays fixed.
-    let pull: {object:T.Mesh; axis:number; sign:number; pointer:number; dx:number; dy:number;
-      x:number; y:number; sketch:boolean; from:T.Vector3; preview?:T.Mesh; next?:Body} | undefined;
-    const startFace = (e:PointerEvent) => {
+    let pull:
+      | {
+          object: T.Mesh;
+          axis: number;
+          sign: number;
+          pointer: number;
+          dx: number;
+          dy: number;
+          x: number;
+          y: number;
+          sketch: boolean;
+          from: T.Vector3;
+          preview?: T.Mesh;
+          next?: Body;
+        }
+      | undefined;
+    const startFace = (e: PointerEvent) => {
       copyOnMove = e.altKey && tool === "translate" && p.items.length < 24;
       if (!e.shiftKey && !e.metaKey && !e.ctrlKey) return;
-      if (!editing || !body || (tool !== "select" && tool !== "translate") || e.button !== 0 || !e.isPrimary || body.angle ||
-          body.op !== "layer" || (p.items[selected+1] && p.items[selected+1].op !== "layer")) return;
+      if (
+        !editing ||
+        !body ||
+        (tool !== "select" && tool !== "translate") ||
+        e.button !== 0 ||
+        !e.isPrimary ||
+        body.angle ||
+        body.op !== "layer" ||
+        (p.items[selected + 1] && p.items[selected + 1].op !== "layer")
+      )
+        return;
       const h = hit(e);
       if (!h?.face || h.object.userData.item !== selected) return;
-      const normal = h.face.normal.toArray(), axis = normal.findIndex(v=>Math.abs(v)>0.99999);
+      const normal = h.face.normal.toArray(),
+        axis = normal.findIndex((v) => Math.abs(v) > 0.99999);
       const sketch = e.shiftKey && body.kind === "box" && p.items.length < 24;
       if (!sketch && !e.metaKey && !e.ctrlKey) return;
-      if (axis < 0 || (!sketch && (body.bindings?.[axis] || (body.kind !== "box" && (axis !== 2 || body.kind === "sphere"))))) return;
+      if (
+        axis < 0 ||
+        (!sketch && (body.bindings?.[axis] || (body.kind !== "box" && (axis !== 2 || body.kind === "sphere"))))
+      )
+        return;
       const sign = Math.sign(normal[axis]);
       const origin = h.point.clone().project(cam);
       const step = h.point.clone().add(h.face.normal).project(cam);
-      const dx = (step.x-origin.x)*canvas.clientWidth/2, dy = (origin.y-step.y)*canvas.clientHeight/2;
-      if (!sketch && Math.hypot(dx,dy)*size < 12) return;
+      const dx = ((step.x - origin.x) * canvas.clientWidth) / 2,
+        dy = ((origin.y - step.y) * canvas.clientHeight) / 2;
+      if (!sketch && Math.hypot(dx, dy) * size < 12) return;
       e.stopImmediatePropagation();
       canvas.setPointerCapture(e.pointerId);
-      down = [e.clientX,e.clientY];
+      down = [e.clientX, e.clientY];
       edited = false;
-      pull = {object:h.object as T.Mesh,axis,sign,pointer:e.pointerId,dx,dy,x:e.clientX,y:e.clientY,sketch,from:h.point.clone()};
+      pull = {
+        object: h.object as T.Mesh,
+        axis,
+        sign,
+        pointer: e.pointerId,
+        dx,
+        dy,
+        x: e.clientX,
+        y: e.clientY,
+        sketch,
+        from: h.point.clone(),
+      };
     };
-    const finishFace = (e:PointerEvent) => {
+    const finishFace = (e: PointerEvent) => {
       if (!pull || pull.pointer !== e.pointerId) return;
-      const {object, next, sketch, preview} = pull;
+      const { object, next, sketch, preview } = pull;
       pull = undefined;
       if (preview) {
         scene.remove(preview);
@@ -492,17 +608,19 @@ export function Cad(props: Props) {
       draw();
       if (next && e.type === "pointerup") {
         if (sketch) handlers.current.insert(next);
-        else handlers.current.commit(selected,next);
+        else handlers.current.commit(selected, next);
       }
     };
-    canvas.addEventListener("pointerdown",startFace,true);
-    canvas.addEventListener("pointerup",finishFace,true);
-    canvas.addEventListener("pointercancel",finishFace,true);
-    canvas.ondblclick = e => {
+    canvas.addEventListener("pointerdown", startFace, true);
+    canvas.addEventListener("pointerup", finishFace, true);
+    canvas.addEventListener("pointercancel", finishFace, true);
+    canvas.ondblclick = (e) => {
       if (!editing || !body || hit(e)?.object.userData.item !== selected) return;
-      const input = root.closest(".work3")?.querySelector<HTMLInputElement>(
-        '.v-left input[aria-label^="Size "],.v-left input[aria-label="Diameter"],.v-left input[aria-label="Depth"]',
-      );
+      const input = root
+        .closest(".work3")
+        ?.querySelector<HTMLInputElement>(
+          '.v-left input[aria-label^="Size "],.v-left input[aria-label="Diameter"],.v-left input[aria-label="Depth"]',
+        );
       input?.focus();
       input?.select();
     };
@@ -512,66 +630,91 @@ export function Cad(props: Props) {
       edited = false;
     };
     canvas.onpointermove = (e) => {
+      if (props.presentation) return;
       if (pull && e.pointerId === pull.pointer) {
-        const {axis,sign,x,y,dx,dy,object,from} = pull;
-        if (!edited && Math.hypot(e.clientX-x,e.clientY-y)<3) return;
-        edited=true;
-        const quantize = (v:number) => snap && !e.altKey ? Math.round(v*80/size)*size/80 : +v.toPrecision(5);
+        const { axis, sign, x, y, dx, dy, object, from } = pull;
+        if (!edited && Math.hypot(e.clientX - x, e.clientY - y) < 3) return;
+        edited = true;
+        const quantize = (v: number) =>
+          snap && !e.altKey ? (Math.round((v * 80) / size) * size) / 80 : +v.toPrecision(5);
         const next = structuredClone(body);
-        const available = (p.size[axis]-body.size[axis])/2 - sign*body.center[axis];
+        const available = (p.size[axis] - body.size[axis]) / 2 - sign * body.center[axis];
         if (pull.sketch) {
           if (available < 0.001) return;
           hit(e);
-          const normal = new T.Vector3().setComponent(axis,sign);
-          const end = ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(normal,from), new T.Vector3());
+          const normal = new T.Vector3().setComponent(axis, sign);
+          const end = ray.ray.intersectPlane(
+            new T.Plane().setFromNormalAndCoplanarPoint(normal, from),
+            new T.Vector3(),
+          );
           if (!end) return;
-          next.name = "Pad " + (p.items.length+1);
+          next.name = "Pad " + (p.items.length + 1);
           next.mat.q = 0;
           delete next.bindings;
           // Ray hits use float32 vertices. Anchor to the exact model face to avoid tiny gaps.
-          next.size[axis] = Math.min(available, Math.max(.001, +Math.min(available/2, size/12).toPrecision(4)));
-          next.center[axis] = body.center[axis] + sign * (body.size[axis] + next.size[axis]) / 2;
-          for (const k of [0,1,2]) {
-            if (k===axis) continue;
-            const a = body.center[k]+T.MathUtils.clamp(quantize(from.getComponent(k)-body.center[k]), -body.size[k]/2, body.size[k]/2);
-            const b = body.center[k]+T.MathUtils.clamp(quantize(end.getComponent(k)-body.center[k]), -body.size[k]/2, body.size[k]/2);
-            next.size[k] = Math.abs(b-a);
-            next.center[k] = (a+b)/2;
+          next.size[axis] = Math.min(available, Math.max(0.001, +Math.min(available / 2, size / 12).toPrecision(4)));
+          next.center[axis] = body.center[axis] + (sign * (body.size[axis] + next.size[axis])) / 2;
+          for (const k of [0, 1, 2]) {
+            if (k === axis) continue;
+            const a =
+              body.center[k] +
+              T.MathUtils.clamp(quantize(from.getComponent(k) - body.center[k]), -body.size[k] / 2, body.size[k] / 2);
+            const b =
+              body.center[k] +
+              T.MathUtils.clamp(quantize(end.getComponent(k) - body.center[k]), -body.size[k] / 2, body.size[k] / 2);
+            next.size[k] = Math.abs(b - a);
+            next.center[k] = (a + b) / 2;
           }
           if (!pull.preview) {
-            pull.preview = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({color:0x5adcff,transparent:true,opacity:.85}));
+            pull.preview = new T.Mesh(
+              new T.BoxGeometry(),
+              new T.MeshStandardMaterial({ color: 0x5adcff, transparent: true, opacity: 0.85 }),
+            );
             scene.add(pull.preview);
           }
-          pull.preview.visible = next.size.every(v=>v>=.001);
+          pull.preview.visible = next.size.every((v) => v >= 0.001);
           pull.preview.position.set(...next.center);
           pull.preview.scale.set(...next.size);
-          if (!pull.preview.visible) {pull.next=undefined;draw();return;}
+          if (!pull.preview.visible) {
+            pull.next = undefined;
+            draw();
+            return;
+          }
         } else {
-          const amount = T.MathUtils.clamp(quantize(((e.clientX-x)*dx+(e.clientY-y)*dy)/(dx*dx+dy*dy)),.001-body.size[axis],available);
-          next.size[axis] = Math.max(.001,body.size[axis]+amount);
-          next.center[axis] += sign*amount/2;
-          object.scale.setComponent(axis,next.size[axis]/body.size[axis]);
+          const amount = T.MathUtils.clamp(
+            quantize(((e.clientX - x) * dx + (e.clientY - y) * dy) / (dx * dx + dy * dy)),
+            0.001 - body.size[axis],
+            available,
+          );
+          next.size[axis] = Math.max(0.001, body.size[axis] + amount);
+          next.center[axis] += (sign * amount) / 2;
+          object.scale.setComponent(axis, next.size[axis] / body.size[axis]);
           object.position.set(...next.center);
         }
-        next.size = next.size.map(v=>+v.toPrecision(12)) as Vec;
-        next.center = next.center.map(v=>+v.toPrecision(12)) as Vec;
+        next.size = next.size.map((v) => +v.toPrecision(12)) as Vec;
+        next.center = next.center.map((v) => +v.toPrecision(12)) as Vec;
         badge.hidden = false;
         tooltip.hidden = true;
-        badge.textContent = next.size.map(n=>numeric(n,5)).join(" × ")+" µm";
+        badge.textContent = next.size.map((n) => numeric(n, 5)).join(" × ") + " µm";
         pull.next = next;
         draw();
         return;
       }
-      if (dragging || e.buttons) {tooltip.hidden=true;return;}
+      if (dragging || e.buttons) {
+        tooltip.hidden = true;
+        return;
+      }
       const intersection = hit(e);
       const obj = intersection?.object;
       const item = obj && p.items[obj.userData.item];
       tooltip.hidden = !item;
       if (item) {
         const rect = canvas.getBoundingClientRect();
-        tooltip.textContent = item.name + (mode === "Materials" ? " · " + (p.media?.find(m=>m.id===item.medium)?.name ?? "Custom") : "");
-        tooltip.style.left = Math.max(0,Math.min(rect.width-tooltip.offsetWidth,e.clientX-rect.left+14))+"px";
-        tooltip.style.top = Math.max(0,e.clientY-rect.top-34)+"px";
+        tooltip.textContent =
+          item.name +
+          (mode === "Materials" ? " · " + (p.media?.find((m) => m.id === item.medium)?.name ?? "Custom") : "");
+        tooltip.style.left = Math.max(0, Math.min(rect.width - tooltip.offsetWidth, e.clientX - rect.left + 14)) + "px";
+        tooltip.style.top = Math.max(0, e.clientY - rect.top - 34) + "px";
       }
       if (hover && r) {
         const index = intersection?.faceIndex;
@@ -589,11 +732,60 @@ export function Cad(props: Props) {
       for (const o of objects) (o.material as T.MeshStandardMaterial).emissive.setHex(o === obj ? 0x182737 : 0);
       draw();
     };
+    const measuringPoints: T.Vector3[] = [];
+    const ruler = new T.Line(
+      new T.BufferGeometry(),
+      new T.LineBasicMaterial({ color: 0xffbc53, transparent: true, depthTest: false }),
+    );
+    scene.add(ruler);
+    ruler.visible = props.measuring;
+    if (props.measuring) {
+      ruler.renderOrder = 10;
+      badge.hidden = false;
+      badge.textContent = "Pick two points on solids";
+      canvas.style.cursor = "crosshair";
+    }
     canvas.onclick = (e) => {
       if (edited || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
       const h = hit(e);
+      if (props.measuring) {
+        if (!h) return;
+        if (measuringPoints.length === 3) measuringPoints.length = 0;
+        const point = h.point.clone();
+        const item = p.items[h.object.userData.item];
+        if (snap && !item.angle && item.kind === "box") {
+          for (let k = 0; k < 3; k++) {
+            const mid = item.center[k],
+              half = item.size[k] / 2;
+            const match = alignment(
+              point.getComponent(k),
+              0,
+              [mid - half, mid, mid + half],
+              (10 * 2 * cam.top) / (cam.zoom * canvas.clientHeight),
+            );
+            if (match) point.setComponent(k, match.position);
+          }
+        }
+        measuringPoints.push(point);
+        const [a, b, c] = measuringPoints;
+        ruler.geometry.dispose();
+        ruler.geometry = new T.BufferGeometry().setFromPoints(c ? [a, b, c, a] : measuringPoints);
+        badge.textContent = b ? numeric(a.distanceTo(b), 5) + " µm" : "Pick the second point";
+        if (c) {
+          const u = a.clone().sub(b),
+            v = c.clone().sub(b);
+          badge.textContent +=
+            " · " +
+            (u.length() && v.length() ? numeric((u.angleTo(v) * 180) / Math.PI, 4) + "° · " : "") +
+            numeric(u.cross(v).length() / 2, 5) +
+            " µm²";
+        }
+        draw();
+        return;
+      }
       if (!physics) {
-        if (editing || mode === "Materials") handlers.current.choose(h?.object.userData.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
+        if (editing || mode === "Materials")
+          handlers.current.choose(h?.object.userData.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
         return;
       }
       if (h?.object.userData.contact && !handlers.current.mark) {
@@ -630,6 +822,36 @@ export function Cad(props: Props) {
     canvas.oncontextmenu = (e) => {
       e.preventDefault();
       const h = hit(e);
+      if (physics && !wave && !p.equations && contacts(p).length) {
+        const solid = ray.intersectObjects(objects, false)[0];
+        let value: BoundaryTarget;
+        if (solid) {
+          const item = p.items[solid.object.userData.item];
+          if (item.op !== "layer" || layers.filter((l) => l.name === item.name).length !== 1) return;
+          const side = Object.keys(namedPlanes(item)).find((name) => {
+            const axis = "xyz".indexOf(name[0]);
+            return (
+              Math.abs(
+                solid.point.getComponent(axis) -
+                  item.center[axis] -
+                  ((name.endsWith("max") ? 1 : -1) * item.size[axis]) / 2,
+              ) <
+              size * 1e-6
+            );
+          });
+          value = side ? { body: item.name, plane: side } : { body: item.name, surface: true };
+        } else {
+          const half = new T.Vector3(...p.size).multiplyScalar(0.5);
+          const point = ray.ray.intersectBox(new T.Box3(half.clone().negate(), half), new T.Vector3());
+          if (!point) return;
+          const axis = p.size.findIndex(
+            (length, k) => Math.abs(Math.abs(point.getComponent(k)) - length / 2) < size * 1e-6,
+          );
+          if (axis < 0) return;
+          value = "xyz"[axis] + (point.getComponent(axis) > 0 ? "_max" : "_min");
+        }
+        handlers.current.assign(value, e.clientX, e.clientY);
+      }
       if (editing && h) handlers.current.menu(h.object.userData.item, e.clientX, e.clientY);
     };
     canvas.onpointerleave = () => {
@@ -639,22 +861,30 @@ export function Cad(props: Props) {
       for (const o of targets) if (o.userData.name) (o.material as T.MeshBasicMaterial).opacity = o.userData.alpha;
       draw();
     };
-    orbit.addEventListener("change", draw);
+    refresh.current = () => {
+      if (!handlers.current.presentation) return;
+      const { spread, opacity, cut } = handlers.current.appearance;
+      renderer.clippingPlanes = cut < 1 ? [new T.Plane(new T.Vector3(0, 0, -1), p.size[2] * (cut - 0.5))] : [];
+      for (const obj of objects) {
+        const material = obj.material as T.MeshStandardMaterial;
+        obj.position.z =
+          obj.userData.initialZ + spread * size * ((obj.userData.layer - 1) / Math.max(1, layers.length - 1) - 0.5);
+        material.opacity = opacity;
+        material.transparent = opacity < 1;
+        material.depthWrite = opacity === 1;
+      }
+      draw();
+    };
+    const orbit = bindOrbit(rig, cam, renderer, size, draw);
+    refresh.current();
     return () => {
-      saved.current = {
-        eye: cam.position.clone(),
-        up: cam.up.clone(),
-        zoom: cam.zoom,
-        target: orbit.target.clone(),
-        revision,
-        size,
-      };
+      renderer.clippingPlanes = [];
       badge.remove();
       tooltip.remove();
-      tags.forEach(({el})=>el.remove());
-      canvas.removeEventListener("pointerdown",startFace,true);
-      canvas.removeEventListener("pointerup",finishFace,true);
-      canvas.removeEventListener("pointercancel",finishFace,true);
+      tags.forEach(({ el }) => el.remove());
+      canvas.removeEventListener("pointerdown", startFace, true);
+      canvas.removeEventListener("pointerup", finishFace, true);
+      canvas.removeEventListener("pointercancel", finishFace, true);
       canvas.ondblclick = null;
       resize.disconnect();
       transform.removeEventListener("change", draw);
@@ -662,11 +892,14 @@ export function Cad(props: Props) {
       transform.dispose();
       orbit.dispose();
       scene.traverse((o) => {
-        if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+        if (o instanceof T.Mesh || o instanceof T.Line) {
           o.geometry.dispose();
           for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
         }
       });
+      occlusion?.ssaoMaterial.dispose();
+      occlusion?.noiseTexture.dispose();
+      occlusion?.dispose();
       sun.shadow.dispose();
       domain.dispose();
       canvas.onpointerleave =
@@ -685,14 +918,17 @@ export function Cad(props: Props) {
     tool,
     snap,
     light,
-    camera,
-    revision,
+    rig,
     grid,
     frame,
     contact,
     scope,
     method,
+    props.presentation,
+    props.measuring,
+    props.appearance.paper,
     !!props.mark,
   ]);
+  useLayoutEffect(() => refresh.current(), [props.appearance]);
   return <div ref={host} className="cad" />;
 }

@@ -25,7 +25,6 @@ requirements:
     - fastapi >=0.115,<1
     - uvicorn >=0.35,<1
     - websockets >=14,<17
-    - plotly >=6,<8
 
 test:
   imports:

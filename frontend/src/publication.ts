@@ -1,10 +1,57 @@
+import {captureScene} from "./camera";
 import { runtime, downloadBlob } from "./archive";
 import { download, type Project, type Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
-import { palettes } from "./analysis";
+import { palettes, fraction, type Palette } from "./fieldScale";
+
+export type FigureScale = {limits: [number,number]; log:boolean; palette:Palette};
 
 const escape = (value: unknown) =>
   String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+export async function captureVolume(width:number,height:number,light:boolean) {
+  const panels = Array.from(document.querySelectorAll<HTMLElement>(".plots3 > div"));
+  if(!panels.length)throw Error("Select a solved plot in Results first.");
+  const output=document.createElement("canvas");
+  output.width=width;output.height=height;
+  const ctx=output.getContext("2d")!, span=width/panels.length;
+  const font=Math.max(12,width/70);
+  ctx.font=font+"px system-ui";
+  ctx.fillStyle=light?"#18334c":"#deedff";
+  for(const [index,panel] of panels.entries()){
+    const x=index*span;
+    const label=panel.querySelector("strong");
+    if(label)ctx.fillText(label.textContent??"",x+font,height-font);
+    {
+      const source=panel.querySelector("canvas");
+      if(!source || !source.width || !source.height) throw Error("Wait for the field to render.");
+      const scale=Math.min(span/source.width,(height-3*font)/source.height);
+      const w=source.width*scale,h=source.height*scale;
+      ctx.drawImage(captureScene(source,Math.ceil(Math.max(w,h))),x+(span-w)/2,(height-h)/2-font,w,h);
+      const rect=source.getBoundingClientRect();
+      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.axis-label")){
+        const box=tag.getBoundingClientRect();
+        ctx.fillText(tag.textContent??"",x+(span-w)/2+(box.left-rect.left)*w/rect.width,(height-h)/2-font+(box.bottom-rect.top)*h/rect.height);
+      }
+      const legend=panel.querySelector<HTMLElement>(".flow-scale");
+      if(legend){
+        const gradient=ctx.createLinearGradient(x+.32*span,0,x+.68*span,0);
+        const stops=legend.dataset.stops ? JSON.parse(legend.dataset.stops) as [number,string][] :
+          palettes[legend.dataset.palette as Palette].map((c,i,a)=>[i/(a.length-1),c] as [number,string]);
+        for(const [t,color] of stops)gradient.addColorStop(t,color);
+        ctx.save();
+        ctx.fillStyle=gradient;
+        ctx.fillRect(x+.32*span,height-2*font,.36*span,font*.6);
+        ctx.restore();
+        ctx.textAlign="right";
+        ctx.fillText(legend.firstElementChild!.textContent!,x+.31*span,height-1.4*font);
+        ctx.textAlign="left";
+        ctx.fillText(legend.lastElementChild!.textContent!,x+.69*span,height-1.4*font);
+      }
+    }
+  }
+  return output.toDataURL();
+}
 
 export async function publish(
   model: Project | Volume,
@@ -13,8 +60,10 @@ export async function publish(
   format: string,
   font: number,
   width: number,
-  limits?: number[],
+  display?: FigureScale,
   layout = "field",
+  transparent = false,
+  figureTitle?: string,
 ) {
   const selected = data.fields[field],
     name = model.name + "-" + selected.name;
@@ -47,12 +96,11 @@ export async function publish(
   const height = Math.round(width * (layout === "paired" && !("volumes" in data) ? 0.49 : 0.7));
   let picture: string;
   if ("volumes" in data) {
-    const plot = document.querySelector(".plots3 .js-plotly-plot");
-    if (!plot) throw Error("Select a solved plot in Results first.");
-    const src = await window.Plotly.toImage(plot, { format: "png", width, height });
+    const src = await captureVolume(width,height,true);
     picture = '<image y="' + font * 2 + '" width="' + width + '" height="' + height + '" href="' + src + '"/>';
   } else {
     const { values } = selected;
+    const limits = display?.limits, log = display?.log ?? false;
     const min = limits?.[0] ?? Math.min(...values),
       max = limits?.[1] ?? Math.max(...values);
     const bounds = [0, 1].map((axis) => {
@@ -67,10 +115,10 @@ export async function publish(
         height / 2 - (y - bounds[1][0] - dy / 2) * scale,
       ].join(","),
     );
-    const colors = palettes.Viridis;
+    const colors = palettes[display?.palette ?? "Viridis"];
     picture = data.cells
       .map((c, i) => {
-        const t = Math.max(0, Math.min(1, (values[i] - min) / (max - min || 1))) * (colors.length - 1);
+        const t = Math.max(0, Math.min(1, fraction(values[i], min, max, log))) * (colors.length - 1);
         const a = Math.floor(t),
           b = Math.ceil(t);
         const rgb = [1, 3, 5].map((k) =>
@@ -138,7 +186,7 @@ export async function publish(
         '" y="' +
         height * (0.2 + 0.15 * i) +
         '">' +
-        (max - ((max - min) * i) / 4).toPrecision(4) +
+        (log && max>min ? max*(Math.max(min/max,1e-6)**(i/4)) : max - ((max - min) * i) / 4).toPrecision(4) +
         "</text>";
     picture +=
       '<text x="' +
@@ -149,7 +197,7 @@ export async function publish(
       dx.toPrecision(4) +
       " × " +
       dy.toPrecision(4) +
-      " µm · cell samples</text>";
+      " µm · cell samples" + (log ? " · log" : "") + "</text>";
   }
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
@@ -162,17 +210,29 @@ export async function publish(
     (height + 2 * font) +
     '" font-family="Arial,sans-serif" font-size="' +
     font +
-    '" fill="#173454"><rect width="100%" height="100%" fill="white"/>' +
+    '" fill="#173454">' + (transparent && ["png","svg"].includes(format) ? "" : '<rect width="100%" height="100%" fill="white"/>') +
     picture +
     '<text x="' +
     font +
     '" y="' +
     1.5 * font +
     '" font-weight="bold">' +
-    escape(selected.name) +
+    escape(figureTitle ?? selected.name) +
     " (" +
     escape(selected.unit) +
     ")</text></svg>";
+  if (format === "print") {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;left:-200vw;top:0;width:100vw;height:100vh;border:0";
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument!;
+    doc.body.innerHTML = "<style>@page{size:landscape;margin:10mm}body{margin:0}svg{width:100%;height:95vh}</style>" + svg;
+    const printWindow = frame.contentWindow!;
+    printWindow.onafterprint = () => frame.remove();
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    printWindow.print();
+    return;
+  }
   const image = new Blob([svg], { type: "image/svg+xml" });
   if (format === "svg") {
     downloadBlob(image, name + ".svg");

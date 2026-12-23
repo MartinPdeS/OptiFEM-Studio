@@ -1,3 +1,4 @@
+import { palettes } from "./fieldScale";
 import { prepare } from "./project3";
 import { parse, type Project, type Result, type Point, type View } from "./model";
 import { parseVolume, type Volume, type Vec, type VolumeResult } from "./solid";
@@ -14,6 +15,9 @@ export type SectionState = {
   path?: Point[] | null;
   profile?: boolean;
   contours?: boolean;
+  smoothMap?: boolean;
+  contourLabels?: boolean;
+  scaleBar?: boolean;
   bounds?: [number, number] | null;
   runs: Reference[];
   jobs: Project[];
@@ -46,6 +50,14 @@ export type VolumeState = {
   options: {
     overlay: boolean;
     cross: boolean;
+    linked?: boolean;
+    resultGrid?: boolean;
+    isolines?: boolean;
+    animate?: boolean;
+    density?: number;
+    probeSeeds?: boolean;
+    sliceFlow?: boolean;
+    showMax?: boolean;
     arrows: number;
     ghost?: boolean;
     grid: boolean;
@@ -134,11 +146,23 @@ export async function openArchive(file: File): Promise<Payload> {
       !Array.isArray(options.overlays) ||
       !Number.isInteger(options.mode) ||
       !payload.model?.settings ||
-      payload.model.optifem !== 1 ||
-      (output &&
-        (!Array.isArray(output.field?.data) || !Array.isArray(output.profile?.data) || !Array.isArray(output.metrics)))
+      payload.model.optifem !== 1
     )
       throw Error("Invalid guided study.");
+    // The model is authoritative. Discard cached pictures without numerical samples.
+    if (output && !Array.isArray(output.field?.z)) {
+      delete payload.state.output;
+      delete payload.state.comparison;
+    } else if (output) {
+      const {x, y, z, bounds} = output.field;
+      if (!Array.isArray(x) || !Array.isArray(y) || !x.length || !y.length ||
+          !Array.isArray(bounds) || bounds.length !== 2 ||
+          bounds.some(point => !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) ||
+          z.length !== y.length || z.some(row => !Array.isArray(row) || row.length !== x.length) ||
+          !Array.isArray(output.profile?.curves) || !Array.isArray(output.metrics) ||
+          output.profile.curves.some(curve => !Array.isArray(curve.x) || !Array.isArray(curve.y) || curve.x.length !== curve.y.length))
+        throw Error("Invalid guided samples.");
+    }
     return payload;
   }
   const dimension = payload.kind === "volume" ? 3 : 2;
@@ -166,6 +190,9 @@ export async function openArchive(file: File): Promise<Payload> {
       ![0, 1, 2].includes(s.axis) ||
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
+      (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+      [s.options.isolines,s.options.animate,s.options.linked,s.options.resultGrid,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
+      (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
       !Array.isArray(s.probes) ||
       !Array.isArray(s.hidden) ||
       typeof s.quality !== "string" ||
@@ -207,7 +234,8 @@ export async function openArchive(file: File): Promise<Payload> {
         s.bounds[1] <= s.bounds[0])
     )
       throw Error("Invalid color range.");
-    if ([s.profile, s.contours].some((value) => value !== undefined && typeof value !== "boolean"))
+    if(s.palette!=="Auto" && !Object.hasOwn(palettes,s.palette)) throw Error("Invalid palette.");
+    if ([s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
       throw Error("Invalid display option.");
     if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
       throw Error("Invalid section settings.");

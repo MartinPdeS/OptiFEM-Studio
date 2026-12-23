@@ -1,6 +1,10 @@
 import { blank, example, item, Project, Kind, Material, Point } from "./model";
 import { resolve } from "./parameters";
 export const additions = [
+  ["Serpentine heater", "Coupled", "Compare Joule heating at the bends with the temperature peak near the lead."],
+  ["Heat capacity race", "Thermal", "Play the first 80 ns of two identical heaters with different heat capacities."],
+  ["Reactive screen", "Transport", "Trace two plumes through gaps in an absorbing screen."],
+  ["Defect lattice", "Photonics", "Narrow the central rail from 500 to 320 nm and compare confinement."],
   ["Heat pulses", "Thermal", "Play 20 ns of diffusion and see which hot spot cools faster."],
   ["Three-guide array", "Photonics", "Vary the pitch and find the mode with a dark center."],
   ["Air-hole fiber", "Fibers", "Change the diameter of six holes around a doped core."],
@@ -176,6 +180,64 @@ function experiment(name: ExampleName): Project {
     p.study.target = 2.5;
   }
   switch (name) {
+    case "Heat capacity race":
+      p.w = 6;
+      p.transient = { duration: 80, steps: 40, initial: 293.15, profile: "uniform" };
+      for (const sign of [-1, 1])
+        disk(sign < 0 ? "Low capacity" : "High capacity", sign * 1.4, 0, 1.2, {
+          k: 3, q: 8e14, capacity: sign < 0 ? 1e6 : 4e6,
+        });
+      break;
+    case "Serpentine heater": {
+      p.w = 6;
+      p.h = 3;
+      p.physics = { optical: false, electric: "current", heat: true };
+      p.study.res = 60;
+      p.bg.sigma = 0.001;
+      p.bc.electric[0].value = 4;
+      const trace = { sigma: 600, k: 8 };
+      // Only the two leads touch the voltage boundaries.
+      rect("Input", -2.5, 0.9, 1, 0.3, trace);
+      for (let i = 0; i < 5; i++) {
+        const x = i - 2;
+        rect("Leg " + (i + 1), x, 0, 0.3, 2.1, trace);
+        if (i < 4) rect("Bend " + (i + 1), x + 0.5, i % 2 ? 0.9 : -0.9, 0.7, 0.3, trace);
+      }
+      rect("Output", 2.5, -0.9, 1, 0.3, trace);
+      break;
+    }
+    case "Reactive screen": {
+      p.w = 6;
+      p.h = 3;
+      p.physics = { optical: false, electric: "off", heat: false };
+      p.study.res = 60;
+      p.study.order = 1;
+      rect("Feed", -2.4, 0, 0.4, 2.4, {});
+      rect("Middle absorber", -0.5, 0, 0.5, 0.8, {});
+      for (const sign of [-1, 1])
+        rect(sign < 0 ? "Lower absorber" : "Upper absorber", -0.5, sign * 1.2, 0.5, 0.6, {});
+      const absorber = { diffusion: 1e-9, reaction: 90000, source: 0 };
+      p.equations = [{
+        name: "Tracer", unit: "1", diffusion: 1e-9, reaction: 500, source: 0,
+        drift: [0.012, 0], coupling: [0],
+        regions: {
+          1: { diffusion: 1e-9, reaction: 500, source: 30000 },
+          2: absorber, 3: { ...absorber }, 4: { ...absorber },
+        },
+        faces: Array.from({ length: 4 }, () => ({ kind: "fixed", value: 0 })),
+      }];
+      break;
+    }
+    case "Defect lattice":
+      p.w = 5;
+      p.h = 2.4;
+      p.parameters = "defect = 500 nm";
+      for (let i = -3; i <= 3; i++) {
+        const rail = rect(i ? "Rail " + (i + 4) : "Defect", 0.64 * i, 0, i ? 0.32 : 0.5, 0.22, {});
+        if (!i) rail.bind = { w: "defect" };
+      }
+      Object.assign(p.study, { res: 32, count: 3, target: 2.45 });
+      break;
     case "Drifting plume":
     case "Diffusion relay": {
       const relay = name === "Diffusion relay";

@@ -1,7 +1,6 @@
 """Local browser workspace. Launch with the OptiFEM-Studio command."""
 
 import argparse
-import json
 from dataclasses import dataclass, replace
 from functools import lru_cache
 import numpy as np
@@ -187,7 +186,6 @@ def _raster(*, space):
 
 def _figures(*, modes, cavity, number, quantity, part, overlays, direction="Auto", probe=None, geometry=None):
     """Return a cell field map and a probe cut or EME length scan."""
-    import plotly.graph_objects as go
 
     electric = modes.electric[:, :, number]
     magnetic = modes.magnetic[:, :, number]
@@ -208,54 +206,21 @@ def _figures(*, modes, cavity, number, quantity, part, overlays, direction="Auto
         unit = "log₁₀ |" + unit + "|"
     x, y, owners = _raster(space=modes.space)
     image = np.where(owners >= 0, values[owners], np.nan)
-    signed = values.min() < 0 and "Log" not in overlays
-    palette = ["#101930", "#233576", "#633a9b", "#af4086", "#ef6855", "#ffae49", "#fff4a8"]
-    if quantity in ("Potential", "Electric field"):
-        palette = "Viridis"
-    if signed:
-        palette = "RdBu_r"
-    phase = part == "Phase" and quantity in _FIELDS[2:] and "Log" not in overlays
-    if phase:
-        palette = "Twilight"
-    scale = dict(zmin=-np.pi, zmax=np.pi) if phase else dict(zmid=0 if signed else None)
-    if np.ptp(values) == 0:
-        scale = dict(zmin=min(0, values[0]), zmax=max(0, values[0]) or 1)
-    tick_format = ".4~s" if np.max(abs(values)) >= 1e4 else ".5~g"
-    field = go.Figure(
-        go.Heatmap(
-            x=x,
-            y=y,
-            z=image,
-            colorscale=palette,
-            **scale,
-            colorbar=dict(title=dict(text=unit, side="top"), thickness=11, len=0.88, outlinewidth=0, ticklen=4, tickcolor="#708193", tickformat=tick_format),
-            hoverongaps=False,
-            hovertemplate="x %{x:.3f} µm · y %{y:.3f} µm<br>%{z:.5g} " + unit + "<extra></extra>",
-        )
-    )
+    bounds = modes.space.points * 1e6
+    field = dict(x=x, y=y, z=image, unit=unit, bounds=[bounds.min(axis=0).tolist(), bounds.max(axis=0).tolist()],
+                 phase=part == "Phase" and quantity in _FIELDS[2:] and "Log" not in overlays, outlines=[])
     if "Mesh" in overlays:
         ring = modes.space.cells[:, [0, 3, 1, 4, 2, 5, 0] if modes.space.order == 2 else [0, 1, 2, 0]]
-        lines = np.full((len(ring), ring.shape[1] + 1, 2), np.nan)
-        lines[:, :-1] = modes.space.points[ring] * 1e6
-        u, v = lines.reshape(-1, 2).T
-        field.add_scatter(x=u, y=v, mode="lines", line=dict(width=0.6, color="rgba(210,240,255,.48)"), hoverinfo="skip")
+        field["mesh"] = bounds[ring].tolist()
     if geometry and "Core" in overlays:
         preset = geometry["preset"]
         radius = geometry["width"]
-        outline = dict(line=dict(color="white", width=1.5), opacity=0.85)
         if preset == "Step-index fiber":
-            field.add_shape(type="circle", x0=-radius, x1=radius, y0=-radius, y1=radius, **outline)
+            field["outlines"].append(dict(radius=radius))
         elif preset != "EME cavity":
             offset = (radius + geometry["gap"]) / 2 if preset == "Directional coupler" else 0
             for center in [-offset, offset] if offset else [0]:
-                field.add_shape(type="rect", x0=center - radius / 2, x1=center + radius / 2, y0=-geometry["height"] / 2, y1=geometry["height"] / 2, **outline)
-    style = dict(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#c0c6ce", size=11, family="Arial, sans-serif"), hoverlabel=dict(bgcolor="#252a31", font_color="white"))
-    field.update_layout(**style, uirevision=str(geometry), margin=dict(t=12, l=51, r=6, b=47), showlegend=False, xaxis=dict(title="x (µm)", constrain="domain"), yaxis=dict(title="y (µm)", scaleanchor="x", constrain="domain"))
-    # Constrain the view to the mesh even when an outline crosses a symmetry plane.
-    bounds = modes.space.points * 1e6
-    field.update_xaxes(range=[bounds[:, 0].min(), bounds[:, 0].max()], domain=[0, 1], showgrid=False, zeroline=False, title_standoff=8)
-    field.update_yaxes(range=[bounds[:, 1].min(), bounds[:, 1].max()], domain=[0, 1], showgrid=False, zeroline=False, title_standoff=8)
-    profile = go.Figure()
+                field["outlines"].append(dict(center=center, width=radius, height=geometry["height"]))
     if cavity is None or isinstance(cavity, _BiasStudy):
         vertical = direction == "Vertical" or (direction == "Auto" and quantity == "Temperature")
         axis, samples, lines = ("x", x, image.T) if vertical else ("y", y, image)
@@ -263,25 +228,17 @@ def _figures(*, modes, cavity, number, quantity, part, overlays, direction="Auto
         if probe:
             index = np.argmin(abs(samples - probe[axis]))
         coordinate = samples[index]
-        # Two strokes keep the probe legible over both ends of a color scale.
-        for color, width in (("rgba(10,22,32,.65)", 2.5), ("white", 1.4)):
-            stroke = dict(line_dash="dot", line_color=color, line_width=width)
-            if vertical:
-                field.add_vline(x=coordinate, **stroke)
-            else:
-                field.add_hline(y=coordinate, **stroke)
-        profile.add_scatter(x=y if vertical else x, y=lines[index], mode="lines", line=dict(color="#78bbf9", width=2), hovertemplate="%{x:.3f} µm<br>%{y:.5g} " + unit + "<extra></extra>")
-        profile.update_layout(xaxis_title="y (µm)" if vertical else "x (µm)", yaxis_title=unit)
+        field["cut"] = {axis: float(coordinate)}
+        profile = dict(horizontal="y (µm)" if vertical else "x (µm)", vertical=unit,
+                       curves=[dict(x=y if vertical else x, y=lines[index], name=quantity)])
         title = f"{'Vertical' if vertical else 'Horizontal'} cut · {axis} = {coordinate:.3g} µm"
     else:
         lengths, transmission, reflection, mismatch = cavity
-        for trace, label, color in ((transmission, "Transmission", "#78bbf9"), (reflection, "Reflection", "#ffab68")):
-            profile.add_scatter(x=lengths, y=trace[:, number], name=label, mode="lines", line=dict(color=color))
-        profile.update_layout(xaxis_title="Cavity length (µm)", yaxis_title="Power fraction", legend=dict(orientation="h", y=1.3))
+        profile = dict(horizontal="Cavity length (µm)", vertical="Power fraction", curves=[
+            dict(x=lengths, y=transmission[:, number], name="Transmission"),
+            dict(x=lengths, y=reflection[:, number], name="Reflection"),
+        ])
         title = f"Port {number + 1} · mismatch {mismatch:.1e}"
-    profile.update_layout(**style, margin=dict(t=8, l=52, r=15, b=40))
-    profile.update_xaxes(title_standoff=5, gridcolor="#32373e", zeroline=False, nticks=5, automargin=True)
-    profile.update_yaxes(title_standoff=5, gridcolor="#32373e", zeroline=False, nticks=5, automargin=True, tickformat=tick_format if cavity is None or isinstance(cavity, _BiasStudy) else ".3~g")
     return field, profile, title
 
 
@@ -296,9 +253,8 @@ def preset_view(*, request):
     Returns
     -------
     dict
-        Two Plotly figures, diagnostics, mode choices and CSV text.
+        Field samples and profile curves, diagnostics, mode choices and CSV text.
     """
-    from plotly.io import to_json
 
     settings = _validate_project(data=request)
     modes, cavity = _simulate(**settings)
@@ -312,19 +268,17 @@ def preset_view(*, request):
     if quantity not in quantities:
         raise ValueError("Select an available quantity.")
     field, profile, title = _figures(modes=modes, cavity=cavity, number=number, quantity=quantity, part=request.get("part", "Magnitude"), overlays=request.get("overlays", ["Core"]), direction=request.get("direction", "Auto"), probe=request.get("probe"), geometry=settings)
-    if request.get("light"):
-        for figure in (field, profile):
-            figure.update_layout(template="plotly_white", font_color="#36485c")
-            figure.update_xaxes(gridcolor="#d9e0e8")
-            figure.update_yaxes(gridcolor="#d9e0e8")
-        profile.data[0].line.color = "#135ba8"
     metrics = [("Effective area", f"{modes.effective_area[number] * 1e12:.5g} µm²"), ("Residual", f"{modes.residuals[number]:.2e}"), ("Triangles", f"{len(modes.space.cells):,}")]
     if isinstance(cavity, _BiasStudy):
         metrics[:0] = [*cavity.metrics, ("Δ effective index", f"{cavity.shift[number]:+.5g}")]
     elif cavity is not None:
         metrics.insert(0, ("Transmission", f"{cavity[1][-1, number]:.2%}"))
-    # Lists keep the pinned reference usable across Plotly's binary array versions.
-    curves = [dict(x=t.x.tolist(), y=t.y.tolist(), name=t.name or quantity) for t in profile.data]
+    # Missing cells outside the mesh are gaps, including on the probe line.
+    for series in [field, *profile["curves"]]:
+        for key in ("x", "y", "z"):
+            if key in series:
+                samples = series[key]
+                series[key] = np.where(np.isfinite(samples), samples, None).tolist()
     if isinstance(cavity, _BiasStudy):
         rows = ["mode,wavelength_m,bias_V,n_real,delta_n_real,effective_area_m2,residual"] + [
             f"{i + 1},{modes.wavelength},{settings['gap']},{index.real},{cavity.shift[i]},{area},{residual}" for i, (index, area, residual) in enumerate(zip(modes.effective_indices, modes.effective_area, modes.residuals))
@@ -334,7 +288,7 @@ def preset_view(*, request):
         rows = ["length_um,port_mode,transmission,reflection"] + [f"{length},{i + 1},{t},{r}" for length, ts, rs in zip(lengths, transmission, reflection) for i, (t, r) in enumerate(zip(ts, rs))]
     else:
         rows = ["mode,wavelength_m,n_real,n_imag,effective_area_m2,residual"] + [f"{i + 1},{modes.wavelength},{index.real},{index.imag},{area},{residual}" for i, (index, area, residual) in enumerate(zip(modes.effective_indices, modes.effective_area, modes.residuals))]
-    return dict(field=json.loads(to_json(field)), profile=json.loads(to_json(profile)), curves=curves, title=title, quantity=quantity, quantities=quantities, metrics=metrics, indices=modes.effective_indices.real.tolist(), csv="\n".join(rows))
+    return dict(field=field, profile=profile, title=title, quantity=quantity, quantities=quantities, metrics=metrics, indices=modes.effective_indices.real.tolist(), csv="\n".join(rows))
 
 
 def create_app():
@@ -363,7 +317,7 @@ def main() -> None:
 
         app = create_app()
     except ModuleNotFoundError as error:
-        if error.name not in ("uvicorn", "websockets", "fastapi", "starlette", "plotly"):
+        if error.name not in ("uvicorn", "websockets", "fastapi", "starlette"):
             raise
         parser.error('Install the GUI with python -m pip install "OptiFEM-Studio"')
     uvicorn.run(app, host="127.0.0.1", port=args.port, ws="websockets-sansio", access_log=False)

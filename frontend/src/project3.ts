@@ -1,3 +1,4 @@
+import {dimensions} from "./inspection";
 import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { indexAt, solids, expressions } from "./parameters";
 import type { Mode } from "./modes";
@@ -146,12 +147,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.items.length && p.items[0].op !== "layer")
     issues.push({ mode: "Geometry", message: "Start with a material layer.", item: 0 });
   p.items.forEach((s, i) => {
-    const a = ((s.angle ?? 0) * Math.PI) / 180;
-    const dims = [
-      Math.abs(Math.cos(a)) * s.size[0] + Math.abs(Math.sin(a)) * s.size[1],
-      Math.abs(Math.sin(a)) * s.size[0] + Math.abs(Math.cos(a)) * s.size[1],
-      s.size[2],
-    ];
+    const dims=dimensions(s);
     if (s.center.some((v, k) => Math.abs(v) * 2 + dims[k] > p.size[k] + 1e-10))
       issues.push({ mode: "Geometry", message: s.name + " exceeds domain.", item: i });
     else if (p.physics === "scattering" && s.center.some((v, k) => Math.abs(v) * 2 + dims[k] >= p.size[k]))

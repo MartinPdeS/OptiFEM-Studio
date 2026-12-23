@@ -1,11 +1,11 @@
 import { Bindings } from "./bindings";
-import { useImperativeHandle, useEffect, useState } from "react";
+import { useMemo, useImperativeHandle, useEffect, useState } from "react";
 import { BookOpen, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import type { Project, Result } from "./model";
 import { type Volume, type VolumeResult, type Scalar } from "./solid";
-import { checks, type Finding } from "./bench";
+import type { Finding } from "./checks";
 import { derive } from "./derived";
 import { publish } from "./publication";
 import "./inspector.css";
@@ -16,9 +16,12 @@ type Props = {
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
   canPublish: boolean;
+  figureTitle?: string;
+  scale?: import("./publication").FigureScale;
   locate: (item: Finding) => void;
   ref: React.Ref<(page: InspectorPage) => void>;
   model: Project | Volume;
+  warnings: Finding[];
   data?: Result | VolumeResult | null;
   solved?: Project | Volume;
   field: number;
@@ -29,6 +32,7 @@ type Props = {
   current: number;
   restore: (i: number) => void;
   remove: (i: number) => void;
+  bindingTarget?: number;
   bind?: (draft: Volume) => void;
 };
 
@@ -37,11 +41,14 @@ export function Inspector({
   ref,
   locate,
   model,
+  warnings,
   data,
   solved,
   field,
   busy,
   canPublish,
+  scale,
+  figureTitle,
   onRun,
   archive,
   equations,
@@ -50,6 +57,7 @@ export function Inspector({
   current,
   restore,
   remove,
+  bindingTarget,
   bind,
 }: Props) {
   const [page, show] = useState<InspectorPage | null>(null),
@@ -57,7 +65,8 @@ export function Inspector({
   const [error, fail] = useState(""),
     [layout, setLayout] = useState("field"),
     [font, resize] = useState(20),
-    [width, size] = useState(1400),
+    [width, size] = useState(1600),
+    [transparent, clear] = useState(false),
     [formula, write] = useState("f1 * 2");
   function open(next: InspectorPage | null) {
     fail("");
@@ -70,9 +79,11 @@ export function Inspector({
     const id = setTimeout(() => restore(current <= 0 ? runs.length - 1 : current - 1), 950);
     return () => clearTimeout(id);
   }, [current, playing, busy, page, runs.length, restore]);
-  const mesh =
-    data && ("volumes" in data ? data.quality.minimum : data.quality.reduce((min, q) => Math.min(min, q), Infinity));
-  const warnings = checks(model, data ?? null);
+  const mesh = useMemo(() =>
+    data && ("volumes" in data ? data.quality.minimum : data.quality.reduce((min, q) => Math.min(min, q), Infinity)),
+    [data]);
+  const inspected = solved ?? model;
+  const blocked = warnings.some((item) => item.severity === "Error");
   const groups = new Map<string, Finding[]>();
   for (const warning of warnings) {
     const target = [warning.mode, warning.item, warning.boundary].join("/");
@@ -97,7 +108,8 @@ export function Inspector({
         <button
           data-action="checks"
           aria-label="Checks"
-          title="Model checks"
+          data-help={blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No issues detected. Check convergence before relying on a result."}
+          data-blocked={blocked}
           className={warnings.length ? "has-findings" : ""}
           onClick={() => open("Checks")}
         >
@@ -134,6 +146,7 @@ export function Inspector({
             <fieldset disabled={busy}>
               {page === "Parameters" && model.format === 3 && bind && (
                 <Bindings
+                  initial={bindingTarget}
                   model={model}
                   apply={(next) => {
                     bind(next);
@@ -154,7 +167,7 @@ export function Inspector({
               )}
               {page === "Checks" && (
                 <>
-                  <h4>Preflight · {model.format}D</h4>
+                  <h4>{data?.fields.length ? "Solution checks" : "Preflight"} · {model.format}D</h4>
                   {warnings.length ? (
                     Array.from(groups, ([target, group]) => (
                       <button
@@ -180,20 +193,19 @@ export function Inspector({
                     ))
                   ) : (
                     <p>
-                      <CircleCheck /> No issues in preliminary checks
+                      <CircleCheck /> No issues detected
                     </p>
                   )}
-                  <p>Engine validation also runs during mesh generation and solution.</p>
+
 
                   {data && (
                     <>
                       <p>
                         {data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements
                       </p>
-                      {"heatImbalance" in data && data.heatImbalance !== undefined && (
+                      {data.heatImbalance !== undefined && (
                         <p>
                           Heat imbalance · {data.heatImbalance.toPrecision(3)}%
-                          {data.heatImbalance > 1 ? " · check sink and resolution" : ""}
                         </p>
                       )}
                       {"ports" in data && data.ports && model.format === 3 && (
@@ -219,8 +231,8 @@ export function Inspector({
                           {data.resources.seconds.toPrecision(3)} s estimated
                         </p>
                       )}
-                      {model.equations && (
-                        <p>{data.points.length * model.equations.length} scalar unknowns before constraints</p>
+                      {inspected.equations && (
+                        <p>{data.points.length * inspected.equations.length} scalar unknowns before constraints</p>
                       )}
                       {"diagnostics" in data && data.diagnostics && <p>System size · {data.diagnostics.unknowns}</p>}
                       {data.peakBytes && <p>Measured peak {(data.peakBytes / 1048576).toFixed(1)} MiB</p>}
@@ -335,15 +347,18 @@ export function Inspector({
                           </select>
                         </label>
                       )}
+                      <label data-help="Use a transparent background for SVG and PNG figures.">
+                        Transparent background<input type="checkbox" checked={transparent} onChange={event=>clear(event.target.checked)}/>
+                      </label>
                       <NumberBox label="Image width" unit="px" min={800} max={4096} integer value={width} onChange={size} />
                       <NumberBox label="Font size" unit="px" min={12} max={36} integer value={font} onChange={resize} />
                       <p>
                         {model.format === 3
                           ? "Image exports embed the current WebGL view as pixels."
-                          : "Vector polygons use raw cell values with a linear Viridis scale."}{" "}
+                          : "Vector polygons use the selected color scale and raw cell samples."}{" "}
                         CSV and Python use the selected run. Derived fields are listed in the report.
                       </p>
-                      {["HTML report", "SVG", "PNG", "CSV", "Python"].map((item, i) => (
+                      {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF"].map((item, i) => (
                         <button
                           key={item}
                           onClick={() => {
@@ -354,15 +369,17 @@ export function Inspector({
                               solved ?? model,
                               data!,
                               field,
-                              ["html", "svg", "png", "csv", "py"][i],
+                              ["html", "svg", "png", "csv", "py", "print"][i],
                               font,
                               width,
-                              undefined,
+                              scale,
                               layout,
+                              transparent,
+                              figureTitle,
                             ).catch((err) => fail(err.message));
                           }}
                         >
-                          {item} ↓
+                          {item}{item==="Print / PDF" ? "" : " ↓"}
                         </button>
                       ))}
                     </>

@@ -279,7 +279,9 @@ export function Sizing({
         )}
         <NumberBox
           label="Target spacing"
-          help="Set the base cell size in µm. Smaller spacing increases the number of elements."
+          help={p.physics === "wave"
+            ? "Reduce spacing and check that reflection and transmission stay stable."
+            : "Set the base cell size. Smaller spacing increases the number of elements."}
           unit="µm"
           min={Math.max(...p.size) / maxIntervals}
           value={+spacing.toPrecision(6)}

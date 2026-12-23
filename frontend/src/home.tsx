@@ -1,3 +1,4 @@
+import { recoverVolume } from "./recovery";
 import { Options } from "./options";
 import { Devices } from "./devices";
 import { useState } from "react";
@@ -26,6 +27,12 @@ const gallery = [
     .map(([name, group, hint]) => ({ name, group, hint, dimension: "3D" as const })),
 ];
 const featured = [
+  "Comb capacitor",
+  "Heat capacity race",
+  "Reactive screen",
+  "Fabry-Perot cavity",
+  "Serpentine heater",
+  "Defect lattice",
   "Heat pulses",
   "Drifting plume",
   "Thermal vias",
@@ -41,6 +48,7 @@ const priority = new Map(featured.map((name, index) => [name, index]));
 const topics = [...new Set(gallery.map((model) => model.group))].sort();
 
 export function Home({ bend, newDrawing, open, launch, resume, drop, copies, load, remove }: Props) {
+  const [canResumeVolume] = useState(() => !!recoverVolume());
   const [hasVolume] = useState(() => {
     try {
       return !!sessionStorage.getItem("ofem-volume");
@@ -104,7 +112,7 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
             Open project
           </button>
           <Devices bend={bend} />
-          {hasVolume && !resume && (
+          {canResumeVolume && !resume && (
             <button onClick={() => location.assign("/?volume")}>
               <History />
               Resume 3D draft

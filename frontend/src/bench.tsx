@@ -2,87 +2,10 @@ import { Options } from "./options";
 import { expressions, resolve } from "./parameters";
 import { useState, useRef, useEffect } from "react";
 import { Play } from "lucide-react";
-import type { Project, Result } from "./model";
+import type { Project } from "./model";
 import { numeric } from "./model";
-import type { Volume, VolumeResult } from "./solid";
-import { prepare, validate, type Issue } from "./project3";
-import { checkEquations } from "./equations";
-
-export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean };
-export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
-  const findings: Finding[] = [];
-  if (model.format === 3) {
-    for (const issue of validate(model, mesh && "volumes" in mesh ? mesh : null))
-      findings.push({ ...issue, severity: "Error" });
-    if (mesh && "volumes" in mesh && mesh.resources?.warning)
-      findings.push({ mode: "Mesh", message: mesh.resources.warning, severity: "Error" });
-  } else {
-    const { heat, optical, electric } = model.physics;
-    if (!model.equations) {
-      if (!heat && !optical && electric === "off")
-        findings.push({ mode: "Physics", message: "Add at least one field.", severity: "Error" });
-      if (heat && !model.transient && !model.bc.heat.some((c) => c.type === "fixed" || (c.type === "film" && c.value > 0)))
-        findings.push({
-          mode: "Physics",
-          boundary: true,
-          message: "Set a temperature or convection boundary.",
-          severity: "Error",
-        });
-      if (electric !== "off" && !model.bc.electric.some((c) => c.type === "fixed"))
-        findings.push({ mode: "Physics", boundary: true, message: "Set a voltage reference.", severity: "Error" });
-      const media = [model.bg, ...model.items.filter((s) => s.op === "layer").map((s) => s.mat)];
-      if (optical && heat && model.coupling?.thermal !== false && !media.some((m) => m.dn))
-        findings.push({ mode: "Materials", message: "Thermo-optic link has zero dn/dT throughout.", severity: "Tip" });
-      if (optical && electric !== "off" && model.coupling?.pockels !== false && !media.some((m) => m.r))
-        findings.push({ mode: "Materials", message: "Pockels link has zero response throughout.", severity: "Tip" });
-    }
-    model.items.forEach((s, item) => {
-      if (Math.abs(s.x) + s.w / 2 > model.w / 2 + 1e-10 || Math.abs(s.y) + s.h / 2 > model.h / 2 + 1e-10)
-        findings.push({ mode: "Geometry", item, message: s.name + " extends beyond the domain.", severity: "Warning" });
-      if (
-        !model.equations &&
-        s.op === "layer" &&
-        ((heat && s.mat.k <= 0) ||
-          (electric === "current" && s.mat.sigma <= 0) ||
-          (electric === "static" && s.mat.eps <= 0))
-      )
-        findings.push({ mode: "Materials", item, message: "Check properties of " + s.name + ".", severity: "Error" });
-    });
-  }
-  if (!model.equations) {
-    const n = Math.max(model.bg.n, ...model.items.map((s) => s.mat.n));
-    const samples =
-      model.format === 2
-        ? model.physics.optical
-          ? ((model.study.wavelength / 1000 / n) * model.study.res) / Math.max(model.w, model.h)
-          : Infinity
-        : ["wave", "scattering"].includes(model.physics)
-          ? model.wavelength / n / Math.max(...model.size.map((v, i) => v / model.grid[i]))
-          : Infinity;
-    if (samples < 6)
-      findings.push({
-        mode: "Mesh",
-        message: "Under six intervals per shortest wavelength. Check refinement.",
-        severity: "Warning",
-      });
-    if (
-      model.format === 3 &&
-      model.physics === "wave" &&
-      model.pml &&
-      (model.pml * model.size[2]) / model.grid[2] < model.wavelength / model.bg.n / 2
-    )
-      findings.push({ mode: "Mesh", message: "Thin PML. Check an absorber sweep.", severity: "Warning" });
-  }
-  if (model.equations)
-    try {
-      checkEquations(model.equations, model.format);
-    } catch (e) {
-      findings.push({ mode: "Physics", message: (e as Error).message, severity: "Error" });
-    }
-  if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < 0.1) : mesh.quality.minimum < 0.1))
-    findings.push({ mode: "Mesh", message: "Element quality below 0.1. Inspect the grid.", severity: "Warning" });
-  return findings;
-}
+import type { Volume } from "./solid";
+import { prepare } from "./project3";
 
 export type Dial = { key: string; value: number; unit: string; set: (value: number) => void };
 export function ExperimentControls({
@@ -184,8 +107,10 @@ export function Promote({
   source,
   values,
   apply,
+  onError,
 }: {
   source: string;
+  onError?: (message: string) => void;
   values: { axis: number; name: string; value: number }[];
   apply: (source: string, name: string, index: number) => void;
 }) {
@@ -198,7 +123,13 @@ export function Promote({
       value=""
       onPick={(nextValue) => {
         const choice = values[Number(nextValue)];
-        const used = expressions(source).vars;
+        let used;
+        try {
+          used = expressions(source).vars;
+        } catch (error) {
+          onError?.((error as Error).message);
+          return;
+        }
         let name = choice.name;
         for (let i = 2; used.has(name); i++) name = choice.name + i;
         apply((source.trim() ? source.trim() + "\n" : "") + name + " = " + choice.value + " um", name, choice.axis);

@@ -6,6 +6,21 @@ Choose **New 3D model** on the home screen or go directly to
 independent. The separate **3D surface** option in the cross-section
 editor uses height to display a scalar.
 
+In **Geometry**, choose **Presentation view** beside the camera to hide
+handles, axes, outlines and the grid. Orbit the shaded model and export
+a PNG. Switch the view off to manipulate solids again. Contact shading
+uses screen-space ambient occlusion on compatible WebGL 2 devices.
+Lighting effects never change the colors of the solved field.
+
+Choose **Publication** for a white background with edge outlines.
+**Explode** separates layers vertically in construction order. **Opacity**
+reveals internal layers, and **Cut Z** hides geometry above the selected
+height. These controls affect only the preview and its PNG export. Return
+to the editing view to measure the original geometry.
+
+In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
+part of a command and press Enter to run the first match.
+
 Numeric fields choose an SI prefix for large or small values. For example,
 a heat source of 1e14 W/m³ appears as 100 TW/m³. A bare number
 uses the displayed unit. You can also enter 500 GW/m³ directly.
@@ -57,6 +72,13 @@ Wave models show their excitation and boundary settings together.
 For your own scalar fields, open **Custom equations** in either editor.
 Use **Edit equations** to revise an existing system.
 
+In **Physics**, right-click a visible solid or an empty part of the domain
+box. The menu names the target and lists supported conditions. For an
+axis-aligned box or a cylinder end cap, check the named face before
+selecting a condition. For curved walls and shapes without named planes,
+the menu offers the **whole surface**. To select a smaller patch use
+**Boundaries** and pick mesh triangles.
+
 Open **Boundaries** to edit conditions while keeping the equations
 in view. In 2D, select an edge on the canvas or in the panel. **All**
 shows all four edges again. In 3D electrical and thermal models,
@@ -98,6 +120,19 @@ and field palettes keep their own scales.
    lengths in µm, or type an expression such as 850 nm or 1 µm / 2.
    Press Escape to return to selection. Shift-click a second layer in
    the tree to combine it with the first.
+#. In **Scale**, double-click a dimension in the viewport. Enter a value
+   such as 250 nm and press Enter. Dimensions bound to parameters are
+   read-only here. **Snap** uses the centres and bounding faces of
+   nearby solids and the domain during translation.
+#. Choose **Measure** and pick two points on solid surfaces to read their
+   distance. A third point gives the angle at the second point and the area
+   of the triangle. With **Snap** enabled, picking near a corner, edge
+   midpoint or face centre on an axis-aligned box snaps to it.
+#. Select an independent layer and choose **Create array** beside Duplicate.
+   Rectangular arrays use signed centre spacing along x and y. Circular
+   arrays rotate around a vertical axis through **Axis X** and **Axis Y**.
+   Counts include the original. Check the preview and any overlaps before
+   adding the copies. Undo removes the entire new set in one step.
 #. Select **Domain** for the three sizes and background assignment.
    **Add** inserts a box, sphere, cylinder parallel to z or polygon
    extrusion. Enter extrusion vertices in perimeter order as x,y pairs
@@ -152,6 +187,10 @@ and field palettes keep their own scales.
    the base grid or another region to make room for more refinement.
    **−** multiplies the spacing by 1.25 up to the base
    spacing. Use the reset arrow to restore automatic sizing.
+   When a finer global grid exceeds the budget, Studio tries smaller
+   steps toward the requested intervals. Review the applied grid in
+   **Axis intervals**. This adjustment limits cost. It does not estimate
+   discretization error.
    Presets and target spacing changes
    scale explicit local sizes by the cube root of the ratio of old to
    new base cell counts. Advanced per-axis edits keep explicit sizes
@@ -234,13 +273,23 @@ is interpolated onto those nodes. **Export fields** writes the original
 selected solution.
 
 Under **Point probe**, enter coordinates in µm and press **+**, or
-choose **Place probe** and click the 3D field. Each pick ends placement.
+choose **Place probe** and click the 3D field. Drag instead to place both
+endpoints of a line profile. Drag a numbered pin to reposition a probe on
+the visible field. Each pick ends placement.
 Escape cancels it. Numbers on the plot match the readings in the
 sidebar. The last two probes define a line profile. Select another field
 to update the readings at the same positions. Selecting a scalar field
 while viewing **Streamlines** switches the plot to **Slice**. The volume
 integral uses cell samples when available. Surface integrals use nodal
 values over the region's entire fitted boundary.
+
+In a single **Slice** view, select **Measure slice region** and drag
+between opposite corners on the 3D field. The rectangle follows the
+slice axes. Studio clips the displayed triangles to the rectangle, then
+integrates their linear interpolants to calculate the area, mean and
+integral. The integral uses square micrometres times the displayed field
+unit. This measures a planar section, distinct from the integral over the
+fitted 3D boundary. Moving the plane clears the rectangle.
 
 To reuse a drawing, choose **Extrude in 3D** in the 2D command palette
 or open a section archive in 3D Studio. The transfer copies the current
@@ -250,6 +299,32 @@ Parameter bindings, tensors, mode settings and coupled optical responses
 do not carry over. Optical drawings become finite scatterers occupying
 half of the z extent. Wide devices can excite modes beyond the TEM model.
 
+Explore a linked section
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Thermal vias**, solve and select **Slice**. Under **Plot settings**
+enable **Linked section** and **Isolines**. The second view draws the same
+cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt-drag on Windows or Linux) to rotate the cut, or use
+**Oblique plane** to enter a normal. **Mesh overlay** outlines the
+intersections of the actual tetrahedra on both views. Choose **Place probe**
+and click the flat map to read a value at the corresponding 3D position.
+Moving the section leaves that probe fixed. The **Domain maximum** marker
+can lie outside the current slice.
+
+**Heat flux lines** adds paths to the temperature slice. Select
+**Streamlines** to see magnitude-colored tubes. Move the seed plane with the slider. Adjust
+line density under **Plot settings**. For a specific location, place
+a probe on a slice, then choose **Seed at probes** in Streamlines.
+**Animate direction** moves
+markers along the paths to indicate orientation. The marker speeds are
+illustrative. Interpolation can smooth abrupt changes at interfaces.
+
+For **Empty TEM guide**, solve and select **Re Ey** in **Slice**.
+Choose **Play phase** to rotate the real and imaginary field components
+through one cycle. **Phase angle** in **Plot settings** sets the angle
+manually. The field uses a fixed symmetric range during playback.
+The exported dataset retains the original complex components.
+
 Inspect a dielectric sphere
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -258,7 +333,23 @@ interpolated voltage on the sphere and electric field lines through
 the surrounding volume. Choose **Place probe** and click a field point to inspect its coordinates
 and value. Switch from potential to electric field to examine the poles.
 For potential, probes and slices interpolate nodal values inside the containing tetrahedron.
-Volume and isosurface plots resample this field on a regular display grid. Derived quantities can be smoothed across material jumps.
+**Isosurface** finds the selected value along the edges of each tetrahedron.
+It draws triangles through these crossings. Shading helps reveal the shape.
+Every point on the surface represents the same field level.
+
+**Volume** samples the linear nodal field on a regular display grid with at
+least 28 intervals along each axis. Three.js combines samples along the
+viewing ray. The threshold hides lower values. With **Place probe** active,
+clicking the volume selects the first visible sample along that ray.
+The probe evaluates the solution at that position on the original mesh.
+Small features can disappear between display samples, and nodal averaging
+can smooth discontinuities at material boundaries. Use **Slice** with
+**Raw elements** to inspect discontinuous cell data.
+
+The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
+right-drag to pan. Moving a slice or changing a threshold preserves the
+view. The view cube animates to the selected axis unless reduced motion
+is enabled on your device.
 
 **Plot settings → Surface range** fits the colors to the sampled boundary of an isolated
 curved solid. Turn it off to compare with the full domain. The inspector

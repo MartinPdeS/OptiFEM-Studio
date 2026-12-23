@@ -328,7 +328,6 @@ canvas {
   outline: none !important;
 }
 .coords,
-.progress,
 .welcome,
 .placeholder {
   position: absolute;
@@ -369,7 +368,6 @@ h2 {
   pointer-events: auto;
   height: 34px;
 }
-.progress,
 .alert {
   left: 50%;
   transform: translateX(-50%);
@@ -379,21 +377,6 @@ h2 {
   border-radius: 6px;
   bottom: 24px;
   box-shadow: 0 6px 22px #0003;
-}
-.progress i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--blue);
-  border-right-color: transparent;
-  border-radius: 50%;
-  margin-right: 8px;
-  animation: rotate 0.7s linear infinite;
-}
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .alert {
   position: fixed;

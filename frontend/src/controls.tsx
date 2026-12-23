@@ -19,12 +19,12 @@ import {
 } from "lucide-react";
 import { supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
 
-export function ProbeTool({ active, toggle }: { active: boolean; toggle: () => void }) {
+export function ProbeTool({ active, toggle, help }: { active: boolean; toggle: () => void; help?:string }) {
   return (
     <button
       aria-pressed={active}
       className={active ? "active" : ""}
-      data-help="Pick one point on the field. Press Escape to cancel."
+      data-help={help??"Pick one point on the field. Press Escape to cancel."}
       onClick={toggle}
     >
       <Crosshair /> Place probe
@@ -51,6 +51,7 @@ export function NumberBox({
   value,
   onChange,
   unit = "",
+  binding,
   fixedUnit = false,
   scaleWith,
   min = -1e18,
@@ -63,6 +64,7 @@ export function NumberBox({
   value: number;
   onChange: (n: number) => void;
   unit?: string;
+  binding?: { parameters: string; set: (source: string) => void };
   fixedUnit?: boolean;
   scaleWith?: number;
   min?: number;
@@ -75,8 +77,9 @@ export function NumberBox({
   const text = !integer && Math.abs(shown.value) >= 1e9 ? shown.value.toExponential() : String(shown.value);
   const hint = [
     help,
+    binding?.parameters.trim() ? "Enter a length or use a named parameter, e.g. pitch / 2." :
     unit === "µm" ? "Enter a length in the displayed unit, 500 nm, or an expression like 1 µm / 2." :
-      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : undefined,
+      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : integer ? undefined : "Arithmetic is supported, e.g. (2 + 3) / 4.",
   ].filter(Boolean).join(" ") || undefined;
   useEffect(() => {
     if (ref.current) ref.current.value = text;
@@ -101,10 +104,12 @@ export function NumberBox({
           onBlur={(e) => {
             const el = e.currentTarget;
             if (el.value === text) return;
-            let n = parseQuantity(el.value, shown.unit, unit);
-            if (unit === "µm" && Number.isNaN(n)) {
+            const source = el.value.trim();
+            let n = parseQuantity(source, shown.unit, unit);
+            const bind = binding && Number.isNaN(n);
+            if (bind) {
               try {
-                n = expressions("").length(el.value.trim());
+                n = expressions(binding.parameters).length(el.value.trim());
               } catch {
                 n = NaN;
               }
@@ -114,7 +119,8 @@ export function NumberBox({
               return;
             }
             el.value = text;
-            if (value !== n) onChange(n);
+            if (bind) binding.set(source);
+            else if (value !== n) onChange(n);
           }}
         />
         {shown.unit && <small>{shown.unit}</small>}
@@ -366,6 +372,12 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
                 key={k}
                 label={{ x: "Center x", y: "Center y", w: s.kind === "circle" ? "Diameter" : "Width", h: "Height" }[k]}
                 value={s[k]}
+                binding={{
+                  parameters: p.parameters ?? "",
+                  set: (source) => edit((d) => {
+                    d.items[node].bind = { ...s.bind, [k]: source };
+                  }),
+                }}
                 unit="µm"
                 min={k === "w" || k === "h" ? 0.000001 : -1e5}
                 max={1e5}

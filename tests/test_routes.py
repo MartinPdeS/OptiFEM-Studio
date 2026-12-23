@@ -28,7 +28,6 @@ def test_builder_routes(blank_project):
     """Load an empty canvas, open examples and solve an actual drawing."""
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    pytest.importorskip("plotly")
 
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content

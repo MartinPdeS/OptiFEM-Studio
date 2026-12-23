@@ -1,0 +1,347 @@
+import { useLayoutEffect, useRef } from "react";
+import * as T from "three";
+import { Line2 } from "three/examples/jsm/lines/Line2.js";
+import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { StudioCamera, bindOrbit } from "./camera";
+import { buildLayer } from "./sceneLayers";
+import type { Layer } from "./volumeView";
+import type { Vec } from "./solid";
+import { numeric } from "./model";
+
+export type SceneData = {
+  heightMap?: boolean;
+  domain: Vec;
+  data: Layer[];
+  marks: { at: Vec; text: string }[];
+  ink: string;
+  grid: boolean;
+};
+type Pick = { x: number; y: number; z: number; data: { meta?: number; type: string } };
+export function SceneView({
+  fig,
+  rig,
+  click,
+  comparison = false,
+  interaction,
+}: {
+  fig: SceneData;
+  rig: StudioCamera;
+  click?: (point: Pick) => void;
+  comparison?: boolean;
+  interaction?: {
+    draw?: (a: Vec, b: Vec, done: boolean) => void;
+    move: (index: number, point: Vec) => void;
+    outline?: Vec[];
+  };
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const update = useRef<(fig: SceneData) => void>(() => {});
+  const onPick = useRef(click);
+  onPick.current = click;
+  const actions = useRef(interaction);
+  actions.current = interaction;
+  const size = Math.max(...fig.domain);
+  useLayoutEffect(() => {
+    const root = host.current!,
+      gl = rig.attach(root, "3D field", comparison),
+      canvas = gl.domElement;
+    const scene = new T.Scene(),
+      camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.001 * size, 30 * size);
+    const tags: { at: T.Vector3; node: HTMLElement }[] = [];
+    const objects: ReturnType<typeof buildLayer>[] = [];
+    const guides = [0x132339, 0xffd273].map((color, index) => {
+      const line = new Line2(
+        new LineGeometry(),
+        new LineMaterial({ color, linewidth: index ? 2 : 4, transparent: true, depthTest: false, depthWrite: false }),
+      );
+      line.renderOrder = 100 + index;
+      return line;
+    });
+    const ray = new T.Raycaster();
+    const tooltip = document.createElement("output");
+    tooltip.className = "field-tip";
+    tooltip.hidden = true;
+    root.appendChild(tooltip);
+    const draw = () => {
+      gl.render(scene, camera);
+      for (const { node, at } of tags) {
+        const pos = at.clone().project(camera);
+        node.style.left = 50 + 50 * pos.x + "%";
+        node.style.top = 50 - 50 * pos.y + "%";
+      }
+    };
+    const resize = () => {
+      const w = root.clientWidth,
+        h = root.clientHeight;
+      if (!w || !h) return;
+      const span = (0.69 * size) / Math.min(w, h);
+      camera.left = -w * span;
+      camera.right = w * span;
+      camera.top = h * span;
+      camera.bottom = -h * span;
+      camera.updateProjectionMatrix();
+      gl.setSize(w, h);
+      draw();
+    };
+    resize();
+    const orbit = bindOrbit(rig, camera, gl, size, draw);
+    const observer = new ResizeObserver(resize);
+    observer.observe(root);
+    function clear() {
+      for (const obj of objects) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
+      scene.clear();
+      objects.length = 0;
+      for (const tag of tags) tag.node.remove();
+      tags.length = 0;
+    }
+    let previous: SceneData | undefined;
+    update.current = (next) => {
+      const outline = actions.current?.outline;
+      for (const line of guides) {
+        line.visible = !!outline?.length;
+        if (!outline?.length) continue;
+        line.geometry.dispose();
+        line.geometry = new LineGeometry().setPositions(outline.flat());
+      }
+      if (previous === next) {
+        draw();
+        return;
+      }
+      const volume = next.data.find((l) => l.type === "volume"),
+        old = previous?.data.find((l) => l.type === "volume");
+      if (
+        volume &&
+        old &&
+        old.samples === volume.samples &&
+        previous &&
+        previous.grid === next.grid &&
+        previous.ink === next.ink &&
+        JSON.stringify(previous.marks) === JSON.stringify(next.marks) &&
+        previous.data.length === next.data.length &&
+        JSON.stringify(old.scale) === JSON.stringify(volume.scale)
+      ) {
+        const material = objects[previous.data.indexOf(old)].material as T.ShaderMaterial;
+        material.uniforms.threshold.value = volume.threshold;
+        objects[previous.data.indexOf(old)].userData.layer = volume;
+        previous = next;
+        draw();
+        return;
+      }
+      previous = next;
+      clear();
+      const labels = next.marks.slice();
+      const layers = next.data.slice();
+      scene.add(...guides);
+      if (next.grid) {
+        const lines: Vec[] = [];
+        for (let d = 0; d < 3; d++) {
+          const { domain } = next;
+          const start = domain.map((v) => -v / 2) as Vec;
+          const end = [...start] as Vec;
+          end[d] *= -1;
+          labels.push({ at: end, text: "xyz"[d] + " · " + numeric(domain[d] / 2) + " µm" });
+          for (let j = 0; j <= 4; j++) {
+            const a = [...start] as Vec;
+            a[d] += (domain[d] * j) / 4;
+            for (const k of [(d + 1) % 3, (d + 2) % 3]) {
+              const b = [...a] as Vec;
+              b[k] *= -1;
+              lines.push(a, b, [NaN, NaN, NaN]);
+            }
+          }
+        }
+        layers.push({ type: "lines", points: lines, line: { color: next.ink, width: 1 }, opacity: 0.23 });
+      }
+      for (const layer of layers) {
+        const obj = buildLayer(layer, next.domain, gl.extensions.has("OES_texture_float_linear"));
+        obj.userData.layer = layer;
+        scene.add(obj);
+        objects.push(obj);
+      }
+      labels.forEach(({ at, text }, i) => {
+        const node = document.createElement("span");
+        node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
+        node.textContent = text;
+        if (actions.current && /^\d+$/.test(text)) {
+          node.dataset.pin = text;
+          node.dataset.help = "Drag to move this probe on the visible field.";
+        }
+        root.appendChild(node);
+        tags.push({ node, at: new T.Vector3(...at) });
+      });
+      draw();
+    };
+    const pick = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      ray.setFromCamera(
+        new T.Vector2(
+          (2 * (event.clientX - rect.left)) / rect.width - 1,
+          1 - (2 * (event.clientY - rect.top)) / rect.height,
+        ),
+        camera,
+      );
+      const hit = ray
+        .intersectObjects(
+          objects.filter((o) => o instanceof T.Mesh),
+          false,
+        )
+        .find((h) => {
+          const l = h.object.userData.layer as Layer;
+          return l.type === "volume" || (l.type === "surface" && (!!l.intensity || l.meta !== undefined));
+        });
+      if (!hit) return;
+      const layer = hit.object.userData.layer as Layer;
+      if (layer.type === "lines") return;
+      if (layer.type === "volume" && previous) {
+        // Pick the first visible sample on the same ray as the fragment shader.
+        const domain = previous.domain,
+          direction = ray.ray.direction;
+        const entry = hit.point.toArray();
+        const length = Math.min(
+          ...entry.map((p, k) => {
+            const d = direction.getComponent(k);
+            return Math.abs(d) < 1e-12 ? Infinity : (Math.sign(d) * domain[k] * 0.5 - p) / d;
+          }),
+        );
+        const [nx, ny] = layer.dimensions;
+        const linear = gl.extensions.has("OES_texture_float_linear");
+        for (let i = 0; i < 128; i++) {
+          const point = hit.point.clone().addScaledVector(direction, (length * (i + 0.5)) / 128);
+          const coords = point.toArray().map((p, k) => {
+            const last = layer.dimensions[k] - 1;
+            const t = Math.max(0, Math.min(last, last * (p / domain[k] + 0.5)));
+            return linear ? t : Math.round(t);
+          });
+          let value = 0;
+          for (let corner = 0; corner < 8; corner++) {
+            let weight = 1;
+            const [a, b, c] = coords.map((v, k) => {
+              const f = v - Math.floor(v),
+                right = (corner >> k) & 1;
+              weight *= right ? f : 1 - f;
+              return Math.min(layer.dimensions[k] - 1, Math.floor(v) + right);
+            });
+            value += weight * layer.samples[a + nx * (b + ny * c)];
+          }
+          if (value >= layer.threshold)
+            return {
+              x: point.x,
+              y: point.y,
+              z: point.z,
+              data: { type: layer.type },
+              label: numeric(value) + " " + layer.scale.unit,
+            };
+        }
+        return;
+      }
+      if (layer.type !== "surface") return;
+      const { x, y, z } = hit.point;
+      let label = layer.name ?? "";
+      if (layer.intensity && hit.faceIndex != null && hit.barycoord) {
+        const face = layer.triangles[hit.faceIndex];
+        const value = layer.perCell
+          ? layer.intensity[hit.faceIndex]
+          : hit.barycoord.toArray().reduce((s, w, k) => s + w * layer.intensity![face[k]], 0);
+        label = numeric(value) + " " + (layer.scale?.unit ?? "");
+      }
+      return { x, y, z, data: { type: layer.type, meta: layer.meta }, label };
+    };
+    // Capture on the persistent host so a redraw can replace the picked marker.
+    let drag: { id: number; pin: number; origin: Vec; x: number; y: number } | undefined;
+    const begin = (e: PointerEvent) => {
+      if (!actions.current || e.button !== 0) return;
+      const target = e.target as HTMLElement;
+      const pin = Number(target.dataset.pin ?? 0) - 1;
+      if (pin < 0 && (target !== canvas || !actions.current.draw)) return;
+      const hit = pick(e);
+      if (!hit && pin < 0) return;
+      e.stopPropagation();
+      root.setPointerCapture(e.pointerId);
+      rig.stop();
+      tooltip.hidden = true;
+      drag = { id: e.pointerId, pin, origin: hit ? [hit.x, hit.y, hit.z] : [0, 0, 0], x: e.clientX, y: e.clientY };
+    };
+    const track = (e: PointerEvent) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const done = e.type === "pointerup",
+        hit = pick(e);
+      if (hit) {
+        const point: Vec = [hit.x, hit.y, hit.z];
+        if (drag.pin >= 0) {
+          if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 2) actions.current?.move(drag.pin, point);
+        } else actions.current?.draw?.(drag.origin, point, done);
+      } else if (done && drag.pin < 0) actions.current?.draw?.(drag.origin, drag.origin, false);
+      if (done) drag = undefined;
+    };
+    root.addEventListener("pointerdown", begin, true);
+    root.onpointermove = track;
+    root.onpointerup = track;
+    root.onlostpointercapture = () => {
+      drag = undefined;
+    };
+    let start = [Infinity, Infinity];
+    canvas.onpointerdown = (e) => {
+      start = [e.clientX, e.clientY];
+      tooltip.hidden = true;
+    };
+    canvas.onclick = (e) => {
+      if (Math.hypot(start[0] - e.clientX, start[1] - e.clientY) > 4) return;
+      const hit = pick(e);
+      if (hit) onPick.current?.(hit);
+    };
+    canvas.onpointermove = (e) => {
+      if (e.buttons) return;
+      const hit = pick(e);
+      tooltip.hidden = !hit;
+      if (hit) {
+        tooltip.textContent =
+          hit.label +
+          " · " +
+          (previous?.heightMap ? [hit.x, hit.y] : [hit.x, hit.y, hit.z]).map((v) => numeric(v)).join(", ") +
+          " µm";
+        tooltip.style.left = Math.max(0, Math.min(e.offsetX + 12, root.clientWidth - tooltip.offsetWidth - 5)) + "px";
+        tooltip.style.top = Math.max(0, e.offsetY - 35) + "px";
+      }
+    };
+    canvas.onpointerleave = () => (tooltip.hidden = true);
+    return () => {
+      root.removeEventListener("pointerdown", begin, true);
+      root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
+      observer.disconnect();
+      orbit.dispose();
+      clear();
+      for (const line of guides) {
+        line.material.dispose();
+        line.geometry.dispose();
+      }
+      tooltip.remove();
+      canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
+      canvas.remove();
+    };
+  }, [rig, size, comparison]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline]);
+  const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
+  return (
+    <div ref={host} className="chart scene-view">
+      {scale && (
+        <div className="flow-scale colorbar" data-stops={JSON.stringify(scale.stops)}>
+          <span>{numeric(scale.min)}</span>
+          <i
+            style={{
+              background:
+                "linear-gradient(90deg," + scale.stops.map(([t, c]) => c + " " + 100 * t + "%").join(",") + ")",
+            }}
+          />
+          <span>
+            {numeric(scale.max)} {scale.unit}
+            {scale.log ? " · log" : ""}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,188 @@
+import { useLayoutEffect, useRef } from "react";
+import * as T from "three";
+import { bindOrbit, type StudioCamera } from "./camera";
+import type { volumeFigure } from "./volumeView";
+import { meshFaces } from "./tetra";
+import { palettes, fraction } from "./fieldScale";
+import type { Vec, VolumeResult } from "./solid";
+import { formatQuantity } from "./quantities";
+import type { VolumeState } from "./archive";
+
+export function FlowScene({
+  rig,
+  figure,
+  options,
+  size,
+  data,
+  unit,
+  light,
+  log,
+  probes,
+}: {
+  rig: StudioCamera;
+  figure: ReturnType<typeof volumeFigure>;
+  options: VolumeState["options"];
+  size: Vec;
+  data: VolumeResult;
+  unit: string;
+  light: boolean;
+  log: boolean;
+  probes: Vec[];
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const renderer = useRef<T.WebGLRenderer | null>(null);
+  const colors = palettes[figure.palette];
+  useLayoutEffect(() => {
+    const gl=rig.attach(panel.current!,"Streamlines");
+    renderer.current=gl;
+    return ()=>gl.domElement.remove();
+  }, [rig]);
+  useLayoutEffect(() => {
+    const root = panel.current!,
+      gl = renderer.current!,
+      scene = new T.Scene();
+    const length = Math.max(...size);
+    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.001 * length, 20 * length);
+    if (options.frame) {
+      const box = new T.BoxGeometry(...size);
+      scene.add(
+        new T.LineSegments(
+          new T.EdgesGeometry(box),
+          new T.LineBasicMaterial({ color: 0x8298ab, opacity: 0.45, transparent: true }),
+        ),
+      );
+      box.dispose();
+    }
+    if (options.resultGrid) {
+      const grid = new T.GridHelper(length, 12, 0x8298ab, 0x8298ab);
+      grid.rotation.x = Math.PI / 2;
+      grid.position.z = -size[2] / 2;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.22;
+      scene.add(grid);
+    }
+    if (options.ghost !== false) {
+      const skin = meshFaces(data, (i) => data.labels[i] || -1);
+      const shell = new T.BufferGeometry();
+      shell.setAttribute(
+        "position",
+        new T.Float32BufferAttribute(
+          skin.flatMap((f) => f.slice(0, 3).flatMap((i) => data.points[i])),
+          3,
+        ),
+      );
+      shell.computeVertexNormals();
+      scene.add(
+        new T.Mesh(
+          shell,
+          new T.MeshStandardMaterial({
+            color: light ? 0x447296 : 0x9ecaee,
+            transparent: true,
+            opacity: 0.18,
+            depthWrite: false,
+            side: T.DoubleSide,
+          }),
+        ),
+      );
+      scene.add(new T.HemisphereLight(0xffffff, 0x8394ae, 2));
+      const key = new T.DirectionalLight(0xffffff, 1.8);
+      key.position.set(1, -2, 4);
+      scene.add(key);
+    }
+    const ramp = colors.map((color) => new T.Color(color));
+    const tracks: { path: T.CatmullRomCurve3; marker: T.Mesh; offset: number }[] = [];
+    const bead = new T.SphereGeometry(length * 0.007, 10, 8);
+    const markerMaterial = new T.MeshBasicMaterial({ color: light ? 0x15273b : 0xffffff });
+    const paint = new T.MeshBasicMaterial({ vertexColors: true });
+    for (const { points, values } of figure.trajectories) {
+      const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+      const segments = points.length - 1;
+      const tube = new T.TubeGeometry(path, segments, length * 0.0032, 6, false);
+      const rgb: number[] = [];
+      for (let i = 0; i <= segments; i++) {
+        const f = T.MathUtils.clamp(fraction(values[i], figure.bottom, figure.top, log), 0, 1) * (ramp.length - 1);
+        const j = Math.floor(f),
+          c = ramp[j].clone().lerp(ramp[Math.ceil(f)], f - j);
+        for (let k = 0; k <= 6; k++) rgb.push(c.r, c.g, c.b);
+      }
+      tube.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+      scene.add(new T.Mesh(tube, paint));
+      if (options.animate) {
+        const marker = new T.Mesh(bead, markerMaterial);
+        tracks.push({ path, marker, offset: (tracks.length * 0.618) % 1 });
+        scene.add(marker);
+      }
+    }
+    const marks = probes.map((p, i) => {
+      const tag = document.createElement("span");
+      tag.className = "flow-pin";
+      tag.textContent = String(i + 1);
+      root.appendChild(tag);
+      return { p: new T.Vector3(...p), tag };
+    });
+    const draw = () => {
+      gl.render(scene, cam);
+      for (const { p, tag } of marks) {
+        const pos = p.clone().project(cam);
+        tag.style.left = 50 + pos.x * 50 + "%";
+        tag.style.top = 50 - pos.y * 50 + "%";
+      }
+    };
+    const resize = () => {
+      const w = root.clientWidth,
+        h = root.clientHeight;
+      if (!w || !h) return;
+      if (gl.domElement.clientWidth !== w || gl.domElement.clientHeight !== h) gl.setSize(w, h);
+      const factor = (0.62 * length) / Math.min(w, h);
+      cam.left = -w * factor;
+      cam.right = w * factor;
+      cam.top = h * factor;
+      cam.bottom = -h * factor;
+      cam.updateProjectionMatrix();
+    };
+    resize();
+    const orbit = bindOrbit(rig, cam, gl, length, draw);
+    const observer = new ResizeObserver(() => {
+      resize();
+      draw();
+    });
+    observer.observe(root);
+    if (tracks.length)
+      gl.setAnimationLoop((time) => {
+        for (const { path, marker, offset } of tracks) path.getPointAt((time / 2800 + offset) % 1, marker.position);
+        draw();
+      });
+    return () => {
+      gl.setAnimationLoop(null);
+      observer.disconnect();
+      orbit.dispose();
+      marks.forEach(({ tag }) => tag.remove());
+      scene.traverse((obj) => {
+        if (obj instanceof T.Mesh || obj instanceof T.LineSegments) {
+          obj.geometry.dispose();
+          obj.material.dispose();
+        }
+      });
+      bead.dispose();
+      markerMaterial.dispose();
+      paint.dispose();
+    };
+  }, [rig, figure, options, size, data, light, log, colors, probes]);
+  return (
+    <div
+      ref={panel}
+      className="flow-scene"
+      data-help="Drag to orbit. Moving markers show direction only, not speed or particle motion."
+    >
+      {!figure.trajectories.length && <span className="flow-empty">No flow at these seeds. Move the seed plane.</span>}
+      <div className="flow-scale colorbar" data-palette={figure.palette}>
+        <span>{formatQuantity(figure.bottom, unit, 4)}</span>
+        <i style={{ background: "linear-gradient(90deg," + colors.join(",") + ")" }} />
+        <span>
+          {formatQuantity(figure.top, unit, 4)}
+          {log ? " · log" : ""}
+        </span>
+      </div>
+    </div>
+  );
+}

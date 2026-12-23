@@ -1,12 +1,71 @@
 import { locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
-import { palettes, Palette } from "./analysis";
+import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
+import { extremePoint } from "./tetra";
 import { color } from "./model";
 import { Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
 export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"];
 const axes = ["x", "y", "z"];
-const components = (pts: Vec[]) => ({ x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), z: pts.map((p) => p[2]) });
+export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
+export type Layer =
+  | { type: "lines"; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
+  | {
+      type: "surface";
+      points: Vec[];
+      triangles: number[][];
+      intensity?: number[];
+      perCell?: boolean;
+      relief?: boolean;
+      scale?: Scale;
+      facecolor?: string[];
+      vertexcolor?: string[];
+      color?: string;
+      opacity?: number;
+      name?: string;
+      meta?: number;
+    }
+  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number };
+// Only the cut moves during a slice drag. Retain the immutable outer
+// triangles with the result so playback does not traverse every tetrahedron.
+const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: string[] }>();
+const shells = new WeakMap<VolumeResult, number[][]>();
+const lattices = new WeakMap<VolumeResult, { values: number[]; dimensions: Vec; samples: Float32Array }>();
+
+// Intersect the actual tetrahedra. In the two-against-two case the
+// crossings form a quad, ordered around its perimeter.
+export function isosurface(
+  points: Vec[],
+  cells: number[][],
+  values: number[],
+  level: number,
+  corner?: DisplayField["corner"],
+) {
+  const vertices: Vec[] = [],
+    triangles: number[][] = [];
+  cells.forEach((cell, index) => {
+    const above: number[] = [],
+      below: number[] = [];
+    const samples = cell.map((n) => (corner ? corner(index, n) : values[n]));
+    samples.forEach((value, i) => (value >= level ? above : below).push(i));
+    if (!above.length || !below.length) return;
+    const start = vertices.length;
+    for (const a of above)
+      for (const b of below) {
+        const t = (level - samples[a]) / (samples[b] - samples[a]);
+        const pt = points[cell[a]].map((v, k) => v + t * (points[cell[b]][k] - v)) as Vec;
+        if (t !== 0 || !vertices.slice(start).some((v) => v.every((x, k) => x === pt[k]))) vertices.push(pt);
+      }
+    if (vertices.length - start < 3) {
+      vertices.length = start;
+      return;
+    }
+    triangles.push([start, start + 1, start + 2]);
+    if (vertices.length === start + 4) triangles.push([start + 2, start + 1, start + 3]);
+  });
+  return { points: vertices, triangles };
+}
+
 export function volumeFigure(
   p: Volume,
   r: VolumeResult,
@@ -17,13 +76,16 @@ export function volumeFigure(
   level: number,
   light: boolean,
   selected: number,
-  compact: boolean,
   options: {
     grid: boolean;
     frame: boolean;
     palette: string;
-    camera: string;
     paths: boolean;
+    sliceFlow?: boolean;
+    isolines?: boolean;
+    density?: number;
+    probeSeeds?: boolean;
+    showMax?: boolean;
     local: boolean;
     revision: number;
     quality: string;
@@ -32,96 +94,55 @@ export function volumeFigure(
     log: boolean;
     overlay: boolean;
     cross: boolean;
+    linked?: boolean;
     arrows: number;
     ghost?: boolean;
     normal?: Vec;
-    pose?: object;
   },
   probes: Vec[],
 ) {
-  const data: object[] = [];
+  const data: Layer[] = [];
   const ink = light ? "#354563" : "#b9c9de";
-  const line = light ? "#becbdc" : "#344355";
+
   const round = view === "Surface" && field?.corner ? [] : roundLayers(p);
   const surfaceView = view === "Surface";
   const size = Math.max(...p.size);
-  const fit = (compact ? 0.83 : 1.55) / size;
-  const face = axes.indexOf(options.camera);
-  const eye =
-    face < 0
-      ? { x: 1.42, y: -1.6, z: 1.1 }
-      : { x: face === 0 ? 2.4 : 0, y: face === 1 ? -2.4 : 0, z: face === 2 ? 2.4 : 0 };
-  const scene: Record<string, unknown> = {
-    aspectmode: "manual",
-    aspectratio: { x: p.size[0] * fit, y: p.size[1] * fit, z: p.size[2] * fit },
-    camera: options.pose ?? {
-      eye,
-      up: face === 2 ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 },
-      projection: { type: "orthographic" },
-    },
-    dragmode: "orbit",
-    uirevision: String(options.revision),
-  };
-  axes.forEach(
-    (key, i) =>
-      (scene[key + "axis"] = {
-        title: { text: key + " (µm)" },
-        range: [-p.size[i] / 2, p.size[i] / 2],
-        visible: options.grid && face !== i,
-        gridcolor: line,
-        zeroline: false,
-        showspikes: false,
-        zerolinecolor: line,
-        showbackground: false,
-        nticks: 5,
-      }),
-  );
-  const layout = {
-    scene,
-    margin: { t: 8, l: 0, r: 0, b: 0 },
-    paper_bgcolor: "transparent",
-    font: { size: 11, color: ink },
-    showlegend: false,
-  };
   const corners = Array.from({ length: 8 }, (_, i) => p.size.map((s, k) => s * (((i >> k) & 1) - 0.5)) as Vec);
   const edges: Vec[] = [];
   for (let i = 0; i < 8; i++)
     for (let d = 0; d < 3; d++) if (!(i & (1 << d))) edges.push(corners[i], corners[i | (1 << d)], [NaN, NaN, NaN]);
   if (options.frame)
     data.push({
-      type: "scatter3d",
-      mode: "lines",
-      ...components(edges),
+      type: "lines",
+      points: edges,
       line: { color: ink, width: 1.5 },
       opacity: 0.32,
-      hoverinfo: "skip",
     });
   const { points, cells, labels } = r;
   const geometry = view === "Solids" || view === "Mesh" || !field;
   const values = field?.values ?? [];
   const [low, high] = field?.limits ?? [0, 1];
-  const signed = low < 0 && high > 0;
+  const signed =
+    (low < 0 && high > 0) ||
+    !!field?.name.startsWith("Δ ") ||
+    (!!options.range && options.range[0] < 0 && options.range[1] > 0);
   const limit = Math.max(Math.abs(low), Math.abs(high));
-  const lut = palettes[options.palette as Palette];
+  const palette = signed
+    ? "Balance"
+    : Object.hasOwn(palettes, options.palette)
+      ? (options.palette as Palette)
+      : automaticPalette(field?.name ?? "", false);
+  const lut = palettes[palette];
+  let cut: ReturnType<typeof section> | undefined;
+  const trajectories: { points: Vec[]; values: number[] }[] = [];
   const bottom = options.range?.[0] ?? (signed ? -limit : low),
     top = options.range?.[1] ?? (signed ? limit : high);
-  const scale = {
-    colorscale: signed
-      ? "RdBu"
-      : lut.map((hex, i, a) => {
-          const t = i / (a.length - 1);
-          return [
-            options.log && bottom > 0 && top > bottom && i > 0 && i < a.length - 1
-              ? (bottom * (top / bottom) ** t - bottom) / (top - bottom)
-              : t,
-            hex,
-          ];
-        }),
-    reversescale: signed,
-    cmin: bottom,
-    cmax: top,
-    colorbar: { title: { text: field?.unit }, len: 0.62, thickness: 10, outlinewidth: 0, tickformat: ".3~g", x: 0.95 },
-    showscale: true,
+  const scale: Scale = {
+    stops: lut.map((hex, i) => [i / (lut.length - 1), hex]),
+    min: bottom,
+    max: top,
+    unit: field?.unit ?? "",
+    log: options.log,
   };
   const grid = p.grid;
   const normal = view === "Slice" || view === "Clip" ? options.normal : undefined;
@@ -131,18 +152,18 @@ export function volumeFigure(
   const layers = p.items.filter((s) => s.op === "layer");
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
   if (view === "Slice" && options.ghost) {
-    const skin = meshFaces(r, (i) => labels[i] || -1);
-    if (skin.length)
+    let skin = skins.get(r);
+    if (!skin) {
+      const triangles = meshFaces(r, (i) => labels[i] || -1);
+      skin = { triangles, facecolor: triangles.map((f) => color((f[3] - 1) * 2)) };
+      skins.set(r, skin);
+    }
+    if (skin.triangles.length)
       data.push({
-        type: "mesh3d",
-        ...components(points),
-        i: skin.map((f) => f[0]),
-        j: skin.map((f) => f[1]),
-        k: skin.map((f) => f[2]),
-        facecolor: skin.map((f) => color((f[3] - 1) * 2)),
+        type: "surface",
+        points,
+        ...skin,
         opacity: 0.16,
-        hoverinfo: "skip",
-        showscale: false,
       });
   }
   if (view === "Solids" || surfaceView || view === "Streamlines") {
@@ -163,10 +184,9 @@ export function volumeFigure(
       // Shade only the design preview. Keep scalar colors independent of illumination.
       const paint = surfaceView
         ? {
-            ...scale,
+            scale,
             intensity,
-            showscale: i === 0,
-            ...(local ? { cmin: signed ? -symmetric : min, cmax: signed ? symmetric : max } : {}),
+            ...(local ? { scale: { ...scale, min: signed ? -symmetric : min, max: signed ? symmetric : max } } : {}),
           }
         : {
             vertexcolor: vertices.map((pt, j) => {
@@ -193,24 +213,16 @@ export function volumeFigure(
             opacity: view === "Streamlines" ? 0.18 : 1,
           };
       data.push({
-        type: "mesh3d",
-        ...components(vertices),
-        i: triangles.map((t) => t[0]),
-        j: triangles.map((t) => t[1]),
-        k: triangles.map((t) => t[2]),
+        type: "surface",
+        points: vertices,
+        triangles: triangles,
         ...paint,
-        flatshading: false,
         name: s.name,
         meta: p.items.indexOf(s),
-        lighting: { ambient: 1, diffuse: 0, specular: 0, fresnel: 0 },
-        hovertemplate:
-          "x %{x:.4g} · y %{y:.4g} · z %{z:.4g} µm" +
-          (surfaceView ? "<br>%{intensity:.5g} " + field?.unit : "") +
-          "<extra>%{fullData.name}</extra>",
       });
     });
   }
-  const shell: number[][] = [];
+  let shell: number[][] = [];
   const whole = view === "Mesh" && options.meshView !== "Section";
   const elements = options.quality === "wire";
   const faces = whole
@@ -219,55 +231,52 @@ export function volumeFigure(
         return elements ? labels[c] : 1;
       })
     : [];
-  if ((geometry && elements) || surfaceView || view === "Clip") {
+  if (view === "Clip") {
+    shell = shells.get(r) ?? meshFaces(r, () => 1);
+    shells.set(r, shell);
+  } else if ((geometry && elements) || surfaceView) {
     const surface = whole
       ? faces.filter((f) => f[3] !== 0)
       : meshFaces(r, (c) => {
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
         });
-    if (view === "Clip") for (const f of surface) shell.push(f);
-    else if (surfaceView && field?.corner && surface.length) {
+    if (surfaceView && field?.corner && surface.length) {
       // Duplicate face vertices so adjacent elements can retain different values.
       const indices = surface.flatMap((f) => f.slice(0, 3));
       const corner = field.corner;
       data.push({
-        type: "mesh3d",
-        ...components(indices.map((i) => points[i])),
-        i: surface.map((_, i) => 3 * i),
-        j: surface.map((_, i) => 3 * i + 1),
-        k: surface.map((_, i) => 3 * i + 2),
+        type: "surface",
+        points: indices.map((i) => points[i]),
+        triangles: surface.map((_, i) => [3 * i, 3 * i + 1, 3 * i + 2]),
         intensity: indices.map((node, i) => corner(surface[Math.floor(i / 3)][4], node)),
-        ...scale,
-        lighting: { ambient: 1, diffuse: 0, specular: 0 },
-        hovertemplate: "%{intensity:.5g} " + field.unit + "<extra></extra>",
+        scale,
       });
     } else if (geometry && surface.length) {
       // Compact per-material traces make an interface pick independent of shared vertex IDs.
       layers.forEach((layer, i) => {
-        const part = surface.filter(f => f[3] === i+1);
+        const part = surface.filter((f) => f[3] === i + 1);
         if (!part.length) return;
-        const nodes = [...new Set(part.flatMap(f => f.slice(0,3)))];
-        const indices = new Map(nodes.map((n,j) => [n,j]));
+        const nodes = [...new Set(part.flatMap((f) => f.slice(0, 3)))];
+        const indices = new Map(nodes.map((n, j) => [n, j]));
         const item = p.items.indexOf(layer);
         data.push({
-          type: "mesh3d", meta:item, name:layer.name, ...components(nodes.map(n => points[n])),
-          i:part.map(f=>indices.get(f[0])), j:part.map(f=>indices.get(f[1])), k:part.map(f=>indices.get(f[2])),
-          color:item === selected ? "#f6b95e" : color(i*2), opacity:whole ? 1 : 0.28,
-          flatshading:true, lighting:{ambient:0.75,diffuse:0.38,specular:0.03},
-          hovertemplate:"%{fullData.name} · Select for refinement<extra></extra>",
+          type: "surface",
+          meta: item,
+          name: layer.name,
+          points: nodes.map((n) => points[n]),
+          triangles: part.map((f) => f.slice(0, 3).map((n) => indices.get(n)!)),
+          color: item === selected ? "#f6b95e" : color(i * 2),
+          opacity: whole ? 1 : 0.28,
         });
       });
     } else if (surface.length)
       data.push({
-        type: "mesh3d",
-        ...components(points),
-        i: surface.map((f) => f[0]),
-        j: surface.map((f) => f[1]),
-        k: surface.map((f) => f[2]),
-        ...scale, showscale: !surfaceView || !round.length, intensity: values,
-        lighting: { ambient: 1, diffuse: 0, specular: 0 },
-        hovertemplate: "x %{x:.4g} · y %{y:.4g} · z %{z:.4g} µm<extra></extra>",
+        type: "surface",
+        points: points,
+        triangles: surface,
+        scale,
+        intensity: values,
       });
   }
   if (view === "Mesh" || view === "Clip" || view === "Slice") {
@@ -279,18 +288,16 @@ export function volumeFigure(
           owners: faces.map((f) => f[4]),
           wire: meshEdges(points, elements ? faces.filter((f) => f[3] !== 0) : faces),
         }
-      : section(r, values, axis, plane, position === 0, shell, field?.corner, normal);
+      : (cut = section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
       if (whole && elements && options.meshView !== "Solids") {
         const domain = faces.filter((f) => !f[3]);
         if (domain.length)
           data.push({
-            type: "scatter3d",
-            mode: "lines",
+            type: "lines",
             line: { width: 1.2, color: ink },
             opacity: domain.length === faces.length ? 0.65 : 0.19,
-            ...components(meshEdges(points, domain)),
-            hoverinfo: "skip",
+            points: meshEdges(points, domain),
           });
       }
       if (!elements) {
@@ -298,38 +305,63 @@ export function volumeFigure(
         const metrics = size ? r.volumes.map((v) => Math.cbrt(v)) : r.ratios;
         if (triangles.length)
           data.push({
-            type: "mesh3d",
-            ...components(vertices),
-            i: triangles.map((f) => f[0]),
-            j: triangles.map((f) => f[1]),
-            k: triangles.map((f) => f[2]),
+            type: "surface",
+            points: vertices,
+            triangles: triangles,
             intensity: owners.map((i) => metrics[i]),
-            intensitymode: "cell",
-            colorscale: size
-              ? "Viridis"
-              : [
-                  [0, "#c32f4a"],
-                  [0.1, "#e87f4c"],
-                  [0.3, "#f6c875"],
-                  [0.7, "#47c7b1"],
-                  [1, "#2080b0"],
-                ],
-            cmin: 0,
-            cmax: size ? Math.max(...metrics) : 1,
-            colorbar: { title: { text: size ? "∛V · µm" : "Quality" }, thickness: 10, len: 0.63 },
-            lighting: { ambient: 1, diffuse: 0, specular: 0 },
+            perCell: true,
+            scale: {
+              stops: size
+                ? palettes.Viridis.map((c, i) => [i / (palettes.Viridis.length - 1), c])
+                : [
+                    [0, "#c32f4a"],
+                    [0.1, "#e87f4c"],
+                    [0.3, "#f6c875"],
+                    [0.7, "#47c7b1"],
+                    [1, "#2080b0"],
+                  ],
+              min: 0,
+              max: size ? Math.max(...metrics) : 1,
+              unit: size ? "∛V · µm" : "Quality",
+              log: false,
+            },
           });
       }
       if (wire.length)
         data.push({
-          type: "scatter3d",
-          mode: "lines",
+          type: "lines",
           line: { width: whole ? 2.4 : 1.3, color: whole ? "#102339" : ink },
           opacity: whole ? 1 : elements ? 0.72 : 0.35,
-          ...components(wire),
-          hoverinfo: "skip",
+          points: wire,
         });
     } else {
+      if (options.isolines && view === "Slice") {
+        const paths: Vec[] = [];
+        const bands = levels(bottom, top, options.log);
+        for (const tri of triangles) {
+          const samples = tri.map((n) => intensity[n]);
+          const min = Math.min(...samples),
+            max = Math.max(...samples);
+          for (const iso of bands) {
+            if (min >= iso || max < iso) continue;
+            const line = crossing(
+              tri.map((n) => vertices[n]),
+              samples,
+              iso,
+            );
+            if (line.length === 2) {
+              // Offset both sides by a fraction of a pixel to avoid coplanar depth fighting.
+              for (const sign of [-1, 1]) {
+                for (const pt of line)
+                  paths.push(pt.map((v, k) => v + sign * size * 0.0005 * (normal?.[k] ?? Number(k === axis))) as Vec);
+                paths.push([NaN, NaN, NaN]);
+              }
+            }
+          }
+        }
+        if (paths.length)
+          data.push({ type: "lines", points: paths, line: { color: "#f8fbff", width: 2.4 }, opacity: 1 });
+      }
       if (options.arrows && field?.vectors && view === "Slice") {
         // Sample actual section triangles in uniform screen-independent bins.
         // Arrow length is constant to make small vector directions legible.
@@ -365,11 +397,9 @@ export function volumeFigure(
         });
         if (arrows.length)
           data.push({
-            type: "scatter3d",
-            mode: "lines",
-            ...components(arrows),
+            type: "lines",
+            points: arrows,
             line: { color: "#f6fbff", width: 3 },
-            hoverinfo: "skip",
           });
       }
       if (view === "Slice" && !normal && layers.length > smooth.size) {
@@ -391,47 +421,35 @@ export function volumeFigure(
         });
         if (outline.length)
           data.push({
-            type: "scatter3d",
-            mode: "lines",
-            ...components(outline),
+            type: "lines",
+            points: outline,
             line: { color: "#fff", width: 3 },
-            hoverinfo: "skip",
           });
       }
       if (options.overlay)
         data.push({
-          type: "scatter3d",
-          mode: "lines",
+          type: "lines",
           line: { width: 1, color: ink },
           opacity: 0.55,
-          ...components(wire),
-          hoverinfo: "skip",
+          points: wire,
         });
       if (view === "Slice" && !normal && options.cross)
         for (const d of [0, 1, 2].filter((k) => k !== axis)) {
           const cut = section(r, values, d, 0, false, [], field?.corner);
           data.push({
-            type: "mesh3d",
-            ...components(cut.vertices),
-            i: cut.triangles.map((t) => t[0]),
-            j: cut.triangles.map((t) => t[1]),
-            k: cut.triangles.map((t) => t[2]),
+            type: "surface",
+            points: cut.vertices,
+            triangles: cut.triangles,
             intensity: cut.intensity,
-            ...scale,
-            showscale: false,
-            lighting: { ambient: 1, diffuse: 0, specular: 0 },
+            scale,
           });
         }
       data.push({
-        type: "mesh3d",
-        ...components(vertices),
-        i: triangles.map((t) => t[0]),
-        j: triangles.map((t) => t[1]),
-        k: triangles.map((t) => t[2]),
+        type: "surface",
+        points: vertices,
+        triangles: triangles,
         intensity,
-        ...scale,
-        lighting: { ambient: 1, diffuse: 0, specular: 0 },
-        hovertemplate: "%{intensity:.5g} " + field?.unit + "<extra></extra>",
+        scale,
       });
     }
   }
@@ -466,50 +484,50 @@ export function volumeFigure(
               return pt;
             });
       data.push({
-        type: "scatter3d",
-        mode: "lines",
-        ...components(outline),
+        type: "lines",
+        points: outline,
         line: { color: "#ffffff", width: 3 },
-        name: s.name,
-        hoverinfo: "name",
       });
     }
   } else if (view === "Volume" || view === "Isosurface") {
-    const iso = view === "Isosurface";
-    // Plotly volume traces require a regular lattice. Resample only for rendering.
-    const lattice: Vec[] = [];
-    const steps = grid.map((n) => Math.max(28, n));
-    for (let i = 0; i <= steps[0]; i++)
-      for (let j = 0; j <= steps[1]; j++)
-        for (let k = 0; k <= steps[2]; k++)
-          lattice.push([i, j, k].map((t, d) => p.size[d] * (t / steps[d] - 0.5)) as Vec);
-
-    data.push({
-      type: iso ? "isosurface" : "volume",
-      ...components(lattice),
-      value: lattice.map((pt) => interpolate(r, values, pt)),
-      ...scale,
-      isomin: threshold,
-      isomax: iso ? threshold : high,
-      opacity: iso ? 0.84 : 0.12,
-      surface: { count: iso ? 1 : 14 },
-      caps: { x: { show: false }, y: { show: false }, z: { show: false } },
-    });
+    if (view === "Isosurface") {
+      const surface = isosurface(points, cells, values, threshold, field?.corner);
+      data.push({ type: "surface", ...surface, relief: true, intensity: surface.points.map(() => threshold), scale });
+    } else {
+      let sampled = lattices.get(r);
+      if (!sampled || sampled.values !== values) {
+        const dimensions = grid.map((n) => Math.max(28, n) + 1) as Vec;
+        const [nx, ny, nz] = dimensions;
+        const samples = new Float32Array(nx * ny * nz);
+        for (let z = 0; z < nz; z++)
+          for (let y = 0; y < ny; y++)
+            for (let x = 0; x < nx; x++) {
+              const pt = [x, y, z].map((v, k) => p.size[k] * (v / (dimensions[k] - 1) - 0.5)) as Vec;
+              samples[x + nx * (y + ny * z)] = interpolate(r, values, pt);
+            }
+        sampled = { values, dimensions, samples };
+        lattices.set(r, sampled);
+      }
+      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale });
+    }
   }
-  const flux =
-    surfaceView && options.paths
-      ? r.fields.find((f) => (p.physics === "wave" ? f.name === "Power flow" : !!f.vectors))
-      : field;
-  if ((view === "Streamlines" || (surfaceView && options.paths)) && flux?.vectors) {
-    const flowAxis = surfaceView
+  const layeredFlow = (surfaceView && options.paths) || (view === "Slice" && options.sliceFlow);
+  const flux = layeredFlow
+    ? (companionVector(
+        r.fields.filter((f) => f.vectors),
+        p.physics === "wave" ? "Power flow" : (field?.name ?? ""),
+      ) ?? r.fields.find((f) => f.vectors))
+    : field;
+  if ((view === "Streamlines" || layeredFlow) && flux?.vectors) {
+    const flowAxis = layeredFlow
       ? p.physics === "wave"
         ? 2
-        : p.physics === "heat"
+        : flux.name === "Heat flux"
           ? axes.indexOf(p.sink[0])
           : axes.indexOf(p.electrodes)
       : axis;
     const vectors = flux.vectors;
-    const peak = Math.max(...flux.values);
+    const peak = vectors.reduce((max, v) => Math.max(max, Math.hypot(...v)), 0);
 
     // Project cell vectors by volume before tracing the piecewise linear field.
     const velocity: Vec[] = points.map(() => [0, 0, 0]);
@@ -524,62 +542,76 @@ export function volumeFigure(
     const step = Math.min(...p.size.map((s, i) => s / grid[i])) * 0.35;
     const paths: Vec[] = [],
       colors: number[] = [];
+    const directionAt = (point: Vec) => {
+      const hit = locate(r, point);
+      if (!hit) return;
+      const delta: Vec = [0, 0, 0];
+      let magnitude = 0;
+      for (let m = 0; m < 4; m++) {
+        const node = hit.nodes[m],
+          weight = hit.weights[m];
+        magnitude += weight * flux.values[node];
+        for (let k = 0; k < 3; k++) delta[k] += (weight * velocity[node][k]) / count[node];
+      }
+      const norm = Math.hypot(...delta);
+      if (norm > 1e-10 * peak) return { dir: delta.map((d) => d / norm), magnitude };
+    };
     const u = (flowAxis + 1) % 3,
       v = (flowAxis + 2) % 3;
-    const seeds = surfaceView ? 5 : 6;
-    for (let i = 1; i <= seeds; i++)
-      for (let j = 1; j <= seeds; j++) {
-        const seed: Vec = [0, 0, 0];
-        seed[flowAxis] = surfaceView ? 0 : plane;
-        seed[u] = p.size[u] * (i / (seeds + 1) - 0.5);
-        seed[v] = p.size[v] * (j / (seeds + 1) - 0.5);
-        for (const direction of [-1, 1]) {
-          let pos = seed;
-          for (let s = 0; s < 400; s++) {
-            const hit = locate(r, pos);
-            if (!hit) break;
-            const delta: Vec = [0, 0, 0];
-            let magnitude = 0;
-            for (let m = 0; m < 4; m++) {
-              const node = hit.nodes[m],
-                weight = hit.weights[m];
-              magnitude += weight * flux.values[node];
-              for (let k = 0; k < 3; k++) delta[k] += (weight * velocity[node][k]) / count[node];
-            }
-            const length = Math.hypot(...delta);
-            if (length <= 1e-10 * peak) break;
-            paths.push(pos);
-            colors.push(magnitude);
-            pos = pos.map((x, k) => x + (direction * step * delta[k]) / length) as Vec;
+    const seeds = [4, 6, 9].includes(options.density ?? 0) ? options.density! : 6;
+    const origins: Vec[] = [];
+    if (options.probeSeeds && probes.length) origins.push(...probes);
+    else
+      for (let i = 1; i <= seeds; i++)
+        for (let j = 1; j <= seeds; j++) {
+          const seed: Vec = [0, 0, 0];
+          seed[flowAxis] = layeredFlow ? 0 : plane;
+          seed[u] = p.size[u] * (i / (seeds + 1) - 0.5);
+          seed[v] = p.size[v] * (j / (seeds + 1) - 0.5);
+          origins.push(seed);
+        }
+    for (const seed of origins) {
+      const trajectory: (typeof trajectories)[number] = { points: [], values: [] };
+      for (const direction of [-1, 1]) {
+        let pos = seed;
+        let previous: number[] | undefined;
+        for (let s = 0; s < 400; s++) {
+          const here = directionAt(pos);
+          if (!here) break;
+          if (s || direction < 0) {
+            trajectory.points.push(pos);
+            trajectory.values.push(here.magnitude);
           }
-          paths.push([NaN, NaN, NaN]);
-          colors.push(low);
+          // Midpoint integration. Stop at unresolved reversals near stagnation points.
+          const mid = directionAt(pos.map((x, k) => x + direction * step * 0.5 * here.dir[k]) as Vec);
+          if (!mid || [here.dir, previous].some((d) => d && d.reduce((sum, v, k) => sum + v * mid.dir[k], 0) <= 0))
+            break;
+          previous = mid.dir;
+          pos = pos.map((x, k) => x + direction * step * mid.dir[k]) as Vec;
+        }
+        if (direction < 0) {
+          trajectory.points.reverse();
+          trajectory.values.reverse();
         }
       }
+      if (trajectory.points.length > 1) {
+        trajectories.push(trajectory);
+        paths.push(...trajectory.points, [NaN, NaN, NaN]);
+        colors.push(...trajectory.values, low);
+      }
+    }
     data.push({
-      type: "scatter3d",
-      mode: "lines",
-      ...components(paths),
-      line: surfaceView ? { width: 2, color: light ? "#34648e" : "#9fe4ff" } : { width: 4, color: colors, ...scale },
-      opacity: surfaceView ? 0.56 : 1,
-      hoverinfo: "skip",
+      type: "lines",
+      points: paths,
+      line: layeredFlow ? { width: 2, color: light ? "#34648e" : "#9fe4ff" } : { width: 4, color: colors },
+      scale,
+      opacity: layeredFlow ? 0.66 : 1,
     });
   }
-  // Scene annotations stay readable even when the probe lies on a slice plane.
-  if (probes.length && !geometry)
-    scene.annotations = probes.map(([x, y, z], i) => ({
-      x, y, z,
-      text: String(i + 1),
-      font: { color: "#182234", size: 12 },
-      bgcolor: "#ffcb63",
-      borderpad: 3,
-      showarrow: true,
-      arrowcolor: "#ffcb63",
-      arrowwidth: 1.5,
-      arrowhead: 2,
-      ax: 17,
-      ay: -20,
-      captureevents: false,
-    }));
-  return { data, layout };
+  const marks = geometry ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
+  if (options.showMax && field && !geometry && high > low) {
+    const peak = extremePoint(r, field, high);
+    if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
+  }
+  return { data, marks, domain: p.size, grid: options.grid, ink, cut, trajectories, palette, bottom, top, plane };
 }

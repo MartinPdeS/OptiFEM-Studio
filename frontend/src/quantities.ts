@@ -1,3 +1,5 @@
+import { evaluate } from "./parameters";
+
 // Prefix only the numerator. In particular, TW/m³ is still per cubic metre.
 const prefixes = ["a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E"];
 const units = new Map<string, { symbol: string; index: number }>();
@@ -26,7 +28,7 @@ export function displayQuantity(value: number, unit: string, scaleWith = 0) {
   return { value: shift(value, (source.index - index) * 3), unit: prefixes[index] + source.symbol };
 }
 
-export function parseQuantity(text: string, shown: string, stored: string) {
+function literal(text: string, shown: string, stored: string) {
   const match = text.trim().match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/);
   if (!match) return NaN;
   const value = Number(match[1]);
@@ -37,6 +39,35 @@ export function parseQuantity(text: string, shown: string, stored: string) {
   if (!from || !to || from.symbol !== to.symbol) return NaN;
   const result = shift(value, (from.index - to.index) * 3);
   return value && !result ? NaN : result;
+}
+
+export function parseQuantity(text: string, shown: string, stored: string) {
+  const direct = literal(text, shown, stored);
+  if (!Number.isNaN(direct)) return direct;
+  // Bare arithmetic uses the displayed unit. Explicit units must yield one
+  // power of the requested quantity, even when the display prefix changes.
+  const scales: Record<string, number> = {};
+  if (stored) scales[stored] = 1;
+  const target = units.get(stored);
+  if (target) {
+    for (const [unit, source] of units) {
+      if (source.symbol !== target.symbol) continue;
+      scales[unit] = shift(1, (source.index - target.index) * 3);
+      if (unit.startsWith("µ")) scales["u" + unit.slice(1)] = scales[unit];
+    }
+  }
+  const suffixes = Object.keys(scales).map((u) => u.replace(/[.*+?^\$\{\}()|[\]\\]/g, "\\$&"));
+  const lexer = new RegExp(
+    [/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, ...suffixes, /\S/.source].join("|"), "g",
+  );
+  try {
+    const [value, power] = evaluate(text.replaceAll("×", "*").replaceAll("−", "-"), new Map(), scales, lexer);
+    if (power === 1) return +value.toPrecision(14);
+    if (power !== 0 || text.match(lexer)?.some((token) => Object.hasOwn(scales, token))) return NaN;
+    return literal(String(+value.toPrecision(14)), shown, stored);
+  } catch {
+    return NaN;
+  }
 }
 
 export function formatQuantity(value: number, unit: string, places = 7) {

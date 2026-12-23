@@ -1,12 +1,13 @@
+import { Promote } from "./bench";
 import { Options } from "./options";
 import { useState } from "react";
 import { prepare } from "./project3";
 import type { Volume } from "./solid";
 
-export function Bindings({ model, apply }: { model: Volume; apply: (v: Volume) => void }) {
+export function Bindings({ model, apply, initial = -1 }: { initial?: number; model: Volume; apply: (v: Volume) => void }) {
   const [draft, set] = useState(() => structuredClone(model)),
     [error, fail] = useState("");
-  const [selected, choose] = useState(-1);
+  const [selected, choose] = useState(model.items[initial] ? initial : -1);
   const item = draft.items[selected],
     target = item ?? draft;
   const round = item && (item.kind === "sphere" || item.kind === "cylinder");
@@ -47,6 +48,21 @@ export function Bindings({ model, apply }: { model: Volume; apply: (v: Volume) =
           </label>
         ),
       )}
+      <Promote
+        values={target.size.map((value, axis) => ({
+          value, axis, name: round ? (axis === 0 ? "diameter" : "depth") : "size" + "XYZ"[axis],
+        })).filter(({ axis }) => !target.bindings?.[axis] && (!round || axis === 0 || (axis === 2 && item.kind === "cylinder")))}
+        source={draft.parameters ?? ""}
+        onError={fail}
+        apply={(text, name, axis) => {
+          const next = structuredClone(draft);
+          next.parameters = text;
+          const body = next.items[selected] ?? next;
+          (body.bindings ??= ["", "", ""])[axis] = name;
+          set(next);
+          fail("");
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       <button
         type="button"

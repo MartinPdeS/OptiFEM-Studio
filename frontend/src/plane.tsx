@@ -1,8 +1,15 @@
 import { decimalInput, decimalValue } from "./decimal";
 import type { Vec } from "./solid";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export function PlaneControl({ normal, set }: { normal?: Vec; set: (n?: Vec) => void }) {
   const [direction, edit] = useState<Vec>(normal ?? [1, 1, 1]);
+  const [revision, reset] = useState(0);
+  useEffect(()=>{
+    if(normal && normal.some((n,i)=>Math.abs(n-direction[i]/Math.hypot(...direction))>1e-8)) {
+      edit(normal.map(v=>+v.toPrecision(5)) as Vec);
+      reset(value=>value+1);
+    }
+  },[normal]);
   const length = Math.hypot(...direction);
   return (
     <div>
@@ -20,7 +27,7 @@ export function PlaneControl({ normal, set }: { normal?: Vec; set: (n?: Vec) => 
           <div style={{ display: "flex", gap: 3 }}>
             {direction.map((n, i) => (
               <input
-                key={i}
+                key={3*revision+i}
                 style={{ width: "31%" }}
                 aria-label={"Normal " + "xyz"[i]}
                 {...decimalInput}

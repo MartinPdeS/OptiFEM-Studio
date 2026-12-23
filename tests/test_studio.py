@@ -10,7 +10,6 @@ def test_local_dashboard():
     """Request the layout and compare the probe and raster data."""
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    pytest.importorskip("plotly")
     from fastapi.testclient import TestClient
 
     client = TestClient(create_app())
@@ -20,12 +19,12 @@ def test_local_dashboard():
         assert client.get("/assets/" + asset).status_code == 200
     settings = client.get("/api/examples").json()["EME cavity"]["settings"]
     response = client.post("/api/section/preset", json={"optifem": 1, "settings": settings})
-    assert len(response.json()["curves"][0]["x"]) == 101
+    assert len(response.json()["profile"]["curves"][0]["x"]) == 101
     modes, cavity = _simulate(preset="Silicon strip", width=0.5, height=0.22, gap=0, core=3.48, cladding=1.44, target=2.5, resolution=16, count=1, wavelength=1550, order=2, symmetry="Ex parity")
     field, profile, title = _figures(modes=modes, cavity=cavity, number=0, quantity="Ex", part="Real", overlays=["Mesh"])
-    assert len(field.data) == 2 and "Horizontal cut" in title
-    image = field.data[0].z
-    np.testing.assert_allclose(profile.data[0].y, image[np.nanargmax(abs(image)) // len(field.data[0].x)], equal_nan=True)
+    assert len(field["mesh"]) == len(modes.space.cells) and "Horizontal cut" in title
+    image = field["z"]
+    np.testing.assert_allclose(profile["curves"][0]["y"], image[np.nanargmax(abs(image)) // len(field["x"])], equal_nan=True)
 
 
 def test_cavity_preset():
@@ -47,22 +46,20 @@ def test_studio_command(arguments, port):
 
 def test_studio_probe():
     """Compare clicked horizontal and vertical profiles with solved cell temperatures."""
-    pytest.importorskip("plotly")
     settings = dict(preset="Heated strip", width=0.5, height=0.22, gap=2, core=3.48, cladding=1.44, target=2.5, resolution=12, count=1, wavelength=1550, order=2, symmetry="Full domain")
     modes, study = _simulate(**settings)
     probe = {"x": 0.31, "y": -0.07}
     for direction in ("Horizontal", "Vertical"):
         field, profile, title = _figures(modes=modes, cavity=study, number=0, quantity="Temperature", part="Magnitude", overlays=["Core"], geometry=settings, direction=direction, probe=probe)
-        raster = field.data[0]
         if direction == "Vertical":
-            expected = raster.z[:, np.argmin(abs(raster.x - probe["x"]))]
+            expected = field["z"][:, np.argmin(abs(field["x"] - probe["x"]))]
         else:
-            expected = raster.z[np.argmin(abs(raster.y - probe["y"]))]
-        np.testing.assert_array_equal(profile.data[0].y, expected)
-        assert title.startswith(direction) and profile.layout.yaxis.title.text == "K"
-        assert field.layout.shapes[0].type == "rect"
-        np.testing.assert_allclose(field.layout.xaxis.range, [-1.05, 1.05])
-        np.testing.assert_allclose(field.layout.yaxis.range, [-0.81, 0.81])
+            expected = field["z"][np.argmin(abs(field["y"] - probe["y"]))]
+        np.testing.assert_array_equal(profile["curves"][0]["y"], expected)
+        assert title.startswith(direction) and profile["vertical"] == "K"
+        assert field["outlines"][0]["height"] == settings["height"]
+        np.testing.assert_allclose(np.array(field["bounds"])[:, 0], [-1.05, 1.05])
+        np.testing.assert_allclose(np.array(field["bounds"])[:, 1], [-0.81, 0.81])
 
 
 def test_studio_project():

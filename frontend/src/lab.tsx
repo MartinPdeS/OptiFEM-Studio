@@ -2,7 +2,7 @@ import { Options } from "./options";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
 import { palettes, Reference, Palette } from "./analysis";
-import { Chart } from "./presets";
+import { FieldMap } from "./FieldPlots";
 import { Check, NumberBox } from "./controls";
 import { Download, Printer, Play, Pause } from "lucide-react";
 
@@ -72,7 +72,7 @@ export function Lab({
     const preparePrint = () => {
       const element = lab.current;
       if (!element) return;
-      // Preserve the screen dimensions of Plotly's pixel-sized SVG and WebGL layers.
+      // Preserve the screen dimensions of the SVG and WebGL layers.
       element.style.setProperty("--plot-width", element.clientWidth + "px");
       element.style.setProperty("--plot-height", element.clientHeight + "px");
       element.style.setProperty(
@@ -123,55 +123,8 @@ export function Lab({
     const max = delta ? Math.max(1e-30, ...grid.z.flat().filter(Number.isFinite).map(Math.abs)) : 0;
     const [min, upper] = limits ?? (delta ? [-max, max] : [low, high]);
     const colors = delta ? ["#215baa", "#eef2f6", "#be3837"] : palettes[map];
-    const colorscale = colors.map((c, i) => [i / (colors.length - 1), c]);
-    const layout = {
-      template: light ? "plotly_white" : "plotly_dark",
-      font: { size: 11, color: light ? "#203143" : "#c3d3e7" },
-      paper_bgcolor: "transparent",
-      plot_bgcolor: "transparent",
-      margin: { t: 20, b: 45, l: 64, r: 18 },
-      showlegend: false,
-      uirevision: style,
-      xaxis: { title: { text: "x (µm)" }, gridcolor: "#8794a52e" },
-      yaxis: { title: { text: "y (µm)" }, scaleanchor: "x", gridcolor: "#8794a52e" },
-      scene: {
-        xaxis: { title: { text: "x (µm)" } },
-        yaxis: { title: { text: "y (µm)" } },
-        zaxis: { title: { text: unit } },
-      },
-    };
-    const traces: object[] = [
-      {
-        ...grid,
-        type: surface ? "surface" : "heatmap",
-        colorscale,
-        colorbar: { title: { text: unit }, thickness: 13 },
-        ...(surface
-          ? { cmin: min, cmax: upper, contours: { z: { show: lines, project: { z: lines } } } }
-          : { zmin: min, zmax: upper, zsmooth: false }),
-        hovertemplate: "x %{x:.4g} µm<br>y %{y:.4g} µm<br>%{z:.5g} " + unit + "<extra></extra>",
-      },
-    ];
-    if (lines && !surface)
-      traces.push({
-        ...grid,
-        type: "contour",
-        contours: { coloring: "none" },
-        line: { color: "#fefefe", width: 0.8 },
-        ncontours: count,
-        showscale: false,
-        hoverinfo: "skip",
-        connectgaps: false,
-      });
-    if (cut)
-      traces.push({
-        type: "scatter",
-        mode: "lines+markers",
-        x: [start[0], end[0]],
-        y: [start[1], end[1]],
-        line: { color: "#f09538", width: 3 },
-      });
-    return { data: traces, layout };
+    return {...grid,unit,limits:[min,upper],colors,surface,contours:lines?count:0,segment:cut?[start,end]:undefined,
+      bounds:[[-p.w/2,-p.h/2],[p.w/2,p.h/2]] as [Point,Point]};
   }, [grid, limits, low, high, style, lines, surface, start, end, cut, count, light, map, delta, unit]);
   const frame = useRef<SVGSVGElement>(null);
   useEffect(() => {
@@ -263,8 +216,22 @@ export function Lab({
       download(new XMLSerializer().serializeToString(frame.current), p.name + ".svg");
       return;
     }
-    const plot = document.querySelector(".field-lab .js-plotly-plot");
-    if (plot) await window.Plotly.downloadImage(plot, { format: "svg", filename: p.name, width: 1300, height: 850 });
+    const svg=lab.current?.querySelector(".field-map svg");
+    const canvas=lab.current?.querySelector<HTMLCanvasElement>(".scene-view canvas");
+    if(svg){
+      const clone=svg.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute("color","#253449");
+      download(new XMLSerializer().serializeToString(clone),p.name+".svg");
+    }else if(canvas){
+      const width=canvas.width,height=canvas.height;
+      const image=document.createElement("canvas");
+      image.width=width;image.height=height+46;
+      const ctx=image.getContext("2d")!;
+      ctx.drawImage(canvas,0,0);
+      ctx.fillStyle="#23354c";ctx.font="18px system-ui";
+      ctx.fillText(fig.limits.map(n=>numeric(n)).join(" – ")+" "+unit,16,height+30);
+      download(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${image.height}"><image width="${width}" height="${image.height}" href="${image.toDataURL()}"/></svg>`,p.name+".svg");
+    }
   }
   return (
     <div ref={lab} className="field-lab">
@@ -424,8 +391,8 @@ export function Lab({
           })}
         </svg>
       ) : (
-        <Chart
-          fig={fig}
+        <FieldMap
+          field={fig}
           click={
             cut
               ? ({ x, y }) => {

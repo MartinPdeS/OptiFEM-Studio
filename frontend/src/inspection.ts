@@ -1,0 +1,122 @@
+import type { Body, Vec, Volume } from "./solid";
+import type { section } from "./tetra";
+
+export function dimensions(body: Body): Vec {
+  const a = ((body.angle ?? 0) * Math.PI) / 180,
+    c = Math.abs(Math.cos(a)),
+    s = Math.abs(Math.sin(a));
+  const [x, y, z] = body.size;
+  return [c * x + s * y, s * x + c * y, z];
+}
+
+export function pattern(
+  model: Volume,
+  index: number,
+  columns: number,
+  rows: number,
+  dx: number,
+  dy: number,
+  circular: boolean,
+  origin: [number, number],
+) {
+  const source = model.items[index];
+  const total = columns * (circular ? 1 : rows);
+  const copies: Body[] = [];
+  if (!Number.isInteger(total) || total < 2 || model.items.length + total - 1 > 24)
+    return { copies, error: "Choose 2 to " + (25 - model.items.length) + " instances including the original." };
+  const names = new Set(model.items.map((item) => item.name));
+  const [x, y, z] = source.center;
+  for (let i = 1; i < total; i++) {
+    const copy = structuredClone(source);
+    let suffix = i + 1;
+    const prefix = source.name.slice(0, 46);
+    while (names.has(prefix + " " + suffix)) suffix++;
+    copy.name = prefix + " " + suffix;
+    names.add(copy.name);
+    if (circular) {
+      const angle = (i * 2 * Math.PI) / columns,
+        c = Math.cos(angle),
+        s = Math.sin(angle);
+      const [a, b] = origin;
+      copy.center = [a + c * (x - a) - s * (y - b), b + s * (x - a) + c * (y - b), z];
+      if (copy.kind === "box" || copy.kind === "extrusion")
+        copy.angle = ((source.angle ?? 0) + (360 * i) / columns) % 360;
+    } else copy.center = [x + dx * (i % columns), y + dy * Math.floor(i / columns), z];
+    copy.center = copy.center.map((t) => +t.toPrecision(12)) as Vec;
+    copies.push(copy);
+  }
+  let error = "";
+  const seen = [source.center];
+  for (const copy of copies) {
+    const extent = dimensions(copy);
+    if (copy.center.some((v, k) => 2 * Math.abs(v) + extent[k] > model.size[k] + 1e-10))
+      error = "Pattern extends beyond the domain.";
+    if (seen.some((center) => Math.hypot(...center.map((v, k) => v - copy.center[k])) < 1e-10))
+      error = "Instances share a centre. Adjust the spacing or axis.";
+    if (
+      model.items.some(
+        (item) =>
+          item.kind === copy.kind &&
+          item.op === "layer" &&
+          item.center.every((v, k) => Math.abs(v - copy.center[k]) < 1e-10) &&
+          dimensions(item).every((v, k) => Math.abs(v - extent[k]) < 1e-10) &&
+          (item.kind === "sphere" ||
+            item.kind === "cylinder" ||
+            (((item.angle ?? 0) - (copy.angle ?? 0)) % 180 === 0 && item.kind === "box")),
+      )
+    )
+      error = "An instance duplicates an existing solid.";
+    seen.push(copy.center);
+  }
+  return { copies, error };
+}
+
+export function alignment(center: number, width: number, targets: number[], tolerance: number) {
+  let best = tolerance,
+    match: { position: number; guide: number } | undefined;
+  for (const target of targets)
+    for (const offset of [-width / 2, 0, width / 2]) {
+      const gap = Math.abs(center + offset - target);
+      if (gap < best) {
+        best = gap;
+        match = { position: target - offset, guide: target };
+      }
+    }
+  return match;
+}
+
+// Clip each triangle in the slice basis, carrying the linear scalar along every edge.
+export function regionStats(cut: ReturnType<typeof section>, a: Vec, b: Vec, u: Vec, v: Vec) {
+  const dot = (p: Vec, d: Vec) => p.reduce((sum, value, k) => sum + value * d[k], 0);
+  const limits = [u, v].map((d) => [dot(a, d), dot(b, d)].sort((x, y) => x - y));
+  const projected = cut.vertices.map((p, i) => [dot(p, u), dot(p, v), cut.intensity[i]]);
+  let area = 0,
+    integral = 0;
+  for (const tri of cut.triangles) {
+    let polygon = tri.map((i) => projected[i]);
+    for (let axis = 0; axis < 2; axis++)
+      for (let side = 0; side < 2; side++) {
+        const boundary = limits[axis][side],
+          sign = side ? -1 : 1;
+        const clipped: number[][] = [];
+        for (let i = 0; i < polygon.length; i++) {
+          const start = polygon[i],
+            end = polygon[(i + 1) % polygon.length];
+          const inside = sign * (start[axis] - boundary) >= 0;
+          if (inside) clipped.push(start);
+          if (inside !== sign * (end[axis] - boundary) >= 0) {
+            const t = (boundary - start[axis]) / (end[axis] - start[axis]);
+            clipped.push(start.map((value, k) => value + t * (end[k] - value)));
+          }
+        }
+        polygon = clipped;
+      }
+    for (let i = 2; i < polygon.length; i++) {
+      const [p, q, r] = [polygon[0], polygon[i - 1], polygon[i]];
+      const weight = Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) / 2;
+      area += weight;
+      integral += (weight * (p[2] + q[2] + r[2])) / 3;
+    }
+  }
+  return { area, integral, average: area ? integral / area : NaN };
+}

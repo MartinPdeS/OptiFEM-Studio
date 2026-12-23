@@ -10,7 +10,6 @@ import sys
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from plotly import __file__ as plotly_file
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from optifem_studio.builder import calculate
@@ -32,11 +31,6 @@ def application():
     async def workspace():
         """Load the compiled workspace for either entry point."""
         return FileResponse(_ASSETS / "index.html", headers={"Cache-Control": "no-store"})
-
-    @app.get("/plotly.js")
-    async def plotting():
-        """Load the local Plotly runtime only for the example explorer."""
-        return FileResponse(Path(plotly_file).parent / "package_data" / "plotly.min.js", media_type="text/javascript")
 
     @app.get("/api/runtime")
     async def runtime():

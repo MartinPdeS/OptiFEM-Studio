@@ -1,3 +1,4 @@
+import { palettes, type Palette } from "./fieldScale";
 import { RegionSummary, Trace } from "./insights";
 import { useState, useMemo } from "react";
 import { Camera, Columns2, Trash2, ChevronDown, ChevronUp, Download, Pin, LocateFixed } from "lucide-react";
@@ -5,14 +6,7 @@ import { Result, Point, Project, Curve, pathSample, onPath, sample, numeric, dow
 import { NumberBox, Group, ResultFields } from "./controls";
 
 export type Reference = { timeNs?: number; project: Project; data: Result; run: number };
-export const palettes = {
-  Ocean: ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
-  Thermal: ["#100828", "#48216e", "#942c68", "#db503b", "#fd9d23", "#fcffa4"],
-  Viridis: ["#440154", "#443983", "#31688e", "#21918c", "#35b779", "#90d743", "#fde725"],
-  Balance: ["#204fa1","#469ad3","#b6dce9","#f6f6ed","#fac090","#da5c44","#962844"],
-  Gray: ["#111111", "#ffffff"],
-};
-export type Palette = keyof typeof palettes;
+export { palettes, type Palette };
 export function cellAt(data: Result, [x, y]: Point) {
   return data.cells.findIndex(([i, j, k]) => {
     const a = data.points[i],

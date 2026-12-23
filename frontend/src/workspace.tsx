@@ -1,3 +1,6 @@
+import { checks, type Finding } from "./checks";
+import { ScaleRange } from "./ScaleRange";
+import { automaticPalette, companionVector } from "./fieldScale";
 import { createPortal } from "react-dom";
 import { RegionCoefficients } from "./materials/regions";
 import { Materials, SectionAssignment, SectionRegions } from "./materials/section";
@@ -5,7 +8,7 @@ import { Options } from "./options";
 import { HeatStudy, Timeline } from "./transient";
 import { supportsTime, referenceSamples, triangleArea } from "./model";
 import { ProbeTool, LinkControl, Modal, NumberBox } from "./controls";
-import { ExperimentControls, checks, globalDials, type Finding } from "./bench";
+import { ExperimentControls, globalDials } from "./bench";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Inspector, type InspectorPage } from "./inspector";
@@ -31,7 +34,7 @@ import {
 } from "lucide-react";
 import { Shape, faces, numeric } from "./model";
 let clipboard: Shape[] = [];
-import { useState, useRef, useEffect, ReactNode } from "react";
+import { useState, useRef, useEffect, useMemo, ReactNode } from "react";
 import {
   Box,
   MousePointer2,
@@ -118,6 +121,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const [path, drawPath] = useState<Point[] | null>(session?.path ?? null),
     [profile, expandProfile] = useState(session?.profile ?? false),
     [contours, contour] = useState(session?.contours ?? false);
+  const [smoothMap, smooth] = useState(session?.smoothMap ?? !!initial.transient);
+  const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
+  const [scaleBar, showBar] = useState(session?.scaleBar ?? true);
   const [bounds, limits] = useState<[number, number] | null>(session?.bounds ?? null);
   const colorControls = useRef<HTMLDivElement>(null);
   const [vertical, direction] = useState(session?.vertical ?? false),
@@ -133,7 +139,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     [paired, pair] = useState(session?.paired ?? true);
   const [palette, recolor] = useState<Palette | "Auto">(session?.palette ?? "Auto"),
     [log, setLog] = useState(session?.log ?? false),
-    [outlines, outline] = useState(session?.outlines ?? false);
+    [outlines, outline] = useState(session?.outlines ?? true);
   const [labels, label] = useState(true),
     [grid, showGrid] = useState(true),
     [focus, expand] = useState(false);
@@ -142,7 +148,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     register(() => ({
       path,
       profile,
-      contours,
+      contours, smoothMap, scaleBar, contourLabels,
       bounds,
       runs: studies.runs,
       jobs: studies.jobs,
@@ -369,6 +375,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     actions[k]?.();
   }
   const current = result?.fields[field];
+  const vector = current && companionVector(result!.fields.filter(f=>f.planar),current.name);
   const timeNs = timeline ? timeline.duration * index / last : undefined;
   const lastField = useRef<string | null>(null);
   useEffect(() => {
@@ -387,7 +394,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     ? Math.max(Math.max(...current.values), previous ? Math.max(...previous.values) : -Infinity)
     : 1;
   const limit = Math.max(Math.abs(minimum), Math.abs(maximum));
-  const range = current?.name.startsWith("Δ ") ? [-limit,limit] : timeline?.ranges[field];
+  const range = current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
   const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
   const [placingProbe, setPlacingProbe] = useState(false);
   useEffect(() => setPlacingProbe(false), [active, view, field, runId, path, point]);
@@ -401,9 +408,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const useLog = log && low >= 0 && high > low;
   const map =
     palette === "Auto"
-      ? current?.name.startsWith("Δ ") ? "Balance" : current?.name === "Temperature" || current?.name === "Joule heating"
-        ? "Thermal"
-        : "Ocean"
+      ? automaticPalette(current?.name ?? "", minimum < 0 && maximum > 0)
       : palette;
   function exportPNG() {
     const canvases = Array.from(
@@ -441,12 +446,23 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const history = useRef<Project[]>([]),
     future = useRef<Project[]>([]),
     worker = useRef<AbortController | null>(null);
+  const findings = useMemo(() => checks(p, solution), [p, solution]);
+  const blocked = findings.some((item) => item.severity === "Error");
   const busy = !!progress;
+  const singleSolve = useRef<{ background: boolean } | null>(null);
+  const runTitles = useMemo(() => {
+    const snapshot = JSON.stringify(p);
+    return studies.runs.map((r) =>
+      "#" + r.run + " · " + r.project.name + " · " + r.data.cells.length + " triangles · " +
+      numeric(r.data.seconds, 4) + " s" +
+      (r.project !== p && JSON.stringify(r.project) !== snapshot ? " · Earlier inputs" : ""));
+  }, [studies.runs, p]);
   const shape = typeof node === "number" ? p.items[node] : null;
   useEffect(() => {
     set((old) => (old.name === initial.name ? old : { ...old, name: initial.name }));
   }, [initial.name]);
   function cancel() {
+    singleSolve.current = null;
     worker.current?.abort();
     worker.current = null;
     setProgress("");
@@ -471,7 +487,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       if (history.current.length > 80) history.current.shift();
       future.current = [];
     }
-    cancel();
+    if (singleSolve.current) singleSolve.current.background = true;
+    else cancel();
     inspect(-1);
     multi([]);
     measure(false);
@@ -555,10 +572,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     if (sweep && sweep.start !== sweep.end) return calculate("solve", sweep);
   }
   async function calculate(action: "mesh" | "solve", sweep?: SweepPlan) {
-    if (worker.current) return;
+    if (worker.current || (action === "solve" && blocked)) return;
     const job = new AbortController();
     worker.current = job;
     message("");
+    singleSolve.current = action === "solve" && !sweep ? { background: false } : null;
     setProgress("Preparing model");
     try {
       if (sweep) {
@@ -588,7 +606,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       if (job.signal.aborted) return;
       const dest = action === "solve" ? "result" : "mesh";
       if (action === "solve") {
-        numberRun(studies.record(p, out));
+        const completed = studies.record(p, out);
+        if (singleSolve.current?.background) return;
+        numberRun(completed);
         pair(true);
       }
       data(out);
@@ -614,10 +634,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       if (!job.signal.aborted) {
         message((e as Error).message);
         studies.log((e as Error).message);
-        panel("Console");
+        if (!singleSolve.current?.background) panel("Console");
       }
     } finally {
       if (worker.current === job) {
+        singleSolve.current = null;
         worker.current = null;
         setProgress("");
       }
@@ -630,8 +651,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     if (!active || view !== "mesh" || result || busy || error) return;
     const timer = setTimeout(() => calculate("mesh"), 400);
     return () => clearTimeout(timer);
-  }, [active, p, view, result, error]);
+  }, [active, p, view, result, error, busy]);
   function choose(n: Selection) {
+    if (singleSolve.current) singleSolve.current.background = true;
     if (n === "sweep") setSweep(sweepPlan(parameterList(p)[0]));
     if (typeof n !== "number" && n !== "domain") assigning(false);
     multi([]);
@@ -840,15 +862,18 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   return (
     <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="workflow">
-        <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy}>
+        <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <Inspector
             openLibrary={() => open("Material library")}
             locate={locate}
             ref={inspector}
             model={p}
+            warnings={findings}
             data={result}
             field={field}
             canPublish={mode === "Results"}
+            figureTitle={current && timeNs!==undefined ? current.name+" · "+numeric(timeNs)+" ns" : undefined}
+            scale={{palette:map,log:useLog,limits:[low,high]}}
             busy={busy}
             archive={() => download(JSON.stringify(studies.runs), "optifem-runs.json")}
             onRun={(i) => (
@@ -880,19 +905,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               choose("result");
               setField(result.fields.length);
             }}
-            runs={studies.runs.map(
-              (r) =>
-                "#" +
-                r.run +
-                " · " +
-                r.project.name +
-                " · " +
-                r.data.cells.length +
-                " triangles · " +
-                numeric(r.data.seconds, 4) +
-                " s" +
-                (JSON.stringify(r.project) !== JSON.stringify(p) ? " · Earlier inputs" : ""),
-            )}
+            runs={runTitles}
             current={studies.runs.findIndex((r) => r.run === runId)}
             restore={(i) => restore(studies.runs[i])}
             remove={(i) => studies.set((old) => old.filter((_, j) => i !== j))}
@@ -906,7 +919,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           <SolveAction
             id="solve"
             busy={busy}
-            blocked={node === "sweep" && sweep?.start === sweep?.end}
+            blocked={blocked || (node === "sweep" && sweep?.start === sweep?.end)}
             label={node === "sweep" ? "Run sweep" : p.equations ? "Solve equations" : "Solve"}
             action={busy ? cancel : runStudy}
           />
@@ -1122,7 +1135,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             {mode === "Study" && node === "study" && (
               <ExperimentControls
                 busy={busy}
-                ready={!checks(p, result).some((f) => f.severity === "Error")}
+                ready={!blocked}
                 run={() => calculate("solve")}
                 variables={[
                   ...globalDials(p, update, message),
@@ -1213,7 +1226,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
                   <label
                     className="palette-picker"
-                    data-help="Auto selects Thermal for temperature and Joule heating, and Ocean for other quantities."
+                    data-help="Auto chooses a palette for the field. Signed values use a balanced scale."
                   >
                     <span
                       aria-hidden="true"
@@ -1247,7 +1260,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   >
                     <ScanLine />
                   </button>
-                  {current?.planar && <Check label="Arrows" value={vectors} onChange={arrows} />}
+                  {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
                   <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
                   <div className="grow" />
                   <button
@@ -1277,9 +1290,15 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               </div>
               <div className="group color-controls">
                 <div className="scale-quantity">{current.name}</div>
-                <NumberBox label="Minimum" fixedUnit unit={current.unit} value={low} onChange={(v) => { if (v < high) limits([v, high]); }} />
-                <NumberBox label="Maximum" fixedUnit unit={current.unit} value={high} onChange={(v) => { if (v > low) limits([low, v]); }} />
-                <Check label="Cell contours" value={contours} onChange={contour} />
+                <ScaleRange values={current.values} low={low} high={high} log={useLog} palette={map} set={limits}/>
+                <NumberBox label="Minimum" fixedUnit unit={current.unit} value={+low.toPrecision(7)} onChange={(v) => { if (v < high) limits([v, high]); }} />
+                <NumberBox label="Maximum" fixedUnit unit={current.unit} value={+high.toPrecision(7)} onChange={(v) => { if (v > low) limits([low, v]); }} />
+                <div data-help="Area-weighted interpolation within each material. Probes and exports retain cell samples.">
+                  <Check label="Smooth within materials" value={smoothMap} onChange={smooth} />
+                </div>
+                <Check label={smoothMap ? "Isolines" : "Cell contours"} value={contours} onChange={contour} />
+                {smoothMap && contours && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
+                <Check label="Scale bar" value={scaleBar} onChange={showBar} />
                 <button disabled={!bounds} onClick={() => limits(null)}>
                   Auto range
                 </button>
@@ -1383,6 +1402,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                     el.querySelector("input")?.focus();
                   }}
                   selectedCell={cell}
+                  smoothMap={smoothMap}
+                  contourLabels={contourLabels}
+                  scaleBar={scaleBar}
                   contours={contours}
                   profile={profile}
                   placingProbe={placingProbe}
@@ -1439,7 +1461,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   point={point}
                   vertical={vertical}
                   showMesh={overlay}
-                  busy={busy}
+                  busy={busy && !singleSolve.current}
                   commit={update}
                   select={choose}
                   probe={probe}
@@ -1464,12 +1486,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                         </button>
                       ))}
                     </div>
-                  </div>
-                )}
-                {busy && (
-                  <div className="progress" role="status">
-                    <i />
-                    {progress}
                   </div>
                 )}
               </div>

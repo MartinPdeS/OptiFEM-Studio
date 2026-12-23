@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+- Toggle heat flux and electric field arrows without redrawing the full 2D mesh.
+- Browse the example gallery across the full width of the window.
+
+- Explore six new solved examples covering thermal transients, fringing fields, tracer transport, optical confinement, Joule heating and cavity resonance.
+
+- Keep editing during a single solve. Review the completed snapshot in Runs and resume the last edited 3D draft after closing the tab.
+- Enter arithmetic with compatible units and bind dimensions directly to named parameters. Show geometry tools for the current selection.
+- Reuse recent mesh previews and slice geometry, try smaller global refinement steps within budget and flag energy balance issues in Checks.
+
+- Edit dimensions in the viewport, snap to nearby solids, measure geometry and create rectangular or circular arrays.
+- Assign supported boundary conditions with a right-click in Physics. Drag probes and profiles and integrate rectangular slice regions.
+- Inspect exploded, transparent and clipped geometry, export on white and search 3D commands.
+
+- Share one Three.js canvas across the 3D workspace and keep the camera steady while changing slices and field thresholds.
+- Extract isosurfaces from tetrahedra and render volumes with GPU ray marching.
+- Draw guided field maps and profiles with Canvas and SVG. The guided endpoint now returns numerical samples and curves. Older guided archives with embedded chart definitions require a new solve from their inputs.
+
+- Inspect linked 3D sections, rotate cuts, trace animated streamlines and play full-wave component phase.
+- Adjust field contrast with histograms, draw material-aware isolines and step or loop through heat histories.
+- Export paired views, transparent figures and printable results.
+
 ## [0.5.0] - 2026-12-23
 
 - Use the Tetra logo in the Studio header, browser tab, README and documentation.

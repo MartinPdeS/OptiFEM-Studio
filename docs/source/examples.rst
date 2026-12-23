@@ -1,10 +1,66 @@
-Three experiments in 3D
-=======================
+Experiments in 2D and 3D
+========================
 
-Search the home screen for each example by name. Each pair of images
-shows the mesh and a solution computed with the shipped inputs.
-The numbers below are checks for those meshes. Refine the geometry
-and check the boundary assumptions before using them in a design.
+Search the home screen by model name and choose **Solve** or **Solve
+equations**. Time-dependent examples start automatically. These observations refer to the supplied
+meshes. Check convergence before using a value in a design.
+
+Heat capacity race
+------------------
+
+Two circular heaters receive the same power density of 8 × 10¹⁴ W/m³.
+Their volumetric heat capacities are 1 and 4 MJ/(m³ K). Play the
+80 ns history and probe the center of each disk. The left disk heats
+faster. At the final frame the hottest cells on the two sides are near
+332 K and 308 K. Heat also flows out of each disk, so the temperatures
+depend on more than heat capacity alone.
+
+Comb capacitor
+--------------
+
+Each electrode joins three fingers to a common bar. Open **Mesh** to
+inspect the 125 nm gaps. Solve and choose **Electric field → Slice**
+at z = 0. Follow one gap out past a finger tip to see the fringing field.
+Switch to **Potential** to check that each finger shares its bar's voltage.
+The two electrodes are held at 1 V and 0 V. Compare fields away from the
+sharp corners when refining the mesh.
+
+Reactive screen
+---------------
+
+A steady flow carries tracer from left to right at 0.012 m/s. Three
+absorbing strips leave two openings. On the line x = 0, compare the
+tracer at y = 0 with y = ±0.65 µm. Both openings leave a stronger signal
+than the middle strip. The plot is a steady concentration field.
+
+Fabry-Perot cavity
+------------------
+
+Two lossless dielectric layers with index 2 and thickness 125 nm enclose
+a 500 nm air gap. Solve at a free-space wavelength of 1 µm and inspect
+the standing wave in **Results**. Change the wavelength to 1.2 µm and
+solve again. Transmission falls from about 99.7% to 42.6% on this grid.
+Check that reflection rises and that the two powers still sum to nearly
+one. The model uses a guided TEM wave.
+
+Serpentine heater
+-----------------
+
+A 4 V bias drives a winding conducting trace above a cooled edge.
+Compare **Joule heating** with **Temperature**. The highest local power
+density occurs near an inside bend. The hottest region lies near the
+input lead, far from the cooled edge. Refine the bends before comparing
+local peaks.
+
+Defect lattice
+--------------
+
+Seven silicon rails share a 640 nm pitch. Solve for the first optical
+mode and inspect its intensity. Under **Parameters**, change
+``defect = 500 nm`` to ``defect = 320 nm`` so all seven rails have the same
+width. Solve again. The first mode spreads across the array and its
+effective area increases from about 0.20 to 1.20 µm². Compare the
+areas and spatial profiles because each intensity map has its own scale.
 
 Self-heating microbridge
 ------------------------

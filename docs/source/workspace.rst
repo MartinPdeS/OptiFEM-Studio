@@ -9,11 +9,30 @@ The six-interval wavelength and half-wavelength absorber checks are
 heuristics. They do not measure numerical error. Resource estimates depend
 on the study. A worker peak is a measurement from a completed run.
 
+In a decimal input, enter an expression such as ``(2 + 3) / 4`` to calculate
+in the displayed unit. You can also combine compatible units. For example,
+``1 V + 50 mV`` gives 1.05 V. Press Enter to apply or Escape to cancel.
+Studio stores the calculated number unless you use a named dimension.
+
 In 3D open **Geometry → Parameters**. Enter
 ``pitch = 500 nm``, select the domain and bind the X size to
 ``pitch * 10``. Select a solid and set its X size to ``pitch * 2``.
 Choose **Apply parameters** to resolve both lengths in µm.
-Clear an expression before editing that size directly.
+You can also type ``pitch / 2`` directly into an unbound 3D size or
+a 2D shape position or size. Changing the parameter updates the dimension.
+Clear the expression in **Parameters** to edit that size directly.
+
+During a single solve you can switch workspace tabs or keep editing.
+Studio solves the original inputs and leaves the new view in place.
+Open **Runs** to inspect the result. **Earlier inputs** marks a run that
+differs from your current model. Keep the browser tab open until the run
+finishes. **Stop** cancels the calculation.
+
+For solved fields, **Checks** flags heat imbalance above 1%, scattering
+energy mismatch above 3% and reflected plus transmitted port power over
+100.1% of the incident power when those measurements are available.
+A green check means no issue was detected by these tests. Refine the
+mesh and compare the quantity you care about before drawing conclusions.
 
 **Save** downloads a compressed ``.ofem`` file for the active project.
 Reopen it from the home screen. Section and volume archives include
@@ -28,7 +47,10 @@ The archive is gzip-compressed UTF-8 JSON with schema ``ofem/1``.
 Studio limits expanded archives to 256 MiB and model inputs to 128 KiB.
 Open only trusted projects. Old JSON project files are unsupported.
 Raw field JSON is a data export. Browser recovery and local drawing
-copies cover inputs only. Save an archive before closing a tab.
+copies cover inputs only. **Resume 3D draft** uses this tab's model first.
+In a fresh tab, it restores the last edited volume saved in this browser
+at the same server address. The browser keeps one such backup across tabs.
+Clearing site data removes it. Save an archive to keep results.
 Large series consume memory. Remove unneeded runs in **Runs**.
 
 Build a coupled study
