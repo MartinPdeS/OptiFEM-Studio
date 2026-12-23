@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { useState } from "react";
 import { Download, Play } from "lucide-react";
 import { Project, download, numeric } from "./model";
@@ -28,12 +29,12 @@ export function Sweep({
     high = Math.max(...ys);
   return (
     <>
-      <Group name="Parameter sweep">
-        <select
-          aria-label="Sweep parameter"
+      <Group name="Parameter sweep" help="Each sample solves a copy of the active model. Mode numbers follow solver rank.">
+        <Options
+          label="Sweep parameter"
           value={param.key}
-          onChange={(e) => {
-            const pick = params[e.currentTarget.selectedIndex];
+          onPick={(nextValue) => {
+            const pick = params.find((item) => item.key === nextValue)!;
             setKey(pick.key);
             a(pick.value * 0.9);
             b(pick.value * 1.1 || 1);
@@ -42,7 +43,7 @@ export function Sweep({
           {params.map((x) => (
             <option key={x.key}>{x.key}</option>
           ))}
-        </select>
+        </Options>
         <NumberBox label="Start" unit={param.unit} value={start} onChange={a} />
         <NumberBox label="Stop" unit={param.unit} value={end} onChange={b} />
         <NumberBox label="Samples" value={count} min={2} max={41} integer onChange={c} />
@@ -57,17 +58,16 @@ export function Sweep({
           <Play />
           Run sweep
         </button>
-        <p>Each sample solves a copy of the active model. Mode numbers follow solver rank.</p>
       </Group>
       {scan && ys.length > 0 && (
         <Group name={scan.key}>
-          <select value={metric} onChange={(e) => setSeries(+e.target.value)}>
+          <Options label="Sweep quantity" value={metric} onPick={(nextValue) => setSeries(+nextValue)}>
             {scan.labels.map((text, i) => (
               <option key={text} value={i}>
                 {text}
               </option>
             ))}
-          </select>
+          </Options>
           <div className="plot">
             <small>{numeric(high, 7)}</small>
             <svg viewBox="0 0 250 120" aria-label="Sweep result">
@@ -77,9 +77,10 @@ export function Sweep({
                 fill="none"
                 points={ys
                   .map((y, i) =>
-                    [6 + (i * 238) / Math.max(1, ys.length - 1), high === low ? 60 : 110 - (100 * (y - low)) / (high - low)].join(
-                      ",",
-                    ),
+                    [
+                      6 + (i * 238) / Math.max(1, ys.length - 1),
+                      high === low ? 60 : 110 - (100 * (y - low)) / (high - low),
+                    ].join(","),
                   )
                   .join(" ")}
               />
@@ -107,7 +108,10 @@ export function Sweep({
           <button
             onClick={() =>
               download(
-                [["parameter (" + scan.unit + ")", ...scan.labels].join(","), ...scan.rows.map((r) => r.join(","))].join("\n"),
+                [
+                  ["parameter (" + scan.unit + ")", ...scan.labels].join(","),
+                  ...scan.rows.map((r) => r.join(",")),
+                ].join("\n"),
                 "sweep.csv",
               )
             }

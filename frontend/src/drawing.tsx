@@ -18,11 +18,17 @@ import {
 } from "./model";
 
 type Props = {
+  editScale: () => void;
+  selectedCell: number;
+  path: Point[] | null;
+  drawPath: (points: Point[]) => void;
+  profile: boolean;
+  contours: boolean;
+  materialsOnly: boolean;
   ids: number[];
   pick: (ids: number[], append: boolean) => void;
   edge: (index: number) => void;
   inspect: (index: number) => void;
-  menu: (x: number, y: number) => void;
   measure: boolean;
   distance: (s: string) => void;
   editDimension: (key: "w" | "h") => void;
@@ -248,7 +254,34 @@ export function Drawing(props: Props) {
         ctx.fill();
         ctx.stroke();
       });
+      if (view === "mesh" && modelData.cells[props.selectedCell]) {
+        const [a, b, c] = modelData.cells[props.selectedCell];
+        ctx.beginPath();
+        ctx.moveTo(...points[a]);
+        ctx.lineTo(...points[b]);
+        ctx.lineTo(...points[c]);
+        ctx.closePath();
+        ctx.fillStyle = "#ffbb55";
+        ctx.fill();
+        ctx.strokeStyle = "#142536";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       if (field) {
+        if (props.contours && high > low) {
+          const edges = new Map<number, number>();
+          ctx.strokeStyle = "rgba(16,24,39,.63)";
+          ctx.lineWidth = 1;
+          modelData.cells.forEach((cell, i) => {
+            const band = Math.floor(clamp(normalize(field.values[i]), 0, 0.999999) * 10);
+            cell.forEach((a, k) => {
+              const b = cell[(k + 1) % 3],
+                id = Math.min(a, b) * points.length + Math.max(a, b);
+              if (edges.has(id) && edges.get(id) !== band) segment(...points[a], ...points[b]);
+              edges.set(id, band);
+            });
+          });
+        }
         if (props.outlines) {
           ctx.strokeStyle = "rgba(255,255,255,.82)";
           ctx.lineWidth = 1.15;
@@ -267,8 +300,20 @@ export function Drawing(props: Props) {
         ctx.setLineDash([3, 5]);
         const x = px(point?.[0] ?? 0),
           y = py(point?.[1] ?? 0);
-        if (vertical) segment(x, py(-p.h / 2), x, py(p.h / 2));
-        else segment(px(-p.w / 2), y, px(p.w / 2), y);
+        if (props.path) {
+          ctx.setLineDash([]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "white";
+          ctx.fillStyle = "#10223a";
+          props.path.forEach(([a, b], i) => {
+            if (i) segment(px(props.path![i - 1][0]), py(props.path![i - 1][1]), px(a), py(b));
+            ctx.beginPath();
+            ctx.arc(px(a), py(b), 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        } else if (props.profile && vertical) segment(x, py(-p.h / 2), x, py(p.h / 2));
+        else if (props.profile) segment(px(-p.w / 2), y, px(p.w / 2), y);
         ctx.setLineDash([]);
       }
       if (props.vectors && field?.planar) {
@@ -443,7 +488,7 @@ export function Drawing(props: Props) {
           else segment(left, top + (3 - f) * h, left + w, top + (3 - f) * h);
         }
       }
-      if (view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
+      if (!props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
         const s = shape()!;
         ctx.strokeStyle = ink("blue");
         ctx.lineWidth = 1.5;
@@ -547,7 +592,7 @@ export function Drawing(props: Props) {
           );
         });
       }
-      if (view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
+      if (!props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
         const obj = (drag?.draft ?? shape())!;
         const y = py(obj.y + obj.h / 2) - 14;
         const x = px(obj.x),
@@ -608,10 +653,9 @@ export function Drawing(props: Props) {
       e.preventDefault();
       const i = hit(e);
       if (view === "design" && i >= 0 && !props.ids.includes(i)) props.pick([i], false);
-      props.menu(e.clientX, e.clientY);
     };
     canvas.ondblclick = (e) => {
-      if (view !== "design" || !shape() || shape()!.locked) return;
+      if (props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
       const r = canvas.getBoundingClientRect(),
         s = shape()!;
       props.editDimension(e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h");
@@ -625,7 +669,20 @@ export function Drawing(props: Props) {
       if (e.button !== 0 || busy) return;
       const [x, y] = position(e);
       if (view === "result") {
-        if (inDomain([x, y])) probe([x, y]);
+        if (e.clientY - canvas.getBoundingClientRect().top >= height - 38) {
+          props.editScale();
+          return;
+        }
+        if (inDomain([x, y])) {
+          if (props.path) {
+            if (props.path.length >= 256) return message("Profile limit reached. Restart the path to draw another.");
+            const last = props.path.at(-1);
+            if (!last || Math.hypot(last[0] - x, last[1] - y) * scale >= 2) props.drawPath([...props.path, [x, y]]);
+          } else {
+            canvas.setPointerCapture(e.pointerId);
+            probe([x, y]);
+          }
+        }
         return;
       }
       if (view === "mesh" && modelData) {
@@ -633,6 +690,11 @@ export function Drawing(props: Props) {
         return;
       }
       if (view !== "design" || tool === "pan") return;
+      if (props.materialsOnly) {
+        const index = hit(e);
+        props.pick(index < 0 ? [] : [index], e.shiftKey);
+        return;
+      }
       if (tool === "select") {
         const d = [Math.abs(x + p.w / 2), Math.abs(x - p.w / 2), Math.abs(y + p.h / 2), Math.abs(y - p.h / 2)];
         if (
@@ -650,6 +712,7 @@ export function Drawing(props: Props) {
           return;
         }
       }
+      if (selected === "physics" || selected === "boundary") return;
       if (tool === "polygon") {
         if (!inDomain([x, y])) return;
         if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12)
@@ -731,6 +794,17 @@ export function Drawing(props: Props) {
     }
     canvas.onpointermove = (e) => {
       const location = position(e);
+      if (
+        view === "result" &&
+        !props.path &&
+        e.buttons === 1 &&
+        canvas.hasPointerCapture(e.pointerId) &&
+        !drag &&
+        inDomain(location)
+      ) {
+        probe(location);
+        return;
+      }
       if (boxStart) {
         end = location;
         draw();
@@ -848,7 +922,12 @@ export function Drawing(props: Props) {
           [a, b] = end ?? boxStart;
         boxStart = end = null;
         if (props.measure) {
-          props.distance(numeric(Math.hypot(a - x, b - y), 7) + " µm");
+          props.distance(
+            numeric(Math.hypot(a - x, b - y), 7) +
+              " µm · " +
+              numeric((Math.atan2(b - y, a - x) * 180) / Math.PI, 4) +
+              "°",
+          );
           draw();
           return;
         }

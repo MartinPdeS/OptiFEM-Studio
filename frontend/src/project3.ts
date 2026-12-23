@@ -1,4 +1,4 @@
-import { Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
+import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { indexAt, solids, expressions } from "./parameters";
 import type { Mode } from "./modes";
 import { interpolate } from "./tetra";
@@ -124,6 +124,11 @@ export function* meshCandidates(p: Volume) {
     }
   }
 }
+export function namedPlanes(body: Body): Record<string, string> {
+  if (body.kind === "box" && !body.angle) return faces;
+  if (body.kind === "cylinder") return { z_min: faces.z_min, z_max: faces.z_max };
+  return {};
+}
 export function boundary(p: Volume, key: Contact) {
   return p.contacts?.[key] ?? (key === "sink" ? p.sink : p.electrodes + (key === "ground" ? "_max" : "_min"));
 }
@@ -193,8 +198,11 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     const b = boundary(p, key);
     if (typeof b !== "string" && "body" in b) {
       const layers = p.items.filter((item) => item.op === "layer" && item.name === b.body);
-      if (layers.length !== 1 || layers[0].kind !== "box" || layers[0].angle)
-        issues.push({ mode: "Physics", message: "Reassign " + contactNames[key] + " to a unique axis-aligned box." });
+      if (layers.length !== 1 || ("plane" in b && !(b.plane in namedPlanes(layers[0]))))
+        issues.push({
+          mode: "Physics",
+          message: "Reassign " + contactNames[key] + " to a valid surface on a uniquely named solid.",
+        });
     } else if (r && typeof b !== "string" && b.meshId !== r.meshId)
       issues.push({ mode: "Physics", message: "Reselect " + contactNames[key] + " after remeshing." });
   }
@@ -208,11 +216,16 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({ mode: "Physics", message: "Biased and grounded planes share an edge." });
   return issues;
 }
-export function difference(current: Run, reference: Run, f: Scalar): Scalar | undefined {
+export function difference(current: Run, reference: Run, f: Scalar, relative = false): Scalar | undefined {
   const other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit);
   if (!other || current.project.size.some((s, k) => s !== reference.project.size[k])) return;
   const values = current.data.points.map((pt, i) => f.values[i] - interpolate(reference.data, other.values, pt));
   if (values.some((v) => !Number.isFinite(v))) return;
+  if (relative) {
+    const peak = other.values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    if (!peak) return;
+    return { name: "Δ " + f.name + " / peak |ref|", unit: "%", values: values.map((v) => (100 * v) / peak) };
+  }
   return { name: "Δ " + f.name, unit: f.unit, values };
 }
 export function exterior(r: VolumeResult, label: number) {

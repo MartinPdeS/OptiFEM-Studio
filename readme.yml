@@ -1,0 +1,55 @@
+logo_width: 360
+show_description: false
+introduction: |-
+  OptiFEM Studio is a local, open-source simulation workspace for optics,
+  heat transfer and electromagnetics. Its goal is to offer an open-source
+  equivalent of COMSOL Multiphysics for these problems. Build a model in
+  the browser and solve it locally with the
+  `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__.
+
+  Start with a question. Where does a current-carrying bridge get hottest?
+  Open **Self-heating microbridge**, choose **Solve**, then select
+  **Temperature → Surface**. The narrow neck carries current between
+  the wide pads. As it heats up, its resistivity changes.
+links:
+  Illustrated examples: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html
+  First study: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html
+figure:
+  path: docs/source/_static/bridge.png
+  caption: The 3 V microbridge reaches about 314 K on this mesh with a 293.15 K heat sink.
+sections:
+- title: Installation
+  content: |-
+    Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
+
+    .. code-block:: console
+
+       python -m pip install OptiFEM-Studio
+       OptiFEM-Studio
+
+    Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
+    ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
+
+- title: From geometry to a field map
+  content: |-
+    In **Twin bead capacitor**, two 1 µm electrodes face each other across
+    a 360 nm gap. Inspect the tetrahedra in **Mesh**, then solve and choose
+    **Electric field → Slice**. Refine both beads and compare the field
+    at the gap center with a point probe.
+
+    .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor-mesh.png
+       :alt: Fitted tetrahedral mesh around two spherical electrodes
+
+    .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor.png
+       :alt: Electric field concentrated between two spherical electrodes
+
+- title: Explore and share
+  content: |-
+    * Compare a 2D directional coupler, a 3D insulated heater or the scattering pattern of a dielectric sphere.
+    * Inspect governing equations in **Physics**. Assign voltages, temperatures and surfaces under **Boundaries**.
+    * Run a parameter sweep or convergence study. Check the mesh and boundary assumptions before interpreting a peak.
+    * Save inputs and solved fields together in an **.ofem** archive. **Publish** exports figures, data and Python scripts.
+
+    Studio has its own file format and does not import COMSOL projects.
+    See the `developer guide <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/CONTRIBUTING.md>`__
+    for source builds and screenshot generation.

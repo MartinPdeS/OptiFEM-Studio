@@ -4,7 +4,9 @@ export type Vec = [number, number, number];
 export type Medium = { n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
 export type NamedPlane = { body: string; plane: string };
-export type Patch = { meshId: string; faces: Vec[] };
+export type Patch = { meshId: string; region?: number; faces: Vec[] };
+export type BoundaryTarget = string | Patch | NamedPlane | { body: string; surface: true };
+export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
   bindings?: [string, string, string];
   angle?: number;
@@ -25,7 +27,7 @@ export type Volume = {
   parameters?: string;
   bindings?: [string, string, string];
   equations?: import("./equations").Equation[];
-  contacts?: Partial<Record<Contact, string | Patch | NamedPlane>>;
+  contacts?: Partial<Record<Contact, BoundaryTarget>>;
   background?: string;
   media?: { custom?: boolean; id: string; name: string; mat: Medium; model?: string }[];
   name: string;
@@ -103,6 +105,16 @@ export const physics = {
   wave: "Full-wave Maxwell",
   scattering: "Free-space scattering",
 };
+export const physicsChoices = { ...physics, electrothermal: "Electrothermal feedback" };
+export type PhysicsChoice = keyof typeof physicsChoices;
+export function activePhysics(model: Volume): PhysicsChoice {
+  return model.physics === "joule" && model.feedback !== undefined ? "electrothermal" : model.physics;
+}
+export function selectPhysics(model: Volume, kind: PhysicsChoice) {
+  model.physics = kind === "electrothermal" ? "joule" : kind;
+  if (kind === "electrothermal") model.feedback ??= 0.0039;
+  else if (kind === "joule") delete model.feedback;
+}
 export const volumeCatalog = [
   ["Buried heat source", "Thermal", "Trace heat from a buried heater through a spreading plate."],
   ["Perforated bridge", "Coupled", "Inspect current crowding and Joule heating around a bore."],
@@ -114,6 +126,9 @@ export const volumeCatalog = [
   ["Broadside cylinder", "Maxwell", "Illuminate a finite cylinder from the side in free space."],
   ["Mie sphere", "Maxwell", "Compare scattering and absorption with a homogeneous sphere reference."],
   ["Bragg reflector", "Maxwell", "Reflect a guided wave with three quarter-wave layers."],
+  ["Twin bead capacitor", "Electrical", "Bias two spherical electrodes and map the field in the narrow gap."],
+  ["Insulated microheater", "Thermal", "Compare a hot core inside an insulating shell with a bare heater."],
+  ["Self-heating microbridge", "Coupled", "Drive a narrow resistive neck and test how self-heating changes the power."],
   ["Thermal vias", "Thermal", "Trace heat down three pillars to a cooled base."],
   ["Blank volume", "Custom", "Start with an empty domain and build your own 3D model."],
 ] as const;
@@ -165,6 +180,47 @@ export function preset(name: string): Volume {
         return layer;
       });
       break;
+    case "Twin bead capacitor": {
+      p.physics = "static";
+      p.voltage = 1;
+      for (const sign of [-1, 1]) {
+        const bead = body("sphere", [1, 1, 1]);
+        bead.name = sign < 0 ? "Anode" : "Cathode";
+        bead.center[0] = sign * 0.68;
+        p.items.push(bead);
+      }
+      p.contacts = { terminal: { body: "Anode", surface: true }, ground: { body: "Cathode", surface: true } };
+      break;
+    }
+    case "Insulated microheater": {
+      const shell = body("sphere", [1.5, 1.5, 1.5]);
+      shell.name = "Insulation";
+      shell.mat.k = 0.25;
+      const core = body("sphere", [0.8, 0.8, 0.8]);
+      core.name = "Hot core";
+      core.mat.k = 12;
+      core.mat.q = 2e14;
+      p.items = [shell, core];
+      break;
+    }
+    case "Self-heating microbridge": {
+      p.physics = "joule";
+      p.feedback = 0.0039;
+      p.bg.sigma = 0.001;
+      p.voltage = 3;
+      const neck = body("box", [1, 0.5, 0.4]);
+      neck.name = "Neck";
+      neck.mat.sigma = 250;
+      p.items = [neck];
+      for (const sign of [-1, 1]) {
+        const pad = body("box", [1.5, 2, 0.4]);
+        pad.center[0] = sign * 1.25;
+        pad.name = sign < 0 ? "Left pad" : "Right pad";
+        pad.mat.sigma = 250;
+        p.items.push(pad);
+      }
+      break;
+    }
     case "Thermal vias": {
       const heater = body("box", [3, 1, 0.2]);
       heater.center[2] = 0.5;
@@ -321,9 +377,12 @@ export function parseVolume(input: unknown): Volume {
         typeof t === "string"
           ? !/^[xyz]_(min|max)$/.test(t)
           : t && typeof t === "object" && "body" in t
-            ? typeof t.body !== "string" || !t.body || !/^[xyz]_(min|max)$/.test(t.plane)
+            ? typeof t.body !== "string" ||
+              !t.body ||
+              ("surface" in t ? t.surface !== true || "plane" in t : !/^[xyz]_(min|max)$/.test(t.plane))
             : !t ||
               typeof t.meshId !== "string" ||
+              (t.region !== undefined && (!Number.isSafeInteger(t.region) || t.region < 0)) ||
               !Array.isArray(t.faces) ||
               !t.faces.length ||
               t.faces.some((face) => !vector(face) || face.some((v) => !Number.isInteger(v) || v < 0)),

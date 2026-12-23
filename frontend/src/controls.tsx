@@ -1,3 +1,8 @@
+import { MeshPresets, MeshQuality } from "./meshPanel";
+import { ContextHelp } from "./contextHelp";
+import { decimalInput, decimalValue } from "./decimal";
+import { Options } from "./options";
+import { Promote } from "./bench";
 import { expressions, solids } from "./parameters";
 import { ReactNode, useEffect, useRef } from "react";
 import {
@@ -8,59 +13,64 @@ import {
   AlignCenterHorizontal,
   AlignCenterVertical,
   RotateCw,
-  CornerDownLeft,
   X,
 } from "lucide-react";
 import { Project, Selection, Result, Material, faces, title, numeric } from "./model";
 
-export function Feedback({ value, set }: { value?: number; set: (value?: number) => void }) {
+export function ResistivitySlope({ value, set }: { value: number; set: (value: number) => void }) {
   return (
-    <>
-      <Check
-        label="Temperature → resistivity"
-        value={value !== undefined}
-        onChange={(checked) => set(checked ? 0.0039 : undefined)}
-      />
-      {value !== undefined && (
-        <>
-          <NumberBox label="Resistivity slope" unit="1/K" value={value} min={-1} max={1} onChange={set} />
-          <p>All regions · reference 293.15 K. Iterate DC and heat to a 0.0001 K cell temperature defect.</p>
-        </>
-      )}
-    </>
+    <NumberBox
+      label="Resistivity slope α"
+      help="Applies to all regions at a 293.15 K reference. DC and heat iterate to a 0.0001 K cell temperature defect."
+      unit="1/K"
+      value={value}
+      min={-1}
+      max={1}
+      onChange={set}
+    />
   );
 }
 export function NumberBox({
   label,
+  shortLabel,
   value,
   onChange,
   unit = "",
   min = -1e18,
   max = 1e18,
   integer = false,
+  help,
 }: {
   label: string;
+  shortLabel?: string;
   value: number;
   onChange: (n: number) => void;
   unit?: string;
   min?: number;
   max?: number;
   integer?: boolean;
+  help?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.value = String(value);
   }, [value]);
   return (
-    <label className="number">
-      <span>{label}</span>
+    <label
+      className="number"
+      data-help={
+        help ??
+        (unit === "µm" ? "Enter a length in µm, a value such as 500 nm, or an expression like 1 µm / 2." : undefined)
+      }
+    >
+      <span>{shortLabel ?? label}</span>
       <div>
         <input
           ref={ref}
           aria-label={label}
-          type={unit === "µm" ? "text" : "number"}
-          title={unit === "µm" ? "Length in µm, e.g. 500 nm or 1 µm / 2" : undefined}
-          step={integer ? 1 : "any"}
+          {...(integer ? { type: "number", step: 1 } : decimalInput)}
+          inputMode={unit === "µm" ? "text" : integer ? "numeric" : "decimal"}
+          aria-description={help}
           min={min}
           max={max}
           defaultValue={value}
@@ -70,11 +80,10 @@ export function NumberBox({
           }}
           onBlur={(e) => {
             const el = e.currentTarget;
-            let n = el.valueAsNumber;
-            if (unit === "µm") {
+            let n = decimalValue(el.value);
+            if (unit === "µm" && Number.isNaN(n)) {
               try {
-                const raw = el.value.trim().replace(",", ".");
-                n = raw && Number.isFinite(Number(raw)) ? Number(raw) : expressions("").length(raw);
+                n = expressions("").length(el.value.trim());
               } catch {
                 n = NaN;
               }
@@ -93,6 +102,8 @@ export function NumberBox({
   );
 }
 export function Choice({
+  placeholder,
+  help,
   label,
   value,
   choices,
@@ -101,32 +112,46 @@ export function Choice({
   label: string;
   value: string;
   choices: Record<string, string>;
+  placeholder?: string;
+  help?: string;
   onChange: (v: string) => void;
 }) {
   return (
-    <label>
-      <span>{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {Object.entries(choices).map(([v, n]) => (
-          <option key={v} value={v}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Options help={help} label={label} caption={label} value={value} onPick={onChange}>
+      {placeholder && (
+        <option disabled value="">
+          {placeholder}
+        </option>
+      )}
+      {Object.entries(choices).map(([v, n]) => (
+        <option key={v} value={v}>
+          {n}
+        </option>
+      ))}
+    </Options>
   );
 }
-export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+export function Check({
+  label,
+  value,
+  onChange,
+  help,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  help?: string;
+}) {
   return (
-    <label className="check">
+    <label className="check" data-help={help}>
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
 }
-export function Group({ name, children }: { name: string; children: ReactNode }) {
+export function Group({ name, children, help }: { name: string; children: ReactNode; help?: string }) {
   return (
-    <section className="group">
+    <section className="group" data-help={help}>
       <h3>{name}</h3>
       {children}
     </section>
@@ -153,70 +178,55 @@ export function Modal({ close, heading, children }: { close: () => void; heading
           </button>
         </header>
         {children}
+        {heading === "Parameters" && <ContextHelp />}
       </div>
     </dialog>
   );
 }
 type Scalar = Exclude<keyof Material, "tensor" | "model">;
-function Medium({
-  mat,
-  project,
-  change,
-  setModel,
-}: {
-  setModel: (model: string) => void;
-  mat: Material;
-  project: Project;
-  change: (k: Scalar, v: number) => void;
-}) {
+function Medium({ mat, project }: { mat: Material; project: Project }) {
   const { electric, heat, optical } = project.physics;
-  function value(k: Scalar, label: string, unit: string, min?: number) {
+  function value(k: Scalar, label: string, unit: string) {
     return (
-      <NumberBox
-        label={label}
-        unit={unit}
-        value={k === "n" && mat.model ? +mat.n.toPrecision(8) : (mat[k] ?? 0)}
-        onChange={(v) => change(k, v)}
-        min={min}
-      />
+      <div className="metric">
+        {label}
+        <b>
+          {numeric(mat[k] ?? 0, 7)} {unit}
+        </b>
+      </div>
     );
   }
   return (
-    <Group name="Material">
+    <>
       {optical && (
-        <>
+        <Group name="Optical properties">
           {mat.tensor ? (
             <p>Tensor εᵣ</p>
           ) : (
             <>
-              <Choice
-                label="Optical model"
-                value={mat.model ?? ""}
-                choices={{
-                  "": "Custom values",
-                  ...Object.fromEntries(Object.entries(solids).map(([id, m]) => [id, m[0]])),
-                }}
-                onChange={setModel}
-              />
-              <fieldset className="material-values" disabled={!!mat.model}>
-                {value("n", "Refractive index", "", 0.0001)}
-              </fieldset>
+              {mat.model && <p>{solids[mat.model]?.[0]}</p>}
+              {value("n", "Refractive index", "")}
+              {value("loss", "Extinction κ", "")}
             </>
           )}
-        </>
+        </Group>
       )}
-      {electric === "static" && value("eps", "Permittivity", "εᵣ", 1e-12)}
-      {electric === "current" && value("sigma", "Conductivity", "S/m", 1e-18)}
+      {electric !== "off" && (
+        <Group name="Electrical properties">
+          {electric === "static" && value("eps", "Permittivity", "εᵣ")}
+          {electric === "current" && value("sigma", "Conductivity", "S/m")}
+          {optical && value("r", "Pockels r₁₁", "pm/V")}
+        </Group>
+      )}
       {heat && (
-        <>
-          {value("k", "Thermal k", "W/m/K", 1e-12)}
+        <Group name="Thermal properties">
+          {value("k", "Thermal k", "W/m/K")}
           {value("q", "Heat source", "W/m³")}
           {optical && value("dn", "dn/dT", "1/K")}
-        </>
+        </Group>
       )}
-      {optical && electric !== "off" && value("r", "Pockels r₁₁", "pm/V")}
-      <p>Illustrative constants. Set properties for your material and wavelength.</p>
-    </Group>
+      {!heat && !optical && electric === "off" && <p>Choose physics to see its material properties.</p>}
+    </>
   );
 }
 type Edit = (fn: (p: Project) => void) => void;
@@ -228,53 +238,28 @@ type Props = {
   edit: Edit;
   remove: () => void;
   duplicate: () => void;
-  mesh: () => void;
   result: Result | null;
 };
-export function Properties({ materialsOnly, edge, p, node, edit, remove, duplicate, mesh, result }: Props) {
+export function Properties({ materialsOnly, edge, p, node, edit, remove, duplicate, result }: Props) {
   const physics = p.physics,
     study = p.study;
-  let material = null;
-  if (typeof node === "number" || node === "domain") {
-    const region = typeof node === "number" ? p.items[node] : null;
-    if (!region || region.op === "layer")
-      material = (
-        <Medium
-          project={p}
-          mat={region?.mat ?? p.bg}
-          setModel={(model) =>
-            edit((d) => {
-              (typeof node === "number" ? d.items[node].mat : d.bg).model = model || undefined;
-            })
-          }
-          change={(k, v) =>
-            edit((d) => {
-              (typeof node === "number" ? d.items[node].mat : d.bg)[k] = v;
-            })
-          }
-        />
-      );
-  }
-  if (materialsOnly) return material ?? <p>Choose the base layer to edit this material.</p>;
+  if (materialsOnly) return <Medium project={p} mat={typeof node === "number" ? p.items[node].mat : p.bg} />;
   if (node === "domain")
     return (
-      <>
-        <Group name="Simulation domain">
-          {(["w", "h"] as const).map((k) => (
-            <NumberBox
-              key={k}
-              label={k === "w" ? "Width" : "Height"}
-              unit="µm"
-              min={0.001}
-              max={1e5}
-              value={p[k]}
-              onChange={(v) => edit((d) => (d[k] = v))}
-            />
-          ))}
-          <p>Centered at (0, 0). The background fills the entire domain.</p>
-        </Group>
-        {material}
-      </>
+      <Group name="Simulation domain">
+        {(["w", "h"] as const).map((k) => (
+          <NumberBox
+            key={k}
+            label={k === "w" ? "Width" : "Height"}
+            help="The domain is centered at (0, 0) and filled by the background. Enter a length such as 500 nm or 1 µm / 2."
+            unit="µm"
+            min={0.001}
+            max={1e5}
+            value={p[k]}
+            onChange={(v) => edit((d) => (d[k] = v))}
+          />
+        ))}
+      </Group>
     );
   if (typeof node === "number") {
     const s = p.items[node];
@@ -297,14 +282,14 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             }}
           />
           <div className="arrange">
-            <button title="Center horizontally" onClick={() => edit((d) => (d.items[node].x = 0))}>
+            <button aria-label="Center horizontally" onClick={() => edit((d) => (d.items[node].x = 0))}>
               <AlignCenterHorizontal />
             </button>
-            <button title="Center vertically" onClick={() => edit((d) => (d.items[node].y = 0))}>
+            <button aria-label="Center vertically" onClick={() => edit((d) => (d.items[node].y = 0))}>
               <AlignCenterVertical />
             </button>
             <button
-              title="Reflect across y axis"
+              aria-label="Reflect across y axis"
               onClick={() =>
                 edit((d) => {
                   const a = d.items[node];
@@ -316,7 +301,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               <FlipHorizontal2 />
             </button>
             <button
-              title="Reflect across x axis"
+              aria-label="Reflect across x axis"
               onClick={() =>
                 edit((d) => {
                   const a = d.items[node];
@@ -328,7 +313,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               <FlipVertical2 />
             </button>
             <button
-              title="Rotate 90° clockwise"
+              aria-label="Rotate 90° clockwise"
               disabled={s.h + 2 * Math.abs(s.x) > p.w || s.w + 2 * Math.abs(s.y) > p.h || s.kind === "circle"}
               onClick={() =>
                 edit((d) => {
@@ -364,6 +349,22 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               />
             ),
           )}
+          <Promote
+            source={p.parameters ?? ""}
+            values={keys
+              .map((k, axis) => ({
+                axis,
+                value: s[k],
+                name: { w: "width", h: "height", x: "centerX", y: "centerY" }[k],
+              }))
+              .filter((v) => !s.bind?.[keys[v.axis]])}
+            apply={(text, name, index) =>
+              edit((d) => {
+                d.parameters = text;
+                (d.items[node].bind ??= {})[keys[index]] = name;
+              })
+            }
+          />
           {node > 0 && (
             <Choice
               label="Combine"
@@ -383,7 +384,6 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             </button>
           </div>
         </Group>
-        {material}
         {s.op !== "layer" && (
           <Group name="Combined region">
             <p>This shape modifies the preceding layer and shares its material.</p>
@@ -392,71 +392,8 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
-  if (p.equations && (node === "physics" || node === "boundary"))
-    return <p>Custom equations active · Model tree → Equations</p>;
-  if (node === "physics")
-    return (
-      <>
-        <Group name="Physics">
-          <Check label="Optical modes" value={physics.optical} onChange={(v) => edit((d) => (d.physics.optical = v))} />
-          <Check label="Heat transfer" value={physics.heat} onChange={(v) => edit((d) => (d.physics.heat = v))} />
-          <Choice
-            label="Electrical"
-            value={physics.electric}
-            choices={{ off: "Off", current: "DC current", static: "Electrostatics" }}
-            onChange={(v) => edit((d) => (d.physics.electric = v as typeof physics.electric))}
-          />
-        </Group>
-        {((physics.heat && physics.electric === "current") ||
-          (physics.optical && (physics.heat || physics.electric !== "off"))) && (
-          <Group name="Coupling">
-            {(["joule", "thermal", "pockels"] as const).map((key) => {
-              const active =
-                key === "joule"
-                  ? physics.heat && physics.electric === "current"
-                  : physics.optical && (key === "thermal" ? physics.heat : physics.electric !== "off");
-              if (!active) return null;
-              const connected = p.coupling?.[key] ?? true;
-              const messages = {
-                joule: "DC current → Joule heat",
-                thermal: "Temperature → Optical index",
-                pockels: "Electric field → Pockels effect",
-              };
-              return (
-                <div key={key} className="connection">
-                  <Check
-                    label={messages[key]}
-                    value={connected}
-                    onChange={(v) =>
-                      edit((d) => {
-                        (d.coupling ??= { joule: true, thermal: true, pockels: true })[key] = v;
-                        if (!v && key === "joule") delete d.feedback;
-                      })
-                    }
-                  />
-                  {connected && key === "joule" && (
-                    <Feedback
-                      value={p.feedback}
-                      set={(value) =>
-                        edit((d) => {
-                          if (value === undefined) delete d.feedback;
-                          else d.feedback = value;
-                        })
-                      }
-                    />
-                  )}
-                  {connected &&
-                    key !== "joule" &&
-                    ![p.bg, ...p.items.map((s) => s.mat)].some((m) => (key === "thermal" ? m.dn : m.r)) && (
-                      <p>Set {key === "thermal" ? "dn/dT" : "r₁₁"} in Materials for this link to have an effect.</p>
-                    )}
-                </div>
-              );
-            })}
-          </Group>
-        )}
-      </>
-    );
+  if (p.equations && (node === "physics" || node === "boundary")) return null;
+  if (node === "physics") return null;
   if (node === "boundary")
     return (
       <>
@@ -535,37 +472,38 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
         )}
       </>
     );
-  if (node === "mesh")
+  if (node === "mesh") {
+    const resolutions = [12, 24, 48];
     return (
-      <Group name="Mesh">
-        <NumberBox
-          label="Resolution"
-          integer
-          min={4}
-          max={64}
-          value={study.res}
-          onChange={(v) => edit((d) => (d.study.res = v))}
-        />
-        <Choice
-          label="Feature spacing"
-          value={String(p.featureResolution ?? 1)}
-          choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
-          onChange={(v) => edit((d) => (d.featureResolution = +v))}
-        />
-        <p>
-          Minimum {p.featureResolution ?? 1} interval(s) between projected edges and curve anchors. Red cells have
-          quality below 0.1.
-        </p>
-        <button className="outline" onClick={mesh}>
-          Generate mesh <CornerDownLeft />
-        </button>
-        {result && (
-          <p>
-            {result.points.length.toLocaleString()} nodes · {result.cells.length.toLocaleString()} triangles
-          </p>
-        )}
-      </Group>
+      <>
+        <section className="mesh-block group">
+          <h3>Global sizing</h3>
+          <MeshPresets
+            active={resolutions.indexOf(study.res)}
+            hints={resolutions.map((value) => "Set resolution to " + value + ".")}
+            apply={(i) => edit((d) => (d.study.res = resolutions[i]))}
+          />
+          <NumberBox
+            label="Resolution"
+            help="Increase resolution for a finer mesh. Red cells have quality below 0.1."
+            integer
+            min={4}
+            max={64}
+            value={study.res}
+            onChange={(v) => edit((d) => (d.study.res = v))}
+          />
+          <Choice
+            label="Feature spacing"
+            help={`Allow at least ${p.featureResolution ?? 1} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
+            value={String(p.featureResolution ?? 1)}
+            choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
+            onChange={(v) => edit((d) => (d.featureResolution = +v))}
+          />
+        </section>
+        {result && <MeshQuality result={result} />}
+      </>
     );
+  }
   if (node === "study")
     return (
       <Group name="Study settings">
@@ -617,6 +555,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             />
             <NumberBox
               label="Target index"
+              help="Set the index near the desired mode. Zero uses 97% of the largest active index."
               min={0}
               max={100}
               value={study.target}
@@ -624,11 +563,11 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             />
             <Choice
               label="Field order"
+              help="Quadratic elements use more unknowns to represent variation within each element."
               choices={{ 1: "Linear", 2: "Quadratic" }}
               value={String(study.order)}
               onChange={(v) => edit((d) => (d.study.order = Number(v)))}
             />
-            <p>Target 0 uses 97% of the largest active index.</p>
           </>
         ) : (
           <p>Steady-state calculation.</p>
@@ -638,22 +577,149 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
   return null;
 }
 
-export function FieldSummary({ field, min, max }: { field: { name: string; unit: string }; min: number; max: number }) {
+type Quantity = { name: string; unit: string };
+export function ResultFields({
+  fields,
+  label,
+  run,
+  index,
+  select,
+  field,
+  min,
+  max,
+}: {
+  fields: Quantity[];
+  label: string;
+  run: number;
+  index: number;
+  select: (next: number) => void;
+  field: Quantity;
+  min: number;
+  max: number;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = list.current;
+    const active = box?.children[index] as HTMLElement | undefined;
+    if (!box || !active) return;
+    const offset = active.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (offset < 0) box.scrollTop += offset;
+    else if (offset + active.offsetHeight > box.clientHeight)
+      box.scrollTop += offset + active.offsetHeight - box.clientHeight;
+  }, [index, run]);
   return (
-    <div className="v-field">
-      <b>{field.name}</b> <span>{field.unit}</span>
-      <div>
-        {[min, max].map((value, index) => (
-          <span className="extreme" key={index}>
-            {index ? "Domain max" : "Domain min"}
-            <strong title={String(value)}>
+    <section className="result-fields">
+      <h3>
+        {fields.length === 1 ? "Field" : "Fields"}
+        <span>Run {run}</span>
+      </h3>
+      <div ref={list} className="field-list" role="group" aria-label={label}>
+        {fields.map((quantity, i) => {
+          const content = (
+            <>
+              <span>{quantity.name}</span>
+              <small>{quantity.unit}</small>
+            </>
+          );
+          return fields.length === 1 ? (
+            <div key={i}>{content}</div>
+          ) : (
+            <button
+              key={i}
+              aria-pressed={i === index}
+              onClick={() => {
+                if (index !== i) select(i);
+              }}
+            >
+              {content}
+            </button>
+          );
+        })}
+      </div>
+      {field.name !== fields[index]?.name && (
+        <strong className="difference-name">
+          {field.name} · {field.unit}
+        </strong>
+      )}
+      <div
+        className="domain-range"
+        data-help="Extremes across the current field. Adjusting the plot color limits leaves these values unchanged."
+      >
+        {[min, max].map((value, i) => (
+          <div key={i}>
+            <span>{i ? "Domain max" : "Domain min"}</span>
+            <strong data-help={String(value) + " " + field.unit}>
               {Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 1e-3)
                 ? value.toExponential(4)
                 : numeric(value)}
             </strong>
-          </span>
+          </div>
         ))}
       </div>
-    </div>
+    </section>
+  );
+}
+
+export function LinkControl({ p, edit, link }: { p: Project; edit: Edit; link: "thermal" | "pockels" | "joule" }) {
+  const key = link;
+  const connected = p.coupling?.[key] ?? true;
+  const messages = {
+    joule: "DC current → Joule heat",
+    thermal: "Temperature → Optical index",
+    pockels: "Electric field → Pockels effect",
+  };
+  return (
+    <section
+      className="connection"
+      data-connected={connected}
+      data-help={
+        {
+          joule: "Use the electrical solution as a heat source. Turning this off also disables resistivity feedback.",
+          thermal: "Use the temperature field to change the optical index through dn/dT.",
+          pockels: "Use the electric field to change the optical response through the Pockels effect.",
+        }[key]
+      }
+    >
+      <Check
+        label={messages[key]}
+        value={connected}
+        onChange={(v) =>
+          edit((d) => {
+            (d.coupling ??= { joule: true, thermal: true, pockels: true })[key] = v;
+            if (!v && key === "joule") delete d.feedback;
+          })
+        }
+      />
+      {connected && key === "joule" && (
+        <>
+          <Check
+            label="Temperature → resistivity"
+            help="Iterate conduction and heat transfer with temperature-dependent resistivity."
+            value={p.feedback !== undefined}
+            onChange={(checked) =>
+              edit((d) => {
+                if (checked) d.feedback = 0.0039;
+                else delete d.feedback;
+              })
+            }
+          />
+          {p.feedback !== undefined && (
+            <ResistivitySlope
+              value={p.feedback}
+              set={(value) =>
+                edit((d) => {
+                  d.feedback = value;
+                })
+              }
+            />
+          )}
+        </>
+      )}
+      {connected &&
+        key !== "joule" &&
+        ![p.bg, ...p.items.map((s) => s.mat)].some((m) => (key === "thermal" ? m.dn : m.r)) && (
+          <p>Set {key === "thermal" ? "dn/dT" : "r₁₁"} in the material library.</p>
+        )}
+    </section>
   );
 }

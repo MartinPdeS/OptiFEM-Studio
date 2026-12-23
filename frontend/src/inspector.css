@@ -1,29 +1,83 @@
-.work-modes .inspect-button {
-  color: var(--blue);
-  border-right: 1px solid var(--line);
-  font-weight: 600;
+.workspace-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: stretch;
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
 }
-.work-modes .inspect-button[aria-expanded="true"] {
-  background: var(--tint);
+.work2 .workflow .work-modes {
+  flex-grow: 1;
 }
-.work-modes .inspector-panel {
-  position: fixed;
-  left: 0;
-  bottom: 0;
-  z-index: 31;
-  width: min(314px, 100vw);
-  padding: 12px;
-  background: var(--panel);
-  color: var(--ink);
-  border-right: 1px solid var(--line);
-  box-shadow: 5px 8px 18px #0001;
+.work-modes .workspace-actions button.has-findings {
+  color: var(--warn, #e69237);
+}
+.workspace-actions b {
+  border-radius: 8px;
+  padding: 1px 5px;
+  background: var(--base);
+}
+@media (max-width: 1090px) {
+  .workspace-actions span {
+    display: none;
+  }
+  :is(.vol.work3, .workspace.work2) .work-modes .workspace-actions button {
+    padding: 0 7px;
+    min-width: 29px;
+    justify-content: center;
+    flex-direction: row;
+  }
+}
+@media (max-width: 620px) {
+  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
+    padding-inline: 2px;
+    flex: 1 0 auto;
+    min-width: 0;
+    font-size: 10px;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+  }
+  .workspace-actions {
+    padding: 0;
+  }
+  .workspace-actions b {
+    display: none;
+  }
+}
+.work-modes dialog .modal:has(.inspector-panel) {
+  width: min(540px, 92vw);
+  max-height: 85dvh;
   overflow: auto;
-  overscroll-behavior: contain;
   line-height: 1.55;
   font-size: 13px;
   white-space: normal;
 }
-.work-modes .inspector-panel header,
+.work-modes .modal header button {
+  height: 32px;
+  min-height: 32px;
+}
+.inspector-panel .branch {
+  flex-wrap: wrap;
+}
+.work-modes .inspector-panel button.issue {
+  width: 100%;
+  align-items: flex-start;
+  line-height: 1.55;
+  padding: 12px;
+  gap: 10px;
+  background: var(--base);
+  margin-bottom: 8px;
+}
+.inspector-panel .issue svg {
+  margin-top: 3px;
+}
+.inspector-panel .issue strong {
+  display: block;
+  color: var(--accent, var(--blue));
+}
+.inspector-panel .issue span {
+  display: block;
+}
 .inspector-panel .branch,
 .inspector-panel label,
 .inspector-panel summary {
@@ -32,21 +86,6 @@
   justify-content: space-between;
   gap: 6px;
   min-height: 32px;
-}
-.inspector-panel header b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-}
-.inspector-panel .tools {
-  display: flex;
-  gap: 1px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-  padding: 4px;
-  background: var(--base);
-  border-radius: 8px;
 }
 .inspector-panel fieldset {
   margin: 0;
@@ -77,34 +116,8 @@
   background: var(--tint);
   color: var(--blue);
 }
-.inspector-panel details {
-  border-top: 1px solid var(--line);
-  margin: 7px 0;
-  padding-top: 5px;
-}
-.inspector-panel summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.inspector-panel summary::before {
-  content: "›";
-  color: var(--blue);
-  font-size: 17px;
-}
-.inspector-panel details[open] summary::before {
-  transform: rotate(90deg);
-}
-.inspector-panel summary span {
-  flex: 1;
-}
-.work-modes .inspector-panel summary button,
-.work-modes .inspector-panel small,
 .inspector-panel p {
   color: var(--mute);
-}
-.inspector-panel details > :not(summary) {
-  margin-left: 11px;
-  border-left: 1px solid var(--line);
 }
 .inspector-panel .formula {
   background: var(--base);
@@ -154,50 +167,6 @@
   color: var(--base);
   font-weight: 600;
 }
-@media (min-width: 1250px) {
-  .work3:has(.inspector-panel) .v-layout,
-  .work2:has(.inspector-panel) > main {
-    margin-left: 314px;
-  }
-}
-
-.work-modes .inspector-panel .tools button,
-.vol .work-modes .inspector-panel .tools button[aria-pressed] {
-  padding: 4px 5px;
-  font-size: 11px;
-}
-@media (min-width: 1250px) {
-  .work2:has(.inspector-panel) .dock,
-  .work2:has(.inspector-panel) footer {
-    margin-left: 314px;
-  }
-}
-
-@media (max-width: 620px) {
-  .work-modes .inspect-button span {
-    font-size: 0;
-  }
-  .work-modes .inspect-button span::after {
-    content: "Tree";
-    font-size: 10px;
-  }
-  .work-modes .inspect-button .badge {
-    position: absolute;
-    top: 3px;
-    right: 2px;
-    width: 10px;
-  }
-  .workspace.work2 .work-modes > button,
-  .vol .work-modes > button[aria-pressed] {
-    flex: 1 0 auto;
-    padding-inline: 4px;
-    font-size: 10px;
-  }
-  .work-modes .inspector-panel {
-    width: 100vw;
-  }
-}
-
 .inspector-panel textarea {
   width: 100%;
   resize: vertical;
@@ -206,4 +175,59 @@
   background: var(--base);
   border: 1px solid var(--line);
   border-radius: 5px;
+}
+
+.work-modes dialog .modal:has(.inspector-panel) header {
+  display: flex;
+  justify-content: space-between;
+}
+.work-modes dialog .modal:has(.inspector-panel) header button {
+  flex: none;
+}
+.inspector-panel .issue span + span {
+  margin-top: 8px;
+}
+.workspace.work2 .model2 .parameter-link,
+.vol.work3 .parameter-link {
+  color: var(--blue);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .workspace.work2 .workflow {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .workspace.work2 .workflow .work-modes {
+    width: auto;
+    min-width: 0;
+    order: 1;
+  }
+  .workspace.work2 .workflow #solve,
+  .workspace.work2 .workflow .stop {
+    padding: 0 8px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 480px) {
+  .workspace.work2 .workflow .work-modes {
+    padding: 0;
+    gap: 0;
+  }
+  .workspace.work2 .workflow .work-modes .workspace-actions button {
+    min-width: 25px;
+    padding: 0 4px;
+  }
+  .workspace.work2 .workflow #solve,
+  .workspace.work2 .workflow .stop {
+    font-size: 0;
+    gap: 0;
+    padding: 0 7px;
+  }
+  .workspace.work2 .workflow #solve svg,
+  .workspace.work2 .workflow .stop svg {
+    display: block;
+    width: 16px;
+  }
 }

@@ -1,3 +1,5 @@
+import { decimalInput, decimalValue } from "./decimal";
+import { Options } from "./options";
 import { useState } from "react";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
@@ -78,10 +80,11 @@ export function Equations({
     fail("");
   };
   const c = row.regions[area] ?? row;
+  const directions = ["−X", "+X", "−Y", "+Y", "−Z", "+Z"];
   const number = (label: string, value: number, edit: (v: number) => void) => (
     <label key={label}>
       {label}
-      <input type="number" step="any" required defaultValue={value} onChange={(e) => edit(e.target.valueAsNumber)} />
+      <input {...decimalInput} required defaultValue={value} onChange={(e) => edit(decimalValue(e.target.value))} />
     </label>
   );
   return (
@@ -152,18 +155,15 @@ export function Equations({
           Unit
           <input value={row.unit} onChange={(e) => change((r) => (r.unit = e.target.value))} />
         </label>
-        <label>
-          Material
-          <select value={area} onChange={(e) => choose(e.target.value)}>
-            <option value="">All regions</option>
-            {regions.map((name, i) => (
-              <option key={i} value={i}>
-                {name}
-                {row.regions[i] ? " •" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Options label="Material" caption="Material" value={area} onPick={(nextValue) => choose(nextValue)}>
+          <option value="">All regions</option>
+          {regions.map((name, i) => (
+            <option key={i} value={i}>
+              {name}
+              {row.regions[i] ? " •" : ""}
+            </option>
+          ))}
+        </Options>
         <div key={area + !!row.regions[area]}>
           {(["diffusion", "reaction", "source"] as const).map((key, i) =>
             number(["D · diffusion", "a · reaction", "f · source"][i], c[key], (v) =>
@@ -203,23 +203,24 @@ export function Equations({
         <h4>Boundary conditions</h4>
         <p>Flux g = D ∇{row.name}·n with outward normal n.</p>
         {row.faces.map((f, i) => (
-          <label key={i}>
-            {["−X", "+X", "−Y", "+Y", "−Z", "+Z"][i]}
-            <select
+          <div className="equation-face" key={i}>
+            <span>{directions[i]}</span>
+            <Options
+              label={"Boundary condition " + directions[i]}
               value={f.kind}
-              onChange={(e) => change((r) => (r.faces[i].kind = e.target.value as "fixed" | "flux"))}
+              onPick={(nextValue) => change((r) => (r.faces[i].kind = nextValue as "fixed" | "flux"))}
             >
               <option value="fixed">Fixed</option>
               <option value="flux">Flux</option>
-            </select>
+            </Options>
             <input
               required
-              type="number"
-              step="any"
+              {...decimalInput}
+              aria-label={"Boundary value " + directions[i]}
               defaultValue={f.value}
-              onChange={(e) => change((r) => (r.faces[i].value = e.target.valueAsNumber))}
+              onChange={(e) => change((r) => (r.faces[i].value = decimalValue(e.target.value)))}
             />
-          </label>
+          </div>
         ))}
       </div>
       <p>Applying replaces the active built-in study. Geometry and mesh remain editable.</p>

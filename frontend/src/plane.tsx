@@ -1,3 +1,4 @@
+import { decimalInput, decimalValue } from "./decimal";
 import type { Vec } from "./solid";
 import { useState } from "react";
 export function PlaneControl({ normal, set }: { normal?: Vec; set: (n?: Vec) => void }) {
@@ -22,12 +23,16 @@ export function PlaneControl({ normal, set }: { normal?: Vec; set: (n?: Vec) => 
                 key={i}
                 style={{ width: "31%" }}
                 aria-label={"Normal " + "xyz"[i]}
-                type="number"
-                step=".1"
+                {...decimalInput}
                 defaultValue={n}
+                onBlur={(e) => {
+                  e.currentTarget.value = String(n);
+                }}
                 onChange={(e) => {
+                  const value = decimalValue(e.currentTarget.value);
+                  if (!Number.isFinite(value)) return;
                   const vec = direction.slice() as Vec;
-                  vec[i] = e.target.valueAsNumber;
+                  vec[i] = value;
                   edit(vec);
                   const norm = Math.hypot(...vec);
                   if (norm && Number.isFinite(norm)) set(vec.map((x) => x / norm) as Vec);

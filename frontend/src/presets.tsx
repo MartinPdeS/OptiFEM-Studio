@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Play, Download, Pin } from "lucide-react";
 import { NumberBox, Group, Choice, Check } from "./controls";
@@ -16,7 +17,7 @@ type Output = {
   indices: number[];
   csv: string;
 };
-type Position = { x: number; y: number; z?: number; data?: { meta?: number; type?: string } };
+type Position = { customdata?: number; x: number; y: number; z?: number; data?: { meta?: number; type?: string } };
 type PlotAPI = {
   toImage: (el: Element, options: object) => Promise<string>;
   downloadImage: (el: Element, options: object) => Promise<void>;
@@ -256,11 +257,11 @@ export function Preset({
           {library[n] && (
             <>
               <Group name="Model">
-                <select aria-label="Preset" value={n} onChange={(e) => edit(library[e.target.value].settings)}>
+                <Options label="Preset" value={n} onPick={(nextValue) => edit(library[nextValue].settings)}>
                   {Object.keys(library).map((k) => (
                     <option key={k}>{k}</option>
                   ))}
-                </select>
+                </Options>
                 {num("width", fiber ? "Core radius" : "Width", "µm")}
                 {num("height", fiber ? "Outer radius" : "Height", "µm")}
                 {n !== "Silicon strip" &&

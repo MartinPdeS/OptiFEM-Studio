@@ -9,6 +9,10 @@ import type { Series } from "./panels3";
 import { checkEquations } from "./equations";
 
 export type SectionState = {
+  path?: Point[] | null;
+  profile?: boolean;
+  contours?: boolean;
+  bounds?: [number, number] | null;
   runs: Reference[];
   jobs: Project[];
   logs: string[];
@@ -60,6 +64,7 @@ export type VolumeState = {
   report: string[];
   mesh: VolumeResult | null;
   pair: boolean;
+  relative?: boolean;
   sampling: string;
   manual: boolean;
   low: number;
@@ -154,6 +159,7 @@ export async function openArchive(file: File): Promise<Payload> {
     if (
       !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"].includes(s.view) ||
       ![0, 1, 2].includes(s.axis) ||
+      (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
       !Array.isArray(s.probes) ||
       !Array.isArray(s.hidden) ||
@@ -173,6 +179,31 @@ export async function openArchive(file: File): Promise<Payload> {
     if (s.runId && (!run || !run.data.fields[s.fieldIndex])) throw Error("Missing volume solution.");
   } else {
     const s = payload.state;
+    if (
+      s.path != null &&
+      (!Array.isArray(s.path) ||
+        s.path.length > 256 ||
+        s.path.some(
+          (pt, i) =>
+            !Array.isArray(pt) ||
+            pt.length !== 2 ||
+            !pt.every(Number.isFinite) ||
+            Math.abs(pt[0]) > payload.model.w / 2 ||
+            Math.abs(pt[1]) > payload.model.h / 2 ||
+            (i > 0 && pt[0] === s.path![i - 1][0] && pt[1] === s.path![i - 1][1]),
+        ))
+    )
+      throw Error("Invalid profile path.");
+    if (
+      s.bounds != null &&
+      (!Array.isArray(s.bounds) ||
+        s.bounds.length !== 2 ||
+        !s.bounds.every(Number.isFinite) ||
+        s.bounds[1] <= s.bounds[0])
+    )
+      throw Error("Invalid color range.");
+    if ([s.profile, s.contours].some((value) => value !== undefined && typeof value !== "boolean"))
+      throw Error("Invalid display option.");
     if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
       throw Error("Invalid section settings.");
     if (s.view === "result" && !(s.mesh ?? s.runs.find((r) => r.run === s.runId)?.data)?.fields[s.field])

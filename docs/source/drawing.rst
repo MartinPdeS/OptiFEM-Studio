@@ -1,0 +1,358 @@
+Draw a project from scratch
+===========================
+
+Select **New 2D drawing** on the workspace home screen or bookmark
+``http://127.0.0.1:8050/?editor`` to open a blank 4 µm by 3 µm domain. The optical model
+is enabled and the first solve waits for **Solve**. For a first
+calculation, click **Add rectangle**, then **Solve**.
+
+#. In **Domain**, set the dimensions and background index. The origin
+   is at the center with positive y upwards.
+#. Choose **Rectangle**, **Circle** or **Ellipse** and drag on the grid.
+   Click once for a default size. For **Polygon**, click 3–16 vertices
+   in perimeter order and click the first again to close. Polygons must
+   be convex. Escape cancels a drawing. Hold Alt to bypass grid snapping.
+#. Select an object on the canvas or in the tree. Drag it to move, use
+   a corner to resize or enter exact values in the properties panel.
+   Center, reflect or rotate the selection with the buttons below its
+   name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
+   Press F to fit the view and Shift+F to hide or restore the model panel.
+   **Duplicate** creates a copy and Ctrl/Cmd+Z undoes an edit.
+#. Each new layer replaces earlier materials where they overlap.
+   To cut a hole, draw a circle after the layer and choose **Subtract**
+   under **Combine**. **Union** and **Intersect** also modify the
+   preceding layer and use its material. Operations apply in order.
+#. Select the equations in **Physics**. Open **Material library** to
+   save a named template in this browser. In **Materials**, select the
+   background or a layer and choose **Assign a copy**. Shift-click
+   multiple layers to assign the same template to each one. Changes
+   to a template leave existing copies unchanged.
+   In **Physics → Boundaries**, set the conditions on the four outer sides.
+#. Choose **Mesh** to inspect fitted triangles. Refine the resolution
+   until curved interfaces and gaps are resolved. **Study** sets the
+   optical wavelength, number of modes, target index and field order.
+#. Choose **Solve**. Switch quantities in **Results** and click a
+   triangle to inspect its cell value. **Pin profile** retains a comparison
+   curve while you edit and solve again. Its dashed line is visible when
+   the field, direction and axis length match. **CSV** writes
+   centroid coordinates in µm and field samples for each triangle.
+
+**Save .ofem** stores the project with solved results. **Open** restores
+the drawing and datasets. **New** starts an empty project. Drop an
+archive on the home screen to open it.
+
+**Keep locally** saves an editable drawing in this browser on this host
+and port. Click the home icon to access saved models. Click **Keep locally**
+again after editing to update the same copy. Clearing site data removes
+these copies. Save an archive for a portable backup.
+
+Tune a design
+^^^^^^^^^^^^^
+
+#. Select a region. Use **Make a parameter** to bind a dimension.
+   Studio creates a named length in µm. Keep expressions for dependent
+   dimensions in the parameter editor. The slider lists literal lengths
+   and supported study inputs.
+#. Solve a baseline. Open **Study → Parameter slider** and choose the
+   input. Move the slider to preview a change within 25% of its current
+   value. For a zero starting value the interval is ±0.25 in the displayed
+   unit. **Apply change** updates the model.
+#. Enable **Solve on apply** for a single solve after applying the edit.
+   For quick models you can also turn on **Apply on slider release**.
+   Check the model if an edit fails validation. In 2D, use **Queue → Add current model**
+   to keep a copy. In 3D, name the study under **Configurations** and
+   press **+**.
+
+**Runs** marks earlier inputs. In 2D, selecting a run loads
+the saved inputs and result. In 3D, selecting a run displays a snapshot
+until you restore its inputs. Returning to identical inputs can reuse a
+saved result in the current project. **Solve** explicitly recomputes.
+After an edit the previous compatible solution can appear beside the
+new one automatically. In 3D the percentage view divides the signed
+nodal difference by the peak absolute reference value. A zero reference
+peak has no percentage view.
+
+Inspect the mesh and field
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Mesh** and choose **Coarse**, **Normal** or **Fine** under
+**Global sizing**. Studio updates the mesh automatically. In 2D the
+presets set the resolution to 12, 24 or 48. Enter a resolution from
+4 to 64 to choose a different value. In 3D, select a layer name under
+**Local refinement** to highlight it in **Elements**. The reset arrow
+appears beside regions with a manual spacing.
+
+**Mesh quality** shows the element and node counts, the distribution
+of mean ratios and how many elements fall below 0.1. Hover over a
+histogram bin to read its count in the status bar.
+
+Select a triangle in **Mesh** for its area, quality and node numbers.
+In 3D, choose **Inspect cells** and select a marker. Each marker locates
+a tetrahedron associated with a displayed face or section. Use a section
+to reach interior cells. Mesh warnings are preliminary and cannot
+establish convergence.
+
+In both editors, **Results** lists the available fields and their units.
+The minimum and maximum describe the selected field across the domain.
+They stay unchanged when you adjust the plot's color limits. Scroll
+past the measurements to review solution metrics and equations.
+
+In 2D **Results**, click the colorbar or open **Plot settings** to set
+display limits. **Cell
+contours** outlines changes between ten color bands of the cell data.
+For interpolated contours, use **Explore**. Expand **Line profile** and
+drag the probe across the map to move the cut. For a bent cut, choose
+**Draw path** and click at least two points. Each additional click extends
+the path. The graph and CSV use distance from the first point in µm.
+Each segment retains its cell value. A path on an interface can sample
+either side. **Restart** clears the vertices. Click **Draw path** again
+to return to straight cuts. Save an **.ofem** archive to keep the path (up to 256 vertices),
+contours and color limits. Changing the domain size clears the path.
+
+Compare two runs
+^^^^^^^^^^^^^^^^
+
+#. Open **Directional coupler**, run the study and choose **Keep run 1
+   as reference**. In **Geometry**, set **Rail 1** center x to −0.55 µm.
+#. Run again. Both maps share a color range, zoom and probe. Click either
+   map or enter x and y to compare values at the same physical position.
+   Each mesh supplies its own cell value. At a shared edge, either adjacent
+   cell may be selected. The inspector shows current minus reference.
+#. Click the line profile to move the probe along the cut. Switch between
+   horizontal and vertical cuts. The profile download includes the start
+   and end of each cell segment in µm and the sampled value for each run.
+   **PNG** exports the current canvas or both maps together.
+
+The comparison requires equal domain dimensions and a field with the same
+name and units. For optical fields, verify mode identity before interpreting
+differences. The solver ranks modes independently and normalizes each
+mode to its own peak. **Log** uses a floor of one millionth of the maximum
+for nonnegative fields. The probe and CSV retain the original values.
+Reference runs remain in memory until cleared or the project closes.
+
+Explore the example library
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Search **Explore examples** on the home screen by name, physics or field.
+Use **2D** or **3D** to narrow the results. A card opens an editable
+model, except for **EME cavity**, which opens the guided studio.
+Choose **Mesh** to see how the geometry is discretized, then
+run the model. Use the comparisons below to explore the results.
+In the 2D editor, Ctrl/Cmd+K opens a searchable list of tools,
+including **Parameters** and **Export Python**.
+
+Five experiments to try
+"""""""""""""""""""""""
+
+* **Drifting plume** — Solve the tracer equation. In **Physics →
+  Edit equations**, change **Drift bx** from 0.008 m/s to zero and apply.
+  Solve again to see the plume move closer to the injector.
+* **Diffusion relay** — Compare **Pump** and **Signal**. The second
+  field spreads farther from each source. Set the coupling in the
+  Signal equation to zero to switch off the signal.
+* **Dielectric bowtie** — Inspect the mesh between the tips. Move the
+  right triangle's center from 0.81 to 1.17 µm along x. Compare the
+  electric field in the gap. Sharp-tip peaks depend on mesh resolution.
+* **Bragg reflector** — Three layers of index 2 are each 0.125 µm
+  thick, with 0.25 µm gaps of index 1. At a vacuum wavelength of
+  1 µm each has a quarter wavelength of optical thickness. Change
+  the wavelength to 1.4 µm. On the supplied grid, reflected power
+  drops from about 93% to 58% of incident power.
+* **Thermal vias** — Reduce each pillar's conductivity from 80 to
+  1.4 W/(m·K), matching the background. With the base held at
+  293.15 K, the peak rises from about 299 K to 315 K on this mesh.
+
+More models by topic
+""""""""""""""""""""
+
+* **Photonics** — Compare the silicon strip with a 100 nm slot or
+  switch between the two modes of the directional coupler.
+* **Fibers** — Move the cores in the twin-core fiber and compare
+  the two effective indices. Inspect the radial confinement of the
+  ring-core and step-index examples.
+* **Coupled** — Change the voltage on the heated or Pockels strip.
+  Compare temperature, electric field and mode index as applicable.
+* **Thermal** — Change the volume heat source in the buried heater
+  or one of the twin heaters and probe the temperature.
+* **Electrical** — Change the relative permittivity of the dielectric
+  inclusion and inspect the electric field at the interface.
+* **Propagation** — Inspect the port powers of an EME cavity as its
+  length changes.
+
+The library images are cropped previews of the default solutions.
+Each field uses its own linear color range. Use the result color bar
+and probe for quantitative comparisons. The guided workspace at ``/examples`` provides six studies using the same
+archive format.
+
+Experiments to try
+^^^^^^^^^^^^^^^^^^
+
+Choose **New** in the example library to browse the 24 additions.
+The models use illustrative coefficients and a mesh chosen for quick
+exploration. Refine the mesh and increase the domain before drawing
+quantitative conclusions, especially for small mode splittings.
+
+* **Three-guide array** — Run the three modes and look for the one
+  with a dim center rail. In **Parameters**, increase the gap from
+  160 to 300 nm. Compare the spread of the three effective indices.
+* **Rib waveguide** — Change the slab thickness while keeping the
+  total ridge height constant. Compare confinement with **Trapezoidal
+  strip** to explore the effect of sidewall shape.
+* **Lossy overlay** — Record the imaginary effective index, then
+  set the film extinction coefficient to zero. In **Biaxial guide**,
+  vary the xy entry and inspect the transverse electric vectors.
+  **Nitride at 780 nm** uses dispersive core and cladding indices.
+* **Air-hole fiber** — Adjust all six holes through the diameter
+  parameter. The center is doped. The finite outer wall limits
+  interpretation of cladding modes and leakage.
+* **Seven-core fiber** — Compare the four returned modes across the
+  hexagonal cluster. **Elliptical fiber**, **Graded-index fiber** and
+  **Trench-assisted fiber** explore the effects of core shape, six
+  stepped index shells and a depressed annulus.
+* **Thermal crosstalk** — Set the heated rail's volume source to zero
+  for a baseline. Compare the two modes before and after heating.
+  **Ring-heated guide** places the heater around the core instead.
+* **Push-pull modulator** — The two rails have opposite Pockels
+  coefficients. Change the left boundary from +8 V to −8 V and compare
+  the field distribution on each rail. This is a cross section.
+  A device transmission prediction would also require propagation.
+* **Current bottleneck** and **Resistive plug** — Switch between
+  potential, Joule heating and temperature. Compare a narrow conducting
+  neck with a lower-conductivity segment of constant width.
+* **Heat spreader** and **Thermal barrier** — Change the conductivity
+  of the intermediate layer and probe the temperature drop.
+  **Annular heater** uses four cooled edges. **Convection cooling**
+  exposes the top film coefficient.
+* **Layered capacitor** — Make a horizontal cut through the stack.
+  Compare electric field magnitudes with the inverse permittivities.
+  **Dielectric dimer**, **Dielectric shell** and **Tilted inclusion**
+  show how a gap, a cavity and sharp corners redistribute the field.
+  Check mesh sensitivity near the corners.
+
+Working with projects
+^^^^^^^^^^^^^^^^^^^^^
+
+Open projects side by side in separate tabs. Edit the active drawing's
+name in its tab. Drag a divider to resize a panel. The keyboard button
+lists shortcuts. Save each project before refreshing the page.
+Studio serves the compiled React application and plots locally. Node.js
+is only needed to rebuild the frontend.
+
+Select **Sweep**, choose a variable, start, stop and sample count, then
+click **Run sweep**. Each sample solves a copy of the drawing. Compare
+modes by field shape because the plotted mode numbers follow solver rank.
+Use **Stop** to interrupt an editor calculation. Completed sweep samples
+remain available for CSV export until the next edit or sweep.
+
+Edit a parameterized coupler
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Directional coupler** and select **Parameters**. Define the
+following quantities in order.
+
+.. code-block:: text
+
+   width = 500 nm
+   gap = 160 nm
+   pitch = width + gap
+
+Bind both rail widths to ``width``. Set the **Center x** expressions to
+``-pitch / 2`` and ``pitch / 2``, then choose **Apply parameters**.
+The centers should now be at −0.33 and +0.33 µm. Change just the gap
+to 320 nm and check that each rail moves outwards by 80 nm. Clear an
+expression to edit its dimension directly. These constraints link
+dimensions by arithmetic expressions. Length units include nm, µm,
+mm and m.
+
+* Shift-click regions or drag a selection box. Use **Group** to select
+  them together and repeat the action to ungroup. Copy, paste or create
+  a rectangular or circular array. Circular copies retain their orientation.
+* Drag the rotation handle to turn a region. Free rotation converts a
+  rectangle to a polygon and approximates an ellipse with 16 vertices.
+  Check the resulting mesh before interpreting interface fields.
+* Set a guide intersection in µm with **+ Guides**. Use the ruler to
+  measure a separation. Select a region to show layer operations above the canvas.
+  The eye and lock controls affect drawing only. Hidden shapes still
+  contribute to the solve.
+* Select **Boundaries** and click an outer edge to inspect its conditions.
+  Optical mirror choices are available on the left and bottom edges.
+
+Choose materials
+^^^^^^^^^^^^^^^^
+
+Open **Material library** and select silicon to inspect its wavelength
+range. In **Materials**, select one rail and Shift-click the other.
+Choose silicon under **Assign a copy**. Change the study wavelength
+to update the real refractive index. The library links to sources including
+the `silicon fit by Salzberg and Villa <https://refractiveindex.info/?shelf=main&book=Si&page=Salzberg>`_
+and `fused silica fit by Malitson <https://refractiveindex.info/?shelf=main&book=SiO2&page=Malitson>`_.
+Review the separate extinction coefficient and all thermal and electrical
+properties for your sample. Favorites and custom materials are local
+to the browser.
+
+For isotropic loss, enter the extinction coefficient κ in the complex
+index n + iκ. For anisotropy, enter a real symmetric positive definite
+relative permittivity tensor in the simulation axes. Its six independent
+entries are dimensionless.
+
+Queue and reproduce studies
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Press Ctrl/Cmd+K for **Commands**. Choose **Queue configuration** to
+capture the current inputs. Edit the gap and queue another configuration.
+**Start queue** runs them in sequence. In **Runs**, select a row to
+inspect a completed calculation. **Diagnostics** reports mesh quality,
+system size and available residuals. A single residual gives only the
+final value. Iteration histories are available for the subspace solver.
+
+Use **Swap panels** and **Shortcut settings** in the command palette to
+customize the editor. Studio keeps recovery copies of unsaved drawings in
+browser storage. Run history, queued studies and computed fields live
+in the open tab. Save an archive for later editing.
+
+**Export Python** downloads a script that calls ``optifem_studio.builder.calculate``
+with the resolved geometry and material properties. Run it with the same
+Studio and OptiFEM versions to print metrics and write ``optifem-fields.csv`` in the
+working directory. If you change parameters or wavelength, re-export
+from Studio to refresh the resolved dimensions and dispersive indices.
+
+Inspect and export fields
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+After solving, select a field and choose **Explore**.
+
+* The map samples triangles on a grid with 224 points along the longer
+  axis. **Interpolate** uses area-weighted nodal averages and can blur
+  interface jumps. Use raw cell values for quantitative checks.
+* Turn on contours or choose **Line cut** and click two endpoints.
+  **3D surface** plots a scalar over the same cross section and requires
+  WebGL 2. The underlying simulation remains two-dimensional.
+* For optical modes, **Phase & vectors** shows transverse E or H arrows
+  from the complex mode samples. Animate the phase or adjust it manually.
+  Arrow lengths are scaled for display and the overall phase is arbitrary.
+* With a compatible reference, **Difference** shows current minus reference.
+  **Relative (%)** divides that difference by the absolute reference and
+  multiplies by 100. Samples at or below one billionth of the peak absolute
+  reference are masked.
+* Choose **SVG** for an editable figure. Raster maps and WebGL surfaces
+  can appear as embedded images. **PDF** opens the browser print dialog.
+  Choose landscape and enable background graphics for a dark theme.
+
+Coupling and limits
+^^^^^^^^^^^^^^^^^^^
+
+Electrostatics and DC conduction are alternative steady models. Choose
+DC current and heat transfer for Joule heating. Conductivity must be
+positive in every conducting-model region. Volume heating in W/m³ adds
+to the DC source. Insulated faces have zero flux. A prescribed flux is
+positive inward. Convection uses the specified ambient temperature.
+Each static field needs a fixed value or a positive convection term.
+Adjacent fixed faces must agree at shared corners.
+
+Optical modes use the same mesh with thermal shifts relative to 293.15 K
+and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
+zero. Left and bottom optical walls can be electric or magnetic. The
+right and top walls are electric. The optical modes receive the steady fields without feeding back.
+The editor supports up to 24 shapes and 4–64 long-axis subdivisions.
+The optical solver limits the triangle count times the squared order to
+26,000. The solver uses straight segments for curved interfaces.

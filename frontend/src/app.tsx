@@ -241,14 +241,8 @@ function App() {
         {home && <div className="grow" />}
         <div hidden={home} className="tabs">
           {tabs.map((t) => (
-            <div
-              key={t.id}
-              className={id === t.id ? "active" : ""}
-              data-physics={
-                "format" in t.doc ? (t.doc.equations ? "equations" : physicsKind(t.doc.physics)) : undefined
-              }
-            >
-              {"format" in t.doc && <PhysicsMark kind={t.doc.equations ? "equations" : physicsKind(t.doc.physics)} />}
+            <div key={t.id} className={id === t.id ? "active" : ""}>
+              {"format" in t.doc && <PhysicsMark kind={physicsKind(t.doc)} />}
               {id === t.id && "format" in t.doc ? (
                 <input
                   aria-label="Project name"
@@ -268,9 +262,6 @@ function App() {
               </button>
             </div>
           ))}
-          <button title="Add tab" onClick={() => add(blank())}>
-            <Plus />
-          </button>
         </div>
 
         <button title="Keyboard shortcuts" onClick={() => show("Keyboard shortcuts")}>
@@ -412,3 +403,4 @@ createRoot(document.getElementById("root")!).render(
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
 );
 import "./workbench.css";
+import "./bench.css";

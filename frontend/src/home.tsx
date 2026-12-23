@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { Devices } from "./devices";
 import { useState } from "react";
 import { Box, Search, Plus, FolderOpen, History, Trash2, ArrowUpRight, PanelsTopLeft, FileBox } from "lucide-react";
@@ -30,6 +31,9 @@ const featured = [
   "Directional coupler",
   "Dielectric bowtie",
   "Bragg reflector",
+  "Twin bead capacitor",
+  "Self-heating microbridge",
+  "Insulated microheater",
   "Diffusion relay",
 ];
 const priority = new Map(featured.map((name, index) => [name, index]));
@@ -165,12 +169,12 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
                 {value}
               </button>
             ))}
-            <select aria-label="Physics topic" value={topic} onChange={(event) => setTopic(event.target.value)}>
+            <Options label="Physics topic" value={topic} onPick={(nextValue) => setTopic(nextValue)}>
               <option value="">All physics</option>
               {topics.map((value) => (
                 <option key={value}>{value}</option>
               ))}
-            </select>
+            </Options>
           </div>
           {!visible.length && (
             <div>

@@ -281,3 +281,61 @@ export function sample(
     caption: (vertical ? "x" : "y") + " = " + numeric(coordinate) + " µm",
   };
 }
+
+// Project every triangle into the local coordinates of each path segment.
+// Keep the original piecewise constant cell values even across interfaces.
+export function pathSample(data: Result, field: number, path: Point[]): Curve {
+  const segments: number[][] = [];
+  let length = 0;
+  for (let j = 1; j < path.length; j++) {
+    const [x, y] = path[j - 1],
+      dx = path[j][0] - x,
+      dy = path[j][1] - y;
+    const span = Math.hypot(dx, dy);
+    if (!span) continue;
+    const points = data.points.map(([a, b]) => [
+      ((a - x) * dx + (b - y) * dy) / span,
+      ((b - y) * dx - (a - x) * dy) / span,
+    ]);
+    const start = segments.length;
+    for (const sign of [1, -1]) {
+      data.cells.forEach((cell, i) => {
+        const hits: number[] = [];
+        for (let k = 0; k < 3; k++) {
+          const [a, u] = points[cell[k]],
+            [b, v] = points[cell[(k + 1) % 3]];
+          if (u * sign > 0 !== v * sign > 0) hits.push(a + ((b - a) * u) / (u - v));
+        }
+        const left = Math.max(0, Math.min(...hits)),
+          right = Math.min(span, Math.max(...hits));
+        if (right > left + span * 1e-12) segments.push([length + left, length + right, data.fields[field].values[i]]);
+      });
+      if (segments.length > start) break;
+    }
+    length += span;
+  }
+  segments.sort((a, b) => a[0] - b[0]);
+  return {
+    segments: segments.map(([a, b, v]) => [a - length / 2, b - length / 2, v]),
+    length,
+    caption: numeric(length, 5) + " µm",
+    field: data.fields[field].name,
+    vertical: false,
+  };
+}
+export function onPath(path: Point[], distance: number): Point {
+  for (let i = 1; i < path.length; i++) {
+    const [x, y] = path[i - 1],
+      dx = path[i][0] - x,
+      dy = path[i][1] - y,
+      length = Math.hypot(dx, dy);
+    if (length && distance <= length) return [x + (dx * distance) / length, y + (dy * distance) / length];
+    distance -= length;
+  }
+  return path.at(-1)!;
+}
+
+export function triangleArea(data: Result, cell: number) {
+  const [a, b, c] = data.cells[cell].map((i) => data.points[i]);
+  return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+}

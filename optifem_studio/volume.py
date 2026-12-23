@@ -169,20 +169,31 @@ def calculate_volume(*, project, solve, progress=None):
             if not isinstance(target, dict) or "body" not in target:
                 continue
             matches = [(index, body) for index, body in enumerate(bodies, 1) if body.get("name") == target["body"]]
-            plane = target.get("plane")
-            if len(matches) != 1 or plane not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
-                raise ValueError(f"Choose a unique named box and plane for {key}.")
+            if len(matches) != 1 or not isinstance(target["body"], str) or not target["body"]:
+                raise ValueError(f"Choose a unique named solid for {key}.")
             label, body = matches[0]
-            if body["kind"] != "box" or body.get("angle", 0):
-                raise ValueError("Named planes require an axis-aligned box.")
-            axis = "xyz".index(plane[0])
-            location = body["center"][axis] + (-0.5 if plane.endswith("min") else 0.5) * body["size"][axis]
+            plane = target.get("plane")
+            entire = target.get("surface") is True
+            if "surface" in target and (not entire or "plane" in target):
+                raise ValueError("Choose either an entire surface or a flat face.")
             group = cells[labels == label]
             faces = np.concatenate([np.delete(group, i, axis=1) for i in range(4)])
             unique, counts = np.unique(np.sort(faces, axis=1), axis=0, return_counts=True)
-            selected = unique[(counts == 1) & np.all(np.isclose(points[unique, axis], location, atol=1e-8 * body["size"][axis], rtol=0), axis=1)]
+            # Faces occurring once bound the final region, including material interfaces.
+            selected = unique[counts == 1]
+            if not entire:
+                if plane not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+                    raise ValueError(f"Choose a flat face for {key}.")
+                box = body["kind"] == "box" and not body.get("angle", 0)
+                cap = body["kind"] == "cylinder" and plane.startswith("z")
+                if not (box or cap):
+                    raise ValueError("Choose a face of an axis-aligned box or a cylinder cap.")
+                axis = "xyz".index(plane[0])
+                location = body["center"][axis] + (-0.5 if plane.endswith("min") else 0.5) * body["size"][axis]
+                on_plane = np.isclose(points[selected, axis], location, atol=1e-8 * body["size"][axis], rtol=0)
+                selected = selected[np.all(on_plane, axis=1)]
             if not len(selected):
-                raise ValueError(f"Missing {key} plane. Check layer overlap and refine the mesh.")
+                raise ValueError(f"Missing {key} surface. Check layer overlap and refine the mesh.")
             result.setdefault("selections", {})[key] = selected.tolist()
     if not solve:
         return result

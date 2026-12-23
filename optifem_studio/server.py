@@ -3,7 +3,7 @@
 import asyncio
 import numpy as np
 import OptiFEM
-from importlib.metadata import version
+from ._version import __version__
 import json
 from pathlib import Path
 import sys
@@ -41,7 +41,7 @@ def application():
     @app.get("/api/runtime")
     async def runtime():
         """Identify the numerical environment for portable study archives."""
-        return {"engine": OptiFEM.__version__, "studio":version("OptiFEM-Studio"), "python":sys.version.split()[0]}
+        return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
 
     @app.get("/api/examples")
     async def presets():

@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { useState } from "react";
 import { prepare } from "./project3";
 import type { Volume } from "./solid";
@@ -10,28 +11,26 @@ export function Bindings({ model, apply }: { model: Volume; apply: (v: Volume) =
     target = item ?? draft;
   const round = item && (item.kind === "sphere" || item.kind === "cylinder");
   return (
-    <details>
-      <summary>Global parameters</summary>
-      <p>One length per line. Use a name or expression to drive a size. Clear a binding to edit its value directly.</p>
+    <>
       <textarea
-        aria-label="Volume parameters"
+        aria-label="Volume parameters" data-help="Define one length per line. Use names or expressions to drive dimensions."
         placeholder={"pitch = 500 nm\nwidth = pitch / 2"}
         rows={4}
         maxLength={4096}
         value={draft.parameters ?? ""}
         onChange={(e) => set({ ...draft, parameters: e.target.value })}
       />
-      <select aria-label="Binding target" value={selected} onChange={(e) => choose(Number(e.target.value))}>
+      <Options label="Binding target" value={selected} onPick={(nextValue) => choose(Number(nextValue))}>
         <option value={-1}>Domain</option>
         {draft.items.map((body, i) => (
           <option key={i} value={i}>
             {body.name}
           </option>
         ))}
-      </select>
+      </Options>
       {["x", "y", "z"].map((axis, i) =>
         round && (i === 1 || (i === 2 && item.kind === "sphere")) ? null : (
-          <label key={axis}>
+          <label key={axis} data-help="Use a name or expression to drive this size. Clear the binding to edit the value directly.">
             {round && i === 0 ? "Diameter" : "Size " + axis}
             <input
               aria-label={"Size expression " + axis}
@@ -62,6 +61,6 @@ export function Bindings({ model, apply }: { model: Volume; apply: (v: Volume) =
       >
         Apply parameters
       </button>
-    </details>
+    </>
   );
 }

@@ -11,6 +11,9 @@ const built = await build({
   write: false,
 });
 const {
+  pathSample,
+  onPath,
+  triangleArea,
   derive,
   expressions,
   prepare,
@@ -35,6 +38,8 @@ const {
   previews,
   examples,
   preset,
+  activePhysics,
+  selectPhysics,
   parseVolume,
   extrude,
   interpolate,
@@ -362,6 +367,32 @@ connected.featureResolution = 2;
 assert.deepEqual(parse(structuredClone(connected)), connected);
 assert.throws(() => parse({ ...connected, feedback: Infinity }));
 assert.throws(() => parse({ ...connected, featureResolution: 0 }));
+const bridge = preset("Perforated bridge");
+assert.equal(activePhysics(bridge), "joule");
+selectPhysics(bridge, "electrothermal");
+assert.equal(bridge.physics, "joule");
+assert.equal(bridge.feedback, 0.0039);
+for (const coefficient of [0, -0.002, 0.004]) {
+  bridge.feedback = coefficient;
+  const reopened = parseVolume(JSON.parse(JSON.stringify(bridge)));
+  assert.equal(activePhysics(reopened), "electrothermal");
+  assert.equal(reopened.feedback, coefficient);
+}
+selectPhysics(bridge, "joule");
+assert.equal(activePhysics(bridge), "joule");
+assert.ok(!("feedback" in bridge));
+const sphereContact = preset("Dielectric sphere");
+sphereContact.contacts = { terminal: { body: "Sphere", surface: true } };
+assert.deepEqual(parseVolume(structuredClone(sphereContact)), sphereContact);
+assert.equal(validate(prepare(sphereContact)).length, 0);
+sphereContact.contacts.terminal.plane = "z_min";
+assert.throws(() => parseVolume(sphereContact));
+delete sphereContact.contacts.terminal.surface;
+assert.ok(validate(prepare(sphereContact)).some((issue) => issue.mode === "Physics"));
+sphereContact.items[0].kind = "cylinder";
+assert.equal(validate(prepare(sphereContact)).length, 0);
+sphereContact.contacts.terminal.plane = "x_max";
+assert.ok(validate(prepare(sphereContact)).some((issue) => issue.mode === "Physics"));
 const named = preset("Thermal vias");
 named.contacts = { sink: { body: "Via 1", plane: "z_min" } };
 assert.deepEqual(parseVolume(structuredClone(named)), named);
@@ -369,3 +400,34 @@ assert.equal(validate(prepare(named)).length, 0);
 named.items[1].name = "Other";
 assert.ok(validate(prepare(named)).some((issue) => issue.mode === "Physics"));
 assert.throws(() => parseVolume({ ...named, irradiance: -1 }));
+
+const splitSquare = {
+  points: [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ],
+  cells: [
+    [0, 1, 2],
+    [0, 2, 3],
+  ],
+  fields: [{ name: "T", values: [5, 9] }],
+};
+const route = [
+  [0, 0.5],
+  [1, 0.5],
+  [1, 1],
+];
+const pathTrace = pathSample(splitSquare, 0, route);
+assert.equal(pathTrace.length, 1.5);
+assert.deepEqual(pathTrace.segments, [
+  [-0.75, -0.25, 9],
+  [-0.25, 0.25, 5],
+  [0.25, 0.75, 5],
+]);
+assert.deepEqual(onPath(route, 1.25), [1, 0.75]);
+assert.equal(triangleArea(splitSquare, 0), 0.5);
+const relativeChange = difference(base, base, shifted, true);
+assert.equal(relativeChange.unit, "%");
+assert.ok(relativeChange.values.every((v) => Math.abs(v - 200 / Math.max(...samples.map(Math.abs))) < 1e-8));

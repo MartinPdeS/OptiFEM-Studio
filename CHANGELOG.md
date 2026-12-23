@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.3.0 - 2026-12-22
+## [Unreleased]
+
+- Solve a self-heating microbridge, twin bead capacitor and insulated microheater with computed previews and illustrated walkthroughs.
+- Inspect equations, set values beside boundary surfaces and select electrothermal feedback directly. Keep named solid surfaces and cylinder caps across remeshing.
+- Explore the redesigned geometry, materials, mesh and results panels. Keep the last working mesh when refinement exceeds the budget.
+- Build the generated README, Sphinx guide, browser screenshots and Conda package from the repository.
+
+## [0.3.0] - 2026-12-22
 
 - Require OptiFEM 0.15.x for coupled DC heating, temperature-dependent resistivity and cell-resolved optical heating.
 - Explore ten reduced device experiments, a 3D photothermal study and a bent fiber with absorbing boundaries.
@@ -8,7 +15,7 @@
 - Drag dimensions, retain named box contacts through remeshing and inspect field arrows, residuals and heat balance.
 - Export paired mesh and field figures and animated SVG phasors.
 
-## 0.2.0 - 2026-12-22
+## [0.2.0] - 2026-12-22
 
 **Breaking change** — Studio 0.2.0 requires OptiFEM 0.14.x and opens only compressed `.ofem` projects. Keep Studio 0.1.0 available if you need to open older JSON projects.
 
@@ -20,10 +27,15 @@
 - Link 3D comparison cameras, support oblique sections and export figures, data, reports and Python scripts.
 - Offer flexible GMRES for Maxwell studies. Move SciPy to the independent reference tests.
 
-## 0.1.0 - 2026-12-22
+## [0.1.0] - 2026-12-22
 
 - Handle saved projects and Python exports in Studio with the standalone OptiFEM solver.
 - Select CPU, Metal or CUDA for supported 3D studies with OptiFEM 0.13.
 
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
+
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.1.0

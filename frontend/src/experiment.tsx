@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Modal, NumberBox } from "./controls";
 import { download, numeric, type Project, type Result } from "./model";
@@ -412,23 +413,21 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
             <>
               {active.map((a, i) => (
                 <div key={i}>
-                  <label>
-                    {i ? "Rows" : "Columns"} · {a.unit}
-                    <select
-                      aria-label={i ? "Row parameter" : "Column parameter"}
-                      value={indices[i]}
-                      onChange={(e) => {
-                        choose(indices.map((v, k) => (k === i ? +e.target.value : v)));
-                        reset();
-                      }}
-                    >
-                      {axes.map((axis, j) => (
-                        <option key={j} value={j} disabled={indices[1 - i] === j}>
-                          {axis.key}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Options
+                    caption={(i ? "Rows" : "Columns") + " · " + a.unit}
+                    label={i ? "Row parameter" : "Column parameter"}
+                    value={indices[i]}
+                    onPick={(nextValue) => {
+                      choose(indices.map((v, k) => (k === i ? +nextValue : v)));
+                      reset();
+                    }}
+                  >
+                    {axes.map((axis, j) => (
+                      <option key={j} value={j} disabled={indices[1 - i] === j}>
+                        {axis.key}
+                      </option>
+                    ))}
+                  </Options>
                   <NumberBox
                     label="Half range"
                     unit="%"
@@ -480,20 +479,17 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
             </>
           )}
           {labels.length > 0 && (
-            <label>
-              Observable
-              <select value={label} onChange={(e) => measure(e.target.value)}>
-                {labels.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
+            <Options caption="Observable" label="Observable" value={label} onPick={(nextValue) => measure(nextValue)}>
+              {labels.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </Options>
           )}
           {grid && (
-            <select value={goal} onChange={(e) => optimize(e.target.value)}>
+            <Options label="Objective" value={goal} onPick={(nextValue) => optimize(nextValue)}>
               <option>Maximize</option>
               <option>Minimize</option>
-            </select>
+            </Options>
           )}
         </fieldset>
 

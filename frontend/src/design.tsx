@@ -1,7 +1,8 @@
+import { decimalInput, decimalValue } from "./decimal";
 import { useState } from "react";
 import { Project, Material, numeric } from "./model";
 import { expressions, indexAt, resolve, solids } from "./parameters";
-import { NumberBox } from "./controls";
+import { NumberBox, Choice } from "./controls";
 import { Star, Trash2 } from "lucide-react";
 
 export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => void }) {
@@ -17,9 +18,8 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
   }
   return (
     <div className="settings">
-      <p>Define values in order. Units include nm, µm, mm and m.</p>
       <textarea
-        aria-label="Parameters"
+        aria-label="Parameters" data-help="Define one value per line in order. Units include nm, µm, mm and m."
         maxLength={4096}
         rows={5}
         value={draft.parameters ?? ""}
@@ -34,7 +34,7 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
           </b>
         </div>
       ))}
-      <div className="bindings">
+      <div className="bindings" data-help="Use a name or expression like −pitch / 2. Clear the binding to edit the dimension directly.">
         {draft.items.map((s, i) => (
           <fieldset key={i}>
             <legend>{s.name}</legend>
@@ -59,7 +59,7 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
           </fieldset>
         ))}
       </div>
-      <p>{issue || error || "Try -pitch / 2. Clear a binding to unlock the dimension."}</p>
+      {(issue || error) && <p role="alert">{issue || error}</p>}
       <button
         className="primary"
         disabled={!!issue}
@@ -77,16 +77,100 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
   );
 }
 
-export function Materials({ p, targets, apply }: { p: Project; targets: number[]; apply: (m: Material) => void }) {
-  const from = targets[0] === -1 ? p.bg : p.items[targets[0]].mat;
+const constants: Record<string, number> = {
+  Air: 1,
+  Water: 1.318,
+  "Lithium niobate · extraordinary": 2.14,
+  Polymer: 1.5,
+};
+const presets = [...Object.keys(solids), ...Object.keys(constants)];
+function opticalPreset(material: Material, key: string, nm: number): Material {
+  const { model, tensor, loss, ...base } = material;
+  if (!solids[key]) return { ...base, n: constants[key] };
+  const [, low, high] = solids[key];
+  return { ...base, model: key, n: nm < low || nm > high ? 1 : indexAt(key, nm) };
+}
+
+export function SectionAssignment({
+  p,
+  targets,
+  apply,
+}: {
+  p: Project;
+  targets: number[];
+  apply: (materials: Material[]) => void;
+}) {
+  const custom: Record<string, Material> = JSON.parse(localStorage.getItem("user-materials") || "{}");
+  const current = targets.map((i) => p.items[i]?.mat ?? p.bg);
+  const copies = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].filter((i) => !targets.includes(i));
+  const options = [
+    ...Object.keys(custom).map((key) => ({ label: key, materials: current.map(() => custom[key]) })),
+    ...copies.map((i) => ({
+      label: "Copy from " + (p.items[i]?.name ?? "Background"),
+      materials: current.map(() => p.items[i]?.mat ?? p.bg),
+    })),
+    ...(p.physics.optical
+      ? presets
+          .filter(
+            (key) => !solids[key] || (p.study.wavelength >= solids[key][1] && p.study.wavelength <= solids[key][2]),
+          )
+          .map((key) => ({
+            label: solids[key]?.[0] ?? key,
+            materials: current.map((mat) => opticalPreset(mat, key, p.study.wavelength)),
+          }))
+      : []),
+  ];
+  const match = Object.keys(custom).find((key) =>
+    current.every((mat) =>
+      Object.keys({ ...mat, ...custom[key] }).every(
+        (k) =>
+          (k === "n" && mat.model === custom[key].model && mat.model) ||
+          JSON.stringify(mat[k as keyof Material]) === JSON.stringify(custom[key][k as keyof Material]),
+      ),
+    ),
+  );
+  return (
+    <>
+      {match && (
+        <p>
+          Matches template <b>{match}</b>
+        </p>
+      )}
+      {options.length > 0 && (
+        <Choice
+          label="Assign a copy" help="Save templates in Material library. Assigned copies keep their own values."
+          value=""
+          placeholder="Choose material…"
+          choices={Object.fromEntries(options.map((option, i) => [i, option.label]))}
+          onChange={(v) => {
+            const option = options[+v];
+            apply(option.materials);
+            const recent: string[] = JSON.parse(localStorage.getItem("recent-media") || "[]");
+            const key = presets.find((k) => solids[k]?.[0] === option.label) ?? option.label;
+            if (!option.label.startsWith("Copy from "))
+              localStorage.setItem(
+                "recent-media",
+                JSON.stringify([key, ...recent.filter((k) => k !== key)].slice(0, 4)),
+              );
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export function Materials({ p, from }: { p: Project; from: Material }) {
   const [m, set] = useState<Material>(structuredClone(from)),
     [q, search] = useState(""),
     [name, title] = useState(""),
     [error, warn] = useState("");
-  const [custom, refresh] = useState<Record<string, Material>>(() => JSON.parse(localStorage.getItem("user-materials") || "{}"));
+  const [custom, refresh] = useState<Record<string, Material>>(() =>
+    JSON.parse(localStorage.getItem("user-materials") || "{}"),
+  );
   const [stars, star] = useState<string[]>(() => JSON.parse(localStorage.getItem("stars") || "[]"));
   const [recent] = useState<string[]>(() => JSON.parse(localStorage.getItem("recent-media") || "[]"));
-  const entries = [...Object.keys(solids), "Air", "Water", "Lithium niobate · extraordinary", "Polymer", ...Object.keys(custom)];
+  const entries = [...presets, ...Object.keys(custom)];
+  const [draftName, rename] = useState("");
   const score = (k: string) => (stars.includes(k) ? 10 : 0) + (recent.includes(k) ? 5 - recent.indexOf(k) : 0);
   const model = m.model ? solids[m.model] : null;
   const nm = p.study.wavelength;
@@ -116,25 +200,13 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
                 className={name === k ? "active" : ""}
                 onClick={() => {
                   title(k);
+                  rename(custom[k] ? k : "");
                   warn("");
                   if (custom[k]) {
                     set(structuredClone(custom[k]));
                     return;
                   }
-                  const { model, tensor, loss, ...base } = m;
-                  set(
-                    solids[k]
-                      ? { ...base, model: k, n: nm < solids[k][1] || nm > solids[k][2] ? 1 : indexAt(k, nm) }
-                      : {
-                          ...base,
-                          n: (
-                            { Air: 1, Water: 1.318, "Lithium niobate · extraordinary": 2.14, Polymer: 1.5 } as Record<
-                              string,
-                              number
-                            >
-                          )[k],
-                        },
-                  );
+                  set(opticalPreset(m, k, nm));
                 }}
               >
                 {solids[k]?.[0] ?? k}
@@ -168,7 +240,8 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
           ))}
       </section>
       <section>
-        <h3>{targets.map((i) => p.items[i]?.name ?? "Background").join(", ")}</h3>
+        <h3>{name ? (solids[name]?.[0] ?? name) : "New material"}</h3>
+        <p>Save a template in this browser, then assign copies in Materials.</p>
         {model ? (
           <>
             <div className="spread">
@@ -208,11 +281,15 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
             <p>Constant presets are illustrative near 1550 nm. For tensors, n sets the automatic solver target.</p>
           </>
         )}
-        {!m.tensor && <NumberBox label="Extinction κ" min={0} value={m.loss ?? 0} onChange={(loss) => set({ ...m, loss })} />}
+        {!m.tensor && (
+          <NumberBox label="Extinction κ" min={0} value={m.loss ?? 0} onChange={(loss) => set({ ...m, loss })} />
+        )}
         <button
           onClick={() => {
             const { tensor, model, loss, ...base } = m;
-            set(tensor ? base : { ...base, tensor: [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? m.n ** 2 : 0))) });
+            set(
+              tensor ? base : { ...base, tensor: [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? m.n ** 2 : 0))) },
+            );
           }}
         >
           {m.tensor ? "Use scalar index" : "Edit relative permittivity tensor"}
@@ -222,16 +299,20 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
             {m.tensor.map((row, i) =>
               row.map((v, j) => (
                 <input
-                  type="number"
-                  step="any"
+                  {...decimalInput}
                   key={name + (3 * i + j)}
                   aria-label={"ε" + i + j}
                   defaultValue={i > j ? undefined : v}
                   disabled={i > j}
                   value={i > j ? v : undefined}
                   onBlur={(e) => {
+                    const next = decimalValue(e.currentTarget.value);
+                    if (!Number.isFinite(next)) {
+                      e.currentTarget.value = String(v);
+                      return;
+                    }
                     const tensor = structuredClone(m.tensor!);
-                    tensor[i][j] = tensor[j][i] = +e.target.value;
+                    tensor[i][j] = tensor[j][i] = next;
                     set({ ...m, tensor });
                   }}
                 />
@@ -239,7 +320,7 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
             )}
           </div>
         )}
-        <p>Optical presets keep your other coefficients. Applying assigns every displayed value.</p>
+        <p>Optical presets keep your electrical and thermal coefficients.</p>
         {(
           [
             ["k", "Thermal k", "W/m/K"],
@@ -252,30 +333,34 @@ export function Materials({ p, targets, apply }: { p: Project; targets: number[]
         ).map(([k, label, unit]) => (
           <NumberBox key={k} label={label} unit={unit} value={m[k]} onChange={(v) => set({ ...m, [k]: v })} />
         ))}
-        <div className="spread">
-          <button
-            onClick={() => {
-              const n = prompt("Name this material")?.trim();
-              if (!n || entries.includes(n) || n in Object.prototype) return;
-              const next = { ...custom, [n]: m };
-              refresh(next);
-              store("user-materials", next);
-              title(n);
+        <label>
+          Material name
+          <input
+            aria-label="Material name"
+            value={draftName}
+            maxLength={45}
+            onChange={(e) => {
+              rename(e.target.value);
+              warn("");
             }}
-          >
-            Save custom
-          </button>
-          <button
-            className="primary"
-            disabled={!!invalid}
-            onClick={() => {
-              if (name) store("recent-media", [name, ...recent.filter((k) => k !== name)].slice(0, 4));
-              apply(m);
-            }}
-          >
-            Apply material
-          </button>
-        </div>
+          />
+        </label>
+        <button
+          className="primary"
+          disabled={!!invalid || !draftName.trim()}
+          onClick={() => {
+            const n = draftName.trim();
+            if (presets.includes(n) || n in Object.prototype || (n !== name && Object.hasOwn(custom, n)))
+              return warn("Choose a unique material name.");
+            const next = { ...custom, [n]: structuredClone(m) };
+            store("user-materials", next);
+            refresh(next);
+            title(n);
+            warn("Saved. Assign a copy in Materials.");
+          }}
+        >
+          {custom[name] && name === draftName.trim() ? "Update template" : "Save template"}
+        </button>
         {error}
       </section>
     </div>
@@ -341,7 +426,11 @@ export function ArrayTool({ p, ids, apply }: { p: Project; ids: number[]; apply:
           ? "Fit up to 24 regions within the domain."
           : "Bounding boxes · Copies keep orientation and use fixed dimensions."}
       </p>
-      <button className="primary" disabled={invalid || next.items.length === p.items.length} onClick={() => apply(next)}>
+      <button
+        className="primary"
+        disabled={invalid || next.items.length === p.items.length}
+        onClick={() => apply(next)}
+      >
         Create array
       </button>
     </div>

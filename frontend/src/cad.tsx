@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
-import { Volume, Body, VolumeResult, Vec, Contact } from "./solid";
-import { boundary, contacts, exterior, materialId } from "./project3";
-import { color } from "./model";
+import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
+import { namedPlanes, boundary, contacts, exterior, materialId } from "./project3";
+import { color, numeric } from "./model";
 import type { Mode } from "./modes";
 export type Tool = "select" | "translate" | "scale" | "rotate";
 type Props = {
@@ -22,10 +22,10 @@ type Props = {
   frame: boolean;
   contact: Contact;
   scope: number;
-  single: boolean;
-  choose: (i: number) => void;
+  method: FaceMode | null;
+  choose: (i: number, append: boolean) => void;
   commit: (i: number, s: Body) => void;
-  mark: (value: string | Vec[], append: boolean) => void;
+  mark?: (value: BoundaryTarget | Vec[], append: boolean) => void;
   menu: (i: number, x: number, y: number) => void;
 };
 const highlight = { terminal: 0xfaa954, ground: 0x44cbbc, sink: 0x599eff };
@@ -55,7 +55,7 @@ export function Cad(props: Props) {
   } | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
-  const { p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, single } =
+  const { p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, method } =
     props;
   useEffect(() => {
     const root = host.current!;
@@ -92,7 +92,34 @@ export function Cad(props: Props) {
     orbit.minZoom = 0.12;
     orbit.maxZoom = 80;
     orbit.update();
-    const draw = () => renderer.render(scene, cam);
+    const body = p.items[selected];
+    const badge = document.createElement("button");
+    const anchor = new T.Vector3();
+    if (mode === "Geometry" && body && !hidden.includes(selected)) {
+      badge.className = "cad-size";
+      badge.textContent = body.size.map((n) => numeric(n, 5)).join(" × ") + " µm";
+      badge.title = "Edit dimensions of " + body.name;
+      badge.onclick = () => {
+        const input = root
+          .closest(".work3")
+          ?.querySelector<HTMLInputElement>(
+            '.v-left input[aria-label^="Size "],.v-left input[aria-label="Diameter"],.v-left input[aria-label="Depth"]',
+          );
+        input?.focus();
+        input?.select();
+      };
+      root.appendChild(badge);
+    }
+    const draw = () => {
+      renderer.render(scene, cam);
+      if (badge.isConnected && body) {
+        anchor.set(...body.center).project(cam);
+        badge.style.left =
+          Math.max(80, Math.min(root.clientWidth - 80, ((anchor.x + 1) * root.clientWidth) / 2)) + "px";
+        badge.style.top =
+          Math.max(42, Math.min(root.clientHeight - 58, ((1 - anchor.y) * root.clientHeight) / 2 + 26)) + "px";
+      }
+    };
     const resize = new ResizeObserver(() => {
       const w = root.clientWidth,
         h = root.clientHeight;
@@ -119,7 +146,7 @@ export function Cad(props: Props) {
     scene.add(rim);
     const physics = mode === "Physics";
     const wave = p.physics === "wave" || p.physics === "scattering";
-    const plane = physics && !wave && scope === -1;
+    const plane = physics && !!props.mark && !wave && scope === -1;
     const editing = mode === "Geometry";
     const objects: T.Mesh[] = [];
     const layers = p.items.filter((s) => s.op === "layer");
@@ -171,7 +198,7 @@ export function Cad(props: Props) {
       if (operand && !(editing && selected === i)) return;
       const mid = p.media?.findIndex((m) => m.id === s.medium) ?? i;
       const active = mode === "Materials" ? mid === assigned : editing && selected === i;
-      const tint = mode === "Materials" ? color(mid * 2) : color(Math.max(layer - 1, 0) * 2);
+      const tint = mode === "Materials" ? color(mid) : color(Math.max(layer - 1, 0) * 2);
       const raw = group && r && !manipulating;
       const [x, y, z] = s.size;
       let g: T.BufferGeometry;
@@ -254,7 +281,7 @@ export function Cad(props: Props) {
     });
     const targets: T.Mesh[] = [];
     const names = ["x_max", "x_min", "y_max", "y_min", "z_max", "z_min"];
-    const faceSets = physics && scope >= 0 && r && !wave ? exterior(r, scope) : [];
+    const faceSets = physics && method !== "surface" && scope >= 0 && r && !wave ? exterior(r, scope) : [];
     if (physics) {
       if (p.physics === "scattering") {
         const [a, e, t] = (p.angles ?? [0, 0, 0]).map((deg) => (deg * Math.PI) / 180);
@@ -277,7 +304,8 @@ export function Cad(props: Props) {
       names.forEach((name, j) => {
         const axis = Math.floor(j / 2),
           sign = j % 2 ? -1 : 1;
-        const key = contacts(p).find((k) => boundary(p, k) === name);
+        const assignedContacts = contacts(p).filter((k) => boundary(p, k) === name);
+        const key = assignedContacts.includes(contact) ? contact : assignedContacts[0];
         const active = p.physics === "scattering" ? false : wave ? axis === 2 : !!key;
         if (!plane && !active) return;
         const g = new T.PlaneGeometry(p.size[(axis + 1) % 3], p.size[(axis + 2) % 3]);
@@ -334,27 +362,30 @@ export function Cad(props: Props) {
           ),
         );
         scene.add(pick);
-        targets.push(pick);
+        if (props.mark) targets.push(pick);
       }
       for (const key of contacts(p)) {
         const patch = boundary(p, key);
         if (typeof patch === "string" || !r) continue;
         const assigned = "body" in patch ? r.selections?.[key] : patch.meshId === r.meshId ? patch.faces : undefined;
         if (!assigned || assigned.some((f) => f.some((i) => !r.points[i]))) continue;
-        scene.add(
-          new T.Mesh(
-            fitted(assigned),
-            new T.MeshBasicMaterial({
-              color: highlight[key],
-              side: T.DoubleSide,
-              transparent: true,
-              opacity: 0.8,
-              depthTest: false,
-            }),
-          ),
+        const selection = new T.Mesh(
+          fitted(assigned),
+          new T.MeshStandardMaterial({
+            color: highlight[key],
+            side: T.DoubleSide,
+            transparent: true,
+            opacity: 0.9,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          }),
         );
+        selection.renderOrder = key === contact ? 2 : 1;
+        scene.add(selection);
       }
     }
+    canvas.setAttribute("aria-busy", String(!!props.mark && scope >= 0 && !faceSets.length));
     const ray = new T.Raycaster(),
       mouse = new T.Vector2();
     function hit(e: PointerEvent | MouseEvent) {
@@ -363,6 +394,29 @@ export function Cad(props: Props) {
       ray.setFromCamera(mouse, cam);
       return ray.intersectObjects(physics ? targets : objects, false)[0];
     }
+    const hover =
+      method === "triangles" && faceSets.length
+        ? new T.Mesh(
+            fitted([faceSets[0]]),
+            new T.MeshBasicMaterial({
+              color: 0xffffff,
+              side: T.DoubleSide,
+              transparent: true,
+              opacity: 0.65,
+              depthTest: false,
+              depthWrite: false,
+            }),
+          )
+        : null;
+    if (hover) {
+      hover.visible = false;
+      hover.renderOrder = 3;
+      scene.add(hover);
+      canvas.onpointerleave = () => {
+        hover.visible = false;
+        draw();
+      };
+    }
     let down = [0, 0];
     canvas.onpointerdown = (e) => {
       down = [e.clientX, e.clientY];
@@ -370,8 +424,19 @@ export function Cad(props: Props) {
     };
     canvas.onpointermove = (e) => {
       if (dragging || e.buttons) return;
-      const obj = hit(e)?.object;
-      canvas.style.cursor = obj ? "pointer" : "grab";
+      const intersection = hit(e);
+      const obj = intersection?.object;
+      if (hover && r) {
+        const index = intersection?.faceIndex;
+        hover.visible = index != null;
+        if (index != null) {
+          const positions = hover.geometry.getAttribute("position");
+          faceSets[index].forEach((node, i) => positions.setXYZ(i, ...r.points[node]));
+          positions.needsUpdate = true;
+          hover.geometry.computeBoundingSphere();
+        }
+      }
+      canvas.style.cursor = obj ? "pointer" : props.mark && scope >= 0 && !r ? "progress" : "grab";
       for (const o of targets)
         if (o.userData.name) (o.material as T.MeshBasicMaterial).opacity = o === obj ? 0.5 : o.userData.alpha;
       for (const o of objects) (o.material as T.MeshStandardMaterial).emissive.setHex(o === obj ? 0x182737 : 0);
@@ -381,19 +446,34 @@ export function Cad(props: Props) {
       if (edited || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
       const h = hit(e);
       if (!physics) {
-        if (editing || mode === "Materials") handlers.current.choose(h?.object.userData.item ?? -1);
+        if (editing || mode === "Materials") handlers.current.choose(h?.object.userData.item ?? -1, e.shiftKey);
         return;
       }
-      if (!h || wave) return;
+      if (!h || wave || !handlers.current.mark) return;
       if (plane) return handlers.current.mark(h.object.userData.name, false);
       if (!r || h.faceIndex == null) return;
       const face = faceSets[h.faceIndex];
       const normal = h.face!.normal;
-      const coplanar = single
-        ? [face]
-        : faceSets.filter((f) =>
-            f.every((j) => Math.abs(normal.dot(new T.Vector3(...r.points[j]).sub(h.point))) < size * 1e-6),
-          );
+      const layer = p.items.filter((s) => s.op === "layer")[scope - 1];
+      if (method === "flat" && layer) {
+        const planes = Object.keys(namedPlanes(layer));
+        if (planes.length) {
+          const side = planes.find((key) => {
+            const axis = "xyz".indexOf(key[0]);
+            const location = layer.center[axis] + (key.endsWith("min") ? -0.5 : 0.5) * layer.size[axis];
+            return face.every((i) => Math.abs(r.points[i][axis] - location) < layer.size[axis] * 1e-8);
+          });
+          if (!side) return;
+          if (layer.name && p.items.filter((s) => s.op === "layer" && s.name === layer.name).length === 1)
+            return handlers.current.mark({ body: layer.name, plane: side }, false);
+        }
+      }
+      const coplanar =
+        method === "triangles"
+          ? [face]
+          : faceSets.filter((f) =>
+              f.every((j) => Math.abs(normal.dot(new T.Vector3(...r.points[j]).sub(h.point))) < size * 1e-6),
+            );
       handlers.current.mark(coplanar, e.shiftKey);
     };
     canvas.oncontextmenu = (e) => {
@@ -411,6 +491,7 @@ export function Cad(props: Props) {
         revision,
         size,
       };
+      badge.remove();
       resize.disconnect();
       transform.removeEventListener("change", draw);
       transform.detach();
@@ -423,8 +504,30 @@ export function Cad(props: Props) {
         }
       });
       domain.dispose();
-      canvas.onpointerdown = canvas.onpointermove = canvas.onclick = canvas.oncontextmenu = null;
+      canvas.onpointerleave =
+        canvas.onpointerdown =
+        canvas.onpointermove =
+        canvas.onclick =
+        canvas.oncontextmenu =
+          null;
     };
-  }, [p, r, mode, selected, hidden, tool, snap, light, camera, revision, grid, frame, contact, scope, single]);
+  }, [
+    p,
+    r,
+    mode,
+    selected,
+    hidden,
+    tool,
+    snap,
+    light,
+    camera,
+    revision,
+    grid,
+    frame,
+    contact,
+    scope,
+    method,
+    !!props.mark,
+  ]);
   return <div ref={host} className="cad" />;
 }

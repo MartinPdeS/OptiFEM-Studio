@@ -1,0 +1,100 @@
+Workspace and project files
+===========================
+
+In **Geometry**, select a region in the list or on the canvas to edit its properties.
+An eye hides a shape in the viewport while keeping it in the mesh.
+Open **Checks** before solving and after meshing. Geometry checks,
+missing references and sampling warnings help identify input problems.
+The six-interval wavelength and half-wavelength absorber checks are
+heuristics. They do not measure numerical error. Resource estimates depend
+on the study. A worker peak is a measurement from a completed run.
+
+In 3D open **Geometry → Parameters**. Enter
+``pitch = 500 nm``, select the domain and bind the X size to
+``pitch * 10``. Select a solid and set its X size to ``pitch * 2``.
+Choose **Apply parameters** to resolve both lengths in µm.
+Clear an expression before editing that size directly.
+
+**Save** downloads a compressed ``.ofem`` file for the active project.
+Reopen it from the home screen. Section and volume archives include
+the model, solved datasets with their original inputs, mesh connectivity,
+field samples, probes, selected plot settings and runtime versions.
+Section archives also capture pending jobs and sweep samples. Volume
+archives capture configurations and the displayed camera. Guided studies
+store the inputs and current plot output. Editing a solved model can
+make the displayed data stale. Check the original inputs before comparing.
+
+The archive is gzip-compressed UTF-8 JSON with schema ``ofem/1``.
+Studio limits expanded archives to 256 MiB and model inputs to 128 KiB.
+Open only trusted projects. Old JSON project files are unsupported.
+Raw field JSON is a data export. Browser recovery and local drawing
+copies cover inputs only. Save an archive before closing a tab.
+Large series consume memory. Remove unneeded runs in **Runs**.
+
+Build a coupled study
+---------------------
+
+Start a blank cross section or a blank volume. Open **Physics →
+Custom equations**. Each row describes a steady scalar field on the shared
+linear mesh. For field :math:`u_i` and scalar test function :math:`t`,
+Studio assembles
+
+.. math::
+
+   \int_\Omega D_i \nabla t \cdot \nabla u_i +
+   t \left( b_i \cdot \nabla u_i + a_i u_i +
+   \sum_{j\ne i} c_{ij} u_j \right)\,d\Omega
+   = \int_\Omega t f_i\,d\Omega + \int_{\Gamma_N} t g_i\,d\Gamma .
+
+Use SI coefficients even though geometry dimensions are shown in µm.
+For a dimensionless concentration, D is in m²/s, drift b in m/s,
+reaction a and coupling c in 1/s, source f in 1/s and g in m/s.
+The flux input is :math:`g_i=D_i\nabla u_i\cdot n` with outward
+normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
+
+#. Leave **u** at its defaults. The −X and +X values are 0 and 1.
+   The remaining faces have zero flux. Choose **Apply equations**
+   and **Solve equations**. The exact solution varies linearly from
+   left to right with a domain mean of 0.5.
+#. Reopen **Equations** and choose **+ Field**. For **v** set the
+   reaction to 1, source to 2 and both X boundaries to **Flux** with
+   value 0. Its exact solution is the constant 2.
+#. Select **u**, set the coefficient of **v** to 3 and the source
+   to 6. The coupling balances the source. Solve and verify both means
+   and the relative residual in **Checks**.
+#. Change a material's diffusion, reaction or source to introduce a
+   regional override. Region numbers follow material layers in drawing
+   order, starting with background 0. Review overrides after reordering
+   or deleting geometry. **Study** can sweep a default coefficient.
+   Overrides stay fixed during a sweep.
+#. Choose **Use built-in physics** in the equation editor to return to
+   the built-in problem. Custom equations replace the built-in solve.
+   They do not add fields to a Maxwell or thermal study.
+
+Use one to four real fields and up to 40,000 nodal unknowns before
+constraints. The assembler uses continuous linear elements and a direct
+sparse solve. Avoid unstabilized drift in advection-dominated regimes.
+A small projected residual checks the algebraic system. Repeat on a
+finer mesh and verify physical balance.
+
+Compare and publish
+-------------------
+
+* **Runs** lists runs in reverse order. Drag the timeline or use
+  **Play runs** to move through a sweep. A section restore also restores
+  its drawing. The volume editor retains the current draft. Compare two
+  volume solutions side by side and rotate either view to link cameras.
+* For **Slice** or **Clip**, open **Plot settings → Oblique plane**.
+  Enter a nonzero normal such as (1, 1, 1). The position slider sets the
+  signed distance from the center. Choose X, Y or Z to reset.
+* With a solved dataset, enter a derived expression such as
+  ``sqrt(f1^2 + f2^2)`` for two orthogonal components in the same units.
+  The list maps identifiers to fields. Section expressions use cell
+  samples and volume expressions use nodal values. The user supplies
+  the output unit. Studio rejects non-finite results.
+* **Publish** exports a self-contained HTML report with the current
+  figure, metrics, definitions and resolved inputs. CSV contains samples
+  in µm coordinates. Python reproduces the underlying solve, excluding
+  derived expressions. Use a matching Studio and engine environment.
+  Section SVGs contain vector polygons. Volume SVGs embed the current
+  rasterized WebGL plot. Image width and title size are configurable.

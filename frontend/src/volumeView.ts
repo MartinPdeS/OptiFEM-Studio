@@ -27,6 +27,7 @@ export function volumeFigure(
     local: boolean;
     revision: number;
     quality: string;
+    inspectCell?: number;
     meshView?: string;
     range?: number[];
     log: boolean;
@@ -275,6 +276,36 @@ export function volumeFigure(
         }
       : section(r, values, axis, plane, position === 0, shell, field?.corner, normal);
     if (view === "Mesh") {
+      if (options.inspectCell !== undefined) {
+        const ids = [...new Set(owners)].filter(
+          (i) => Number.isInteger(i) && r.cells[i] && (options.quality !== "poor" || r.ratios[i] < 0.1),
+        );
+        const centers = ids.map(
+          (i) => [0, 1, 2].map((axis) => r.cells[i].reduce((sum, id) => sum + r.points[id][axis] / 4, 0)) as Vec,
+        );
+        data.push({
+          type: "scatter3d",
+          mode: "markers",
+          ...components(centers),
+          customdata: ids,
+          marker: { size: 3, color: "#27b9dd", opacity: 0.78 },
+          hovertemplate: "Tetrahedron %{customdata}<extra></extra>",
+        });
+        const cell = r.cells[options.inspectCell];
+        if (cell) {
+          const vertices = cell.map((id) => points[id]);
+          data.push({
+            type: "mesh3d",
+            ...components(vertices),
+            i: [0, 0, 0, 1],
+            j: [1, 1, 2, 2],
+            k: [2, 3, 3, 3],
+            color: "#ffbb55",
+            hoverinfo: "skip",
+            showscale: false,
+          });
+        }
+      }
       if (whole && elements && options.meshView !== "Solids") {
         const domain = faces.filter((f) => !f[3]);
         if (domain.length)
@@ -561,13 +592,21 @@ export function volumeFigure(
       hoverinfo: "skip",
     });
   }
+  // Scene annotations stay readable even when the probe lies on a slice plane.
   if (probes.length && !geometry)
-    data.push({
-      type: "scatter3d",
-      mode: "markers",
-      ...components(probes),
-      marker: { size: 5, color: "#ffcb63", line: { width: 2, color: "#182234" } },
-      hoverinfo: "skip",
-    });
+    scene.annotations = probes.map(([x, y, z], i) => ({
+      x, y, z,
+      text: String(i + 1),
+      font: { color: "#182234", size: 12 },
+      bgcolor: "#ffcb63",
+      borderpad: 3,
+      showarrow: true,
+      arrowcolor: "#ffcb63",
+      arrowwidth: 1.5,
+      arrowhead: 2,
+      ax: 17,
+      ay: -20,
+      captureevents: false,
+    }));
   return { data, layout };
 }

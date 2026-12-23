@@ -1,0 +1,41 @@
+package:
+  name: optifem-studio
+  version: "0.3.0"
+
+source:
+  path: ..
+
+build:
+  number: 0
+  noarch: python
+  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation
+  entry_points:
+    - OptiFEM-Studio = optifem_studio.studio:main
+
+requirements:
+  host:
+    - python >=3.12
+    - pip
+    - setuptools >=77
+  run:
+    - python >=3.12
+    - optifem >=0.15.0,<0.16
+    - numpy >=1.26
+    - psutil >=5.9
+    - fastapi >=0.115,<1
+    - uvicorn >=0.35,<1
+    - websockets >=14,<17
+    - plotly >=6,<8
+
+test:
+  imports:
+    - optifem_studio
+    - optifem_studio.builder
+  commands:
+    - OptiFEM-Studio --help
+
+about:
+  home: https://github.com/MartinPdeS/OptiFEM-Studio
+  license: MIT
+  license_file: LICENSE
+  summary: Local browser workspace for optical and multiphysics simulations with OptiFEM

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Project, Result, download, numeric } from "./model";
 import { Reference } from "./analysis";
 import { run } from "./solver";
-import { X, Download, Play, Square } from "lucide-react";
+import { X, Play, Square } from "lucide-react";
 
 export function pythonScript(p: Project) {
   const literal = JSON.stringify(p, null, 4).replaceAll("'", "\\u0027");
@@ -79,15 +79,13 @@ export function useStudies(session?: import("./archive").SectionState) {
   }
   return { runs, set, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
 }
-export const panels = ["Runs", "Queue", "Diagnostics", "Console", "Undo history"];
+export const panels = ["Queue", "Diagnostics", "Console", "Undo history"];
 export function Dock({
   tab,
   open,
   studies,
   p,
   data,
-  restore,
-  reference,
   undo,
   rewind,
   progress,
@@ -97,13 +95,11 @@ export function Dock({
   studies: ReturnType<typeof useStudies>;
   p: Project;
   data: Result | null;
-  restore: (r: Reference) => void;
-  reference: (r: Reference) => void;
   undo: Project[];
   rewind: (i: number) => void;
   progress: string;
 }) {
-  const { runs, set, queue, jobs, stage, start, stop, logs } = studies;
+  const { queue, jobs, stage, start, stop, logs } = studies;
   const [height, size] = useState(Number(localStorage.getItem("console-height")) || 184);
   const residuals = data?.diagnostics?.residuals ?? [];
   const bins = Array(10).fill(0);
@@ -130,62 +126,13 @@ export function Dock({
         {panels.map((k) => (
           <button key={k} className={tab === k ? "active" : ""} onClick={() => open(tab === k ? "" : k)}>
             {k}
-            {k === "Runs" ? " " + runs.length : k === "Queue" ? " " + jobs.length : ""}
+            {k === "Queue" ? " " + jobs.length : ""}
           </button>
         ))}
         <small>{stage || progress}</small>
       </div>
       {tab && (
         <div className="report" style={{ height }}>
-          {tab === "Runs" && (
-            <>
-              <div className="row">
-                <button
-                  onClick={() => {
-                    queue((v) => [...v, structuredClone(p)]);
-                    open("Queue");
-                  }}
-                >
-                  Queue configuration
-                </button>
-                <button disabled={!runs.length} onClick={() => download(JSON.stringify(runs), "optifem-runs.json")}>
-                  <Download />
-                  Study archive
-                </button>
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    {["Run", "Project", "λ (nm)", "Triangles", "First observable", "Time", "Actions"].map((k) => (
-                      <th key={k}>{k}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map((r) => (
-                    <tr key={r.run}>
-                      <td>{r.run}</td>
-                      <td>{r.project.name}</td>
-                      <td>{r.project.physics.optical ? r.project.study.wavelength : "—"}</td>
-                      <td>{r.data.cells.length}</td>
-                      <td>
-                        {r.data.observables[0]?.[0]} {numeric(r.data.observables[0]?.[1] ?? 0, 8)}
-                      </td>
-                      <td>{r.data.seconds.toFixed(2)} s</td>
-                      <td className="row">
-                        <button onClick={() => restore(r)}>Restore</button>
-                        <button onClick={() => reference(r)}>Reference</button>
-                        <button onClick={() => queue((v) => [...v, r.project])}>Queue</button>
-                        <button title="Remove run" onClick={() => set((v) => v.filter((x) => x !== r))}>
-                          <X />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
           {tab === "Queue" && (
             <>
               <div className="row">

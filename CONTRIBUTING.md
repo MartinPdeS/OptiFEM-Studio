@@ -1,0 +1,35 @@
+# Developing OptiFEM Studio
+
+Use Python 3.12–3.14 and Node.js 22. From a virtual environment run
+
+```sh
+make editable PYTHON=python
+python -m playwright install chromium
+make check PYTHON=python
+make browser PYTHON=python
+make docs PYTHON=python
+```
+
+Edit React and TypeScript in `frontend/src`. Commit the rebuilt bundle under
+`optifem_studio/assets` so users can install the wheel without Node.js.
+Keep finite element kernels in the separate OptiFEM engine.
+
+For a new volume, add its catalog entry and model to `frontend/src/solid.ts`.
+Run `make previews` to solve examples and regenerate the thumbnails, then
+`make frontend`. Inspect the results, units and resolution.
+
+Run `make serve` in one terminal and `make screenshots` in another to
+refresh the illustrated guide from the local server. Use the same
+`PORT=8051` on both commands to change ports. The screenshot tool uses
+fresh browser contexts. Commit the reviewed images under
+`docs/source/_static`. Update `readme.yml` and run `make readme` to
+regenerate `README.rst`.
+
+Build distributions with `make build`. The noarch Conda recipe depends on
+the compiled engine from the martinpdes channel. Test it with
+`conda build conda.recipe -c martinpdes -c conda-forge`.
+
+Add release notes under Unreleased, fetch tags and run `make release-check`.
+From a clean checkout, `make release patch` (or `minor` or `major`) creates
+a version commit and annotated tag and pushes both. The tag workflow runs
+checks before publishing the Python package, Conda package and versioned docs.

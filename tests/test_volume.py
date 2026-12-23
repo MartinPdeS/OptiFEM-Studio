@@ -237,3 +237,37 @@ def test_named_plane_on_remesh(volume):
     body["name"] = "Different"
     with pytest.raises(ValueError, match="unique named"):
         calculate(project=volume, solve=True)
+
+
+@pytest.mark.parametrize("kind", ["sphere", "cylinder", "box"])
+def test_entire_surface_on_remesh(volume, kind):
+    """Fix all and only exterior facets of the embedded region at both resolutions."""
+    body = dict(name="Core", op="layer", kind=kind, center=[0, 0, 0], size=[1, 1, 1], mat=dict(volume["bg"], q=1e14))
+    volume.update(physics="heat", items=[body], contacts={"sink": {"body": "Core", "surface": True}})
+    for grid in ([8, 6, 4], [12, 9, 8]):
+        result = calculate(project=dict(volume, grid=grid), solve=True)
+        cells = np.asarray(result["cells"])[np.asarray(result["labels"]) == 1]
+        boundary = set()
+        for cell in cells:
+            for index in range(4):
+                boundary.symmetric_difference_update([tuple(sorted(np.delete(cell, index)))])
+        assert boundary == {tuple(face) for face in result["selections"]["sink"]}
+        nodes = np.unique(result["selections"]["sink"])
+        assert len(nodes) > 3
+        np.testing.assert_allclose(np.asarray(result["fields"][0]["values"])[nodes], 300)
+
+
+def test_cylinder_cap_and_invalid_face(volume):
+    """Select a cylinder cap without including its curved wall."""
+    body = dict(name="Core", op="layer", kind="cylinder", center=[0, 0, 0], size=[1, 1, 1], mat=volume["bg"])
+    target = {"body": "Core", "plane": "z_max"}
+    volume.update(physics="heat", items=[body], contacts={"sink": target})
+    result = calculate(project=volume, solve=False)
+    nodes = np.unique(result["selections"]["sink"])
+    np.testing.assert_allclose(np.asarray(result["points"])[nodes, 2], 0.5)
+    target["plane"] = "x_max"
+    with pytest.raises(ValueError, match="cylinder cap"):
+        calculate(project=volume, solve=False)
+    body["kind"] = "sphere"
+    with pytest.raises(ValueError, match="flat face|cylinder cap"):
+        calculate(project=volume, solve=False)

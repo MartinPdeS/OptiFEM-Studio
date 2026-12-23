@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Camera, Columns2, Trash2, ChevronDown, ChevronUp, Download, Pin, LocateFixed } from "lucide-react";
-import { Result, Point, Project, Curve, sample, numeric, download } from "./model";
-import { NumberBox, Group, FieldSummary } from "./controls";
+import { Result, Point, Project, Curve, pathSample, onPath, sample, numeric, download } from "./model";
+import { NumberBox, Group, ResultFields } from "./controls";
 
 export type Reference = { project: Project; data: Result; run: number };
 export const palettes = {
@@ -30,6 +30,7 @@ export function Results({
   compare,
   toggle,
   field,
+  select,
   other,
   point,
   probe,
@@ -40,6 +41,7 @@ export function Results({
   compare: boolean;
   toggle: (v: boolean) => void;
   field: number;
+  select: (next: number) => void;
   other: number;
   point: Point | null;
   probe: (v: Point | null) => void;
@@ -53,9 +55,57 @@ export function Results({
     b = reference?.data.fields[other]?.values[j];
   return (
     <>
-      <section className="reading2">
-        <FieldSummary field={f} min={Math.min(...f.values)} max={Math.max(...f.values)} />
-      </section>
+      <ResultFields
+        fields={data.fields}
+        label="Field"
+        run={run}
+        index={field}
+        select={select}
+        field={f}
+        min={Math.min(...f.values)}
+        max={Math.max(...f.values)}
+      />
+      <Group name="Point probe" help="Click the field or enter coordinates to measure the selected quantity.">
+        <div className="probe-location">
+          {(["x", "y"] as const).map((axis, k) => {
+            const half = (k ? project.h : project.w) / 2;
+            return (
+              <NumberBox
+                key={axis}
+                label={axis}
+                unit="µm"
+                min={-half}
+                max={half}
+                value={+numeric(pos[k], 7)}
+                onChange={(v) => probe(k ? [pos[0], v] : [v, pos[1]])}
+              />
+            );
+          })}
+          <button aria-label="Center probe" onClick={() => probe([0, 0])}>
+            <LocateFixed />
+          </button>
+        </div>
+        <div className="metric">
+          {project.items[data.labels[i] - 1]?.name ?? "Background"}
+          <b>{a == null ? "—" : numeric(a, 7) + " " + f.unit}</b>
+        </div>
+        {b != null && a != null && (
+          <>
+            <div className="metric">
+              Reference
+              <b>
+                {numeric(b, 7)} {f.unit}
+              </b>
+            </div>
+            <div className="metric">
+              Current − reference
+              <b>
+                {numeric(a - b)} {f.unit}
+              </b>
+            </div>
+          </>
+        )}
+      </Group>
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
@@ -93,47 +143,6 @@ export function Results({
           </>
         )}
       </section>
-      <Group name="Probe">
-        <div className="probe-location">
-          {(["x", "y"] as const).map((axis, k) => {
-            const half = (k ? project.h : project.w) / 2;
-            return (
-              <NumberBox
-                key={axis}
-                label={axis}
-                unit="µm"
-                min={-half}
-                max={half}
-                value={+numeric(pos[k], 7)}
-                onChange={(v) => probe(k ? [pos[0], v] : [v, pos[1]])}
-              />
-            );
-          })}
-          <button title="Center probe" onClick={() => probe([0, 0])}>
-            <LocateFixed />
-          </button>
-        </div>
-        <div className="metric">
-          {project.items[data.labels[i] - 1]?.name ?? "Background"}
-          <b>{a == null ? "—" : numeric(a, 7) + " " + f.unit}</b>
-        </div>
-        {b != null && a != null && (
-          <>
-            <div className="metric">
-              Reference
-              <b>
-                {numeric(b, 7)} {f.unit}
-              </b>
-            </div>
-            <div className="metric">
-              Current − reference
-              <b>
-                {numeric(a - b)} {f.unit}
-              </b>
-            </div>
-          </>
-        )}
-      </Group>
       {compare && reference && (
         <Group name="Change from reference">
           {data.observables.map(([name, value]) => {
@@ -152,7 +161,7 @@ export function Results({
           {project.physics.optical && <p>Modes are compared by solver rank.</p>}
         </Group>
       )}
-      <Group name="Solution">
+      <Group name="Solution metrics">
         {data.metrics.map(([name, v]) => (
           <div className="metric" key={name}>
             {name}
@@ -164,6 +173,10 @@ export function Results({
   );
 }
 export function Profile({
+  path,
+  drawPath,
+  expanded,
+  expand,
   data,
   project,
   field,
@@ -176,6 +189,10 @@ export function Profile({
   pin,
   setPin,
 }: {
+  path: Point[] | null;
+  drawPath: (path: Point[] | null) => void;
+  expanded: boolean;
+  expand: (b: boolean) => void;
   data: Result;
   project: Project;
   field: number;
@@ -188,14 +205,25 @@ export function Profile({
   pin: Curve | null;
   setPin: (v: Curve | null) => void;
 }) {
-  const [hover, read] = useState<number | null>(null),
-    [expanded, expand] = useState(true);
+  const [hover, read] = useState<number | null>(null);
   const f = data.fields[field];
-  const curve = useMemo(() => sample(data, project, field, vertical, point), [data, project, field, vertical, point]);
-  const matching = pin && pin.vertical === vertical && pin.field === curve.field && pin.length === curve.length ? pin : null;
+  const custom = path && path.length > 1 ? path : null;
+  const curve = useMemo(
+    () => (custom ? pathSample(data, field, custom) : sample(data, project, field, vertical, point)),
+    [data, project, field, vertical, point, custom],
+  );
+  const matching =
+    !custom && pin && pin.vertical === vertical && pin.field === curve.field && pin.length === curve.length
+      ? pin
+      : null;
   const before = useMemo(
-    () => (reference ? sample(reference.data, reference.project, other, vertical, point) : null),
-    [reference, other, vertical, point],
+    () =>
+      reference
+        ? custom
+          ? pathSample(reference.data, other, custom)
+          : sample(reference.data, reference.project, other, vertical, point)
+        : null,
+    [reference, other, vertical, point, custom],
   );
   const second = before || matching;
   const [low, high] = useMemo(() => {
@@ -221,7 +249,7 @@ export function Profile({
       ),
     [curve, second, low, high],
   );
-  const x = hover ?? (point?.[vertical ? 1 : 0] ?? 0) / curve.length + 0.5;
+  const x = hover ?? (custom ? 0.5 : (point?.[vertical ? 1 : 0] ?? 0) / curve.length + 0.5);
   const coordinate = (x - 0.5) * curve.length;
   const value = curve.segments.find(([a, b]) => a <= coordinate && b >= coordinate)?.[2];
   return (
@@ -230,15 +258,28 @@ export function Profile({
         <button title="Toggle profile" aria-expanded={expanded} onClick={() => expand(!expanded)}>
           {expanded ? <ChevronDown /> : <ChevronUp />}Line profile
         </button>
-        <button onClick={() => direction(!vertical)}>{vertical ? "Vertical" : "Horizontal"} ↔</button>
-        <small>{curve.caption}</small>
+        <button
+          aria-pressed={!!path}
+          onClick={() => {
+            drawPath(path ? null : []);
+            expand(true);
+          }}
+        >
+          Draw path
+        </button>
+        {path ? (
+          <button onClick={() => drawPath([])}>Restart</button>
+        ) : (
+          <button onClick={() => direction(!vertical)}>{vertical ? "Vertical" : "Horizontal"} ↔</button>
+        )}
+        <small>{path && !custom ? "Pick two or more points" : curve.caption}</small>
         <div className="grow" />
         {second ? (
           <span className="reference-note">┄ {before ? "Run " + reference!.run : second.caption}</span>
         ) : (
           pin && <small>Pin hidden</small>
         )}
-        {!before && (
+        {!before && !path && (
           <button title={pin ? "Unpin" : "Pin profile"} onClick={() => setPin(pin ? null : curve)}>
             <Pin />
             {pin ? "Unpin" : "Pin profile"}
@@ -251,7 +292,14 @@ export function Profile({
               [
                 "series,start_um,end_um,value_" + f.unit,
                 ...[curve, second].flatMap((c, i) =>
-                  c ? c.segments.map((row) => [i ? "reference" : "current", ...row].join(",")) : [],
+                  c
+                    ? c.segments.map((row) =>
+                        [
+                          i ? "reference" : "current",
+                          ...(custom ? [row[0] + c.length / 2, row[1] + c.length / 2, row[2]] : row),
+                        ].join(","),
+                      )
+                    : [],
                 ),
               ].join("\n"),
               project.name + "-profile.csv",
@@ -273,7 +321,9 @@ export function Profile({
             onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
               const v = ((e.clientX - box.left) / box.width - 0.5) * curve.length;
-              probe(vertical ? [point?.[0] ?? 0, v] : [v, point?.[1] ?? 0]);
+              probe(
+                custom ? onPath(custom, v + curve.length / 2) : vertical ? [point?.[0] ?? 0, v] : [v, point?.[1] ?? 0],
+              );
             }}
           >
             <div className="limits">
@@ -296,17 +346,17 @@ export function Profile({
                   ),
               )}
             </svg>
-            <div className="hair" style={{ left: x * 100 + "%" }} />
+            {(!custom || hover !== null) && <div className="hair" style={{ left: x * 100 + "%" }} />}
             {hover !== null && value != null && (
               <span className="readout" style={x < 0.5 ? { left: x * 100 + "%" } : { right: (1 - x) * 100 + "%" }}>
-                {numeric(coordinate)} µm · {numeric(value)} {f.unit}
+                {numeric(custom ? coordinate + curve.length / 2 : coordinate)} µm · {numeric(value)} {f.unit}
               </span>
             )}
           </div>
           <div className="spread">
-            <small>{-curve.length / 2}</small>
-            <small>{vertical ? "y" : "x"} (µm)</small>
-            <small>{curve.length / 2}</small>
+            <small>{custom ? 0 : -curve.length / 2}</small>
+            <small>{custom ? "Distance" : vertical ? "y" : "x"} (µm)</small>
+            <small>{custom ? numeric(curve.length, 5) : curve.length / 2}</small>
           </div>
         </div>
       )}

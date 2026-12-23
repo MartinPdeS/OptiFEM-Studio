@@ -1,3 +1,4 @@
+import { Options } from "./options";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
 import { palettes, Reference, Palette } from "./analysis";
@@ -268,11 +269,11 @@ export function Lab({
   return (
     <div ref={lab} className="field-lab">
       <div className="lab-tools">
-        <select
-          aria-label="View type"
+        <Options
+          label="View type"
           value={style}
-          onChange={(e) => {
-            display(e.target.value);
+          onPick={(nextValue) => {
+            display(nextValue);
             bounds(null);
           }}
         >
@@ -285,13 +286,13 @@ export function Lab({
           ].map((v) => (
             <option key={v}>{v}</option>
           ))}
-        </select>
+        </Options>
         {vectors ? (
           <>
-            <select aria-label="Vector field" value={component} onChange={(e) => vector(e.target.value)}>
+            <Options label="Vector field" value={component} onPick={(nextValue) => vector(nextValue)}>
               <option>E</option>
               <option>H</option>
-            </select>
+            </Options>
             <button onClick={animation}>Animated SVG</button>
             <button onClick={() => play(!animate)}>{animate ? <Pause /> : <Play />}Phase</button>
             <input
