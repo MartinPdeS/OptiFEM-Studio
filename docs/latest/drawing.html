@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.9.1 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.10.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=016a97bc"></script>
+    <script src="_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.9.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,11 +58,11 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Solve a three-dimensional volume" href="volume.html" />
-    <link rel="prev" title="Workspace and project files" href="workspace.html" />
+    <link rel="prev" title="Material library" href="materials.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.9.1" />
+  <meta name="docsearch:version" content="0.10.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -183,6 +183,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="flagships.html">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -196,16 +203,9 @@
 </li>
 
 
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    2D models
-  </a>
-</li>
-
-
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
+  <a class="nav-link nav-internal" href="materials.html">
+    Material library
   </a>
 </li>
 
@@ -217,6 +217,20 @@
                 </button>
                 <ul id="pst-nav-more-links" class="dropdown-menu">
                     
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
+    2D models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="volume.html">
+    3D models
+  </a>
+</li>
+
+
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="studies.html">
     Studies
@@ -387,6 +401,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="flagships.html">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -396,6 +417,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="workspace.html">
     Workspace
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="materials.html">
+    Material library
   </a>
 </li>
 
@@ -545,8 +573,10 @@
   </p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">2D models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
@@ -640,7 +670,7 @@ Press F to fit the view and Shift+F to hide or restore the model panel.
 To cut a hole, draw a circle after the layer and choose <strong>Subtract</strong>
 under <strong>Combine</strong>. <strong>Union</strong> and <strong>Intersect</strong> also modify the
 preceding layer and use its material. Operations apply in order.</p></li>
-<li><p>Select the equations in <strong>Physics</strong>. Open <strong>Material library</strong> to
+<li><p>Select the equations in <strong>Physics</strong>. Open <strong>Materials → Material library → My templates</strong> to
 save a named template in this browser. In <strong>Materials</strong>, select the
 background or a layer and choose <strong>Assign a copy</strong>. Shift-click
 multiple layers to assign the same template to each one. Changes
@@ -880,8 +910,9 @@ lists shortcuts. Save each project before refreshing the page.
 Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.</p>
 <p>Select <strong>Sweep</strong>, choose a variable, start, stop and sample count, then
-click <strong>Run sweep</strong> in the top bar. Each sample solves a copy of the drawing. Compare
-modes by field shape because the plotted mode numbers follow solver rank.
+click <strong>Run sweep</strong> in the top bar. Each sample solves a copy of the drawing. During an optical sweep, Studio
+<a class="reference internal" href="engineering.html"><span class="doc">tracks modal branches by field overlap</span></a>. Check the
+field shapes when two effective indices approach one another.
 Use <strong>Stop</strong> to interrupt an editor calculation. Completed sweep samples
 remain available for CSV export until the next edit or sweep.</p>
 </section>
@@ -925,9 +956,9 @@ Optical mirror choices are available on the left and bottom edges.</p></li>
 </section>
 <section id="choose-materials">
 <h2>Choose materials<a class="headerlink" href="#choose-materials" title="Link to this heading">#</a></h2>
-<p>Open <strong>Material library</strong> and select silicon to inspect its wavelength
-range. In <strong>Materials</strong>, select one rail and Shift-click the other.
-Choose silicon under <strong>Assign a copy</strong>. Change the study wavelength
+<p>In <strong>Materials</strong>, select one rail and Shift-click the other.
+Open the <a class="reference internal" href="materials.html"><span class="doc">material library</span></a>, search for silicon, inspect
+its wavelength range and choose <strong>Assign to 2 regions</strong>. Change the study wavelength
 to update the real refractive index. The library links to sources including
 the <a class="reference external" href="https://refractiveindex.info/?shelf=main&amp;book=Si&amp;page=Salzberg">silicon fit by Salzberg and Villa</a>
 and <a class="reference external" href="https://refractiveindex.info/?shelf=main&amp;book=SiO2&amp;page=Malitson">fused silica fit by Malitson</a>.
@@ -996,7 +1027,7 @@ are at x = ±1.4 µm on the midline, with respective 1/e radii of 0.32
 and 0.70 µm.</p>
 <p>Insulated edges are allowed on all four sides. Prescribed temperatures
 apply from the initial frame. Check each region’s volumetric heat capacity
-in <strong>Materials</strong>. The default is 2 × 10⁶ J/(m³ K). Use <strong>Material library</strong>
+in <strong>Materials</strong>. The default is 2 × 10⁶ J/(m³ K). Use <strong>Material library → My templates</strong>
 to define a different value. Sources and material properties stay constant.
 The solver uses Crank–Nicolson for the insulated two-pulse profile and
 backward Euler otherwise. Refine both the mesh and the time steps to
@@ -1052,12 +1083,12 @@ time. Video export requires a browser with canvas recording support.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="workspace.html"
+       href="materials.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Workspace and project files</p>
+        <p class="prev-next-title">Material library</p>
       </div>
     </a>
     <a class="right-next"

@@ -74,10 +74,29 @@ the two ranges independently with uniform probability. Keep the seed,
 ranges and sample count together to reproduce the study. A feasible
 fraction describes those samples under those assumptions.
 
-For dispersion, sweep wavelength uniformly over at least three points.
-Studio uses centered differences of the real effective index to estimate
-group index and dispersion in ps/(nm km) at interior samples. Verify
-the mode shape at neighboring wavelengths. Rank can change at crossings.
+Track optical branches
+----------------------
+
+Open **Directional coupler → Study → Sweep**, select **Wavelength**
+and run five samples. Select **Mode 1 Re(neff)** to see the smallest
+overlap and the dispersion estimate at an interior wavelength.
+**Export dispersion** saves the interior wavelengths, group indices and
+dispersion in ps/(nm km). **Export sweep** includes each mode's overlap.
+
+The first sample sets the branch order. Studio compares complex electric
+fields with area weighting, matches branches one to one and aligns their
+phases. When meshes change, the engine compares samples on their common
+physical domain. A step below 60% overlap stops the sweep. Reduce the
+step or request additional modes. Overlaps below 80% or a pair within
+10⁻⁸ in complex effective index withhold dispersion for the affected
+branch. At a degeneracy the overlap measures agreement between subspaces.
+Individual modes in that subspace need not be unique.
+
+The calculation uses centered differences of the real effective index
+at three uniformly spaced wavelengths. Group index is n − λ dn/dλ
+and dispersion is −(λ/c) d²n/dλ². Check the field shapes and refine
+both mesh and wavelength spacing. A high overlap alone cannot establish
+the accuracy of a second derivative.
 
 Bring in a layout and optical data
 ----------------------------------

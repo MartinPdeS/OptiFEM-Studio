@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.9.1 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.10.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=016a97bc"></script>
+    <script src="_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.9.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.9.1" />
+  <meta name="docsearch:version" content="0.10.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -183,6 +183,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="flagships.html">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -197,15 +204,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
+  <a class="nav-link nav-internal" href="materials.html">
+    Material library
   </a>
 </li>
 
@@ -217,6 +217,20 @@
                 </button>
                 <ul id="pst-nav-more-links" class="dropdown-menu">
                     
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
+    2D models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="volume.html">
+    3D models
+  </a>
+</li>
+
+
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="studies.html">
     Studies
@@ -387,6 +401,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="flagships.html">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -396,6 +417,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="workspace.html">
     Workspace
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="materials.html">
+    Material library
   </a>
 </li>
 
@@ -545,8 +573,10 @@
   </p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
@@ -701,10 +731,27 @@ worsen the other among the sampled points. Use <strong>Monte Carlo</strong> to s
 the two ranges independently with uniform probability. Keep the seed,
 ranges and sample count together to reproduce the study. A feasible
 fraction describes those samples under those assumptions.</p>
-<p>For dispersion, sweep wavelength uniformly over at least three points.
-Studio uses centered differences of the real effective index to estimate
-group index and dispersion in ps/(nm km) at interior samples. Verify
-the mode shape at neighboring wavelengths. Rank can change at crossings.</p>
+</section>
+<section id="track-optical-branches">
+<h2>Track optical branches<a class="headerlink" href="#track-optical-branches" title="Link to this heading">#</a></h2>
+<p>Open <strong>Directional coupler → Study → Sweep</strong>, select <strong>Wavelength</strong>
+and run five samples. Select <strong>Mode 1 Re(neff)</strong> to see the smallest
+overlap and the dispersion estimate at an interior wavelength.
+<strong>Export dispersion</strong> saves the interior wavelengths, group indices and
+dispersion in ps/(nm km). <strong>Export sweep</strong> includes each mode’s overlap.</p>
+<p>The first sample sets the branch order. Studio compares complex electric
+fields with area weighting, matches branches one to one and aligns their
+phases. When meshes change, the engine compares samples on their common
+physical domain. A step below 60% overlap stops the sweep. Reduce the
+step or request additional modes. Overlaps below 80% or a pair within
+10⁻⁸ in complex effective index withhold dispersion for the affected
+branch. At a degeneracy the overlap measures agreement between subspaces.
+Individual modes in that subspace need not be unique.</p>
+<p>The calculation uses centered differences of the real effective index
+at three uniformly spaced wavelengths. Group index is n − λ dn/dλ
+and dispersion is −(λ/c) d²n/dλ². Check the field shapes and refine
+both mesh and wavelength spacing. A high overlap alone cannot establish
+the accuracy of a second derivative.</p>
 </section>
 <section id="bring-in-a-layout-and-optical-data">
 <h2>Bring in a layout and optical data<a class="headerlink" href="#bring-in-a-layout-and-optical-data" title="Link to this heading">#</a></h2>
@@ -786,6 +833,7 @@ attached to cells or points before comparing values across interfaces.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-a-result-before-using-it">Check a result before using it</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#analytical-benchmarks">Analytical benchmarks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-feasible-designs">Compare feasible designs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#track-optical-branches">Track optical branches</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bring-in-a-layout-and-optical-data">Bring in a layout and optical data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#share-a-run">Share a run</a></li>
 </ul>

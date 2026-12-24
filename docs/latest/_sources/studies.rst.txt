@@ -41,7 +41,7 @@ Multiphysics experiments
   The physics coefficient α is the default. Override it per material
   in **Material library** when feedback is active.
   Resistivity is its reference value times 1 + α(T − 293.15 K).
-  The iteration uses cell means and 65% relaxation. It stops at a maximum
+  The steady iteration uses cell means and 65% relaxation. It stops at a maximum
   unrelaxed defect of 0.0001 K and fails after 40 pairs of solves or
   when resistivity leaves its physical range. Check material validity.
 * **Heated strip** — Switch the thermal or electro-optic links in
@@ -79,3 +79,46 @@ or H and download **Animated SVG**. Open the file in an SVG animation
 viewer. The animation reconstructs the transverse phasor over one period.
 Its playback speed is illustrative. For a 3D slice, turn on **Transparent
 solids** in plot settings to see where the cut crosses the model.
+
+
+Time-dependent 3D heating
+-------------------------
+
+#. Open **Self-heating microbridge**. In **Study**, select **Time
+   dependent**. Set a duration of 1000 ns, 20 steps and an initial
+   temperature of 293.15 K. The sink is fixed from the initial frame.
+#. Click **Solve**. Select **Temperature** and scrub the time bar.
+   With the example defaults, the peak reaches about 308 K after
+   1 µs. Open **Time history** to inspect the domain center.
+   Use **Place probe** for another location. **Export trace** saves
+   the most recent probe's interpolated temperature in K against ns.
+#. Select **Isosurface**. The level remains fixed during playback.
+   Studio clips each tetrahedron at the threshold and integrates the
+   volume on the high side, using linear interpolation between vertices.
+   The percentage refers to the entire physical mesh including background.
+   At 350 ns, a 299.84 K threshold encloses approximately 0.50 µm³
+   in this example. Refine the time step and mesh separately.
+#. **Export animation** records the active canvas in browsers with
+   MediaRecorder support. Save the project to keep the numerical history
+   and selected frame. Other fields, including heat flux and electrical
+   quantities, are available at the final time only. Full field downloads
+   use the final state.
+
+In **Materials → Material library → Project materials**, adjust volumetric heat capacity in J/(m³ K)
+and the fractional thermal conductivity slope β in 1/K. The default
+capacity is 2 × 10⁶ J/(m³ K). The transient law is
+k(T) = k₀ [1 + β (T − 293.15 K)] with β initially zero.
+With electrothermal feedback, resistivity follows the analogous law
+with coefficient α. Heat capacity stays constant. Coefficients use
+element mean temperatures. Restrict both linear laws to ranges supported
+by your material data. Nonpositive conductivity or resistivity stops
+the solve.
+
+Studio advances heat transfer by backward Euler with a CPU factorization.
+The applied voltage, heat sources and sink stay fixed. Joule heating uses
+a quasi-static DC solve. With temperature feedback, each step repeats
+until the largest nodal change is at most 10⁻⁵ K before relaxation
+or fails after 40 iterations. The transient iteration applies 80% of
+each correction. The heat residual reports the largest free-node
+linear balance defect across accepted steps. History storage allows
+200 steps and at most 1.5 million nodal temperature samples.
