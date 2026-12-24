@@ -1,7 +1,7 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The eight device studies use
+Open **Device experiments** on the home page. The eleven device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -132,3 +132,25 @@ coordinate. Run the same study in Python with the matching OptiFEM build.
    report = run_experiment(study=saved["study"], parameters=saved["parameters"])
    print(report["metrics"])
    print(list(zip(report["levels"], report["values"])))
+
+Three experiments with a reference
+-----------------------------------
+
+* **Coherent mode converter**. Set the contrast to zero, then restore it
+  and reverse the input phase. The field and top metrics combine two
+  coherent inputs. Each table column instead launches one mode with unit
+  power. Select an entry to see amplitude and phase. **Export S matrix**
+  writes complex amplitudes, power fractions and propagation constants.
+  The four channels are scalar modes of a planar guide with conducting
+  walls. Check the change across resolutions before trusting a small signal.
+* **Heated Mach–Zehnder**. Double the bias and compare the temperature
+  rise with the quadratic heat balance. The history tracks Newton iterations,
+  not mesh resolution. The heater is lumped and the optical arms are lossless.
+* **Cooled microchip**. Halve the thickness and compare the computed peak
+  with the exact sinusoidal-source solution. All six faces are held at 300 K.
+  The reported error concerns the temperature rise above this boundary.
+
+In **Inverse-designed splitter**, increase the permittivity offset to test
+both signs as well as the nominal design. The optimizer minimizes the largest
+sampled loss. Lower **Maximum fill** to constrain the area-weighted filtered
+density. The three samples cannot guarantee performance between them.

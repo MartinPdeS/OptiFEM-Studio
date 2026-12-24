@@ -291,3 +291,16 @@ def test_assembly_export():
         output=client.post(route+"step",json=[box,hole,rib])
         assert output.headers["content-type"]=="model/step"
         assert output.content.startswith(b"ISO-10303-21;")
+
+
+def test_modal_experiment():
+    """Expose the complex port matrix when installed with the new engine."""
+    with TestClient(create_app()) as client:
+        if "converter" not in client.get("/api/devices").json()["laboratory"]:
+            pytest.skip("This engine predates the modal experiment.")
+        response=client.post("/api/section/laboratory",json={"study":"converter","parameters":{"contrast":0}})
+        assert response.status_code==200
+        report=response.json()
+        assert report["scattering"]["left"]==2
+        assert len(report["scattering"]["beta"])==4
+        assert abs(report["metrics"]["Power sum (%)"]-100)<1e-7

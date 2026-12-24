@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Inspect and export complex port responses in the laboratory. With the updated engine, explore coherent conversion, heater feedback, chip cooling and splitter tolerances.
+
 ## [0.16.1] - 2026-12-24
 
 - Fix the assembly guide heading and wait for compatible OptiFEM wheels before testing and building documentation.

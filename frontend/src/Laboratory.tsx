@@ -7,12 +7,48 @@ export type Study = {
   title:string; experiment:string; preset:Inputs;
   controls:Record<string,[string,string,number,number,number,number]>;
 };
+type Scattering = {real:number[][]; imaginary:number[][]; beta:number[]; left:number};
 type Report = {
+  scattering?:Scattering;
   trajectory?:{x:number[];time_ms:number[]};
   axes:[string,number,number][]; maps:Record<string,number[][]>; metrics:Inputs;
   levels:number[]; values:number[]; refinement:string; reference:string; interpretation:string;
 };
 const format = (v:number) => Number(v.toPrecision(5)).toString();
+
+function PortMatrix({matrix}:{matrix:Scattering}) {
+  const [selected, select] = useState([0,0]);
+  const [outgoing,incident] = selected;
+  const label = (index:number) => index < matrix.left ? "L"+(index+1) : "R"+(index-matrix.left+1);
+  const amplitude = matrix.real[outgoing][incident];
+  const quadrature = matrix.imaginary[outgoing][incident];
+  const phase = Math.atan2(quadrature,amplitude)*180/Math.PI;
+  const csv = [
+    "outgoing,incident,real,imaginary,power_fraction,beta_out_rad_per_m,beta_in_rad_per_m",
+    ...matrix.real.flatMap((row,i)=>row.map((v,j)=>[label(i),label(j),v,matrix.imaginary[i][j],v*v+matrix.imaginary[i][j]**2,matrix.beta[i],matrix.beta[j]].join(","))),
+  ].join("\n");
+  return <section className="lab-ports" aria-label="Scattering matrix">
+    <div className="lab-toolbar">
+      <strong>Port power (%)</strong>
+      <button onClick={()=>download(csv,"scattering.csv")}>Export S matrix</button>
+    </div>
+    <table aria-label="Outgoing rows and incident columns">
+      <thead><tr><th>Out ↓ In →</th>{matrix.beta.map((_,j)=><th key={j} scope="col">{label(j)}</th>)}</tr></thead>
+      <tbody>{matrix.real.map((row,i)=><tr key={i}>
+        <th scope="row">{label(i)}</th>
+        {row.map((v,j)=>{
+          const power=v*v+matrix.imaginary[i][j]**2;
+          return <td key={j}><button aria-label={label(j)+" to "+label(i)} aria-pressed={i===outgoing && j===incident}
+            onClick={()=>select([i,j])} style={{backgroundColor:"color-mix(in srgb, var(--blue) "+Math.min(38,Math.sqrt(power)*38)+"%, transparent)"}}>
+            {(100*power).toFixed(2)}
+          </button></td>;
+        })}
+      </tr>)}</tbody>
+    </table>
+    <output>{label(incident)} → {label(outgoing)} · |S| {format(Math.hypot(amplitude,quadrature))} · {Math.hypot(amplitude,quadrature)<1e-10 ? "Phase undefined" : format(phase)+"°"}</output>
+    <small>Each column excites one mode. The field above combines both left inputs.</small>
+  </section>;
+}
 
 function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string;inputs:Inputs}) {
   const [frame,scrub]=useState(0);
@@ -113,7 +149,7 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
     </div>
     <div className="lab-controls">
       {controls.map(([key,[label,unit,min,max,step]])=><div key={key}>
-        <NumberBox label={label} unit={unit} fixedUnit min={min} max={max} integer={!unit} value={inputs[key]} onChange={v=>setInputs({...inputs,[key]:v})}/>
+        <NumberBox label={label} unit={unit} fixedUnit min={min} max={max} integer={!unit && step===1} value={inputs[key]} onChange={v=>setInputs({...inputs,[key]:v})}/>
         <input aria-label={label+" slider"} type="range" min={min} max={max} step={step} value={inputs[key]} onChange={e=>setInputs({...inputs,[key]:Number(e.target.value)})}/>
       </div>)}
     </div>
@@ -124,9 +160,10 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
         <div>
           {layers.length>1 && <div className="lab-toolbar">{layers.map(name=><button key={name} aria-pressed={name===current} onClick={()=>select(name)}>{name}</button>)}</div>}
           <Field report={report} id={id} layer={current} inputs={result.inputs}/>
+          {report.scattering && <PortMatrix matrix={report.scattering}/>}
         </div>
         <div>
-          <strong>Convergence</strong>
+          <strong>{id==="splitter" ? "Optimization" : "Convergence"}</strong>
           <small>{report.refinement}</small>
           <div className="lab-history">
             {report.levels.map((level,i)=><div key={level}><span>{level}</span><i style={{width:100*values[i]/(Math.max(...values)||1)+"%"}}/><span>{format(values[i])}</span></div>)}
