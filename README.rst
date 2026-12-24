@@ -19,18 +19,13 @@ equivalent of COMSOL Multiphysics for these problems. Build a model in
 the browser and solve it locally with the
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__.
 
-Start with a question. Where does a current-carrying bridge get hottest?
-Open **Self-heating microbridge**, choose **Solve**, then select
-**Temperature → Surface**. The narrow neck carries current between
-the wide pads. As it heats up, its resistivity changes.
-
 `Illustrated examples <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `First study <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html>`__
 
 |mps-docs| |mps-python|
 
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/bridge.png
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/examples-gallery.png
 
-   The 3 V microbridge reaches about 314 K on this mesh with a 293.15 K heat sink.
+   Preview of the upcoming example gallery. Each thumbnail shows a computed field from a 2D or 3D simulation.
 
 
 Documentation
@@ -51,6 +46,18 @@ Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
 
 Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
 ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
+
+Where does a current-carrying bridge get hottest?
+-------------------------------------------------
+
+Open **Self-heating microbridge**, choose **Solve**, then select
+**Temperature → Surface**. The narrow neck carries current between
+the wide pads. As it heats up, its resistivity changes.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/bridge.png
+   :alt: Surface temperature of a microbridge with a hot central neck
+
+   The 3 V microbridge reaches about 314 K on this mesh with a 293.15 K heat sink.
 
 From geometry to a field map
 ----------------------------
