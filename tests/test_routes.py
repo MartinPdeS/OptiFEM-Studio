@@ -304,3 +304,17 @@ def test_modal_experiment():
         assert report["scattering"]["left"]==2
         assert len(report["scattering"]["beta"])==4
         assert abs(report["metrics"]["Power sum (%)"]-100)<1e-7
+
+
+
+def test_add_drop_spectrum():
+    """Check that the temperature slice is exported at full resolution."""
+    with TestClient(create_app()) as client:
+        if "add_drop" not in client.get("/api/devices").json()["laboratory"]:
+            pytest.skip("This engine predates the add-drop filter.")
+        response = client.post("/api/section/laboratory", json={"study": "add_drop", "parameters": {"rise": 12}})
+        assert response.status_code == 200
+        report = response.json()
+        spectrum = report["spectrum"]
+        assert len(spectrum["wavelength_nm"]) == 8001
+        assert max(spectrum["drop_percent"]) == pytest.approx(report["metrics"]["Peak drop (%)"])

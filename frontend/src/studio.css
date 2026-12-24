@@ -1163,3 +1163,20 @@ button.primary {
 @media (max-width: 760px) {
   .lab-metrics:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.lab-spectrum { --filter-drop: #f3aa55; margin-top: 16px; }
+.lab-spectrum svg, .lab-spectrum input { display: block; width: 100%; }
+.lab-spectrum svg { cursor: crosshair; }
+.lab-spectrum output { font-size: 12px; }
+@media (min-width: 900px) {
+  .lab-controls:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+.light .lab-spectrum { --filter-drop: #a44c09; }
+
+.accuracy-target {display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--area);border-radius:6px;padding:3px;margin:6px 0}
+.accuracy-target button {font-size:11px;padding:4px 2px;justify-content:center;min-width:0}
+.accuracy-target [aria-pressed=true] {color:var(--blue);background:var(--tint)}
+
+.circuit-front svg {width:100%;max-height:160px}
+.circuit-front circle {cursor:pointer}
+.circuit-front circle:is(:hover,:focus) {stroke:var(--ink);stroke-width:2}

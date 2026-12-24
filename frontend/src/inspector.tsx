@@ -6,7 +6,8 @@ import { useMemo, useImperativeHandle, useEffect, useState } from "react";
 import { FlaskConical, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
-import type { Project, Result } from "./model";
+import { download, type Project, type Result } from "./model";
+import { runtime } from "./archive";
 import { type Volume, type VolumeResult, type Scalar } from "./solid";
 import type { Finding } from "./checks";
 import { derive } from "./derived";
@@ -105,7 +106,7 @@ export function Inspector({
         <button
           data-action="checks"
           aria-label="Checks"
-          data-help={blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No issues detected. Check convergence before relying on a result."}
+          data-help={blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No model checks flagged. Check convergence before relying on a result."}
           data-blocked={blocked}
           className={warnings.length ? "has-findings" : ""}
           onClick={() => open("Checks")}
@@ -192,7 +193,7 @@ export function Inspector({
                     ))
                   ) : (
                     <p>
-                      <CircleCheck /> No issues detected
+                      <CircleCheck /> No model checks flagged
                     </p>
                   )}
                   {benchmark && (
@@ -209,6 +210,26 @@ export function Inspector({
                       <p>
                         {data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements
                       </p>
+                      {data.fields.length>0 && <button data-help="Download inputs, model checks, mesh quality, observables, available balance checks and refinement history." onClick={async()=>{
+                        try {
+                          const report={
+                            schema:"optifem-verification/1",
+                            exported:new Date().toISOString(),
+                            exportRuntime:await runtime(),
+                            solveRuntime:data.refinement?.versions??null,
+                            inputs:inspected,
+                            currentEditorFindings:warnings,
+                            mesh:{nodes:data.points.length,elements:data.cells.length,minimumQuality:mesh,...("volumes" in data?{id:data.meshId,statistics:data.quality}:{})},
+                            observables:"volumes" in data?data.metrics:data.observables,
+                            fields:data.fields.map(f=>({name:f.name,unit:f.unit})),
+                            balancesPercent:{current:data.currentImbalance??null,charge:data.chargeImbalance??null,heat:data.heatImbalance??null},
+                            refinement:data.refinement??null,
+                            optimization:"volumes" in data?data.optimization??null:null,
+                            solver:"volumes" in data?{linear:data.linearSolve,thermalResidual:data.thermalResidual,electricResidual:data.electricResidual,ports:data.ports}:undefined
+                          };
+                          download(JSON.stringify(report,null,2),"verification.json");
+                        } catch(reason){fail(String(reason))}
+                      }}>Export verification</button>}
                       {data.fields.length > 0 && <Verification model={inspected} data={data} disabled={busy}
                         complete={next=>{verified(next);open(null)}}/>}
                       {data.currentImbalance !== undefined && <p>Current imbalance · {data.currentImbalance.toPrecision(3)}%</p>}
@@ -363,9 +384,9 @@ export function Inspector({
                         {model.format === 3
                           ? "Image exports embed the current WebGL view as pixels."
                           : "Vector polygons use the selected color scale and raw cell samples."}{" "}
-                        CSV and Python use the selected run. Derived fields are listed in the report.
+                        Data and code exports use the selected run. Derived fields are listed in the report.
                       </p>
-                      {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF", "VTK", "LaTeX"].map((item, i) => (
+                      {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF", "VTK", "LaTeX", "Jupyter notebook"].map((item, i) => (
                         <button
                           key={item}
                           onClick={() => {
@@ -376,7 +397,7 @@ export function Inspector({
                               solved ?? model,
                               data!,
                               field,
-                              ["html", "svg", "png", "csv", "py", "print", "vtk", "tex"][i],
+                              ["html", "svg", "png", "csv", "py", "print", "vtk", "tex", "ipynb"][i],
                               font,
                               width,
                               scale,

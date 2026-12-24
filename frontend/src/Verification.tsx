@@ -8,10 +8,23 @@ import { runJob } from "./solver";
 export type Refinement = {
   quantity: string;
   tolerance: number;
-  history: { elements: number; value: number; change: number | null; step: string }[];
+  history: { elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
   reason: string;
+  criterion?:string;
+  versions?:{engine:string;studio:string};
+  passed?:boolean;
 };
 export type VerifiedRun = { model: Project; data: Result } | { model: Volume; data: VolumeResult };
+
+export function AccuracyTarget({value,onChange}:{value:number;onChange:(target:number)=>void}) {
+  return <>
+    <div className="accuracy-target" role="group" aria-label="Accuracy presets">
+      {Object.entries({Preview:5,Standard:1,High:0.1,Research:0.01}).map(([name,target])=>
+        <button key={name} aria-pressed={target===value} data-help={"Target "+target+"% over two mesh changes. Edit Change target for a custom value."} onClick={()=>onChange(target)}>{name}</button>)}
+    </div>
+    <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit value={value} onChange={onChange}/>
+  </>;
+}
 
 export function Verification({
   model,
@@ -32,12 +45,14 @@ export function Verification({
   useEffect(() => () => active.current?.abort(), []);
   if (
     model.equations || model.transient ||
-    (model.format === 2 ? model.physics.optical : ["scattering", "wave"].includes(model.physics))
+    (model.format === 2 && model.physics.optical)
   )
     return null;
+  const scattering=model.format===3 && model.physics==="scattering";
+  const wave=model.format===3 && model.physics==="wave";
   const quantities = ("volumes" in data ? data.metrics : data.observables)
     .map(([name]) => name)
-    .filter((name) => !name.includes("defect") && !name.includes("iterations"));
+    .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
   if (!quantities.length) return null;
   const quantity = quantities.includes(selected)
     ? selected
@@ -62,7 +77,7 @@ export function Verification({
                 <th>Step</th>
                 <th>Elements</th>
                 <th>Value</th>
-                <th>Change</th>
+                <th>Change</th>{scattering && <th>Balance error</th>}
               </tr>
             </thead>
             <tbody>
@@ -72,11 +87,13 @@ export function Verification({
                   <td>{row.elements.toLocaleString()}</td>
                   <td>{+row.value.toPrecision(6)}</td>
                   <td>{row.change === null ? "—" : +row.change.toPrecision(3) + "%"}</td>
+                  {scattering && <td>{row.mismatch===undefined?"—":+row.mismatch.toPrecision(3)+"%"}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
-          <p>Target {study.tolerance}% over two changes. This measures sensitivity, not absolute error.</p>
+          <p>{study.criterion ?? "Relative change (%)"} · target {study.tolerance}% over two changes.</p>
+
         </>
       )}
       {patches ? (
@@ -85,20 +102,14 @@ export function Verification({
         <button onClick={() => active.current?.abort()}>Cancel · {stage}</button>
       ) : (
         <>
+          {scattering && <small>Track all three cross sections and energy balance at fixed absorber thickness.</small>}
+          {wave && <small>Track complex S11 and S21 relative to the incident wave.</small>}
           <Options label="Monitor quantity" value={quantity} onPick={select}>
             {quantities.map((name) => (
               <option key={name}>{name}</option>
             ))}
           </Options>
-          <NumberBox
-            label="Change target"
-            value={target}
-            min={0.001}
-            max={25}
-            unit="%"
-            fixedUnit
-            onChange={setTarget}
-          />
+          <AccuracyTarget value={target} onChange={setTarget}/>
           <button
             className="primary"
             disabled={disabled}

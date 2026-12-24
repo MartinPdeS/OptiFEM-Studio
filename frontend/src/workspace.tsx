@@ -128,6 +128,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const profile=drawer==="Profile";
   const [measurement,setMeasurement]=useState({run:-1,label:-1});
   const [swipe,split]=useState(false);
+  const [texture,setTexture]=useState(false);
   const [flowLines,showFlow]=useState(false);
   const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
@@ -1191,7 +1192,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   )}
                   <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
                   {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
-                  {vector && <span data-help="Trace the planar field. Motion indicates direction only, not physical speed."><Check label="Streamlines" value={flowLines} onChange={showFlow}/></span>}
+                  {vector && <span data-help={texture?"Texture follows field orientation. Arrows indicate direction.":"Trace the planar field. Motion indicates direction only, not physical speed."}><Check label={texture?"Flow texture":"Streamlines"} value={flowLines} onChange={showFlow}/></span>}
                   <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
                   <div className="grow" />
                   <button
@@ -1219,6 +1220,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   <X />
                 </button>
               </div>
+              {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");showFlow(true)}}>
+                <option value="lines">Lines</option><option value="texture">Texture</option>
+              </Options>}
               <div className="group color-controls">
                   <label
                     className="palette-picker"
@@ -1411,6 +1415,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   labels={labels}
                   outlines={outlines}
                   vectors={vectors}
+                  texture={texture}
                   streamlines={flowLines && !!vector}
                   selectRegion={i=>{
                     setMeasurement({run:runId,label:i});

@@ -136,7 +136,7 @@ export function SceneView({
               return layer.points.every((point,j)=>point.every((v,k)=>Object.is(v,before.points[j][k])));
             }
             return layer.type==="surface" && before.type==="surface" &&
-              layer.intensity && before.intensity && layer.scale && before.scale &&
+              layer.opacity===before.opacity && layer.intensity && before.intensity && layer.scale && before.scale &&
               layer.triangles.length===before.triangles.length &&
               JSON.stringify(layer.scale.stops)===JSON.stringify(before.scale.stops);
           })) {

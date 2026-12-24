@@ -199,13 +199,16 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     field.magFilter = field.minFilter = linearFloat ? T.LinearFilter : T.NearestFilter;
     field.needsUpdate = true;
   }
+  const alpha = layer.type === "surface" ? layer.opacity ?? 1 : 1;
   const material = new T.ShaderMaterial({
     side: volume ? T.FrontSide : T.DoubleSide,
-    transparent: volume,
+    transparent: volume || alpha < 1,
+    depthWrite: alpha === 1,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
     uniforms: {
+      surfaceAlpha: { value: alpha },
       relief: { value: layer.type === "surface" && !!layer.relief },
       palette: { value: palette },
       low: { value: min },
@@ -222,13 +225,13 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       mapShader +
       (volume
         ? rayShader
-        : `varying vec3 eyePosition;uniform bool relief;varying float value;void main(){
+        : `varying vec3 eyePosition;uniform bool relief;uniform float surfaceAlpha;varying float value;void main(){
     vec3 rgb=shade(value);
     if(relief){
        vec3 n=normalize(cross(dFdx(eyePosition),dFdy(eyePosition)));
        rgb*=.48+.65*max(dot(n,normalize(vec3(-.5,.75,1.))),0.);
     }
-    gl_FragColor=vec4(rgb,1.);
+    gl_FragColor=vec4(rgb,surfaceAlpha);
     #include <colorspace_fragment>
    }`),
   });

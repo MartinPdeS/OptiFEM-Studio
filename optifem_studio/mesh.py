@@ -119,7 +119,9 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
         # Preserve longitudinal PML planes and edge numbering on Maxwell grids.
-        passes = 0 if scalar and wall else 2 if scalar and features else int(scalar and any(targets))
+        # Footprints are extruded before z clipping. Smoothing their interior
+        # nodes before clipping can move vertices off the physical end caps.
+        passes = 0 if scalar and (wall or caps) else 2 if scalar and features else int(scalar and any(targets))
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

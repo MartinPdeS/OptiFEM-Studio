@@ -542,3 +542,42 @@ def test_adaptive_caps(volume):
             assert np.any(np.isclose(depth,coordinate,atol=1e-10))
     assert set(data["labels"])=={0,1,2}
     assert sum(data["volumes"])==pytest.approx(24)
+
+
+def test_verified_wave(volume):
+    """Retain physical PML thickness and verify the complex change independently."""
+    volume.update(physics="wave",size=[0.25,0.2,0.5],wavelength=1.5,pml=4,grid=[3,3,8],adaptiveTarget=5)
+    result=refine_study(project=volume, quantity="Transmission", tolerance=5)
+    study=result["data"]["refinement"]
+    assert study["passed"] and len(study["history"])==3
+    a,b,c=study["history"]
+    assert all(row["pml"]/row["grid"][2]==0.5 for row in [a,b,c])
+    assert c["change"]==pytest.approx(100*max(abs(complex(*b["ports"][p])-complex(*c["ports"][p])) for p in ["S11","S21"]))
+    assert volume["grid"]==[3,3,8]
+
+
+def test_imported_heating(volume):
+    """Check energy transfer and the analytical insulated-top slab."""
+    volume.update(physics="heat",grid=[4,3,8],deposition=dict(watts=1.2e-5,shape=[2,2,2],samples=[1.0]*8))
+    for nz in [8,16]:
+        volume["grid"][2]=nz
+        data=calculate(project=volume,solve=True)
+        assert dict(data["metrics"])["Imported heat (W)"]==pytest.approx(1.2e-5,abs=1e-16)
+        temperature=next(f["values"] for f in data["fields"] if f["name"]=="Temperature")
+        assert max(temperature)-300==pytest.approx(1,rel=0.03)
+    volume["deposition"]["samples"][0]=-1
+    with pytest.raises(ValueError,match="nonnegative"):
+        calculate(project=volume,solve=True)
+
+
+@pytest.mark.parametrize("kind", ["box", "extrusion"])
+def test_rotated_cap(volume, kind):
+    """The named top cap follows a changed thickness after remeshing."""
+    body = dict(name="Prism", op="layer", kind=kind, center=[0, 0, 0], size=[2, 1, 1], angle=18, mat=volume["bg"], points=[[-0.5,-0.5],[0.5,-0.5],[0,0.5]])
+    volume.update(physics="heat", items=[body], contacts={"sink":{"body":"Prism", "plane":"z_max"}})
+    for count, thickness in [(8, 1.0), (12, 0.6)]:
+        body["size"][2] = thickness
+        data = calculate(project=dict(volume, grid=[count, count, 6]), solve=False)
+        nodes = np.unique(data["selections"]["sink"])
+        assert len(nodes) > 2
+        np.testing.assert_allclose(np.asarray(data["points"])[nodes,2], thickness/2)

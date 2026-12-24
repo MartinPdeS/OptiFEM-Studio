@@ -20,9 +20,10 @@ export function pattern(
   dy: number,
   circular: boolean,
   origin: [number, number],
+  mirror?: {axis:number;offset:number},
 ) {
   const source = model.items[index];
-  const total = columns * (circular ? 1 : rows);
+  const total = mirror ? 2 : columns * (circular ? 1 : rows);
   const copies: Body[] = [];
   if (!Number.isInteger(total) || total < 2 || model.items.length + total - 1 > 24)
     return { copies, error: "Choose 2 to " + (25 - model.items.length) + " instances including the original." };
@@ -35,7 +36,17 @@ export function pattern(
     while (names.has(prefix + " " + suffix)) suffix++;
     copy.name = prefix + " " + suffix;
     names.add(copy.name);
-    if (circular) {
+    if (mirror) {
+      const {axis,offset}=mirror;
+      copy.center[axis]=2*offset-source.center[axis];
+      if(axis!==2) {
+        if(copy.angle)copy.angle=-copy.angle;
+        if(copy.kind==="extrusion") {
+          copy.points.reverse();
+          for(const point of copy.points) point[axis]*=-1;
+        }
+      }
+    } else if (circular) {
       const angle = (i * 2 * Math.PI) / columns,
         c = Math.cos(angle),
         s = Math.sin(angle);

@@ -148,7 +148,7 @@ export function* meshCandidates(p: Volume) {
 }
 export function namedPlanes(body: Body): Record<string, string> {
   if (body.kind === "box" && !body.angle) return faces;
-  if (body.kind === "cylinder") return { z_min: faces.z_min, z_max: faces.z_max };
+  if (["cylinder", "extrusion", "box"].includes(body.kind)) return { z_min: faces.z_min, z_max: faces.z_max };
   return {};
 }
 export function boundary(p: Volume, key: Contact) {

@@ -88,6 +88,7 @@ export function volumeFigure(
     linked?: boolean;
     arrows: number;
     ghost?: boolean;
+    nestedLevels?: boolean;
     crop?: Crop;
     normal?: Vec;
   },
@@ -494,8 +495,13 @@ export function volumeFigure(
     }
   } else if (view === "Volume" || view === "Isosurface") {
     if (view === "Isosurface") {
-      const surface = isosurface(points, cells, values, threshold, field?.corner);
-      data.push({ type: "surface", ...surface, relief: true, intensity: surface.points.map(() => threshold), scale });
+      const step=Math.min(level,1-level,0.2)*(ceiling-base);
+      const offsets=options.nestedLevels && step>0 ? [-1,0,1] : [0];
+      for(const offset of offsets) {
+        const value=threshold+offset*step;
+        const surface=isosurface(points,cells,values,value,field?.corner);
+        if(surface.triangles.length) data.push({type:"surface",...surface,relief:true,opacity:offsets.length===1?1:[0.18,0.42,1][offset+1],intensity:surface.points.map(()=>value),scale});
+      }
     } else {
       let sampled = lattices.get(r);
       if (!sampled || sampled.values !== values) {

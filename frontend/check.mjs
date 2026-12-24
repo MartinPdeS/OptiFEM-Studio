@@ -14,9 +14,9 @@ const built = await build({
 });
 const {
   spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
-  designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
+  sampledOptimum, designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
-  cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
+  cellAt, traceFlow, flowTexture, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
@@ -591,6 +591,12 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  const clipped=regionStats(cut,[-2,-1,0],[.5,2,0],[1,0,0],[0,1,0]);
  assert.ok(Math.abs(clipped.integral-.5)<1e-12 && Math.abs(clipped.area-.5)<1e-12);
  const project={size:[6,6,6],items:[{name:"A",kind:"box",center:[1,0,0],size:[1,.5,.5]}]};
+ const asym={size:[6,6,6],items:[{...project.items[0],kind:"extrusion",angle:30,points:[[-.2,0],[.4,0],[.1,.4]]}]};
+ const reflected=pattern(asym,0,2,1,0,0,false,[0,0],{axis:0,offset:0});
+ assert.deepEqual(reflected.copies[0].center,[-1,0,0]);
+ assert.equal(reflected.copies[0].angle,-30);
+ assert.deepEqual(reflected.copies[0].points,[[-.1,.4],[-.4,0],[.2,0]]);
+ assert.equal(asym.items[0].points[0][0],-.2);
  const ring=pattern(project,0,4,1,0,0,true,[0,0]);
  assert.equal(ring.error,"");
  assert.equal(ring.copies.length,3);
@@ -688,6 +694,15 @@ assert.equal(cellAt(squareMesh,[.4,-.2]),0);
 assert.equal(cellAt(squareMesh,[-.4,.2]),1);
 assert.equal(cellAt(squareMesh,[0,0]),0);
 assert.equal(cellAt(squareMesh,[1.1,0]),-1);
+const texture=flowTexture(squareMesh,[[1,0],[1,0]],2,2,64);
+const signed=i=>(texture.pixels[4*i]?1:-1)*texture.pixels[4*i+3];
+let across=0,along=0;
+for(let i=0;i<64*63;i++) if(i%64<63){
+  across+=Math.abs(signed(i)-signed(i+64));
+  along+=Math.abs(signed(i)-signed(i+1));
+}
+assert.ok(across>along*2);
+assert.ok(flowTexture(squareMesh,[[0,0],[0,0]],2,2,32).pixels.every(x=>x===0));
 const lines=traceFlow(squareMesh,[[1,0],[1,0]],2,2);
 assert.ok(lines.length>0);
 for(const line of lines) for(const [i,[x,y]] of line.entries()){
@@ -903,3 +918,8 @@ const deviations=[{q:3},{q:5},{q:9}];
 assert.equal(scoreDesign(deviations,"q","Target",5),4);
 assert.equal(scoreDesign(deviations,"q","Maximize",0),3);
 assert.equal(scoreDesign(deviations,"q","Minimize",0),9);
+
+assert.equal(sampledOptimum([10,1,6,5,7],true,false).best,0);
+assert.deepEqual(sampledOptimum([10,1,6,5,7],true,true),{best:3,scores:[null,1,1,5,null]});
+assert.equal(sampledOptimum([4,3,2,1],false,true).best,2);
+assert.throws(()=>sampledOptimum([0,NaN],true,false));

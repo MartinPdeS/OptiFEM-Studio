@@ -137,14 +137,43 @@ export async function publish(
     download(csv.join("\n"), name + ".csv");
     return;
   }
-  if (format === "py") {
-    const json = "r'''" + JSON.stringify(model,null,2).replaceAll("'", "\\u0027") + "'''";
-    download(
-      '"""Reproduce the selected Studio dataset using SI conversion in the builder."""\n\nimport json\nfrom pathlib import Path\nfrom optifem_studio.batch import solve_archive\n\nproject = json.loads(' +
-        json +
-        ')\nresult = solve_archive(project=project, output=Path("result.ofem"))\nfor metric, value in result["metrics"]:\n    print(metric, value)\n',
-      name + ".py",
-    );
+  if (format === "py" || format === "ipynb") {
+    const record = JSON.stringify({project:model, metrics:"volumes" in data?data.metrics:data.observables, runtime:await runtime(), solve:data.refinement?.versions??null});
+    // Encode all project strings as data, including arbitrary user expressions.
+    const setup = [
+      "import json, sys",
+      "from pathlib import Path",
+      "import OptiFEM, optifem_studio",
+      "from optifem_studio.batch import solve_archive",
+      "record = json.loads(" + JSON.stringify(record) + ")",
+      'project = record["project"]',
+      'print("Export runtime", record["runtime"], "Recorded solve runtime", record["solve"])',
+      'print("Current runtime", sys.version.split()[0], OptiFEM.__version__, optifem_studio.__version__)',
+    ].join("\n");
+    const solve = [
+      'output = Path("result.ofem")',
+      'counter = 1',
+      'while output.exists():',
+      '    counter += 1',
+      '    output = output.with_name("result-" + str(counter) + ".ofem")',
+      'result = solve_archive(project=project, output=output)',
+      'print(output.resolve())',
+    ].join("\n");
+    const compare = [
+      'baseline = dict(record["metrics"])',
+      'for metric, value in result["metrics" if project["format"]==3 else "observables"]:',
+      '    original = baseline.get(metric)',
+      '    delta = value - original if isinstance(value, (int, float)) and isinstance(original, (int, float)) else None',
+      '    print(metric, value, "change", delta)',
+    ].join("\n");
+    const title = "Reproduce a resolved Studio model. Geometry inputs use micrometres. This reruns the saved mesh settings, without repeating a parameter search.";
+    if (format === "py") {
+      download(["# " + title, setup, solve, compare].join("\n\n")+"\n",name+".py");
+    } else {
+      const cells = [title, setup, "Edit project parameters here, then solve.", solve, "Compare matching observables to the selected run.", compare].map((source,index) =>
+        index%2 ? {cell_type:"code",metadata:{},source,execution_count:null,outputs:[]} : {cell_type:"markdown",metadata:{},source});
+      download(JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{name:"python3",display_name:"Python 3",language:"python"}},cells},null,2),name+".ipynb");
+    }
     return;
   }
   const height = Math.round(width * (layout === "paired" && !("volumes" in data) ? 0.49 : 0.7));

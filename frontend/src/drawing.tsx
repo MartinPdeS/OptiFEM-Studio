@@ -23,6 +23,7 @@ import {
 
 type Props = {
   streamlines:boolean;
+  texture?:boolean;
   selectRegion:(index:number)=>void;
   selectedCell: number;
   path: Point[] | null;
@@ -104,7 +105,25 @@ export function Drawing(props: Props) {
     const worker=new Worker("/assets/flowWorker.js");
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame=0;
-    worker.onmessage=({data:lines}:{data:Point[][]})=>{
+    worker.onmessage=({data:lines}:{data:Point[][]|{pixels:Uint8ClampedArray;width:number;height:number}})=>{
+      if(!Array.isArray(lines)){
+        const image=document.createElement("canvas");
+        image.width=lines.width;image.height=lines.height;
+        image.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(lines.pixels),lines.width,lines.height),0,0);
+        let last:typeof transform.current|undefined;
+        const paint=()=>{
+          frame=requestAnimationFrame(paint);
+          if(last===transform.current)return;
+          last=transform.current;
+          const {cx,cy,scale,width,height}=last;
+          const ratio=window.devicePixelRatio||1;
+          target.width=Math.round(width*ratio);target.height=Math.round(height*ratio);
+          ctx.setTransform(scale*ratio,0,0,-scale*ratio,cx*ratio,cy*ratio);
+          ctx.drawImage(image,-props.project.w/2,-props.project.h/2,props.project.w,props.project.h);
+        };
+        paint();
+        return;
+      }
       const path=new Path2D();
       for(const line of lines){
         path.moveTo(...line[0]);
@@ -135,9 +154,9 @@ export function Drawing(props: Props) {
       };
       frame=requestAnimationFrame(paint);
     };
-    worker.postMessage({mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
+    worker.postMessage({texture:props.texture,mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
     return ()=>{worker.terminate();cancelAnimationFrame(frame);ctx.resetTransform();ctx.clearRect(0,0,target.width,target.height)};
-  },[props.active,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
+  },[props.active,props.texture,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
   const resultLayer = useRef<ResultLayer | null>(null);
   const raster = useRef<FieldRaster | null>(null);
   useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);

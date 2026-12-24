@@ -28,6 +28,7 @@ export type Volume = {
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
   adaptiveTarget?: number;
+  deposition?:{shape:Vec;samples:number[];watts:number};
   bisections?: {mesh:string; cells:number[] | "all"}[];
   structural?: {young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
@@ -74,6 +75,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  optimization?:{objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;
@@ -84,7 +86,7 @@ export type VolumeResult = {
   currentImbalance?: number;
   chargeImbalance?: number;
   heatImbalance?: number;
-  linearSolve?: { method: string; iterations: number };
+  linearSolve?: { method: string; iterations: number; warnings?: string[]; residualHistory?: number[] };
   sampleIds?: number[];
   localTargets?: number[];
   primitiveBits?: number[];
@@ -731,6 +733,13 @@ export function parseVolume(input: unknown): Volume {
     if (!wall || !["x_min","x_max","y_min","y_max","z_min","z_max"].includes(wall.face) ||
         !Number.isInteger(wall.count) || wall.count<1 || wall.count>12 ||
         !Number.isFinite(wall.first) || wall.first<1e-9 || wall.first>1e4) throw Error("Invalid wall layers.");
+  }
+  if (p.deposition!==undefined) {
+    const d=p.deposition;
+    if(!d||!Array.isArray(d.shape)||d.shape.length!==3||d.shape.some(n=>!Number.isInteger(n)||n<2||n>128)||
+      !Array.isArray(d.samples)||d.samples.length>4096||d.samples.length!==d.shape.reduce((a,b)=>a*b,1)||
+      !d.samples.every(x=>Number.isFinite(x)&&x>=0)||!d.samples.some(x=>x>0)||!Number.isFinite(d.watts)||d.watts<0||d.watts>1e9)
+      throw Error("Invalid absorbed power map.");
   }
   if (p.adaptiveTarget !== undefined && !(Number.isFinite(p.adaptiveTarget) && p.adaptiveTarget >= 0.001 && p.adaptiveTarget <= 25))
     throw Error("Invalid adaptive change target.");

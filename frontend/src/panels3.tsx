@@ -436,8 +436,8 @@ export function Sizing({
     </fieldset>
   );
 }
-export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml";
-export type Series = { kind: StudyKind; key: string; start: number; end: number; count: number };
+export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml" | "optimization";
+export type Series = { kind: StudyKind; objective?:string; goal?:"min"|"max"; robust?:boolean; key: string; start: number; end: number; count: number };
 export function parameters(p: Volume) {
   const values: Record<string, [number, string]> = {};
   p.equations?.forEach((row, i) => {
@@ -571,12 +571,20 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; 
   );
 }
 export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
+  const objectives = {
+    heat:["Peak above sink (K)","Peak temperature (K)"],
+    current:["Joule power (W)","Resistance (Ω)"],
+    static:["Stored energy (J)"],
+    joule:["Peak temperature (K)","Joule power (W)","Resistance (Ω)"],
+    wave:["Transmission","Reflection"],
+    scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
+  }[p.physics];
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
     const [v] = params[k];
     const delta = Math.abs(v) * (kind === "sensitivity" ? 0.01 : 0.1) || 0.01;
-    setStudy({ ...study, key: k, kind, start: v - delta, end: v + delta });
+    setStudy({ ...study, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
   }
   return (
     <Group>
@@ -592,6 +600,7 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
           single: "Single solve",
           ...(!p.equations && ["heat","joule"].includes(p.physics) ? {time:"Time dependent"} : {}),
           sweep: "Parameter sweep",
+          ...(!p.equations && key ? {optimization: "Optimization"} : {}),
           convergence: "Mesh convergence",
           sensitivity: "Sensitivity",
           ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
@@ -616,7 +625,12 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
           help="The fixed sink temperature applies from the first frame."
           onChange={v=>edit(d=>{d.transient!.initial=v})}/>
       </>}
-      {["sweep", "sensitivity"].includes(study.kind) && (
+      {study.kind==="optimization" && <>
+        <Choice label="Objective" value={study.objective??objectives[0]} choices={Object.fromEntries(objectives.map(label=>[label,label]))} onChange={objective=>setStudy({...study,objective})}/>
+        <Choice label="Goal" value={study.goal??"max"} choices={{min:"Minimize",max:"Maximize"}} onChange={goal=>setStudy({...study,goal:goal as "min"|"max"})}/>
+        <Check label="Include adjacent samples" value={!!study.robust} help="Rank each interior setting by its worst result across itself and both neighbors. Endpoints only provide tolerance samples." onChange={robust=>setStudy({...study,robust,count:Math.max(4,study.count)})}/>
+      </>}
+      {["sweep", "sensitivity","optimization"].includes(study.kind) && (
         <>
           <Choice
             label="Parameter"
@@ -645,11 +659,11 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
             scaleWith={study.start} value={study.end}
             onChange={(v) => setStudy({ ...study, end: v })}
           />
-          {study.kind === "sweep" && (
+          {(study.kind === "sweep" || study.kind==="optimization") && (
             <NumberBox
               label="Samples"
               integer
-              min={2}
+              min={study.kind==="optimization" && study.robust?4:2}
               max={32}
               value={study.count}
               onChange={(v) => setStudy({ ...study, count: v })}

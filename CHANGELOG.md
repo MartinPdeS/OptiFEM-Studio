@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add sampled optimization, scattering convergence checks, flow textures, cap selection after edits, Mueller spectra and reproducible notebook exports.
+- Add mirrored copies, profile edge editing, accuracy presets, verification exports, imported heating, nested isosurfaces and a ring-assisted interferometer study.
+
+- Add a temperature-dependent ring filter with through and drop spectra, CSV export and Maxwell port diagnostics.
+
 ## [0.16.2] - 2026-12-24
 
 - Inspect and export complex port responses in the laboratory. With the updated engine, explore coherent conversion, heater feedback, chip cooling and splitter tolerances.

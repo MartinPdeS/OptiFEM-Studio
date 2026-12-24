@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 
 special = pytest.importorskip("scipy.special")
@@ -83,3 +84,17 @@ def test_expansion_feedback():
     assert result["couplingDefects"][-1] < 1e-7
     assert result["heatImbalance"] < 1e-4
     assert {"Temperature", "Index shift", "Displacement"} <= {field["name"] for field in result["fields"]}
+
+
+def test_scattering_refinement():
+    """Monitor optical balance without moving the physical absorbing boundary."""
+    project = dict(format=3,physics="scattering",grid=[4]*3,size=[1.2]*3,wavelength=1,bg=dict(n=1,loss=0),items=[dict(kind="sphere",op="layer",center=[0]*3,size=[0.4]*3,mat=dict(n=1.2,loss=0.01))])
+    study=refine_study(project=project,quantity="Scattering (µm²)",tolerance=0.001,levels=3)
+    report=study["data"]["refinement"]
+    assert project["grid"]==[4]*3
+    assert not report["passed"]
+    assert len(report["history"])==3
+    for row in report["history"]:
+        assert row["shell"]*2==row["grid"][0]
+        scatter,absorb,extinct=row["areas"]
+        assert row["mismatch"]==pytest.approx(100*abs(extinct-scatter-absorb)/max(extinct,scatter+absorb))

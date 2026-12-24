@@ -251,9 +251,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 if plane not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
                     raise ValueError(f"Choose a flat face for {key}.")
                 box = body["kind"] == "box" and not body.get("angle", 0)
-                cap = body["kind"] == "cylinder" and plane.startswith("z")
+                cap = body["kind"] in ("cylinder", "extrusion", "box") and plane.startswith("z")
                 if not (box or cap):
-                    raise ValueError("Choose a face of an axis-aligned box or a cylinder cap.")
+                    raise ValueError("Choose a face of an axis-aligned box, a cylinder cap or a flat extrusion or rotated box cap.")
                 axis = "xyz".index(plane[0])
                 location = body["center"][axis] + (-0.5 if plane.endswith("min") else 0.5) * body["size"][axis]
                 on_plane = np.isclose(points[selected, axis], location, atol=1e-8 * body["size"][axis], rtol=0)
@@ -357,7 +357,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                     cellValues=imaginary.tolist(),
                     values=(np.bincount(cells.ravel(),weights=np.repeat(imaginary*volumes,4))/np.bincount(cells.ravel(),weights=np.repeat(volumes,4))).tolist(),
                 )
-            result["linearSolve"] = dict(method=solution.solver, iterations=solution.iterations)
+            result["linearSolve"] = dict(method=solution.solver, iterations=solution.iterations, residualHistory=list(getattr(solution,"residual_history",())))
             # Recover a continuous field only within each material. Retain
             # independent traces at interfaces, including on shared edges.
             edge_a, edge_b = np.triu_indices(4, 1)
@@ -423,6 +423,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 if progress:
                     progress(stage="Optical absorption → steady heat transfer")
                 irradiance = _number(value=project["irradiance"], low=0, high=1e16)
+                if hasattr(solution,"radiation_force") and hasattr(solution,"axial_torque"):
+                    force=solution.radiation_force(irradiance=irradiance)
+                    metrics.extend([[f"Force {axis} (pN)",float(component*1e12)] for axis,component in zip("xyz",force)])
+                    metrics.append(["Axial torque (pN µm)",solution.axial_torque(irradiance=irradiance)*1e18])
                 # Retain exactly the physical tetrahedra. Optical PML cells
                 # have no thermal meaning and must not conduct heat.
                 power = solution.cell_absorption * irradiance
@@ -469,7 +473,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             workers=4,
             pml_depth=layers * spacing[2] * 1e-6,
         )
-        result["linearSolve"] = dict(method=wave.solver, iterations=wave.iterations)
+        result["linearSolve"] = dict(method=wave.solver, iterations=wave.iterations, warnings=list(getattr(wave, "warnings", ())), residualHistory=list(wave.residual_history))
         for symbol, unit, vector in [
             ("E", "V/m", wave.electric),
             ("H", "A/m", wave.magnetic),
@@ -575,6 +579,35 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             if reusable:
                 cache.update(key=key, heat=heat)
         heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
+        deposition=project.get("deposition")
+        if deposition is not None:
+            if not isinstance(deposition,dict):
+                raise ValueError("Invalid absorbed power map.")
+            shape=triple(values=deposition.get("shape"),low=2,high=128)
+            if np.any(shape!=shape.astype(int)) or np.prod(shape)>4096:
+                raise ValueError("Use up to 4096 nodal samples.")
+            shape=shape.astype(int)
+            samples=np.asarray(deposition.get("samples"))
+            if samples.shape!=(int(np.prod(shape)),) or samples.dtype.kind not in "iuf" or not np.isfinite(samples).all() or np.any(samples<0) or not np.any(samples):
+                raise ValueError("Provide nonnegative finite deposition samples with positive total.")
+            watts=_number(value=deposition.get("watts"),low=0,high=1e9)
+            # Sample in normalized box coordinates so the imported heat load
+            # follows remeshing. Preserve its integral after interpolation.
+            coordinates=np.clip((points-points.min(0))/np.ptp(points,axis=0),0,1)*(shape-1)
+            lower=np.minimum(coordinates.astype(int),shape-2)
+            blend=coordinates-lower
+            mapped=np.zeros(len(points))
+            field=(samples/samples.max()).reshape(shape)
+            for corner in np.ndindex(2,2,2):
+                mapped+=field[tuple((lower+corner).T)]*np.prod(np.where(corner,blend,1-blend),axis=1)
+            absorbed=mapped[mesh.cells].mean(axis=1)
+            integral=absorbed@mesh.measures
+            if not integral>0:
+                raise ValueError("The mesh misses the absorbed power. Refine the grid.")
+            absorbed*=watts/integral
+            heat.add_heat_source(power_density=absorbed)
+            metrics.append(["Imported heat (W)",float(absorbed@mesh.measures)])
+
     if mode in ("static", "current", "joule"):
         if progress:
             progress(stage="Electrostatics" if mode == "static" else "DC conduction")
@@ -600,6 +633,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result["thermalResidual"] = residual
         result["compute"] = "CPU · backward Euler"
         display(name="Temperature", unit="K", values=history[-1], nodal=True)
+        if deposition is not None:
+            display(name="Imported heating",unit="W/m³",values=absorbed)
         display(name="Heat flux", unit="W/m²", values=np.linalg.norm(flux, axis=1), vectors=flux)
         metrics.extend([["Final peak temperature (K)", float(history[-1].max())],
                         ["Peak over time (K)", float(history.max())], ["Max iterations per step", iterations]])
@@ -681,6 +716,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             vectors=thermal.flux,
         )
         display(name="Temperature", unit="K", values=thermal.values, nodal=True)
+        if deposition is not None:
+            display(name="Imported heating",unit="W/m³",values=absorbed)
         fields.insert(0, fields.pop())
         metrics.append(["Peak temperature (K)", float(thermal.values.max())])
         metrics.append(["Peak above sink (K)", float(thermal.values.max() - project["temperature"])])

@@ -65,6 +65,24 @@ try:
             canvas = page.locator(".digital-lab [aria-busy=false] canvas")
             canvas.wait_for(timeout=30000)
             assert canvas.evaluate("node => node.getBoundingClientRect().bottom <= document.querySelector('.lab-scale').getBoundingClientRect().top")
+            if study["title"] == "Broadband polarization rotator":
+                page.get_by_role("button", name="Apply optimum").click()
+                canvas.wait_for(timeout=30000)
+                assert page.get_by_role("button", name="Apply optimum").is_disabled()
+                with page.expect_download() as spectrum:
+                    page.get_by_role("button", name="Export Mueller spectrum").click()
+                assert len(spectrum.value.path().read_text().splitlines()) == 152
+            if study["title"] == "Ring-assisted interferometer":
+                page.locator(".circuit-front circle").first.wait_for()
+                page.get_by_role("button", name="Apply optimum").click()
+                canvas.wait_for(timeout=30000)
+                assert page.get_by_role("button", name="Apply optimum").is_disabled()
+            if study["title"] == "Add-drop ring filter":
+                page.get_by_label("Spectrum sample").fill("4001")
+                assert "1550.0025 nm" in page.locator(".lab-spectrum output").inner_text()
+                with page.expect_download() as spectrum:
+                    page.get_by_role("button", name="Export spectrum").click()
+                assert len(spectrum.value.path().read_text().splitlines()) == 8002
             metrics = page.locator(".lab-metrics").inner_text()
             page.get_by_role("button", name=study["experiment"], exact=True).click()
             canvas.wait_for(timeout=30000)
@@ -320,6 +338,8 @@ try:
                 assert page.locator(".cad-dimension").count() == 3
                 page.locator(".tree3").get_by_text("Via 1", exact=True).click()
                 page.get_by_role("button", name="Create array", exact=True).click()
+                page.get_by_role("button", name="Mirror", exact=True).click()
+                page.get_by_label("Plane X",exact=True).wait_for()
                 page.get_by_role("button", name="Circular", exact=True).click()
                 page.get_by_label("Instances", exact=True).fill("3")
                 page.get_by_label("Instances", exact=True).press("Tab")
@@ -887,6 +907,8 @@ try:
         page.locator("[data-view=mesh]").click()
         page.get_by_role("button", name="Adaptive", exact=True).click()
         page.get_by_text("Change target", exact=True).wait_for()
+        page.get_by_role("button",name="High",exact=True).click()
+        assert float(page.get_by_label("Change target",exact=True).input_value())==0.1
         page.get_by_role("button", name="Coarse", exact=True).click()
         page.locator("[data-view=physics]").click()
         page.get_by_text("Thermal expansion", exact=True).click()
@@ -1050,6 +1072,22 @@ try:
                 page.get_by_title("Focus viewport", exact=True).click()
                 page.get_by_title("Restore panels", exact=True).click()
         page.goto(url + "&example=Comb%20capacitor")
+        page.locator("[data-view=study]").click()
+        page.get_by_label("Study type", exact=True).select_option("optimization")
+        page.get_by_text("Include adjacent samples", exact=True).click()
+        page.get_by_role("button", name="Run study", exact=True).click()
+        page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
+        assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
+        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+        page.locator("#solve").click()
+        page.get_by_role("button", name="Plot settings", exact=True).click()
+        page.get_by_role("button", name="Texture", exact=True).click()
+        page.keyboard.press("Escape")
+        page.wait_for_function("""() => {
+            const c = document.querySelector("canvas.stream-overlay");
+            return c && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some(v=>v>0);
+        }""")
+        page.goto(url + "&example=Comb%20capacitor")
         page.get_by_role("button", name="Experiments", exact=True).click()
         page.get_by_text("Halve the voltage", exact=True).click()
         assert page.locator(".lesson-chart svg").bounding_box()["height"] > 80
@@ -1058,6 +1096,20 @@ try:
         assert "0.09188" in page.locator(".lesson-chart").inner_text()
         page.get_by_text("Open in Results", exact=True).click()
         page.locator("[data-view=result][aria-pressed=true]").wait_for()
+        page.get_by_role("button", name="Checks", exact=True).click()
+        with page.expect_download() as verification:
+            page.get_by_role("button", name="Export verification").click()
+        report = json.loads(verification.value.path().read_text())
+        assert report["schema"] == "optifem-verification/1" and report["mesh"]["nodes"] > 0
+        page.get_by_label("Close dialog").click()
+        page.get_by_role("button", name="Publish", exact=True).click()
+        with page.expect_download() as downloaded:
+            page.get_by_role("button", name="Jupyter notebook").click()
+        notebook = json.loads(downloaded.value.path().read_text())
+        assert notebook["nbformat"] == 4
+        for cell in notebook["cells"]:
+            if cell["cell_type"] == "code":
+                compile(cell["source"], "export.ipynb", "exec")
         page.goto(url + "&example=Mie%20sphere")
         page.locator(".work-modes [data-view=materials]").click()
         page.get_by_role("button", name="Checks", exact=True).click()

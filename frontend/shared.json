@@ -5,7 +5,7 @@
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-renderer/camera.ts": "b2afde746794ed180492b5db1749f1096fd629819e9a70e31af25eed566c730d",
       "vendor/scientific-renderer/index.ts": "5b9015961ff3531ea559cd404fa3cdda6b2f022aefd9453c10c343c0624cdb63",
-      "vendor/scientific-renderer/layers.ts": "180d25cce675ccfa5d377acbe2003e2fc61be6d0a6ace55054c052a2fb31402f",
+      "vendor/scientific-renderer/layers.ts": "1f112ab2a828517c3b73e0dbbd671abceab09aff97bb3d00718e0299d6f2f810",
       "vendor/scientific-renderer/scale.ts": "8c925b8ad61a0de62ec1c96a60f7ef5d08bf3effe9165859876cc62c641ca8d3"
     }
   },

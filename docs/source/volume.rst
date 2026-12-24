@@ -809,3 +809,50 @@ provides these operations in an isolated local process.
 **Model history** lists recent changes to solids held in the undo stack.
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.
+
+Editing and verifying a model
+-----------------------------
+
+Select a body and choose **Create array** then **Mirror**. Set the plane
+and offset, inspect the preview and add the copy. In a profile, select
+an edge to edit its length or align it horizontally or vertically.
+
+Choose **Adaptive** in **Mesh** to set a change target. For a guided
+sweep, refinement tracks the largest complex change in reflection or
+transmission relative to unit excitation. Inspect the stopping reason.
+A stable port reading alone cannot establish local field accuracy.
+
+After solving, open **Checks** and choose **Export verification** to save
+a JSON record of the inputs, mesh and available diagnostics. For an
+imported heating project, check the deposited watts in **Solver details**.
+The source is interpolated over the domain and normalized to preserve
+its integral on remeshing. In **Results**, choose **Isosurface**, open
+**Plot settings** and enable **Three levels**. Statistics refer to the
+middle threshold.
+
+Optimization and verification
+-------------------------------
+
+Open **Comb capacitor**, choose **Study**, **Optimization**, voltage and
+maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
+**Include adjacent samples** to score each interior voltage by the worst
+of three neighboring values. The maximum moves from 1.1 to 1.05 V because
+the endpoints serve as tolerance samples. Select a row in Results to
+inspect that field. The star identifies the best sampled setting.
+
+For scattering, **Adaptive** preserves physical absorber depth by increasing
+the grid and layer count together. Studio compares changes in all three
+cross sections against the larger of extinction and total radiated plus
+absorbed area. It checks energy mismatch and residual before accepting
+the result. The six-layer cap can stop a study early. The engine's
+``verify_scattering`` also checks independent domain and absorber changes.
+
+For planar results with a vector field, choose **Plot settings** then
+**Flow style** and **Texture**. Line integral convolution follows the
+local vector orientation. Use arrows to distinguish opposite directions.
+
+Select **Publish** then **Jupyter notebook** to rerun a resolved model,
+compare measurements and write a new project. Run the notebook with
+OptiFEM and Studio installed. Each execution chooses an unused filename.
+The export records runtime versions and the selected inputs. It does
+not repeat the optimization or adaptive search.

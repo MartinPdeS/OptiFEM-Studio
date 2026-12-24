@@ -15,24 +15,25 @@ export function PatternDialog({
   close: () => void;
 }) {
   const source = model.items[index];
-  const [circular, setCircular] = useState(false),
-    [columns, setColumns] = useState(2),
+  const [mode,setMode]=useState("grid");
+  const [axis,setAxis]=useState(0);
+  const [offset,setOffset]=useState(0);
+  const circular=mode==="circle", mirror=mode==="mirror";
+  const [columns, setColumns] = useState(2),
     [rows, setRows] = useState(1);
   const [dx, setDx] = useState((source.center[0] > 0 ? -1 : 1) * source.size[0] * 1.2);
   const [dy, setDy] = useState((source.center[1] > 0 ? -1 : 1) * source.size[1] * 1.2);
   const [cx, setCx] = useState(0),
     [cy, setCy] = useState(0);
-  const { copies, error } = pattern(model, index, columns, rows, dx, dy, circular, [cx, cy]);
+  const { copies, error } = pattern(model, index, columns, rows, dx, dy, circular, [cx, cy],mirror?{axis,offset}:undefined);
   const [w, h] = model.size;
   return (
     <Modal heading="Create array" close={close}>
       <div className="pattern-form">
-        <Choice
-          label="Pattern"
-          value={circular ? "circle" : "grid"}
-          choices={{ grid: "Rectangular", circle: "Circular" }}
-          onChange={(v) => setCircular(v === "circle")}
-        />
+        <div className="direct-options" role="group" aria-label="Pattern">
+          {Object.entries({grid:"Rectangular",circle:"Circular",mirror:"Mirror"}).map(([key,title])=>
+            <button type="button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{title}</button>)}
+        </div>
         <svg role="img" aria-label="Array preview from above" viewBox={[-w / 2, -h / 2, w, h].join(" ")}>
           <rect
             x={-w / 2}
@@ -60,9 +61,15 @@ export function PatternDialog({
                 )}
               </g>
             ))}
+            {mirror && axis!==2 && <path d={axis===0?"M"+offset+" "+(-h/2)+"v"+h:"M"+(-w/2)+" "+offset+"h"+w} stroke="currentColor" vectorEffect="non-scaling-stroke" strokeDasharray="4 3"/>}
             {circular && <circle cx={cx} cy={cy} r={Math.max(w, h) / 90} fill="currentColor" />}
           </g>
         </svg>
+        {mirror ? <>
+          <Choice label="Mirror plane" value={String(axis)} choices={{0:"YZ",1:"XZ",2:"XY"}} onChange={v=>setAxis(+v)}/>
+          <NumberBox label={"Plane "+"XYZ"[axis]} unit="µm" value={offset} onChange={setOffset}/>
+          {axis===2 && <small>Copy Z · {copies[0]?.center[2]} µm</small>}
+        </> : <>
         <NumberBox
           label={circular ? "Instances" : "Columns"}
           value={columns}
@@ -83,6 +90,7 @@ export function PatternDialog({
             <NumberBox label="Y pitch" unit="µm" value={dy} onChange={setDy} />
           </>
         )}
+        </>}
         {error && <p role="alert">{error}</p>}
         <button
           className="primary"

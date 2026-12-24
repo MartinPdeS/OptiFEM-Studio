@@ -1,7 +1,7 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The eleven device studies use
+Open **Device experiments** on the home page. The fourteen device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -154,3 +154,45 @@ In **Inverse-designed splitter**, increase the permittivity offset to test
 both signs as well as the nominal design. The optimizer minimizes the largest
 sampled loss. Lower **Maximum fill** to constrain the area-weighted filtered
 density. The three samples cannot guarantee performance between them.
+
+Add-drop ring filter
+--------------------
+
+Choose **Add-drop ring filter**. Set the temperature rise and follow the
+dashed line across the wavelength map. The two traces below it give
+through and drop power at that temperature. Move the pointer or use the
+slider to read both values. **Export spectrum** writes all 8,001 samples
+with wavelength in nm and power in percent.
+
+Widen the input gap. Less power enters the ring. Adjust drop coupling
+to explore the extraction trade-off. Compare the sampled peak with the
+on-resonance reference to detect missed narrow lines. The map uses a
+coarser grid for display. This model assumes one circulating mode,
+opposite couplers and spatially uniform heating. Loss at peak is the
+incident fraction missing from the two outgoing channels.
+
+Ring-assisted interferometer
+----------------------------
+
+Select **Ring-assisted interferometer** and vary **Gap tolerance**.
+The two channels target the bar output at the center wavelength and
+the cross output 0.12 nm higher. The design search samples the nominal
+gap and both endpoints. **Bar priority** weights the two worst losses.
+Select a point on the Pareto curve to inspect a compromise, or choose
+**Apply optimum** for the best sampled weighted score.
+
+The spectrum follows the selected phase at the nominal gap. Compare the
+12, 60 and 360 phase trials to judge search resolution. **Export spectrum**
+saves 401 wavelength samples. This study uses ideal splitters and a
+single-mode ring model. The gap samples do not bound all fabrication errors.
+
+Broadband polarization rotator
+-------------------------------
+
+Set the fast axis to 45° and select **Apply optimum**. The design search
+tests up to 321 thicknesses against 151 wavelengths and three fabrication
+offsets. The nominal map and 1550 nm Mueller matrix follow the selected
+thickness. **Export Mueller spectrum** saves all sixteen entries per
+wavelength. Rotate the fast axis to 25° to see why thickness alone cannot
+restore perfect conversion. The model assumes a lossless retarder with
+constant birefringence at normal incidence.

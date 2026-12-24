@@ -11,6 +11,9 @@ export function ProfileEditor({points,size,snap,commit,fail}:{
   const [selected,select]=useState(0);
   const [orthogonal,lock]=useState(false);
   const index=Math.min(selected,points.length-1);
+  const end=(index+1)%points.length;
+  const dx=(points[end][0]-points[index][0])*size[0], dy=(points[end][1]-points[index][1])*size[1];
+  const length=Math.hypot(dx,dy);
   const profile=draft ?? drag?.points ?? points;
   const apply=(next:Point[])=>{
     if (!validProfile(next)) return fail("Use 3–32 distinct vertices inside the sketch without crossing edges.");
@@ -58,7 +61,7 @@ export function ProfileEditor({points,size,snap,commit,fail}:{
           fill={profile.length<3||validProfile(profile)?"currentColor":"#ef4444"} fillOpacity=".18" stroke="currentColor" strokeWidth=".8"/>
         {!draft && profile.map(([x,y],i)=>{
           const [u,v]=profile[(i+1)%profile.length];
-          return <line key={i} x1={x*100} y1={y*100} x2={u*100} y2={v*100} stroke="transparent" strokeWidth="5"
+          return <line key={i} x1={x*100} y1={y*100} x2={u*100} y2={v*100} stroke={i===index?"#ffa955":"transparent"} strokeWidth={i===index?1.5:5} onClick={()=>select(i)}
             onDoubleClick={()=>{apply([...profile.slice(0,i+1),[(x+u)/2,(y+v)/2],...profile.slice(i+1)]);select(i+1)}}/>;
         })}
         {profile.map(([x,y],i)=><circle key={i} cx={100*x} cy={100*y} r={profile.length>12?1.5:2.4}
@@ -81,6 +84,13 @@ export function ProfileEditor({points,size,snap,commit,fail}:{
       {["X","Y"].map((axis,i)=><NumberBox key={axis+index} label={"Vertex "+axis} shortLabel={axis} unit="µm"
         value={profile[index][i]*size[i]} min={-size[i]/2} max={size[i]/2}
         onChange={v=>{const point=[...points[index]] as Point;point[i]=v/size[i];apply(changed(index,point))}}/>)}
+      <NumberBox label="Edge length" unit="µm" value={length} min={1e-8}
+        help="Resize the highlighted edge from its first vertex along its current direction."
+        onChange={v=>apply(changed(end,[points[index][0]+dx*v/(length*size[0]),points[index][1]+dy*v/(length*size[1])]))}/>
+      <div className="spread">
+        <button disabled={dx===0 || dy===0} onClick={()=>apply(changed(end,[points[end][0],points[index][1]]))}>Horizontal</button>
+        <button disabled={dx===0 || dy===0} onClick={()=>apply(changed(end,[points[index][0],points[end][1]]))}>Vertical</button>
+      </div>
     </>}
   </section>;
 }

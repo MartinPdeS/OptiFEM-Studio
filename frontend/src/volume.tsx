@@ -1,3 +1,5 @@
+import { sampledOptimum } from "./designStudy";
+import { AccuracyTarget } from "./Verification";
 import { FarPattern } from "./results/FarPattern";
 import { useFieldPhase } from "./results/useFieldPhase";
 import { Assembly } from "./Assembly";
@@ -721,7 +723,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const adaptiveMetric = !draft.transient && !draft.equations &&
     !Object.values(draft.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c)
     ? ({heat: "Peak above sink (K)", joule: "Joule power (W)", static: "Stored energy (J)",
-        current: "Joule power (W)", wave: "", scattering: ""})[draft.physics] : "";
+        current: "Joule power (W)", wave: "Transmission", scattering: "Scattering (µm²)"})[draft.physics] : "";
   async function calculate(
     solve: boolean,
     { batch, fit, sizing }: { batch?: boolean; fit?: boolean; sizing?: { model: Volume; region?: number } } = {},
@@ -772,7 +774,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         new Set(inputs.map((model) => model.grid.join())).size < inputs.length
       )
         throw Error("Increase base intervals for three distinct meshes.");
-      if (batch && study.kind === "sensitivity" && study.start === study.end) throw Error("Choose distinct endpoints.");
+      if (batch && ["optimization","sensitivity"].includes(study.kind) && study.start === study.end) throw Error("Choose distinct endpoints.");
       if (solve && inputs.length === 1 && adaptiveMetric && draft.adaptiveTarget) {
         const {model, data} = await runJob<{model: Volume; data: VolumeResult}>(
           {model: draft, quantity: adaptiveMetric, tolerance: draft.adaptiveTarget}, "refine", controller.signal, status);
@@ -809,6 +811,18 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       const results:Run[]=outputs.map((data,i)=>({
         id:++serial.current,project:inputs[i],data,time:new Date().toLocaleTimeString()
       }));
+      if (batch && study.kind==="optimization") {
+        const objective=study.objective!;
+        const values=results.map(r=>r.data.metrics.find(([name])=>name===objective)?.[1]??NaN);
+        const {scores,best}=sampledOptimum(values,study.goal!=="min",!!study.robust);
+        const settings=results.map(r=>parameters(r.project)[study.key][0]);
+        const parameter=study.key.startsWith("size") ? draft.items[+study.key.slice(4)].name+" · size X" : study.key;
+        const optimization={objective,parameter,unit:parameters(draft)[study.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:study.goal??"max",robust:!!study.robust};
+        for(const entry of results) entry.data={...entry.data,optimization};
+        store(prev=>[...results.slice().reverse(),...prev]);
+        if(!background.current){summary([]);displayRun(results[best]);}
+        return;
+      }
       store(prev=>[...results.slice().reverse(),...prev]);
       if(inputs[0]===draft && !background.current)setResult(outputs[0]);
       if (background.current) return;
@@ -1475,6 +1489,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               }
             />
           )}
+          {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
+            <NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
+              help="Total absorbed power from the imported spatial map. Added to material heating. Set to zero to disable."
+              onChange={watts=>edit(d=>{d.deposition!.watts=watts})}/>}
           {boundaries && (
             <Boundaries
               p={p}
@@ -1732,8 +1750,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 targets={mesh?.localTargets}
               />
               {adaptiveMetric && draft.adaptiveTarget && <Group help="Solve on up to four meshes, alternating local refinement and global checks. The target measures successive changes, not an absolute error bound.">
-                <small>{adaptiveMetric}</small>
-                <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
+                <small>{draft.physics==="wave"?"Complex S11 and S21 · incident amplitude":scattering?"Cross sections and energy balance":adaptiveMetric}</small>
+                <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
                 {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}
               </Group>}
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
@@ -1832,7 +1850,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     <span>{run.data.refinement.history.length} meshes</span>
                     {run.data.refinement.history.at(-1)?.change!=null &&
                       <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
-                    <small>{run.data.refinement.quantity.replace(/ \([^)]+\)$/, "")} · {run.data.refinement.tolerance}% target</small>
+                    <small>{(run.project.physics==="wave"?"S11 and S21":run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
                   </div>}
                   {field && (
                     <ResultFields
@@ -1984,6 +2002,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         {result.reusedThermalSystem && <div>Reused thermal system</div>}
                         {result.compute && <div>Compute · {result.compute}</div>}
                         </details>
+                        {result.linearSolve?.warnings?.map(message=><p key={message} role="status">{message}</p>)}
                         {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
                           const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
                           const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
@@ -2027,6 +2046,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                           </button>
                         </Group>
                       )}
+                      {run.data.optimization && <SampledDesign data={run.data.optimization} selected={run.id} available={runs.map(r=>r.id)} open={id=>displayRun(runs.find(r=>r.id===id)!)}/>}
                       <Convergence runs={runs} run={run} />
                       {report.length > 0 && (
                         <Group name="Study series">
@@ -2212,6 +2232,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
                   </label>}
                 </>}
+                {view==="Isosurface" && <label data-help="Display two neighboring transparent surfaces around the measured level. Volume statistics use the center threshold.">Three levels<input type="checkbox" checked={!!options.nestedLevels} onChange={e=>configure({...options,nestedLevels:e.target.checked})}/></label>}
                 {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
                 {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
                   Seed at probes<input type="checkbox" checked={seeded} onChange={e=>configure({...options,probeSeeds:e.target.checked})}/>
@@ -2708,7 +2729,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   onChange={(e) => threshold(+e.target.value)}
                 />
                 <span>
-                  {numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
+                  {view==="Isosurface" && options.nestedLevels ? [-1,0,1].map(offset=>numeric(levelMin+(level+offset*Math.min(level,1-level,0.2))*(levelMax-levelMin))).join(" · ") : numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
                 </span>
                 {above && <output data-help="Volume at or above the isosurface, using linear interpolation inside each displayed tetrahedron.">
                   {numeric(above.volume,4)} µm³ · {numeric(above.percent,4)}%
@@ -2857,4 +2878,24 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       />
     </div>
   );
+}
+
+
+function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeResult["optimization"]>;selected:number;available:number[];open:(id:number)=>void}) {
+  const {settings,unit,values,scores,ids,best,robust,parameter,objective}=data;
+  const minimum=Math.min(...values), span=Math.max(...values)-minimum;
+  const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
+  return <Group name="Optimization">
+    <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>
+    <p>{parameter} · {numeric(settings[best],6)} {unit}</p>
+    <svg role="img" aria-label="Sampled objective" viewBox="0 0 260 90" style={{width:"100%"}}>
+      <polyline points={points.map(p=>p.join(",")).join(" ")} fill="none" stroke="var(--blue)" strokeWidth="1.5"/>
+      {points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i===best?5:3} fill={i===best?"#ffbb51":"var(--blue)"} stroke={ids[i]===selected?"currentColor":"none"}/>)}
+    </svg>
+    <small>{robust?"Worst of three adjacent samples":"Best sampled value"} · {numeric(scores[best]!,6)}</small>
+    <div style={{maxHeight:175,overflowY:"auto"}}>{values.map((v,i)=>
+      <button key={i} disabled={!available.includes(ids[i])} aria-pressed={selected===ids[i]} style={{width:"100%",justifyContent:"space-between"}} onClick={()=>open(ids[i])}>
+        <span>{i===best?"★ ":""}{numeric(settings[i],5)} {unit}</span><span>{numeric(v,6)}</span>
+      </button>)}</div>
+  </Group>;
 }

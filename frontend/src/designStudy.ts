@@ -75,3 +75,12 @@ export function scoreDesign(cases:Record<string,number>[],key:string,goal:string
   if(goal==="Target")return Math.max(...values.map(v=>Math.abs(v-target)));
   return goal==="Maximize"?Math.min(...values):Math.max(...values);
 }
+
+
+export function sampledOptimum(values:number[],maximize:boolean,robust:boolean) {
+  if(values.length<(robust?4:2) || !values.every(Number.isFinite)) throw Error("Choose enough samples and a finite objective at every setting.");
+  const scores = values.map((v,i)=>!robust?v:i===0 || i===values.length-1 ? null :
+    (maximize?Math.min:Math.max)(values[i-1],v,values[i+1]));
+  const {available}=rankDesigns(scores.map(v=>v??NaN),maximize,[],false,0);
+  return {scores,best:available[0]};
+}
