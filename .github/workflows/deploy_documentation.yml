@@ -9,7 +9,10 @@ permissions:
   contents: read
 
 jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
   documentation:
+    needs: engine
     uses: MartinPdeS/MPSActions/.github/workflows/build_documentation.yml@v2
     with:
       python-version: "3.13"

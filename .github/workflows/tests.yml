@@ -11,7 +11,12 @@ permissions:
   contents: read
 
 jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
+    with:
+      versions: "3.12 3.13 3.14"
   tests:
+    needs: engine
     uses: MartinPdeS/MPSActions/.github/workflows/run_tests.yml@v2
     with:
       python-versions: '["3.12", "3.13", "3.14"]'

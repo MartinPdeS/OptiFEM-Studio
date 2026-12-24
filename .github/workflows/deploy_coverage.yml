@@ -9,7 +9,10 @@ permissions:
   contents: read
 
 jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
   coverage:
+    needs: engine
     if: github.event_name == 'push' || (github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]')
     permissions:
       contents: write

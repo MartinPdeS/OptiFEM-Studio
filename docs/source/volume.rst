@@ -789,8 +789,8 @@ For a box, cylinder or extrusion with unbound Z position and depth,
 open **Extend end face** and enter a distance. **Extend +Z** or
 **Extend −Z** changes one end while keeping the other fixed.
 
-Redraw a footprint and inspect the assembly
-------------------------------------------
+Sketch and inspect an assembly
+------------------------------
 
 Choose **Geometry → Add → Extrusion**. In **XY sketch**, use **Redraw**
 and click the points of your outline in order. **Close profile** accepts
