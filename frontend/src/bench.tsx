@@ -1,11 +1,8 @@
 import { Options } from "./options";
-import { expressions, resolve } from "./parameters";
+import { expressions } from "./parameters";
 import { useState, useRef, useEffect } from "react";
 import { Play } from "lucide-react";
-import type { Project } from "./model";
 import { numeric } from "./model";
-import type { Volume } from "./solid";
-import { prepare } from "./project3";
 
 export type Dial = { key: string; value: number; unit: string; set: (value: number) => void };
 export function ExperimentControls({
@@ -145,32 +142,4 @@ export function Promote({
       ))}
     </Options>
   );
-}
-export function globalDials<T extends Project | Volume>(
-  model: T,
-  commit: (model: T) => void,
-  fail: (message: string) => void,
-): Dial[] {
-  const lines = (model.parameters ?? "").split("\n");
-  return lines.flatMap((line, index) => {
-    const match = line.match(/^\s*(\w+)\s*=\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(nm|um|µm|mm|m)\s*$/);
-    if (!match) return [];
-    const [, key, value, unit] = match;
-    return [
-      {
-        key,
-        unit,
-        value: Number(value),
-        set: (v: number) => {
-          const next = structuredClone(model);
-          next.parameters = lines.map((s, i) => (i === index ? key + " = " + v + " " + unit : s)).join("\n");
-          try {
-            commit((next.format === 2 ? resolve(next) : prepare(next)) as T);
-          } catch (error) {
-            fail((error as Error).message);
-          }
-        },
-      },
-    ];
-  });
 }

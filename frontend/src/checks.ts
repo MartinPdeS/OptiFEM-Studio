@@ -82,6 +82,14 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
   if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < 0.1) : mesh.quality.minimum < 0.1))
     findings.push({ mode: "Mesh", message: "Element quality below 0.1. Inspect the grid.", severity: "Warning" });
   if (mesh?.fields.length) {
+    for (const [label, imbalance] of [["Current",mesh.currentImbalance],["Charge",mesh.chargeImbalance]] as const)
+      if (imbalance !== undefined && imbalance > 1)
+        findings.push({mode:"Study",severity:"Warning",message:label+" imbalance exceeds 1%. Check the contacts and solver residuals."});
+    if (mesh.refinement && mesh.refinement.reason !== "Target met")
+      findings.push({mode:"Mesh",severity:"Warning",message:mesh.refinement.reason+". Mesh sensitivity target was not demonstrated."});
+    for (const [name,value] of mesh.metrics)
+      if ((name === "Relative residual" || name.endsWith(" · residual")) && Number(value) > 1e-5)
+        findings.push({mode:"Study",severity:"Warning",message:name+" exceeds 10⁻⁵. Check solver convergence."});
     if (mesh.heatImbalance !== undefined && mesh.heatImbalance > 1)
       findings.push({ mode: "Mesh", severity: "Warning",
         message: "Heat imbalance exceeds 1%. Check the heat sink and refine the mesh." });

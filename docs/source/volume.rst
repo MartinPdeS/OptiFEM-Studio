@@ -181,7 +181,7 @@ and field palettes keep their own scales.
    Domain faces, entire named surfaces, axis-aligned box sides and
    cylinder caps follow mesh changes. Reselect mesh triangles after
    remeshing, including flat faces picked on rotated boxes or extrusions.
-   Reassign a contact if you rename its solid. Fixed values apply to
+   Named contacts follow unique solid renames. Fixed values apply to
    all vertices of the selection. Shared vertices cannot take conflicting
    values. Full-wave ports remain on the two z planes.
 #. In **Mesh**, use a preset or enter a target spacing. Edit X, Y and Z

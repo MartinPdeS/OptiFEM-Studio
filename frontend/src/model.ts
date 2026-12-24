@@ -5,6 +5,8 @@ export type Tool = Kind | "select" | "pan";
 export type View = "design" | "mesh" | "result";
 export type Selection = number | "domain" | "physics" | "boundary" | "study" | "mesh" | "result" | "sweep";
 export type Material = {
+  spectrum?: import("./spectra").Spectrum;
+  alpha?: number;
   capacity?: number;
   model?: string;
   loss?: number;
@@ -37,6 +39,7 @@ type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambi
 export type Project = {
   name: string;
   parameters?: string;
+  domainBindings?: Partial<Record<"w" | "h", string>>;
   guides?: Point[];
   format: 2;
   feedback?: number;
@@ -63,6 +66,9 @@ export type Result = {
   observables: [string, number][];
   quality: number[];
   peakBytes?: number;
+  refinement?: import("./Verification").Refinement;
+  currentImbalance?: number;
+  chargeImbalance?: number;
   heatImbalance?: number;
   timeline?: { duration: number; samples: number[][][]; ranges: [number, number][] };
   diagnostics?: { unknowns: number; residuals: number[] };
@@ -195,7 +201,9 @@ export function supportsTime(p: Project) {
 }
 export function parse(doc: Project) {
   const scalar = (m: Material) => {
-    const { model, loss, tensor, capacity, ...plain } = m;
+    const { model, loss, tensor, capacity, spectrum, alpha, ...plain } = m;
+    if (spectrum !== undefined && (!spectrum || model || tensor)) throw Error("Choose one optical model.");
+    if (alpha !== undefined && (!Number.isFinite(alpha) || Math.abs(alpha)>1)) throw Error("Invalid resistivity slope.");
     if (capacity !== undefined && (!Number.isFinite(capacity) || capacity < 1)) throw Error("Invalid heat capacity.");
     if (model !== undefined) validate(model, "");
     if (loss !== undefined) validate(loss, 0);
@@ -207,7 +215,7 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, guides, equations, feedback, coupling, bend, featureResolution, transient, ...base } = doc;
+  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, featureResolution, transient, ...base } = doc;
   if (transient !== undefined) {
     validate(transient, { duration: 0, steps: 0, initial: 0, profile: "" });
     if (!supportsTime(doc) || !["uniform", "pulses"].includes(transient.profile) || transient.initial < 0 ||
@@ -224,6 +232,9 @@ export function parse(doc: Project) {
   if (featureResolution !== undefined && ![1, 2, 3].includes(featureResolution))
     throw Error("Invalid feature resolution.");
   if (parameters !== undefined && (typeof parameters !== "string" || parameters.length > 4096)) throw Error();
+  if (domainBindings !== undefined && (!domainBindings || typeof domainBindings !== "object" || Array.isArray(domainBindings) ||
+      Object.entries(domainBindings).some(([key, value]) => !["w", "h"].includes(key) || typeof value !== "string")))
+    throw Error("Invalid domain bindings.");
   if (guides !== undefined) {
     if (!Array.isArray(guides) || guides.length > 50) throw Error();
     guides.forEach((v) => validate(v, [0, 0]));

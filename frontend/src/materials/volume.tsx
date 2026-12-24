@@ -1,15 +1,16 @@
+import { SpectrumInput } from "./SpectrumInput";
 import { formatQuantity } from "../quantities";
 import { useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { MaterialRegions, RegionCoefficients } from "./regions";
 import { Options } from "../options";
-import { Group, Choice, NumberBox } from "../controls";
+import { Group, Choice, NumberBox, MaterialSlope } from "../controls";
 import { assign, materialId } from "../project3";
 import { indexAt, solids } from "../parameters";
 import { color, numeric } from "../model";
 import type { Medium, VolumeSelection } from "../solid";
 
-const labels: Record<keyof Medium, [string, string]> = {
+const labels: Record<Exclude<keyof Medium,"alpha">, [string, string]> = {
   n: ["Refractive index", ""],
   loss: ["Extinction κ", ""],
   eps: ["Relative ε", ""],
@@ -27,7 +28,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
   const canAssign = p.media!.length > 1;
   const pair = items.length === 2 && p.media!.length === 2;
-  const fields: (keyof Medium)[] =
+  const fields: Exclude<keyof Medium,"alpha">[] =
     p.physics === "wave" || p.physics === "scattering"
       ? p.physics === "scattering" && p.irradiance !== undefined
         ? ["n", "loss", "k"]
@@ -136,7 +137,7 @@ export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "s
   const id = chosen && p.media!.some((m) => m.id === chosen) ? chosen : materialId(p, selected);
   const entry = p.media!.find((m) => m.id === id)!;
   const assigned = items.filter((i) => materialId(p, i) === entry.id);
-  function property(k: keyof Medium) {
+  function property(k: Exclude<keyof Medium,"alpha">) {
     return (
       <NumberBox
         key={k}
@@ -161,6 +162,7 @@ export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "s
         id,
         name,
         model: copy ? entry.model : undefined,
+        spectrum: copy ? entry.spectrum : undefined,
         mat: copy ? { ...entry.mat } : { n: 1, loss: 0, k: 1, sigma: 1, eps: 1, q: 0 },
       });
     });
@@ -256,13 +258,16 @@ export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "s
           </div>
         </Group>
         <Group name="Optical properties">
-          <Choice
+          {!model && <SpectrumInput table={entry.spectrum} nm={p.wavelength*1000} apply={table=>edit(d=>{
+            d.media!.find(m=>m.id===entry.id)!.spectrum=table;
+          })}/>}
+          {!entry.spectrum && <Choice
             label="Optical model"
             help="A dispersive model changes only the real part of the refractive index with wavelength. Extinction is set separately."
             value={entry.model ?? ""}
             choices={{ "": "Constant n", ...Object.fromEntries(Object.entries(solids).map(([k, v]) => [k, v[0]])) }}
             onChange={(v) => edit((d) => (d.media!.find((m) => m.id === entry.id)!.model = v || undefined))}
-          />
+          />}
           {model && (
             <>
               <svg viewBox="0 0 240 52" className="spark">
@@ -287,11 +292,13 @@ export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "s
               </p>
             </>
           )}
-          {(["n", "loss"] as const).map((k) => (model && k === "n" ? null : property(k)))}
+          {entry.spectrum ? <p>n = {numeric(entry.mat.n,6)} · κ = {numeric(entry.mat.loss,6)} at {p.wavelength} µm</p> : (["n", "loss"] as const).map((k) => (model && k === "n" ? null : property(k)))}
         </Group>
         <Group name="Electrical properties">
           {property("eps")}
           {property("sigma")}
+          {p.feedback!==undefined && <MaterialSlope fallback={p.feedback} value={entry.mat.alpha}
+            set={alpha=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.alpha=alpha})}/>}
         </Group>
         <Group name="Thermal properties">{property("k")}</Group>
       </div>

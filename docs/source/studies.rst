@@ -38,7 +38,8 @@ Multiphysics experiments
   and compare the temperature with the connected result. Turn on
   **Temperature → resistivity** for a 2D DC and heat study. In 3D,
   choose **Change physics → Electrothermal feedback** instead.
-  The same coefficient α applies to all regions.
+  The physics coefficient α is the default. Override it per material
+  in **Material library** when feedback is active.
   Resistivity is its reference value times 1 + α(T − 293.15 K).
   The iteration uses cell means and 65% relaxation. It stops at a maximum
   unrelaxed defect of 0.0001 K and fails after 40 pairs of solves or

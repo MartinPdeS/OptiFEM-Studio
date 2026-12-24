@@ -47,9 +47,8 @@ export function PhysicsSections({
   );
 }
 
-export function ModelEquations({ model, editor }: { model: Project | Volume; editor?: Editor }) {
-  const [choosing, choose] = useState(false);
-  const rows: [EquationKind, string, React.ReactNode][] = [];
+export function equationRows(model: Project | Volume) {
+  const rows: [EquationKind, string, string][] = [];
   if (model.equations) {
     for (const [i, field] of model.equations.entries()) {
       const values = [field, ...Object.values(field.regions)];
@@ -92,7 +91,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
       ]);
     }
     if (heat)
-      rows.push(["heat", "Heat transfer", <>{model.format === 2 && model.transient ? "ρc ∂T/∂t " : ""}−∇·(k∇T) = Q{joule ? " + σ|∇V|²" : absorption ? <sub>abs</sub> : null}</>]);
+      rows.push(["heat", "Heat transfer", (model.format === 2 && model.transient ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? " + σ|∇V|²" : absorption ? "abs" : "")]);
     if (joule && model.feedback !== undefined) rows.push(["joule", "Resistivity feedback", "ρ(T) = ρ₀[1 + α(T − T₀)]"]);
   }
 
@@ -100,6 +99,12 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
     const sequence = ["static", "current", "heat", "joule", "wave"];
     rows.sort((a, b) => sequence.indexOf(a[0]) - sequence.indexOf(b[0]));
   }
+  return rows;
+}
+
+export function ModelEquations({ model, editor }: { model: Project | Volume; editor?: Editor }) {
+  const [choosing, choose] = useState(false);
+  const rows = equationRows(model);
   if (!editor && !rows.length) return null;
   const singleField = rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
   const choices: PhysicsChoice[] = ["heat", "static", "current", "joule", "electrothermal", "wave", "scattering"];

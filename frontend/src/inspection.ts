@@ -42,6 +42,7 @@ export function pattern(
       if (copy.kind === "box" || copy.kind === "extrusion")
         copy.angle = ((source.angle ?? 0) + (360 * i) / columns) % 360;
     } else copy.center = [x + dx * (i % columns), y + dy * Math.floor(i / columns), z];
+    delete copy.centerBindings;
     copy.center = copy.center.map((t) => +t.toPrecision(12)) as Vec;
     copies.push(copy);
   }

@@ -48,6 +48,16 @@ export function Bindings({ model, apply, initial = -1 }: { initial?: number; mod
           </label>
         ),
       )}
+      {item && ["x", "y", "z"].map((axis,i) => (
+        <label key={axis}>Center {axis}
+          <input aria-label={"Center expression " + axis} maxLength={180} placeholder={item.center[i] + " µm"}
+            value={item.centerBindings?.[i] ?? ""} onChange={event => {
+              const next = structuredClone(draft);
+              (next.items[selected].centerBindings ??= ["", "", ""])[i] = event.target.value;
+              set(next);
+            }}/>
+        </label>
+      ))}
       <Promote
         values={target.size.map((value, axis) => ({
           value, axis, name: round ? (axis === 0 ? "diameter" : "depth") : "size" + "XYZ"[axis],

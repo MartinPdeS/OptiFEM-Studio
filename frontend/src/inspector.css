@@ -237,3 +237,14 @@
     width: 16px;
   }
 }
+
+.verify-study {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.verify-study table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.verify-study :is(th,td) {text-align:right;padding:5px 2px}
+.verify-study :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}

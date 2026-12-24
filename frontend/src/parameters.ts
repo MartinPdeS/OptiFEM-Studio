@@ -1,3 +1,4 @@
+import { opticalSample } from "./spectra";
 import type { Project } from "./model";
 export const solids: Record<string, [string, number, number, number, number[][], string]> = {
   silica: [
@@ -104,11 +105,25 @@ export function evaluate(source: string, vars: Map<string, Value>, scales = unit
 
 export function expressions(input: string) {
   const vars = new Map<string, Value>();
+  const definitions = new Map<string, string>();
   for (const line of input.split("\n").filter((x) => x.trim())) {
     const match = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
-    if (!match || vars.has(match[1]) || Object.hasOwn(units, match[1])) throw Error("Use unique names, one per line");
-    vars.set(match[1], evaluate(match[2], vars));
+    if (!match || definitions.has(match[1]) || Object.hasOwn(units, match[1])) throw Error("Use unique names, one per line");
+    definitions.set(match[1], match[2]);
   }
+  const visiting = new Set<string>();
+  function visit(name: string) {
+    if (vars.has(name)) return;
+    if (visiting.has(name)) throw Error("Circular parameter reference involving " + name);
+    visiting.add(name);
+    const source = definitions.get(name)!;
+    for (const token of source.match(tokenPattern) ?? []) {
+      if (definitions.has(token)) visit(token);
+    }
+    vars.set(name, evaluate(source, vars));
+    visiting.delete(name);
+  }
+  for (const name of definitions.keys()) visit(name);
   return {
     vars,
     length: (expr: string) => {
@@ -120,6 +135,13 @@ export function expressions(input: string) {
 }
 export function resolve(p: Project) {
   const { length } = expressions(p.parameters ?? "");
+  for (const key of ["w", "h"] as const) {
+    const source = p.domainBindings?.[key];
+    if (!source?.trim()) continue;
+    const value = length(source);
+    if (value < 0.001 || value > 1e5) throw Error("Domain dimensions must be 0.001–100000 µm.");
+    p[key] = value;
+  }
   for (const s of p.items) {
     for (const k of ["x", "y", "w", "h"] as const)
       if (s.bind?.[k]) {
@@ -128,6 +150,26 @@ export function resolve(p: Project) {
       }
     if (s.kind === "circle") s.h = s.w;
   }
-  for (const m of [p.bg, ...p.items.map((s) => s.mat)]) if (m.model) m.n = indexAt(m.model, p.study.wavelength);
+  for (const m of [p.bg, ...p.items.map((s) => s.mat)]) {
+    if(m.spectrum) Object.assign(m,opticalSample(m.spectrum,p.study.wavelength));
+    else if(m.model) m.n = indexAt(m.model, p.study.wavelength);
+  }
   return p;
+}
+
+// Each setter edits only its own definition so paired design axes compose.
+export function parameterInputs(model: { parameters?: string }) {
+  return (model.parameters ?? "").split("\n").flatMap((line,index) => {
+    const match = line.match(/^\s*(\w+)\s*=\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(nm|um|µm|mm|m)\s*$/);
+    if (!match) return [];
+    const [, name, value, unit] = match;
+    return [{
+      key: "Parameter · " + name, unit, value: Number(value),
+      set: (target: { parameters?: string }, next: number) => {
+        const lines = target.parameters!.split("\n");
+        lines[index] = name + " = " + next + " " + unit;
+        target.parameters = lines.join("\n");
+      },
+    }];
+  });
 }

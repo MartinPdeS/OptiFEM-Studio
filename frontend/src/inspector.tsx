@@ -1,3 +1,4 @@
+import { Verification, type VerifiedRun } from "./Verification";
 import { Bindings } from "./bindings";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
 import { BookOpen, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
@@ -15,6 +16,7 @@ type Props = {
   openLibrary: () => void;
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
+  verified: (run: VerifiedRun) => void;
   canPublish: boolean;
   figureTitle?: string;
   scale?: import("./publication").FigureScale;
@@ -37,6 +39,7 @@ type Props = {
 };
 
 export function Inspector({
+  verified,
   openLibrary,
   ref,
   locate,
@@ -203,6 +206,10 @@ export function Inspector({
                       <p>
                         {data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements
                       </p>
+                      {data.fields.length > 0 && <Verification model={inspected} data={data} disabled={busy}
+                        complete={next=>{verified(next);open(null)}}/>}
+                      {data.currentImbalance !== undefined && <p>Current imbalance · {data.currentImbalance.toPrecision(3)}%</p>}
+                      {data.chargeImbalance !== undefined && <p>Charge imbalance · {data.chargeImbalance.toPrecision(3)}%</p>}
                       {data.heatImbalance !== undefined && (
                         <p>
                           Heat imbalance · {data.heatImbalance.toPrecision(3)}%
@@ -243,10 +250,7 @@ export function Inspector({
                       ))}
                     </>
                   )}
-                  <p>
-                    Mesh sensitivity · use Study → Design &amp; convergence. Check domain sensitivity separately by
-                    moving the outer walls.
-                  </p>
+                  <p>Check domain sensitivity separately by moving the outer walls.</p>
                 </>
               )}
               {page === "Runs" && (
@@ -358,7 +362,7 @@ export function Inspector({
                           : "Vector polygons use the selected color scale and raw cell samples."}{" "}
                         CSV and Python use the selected run. Derived fields are listed in the report.
                       </p>
-                      {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF"].map((item, i) => (
+                      {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF", "VTK", "LaTeX"].map((item, i) => (
                         <button
                           key={item}
                           onClick={() => {
@@ -369,7 +373,7 @@ export function Inspector({
                               solved ?? model,
                               data!,
                               field,
-                              ["html", "svg", "png", "csv", "py", "print"][i],
+                              ["html", "svg", "png", "csv", "py", "print", "vtk", "tex"][i],
                               font,
                               width,
                               scale,

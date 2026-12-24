@@ -1,3 +1,4 @@
+import { dispersionRows } from "./designStudy";
 import { Options } from "./options";
 import { useState } from "react";
 import { Download } from "lucide-react";
@@ -25,6 +26,8 @@ export function Sweep({ project, plan, change, scan, busy }: {
   const ys = scan?.rows.map((r) => r[metric + 1]) ?? [];
   const low = Math.min(...ys),
     high = Math.max(...ys);
+  const dispersion = scan && scan.key==="Wavelength" && scan.rows.length>=3 && scan.labels[metric]?.endsWith("Re(neff)")
+    ? dispersionRows(scan.rows,metric+1) : [];
   return (
     <>
       <fieldset disabled={busy} className="sweep-inputs">
@@ -104,6 +107,11 @@ export function Sweep({ project, plan, change, scan, busy }: {
             <Download />
             Export sweep
           </button>
+          {dispersion.length>0 && <>
+            <p>Group index · {numeric(dispersion[Math.floor(dispersion.length/2)][1],6)} at {numeric(dispersion[Math.floor(dispersion.length/2)][0],6)} nm</p>
+            <button data-help="Centered differences by mode rank. Check mode identity and wavelength step before interpreting dispersion."
+              onClick={()=>download(["wavelength_nm,group_index,D_ps_per_nm_km",...dispersion.map(row=>row.join(","))].join("\n"),"dispersion.csv")}>Export dispersion</button>
+          </>}
         </Group>
       )}
     </>

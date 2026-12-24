@@ -1,3 +1,7 @@
+import { equationRows } from "./guide";
+import { checks } from "./checks";
+import { section } from "./tetra";
+import { color } from "./model";
 import {captureScene} from "./camera";
 import { runtime, downloadBlob } from "./archive";
 import { download, type Project, type Result } from "./model";
@@ -67,6 +71,52 @@ export async function publish(
 ) {
   const selected = data.fields[field],
     name = model.name + "-" + selected.name;
+  if(format==="tex"){
+    const substitutions:Record<string,string>={"\\":"\\textbackslash{}","{":"\\{","}":"\\}","%":"\\%","&":"\\&","#":"\\#","$":"\\$","_":"\\_","^":"\\textasciicircum{}","~":"\\textasciitilde{}"};
+    const symbols:Record<string,string>={"∇":"nabla","σ":"sigma","ρ":"rho","α":"alpha","ε":"varepsilon","∂":"partial","Ω":"Omega","Δ":"Delta","→":"rightarrow","₀":"_0","ᵣ":"_r","ₛ":"_s"};
+    const tex=(v:unknown)=>String(v).replace(/[\\{}%&#$_^~]/g,c=>substitutions[c]).replace(/[\r\n]/g," ")
+      .replace(/[∇σραε∂ΩΔ→₀ᵣₛ]/g,c=>"\\ensuremath{"+(symbols[c].startsWith("_")?"{}":"\\")+symbols[c]+"}");
+    const body = [
+      "% Compile with LuaLaTeX using a font covering your model's symbols.",
+      "\\documentclass{article}","\\usepackage{fontspec,longtable}","\\begin{document}",
+      "\\section*{"+tex(model.name)+"}","OptiFEM "+tex(data.engine??"")+" / "+data.points.length+" nodes / "+data.cells.length+" elements",
+      "\\subsection*{Governing equations}",...equationRows(model).map(([,label,eq])=>tex(label)+" --- "+tex(eq)+"\\par"),
+      "\\subsection*{Study metrics}","\\begin{longtable}{p{.57\\linewidth}p{.32\\linewidth}}",
+      ...data.metrics.map(([key,value])=>tex(key)+" & "+tex(value)+" \\\\"),"\\end{longtable}",
+      "\\subsection*{Verification}", ...checks(model,data).map(issue=>tex(issue.message)+"\\par"),
+    ];
+    if(data.refinement)body.push(tex(data.refinement.quantity)+" --- "+tex(data.refinement.reason),
+      "\\begin{longtable}{lrrr}Step & Cells & Value & Change (\\%) \\\\",
+      ...data.refinement.history.map(row=>[row.step,row.elements,row.value.toPrecision(6),row.change?.toPrecision(3)??"--"].map(tex).join(" & ")+" \\\\"),
+      "\\end{longtable}");
+    download([...body,"\\end{document}"].join("\n"),name+".tex");
+    return;
+  }
+  if (format === "vtk") {
+    const volume = "volumes" in data;
+    const lines = ["# vtk DataFile Version 3.0","OptiFEM Studio - coordinates in metres","ASCII","DATASET UNSTRUCTURED_GRID",
+      "POINTS "+data.points.length+" double"];
+    for(const point of data.points) lines.push([point[0]*1e-6,point[1]*1e-6,(point[2]??0)*1e-6].join(" "));
+    lines.push("CELLS "+data.cells.length+" "+data.cells.length*(volume?5:4));
+    for(const cell of data.cells)lines.push(cell.length+" "+cell.join(" "));
+    lines.push("CELL_TYPES "+data.cells.length,data.cells.map(()=>volume?10:5).join("\n"),
+      "CELL_DATA "+data.cells.length,"SCALARS region int 1","LOOKUP_TABLE default",data.labels.join("\n"));
+    for(const location of ["cell","point"]) {
+      if(location==="point"){
+        if(!volume)break;
+        lines.push("POINT_DATA "+data.points.length);
+      }
+      data.fields.forEach((f,i)=>{
+        const id="f"+(i+1)+"_"+(f.name+"_"+f.unit).replaceAll("µ","u").replaceAll("²","2").replaceAll("³","3").replace(/[^a-zA-Z0-9_]+/g,"_");
+        const values=location==="point" || !volume ? f.values : "cellValues" in f ? f.cellValues : undefined;
+        if(values)lines.push("SCALARS "+id+" double 1","LOOKUP_TABLE default",values.join("\n"));
+        const vectors="vectors" in f ? f.vectors : "planar" in f ? f.planar : undefined;
+        if(location==="cell" && vectors)lines.push("VECTORS "+id+"_vector double",vectors.map(v=>[v[0],v[1],v[2]??0].join(" ")).join("\n"));
+      });
+    }
+    download(lines.join("\n")+"\n",name+".vtk");
+    return;
+  }
   const samples =
     "volumes" in data
       ? data.points
@@ -221,18 +271,6 @@ export async function publish(
     " (" +
     escape(selected.unit) +
     ")</text></svg>";
-  if (format === "print") {
-    const frame = document.createElement("iframe");
-    frame.style.cssText = "position:fixed;left:-200vw;top:0;width:100vw;height:100vh;border:0";
-    document.body.appendChild(frame);
-    const doc = frame.contentDocument!;
-    doc.body.innerHTML = "<style>@page{size:landscape;margin:10mm}body{margin:0}svg{width:100%;height:95vh}</style>" + svg;
-    const printWindow = frame.contentWindow!;
-    printWindow.onafterprint = () => frame.remove();
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    printWindow.print();
-    return;
-  }
   const image = new Blob([svg], { type: "image/svg+xml" });
   if (format === "svg") {
     downloadBlob(image, name + ".svg");
@@ -257,36 +295,76 @@ export async function publish(
     return;
   }
   const meta = await runtime();
-  const html =
-    '<!doctype html><meta charset="utf-8"><title>' +
-    escape(model.name) +
-    "</title><style>body{font:16px system-ui;color:#163051;margin:4% auto;max-width:960px}svg{width:100%;height:auto}td{padding:7px;border-bottom:1px solid #ccd}pre{white-space:pre-wrap}</style><h1>" +
-    escape(model.name) +
-    "</h1><p>OptiFEM " +
-    escape(data.engine ?? meta.engine) +
-    " · Studio " +
-    escape(meta.studio) +
-    " · " +
-    new Date().toISOString() +
-    "</p><p>" +
-    data.points.length +
-    " nodes · " +
-    data.cells.length +
-    " elements</p>" +
-    svg +
-    "<h2>Study metrics</h2><table>" +
-    data.metrics.map(([k, v]) => "<tr><td>" + escape(k) + "</td><td>" + escape(v) + "</td></tr>").join("") +
-    "</table><h2>Inputs and derived fields</h2><pre>" +
-    escape(
-      JSON.stringify(
-        {
-          model,
-          fields: data.fields.map(({ values, ...f }) => ({ name: f.name, unit: f.unit, expression: f.expression })),
-        },
-        null,
-        2,
-      ),
-    ) +
-    "</pre>";
+  const study = data.refinement;
+  const findings = checks(model,data);
+  const rows = (items:unknown[][])=>items.map(row=>"<tr>"+row.map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
+  const verification:unknown[][] = [
+    ["Lowest element quality","volumes" in data ? data.quality.minimum : Math.min(...data.quality)],
+    ...[["Heat",data.heatImbalance],["Charge",data.chargeImbalance],["Current",data.currentImbalance]].flatMap(([key,value])=>
+      typeof value==="number"?[[key+" imbalance",value.toPrecision(4)+"%"]]:[]),
+    ...findings.map(f=>[f.severity+" · "+f.mode,f.message]),
+  ];
+  if ("volumes" in data) {
+    if(data.electricResidual!==undefined)verification.push(["Electrical free-node residual",data.electricResidual]);
+    if(data.thermalResidual!==undefined)verification.push(["Thermal free-node residual (W)",data.thermalResidual]);
+  }
+  const history=study?.history.map(r=>[r.step,r.elements,+r.value.toPrecision(8),r.change===null?"—":+r.change.toPrecision(4)+"%"])??[];
+  const equations=equationRows(model).map(([,label,equation])=>[label,equation]);
+  const cut="volumes" in data?section(data,selected.values,2,0,false):null;
+  const coordinates=cut?.vertices??data.points;
+  const triangles=cut?.triangles??data.cells;
+  const [dx,dy]=model.format===3?model.size:[model.w,model.h];
+  const canvas=document.createElement("canvas");
+  canvas.width=1200;canvas.height=600;
+  const pen=canvas.getContext("2d")!, factor=Math.min(1160/dx,560/dy);
+  const images=[false,true].map(wire=>{
+    pen.fillStyle="#f1f5fa";pen.fillRect(0,0,1200,600);
+    triangles.forEach((cell,i)=>{
+      const label=data.labels[cut?cut.owners[i]:i];
+      pen.beginPath();
+      for(const node of cell){
+        const [x,y]=coordinates[node];
+        pen.lineTo(600+factor*x,300-factor*y);
+      }
+      pen.closePath();
+      pen.fillStyle=label?color(label-1):"#dbe7f0";
+      pen.fill();
+      pen.strokeStyle=wire?"#28435b":pen.fillStyle;
+      pen.lineWidth=wire?0.75:1;
+      pen.stroke();
+    });
+    return canvas.toDataURL();
+  });
+  const dimensions=model.format===3?model.size:[model.w,model.h];
+  const materials=[["Background",model.bg],...model.items.filter(s=>s.op==="layer").map(s=>[s.name,s.mat] as const)] as [string,typeof model.bg][];
+  const html=`<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(model.name)}</title>
+  <style>body{font:15px/1.5 system-ui;color:#172e44;max-width:950px;margin:4% auto;padding:0 24px}header{border-top:5px solid #087c86;padding-top:16px;color:#087c86}h1{font-size:32px;margin:10px 0}h2{font-size:19px;border-bottom:1px solid #87aaba;padding-bottom:5px;break-after:avoid}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}tr{break-inside:avoid}td,th{text-align:left;padding:6px;border-bottom:1px solid #d5e0ec}th{background:#edf4fa}img{width:49%}svg{width:100%;height:auto;max-height:70vh}figure{margin:0;break-inside:avoid}pre,td{overflow-wrap:anywhere;white-space:pre-wrap}pre{font:12px monospace}small{color:#49637b}@media print{body{margin:0;padding:0;font-size:10pt}details{display:none}svg{max-height:135mm}}</style>
+  <header>OptiFEM Studio ${escape(meta.studio)} · ENGINE ${escape(data.engine??meta.engine)} · ${new Date().toISOString()}</header>
+  <h1>${escape(model.name)}</h1>${model.format}D · ${escape(dimensions.join(" × "))} µm · ${data.points.length} nodes · ${data.cells.length} elements
+  <figure>${svg}</figure><h2>Study metrics</h2><table>${rows(data.metrics)}</table>
+  <h2>Verification</h2><table>${rows(verification)}</table>
+  ${study?`<h2>Mesh sensitivity · ${escape(study.quantity)}</h2><p>${escape(study.reason)} · target ${escape(study.tolerance)}%</p><table><tr><th>Step</th><th>Elements</th><th>Value</th><th>Change</th></tr>${rows(history)}</table>`:"<p>No adaptive mesh history recorded for this run.</p>"}
+  <p>Changes between meshes measure sensitivity. Residuals and balance checks alone cannot establish physical accuracy.</p>
+  <h2>Material regions and mesh${cut?" · z = 0 µm":""}</h2><figure>${images.map((src,i)=>'<img alt="'+(i?"Mesh":"Regions")+'" src="'+src+'">').join(" ")}</figure>
+  <h2>Governing equations</h2><table>${rows(equations)}</table>
+  <h2>Material inputs</h2><table><tr><th>Region</th><th>n</th><th>εᵣ</th><th>σ (S/m)</th><th>k (W/m K)</th><th>Q (W/m³)</th></tr>${rows(materials.map(([label,m])=>[label,m.n,m.eps,m.sigma,m.k,m.q]))}</table>
+  <h2>Boundary and study inputs</h2><pre>${escape(JSON.stringify(model.format===2?{boundaries:model.bc,study:model.study,transient:model.transient,coupling:model.coupling,feedback:model.feedback}:Object.fromEntries(Object.entries(model).filter(([k])=>!["items","media","bg"].includes(k))),null,2))}</pre>
+  <details><summary>Inputs and derived fields</summary><pre>${escape(JSON.stringify({model,fields:data.fields.map(({name,unit,expression})=>({name,unit,expression}))},null,2))}</pre></details></html>`;
+  if (format === "print") {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;left:-200vw;top:0;width:100vw;height:100vh;border:0";
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument!;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    await Promise.all(Array.from(doc.images, img=>img.decode()));
+    const printWindow = frame.contentWindow!;
+    printWindow.onafterprint = () => frame.remove();
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    printWindow.print();
+    return;
+  }
   downloadBlob(new Blob([html], { type: "text/html" }), name + ".html");
 }

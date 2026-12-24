@@ -1,3 +1,4 @@
+import { parameterInputs } from "./parameters";
 import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
 import { useState, useMemo, useRef, useEffect } from "react";
@@ -418,6 +419,7 @@ export function parameters(p: Volume) {
   p.items.forEach((s, i) => {
     if (!s.bindings?.[0]) values["size" + i] = [s.size[0], "µm"];
   });
+  for (const input of parameterInputs(p)) values[input.key] = [input.value,input.unit];
   return values;
 }
 export function variants(p: Volume, study: Series) {
@@ -442,6 +444,10 @@ export function variants(p: Volume, study: Series) {
           d,
           p.grid.map((n, i) => (i === 2 && p.physics === "wave" && p.pml ? n : Math.max(2, Math.round(n * v)))) as Vec,
         );
+    } else if (key.startsWith("Parameter · ")) {
+      const input = parameterInputs(d).find(item => item.key === key);
+      if (!input) throw Error("Choose an existing parameter.");
+      input.set(d,v);
     } else if (key.startsWith("eq.")) {
       const [, index, coefficient] = key.split(".");
       if (

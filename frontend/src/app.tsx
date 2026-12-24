@@ -1,3 +1,4 @@
+import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
 import { physicsKind } from "./modes";
 import { StudioBar } from "./StudioBar";
@@ -175,6 +176,10 @@ function App() {
   async function open(file?: File) {
     if (!file) return;
     try {
+      if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
+        add(await importLayout(file));
+        return;
+      }
       const archive = await openArchive(file);
       if (archive.kind === "volume") {
         if (
@@ -197,8 +202,8 @@ function App() {
           throw Error();
         add(doc, undefined, undefined, archive.state);
       } else add(archive.model, undefined, archive.state);
-    } catch {
-      show("Unsupported project file");
+    } catch (error) {
+      show(error instanceof Error && error.message || "Unsupported project file");
     }
   }
   if (volume) return <VolumeStudio initial={volume} />;
@@ -255,7 +260,7 @@ function App() {
         hidden
         ref={input}
         type="file"
-        accept=".ofem"
+        accept=".ofem,.dxf,.gds,.gdsii"
         onChange={(e) => {
           open(e.target.files?.[0]);
           e.target.value = "";

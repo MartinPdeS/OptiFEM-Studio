@@ -1,13 +1,14 @@
 import { Project, Point } from "./model";
 
 export type Vec = [number, number, number];
-export type Medium = { n: number; loss: number; eps: number; sigma: number; k: number; q: number };
+export type Medium = { alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
 export type NamedPlane = { body: string; plane: string };
 export type Patch = { meshId: string; region?: number; faces: Vec[] };
 export type BoundaryTarget = string | Patch | NamedPlane | { body: string; surface: true };
 export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
+  centerBindings?: [string, string, string];
   bindings?: [string, string, string];
   angle?: number;
   medium?: string;
@@ -29,7 +30,7 @@ export type Volume = {
   equations?: import("./equations").Equation[];
   contacts?: Partial<Record<Contact, BoundaryTarget>>;
   background?: string;
-  media?: { custom?: boolean; id: string; name: string; mat: Medium; model?: string }[];
+  media?: { custom?: boolean; spectrum?: import("./spectra").Spectrum; id: string; name: string; mat: Medium; model?: string }[];
   name: string;
   size: Vec;
   grid: Vec;
@@ -67,6 +68,9 @@ export type VolumeResult = {
   points: Vec[];
   meshId: string;
   selections?: Partial<Record<Contact, Vec[]>>;
+  refinement?: import("./Verification").Refinement;
+  currentImbalance?: number;
+  chargeImbalance?: number;
   heatImbalance?: number;
   linearSolve?: { method: string; iterations: number };
   sampleIds?: number[];
@@ -346,6 +350,8 @@ export function extrude(section: Project): Volume {
       drift: [...row.drift, 0],
       faces: [...row.faces, { kind: "flux", value: 0 }, { kind: "flux", value: 0 }],
     }));
+  if (section.parameters) p.parameters = section.parameters;
+  if (section.domainBindings) p.bindings = [section.domainBindings.w ?? "", section.domainBindings.h ?? "", ""];
   p.name = section.name + " · 3D";
   p.size = [section.w, section.h, Math.max(section.w, section.h)];
   p.grid = [18, 18, 6];
@@ -369,6 +375,10 @@ export function extrude(section: Project): Volume {
       p.size[2] * (p.physics === "wave" ? 0.5 : 1),
     ]);
     t.center = [s.x, s.y, 0];
+    if (s.bind) {
+      t.centerBindings = [s.bind.x ?? "", s.bind.y ?? "", ""];
+      t.bindings = [s.bind.w ?? "", s.kind === "circle" ? "" : s.bind.h ?? "", ""];
+    }
     t.name = s.name;
     t.op = s.op;
     t.mat = { ...s.mat, loss: s.mat.loss ?? 0 };
@@ -386,7 +396,7 @@ export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
   const vector = (v: Vec) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   const medium = (m: Medium) =>
-    Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
+    (m.alpha===undefined || (Number.isFinite(m.alpha) && Math.abs(m.alpha)<=1)) && Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
   if (
     p.media !== undefined &&
     (!Array.isArray(p.media) ||

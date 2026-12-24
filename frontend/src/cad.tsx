@@ -356,6 +356,15 @@ export function Cad(props: Props) {
             );
           if (s.kind === "cylinder")
             solid.scale.x = solid.scale.y = Math.max(0.01, a.startsWith("Y") ? solid.scale.y : solid.scale.x);
+          s.centerBindings?.forEach((source,k) => {
+            if (source.trim()) solid.position.setComponent(k, s.center[k]);
+          });
+          s.bindings?.forEach((source,k) => {
+            if (!source.trim()) return;
+            solid.scale.setComponent(k, 1);
+            if (k === 0 && s.kind === "sphere") solid.scale.setScalar(1);
+            if (k === 0 && s.kind === "cylinder") solid.scale.y = 1;
+          });
           if (tool === "scale") {
             badge.hidden = false;
             badge.textContent =

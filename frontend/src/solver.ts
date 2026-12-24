@@ -1,4 +1,4 @@
-import { resolve } from "./parameters";
+import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
 export function run(
@@ -18,7 +18,7 @@ const maxCharacters = 4 * 1024 * 1024;
 
 export function runJob<T>(
   project: object,
-  action: "solve" | "mesh",
+  action: "solve" | "mesh" | "refine",
   signal: AbortSignal,
   progress: (stage: string) => void,
 ): Promise<T> {
@@ -119,6 +119,8 @@ export function parameterList(p: Project) {
       });
     }
   });
-  variables.push({ key: "Domain width", unit: "µm", value: p.w, set: (doc, n) => (doc.w = n) });
+  variables.push(...parameterInputs(p));
+  if (!p.domainBindings?.w) variables.push({ key: "Domain width", unit: "µm", value: p.w, set: (doc, n) => (doc.w = n) });
+  if (!p.domainBindings?.h) variables.push({ key: "Domain height", unit: "µm", value: p.h, set: (doc,n) => (doc.h = n) });
   return variables;
 }

@@ -4,6 +4,7 @@ import json
 import sys
 from importlib.util import find_spec
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 
 def emit(*, stage):
@@ -14,18 +15,20 @@ def emit(*, stage):
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin.buffer)
-        if request["action"] not in ("mesh", "solve"):
+        if request["action"] == "refine":
+            options = request["project"]
+            result = refine_study(project=options["model"], quantity=options["quantity"], tolerance=options["tolerance"], progress=emit)
+            measured = result["data"]
+        elif request["action"] in ("mesh", "solve"):
+            result = calculate(project=request["project"], solve=request["action"] == "solve", progress=emit)
+            measured = result
+        else:
             raise ValueError("Unknown study operation.")
-        result = calculate(
-            project=request["project"],
-            solve=request["action"] == "solve",
-            progress=emit,
-        )
         if find_spec("resource") is not None:
             import resource
 
             peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            result["peakBytes"] = peak if sys.platform == "darwin" else peak * 1024
+            measured["peakBytes"] = peak if sys.platform == "darwin" else peak * 1024
         print(
             json.dumps({"result": result}, allow_nan=False, separators=(",", ":")),
             flush=True,

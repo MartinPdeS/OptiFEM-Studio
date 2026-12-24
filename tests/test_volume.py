@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import OptiFEM as fem
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 
 @pytest.fixture
@@ -227,6 +228,8 @@ def test_feedback_and_heat_balance(volume):
     """Resistive feedback lowers fixed-voltage power and preserves heat balance."""
     initial = calculate(project=volume, solve=True)
     result = calculate(project=dict(volume, feedback=0.004), solve=True)
+    fixed = calculate(project=dict(volume, feedback=0.004, bg=dict(volume["bg"], alpha=0)), solve=True)
+    assert dict(fixed["metrics"])["Joule power (W)"] == pytest.approx(dict(initial["metrics"])["Joule power (W)"])
     assert result["heatImbalance"] < 1e-6
     assert dict(result["metrics"])["Temperature defect (K)"] <= 1e-4
     assert dict(result["metrics"])["Joule power (W)"] < dict(initial["metrics"])["Joule power (W)"]
@@ -280,3 +283,38 @@ def test_cylinder_cap_and_invalid_face(volume):
     body["kind"] = "sphere"
     with pytest.raises(ValueError, match="flat face|cylinder cap"):
         calculate(project=volume, solve=False)
+
+
+def test_refine_temperature(volume):
+    """The quadratic temperature rise tends to 1 K and independent balances close."""
+    verified = refine_study(project=volume, quantity="Peak above sink (K)")
+    data = verified["data"]
+    history = data["refinement"]["history"]
+    errors = [abs(row["value"] - 1) for row in history]
+    assert errors[-1] < errors[0] and errors[-1] < 0.02
+    assert data["refinement"]["reason"] == "Target met"
+    assert len(history) >= 3 and all(row["change"] <= 1 for row in history[-2:])
+    assert data["currentImbalance"] < 1e-7 and data["heatImbalance"] < 1e-7
+    assert volume["grid"] == [8, 6, 4]
+    assert calculate(project=verified["model"], solve=False)["meshId"] == data["meshId"]
+
+
+def test_refine_regions(volume):
+    """Refine the source and verify globally before accepting a stable value."""
+    volume.update(physics="heat", items=[
+        dict(name="Core", kind="box", size=[3, 2, 1.5], center=[0, 0, 0], op="layer", mat=dict(volume["bg"], q=1e15))
+    ])
+    study = refine_study(project=volume, quantity="Peak above sink (K)")["data"]["refinement"]
+    assert [row["step"] for row in study["history"][:3]] == ["Baseline", "Local · Core", "Global"]
+    assert "meshSize" not in volume["items"][0]
+    volume["contacts"] = {"sink": {"meshId": "old"}}
+    with pytest.raises(ValueError, match="named surfaces"):
+        refine_study(project=volume, quantity="Peak above sink (K)")
+
+
+def test_zero_power_refinement(volume):
+    """Identical zeros have no defined relative change."""
+    volume.update(voltage=0)
+    study = refine_study(project=volume, quantity="Joule power (W)", levels=3)["data"]["refinement"]
+    assert study["reason"] == "Level limit reached"
+    assert all(row["change"] is None for row in study["history"])

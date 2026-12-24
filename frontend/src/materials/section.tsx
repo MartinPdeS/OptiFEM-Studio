@@ -1,9 +1,11 @@
+import { SpectrumInput } from "./SpectrumInput";
+import { opticalSample } from "../spectra";
 import { useState } from "react";
 import { Star, Trash2 } from "lucide-react";
 import { decimalInput, decimalValue } from "../decimal";
 import { color, numeric, type Project, type Material } from "../model";
 import { indexAt, solids } from "../parameters";
-import { NumberBox, Choice } from "../controls";
+import { MaterialSlope, NumberBox, Choice } from "../controls";
 import { MaterialRegions } from "./regions";
 
 export function SectionRegions({ p, ids, select }: {
@@ -69,7 +71,7 @@ const constants: Record<string, number> = {
 };
 const presets = [...Object.keys(solids), ...Object.keys(constants)];
 function opticalPreset(material: Material, key: string, nm: number): Material {
-  const { model, tensor, loss, ...base } = material;
+  const { model, tensor, loss, spectrum, ...base } = material;
   if (!solids[key]) return { ...base, n: constants[key] };
   const [, low, high] = solids[key];
   return { ...base, model: key, n: nm < low || nm > high ? 1 : indexAt(key, nm) };
@@ -188,7 +190,12 @@ export function Materials({ p, from }: { p: Project; from: Material }) {
                   rename(custom[k] ? k : "");
                   warn("");
                   if (custom[k]) {
-                    set(structuredClone(custom[k]));
+                    const copy=structuredClone(custom[k]);
+                    if(copy.spectrum) {
+                      try {Object.assign(copy,opticalSample(copy.spectrum,nm))}
+                      catch(e) {warn((e as Error).message); return;}
+                    }
+                    set(copy);
                     return;
                   }
                   set(opticalPreset(m, k, nm));
@@ -227,7 +234,11 @@ export function Materials({ p, from }: { p: Project; from: Material }) {
       <section>
         <h3>{name ? (solids[name]?.[0] ?? name) : "New material"}</h3>
         <p>Save a template in this browser, then assign copies in Materials.</p>
-        {model ? (
+        {!m.tensor && !model && <SpectrumInput table={m.spectrum} nm={nm} apply={spectrum=>{
+          if(spectrum) set({...m,spectrum,...opticalSample(spectrum,nm)});
+          else {const {spectrum,...rest}=m;set(rest)}
+        }}/>}
+        {m.spectrum ? <p>n = {numeric(m.n,6)} · κ = {numeric(m.loss??0,6)} at {nm} nm</p> : model ? (
           <>
             <div className="spread">
               <b>{model[0]} · Sellmeier</b>
@@ -265,12 +276,12 @@ export function Materials({ p, from }: { p: Project; from: Material }) {
             <NumberBox label="Index n" help="Constant presets are illustrative near 1550 nm. For tensors, n sets the automatic solver target." value={m.n} min={0.0001} onChange={(n) => set({ ...m, n })} />
           </>
         )}
-        {!m.tensor && (
+        {!m.tensor && !m.spectrum && (
           <NumberBox label="Extinction κ" min={0} value={m.loss ?? 0} onChange={(loss) => set({ ...m, loss })} />
         )}
         <button
           onClick={() => {
-            const { tensor, model, loss, ...base } = m;
+            const { tensor, model, loss, spectrum, ...base } = m;
             set(
               tensor ? base : { ...base, tensor: [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? m.n ** 2 : 0))) },
             );
@@ -320,6 +331,7 @@ export function Materials({ p, from }: { p: Project; from: Material }) {
         ).map(([k, label, unit]) => (
           <NumberBox key={k} label={label} unit={unit} value={m[k]} onChange={(v) => set({ ...m, [k]: v })} />
         ))}
+        {p.feedback!==undefined && <MaterialSlope fallback={p.feedback} value={m.alpha} set={alpha=>set({...m,alpha})}/>}
         <label>
           Material name
           <input

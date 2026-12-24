@@ -1,4 +1,4 @@
-"""3D mesh planning and the OptiFEM 0.14 native membership interface.
+"""3D mesh planning and the OptiFEM 0.17 native membership interface.
 
 The engine currently exposes overlap masks and exact edge numbering only
 through native bindings. Keep those calls here, outside the study builder.
@@ -92,7 +92,9 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
-        native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes)
+        # Preserve longitudinal PML planes and edge numbering on Maxwell grids.
+        passes = int(mode in ("heat", "current", "static", "joule") and any(targets))
+        native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:
             raise ValueError(

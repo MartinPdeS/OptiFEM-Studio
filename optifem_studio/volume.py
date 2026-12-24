@@ -453,12 +453,17 @@ def calculate_volume(*, project, solve, progress=None):
         if mode == "joule" and project.get("feedback") is not None:
             from OptiFEM.feedback import electrothermal
 
-            pair = electrothermal(electrical=electric, thermal=heat, resistivity_slope=_number(value=project["feedback"], low=-1, high=1), **compute)
+            default_slope = _number(value=project["feedback"], low=-1, high=1)
+            slopes = np.array([_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in media])[labels]
+            pair = electrothermal(electrical=electric, thermal=heat, resistivity_slope=slopes, **compute)
             bias, thermal = pair.current, pair.temperature
             metrics.extend([["Feedback iterations", len(pair.defects)], ["Temperature defect (K)", pair.defects[-1]]])
         else:
             bias = electric.solve(**compute)
         result["compute"] = f"{bias.backend.upper()} · {bias.precision}"
+        scale = np.abs(bias.reactions).sum() / 2
+        if scale > 0:
+            result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
         result["electricResidual"] = bias.residual
         display(name="Potential", unit="V", values=bias.values, nodal=True)
         display(
@@ -481,6 +486,7 @@ def calculate_volume(*, project, solve, progress=None):
         else:
             energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ mesh.measures)
             metrics.append(["Stored energy (J)", energy])
+            display(name="Electric displacement", unit="C/m²", values=np.linalg.norm(bias.flux, axis=1), vectors=bias.flux)
         metrics.append(["Peak electric field (V/m)", float(np.linalg.norm(bias.electric_field, axis=1).max())])
     if mode in ("heat", "joule"):
         if mode == "heat" or project.get("feedback") is None:

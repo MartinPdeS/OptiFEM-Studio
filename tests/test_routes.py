@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 from optifem_studio.studio import create_app
 
 
@@ -156,3 +157,24 @@ def test_region_refinement(blank_project):
     item["refinement"] = 5
     with pytest.raises(ValueError, match="refinement"):
         calculate(project=blank_project, solve=False)
+
+
+def test_verify_section(blank_project):
+    """Check the streamed refinement history against the uniform 8 W/m conductor."""
+    blank_project["physics"]["optical"] = False
+    client = TestClient(create_app())
+    with client.websocket_connect("/api/run") as socket:
+        socket.send_json({"action": "refine", "project": {"model": blank_project, "quantity": "Joule power (W/m)", "tolerance": 1}})
+        message = socket.receive_json()
+        while "stage" in message:
+            message = socket.receive_json()
+        assert socket.receive()["type"] == "websocket.close"
+    result = message["result"]["data"]
+    assert result["currentImbalance"] < 1e-7
+    assert result["refinement"]["reason"] == "Target met"
+    assert [row["value"] for row in result["refinement"]["history"]] == pytest.approx([8, 8, 8])
+    blank_project["study"]["res"] = 64
+    blank_project["physics"] = dict(heat=False, electric="static", optical=False)
+    data = refine_study(project=blank_project, quantity="Stored energy (J/m)")["data"]
+    assert data["chargeImbalance"] < 1e-6
+    assert data["refinement"]["reason"] == "Resolution limit reached"

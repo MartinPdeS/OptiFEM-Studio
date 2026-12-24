@@ -248,6 +248,14 @@ export async function openArchive(file: File): Promise<Payload> {
   if (payload.state.mesh) results.push(payload.state.mesh);
   if (payload.kind === "section" && payload.state.reference) results.push(payload.state.reference.data);
   for (const r of results) {
+    const study = r.refinement;
+    if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
+        !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > 5 ||
+        study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
+          typeof row.step !== "string" || !(row.change === null || Number.isFinite(row.change)))))
+      throw Error("Invalid refinement history.");
+    for (const balance of [r.chargeImbalance,r.currentImbalance,r.heatImbalance])
+      if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {
       const t = r.timeline;
       if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== 2 ||

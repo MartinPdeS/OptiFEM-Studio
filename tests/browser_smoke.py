@@ -675,6 +675,25 @@ try:
         comb.locator(".mesh-sizing:not([disabled])").wait_for()
         assert active_part.inner_text() == "Drive finger 3"
         comb.close()
+        bridge = browser.new_page(viewport={"width": 1440, "height": 920})
+        bridge.on("pageerror", lambda error: errors.append(str(error)))
+        bridge.goto(url + "&example=Perforated%20bridge")
+        bridge.locator(".bar .primary").click()
+        bridge.locator("[data-view=result][aria-pressed=true]").wait_for()
+        checks = bridge.get_by_role("button", name="Checks", exact=True)
+        checks.click()
+        bridge.get_by_text("Refine and verify", exact=True).click()
+        bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
+        checks.click()
+        history = bridge.locator(".verify-study").inner_text()
+        assert "Target met" in history and "Local · Bridge" in history and "Global" in history
+        bridge.keyboard.press("Escape")
+        bridge.get_by_role("button", name="Publish", exact=True).click()
+        for label, marker in (("HTML report", "Baseline"), ("VTK", "UNSTRUCTURED_GRID"), ("LaTeX", "ensuremath")):
+            with bridge.expect_download() as exported:
+                bridge.get_by_text(label + " ↓", exact=True).click()
+            assert marker in exported.value.path().read_text(encoding="utf-8")
+        bridge.close()
         sphere = browser.new_page(viewport={"width": 1366, "height": 768})
         sphere.on("pageerror", lambda error: errors.append(str(error)))
         sphere.goto(url.split("?")[0])

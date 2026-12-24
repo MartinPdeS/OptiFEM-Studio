@@ -32,11 +32,19 @@ export function ProbeTool({ active, toggle, help }: { active: boolean; toggle: (
   );
 }
 
+export function MaterialSlope({fallback,value,set}:{fallback:number;value?:number;set:(v?:number)=>void}) {
+  return <>
+    <NumberBox label="Material α" unit="1/K" min={-1} max={1} value={value??fallback}
+      help="Override the model resistivity slope at 293.15 K. Zero keeps this material fixed." onChange={set}/>
+    {value!==undefined && <button onClick={()=>set()}>Use model slope</button>}
+  </>;
+}
+
 export function ResistivitySlope({ value, set }: { value: number; set: (value: number) => void }) {
   return (
     <NumberBox
       label="Resistivity slope α"
-      help="Applies to all regions at a 293.15 K reference. DC and heat iterate to a 0.0001 K cell temperature defect."
+      help="Default at 293.15 K. Material overrides take precedence. DC and heat iterate to a 0.0001 K cell temperature defect."
       unit="1/K"
       value={value}
       min={-1}
@@ -215,7 +223,7 @@ export function Modal({ close, heading, children }: { close: () => void; heading
     </dialog>
   );
 }
-type Scalar = Exclude<keyof Material, "tensor" | "model">;
+type Scalar = Exclude<keyof Material, "tensor" | "model" | "spectrum">;
 function Medium({ mat, project }: { mat: Material; project: Project }) {
   const { electric, heat, optical } = project.physics;
   function value(k: Scalar, label: string, unit: string) {
@@ -291,7 +299,11 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             min={0.001}
             max={1e5}
             value={p[k]}
-            onChange={(v) => edit((d) => (d[k] = v))}
+            binding={{parameters:p.parameters ?? "", set:source => edit(d => { (d.domainBindings ??= {})[k] = source; })}}
+            onChange={(v) => edit((d) => {
+              if (d.domainBindings) delete d.domainBindings[k];
+              d[k] = v;
+            })}
           />
         ))}
       </Group>

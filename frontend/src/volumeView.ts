@@ -30,6 +30,11 @@ export type Layer =
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
 const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: string[] }>();
+// The result is immutable. Reuse connectivity across selections, and keep
+// at most one full mesh representation per result in the run history.
+const displayedMesh = new WeakMap<VolumeResult, {
+  kind: string; faces: number[][]; solid: number[][]; wire: Vec[]; background: Vec[];
+}>();
 const shells = new WeakMap<VolumeResult, number[][]>();
 const lattices = new WeakMap<VolumeResult, { values: number[]; dimensions: Vec; samples: Float32Array }>();
 
@@ -228,18 +233,22 @@ export function volumeFigure(
   let shell: number[][] = [];
   const whole = view === "Mesh" && options.meshView !== "Section";
   const elements = options.quality === "wire";
-  const faces = whole
-    ? meshFaces(r, (c) => {
-        if (!elements && options.meshView === "Solids" && !labels[c]) return -1;
-        return elements ? labels[c] : 1;
-      })
-    : [];
+  const kind = elements ? "parts" : options.meshView === "Solids" ? "solid" : "domain";
+  let topology = whole ? displayedMesh.get(r) : undefined;
+  if (whole && topology?.kind !== kind) {
+    const faces = meshFaces(r, c => elements ? labels[c] : kind === "solid" && !labels[c] ? -1 : 1);
+    const solid = elements ? faces.filter(f => f[3] !== 0) : faces;
+    topology = {kind, faces, solid, wire:meshEdges(points,solid),
+      background:elements ? meshEdges(points,faces.filter(f => !f[3])) : []};
+    displayedMesh.set(r,topology);
+  }
+  const faces = topology?.faces ?? [];
   if (view === "Clip") {
     shell = shells.get(r) ?? meshFaces(r, () => 1);
     shells.set(r, shell);
   } else if ((geometry && elements) || surfaceView) {
-    const surface = whole
-      ? faces.filter((f) => f[3] !== 0)
+    const surface = topology
+      ? topology.solid
       : meshFaces(r, (c) => {
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
@@ -300,24 +309,24 @@ export function volumeFigure(
       });
   }
   if (view === "Mesh" || view === "Clip" || view === "Slice") {
-    const { triangles, vertices, intensity, wire, owners } = whole
+    const { triangles, vertices, intensity, wire, owners } = topology
       ? {
           triangles: faces,
           vertices: points,
           intensity: [],
-          owners: faces.map((f) => f[4]),
-          wire: meshEdges(points, elements ? faces.filter((f) => f[3] !== 0) : faces),
+          owners: elements ? [] : faces.map((f) => f[4]),
+          wire: topology.wire,
         }
       : (cut = section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
-      if (whole && elements && options.meshView !== "Solids") {
-        const domain = faces.filter((f) => !f[3]);
+      if (topology && elements && options.meshView !== "Solids") {
+        const domain = topology.background;
         if (domain.length)
           data.push({
             type: "lines",
             line: { width: 1.2, color: ink },
-            opacity: domain.length === faces.length ? 0.65 : 0.19,
-            points: meshEdges(points, domain),
+            opacity: topology.solid.length ? 0.19 : 0.65,
+            points: domain,
           });
       }
       if (!elements) {

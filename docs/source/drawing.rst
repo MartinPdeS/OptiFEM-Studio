@@ -290,7 +290,8 @@ Edit a parameterized coupler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Open **Directional coupler** and select **Parameters**. Define the
-following quantities in order.
+following quantities. Definitions can appear in any order. Studio flags
+circular dependencies before applying changes.
 
 .. code-block:: text
 
@@ -305,6 +306,13 @@ to 320 nm and check that each rail moves outwards by 80 nm. Clear an
 expression to edit its dimension directly. These constraints link
 dimensions by arithmetic expressions. Length units include nm, µm,
 mm and m.
+
+You can also bind the domain width to ``10 * pitch``. Extruding preserves
+the expressions for width, height and both center coordinates. Set the
+third center coordinate in 3D using a length expression. In **Study**,
+select **Parameter · gap** for a sweep. Each step recalculates pitch,
+rail positions and domain width. Only independent literal lengths appear
+as sweep inputs.
 
 * Shift-click regions or drag a selection box. Use **Group** to select
   them together and repeat the action to ungroup. Copy, paste or create

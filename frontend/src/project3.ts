@@ -1,3 +1,4 @@
+import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
 import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { indexAt, solids, expressions } from "./parameters";
@@ -24,6 +25,9 @@ export function assign(p: Volume, i: number, id: string) {
   if (!source) return;
   const mat = i < 0 ? p.bg : p.items[i].mat;
   // A volumetric heat source belongs to its region.
+  delete mat.alpha;
+  if ("spectrum" in mat) delete mat.spectrum;
+  if ("model" in mat) delete mat.model;
   Object.assign(mat, source.mat, { q: mat.q });
   if (i < 0) p.background = id;
   else p.items[i].medium = id;
@@ -39,6 +43,14 @@ export function prepare(input: Volume): Volume {
     throw Error("Invalid parameter definitions.");
   const { length } = expressions(p.parameters ?? "");
   for (const body of [p, ...p.items]) {
+    if ("center" in body && body.centerBindings !== undefined) {
+      const links = body.centerBindings;
+      if (!Array.isArray(links) || links.length !== 3 || !links.every(v => typeof v === "string"))
+        throw Error("Invalid center bindings.");
+      links.forEach((source, axis) => {
+        if (source.trim()) body.center[axis] = length(source);
+      });
+    }
     if (!body.bindings) continue;
     if (
       !Array.isArray(body.bindings) ||
@@ -61,7 +73,12 @@ export function prepare(input: Volume): Volume {
   p.workers ??= 6;
   p.media ??= [];
   for (const m of p.media)
-    if (m.model && Object.hasOwn(solids, m.model)) {
+    if (m.spectrum) {
+      opticalSample(m.spectrum,m.spectrum.rows?.[0]?.[0]);
+      const nm=p.wavelength*1000;
+      if (nm>=m.spectrum.rows[0][0] && nm<=m.spectrum.rows.at(-1)![0])
+        Object.assign(m.mat,opticalSample(m.spectrum,nm));
+    } else if (m.model && Object.hasOwn(solids, m.model)) {
       const [, low, high] = solids[m.model];
       if (p.wavelength * 1000 >= low && p.wavelength * 1000 <= high) m.mat.n = indexAt(m.model, p.wavelength * 1000);
     }
@@ -70,7 +87,8 @@ export function prepare(input: Volume): Volume {
     let id = materialId(p, i);
     if (!p.media.find((m) => m.id === id)) {
       id = crypto.randomUUID();
-      p.media.push({ id, name: i < 0 ? "Background" : p.items[i].name + " material", mat: { ...mat, q: 0 } });
+      const {spectrum,model,...constant} = mat as Medium & {spectrum?:import("./spectra").Spectrum; model?:string};
+      p.media.push({ id, name: i < 0 ? "Background" : p.items[i].name + " material", mat: { ...constant, q: 0 }, ...(spectrum ? { spectrum } : {}), ...(model ? { model } : {}) });
     }
     assign(p, i, id!);
   }
@@ -164,7 +182,10 @@ export function validate(p: Volume, r?: VolumeResult | null) {
       (p.wavelength * 1000 < model[1] || p.wavelength * 1000 > model[2])
     )
       issues.push({ mode: "Materials", message: m.name + " needs " + model[1] + "–" + model[2] + " nm.", item: i });
-    const required: (keyof Medium)[] =
+    if (m.spectrum && (p.physics==="wave" || p.physics==="scattering") &&
+        (p.wavelength*1000<m.spectrum.rows[0][0] || p.wavelength*1000>m.spectrum.rows.at(-1)![0]))
+      issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
+    const required: Exclude<keyof Medium,"alpha">[] =
       p.physics === "joule"
         ? ["k", "sigma"]
         : p.physics === "heat"

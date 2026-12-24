@@ -10,7 +10,7 @@ import { Options } from "./options";
 import { HeatStudy, Timeline } from "./transient";
 import { supportsTime, referenceSamples, triangleArea } from "./model";
 import { ProbeTool, LinkControl, Modal, NumberBox } from "./controls";
-import { ExperimentControls, globalDials } from "./bench";
+import { ExperimentControls } from "./bench";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Inspector, type InspectorPage } from "./inspector";
@@ -597,6 +597,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           const v = sweep.start + ((sweep.end - sweep.start) * i) / (sweep.count - 1);
           const copy = structuredClone(p);
           param.set(copy, v);
+          resolve(copy);
           const report = (stage: string) => setProgress(i + 1 + "/" + sweep.count + " · " + stage);
           report("Starting");
           const out = await run(copy, "solve", job.signal, report);
@@ -881,6 +882,10 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             warnings={findings}
             data={result}
             field={field}
+            verified={({model,data})=>{
+              if(model.format===2 && "observables" in data)
+                restore({project:model, data, run:studies.record(model,data)});
+            }}
             canPublish={mode === "Results"}
             figureTitle={current && timeNs!==undefined ? current.name+" · "+numeric(timeNs)+" ns" : undefined}
             scale={{palette:map,log:useLog,limits:[low,high]}}
@@ -1145,7 +1150,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 ready={!blocked}
                 run={() => calculate("solve")}
                 variables={[
-                  ...globalDials(p, update, message),
                   ...parameterList(p).map((v) => ({ ...v, set: (value: number) => edit((d) => v.set(d, value)) })),
                 ]}
               />

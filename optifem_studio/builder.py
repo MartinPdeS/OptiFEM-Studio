@@ -136,7 +136,7 @@ def calculate(*, project, solve, progress=None):
             raise ValueError("Choose local refinement from 1 to 4.")
         sizing["region_refinement"] = refinement
         sizing["max_triangles"] = 80000
-    section = guide.mesh(region_operations=operations, **sizing)
+    section = guide.mesh(region_operations=operations, fit_interfaces=True, **sizing)
     if len(section.space.cells) > 80000:
         raise ValueError("Simplify the geometry or reduce the resolution for interactive viewing.")
     space = section.space
@@ -233,7 +233,9 @@ def calculate(*, project, solve, progress=None):
 
         if progress:
             progress(stage="Iterating resistivity and Joule heat")
-        pair = electrothermal(electrical=electrical, thermal=thermal, resistivity_slope=_number(value=project["feedback"], low=-1, high=1))
+        default_slope = _number(value=project["feedback"], low=-1, high=1)
+        slopes = np.array([_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in sources])[section.labels]
+        pair = electrothermal(electrical=electrical, thermal=thermal, resistivity_slope=slopes)
         bias, temperature = pair.current, pair.temperature
         metrics.extend([["Feedback iterations", str(len(pair.defects))], ["Temperature defect", f"{pair.defects[-1]:.3g} K"]])
     else:
@@ -244,6 +246,11 @@ def calculate(*, project, solve, progress=None):
                 thermal.add_joule_heating(current=bias)
             temperature = thermal.solve()
     if bias is not None:
+        # Dirichlet reactions balance only in the absence of applied flux.
+        if not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
+            scale = np.abs(bias.reactions).sum() / 2
+            if scale > 0:
+                result["chargeImbalance" if not current else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
         metrics.append(["DC free-node residual" if current else "Electrostatic free-node residual", f"{bias.residual:.3g}"])
         fields.extend(
             [
@@ -262,6 +269,7 @@ def calculate(*, project, solve, progress=None):
             metrics.append(["Joule power", f"{bias.dissipated_power:.5g} W/m"])
         else:
             energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ space.measures)
+            observables.append(("Stored energy (J/m)", energy))
             metrics.append(["Stored energy", f"{energy:.6g} J/m"])
     if temperature is not None:
         metrics.append(["Thermal free-node residual", f"{temperature.residual:.3g}"])
@@ -277,6 +285,7 @@ def calculate(*, project, solve, progress=None):
         metrics.append(["Peak temperature", f"{temperature.values.max():.6g} K"])
         sinks = {side["value"] for side in boundaries["heat"] if side["type"] == "fixed"}
         if len(sinks) == 1:
+            observables.append(("Peak above sink (K)", float(temperature.values.max() - next(iter(sinks)))))
             metrics.append(["Peak above sink", f"{temperature.values.max() - next(iter(sinks)):.6g} K"])
     if physics["optical"] is True:
         order = study["order"]
@@ -339,6 +348,14 @@ def calculate(*, project, solve, progress=None):
             # Equal excitation of even and odd lossless supermodes.
             fraction = float(response(study="coupler", x=50e-6, y=split, wavelength=study["wavelength"] * 1e-9)) if split else 0.0
             observables.append(("Ideal transfer at 50 µm", fraction))
+    if bias is not None and not physics["optical"] and not project.get("transient"):
+        flux = bias.flux
+        fields.append(dict(
+            name="Current density" if current else "Electric displacement",
+            unit="A/m²" if current else "C/m²",
+            planar=flux.tolist(),
+            values=np.linalg.norm(flux, axis=1).tolist(),
+        ))
     if not fields:
         raise ValueError("Select at least one physics model.")
     result["seconds"] = perf_counter() - start

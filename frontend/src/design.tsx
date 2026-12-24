@@ -17,7 +17,7 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
   return (
     <div className="settings">
       <textarea
-        aria-label="Parameters" data-help="Define one value per line in order. Units include nm, µm, mm and m."
+        aria-label="Parameters" data-help="Define one value per line. Units include nm, µm, mm and m."
         maxLength={4096}
         rows={5}
         value={draft.parameters ?? ""}
@@ -33,6 +33,16 @@ export function Parameters({ p, apply }: { p: Project; apply: (v: Project) => vo
         </div>
       ))}
       <div className="bindings" data-help="Use a name or expression like −pitch / 2. Clear the binding to edit the dimension directly.">
+        <fieldset>
+          <legend>Domain</legend>
+          {(["w","h"] as const).map(key => (
+            <label key={key}>{key === "w" ? "Width" : "Height"}
+              <input aria-label={"Domain expression " + key} maxLength={180}
+                placeholder={draft[key] + " µm"} value={draft.domainBindings?.[key] ?? ""}
+                onChange={event => set({...draft, domainBindings:{...draft.domainBindings,[key]:event.target.value}})}/>
+            </label>
+          ))}
+        </fieldset>
         {draft.items.map((s, i) => (
           <fieldset key={i}>
             <legend>{s.name}</legend>

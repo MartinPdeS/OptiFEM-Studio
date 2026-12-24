@@ -1,3 +1,4 @@
+import {importLayout} from "./layoutImport";
 import { formatQuantity } from "./quantities";
 import { AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
 import { locate } from "./tetra";
@@ -17,7 +18,7 @@ import { StudioCamera,captureScene } from "./camera";
 import { Materials3, ProjectMaterials } from "./materials/volume";
 import { MeshQuality } from "./meshPanel";
 import { Options } from "./options";
-import { ExperimentControls, globalDials } from "./bench";
+import { ExperimentControls } from "./bench";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { PlaneControl } from "./plane";
@@ -581,6 +582,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     copy.name += " copy";
     copy.op = "layer";
     const k = p.size.findIndex((v, i) => v > current.size[i] * 1.25);
+    delete copy.centerBindings;
     if (k >= 0) copy.center[k] = (current.center[k] > 0 ? -1 : 1) * (p.size[k] - current.size[k]) * 0.45;
     edit((d) => d.items.push(copy), p.items.length);
   }
@@ -1016,12 +1018,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         ref={input}
         hidden
         type="file"
-        accept=".ofem"
+        accept=".ofem,.dxf,.gds,.gdsii"
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
           try {
+            if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
+              load(extrude(await importLayout(file)));
+              return;
+            }
             const archive = await openArchive(file);
             if (archive.kind === "guided") throw Error();
             if (archive.kind === "section") {
@@ -1063,7 +1069,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             show(state.view);
           } catch (e) {
             fail(
-              e instanceof Error && e.message.startsWith("Extrusion")
+              e instanceof Error && (e.message.startsWith("Extrusion") || !file.name.toLowerCase().endsWith(".ofem"))
                 ? e.message
                 : "Choose a valid 2D or 3D Studio .ofem archive.",
             );
@@ -1081,6 +1087,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           data={result}
           figureTitle={field?.name}
           field={fieldIndex}
+          verified={({model,data})=>{
+            if(model.format!==3 || !("volumes" in data))return;
+            const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
+            store(old=>[entry,...old]);
+            if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
+            summary([]);
+            displayRun(entry);
+          }}
           canPublish={!!run}
           busy={solving}
           bindingTarget={selected}
@@ -1195,7 +1209,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         defaultValue={current.name}
                         maxLength={50}
                         onBlur={(e) => {
-                          if (e.target.value !== current.name) edit((d) => (d.items[selected].name = e.target.value));
+                          const name = e.target.value.trim();
+                          if (!name || draft.items.some((s,i)=>i!==selected && s.name===name)) {
+                            e.target.value=current.name;
+                            fail("Choose a unique solid name.");
+                            return;
+                          }
+                          if (name !== current.name) edit(d=>{
+                            if (current.op==="layer") for (const contact of Object.values(d.contacts??{}))
+                              if (typeof contact==="object" && "body" in contact && contact.body===current.name) contact.body=name;
+                            d.items[selected].name=name;
+                          });
                         }}
                       />
                       <div className="row">
@@ -1244,7 +1268,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                           label={"Center " + a}
                           unit="µm"
                           value={current.center[i]}
-                          onChange={(v) => edit((d) => (d.items[selected].center[i] = v))}
+                          binding={{parameters:p.parameters ?? "", set:source => edit(d => {
+                            (d.items[selected].centerBindings ??= ["", "", ""])[i] = source;
+                          })}}
+                          onChange={(v) => edit((d) => {
+                            const body = d.items[selected];
+                            if (body.centerBindings) body.centerBindings[i] = "";
+                            body.center[i] = v;
+                          })}
                         />
                       ))}
                     </fieldset>
@@ -1601,7 +1632,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 ready={!blocked}
                 run={() => calculate(true)}
                 variables={[
-                  ...globalDials(draft, replace, fail),
                   ...Object.entries(parameters(draft)).map(([key, [value, unit]]) => ({
                     key: key.startsWith("size")
                       ? draft.items[+key.slice(4)].name + " · size X (" + (+key.slice(4) + 1) + ")"

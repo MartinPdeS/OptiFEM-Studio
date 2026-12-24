@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -12,6 +12,7 @@ const built = await build({
   write: false,
 });
 const {
+  parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
@@ -21,7 +22,7 @@ const {
   onPath,
   triangleArea,
   derive,
-  expressions,
+  parameterInputs, expressions,
   prepare,
   scatteringCheck,
   wavelengthGrid,
@@ -660,3 +661,50 @@ const cavity = { ...designBody("sphere", [1, 1, 1]), op: "subtract" };
 assert.ok(Math.abs(measureSolid(cube, [cavity]).volume - (8 - Math.PI / 6)) < 0.005);
 const prism = { ...designBody("extrusion", [1, 1, 1]), angle: 30, op: "intersect" };
 assert.ok(Math.abs(measureSolid(cube, [prism]).volume - 0.5) < 1e-6);
+
+{
+  const table = parseSpectrum("measured.csv", "wavelength_nm,n,k\n1500,1.8,0\n1600,1.6,0.02");
+  assert.ok(Math.abs(opticalSample(table,1550).n-1.7)<1e-12);
+  assert.equal(opticalSample(table,1550).loss,0.01);
+  assert.throws(()=>opticalSample(table,1450));
+  assert.throws(()=>parseSpectrum("bad.csv","wavelength_nm,n,k\n500,1,0\n450,1,0"));
+  const ranking = rankDesigns([10,8,7,5],true,[9,8,3,7],true,8);
+  assert.deepEqual(ranking.available,[1,2,3]);
+  assert.deepEqual([...ranking.frontier],[1,2]);
+  const draws = tolerancePairs([[1,2],[5,7]],16,42);
+  assert.deepEqual(draws,tolerancePairs([[1,2],[5,7]],16,42));
+  assert.ok(draws.every(([x,y])=>x>=1 && x<2 && y>=5 && y<7));
+  const [[nm,ng,D]] = dispersionRows([1500,1550,1600].map(x=>[x,2+x*1e-4+1e-8*(x-1550)**2]),1);
+  assert.equal(nm,1550);
+  assert.ok(Math.abs(ng-2)<1e-10);
+  assert.ok(Math.abs(D+1550*2e-8*1e15/299792458)<1e-6);
+  const dxf = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n8\ncore\n10\n0.1\n20\n0.2\n40\n0.002\n0\nENDSEC\n0\nEOF";
+  const drawing = await importLayout({name:"core.dxf",size:dxf.length,text:async()=>dxf});
+  assert.equal(drawing.items[0].w,4);
+  assert.equal(drawing.items[0].x,0);
+  await assert.rejects(importLayout({name:"bad.dxf",size:dxf.length,text:async()=>dxf.replace("CIRCLE","LINE")}));
+  const gds = Buffer.from("00140305"+"00".repeat(8)+"3e40000000000000"+"00040500"+"00040800"+"00060d020001"+"002c1003"+
+    "00000000000000000000000400000000000000040000000400000000000000040000000000000000"+"00041100"+"00040700"+"00040400","hex");
+  const imported=await importLayout({name:"chip.gds",size:gds.length,arrayBuffer:async()=>Uint8Array.from(gds).buffer});
+  assert.equal(imported.items[0].kind,"rectangle");
+  assert.equal(imported.items[0].w,3906.25);
+}
+
+{
+const linked = project("Directional coupler");
+linked.parameters = "pitch = width + gap\ngap = 160 nm\nwidth = 450 nm";
+linked.domainBindings = {w:"pitch * 10"};
+linked.items[0].bind = {x:"-pitch/2",w:"width"};
+assert.equal(resolve(linked).w,6.1);
+const linkedVolume = extrude(linked);
+const inputs = parameterInputs(linkedVolume);
+assert.equal(inputs.length,2);
+inputs[0].set(linkedVolume,200);
+inputs[1].set(linkedVolume,500);
+const moved = prepare(linkedVolume);
+assert.equal(moved.items[0].center[0],-0.35);
+assert.equal(moved.items[0].size[0],0.5);
+assert.equal(moved.size[0],7);
+assert.throws(()=>expressions("a = b\nb = a"),/Circular/);
+assert.throws(()=>resolve({...linked,domainBindings:{w:"width - width"}}),/Domain/);
+}

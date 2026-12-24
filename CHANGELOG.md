@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Fit curved sections and improve tetrahedral quality on locally sized steady models with OptiFEM 0.17.
+- Link domain dimensions and centers, preserve expressions during extrusion and sweep independent parameters.
+
+- Monitor mesh sensitivity, refine selected regions and inspect electrical balance checks.
+- Publish verification history, printable reports, LaTeX summaries and VTK datasets.
+- Import flat GDSII and DXF profiles, optical CSV data and per-material feedback coefficients.
+- Compare constrained designs, sample tolerances and estimate modal dispersion. Cache volume surface connectivity.
+
 ## [0.7.0] - 2026-12-24
 
 - Show the original shapes in Geometry and keep Boolean solids intact during selection and editing. Grid and label overlays are optional.

@@ -30,4 +30,5 @@ and cannot open COMSOL files.
    2D models <drawing>
    3D models <volume>
    Studies <studies>
+   Verification and design <engineering>
    Optical presets <presets>
