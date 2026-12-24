@@ -218,7 +218,7 @@ export function Cad(props: Props) {
         }
       }
       const g = fittedGroup ? fitted(exterior(fittedGroup, layer)) : designSolid(s, tools);
-      const ghost = operand || (physics && scope > 0) || (mode === "Materials" && !active && selected >= 0);
+      const ghost = operand || (physics && scope > 0 && method !== "surface") || (mode === "Materials" && !active && selected >= 0);
       const material = new T.MeshStandardMaterial({
         color: active && editing ? 0xffbe66 : tint,
         roughness: 0.64,
@@ -497,6 +497,24 @@ export function Cad(props: Props) {
         if (typeof patch === "string" || !r) continue;
         const assigned = "body" in patch ? r.selections?.[key] : patch.meshId === r.meshId ? patch.faces : undefined;
         if (!assigned || assigned.some((f) => f.some((i) => !r.points[i]))) continue;
+        // A fitted FEM skin intersects curved CAD surfaces. Whole-body
+        // assignments can use the visible solid itself for shading and picking.
+        if ("surface" in patch) {
+          const index = p.items.findIndex((body) => body.name === patch.body && body.op === "layer");
+          const solid = objects.find((object) => object.userData.item === index);
+          if (solid) {
+            const previous = solid.userData.contact;
+            const center = new T.Box3().setFromObject(solid).getCenter(new T.Vector3());
+            if (previous) center.z += size * 0.075;
+            contactTag(key, center);
+            if (!previous || key === contact) {
+              (solid.material as T.MeshStandardMaterial).color.setHex(highlight[key]);
+              solid.userData.contact = key;
+            }
+            if (!previous && !props.mark) targets.push(solid);
+            continue;
+          }
+        }
         const selection = new T.Mesh(
           fitted(assigned),
           new T.MeshStandardMaterial({

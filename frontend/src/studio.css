@@ -1299,3 +1299,17 @@ button.primary {
   font-size: 15px;
   margin-bottom: 8px;
 }
+
+.ring-study .ring-inputs { display:grid; grid-template-columns: minmax(90px, 1fr) minmax(190px, 1.5fr); align-items:center; gap:12px; }
+.ring-study svg { display:block; width:100%; overflow:hidden; font-size:12px; }
+.ring-study fieldset { display:block; }
+.ring-study .metric { display:flex; justify-content:space-between; padding:4px 0; }
+@media (max-width: 580px) {
+  .ring-study .ring-inputs { grid-template-columns: 1fr; }
+  .ring-study .ring-inputs svg { max-height:105px; }
+}
+
+.ring-study figcaption { display:flex; align-items:center; gap:8px; color:var(--muted); }
+.ring-study figcaption label:not(.number) { display:inline-flex; align-items:center; }
+.ring-study figcaption input[type="checkbox"] { width:15px; height:15px; }
+.ring-study > button { border:1px solid currentColor; padding:6px 10px; margin:4px 8px 4px 0; }

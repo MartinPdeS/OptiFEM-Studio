@@ -223,3 +223,20 @@ def test_worker_session():
                 assert bool(data.get("reusedThermalSystem")) == bool(index)
                 cold = calculate(project=model, solve=True)
                 assert dict(data["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)
+
+
+def test_ring_study():
+    """Solve a ring, export a spectrum and reject unsafe study dimensions."""
+    with TestClient(create_app()) as client:
+        if not client.get("/api/devices").json()["ring"]:
+            assert client.post("/api/section/ring",json={}).status_code==400
+            return
+        project = dict(radius=5, width=450, gap=200, power=.2, tolerance=10)
+        result=client.post("/api/section/ring", json=project)
+        assert result.status_code==200
+        report=result.json()
+        assert len(report["section"]["triangles"]) == 48
+        assert report["hot"]>report["cold"]
+        assert report["quality"]>1000
+        assert report["thermal_balance"]<1e-12
+        assert client.post("/api/section/ring", json=dict(project, radius=-1)).status_code==400

@@ -32,6 +32,7 @@ and cannot open COMSOL files.
    Workspace <workspace>
    Material library <materials>
    2D models <drawing>
+   Heated microring <microring>
    3D models <volume>
    Optical feedback <optical_feedback>
    Studies <studies>

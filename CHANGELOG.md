@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Render whole-body boundary conditions directly on CAD solids to keep curved electrodes smooth and selectable.
+- Add a heated microring experiment with a thermal mesh section, cold and heated transmission spectra, gap optimization and JSON export when the engine supports Microring.
+
 ## [0.13.0] - 2026-12-24
 
 - Choose one-way optical heating, index feedback or expansion feedback in free-space scattering. Add three solved gallery studies with field and mesh figures.

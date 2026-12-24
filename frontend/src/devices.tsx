@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FlaskConical } from "lucide-react";
+import { RingStudy } from "./RingStudy";
 import { Modal } from "./controls";
 import { CurvePlot, Matrix } from "./experiment";
 import { numeric, download } from "./model";
@@ -98,6 +99,10 @@ const devices: Device[] = [
   ],
 ];
 export function Devices({ bend }: { bend: () => void }) {
+  const [ring, enableRing] = useState(false);
+  useEffect(() => {
+    fetch("/api/devices").then(response => response.json()).then(data => enableRing(data.ring === true)).catch(() => enableRing(false));
+  }, []);
   const [open, show] = useState(false),
     [index, select] = useState(0);
   return (
@@ -110,14 +115,16 @@ export function Devices({ bend }: { bend: () => void }) {
         <Modal heading="Device experiments" close={() => show(false)}>
           <div className="study-lab">
             <div>
-              <p>Reduced models · analytical predictions without a finite element mesh</p>
+              {ring && <><p>Coupled FEM study</p>
+              <button aria-pressed={index === -1} onClick={() => select(-1)}>Heated microring</button></>}
+              <p>Analytical models</p>
               {devices.map((d, i) => (
                 <button key={d[0]} aria-pressed={i === index} onClick={() => select(i)}>
                   {d[1]}
                 </button>
               ))}
             </div>
-            <Response bend={bend} key={index} device={devices[index]} />
+            {index === -1 ? <RingStudy /> : <Response bend={bend} key={index} device={devices[index]} />}
           </div>
         </Modal>
       )}

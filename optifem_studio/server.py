@@ -65,6 +65,11 @@ def application():
         """Identify the numerical environment for portable study archives."""
         return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
 
+    @app.get("/api/devices")
+    async def devices():
+        """Expose optional studies supported by the installed engine."""
+        return {"ring": hasattr(OptiFEM, "Microring")}
+
     @app.get("/api/examples")
     async def presets():
         """Use the same preset defaults and reductions as the solver."""
@@ -74,11 +79,24 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
-                if action == "device":
+                if action == "ring":
+                    try:
+                        from OptiFEM import Microring
+                    except ImportError as error:
+                        raise ValueError("This study requires an OptiFEM build with Microring support.") from error
+                    if not isinstance(project, dict):
+                        raise ValueError("Provide microring parameters.")
+                    for key, low, high in (("radius", 2, 30), ("width", 200, 900), ("gap", 50, 600), ("power", 0, 2), ("tolerance", 0, 45)):
+                        value = project[key]
+                        if type(value) not in (int, float) or not low <= value <= high:
+                            raise ValueError(f"Check microring {key}.")
+                    ring = Microring(radius=project["radius"]*1e-6, width=project["width"]*1e-9, gap=project["gap"]*1e-9)
+                    result = await run_in_threadpool(ring.study, power=project["power"]*1e-3, tolerance=project["tolerance"]*1e-9)
+                elif action == "device":
                     try:
                         from OptiFEM.experiments import response
                     except ImportError as error:

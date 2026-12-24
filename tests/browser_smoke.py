@@ -1,5 +1,6 @@
 """Run a Mie sphere study against an installed Studio on a free local port 8052."""
 
+import base64
 import gzip
 import json
 from pathlib import Path
@@ -34,6 +35,14 @@ try:
         assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
         page.set_viewport_size({"width": 1280, "height": 720})
         page.get_by_text("Device experiments").click()
+        if page.request.get(url.split("?")[0] + "api/devices").json()["ring"]:
+            page.get_by_role("button", name="Heated microring").click()
+            page.get_by_role("button", name="Solve spectrum").click()
+            page.locator(".ring-study polygon").first.wait_for(timeout=30000)
+            page.locator(".ring-study input[type=checkbox]").uncheck()
+            page.get_by_role("button", name="Zoom to resonance").click(timeout=30000)
+            page.get_by_role("button", name="Apply optimized gap").click()
+            page.get_by_role("button", name="Solve spectrum").wait_for()
         page.get_by_text("Mach–Zehnder interferometer").first.click()
         page.locator(".response-chart").wait_for()
         page.get_by_label("Close dialog").click()
@@ -830,6 +839,31 @@ try:
         sizing.wait_for()
         assert more.is_enabled() and not cylinder.locator(".mesh-note").count()
         post.close()
+        page.goto(url + "&example=Twin%20bead%20capacitor")
+        page.locator(".work-modes [data-view=physics]").click()
+        labels = page.locator(".cad-contact")
+        labels.nth(1).wait_for()
+        assert labels.all_inner_texts() == ["1 V", "⏚ 0 V"]
+        # Sample the anode just above its voltage label. A second fitted
+        # skin used to expose blue material patches through the orange.
+        label = labels.first.bounding_box()
+        sample = page.screenshot(clip=dict(x=label["x"], y=label["y"]-16, width=label["width"], height=14))
+        orange = page.evaluate("""async png => {
+            const image = new Image();
+            image.src = "data:image/png;base64," + png;
+            await image.decode();
+            const ctx = document.createElement("canvas").getContext("2d");
+            ctx.drawImage(image, 0, 0);
+            const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+            let count = 0;
+            for (let i=0; i<pixels.length; i+=4) if (pixels[i] > pixels[i+2]) count++;
+            return count / (pixels.length / 4);
+        }""", base64.b64encode(sample).decode())
+        assert orange > 0.98
+        for index, text in [(1, "Assign ground · Cathode"), (0, "Assign terminal · Anode")]:
+            label = labels.nth(index).bounding_box()
+            page.mouse.click(label["x"]-6, label["y"]+10)
+            page.get_by_text(text, exact=True).wait_for()
         page.goto(url)
         page.get_by_role("button", name="Examples", exact=True).click()
         page.locator("dialog .model").filter(has_text="Expanding photonic pillar").click()
