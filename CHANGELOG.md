@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fix the assembly guide heading and wait for compatible OptiFEM wheels before testing and building documentation.
+
 ## [0.16.0] - 2026-12-24
 
 - Use pinned Scientific-Renderer and Scientific-Studio sources. Separate result snapshots, far-field plots, phase playback and panel resizing from the workspace.
