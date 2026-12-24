@@ -1,7 +1,15 @@
 Eight engineering studies
 =========================
 
-Search **flagship** on the home screen. Choose a model, solve it, then open
+Search **flagship** on the home screen. Open a model and choose
+**Experiments**. Select a setting under the plot, predict the response,
+then click **Run experiment**. The filled points are rounded reference
+calculations. Rings mark your own solves while the dialog stays open.
+Choose another setting to compare, or **Open in Results** to load the
+latest solved inputs into the editor. Close the dialog to keep your draft.
+Experiments always start from the original example.
+
+For a separate mesh comparison, solve the example and open
 **Checks → Original example**. The numbers there describe the supplied preset.
 They stay fixed when you edit the model, so you can compare a design change
 with the original run.
@@ -15,7 +23,21 @@ the accuracy of a material law, boundary treatment or geometry approximation.
 Gold nanorods · which polarization drives the gap?
 ---------------------------------------------------
 
-Open **Plasmonic nanorod dimer**. Two rectangular gold rods, each
+Open **Plasmonic nanorod dimer → Experiments**. Try these five tests.
+
+* **Narrow the gap** from 40 to 20 nm. The interpolated total electric
+  amplitude at the center rises from about 9.63 to 10.64 V/m, even as
+  scattering falls from 0.270 to 0.202 µm². This is a nodal sample.
+  The 30 nm local target needs further refinement for gap accuracy.
+* **Rotate polarization** to compare transverse and longitudinal drive.
+* **Find the resonance** at five wavelengths from 700 to 900 nm. The
+  largest sampled scattering area occurs at 850 nm. Use a denser sweep
+  around it before estimating a resonance wavelength.
+* **Change metal** to apply the Johnson and Christy silver table to both
+  rods. At 800 nm the scattering area is about 0.307 µm².
+* **Refine the rods** and compare the last two meshes below.
+
+Two rectangular gold rods, each
 60 × 60 × 140 nm, face each other across 40 nm of air. At 800 nm,
 the wave travels along x and the electric field points along z. Choose
 **|E total|** and cut at y = 0. Opposite charges on the facing ends

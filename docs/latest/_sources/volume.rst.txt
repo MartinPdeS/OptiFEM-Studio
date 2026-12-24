@@ -292,8 +292,25 @@ divider to compare the same view at a shared scale. Use **Subtract** for
 the difference on the selected solution's nodes. The reference field
 is interpolated onto those nodes. The percentage uses the peak absolute
 reference value as the denominator and requires a nonzero peak.
+For matching run metrics, Δ shows the current value minus the reference
+in physical units. Hover over the change to see the reference value.
 **Export fields** writes the original
 selected solution.
+
+In **Clip**, enable **Clipping box** in the field sidebar. Adjust the two
+ends of X, Y and Z to expose the six faces of a smaller volume. The
+readouts show positions in µm. **Reset bounds** restores the whole domain.
+Paired results share the box. Cropping changes the view only. Field extrema
+and region integrals still cover their original domains. The camera button
+exports a 3600 × 2700 PNG of the result, including the scale and run labels.
+
+In **Slice**, open **Integrals** to measure the full plane. The mean and
+integral use the displayed linear triangles. For a vector field such as
+current density, **Signed flux** integrates the cell vectors along the
+positive axis or oblique normal. For example, reversing the normal through
+a uniform current changes the sign of the measured amperes. At a mesh
+interface this samples the cells on the retained side. Choose a single
+plane to enable this measurement.
 
 Under **Probes**, enter coordinates in µm and press **+**, or
 choose **Place probe** and click the 3D field. Drag instead to place both
@@ -394,8 +411,15 @@ the grounded opposite face. Other faces are insulated. **Perforated
 bridge** transfers Joule heat into a steady thermal solve on the same
 mesh. The sink face has prescribed temperature and other faces are
 adiabatic. The background fills the bore, so check its conductivity.
-The GUI accepts up to 24 solids, 12,000 base grid cells and 100,000
-fitted tetrahedra for static models.
+Studio accepts up to 24 solids. Steady heat, DC, electrostatics and
+Joule heating with an explicit CPU, Metal or CUDA iterative backend can
+use up to 24,000 base cells and 200,000 fitted tetrahedra. Direct and
+automatic solves, feedback and transient studies keep the 12,000 and
+100,000 limits. Mesh shows a working memory allowance for steady linear
+models. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
+otherwise. This planning heuristic excludes retained runs and cannot
+predict sparse fill. Beyond 100,000 elements, a solve needs three times
+the iterative allowance in available RAM.
 
 Free-space scattering
 ^^^^^^^^^^^^^^^^^^^^^

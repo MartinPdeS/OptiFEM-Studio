@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.10.0 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.11.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7e54ce6f"></script>
+    <script src="_static/documentation_options.js?v=1a9b1e2b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.11.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.10.0" />
+  <meta name="docsearch:version" content="0.11.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -764,6 +764,22 @@ each correction. The heat residual reports the largest free-node
 linear balance defect across accepted steps. History storage allows
 200 steps and at most 1.5 million nodal temperature samples.</p>
 </section>
+<section id="pausing-a-parameter-sweep">
+<h2>Pausing a parameter sweep<a class="headerlink" href="#pausing-a-parameter-sweep" title="Link to this heading">#</a></h2>
+<p>Cancel a running independent sweep and choose <strong>Resume sweep</strong> in 2D
+or <strong>Resume study</strong> in 3D. Completed samples stay in memory until a
+different sweep starts or the workspace closes. The interrupted sample
+restarts. Reloading the browser discards this checkpoint. Results appear
+in parameter order after completion.</p>
+<p>Studio schedules up to two concurrent independent section solves or
+small CPU volume solves. Optical mode tracking follows the previous
+field and runs sequentially without checkpoints. Large volumes,
+GPU studies and transients keep sequential scheduling. Cancelling a job
+terminates its native worker. A successful worker can handle up to 32
+jobs before recycling. Compatible steady CPU and direct heat solves can
+reuse one thermal system per worker when the mesh, conductivity and
+sink conditions match. The worker peak records the process lifetime.</p>
+</section>
 </section>
 
 
@@ -818,6 +834,7 @@ linear balance defect across accepted steps. History storage allows
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multiphysics-experiments">Multiphysics experiments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#publishing-a-study">Publishing a study</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-3d-heating">Time-dependent 3D heating</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pausing-a-parameter-sweep">Pausing a parameter sweep</a></li>
 </ul>
   </nav></div>
 

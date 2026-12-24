@@ -5,7 +5,7 @@ Check a result before using it
 ------------------------------
 
 #. Open **Perforated bridge** in 3D and solve. In **Checks**, select
-   **Joule power (W)** under **Mesh sensitivity**. Leave the change
+   **Joule power (W)** under **Adaptive refinement**. Leave the change
    target at 1% and click **Refine and verify**.
 #. Reopen **Checks** on the resulting run. Read the value and element
    count at each step. A representative run with OptiFEM 0.17.0 gave
@@ -23,20 +23,35 @@ Check a result before using it
    with quality below 0.1. Repeat with peak temperature selected if that
    is the quantity that matters for your design.
 
-Studio tries up to four meshes for steady electrostatic, heat, DC and
-Joule studies. Replace mesh-specific triangle contacts with named surfaces
-first. When a matching flux is available, jumps in the normal component
-across neighboring elements help choose a region to refine. Studio uses
-global refinement between local steps and when no region qualifies.
+For a new 3D study, enable **Adaptive mesh** in **Mesh** before pressing
+**Solve**. Single steady runs monitor peak rise above the sink for heat,
+stored energy for electrostatics and Joule power for DC or Joule heating.
+Use **Checks** after a solve to choose another observable or to refine
+a 2D section. Replace triangle-specific contacts with named surfaces
+first. Sweeps and transient, wave and optical studies keep their own meshes.
+
+Studio tries up to four meshes. On an interior face it squares the jump
+in normal flux, multiplies by face measure and characteristic length,
+then splits the contribution equally between the adjacent elements.
+The flux is heat flux, electric displacement or current density depending
+on the observable. The **Flux jump indicator** in Results displays the
+square root of each element's contribution as a percentage of the largest
+on that mesh. A value of 100 locates the strongest mismatch. It says
+nothing about the percentage error of the solution. A uniform flux
+produces a zero map.
+
+Studio ranks regions by summed contributions and targets enough regions
+to cover half of the total, including near ties. It uses global refinement
+between local steps and when the background dominates. If the proposed
+mesh exceeds the budget, Studio tries smaller changes where possible.
 
 The relative change is the absolute difference divided by the magnitude
 of the newer value. Zero gives an undefined change. Two consecutive changes
 within the target establish sensitivity for this sequence only. A resolution
 or resource limit can stop the run earlier. The last successful mesh
 remains available. For a second example, open **Current bottleneck**
-in 2D and monitor Joule power per unit depth. Refining the left contact
-and then the global grid changed the result by 0.496% and 0.235%
-in a reference run. Check conservation, physical inputs and an independent
+in 2D and monitor Joule power per unit depth. Compare the indicator at
+the contacts with the global change in power. Check conservation, physical inputs and an independent
 reference before drawing conclusions.
 
 Analytical benchmarks

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Eight engineering studies &#8212; OptiFEM Studio 0.10.0 documentation</title>
+    <title>Eight engineering studies &#8212; OptiFEM Studio 0.11.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7e54ce6f"></script>
+    <script src="_static/documentation_options.js?v=1a9b1e2b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.11.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.10.0" />
+  <meta name="docsearch:version" content="0.11.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -645,7 +645,14 @@
   
   <section id="eight-engineering-studies">
 <h1>Eight engineering studies<a class="headerlink" href="#eight-engineering-studies" title="Link to this heading">#</a></h1>
-<p>Search <strong>flagship</strong> on the home screen. Choose a model, solve it, then open
+<p>Search <strong>flagship</strong> on the home screen. Open a model and choose
+<strong>Experiments</strong>. Select a setting under the plot, predict the response,
+then click <strong>Run experiment</strong>. The filled points are rounded reference
+calculations. Rings mark your own solves while the dialog stays open.
+Choose another setting to compare, or <strong>Open in Results</strong> to load the
+latest solved inputs into the editor. Close the dialog to keep your draft.
+Experiments always start from the original example.</p>
+<p>For a separate mesh comparison, solve the example and open
 <strong>Checks → Original example</strong>. The numbers there describe the supplied preset.
 They stay fixed when you edit the model, so you can compare a design change
 with the original run.</p>
@@ -656,7 +663,21 @@ measures sensitivity to that particular refinement. It cannot establish
 the accuracy of a material law, boundary treatment or geometry approximation.</p>
 <section id="gold-nanorods-which-polarization-drives-the-gap">
 <h2>Gold nanorods · which polarization drives the gap?<a class="headerlink" href="#gold-nanorods-which-polarization-drives-the-gap" title="Link to this heading">#</a></h2>
-<p>Open <strong>Plasmonic nanorod dimer</strong>. Two rectangular gold rods, each
+<p>Open <strong>Plasmonic nanorod dimer → Experiments</strong>. Try these five tests.</p>
+<ul class="simple">
+<li><p><strong>Narrow the gap</strong> from 40 to 20 nm. The interpolated total electric
+amplitude at the center rises from about 9.63 to 10.64 V/m, even as
+scattering falls from 0.270 to 0.202 µm². This is a nodal sample.
+The 30 nm local target needs further refinement for gap accuracy.</p></li>
+<li><p><strong>Rotate polarization</strong> to compare transverse and longitudinal drive.</p></li>
+<li><p><strong>Find the resonance</strong> at five wavelengths from 700 to 900 nm. The
+largest sampled scattering area occurs at 850 nm. Use a denser sweep
+around it before estimating a resonance wavelength.</p></li>
+<li><p><strong>Change metal</strong> to apply the Johnson and Christy silver table to both
+rods. At 800 nm the scattering area is about 0.307 µm².</p></li>
+<li><p><strong>Refine the rods</strong> and compare the last two meshes below.</p></li>
+</ul>
+<p>Two rectangular gold rods, each
 60 × 60 × 140 nm, face each other across 40 nm of air. At 800 nm,
 the wave travels along x and the electric field points along z. Choose
 <strong>|E total|</strong> and cut at y = 0. Opposite charges on the facing ends

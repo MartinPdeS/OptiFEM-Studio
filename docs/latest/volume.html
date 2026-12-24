@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.10.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.11.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7e54ce6f"></script>
+    <script src="_static/documentation_options.js?v=1a9b1e2b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.11.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.10.0" />
+  <meta name="docsearch:version" content="0.11.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -918,8 +918,23 @@ divider to compare the same view at a shared scale. Use <strong>Subtract</strong
 the difference on the selected solution’s nodes. The reference field
 is interpolated onto those nodes. The percentage uses the peak absolute
 reference value as the denominator and requires a nonzero peak.
+For matching run metrics, Δ shows the current value minus the reference
+in physical units. Hover over the change to see the reference value.
 <strong>Export fields</strong> writes the original
 selected solution.</p>
+<p>In <strong>Clip</strong>, enable <strong>Clipping box</strong> in the field sidebar. Adjust the two
+ends of X, Y and Z to expose the six faces of a smaller volume. The
+readouts show positions in µm. <strong>Reset bounds</strong> restores the whole domain.
+Paired results share the box. Cropping changes the view only. Field extrema
+and region integrals still cover their original domains. The camera button
+exports a 3600 × 2700 PNG of the result, including the scale and run labels.</p>
+<p>In <strong>Slice</strong>, open <strong>Integrals</strong> to measure the full plane. The mean and
+integral use the displayed linear triangles. For a vector field such as
+current density, <strong>Signed flux</strong> integrates the cell vectors along the
+positive axis or oblique normal. For example, reversing the normal through
+a uniform current changes the sign of the measured amperes. At a mesh
+interface this samples the cells on the retained side. Choose a single
+plane to enable this measurement.</p>
 <p>Under <strong>Probes</strong>, enter coordinates in µm and press <strong>+</strong>, or
 choose <strong>Place probe</strong> and click the 3D field. Drag instead to place both
 endpoints of a line profile. Drag a numbered pin to reposition a probe on
@@ -1007,8 +1022,15 @@ the grounded opposite face. Other faces are insulated. <strong>Perforated
 bridge</strong> transfers Joule heat into a steady thermal solve on the same
 mesh. The sink face has prescribed temperature and other faces are
 adiabatic. The background fills the bore, so check its conductivity.
-The GUI accepts up to 24 solids, 12,000 base grid cells and 100,000
-fitted tetrahedra for static models.</p>
+Studio accepts up to 24 solids. Steady heat, DC, electrostatics and
+Joule heating with an explicit CPU, Metal or CUDA iterative backend can
+use up to 24,000 base cells and 200,000 fitted tetrahedra. Direct and
+automatic solves, feedback and transient studies keep the 12,000 and
+100,000 limits. Mesh shows a working memory allowance for steady linear
+models. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
+otherwise. This planning heuristic excludes retained runs and cannot
+predict sparse fill. Beyond 100,000 elements, a solve needs three times
+the iterative allowance in available RAM.</p>
 </section>
 <section id="free-space-scattering">
 <h2>Free-space scattering<a class="headerlink" href="#free-space-scattering" title="Link to this heading">#</a></h2>
