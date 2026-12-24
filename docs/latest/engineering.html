@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.12.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.14.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=b7cb6ee7"></script>
+    <script src="_static/documentation_options.js?v=361a893e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.12.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.14.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.12.0" />
+  <meta name="docsearch:version" content="0.14.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -225,8 +225,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="microring.html">
+    Heated microring
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="volume.html">
     3D models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
+    Optical feedback
   </a>
 </li>
 
@@ -436,8 +450,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="microring.html">
+    Heated microring
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="volume.html">
     3D models
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="optical_feedback.html">
+    Optical feedback
   </a>
 </li>
 
@@ -578,7 +606,9 @@
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
 <li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Verification and design</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
@@ -701,6 +731,13 @@ square root of each element’s contribution as a percentage of the largest
 on that mesh. A value of 100 locates the strongest mismatch. It says
 nothing about the percentage error of the solution. A uniform flux
 produces a zero map.</p>
+<p>For steady 3D heat with a peak temperature or rise target, Studio solves
+a second problem with a load at the current hottest nodes. The local
+variation of that adjoint weights the flux jumps, retaining at least 5%
+of each contribution. This prioritizes cells influencing the current
+peak. The hottest location can change under refinement. Check the
+observed change in the peak across meshes. If the adjoint fails to
+converge, Studio uses the unweighted jumps.</p>
 <p>With <strong>Adaptive mesh</strong> enabled in 3D, Studio ranks individual tetrahedra
 and marks enough to cover half the total indicator, up to 1,500 per
 local pass. Each marked cell splits along its longest edge. Neighboring
@@ -829,8 +866,10 @@ strain. The engine solves small-strain equilibrium with one fixed face
 and all other faces traction-free. Results include displacement in nm
 and von Mises stress in MPa. Peak stress uses raw element values. The
 visible surface range can differ after interpolation. There is no
-feedback from displacement to the heat or electrical solve. This study
-requires an engine exposing <code class="docutils literal notranslate"><span class="pre">ElasticSolid</span></code> and accepts up to 5,000 nodes.</p>
+feedback from displacement to the heat or electrical solve. Studio uses a direct
+solve through 5,000 nodes and matrix-free block Jacobi CG above that
+size. Thermal expansion is limited to 120,000 tetrahedra and remains
+subject to the mesh and memory limits for the thermal solve.</p>
 </section>
 <section id="reopen-a-python-study">
 <h2>Reopen a Python study<a class="headerlink" href="#reopen-a-python-study" title="Link to this heading">#</a></h2>

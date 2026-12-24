@@ -11,6 +11,7 @@ Choose a starting point
 
 * **First time here?** :doc:`Install Studio and solve a model <getting_started>`.
 * **Looking for a worked problem?** :doc:`Explore eight engineering studies <flagships>`.
+* **Modeling optical heating?** :doc:`Compare three feedback studies <optical_feedback>`.
 * **Designing a waveguide?** :doc:`Draw a cross section <drawing>` and :doc:`compare designs <studies>`.
 * **Working with electrodes or heat sinks?** :doc:`Assign surfaces in 3D <volume>`.
 * **Sharing a simulation?** :doc:`Save a project or export results <workspace>`.
@@ -31,7 +32,9 @@ and cannot open COMSOL files.
    Workspace <workspace>
    Material library <materials>
    2D models <drawing>
+   Heated microring <microring>
    3D models <volume>
+   Optical feedback <optical_feedback>
    Studies <studies>
    Verification and design <engineering>
    Optical presets <presets>

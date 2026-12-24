@@ -242,7 +242,7 @@ Reproduce the studies
 From the checkout, install the testing and preview extras and run
 ``npm ci --prefix frontend``. Use ``make flagships`` for the numerical
 checks and refinement tables. Run ``cd frontend`` followed by
-``python previews.py --flagships`` to regenerate the eight paired figures
+``python previews.py --flagships`` to regenerate the paired figures
 and gallery thumbnails. Return to the repository root and run
 ``make frontend`` to bundle them.
 
