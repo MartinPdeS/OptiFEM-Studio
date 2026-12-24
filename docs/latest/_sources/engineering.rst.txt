@@ -40,6 +40,16 @@ on that mesh. A value of 100 locates the strongest mismatch. It says
 nothing about the percentage error of the solution. A uniform flux
 produces a zero map.
 
+With **Adaptive mesh** enabled in 3D, Studio ranks individual tetrahedra
+and marks enough to cover half the total indicator, up to 1,500 per
+local pass. Each marked cell splits along its longest edge. Neighboring
+cells sharing that edge split too. Global passes mark every tetrahedron.
+Studio stores the parent mesh identity and split list for replay. Select
+**Coarsen one level** to undo a pass. Changing the geometry or base grid
+starts a new sequence. The indicator estimates spatial variation in flux,
+so check displacement and peak stress separately.
+
+For regional verification from **Checks** without element refinement,
 Studio ranks regions by summed contributions and targets enough regions
 to cover half of the total, including near ties. It uses global refinement
 between local steps and when the background dominates. If the proposed
@@ -143,3 +153,70 @@ download a LaTeX summary for LuaLaTeX. The mesh history travels with
 the verified result. VTK exports an unstructured grid in meters with
 region labels and fields. In ParaView check whether a quantity is
 attached to cells or points before comparing values across interfaces.
+
+Optimize two dimensions
+-----------------------
+
+Open **Study → Design & convergence**. Under **Sampling**, choose
+**Optimize**. Set two independent inputs, their permitted ranges, a
+solve budget, and a quantity to maximize or minimize. An optional limit
+can reject designs that run too hot. Each solve updates the geometry
+preview and the curve of observed values. The last selection is the
+best feasible sample. If none meets the limit, the nearest sample
+appears with an **Outside** label.
+
+The search starts at the center, checks coordinate directions and
+halves the step after exhausting the neighbors of the current best
+point. This local search can miss separated optima. Check the chosen
+geometry with a finer mesh and a Monte Carlo tolerance study.
+
+Thermal expansion
+-----------------
+
+Open **Self-heating microbridge → Physics → Model**. Enable **Thermal
+expansion** and choose the clamped domain face. The default illustrative
+solid has Young modulus 70 GPa, Poisson ratio 0.33 and linear expansion
+coefficient 23 µm/(m·K). The entire domain, including the background,
+is one continuous elastic material. The ordinary material assignments
+still determine the temperature and current fields. Use this model
+only where the background represents solid support.
+
+The steady temperature relative to the sink drives isotropic thermal
+strain. The engine solves small-strain equilibrium with one fixed face
+and all other faces traction-free. Results include displacement in nm
+and von Mises stress in MPa. Peak stress uses raw element values. The
+visible surface range can differ after interpolation. There is no
+feedback from displacement to the heat or electrical solve. This study
+requires an engine exposing ``ElasticSolid`` and accepts up to 5,000 nodes.
+
+Reopen a Python study
+---------------------
+
+Save a resolved 2D section or 3D volume as an ``.ofem`` project. Run
+several fixed-mesh studies without a browser in a fresh output directory.
+
+.. code-block:: bash
+
+   python -m optifem_studio.batch bridge.ofem capacitor.ofem --output results
+
+Open the resulting archives from Studio's home page. To monitor a mesh
+quantity, add ``--quantity "Joule power (W)"`` for compatible models.
+The batch runner takes each saved model as input and creates a fresh
+history containing one calculation. Existing output files are preserved.
+
+.. code-block:: python
+
+   from pathlib import Path
+   from optifem_studio.batch import read_project, solve_archive
+
+   model = read_project(path=Path("bridge.ofem"))
+   model["voltage"] = 1.5  # V
+   result = solve_archive(project=model, output=Path("bridge-1.5V.ofem"))
+   print(dict(result["metrics"]))
+
+For a reader without Studio, export an **HTML report**. The report
+includes the original figure and an offline slice viewer for the chosen
+3D field. Select X, Y or Z and move the slice. The colors average the
+interpolated nodal samples at each polygon's vertices, which can smooth
+jumps at material boundaries. The exported file contains coordinates,
+connectivity and field values.

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.11.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.12.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=1a9b1e2b"></script>
+    <script src="_static/documentation_options.js?v=b7cb6ee7"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.11.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.12.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.11.0" />
+  <meta name="docsearch:version" content="0.12.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1212,6 +1212,21 @@ there. For a constant cell value the probe sits at the tetrahedron
 centroid. For discontinuous corner values the probe sits just inside
 the chosen element so the adjacent material does not supply the reading.</p>
 </section>
+<section id="sketch-and-extend-a-solid">
+<h3>Sketch and extend a solid<a class="headerlink" href="#sketch-and-extend-a-solid" title="Link to this heading">#</a></h3>
+<p>Select a box and open <strong>Shape vertical edges</strong>. Choose a corner size
+below half the shorter side. <strong>Chamfer</strong> cuts straight corners. <strong>Round</strong>
+uses five straight segments per quarter circle. Both actions convert
+the box to a polygon extrusion. Undo returns to the original box.</p>
+<p>Drag a vertex in the XY footprint. Double-click an edge to insert its
+midpoint and right-click a vertex to remove it. <strong>Snap</strong> uses tenths of
+each dimension. The square represents normalized coordinates, so the
+3D view shows the physical aspect ratio. The editor accepts simple
+polygons of 3 to 32 vertices.</p>
+<p>For a box, cylinder or extrusion with unbound Z position and depth,
+open <strong>Extend end face</strong> and enter a distance. <strong>Extend +Z</strong> or
+<strong>Extend −Z</strong> changes one end while keeping the other fixed.</p>
+</section>
 </section>
 </section>
 
@@ -1270,6 +1285,7 @@ the chosen element so the adjacent material does not supply the reading.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#free-space-scattering">Free-space scattering</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#driven-maxwell-studies">Driven Maxwell studies</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-on-the-canvas">Edit a solid on the canvas</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-extend-a-solid">Sketch and extend a solid</a></li>
 </ul>
 </li>
 </ul>

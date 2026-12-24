@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.11.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.12.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=1a9b1e2b"></script>
+    <script src="_static/documentation_options.js?v=b7cb6ee7"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.11.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.12.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.11.0" />
+  <meta name="docsearch:version" content="0.12.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -701,7 +701,16 @@ square root of each element’s contribution as a percentage of the largest
 on that mesh. A value of 100 locates the strongest mismatch. It says
 nothing about the percentage error of the solution. A uniform flux
 produces a zero map.</p>
-<p>Studio ranks regions by summed contributions and targets enough regions
+<p>With <strong>Adaptive mesh</strong> enabled in 3D, Studio ranks individual tetrahedra
+and marks enough to cover half the total indicator, up to 1,500 per
+local pass. Each marked cell splits along its longest edge. Neighboring
+cells sharing that edge split too. Global passes mark every tetrahedron.
+Studio stores the parent mesh identity and split list for replay. Select
+<strong>Coarsen one level</strong> to undo a pass. Changing the geometry or base grid
+starts a new sequence. The indicator estimates spatial variation in flux,
+so check displacement and peak stress separately.</p>
+<p>For regional verification from <strong>Checks</strong> without element refinement,
+Studio ranks regions by summed contributions and targets enough regions
 to cover half of the total, including near ties. It uses global refinement
 between local steps and when the background dominates. If the proposed
 mesh exceeds the budget, Studio tries smaller changes where possible.</p>
@@ -792,6 +801,64 @@ the verified result. VTK exports an unstructured grid in meters with
 region labels and fields. In ParaView check whether a quantity is
 attached to cells or points before comparing values across interfaces.</p>
 </section>
+<section id="optimize-two-dimensions">
+<h2>Optimize two dimensions<a class="headerlink" href="#optimize-two-dimensions" title="Link to this heading">#</a></h2>
+<p>Open <strong>Study → Design &amp; convergence</strong>. Under <strong>Sampling</strong>, choose
+<strong>Optimize</strong>. Set two independent inputs, their permitted ranges, a
+solve budget, and a quantity to maximize or minimize. An optional limit
+can reject designs that run too hot. Each solve updates the geometry
+preview and the curve of observed values. The last selection is the
+best feasible sample. If none meets the limit, the nearest sample
+appears with an <strong>Outside</strong> label.</p>
+<p>The search starts at the center, checks coordinate directions and
+halves the step after exhausting the neighbors of the current best
+point. This local search can miss separated optima. Check the chosen
+geometry with a finer mesh and a Monte Carlo tolerance study.</p>
+</section>
+<section id="thermal-expansion">
+<h2>Thermal expansion<a class="headerlink" href="#thermal-expansion" title="Link to this heading">#</a></h2>
+<p>Open <strong>Self-heating microbridge → Physics → Model</strong>. Enable <strong>Thermal
+expansion</strong> and choose the clamped domain face. The default illustrative
+solid has Young modulus 70 GPa, Poisson ratio 0.33 and linear expansion
+coefficient 23 µm/(m·K). The entire domain, including the background,
+is one continuous elastic material. The ordinary material assignments
+still determine the temperature and current fields. Use this model
+only where the background represents solid support.</p>
+<p>The steady temperature relative to the sink drives isotropic thermal
+strain. The engine solves small-strain equilibrium with one fixed face
+and all other faces traction-free. Results include displacement in nm
+and von Mises stress in MPa. Peak stress uses raw element values. The
+visible surface range can differ after interpolation. There is no
+feedback from displacement to the heat or electrical solve. This study
+requires an engine exposing <code class="docutils literal notranslate"><span class="pre">ElasticSolid</span></code> and accepts up to 5,000 nodes.</p>
+</section>
+<section id="reopen-a-python-study">
+<h2>Reopen a Python study<a class="headerlink" href="#reopen-a-python-study" title="Link to this heading">#</a></h2>
+<p>Save a resolved 2D section or 3D volume as an <code class="docutils literal notranslate"><span class="pre">.ofem</span></code> project. Run
+several fixed-mesh studies without a browser in a fresh output directory.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>optifem_studio.batch<span class="w"> </span>bridge.ofem<span class="w"> </span>capacitor.ofem<span class="w"> </span>--output<span class="w"> </span>results
+</pre></div>
+</div>
+<p>Open the resulting archives from Studio’s home page. To monitor a mesh
+quantity, add <code class="docutils literal notranslate"><span class="pre">--quantity</span> <span class="pre">&quot;Joule</span> <span class="pre">power</span> <span class="pre">(W)&quot;</span></code> for compatible models.
+The batch runner takes each saved model as input and creates a fresh
+history containing one calculation. Existing output files are preserved.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.batch</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_project</span><span class="p">,</span> <span class="n">solve_archive</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">read_project</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"bridge.ofem"</span><span class="p">))</span>
+<span class="n">model</span><span class="p">[</span><span class="s2">"voltage"</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.5</span>  <span class="c1"># V</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">solve_archive</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"bridge-1.5V.ofem"</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"metrics"</span><span class="p">]))</span>
+</pre></div>
+</div>
+<p>For a reader without Studio, export an <strong>HTML report</strong>. The report
+includes the original figure and an offline slice viewer for the chosen
+3D field. Select X, Y or Z and move the slice. The colors average the
+interpolated nodal samples at each polygon’s vertices, which can smooth
+jumps at material boundaries. The exported file contains coordinates,
+connectivity and field values.</p>
+</section>
 </section>
 
 
@@ -849,6 +916,9 @@ attached to cells or points before comparing values across interfaces.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#track-optical-branches">Track optical branches</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bring-in-a-layout-and-optical-data">Bring in a layout and optical data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#share-a-run">Share a run</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimize-two-dimensions">Optimize two dimensions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thermal-expansion">Thermal expansion</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reopen-a-python-study">Reopen a Python study</a></li>
 </ul>
   </nav></div>
 
