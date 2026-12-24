@@ -7,7 +7,7 @@ import { color } from "./model";
 import { Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
-export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"];
+export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"];
 const axes = ["x", "y", "z"];
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
@@ -74,6 +74,7 @@ export function volumeFigure(
     contourLabels?:boolean;
     density?: number;
     probeSeeds?: boolean;
+    mobility?: number;
     showMax?: boolean;
     local: boolean;
     revision: number;
@@ -126,7 +127,7 @@ export function volumeFigure(
   const lut = palettes[palette];
   let cut: ReturnType<typeof section> | undefined;
   const labelsByValue=new Map<number,Vec>();
-  const trajectories: { points: Vec[]; values: number[] }[] = [];
+  const trajectories: { points: Vec[]; values: number[]; seconds?:number[] }[] = [];
   const bottom = options.range?.[0] ?? (signed ? -limit : low),
     top = options.range?.[1] ?? (signed ? limit : high);
   const scale: Scale = {
@@ -228,7 +229,12 @@ export function volumeFigure(
     displayedMesh.set(r,topology);
   }
   const faces = topology?.faces ?? [];
-  if (view === "Clip") {
+  if (view === "Deformation" && r.displacementNm && field) {
+    // The full solid includes the background. Its exterior is the mechanical boundary.
+    const faces = shells.get(r) ?? meshFaces(r, () => 1);
+    shells.set(r, faces);
+    data.push({type:"surface", points, triangles:faces, intensity:values, scale});
+  } else if (view === "Clip") {
     if (!options.crop) {
       shell = shells.get(r) ?? meshFaces(r, () => 1);
       shells.set(r, shell);
@@ -508,7 +514,7 @@ export function volumeFigure(
       data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale });
     }
   }
-  const layeredFlow = field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
+  const layeredFlow = field?.name !== "Displacement" && field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
   const flux = layeredFlow
     ? (companionVector(
         r.fields.filter((f) => f.vectors),
@@ -551,7 +557,7 @@ export function volumeFigure(
         for (let k = 0; k < 3; k++) delta[k] += (weight * velocity[node][k]) / count[node];
       }
       const norm = Math.hypot(...delta);
-      if (norm > 1e-10 * peak) return { dir: delta.map((d) => d / norm), magnitude };
+      if (norm > 1e-10 * peak) return { dir: delta.map((d) => d / norm), magnitude, norm };
     };
     const u = (flowAxis + 1) % 3,
       v = (flowAxis + 2) % 3;
@@ -569,13 +575,15 @@ export function volumeFigure(
         }
     for (const seed of origins) {
       const trajectory: (typeof trajectories)[number] = { points: [], values: [] };
-      for (const direction of [-1, 1]) {
+      const mobility = view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
+      if(mobility)trajectory.seconds=[0];
+      for (const direction of mobility ? [1] : [-1, 1]) {
         let pos = seed;
         let previous: number[] | undefined;
         for (let s = 0; s < 400; s++) {
           const here = directionAt(pos);
           if (!here) break;
-          if (s || direction < 0) {
+          if (mobility || s || direction < 0) {
             trajectory.points.push(pos);
             trajectory.values.push(here.magnitude);
           }
@@ -583,6 +591,11 @@ export function volumeFigure(
           const mid = directionAt(pos.map((x, k) => x + direction * step * 0.5 * here.dir[k]) as Vec);
           if (!mid || [here.dir, previous].some((d) => d && d.reduce((sum, v, k) => sum + v * mid.dir[k], 0) <= 0))
             break;
+          if(mobility && trajectory.seconds){
+            // Distances in µm and field in V/m. A positive tracer drifts
+            // along E with speed mobility * |E|, without inertia or diffusion.
+            trajectory.seconds.push(trajectory.seconds.at(-1)!+step*1e-6/(mobility*mid.norm));
+          }
           previous = mid.dir;
           pos = pos.map((x, k) => x + direction * step * mid.dir[k]) as Vec;
         }
@@ -592,6 +605,7 @@ export function volumeFigure(
         }
       }
       if (trajectory.points.length > 1) {
+        if(trajectory.seconds)trajectory.seconds.length=trajectory.points.length;
         trajectories.push(trajectory);
         paths.push(...trajectory.points, [NaN, NaN, NaN]);
         colors.push(...trajectory.values, low);
@@ -605,7 +619,7 @@ export function volumeFigure(
       opacity: layeredFlow ? 0.66 : 1,
     });
   }
-  const marks: {at:Vec;text:string;contour?:boolean}[] = geometry ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
+  const marks: {at:Vec;text:string;contour?:boolean}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
   if (options.showMax && field && !geometry && high > low) {
     const peak = extremePoint(r, field, high);
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });

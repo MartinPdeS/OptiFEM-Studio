@@ -397,3 +397,4 @@ import "./bench.css";
 import "./materials/materials.css";
 import "./help.css";
 import "./studioBar.css";
+import "./home.css";

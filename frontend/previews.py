@@ -10,11 +10,54 @@ import matplotlib
 import matplotlib.tri
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.collections import PolyCollection
 import numpy as np
 from PIL import Image, ImageDraw
 from flagships import VIEWS, illustrate
 from optifem_studio.builder import calculate
 from optifem_studio.studio import _simulate
+
+# Slice normal, horizontal axis, vertical axis and cut position in micrometres.
+VOLUME_SECTIONS = {
+    "Photonic crystal woodpile": (1, 2, 0, 0.06),
+    "Photonic crystal slab": (2, 0, 1, 0),
+    "Photonic crystal channel": (1, 2, 0, 0),
+    "Photonic crystal vacancy": (2, 0, 1, 0.07),
+    "Dielectric pillar grating": (1, 0, 2, 0),
+    "Absorbing window": (1, 2, 0, 0),
+    "Pin-fin heat sink": (1, 0, 2, 0),
+    "Annular microheater": (2, 0, 1, 0),
+    "Quadrupole electrodes": (2, 0, 1, 0),
+    "Concentric capacitor": (2, 0, 1, 0),
+    "Via array": (2, 0, 1, 0),
+    "Fuse link": (2, 0, 1, 0),
+}
+
+
+def draw_volume(*, figure, mesh):
+    """Project the external faces of non-background tetrahedra onto the left panel."""
+    cells = np.asarray(mesh["cells"])[np.asarray(mesh["labels"]) > 0]
+    faces = cells[:, [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]]].reshape(-1, 3)
+    unique, counts = np.unique(np.sort(faces, axis=1), return_counts=True, axis=0)
+    vertices = np.asarray(mesh["points"])[unique[counts == 1]]
+    # Orthographic projection keeps the periods comparable across the lattice.
+    view = np.array([0.52, -0.75, 0.63])
+    view /= np.linalg.norm(view)
+    right = np.cross([0, 0, 1], view)
+    right /= np.linalg.norm(right)
+    projected = vertices @ np.stack([right, np.cross(view, right), view], axis=1)
+    order = np.argsort(projected[:, :, 2].mean(axis=1))
+    normal = np.cross(vertices[:, 1] - vertices[:, 0], vertices[:, 2] - vertices[:, 0])
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    light = np.abs(normal) @ [0.28, 0.57, 1.0]
+    colors = matplotlib.colormaps["cividis"](np.clip(light, 0.1, 0.98))
+    panel = figure.add_axes([0, 0, 0.45, 1])
+    panel.add_collection(PolyCollection(projected[order, :, :2], facecolors=colors[order], edgecolors=colors[order], linewidths=0.55))
+    panel.autoscale_view()
+    panel.margins(0.055)
+    panel.set_aspect("equal")
+    panel.set_axis_off()
+
 
 if __name__ == "__main__":
     bundle = subprocess.check_output(
@@ -55,13 +98,14 @@ if __name__ == "__main__":
     )
     parser = argparse.ArgumentParser()
     parser.add_argument("--flagships", action="store_true", help="Refresh only paired field and mesh studies")
+    parser.add_argument("--volumes", action="store_true", help="Refresh the paired solid and field thumbnails")
     options = parser.parse_args()
     images, captions = {}, {}
-    if options.flagships:
+    if options.flagships or options.volumes:
         original = Path("src/previews.ts").read_text()
         images, captions = [json.JSONDecoder().raw_decode(part)[0] for part in original.split(" = ")[1:]]
 
-    for model in models:
+    for model in ([] if options.volumes else models):
         if options.flagships and (not model or model["name"] not in VIEWS):
             continue
         if model is None:
@@ -182,6 +226,8 @@ if __name__ == "__main__":
     )
     for model in volumes:
         name = model["name"]
+        if options.volumes and name not in VOLUME_SECTIONS:
+            continue
         if options.flagships and name not in VIEWS:
             continue
         if name in VIEWS:
@@ -203,23 +249,28 @@ if __name__ == "__main__":
         )
         axis = 2 if model["physics"] in ("joule", "static", "scattering") or blank else 1
         horizontal, vertical = (2, 0) if model["physics"] == "wave" else (0, 3 - axis)
+        paired = name in VOLUME_SECTIONS
+        axis, horizontal, vertical, plane = VOLUME_SECTIONS.get(name, (axis, horizontal, vertical, 0))
         mesh = {key: data[key] for key in ("points", "cells", "volumes", "labels", "sampleIds") if key in data}
         vertices, triangles, intensity = json.loads(
             subprocess.check_output(
                 ["node", "-e", slicer],
-                input=json.dumps(dict(mesh=mesh, field=field, axis=axis)),
+                input=json.dumps(dict(mesh=mesh, field=field, axis=axis, plane=plane)),
                 text=True,
             )
         )
         x, y = np.asarray(vertices)[:, [horizontal, vertical]].T
         figure = Figure(figsize=(9.6, 4), dpi=100, facecolor="#101f35")
         canvas = FigureCanvasAgg(figure)
-        axes = figure.add_axes([0, 0, 1, 1])
+        if paired:
+            draw_volume(figure=figure, mesh=mesh)
+        axes = figure.add_axes([0.46, 0, 0.54, 1] if paired else [0, 0, 1, 1])
         axes.set_axis_off()
         axes.set_aspect("equal", adjustable="box")
         width = model["size"][horizontal]
         axes.set_xlim(-width / 2, width / 2)
-        axes.set_ylim(-width / 4.8, width / 4.8)
+        half_height = min(model["size"][vertical] / 2, width / 2.592) if paired else width / 4.8
+        axes.set_ylim(-half_height, half_height)
         if blank:
             axes.triplot(x, y, triangles, color="#5889b1", linewidth=0.8)
         else:
@@ -246,7 +297,7 @@ if __name__ == "__main__":
         images[name] = (
             "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
         )
-        captions[name] = "Mesh" if blank else quantity
+        captions[name] = "Mesh" if blank else f"Solid and {quantity}" if paired else quantity
         print(name, captions[name], flush=True)
 
     Path("src/previews.ts").write_text(

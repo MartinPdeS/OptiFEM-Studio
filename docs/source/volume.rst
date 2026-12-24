@@ -186,7 +186,12 @@ and field palettes keep their own scales.
    all vertices of the selection. Shared vertices cannot take conflicting
    values. Full-wave ports remain on the two z planes.
 #. In **Mesh**, use a preset or enter a target spacing. Edit X, Y and Z
-   directly under **Axis intervals**. For example, 16
+   directly under **Axis intervals**. In steady scalar studies with
+   named boundaries, **Adaptive** starts from the current grid. It tries
+   geometric refinement first and keeps the base grid if that exceeds the
+   budget. Press **Solve** to refine using the computed fields.
+   The sidebar reports the latest change in the monitored quantity.
+   Choosing a fixed preset clears the adaptive history. For example, 16
    intervals across 4 µm give a base spacing of 0.25 µm. Under
    **Local refinement**, select a part by name or click its surface in
    **Elements**. In **Comb capacitor**, each finger can be highlighted
@@ -366,7 +371,42 @@ For **Empty TEM guide**, solve and select **Re Ey** in **Slice**.
 Choose **Play phase** to rotate the real and imaginary field components
 through one cycle. **Phase angle** in **Plot settings** sets the angle
 manually. The field uses a fixed symmetric range during playback.
-The exported dataset retains the original complex components.
+The saved run retains both components. For **Mie sphere**, select
+**Re E total · pol** to see the instantaneous projection on the input
+polarization axis. Playback works on slices, cuts and solid surfaces.
+
+Measure an arbitrary triangle
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Place three noncollinear probes, using coordinates or clicks on different
+cuts. Open **Integrals**. The last three probes bound the highlighted
+triangle. Studio clips the tetrahedral section to those edges and integrates
+the displayed linear trace. For a vector quantity, the order of the pins
+sets the positive normal by the right-hand rule. Reverse the order to
+reverse signed flux. Use **Profile** for the last two points.
+
+Trace charges and view motion
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* **Twin bead capacitor**. Solve, choose **Electric field**, then
+  **Streamlines → Plot settings → Trace positive charges**. Enter a mobility
+  in m²/(V s). Each tracer follows the interpolated electric field with
+  speed equal to mobility times field strength. All seeds share the same
+  playback clock. The drift window shows the longest sampled time.
+  The paths stop at the domain boundary, a stagnation point, an unresolved
+  reversal or the integration step limit. This steady drift model omits
+  diffusion, inertia, space charge and collisions with material surfaces.
+* **Thermal vias**. Enable **Thermal expansion** in **Physics** and solve.
+  Select **Deformation**. Play the load cycle or toggle the magnification
+  to see the actual displacement. Color values retain physical units.
+  The cycle interpolates between the original and solved shape. It does
+  not predict vibration frequencies. Stop playback to export the full
+  displacement with the scale factor in the PNG caption.
+* **Transient microheater**. With temperature selected, choose **Export
+  animation** in the timeline. Studio records a 1920 × 1080 video with the
+  field name, time in ns and color scale. The browser selects MP4 or WebM
+  according to the available encoders. Use the time labels for physical
+  time because recording speed depends on rendering performance.
 
 Inspect a dielectric sphere
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -415,7 +455,8 @@ mesh. The sink face has prescribed temperature and other faces are
 adiabatic. The background fills the bore, so check its conductivity.
 Studio accepts up to 24 solids. For steady heat, DC, electrostatics and
 linear Joule heating, **Resolve fine features** requests three intervals
-between planar cuts and sets a sphere chord target of 4% of the smallest
+between planar cuts, including thin extrusion caps. It also refines
+narrow sphere gaps with the updated engine and sets a curved surface chord target of 4% of the smallest
 base spacing. Two mesh optimization passes improve element quality.
 **Wall layers** adds 1–12 layers at a domain face, growing inward by
 a factor of 1.4. This disables smoothing to preserve the wall spacing.
@@ -424,8 +465,10 @@ The explicit CPU backend allows up to 90,000 base cells and 540,000
 fitted tetrahedra and uses matrix-free products above 200,000 elements.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
-100,000 limits. Mesh shows a working memory allowance for steady linear
-models. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
+100,000 limits. The mesh panel compares assembly work with the Medium grid using
+the tetrahedron count before the solve. This ratio excludes factorization
+and iteration costs. The scalar working memory estimate includes a
+32-byte allowance per retained temperature per node for transient runs. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
 otherwise. Thermal expansion adds 2 KiB per element. This planning heuristic excludes retained runs and cannot
 predict sparse fill. Beyond 100,000 elements, a solve needs three times
 the iterative allowance in available RAM.
@@ -618,6 +661,76 @@ and unit complex transmission. For 2 × 2 × 8, 4 × 4 × 16 and 6 × 6 × 24
 grid cells the absolute complex transmission errors were approximately
 0.0602, 0.0144 and 0.00634. The dielectric slab test also compares both
 complex amplitudes with the two-interface analytical solution.
+
+Explore five photonic crystals
+-------------------------------
+
+On the home screen select **3D**, then **Photonic crystals** in the
+physics filter. Start with **Photonic crystal woodpile**. Rotate the
+four layers to see how alternating bars cross and how the next parallel
+layer shifts by half a period. Select **Solve** and inspect the electric
+field between the bars in **Results**.
+
+.. figure:: _static/woodpile.png
+   :alt: Four alternating layers of dielectric bars in the 3D editor.
+
+   The woodpile contains fourteen independently editable bars. The
+   colors distinguish solids with the same dielectric properties.
+
+Compare the woodpile with a missing hole in **slab**, a missing row of
+posts in **channel**, or a missing cube in **vacancy**. For the layered
+mirror case, follow the **Photonic crystal cavity** study in
+:doc:`flagships`.
+
+The table reports transmitted TEM power as a fraction of incident power
+at each preset wavelength. Keep the geometry and transverse mesh fixed.
+In **Mesh**, double the z interval count and solve again.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Crystal
+     - Wavelength (µm)
+     - z intervals
+     - Original
+     - Refined
+   * - Woodpile
+     - 1.08
+     - 12 → 24
+     - 0.9697
+     - 0.9691
+   * - Slab
+     - 1.10
+     - 8 → 16
+     - 0.7835
+     - 0.7793
+   * - Channel
+     - 1.05
+     - 18 → 36
+     - 0.9749
+     - 0.9741
+   * - Vacancy
+     - 1.20
+     - 8 → 16
+     - 0.9885
+     - 0.9885
+
+These finite structures sit in a driven guide. The comparison measures
+sensitivity to axial resolution alone. Check the transverse mesh before
+interpreting local field peaks. Transmission at one wavelength cannot
+establish a band gap for an infinite crystal.
+
+Other volume experiments
+------------------------
+
+* Compare the **Dielectric pillar grating** and **Absorbing window**.
+  Check how much incident power returns through the two TEM ports.
+* Compare heat spreading in **Pin-fin heat sink** with heating around
+  the unpowered center of **Annular microheater**.
+* Find the field minimum in **Quadrupole electrodes** and inspect the
+  radial field in **Concentric capacitor**.
+* Compare current sharing in **Via array** with the temperature rise
+  over the first 50 ns in **Fuse link**.
 
 Edit a solid on the canvas
 --------------------------

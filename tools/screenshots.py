@@ -10,6 +10,13 @@ options = parser.parse_args()
 output = Path(__file__).resolve().parents[1] / "docs/source/_static"
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+    page.goto(f"http://127.0.0.1:{options.port}/")
+    page.get_by_label("Search examples").fill("flagship")
+    page.mouse.move(1, 1)
+    page.locator(".home-grid img").evaluate_all("images => Promise.all(images.map(image => image.decode()))")
+    page.screenshot(path=output / "examples-gallery.png")
+    page.close()
     for name, filename, field, view in (
         ("Self-heating microbridge", "bridge", "Temperature", "Surface"),
         ("Twin bead capacitor", "capacitor", "Electric field", "Slice"),

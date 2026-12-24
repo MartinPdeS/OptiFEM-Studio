@@ -23,7 +23,7 @@ Check a result before using it
    with quality below 0.1. Repeat with peak temperature selected if that
    is the quantity that matters for your design.
 
-For a new 3D study, enable **Adaptive mesh** in **Mesh** before pressing
+For a new 3D study, select **Mesh → Adaptive** before pressing
 **Solve**. Single steady runs monitor peak rise above the sink for heat,
 stored energy for electrostatics and Joule power for DC or Joule heating.
 Use **Checks** after a solve to choose another observable or to refine
@@ -48,7 +48,7 @@ peak. The hottest location can change under refinement. Check the
 observed change in the peak across meshes. If the adjoint fails to
 converge, Studio uses the unweighted jumps.
 
-With **Adaptive mesh** enabled in 3D, Studio ranks individual tetrahedra
+With **Adaptive** selected in 3D, Studio ranks individual tetrahedra
 and marks enough to cover half the total indicator, up to 1,500 per
 local pass. Each marked cell splits along its longest edge. Neighboring
 cells sharing that edge split too. Global passes mark every tetrahedron.

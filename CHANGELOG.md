@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Add twelve 3D examples with geometry and field previews. Find the woodpile, slab, channel, vacancy and mirror cavity under Photonic crystals.
+
+- Give planar and volume projects distinct colors and illustrations, and move project actions above the full-width example gallery.
+
+- Explore eight digital laboratory studies in Device experiments with live controls, field probes and JSON export.
+
+- Add Adaptive to steady 3D mesh presets, improve cylinder and thin cap sizing and show relative assembly work and memory estimates.
+- Add a deformation view, charge drift, phase playback for scattering and surface integrals between three probes.
+- Record labeled 1080p transient plots and include time or displacement scale in figure exports.
+
 ## [0.14.0] - 2026-12-24
 
 - Render whole-body boundary conditions directly on CAD solids to keep curved electrodes smooth and selectable.

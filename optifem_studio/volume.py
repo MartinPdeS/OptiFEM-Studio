@@ -249,7 +249,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 raise ValueError(f"Missing {key} surface. Check layer overlap and refine the mesh.")
             result.setdefault("selections", {})[key] = selected.tolist()
     del vertices, longest, area
-    if scalable:
+    if mode == "wave":
+        # Conservative storage allowance per tetrahedron for the complex
+        # edge operator and direct factorization. Fill depends on topology.
+        result["planningMiB"] = 128 + (len(labels)*32768 + 1048575)//1048576
+    if mode in ("heat", "current", "static", "joule"):
         # Planning allowance for native working arrays, JSON and the browser.
         # Direct sparse fill varies with topology, so this is not a bound.
         available, _ = available_memory()
@@ -257,6 +261,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if project.get("structural") is not None:
             allowance += 2048
         estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
+        if transient and type(transient.get("steps")) is int:
+            estimate += (len(points)*(max(0,transient["steps"])+1)*32+1048575)//1048576
         result["planningMiB"] = estimate
         if (solve or len(cells) > 200000) and large and len(cells) > 100000 and estimate > available // 3:
             raise ValueError(f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement.")
@@ -333,6 +339,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             for label, vector in (("scattered", solution.scattered), ("total", solution.scattered + solution.incident), ("incident", solution.incident)):
                 display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
                 display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
+                imaginary = vector.imag[physical] @ polarization
+                fields[-1]["imaginary"] = dict(
+                    cellValues=imaginary.tolist(),
+                    values=(np.bincount(cells.ravel(),weights=np.repeat(imaginary*volumes,4))/np.bincount(cells.ravel(),weights=np.repeat(volumes,4))).tolist(),
+                )
             result["linearSolve"] = dict(method=solution.solver, iterations=solution.iterations)
             # Recover a continuous field only within each material. Retain
             # independent traces at interfaces, including on shared edges.
@@ -678,6 +689,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             motion = deformation.displacement * 1e9
             magnitude = np.linalg.norm(motion, axis=1)
             display(name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1))
+            result["displacementNm"] = motion[keep].tolist()
             display(name="Von Mises stress", unit="MPa", values=deformation.von_mises * 1e-6)
             metrics.extend([["Peak displacement (nm)", float(magnitude.max())], ["Peak von Mises (MPa)", float(deformation.von_mises.max()*1e-6)]])
     result["studySeconds"] = perf_counter() - solve_start

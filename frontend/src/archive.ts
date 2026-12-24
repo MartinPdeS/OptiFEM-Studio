@@ -57,6 +57,7 @@ export type VolumeState = {
     isolines?: boolean;
     contourLabels?:boolean;
     animate?: boolean;
+    mobility?: number;
     density?: number;
     probeSeeds?: boolean;
     sliceFlow?: boolean;
@@ -189,7 +190,7 @@ export async function openArchive(file: File): Promise<Payload> {
   if (payload.kind === "volume") {
     const s = payload.state;
     if (
-      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"].includes(s.view) ||
+      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"].includes(s.view) ||
       ![0, 1, 2].includes(s.axis) ||
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
@@ -197,6 +198,7 @@ export async function openArchive(file: File): Promise<Payload> {
         s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
         s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+      (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
       (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
       !Array.isArray(s.probes) ||
@@ -214,6 +216,7 @@ export async function openArchive(file: File): Promise<Payload> {
     )
       throw Error("Invalid volume settings.");
     const run = s.runs.find((r) => r.id === s.runId);
+    if(s.view==="Deformation" && !run?.data.displacementNm) throw Error("Missing displacement field.");
     if(s.timeIndex !== undefined && (!Number.isInteger(s.timeIndex) || s.timeIndex<0 || s.timeIndex>= (run?.data.timeline?.samples[0].length??1))) throw Error("Invalid time frame.");
     if (s.runId && (!run || !run.data.fields[s.fieldIndex])) throw Error("Missing volume solution.");
   } else {
@@ -289,6 +292,9 @@ export async function openArchive(file: File): Promise<Payload> {
     )
       throw Error("Invalid triangular mesh.");
     if (
+      ("displacementNm" in r && r.displacementNm!==undefined &&
+        (!Array.isArray(r.displacementNm) || r.displacementNm.length!==r.points.length ||
+          r.displacementNm.some(v=>!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite)))) ||
       !r.points.length ||
       !r.cells.length ||
       r.points.some((p) => p.length !== dimension || !p.every(Number.isFinite)) ||
@@ -302,6 +308,10 @@ export async function openArchive(file: File): Promise<Payload> {
           typeof f.name !== "string" ||
           typeof f.unit !== "string" ||
           f.values.length !== (dimension === 2 ? r.cells.length : r.points.length) ||
+          ("imaginary" in f && f.imaginary!==undefined &&
+            (!f.imaginary || !Array.isArray(f.imaginary.cellValues) || !Array.isArray(f.imaginary.values) ||
+              f.imaginary.cellValues.length!==r.cells.length || f.imaginary.values.length!==r.points.length ||
+              !f.imaginary.cellValues.every(Number.isFinite) || !f.imaginary.values.every(Number.isFinite))) ||
           ("planar" in f &&
             f.planar !== undefined &&
             (!Array.isArray(f.planar) ||

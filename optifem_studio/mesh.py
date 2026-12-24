@@ -90,6 +90,10 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
             caps[i] = (lower[2], upper[2])
             planes.extend(z * 1e-6 for z in caps[i] if abs(z) < size[2] / 2)
             target = min(radii[:2]) / (1 if mode == "wave" else 2)
+            if scalar and features and kind == "cylinder":
+                sag = min(float(min(spacing))*0.04, radii[0]*0.5)
+                chord = 2*np.sqrt(sag*(2*radii[0]-sag))
+                sample.refine_interface(name, chord*1e-6/1.45, 0, chord*1e-6)
         else:
             raise ValueError("Check primitive type and diameters.")
         if scattering and target:
@@ -103,6 +107,13 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         targets.append(float(target))
         if target:
             sample.refine_region(name, target * 1e-6, 0)
+    if scalar and features and caps:
+        # Keep thin extrusions and gaps between caps resolved in z only.
+        # Subdivide consecutive intervals to avoid extra cuts near shared ends.
+        cuts = np.unique([-size[2]/2, size[2]/2, *(z for pair in caps.values() for z in pair)])
+        for start,end in zip(cuts[:-1],cuts[1:]):
+            if 0 < end-start < 3*spacing[2]:
+                planes.extend((start+(end-start)*i/3)*1e-6 for i in (1,2))
     if scattering:
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)

@@ -634,8 +634,8 @@
   --blue: #0260a1;
 }
 .studio-bar .project-title .dimension {
-  color: var(--accent, var(--mute));
-  background: var(--tint);
+  color: var(--dimension-color, var(--accent, var(--mute)));
+  background: color-mix(in srgb, currentColor 12%, var(--panel));
   border-color: transparent;
 }
 .physics-mark {

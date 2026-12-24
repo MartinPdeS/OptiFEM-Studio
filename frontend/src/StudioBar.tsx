@@ -40,7 +40,7 @@ export function StudioBar({
         {logo}
       </button>
       <div className="project-title">
-        <span className="dimension">{dimension}</span>
+        <span className="dimension" data-dimension={dimension}>{dimension}</span>
         {children}
       </div>
       <div className="file-actions">

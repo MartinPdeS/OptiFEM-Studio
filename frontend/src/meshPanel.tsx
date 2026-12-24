@@ -17,24 +17,30 @@ export function MeshPresets({
   active,
   apply,
   hints,
+  adaptive,
 }: {
   active: number;
   apply: (index: number) => void;
   hints: string[];
+  adaptive?: boolean;
 }) {
   return (
     <>
-      <h3 className="mesh-heading">Resolution{active < 0 && <span>Custom</span>}</h3>
-      <div className="mesh-presets" role="group" aria-label="Mesh density">
+      <h3 className="mesh-heading">Resolution{active < 0 && !adaptive && <span>Custom</span>}</h3>
+      <div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
         {presets.map(({ name, path }, i) => (
-          <button key={name} type="button" data-help={hints[i]} aria-pressed={i === active}
-            onClick={() => { if (i !== active) apply(i); }}>
+          <button key={name} type="button" data-help={hints[i]} aria-pressed={!adaptive && i === active}
+            onClick={() => { if (adaptive || i !== active) apply(i); }}>
             <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
               <path d={path} stroke="currentColor" fill="none" strokeWidth="1.25" />
             </svg>
             {name}
           </button>
         ))}
+        {adaptive !== undefined && <button type="button" aria-pressed={adaptive} data-help="Resolve curved surfaces and narrow gaps, then refine at flux jumps during Solve. Select a fixed preset to leave Adaptive." onClick={()=>{if(!adaptive)apply(4)}}>
+          <svg width="19" height="19" viewBox="-1 -1 32 32" aria-hidden="true"><path d="M0 0H30V30H0ZM0 0L30 30M0 30L30 0M0 15H30M15 0V30M0 15L15 0M0 7.5H7.5V0M0 7.5L7.5 0" fill="none" stroke="currentColor" strokeWidth="1.25"/></svg>
+          Adaptive
+        </button>}
       </div>
     </>
   );

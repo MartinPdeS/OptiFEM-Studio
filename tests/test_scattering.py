@@ -37,6 +37,8 @@ def test_sphere_mie():
         assert max(abs(np.asarray(result["points"])).ravel()) == pytest.approx(0.6)
         assert np.sum(result["volumes"]) == pytest.approx(1.2**3)
         assert len(result["fields"]) == 6
+        incident = result["fields"][5]
+        np.testing.assert_allclose(np.hypot(incident["cellValues"],incident["imaginary"]["cellValues"]),1,atol=1e-9)
         np.testing.assert_allclose(result["fields"][4]["cellValues"], 1)
     assert np.all(errors[1] < errors[0])
     assert np.max(errors[1]) < 0.06

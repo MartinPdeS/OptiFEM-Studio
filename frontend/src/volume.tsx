@@ -12,7 +12,7 @@ import { recoverVolume, saveDraft } from "./recovery";
 import {Vector3} from "three";
 import {Ruler,Grid2X2,ScanLine} from "lucide-react";
 import {PatternDialog,Commands} from "./ViewportTools";
-import {regionStats, sliceIntegral} from "./inspection";
+import {regionStats, sliceIntegral, probeTriangle} from "./inspection";
 import { captureVolume } from "./publication";
 import { ScaleRange } from "./ScaleRange";
 import { palettes, phaseSamples, companionVector } from "./fieldScale";
@@ -106,6 +106,7 @@ import {
   body,
   examples,
   volumeCatalog,
+  volumeAdditions,
   preset,
   physicsChoices,
   activePhysics,
@@ -320,8 +321,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if(!selected || !timeline || !earlierFrame) return selected;
     return {...selected,values:timeline.samples[0][frame]};
   },[run,fieldIndex,timeline,earlierFrame,frame]);
-  const imaginary = !reference && view==="Slice" && p.physics==="wave" && sourceField?.name.startsWith("Re ")
-    ? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
+  const imaginary = !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
+    ? sourceField.imaginary ?? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
+  const [cycling,cycle]=useState(false);
+  const [trueScale,actual]=useState(false);
+  const motion=run?.data.displacementNm;
+  const amplification=useMemo(()=>{
+    const peak=motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
+    return peak ? Math.max(1,0.12*Math.min(...p.size)*1000/peak) : 1;
+  },[motion,p.size]);
+  useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
+  useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
   const [phase,setPhase] = useState(0);
   const [playingPhase,playPhase] = useState(false);
   useEffect(()=>{setPhase(0);playPhase(false);},[runId,fieldIndex,view,refId,mode]);
@@ -332,7 +342,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   },[playingPhase,imaginary]);
   const rawField=useMemo(()=>{
     if(!imaginary || !sourceField || !phase)return sourceField;
-    return {...sourceField,name:sourceField.name.slice(3)+" · "+phase+"°",
+    return {...sourceField,vectors:undefined,name:sourceField.name.slice(3)+" · "+phase+"°",
       values:phaseSamples(sourceField.values,imaginary.values,phase),
       cellValues:sourceField.cellValues && imaginary.cellValues
         ? phaseSamples(sourceField.cellValues,imaginary.cellValues,phase) : undefined};
@@ -390,7 +400,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const curved = roundLayers(p);
   const surface = curved.length > 0;
   const vectors = earlierFrame ? [] : result?.fields.filter(f=>f.vectors) ?? [];
-  const flow = field?.name==="Von Mises stress" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
+  const flow = field?.name==="Von Mises stress" || field?.name==="Displacement" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
   const [levelMin,levelMax] = timeline?.ranges[0] ?? [min,max];
@@ -431,7 +441,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             selected,
             {
               ...options,
-              crop, grid:gridVisible, isolines,
+              crop, grid:gridVisible, isolines, showMax: view!=="Deformation" && options.showMax,
               meshView,
               quality,
               range: extent,
@@ -478,7 +488,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     const opposite=new Vector3(...a).addScaledVector(v,v.dot(diagonal)).toArray();
     return {...regionStats(figure.cut,a,b,u.toArray(),v.toArray()),points:[a,corner,b,opposite,a]};
   },[rectangle,figure,axis,options.normal,view,options.cross]);
-  const inspectionLine=useMemo(()=>segment.length?segment:areaSelection?.points??(probes.length>1?probes.slice(-2):undefined),[segment,areaSelection,probes]);
+  const triangle = useMemo(()=>{
+    if(drawer!=="Integrals" || probes.length<3 || !result || !field || !viewing || view==="Deformation")return;
+    return probeTriangle(result,field,probes.slice(-3));
+  },[drawer,probes,result,field,viewing,view]);
+  const inspectionLine=useMemo(()=>view==="Deformation"?undefined:segment.length?segment:
+    triangle?[...probes.slice(-3),probes.at(-3)!]:areaSelection?.points??(probes.length>1?probes.slice(-2):undefined),
+    [segment,areaSelection,probes,triangle,view]);
   const sliceTotal = useMemo(() => {
     if (drawer !== "Integrals" || view !== "Slice" || options.cross || !figure?.cut || !field) return;
     const normal = options.normal ?? [0,1,2].map(i => Number(axis === i)) as Vec;
@@ -1714,18 +1730,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Mesh" && (
             <>
-              {adaptiveMetric && <Group help="Single solves alternate local tetrahedron bisection at flux jumps with global checks, up to four meshes. The target measures successive changes in the monitored result.">
-                <Check label="Adaptive mesh" value={!!draft.adaptiveTarget}
-                  onChange={enabled => edit(d => { if (enabled) d.adaptiveTarget = 1; else {delete d.adaptiveTarget; delete d.bisections;} })}/>
-                {draft.adaptiveTarget && <>
-                  <small>{adaptiveMetric}</small>
-                  {!!draft.bisections?.length && <button data-help="Undo the last conforming bisection pass. Disable Adaptive mesh to restore the original grid."
-                    onClick={() => edit(d => { d.bisections?.pop(); })}>Coarsen one level</button>}
-                  <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit
-                    value={draft.adaptiveTarget} onChange={target => edit(d => { d.adaptiveTarget = target; })}/>
-                </>}
-              </Group>}
               <Sizing
+                adaptiveMetric={adaptiveMetric}
                 p={p}
                 edit={resizeMesh}
                 checking={checkingSize || solving || (!mesh && !error)}
@@ -1737,8 +1743,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 }}
                 targets={mesh?.localTargets}
               />
+              {adaptiveMetric && draft.adaptiveTarget && <Group help="Solve on up to four meshes, alternating local refinement and global checks. The target measures successive changes, not an absolute error bound.">
+                <small>{adaptiveMetric}</small>
+                <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
+                {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}
+              </Group>}
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
               {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
+              {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
+                Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : 16*12*10)),3)}×</b>
+              </div>}
               {mesh && <MeshQuality result={mesh} />}
               {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
             </>
@@ -1828,6 +1842,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     data-help={run.data.refinement.quantity + " · Target " + run.data.refinement.tolerance + "% over two changes. See Checks for every mesh."}>
                     <strong>{run.data.refinement.reason}</strong>
                     <span>{run.data.refinement.history.length} meshes</span>
+                    {run.data.refinement.history.at(-1)?.change!=null &&
+                      <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
                     <small>{run.data.refinement.quantity.replace(/ \([^)]+\)$/, "")} · {run.data.refinement.tolerance}% target</small>
                   </div>}
                   {field && (
@@ -1893,7 +1909,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         compareTo(+v);split(false);
                         paired(true);
                         range(false);
-                        if (view === "Streamlines") show("Slice");
+                        if (view === "Streamlines" || view==="Deformation") show("Slice");
                       }}
                     />
                   )}
@@ -2105,8 +2121,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {meshDisplays[key]}
                 </button>
               ))}
-            {mode === "Results" && viewing && view !== "Streamlines" && (
-              <><ProbeTool help="Click to place a probe or drag a profile between two points. Drag a numbered pin to move it." active={placingProbe} toggle={() => {setPlacingProbe(!placingProbe);selectArea(false);outline(null);traceSegment([])}} />
+            {mode === "Results" && viewing && view !== "Streamlines" && view !== "Deformation" && (
+              <><ProbeTool help="Click to place a probe or drag a profile between two points. Drag a numbered pin to move it. Add three points for a triangle in Integrals." active={placingProbe} toggle={() => {setPlacingProbe(!placingProbe);selectArea(false);outline(null);traceSegment([])}} />
               {view==="Slice"&&!options.cross&&<button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
                 aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}</>
             )}
@@ -2114,12 +2130,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               field &&
               views
                 .slice(2)
-                .filter((v) => (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !delta)))
+                .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !delta)))
                 .map((v) => (
                   <button
                     key={v}
                     aria-pressed={view === v}
                     onClick={() => {
+                      if (v==="Deformation") {
+                        pick(result!.fields.findIndex(f=>f.name==="Displacement"));
+                        range(false);
+                        logarithm(false);
+                      }
                       if (v === "Streamlines" && !field.vectors) {
                         const vector = wave
                           ? (result!.fields.find((f) => f.name === "Power flow" && f.vectors) ?? flow)
@@ -2177,12 +2198,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     </select>
                   </label>
                 )}
-                {view !== "Streamlines" && min < max && <label>Domain maximum
+                {view !== "Streamlines" && view !== "Deformation" && min < max && <label>Domain maximum
                   <input type="checkbox" checked={!!options.showMax} onChange={e=>configure({...options,showMax:e.target.checked})}/>
                 </label>}
-                {view === "Slice" && <>
-                  {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
+                {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
                     onChange={event=>{playPhase(false);setPhase(+event.target.value)}}/></label>}
+                {view === "Slice" && <>
                   {!companion && <label data-help="Inspect the same cutting plane face-on. Shift-drag to move both views.">
                     Linked section<input type="checkbox" checked={!!options.linked} onChange={e=>configure({...options,linked:e.target.checked})}/>
                   </label>}
@@ -2191,9 +2212,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {flow && (!delta || pair) && <label>{flow.name} lines<input type="checkbox" checked={!!options.sliceFlow} onChange={e=>configure({...options,sliceFlow:e.target.checked})}/></label>}
                 </>}
                 {view === "Streamlines" && <>
-                  <label data-help="Moving markers show direction only. Their speed has no physical meaning.">Animate direction
+                  {field?.name==="Electric field" && <>
+                    <Check label="Trace positive charges" value={!!options.mobility}
+                      help="Steady drift from seeds at mobility × field. No inertia, diffusion or space charge. Playback is rescaled."
+                      onChange={enabled=>configure({...options,mobility:enabled?1e-4:undefined})}/>
+                    {options.mobility && <NumberBox label="Mobility" unit="m²/(V s)" fixedUnit min={1e-12} max={1e4} value={options.mobility}
+                      onChange={mobility=>configure({...options,mobility})}/>}
+                  </>}
+                  {!(options.mobility && field?.name==="Electric field") && <label data-help="Moving markers show direction only. Their speed has no physical meaning.">Animate direction
                     <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
-                  </label>
+                  </label>}
                 </>}
                 {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
                 {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
@@ -2405,6 +2433,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {otherPlot && <strong>#{runId}</strong>}
                   <SceneView
                     fig={figure}
+                    deformation={view==="Deformation" && motion ? {vectors:motion,factor:trueScale?1:amplification,playing:cycling}:undefined}
                     rig={rig}
                     interaction={viewing?{
                       region:point=>{
@@ -2479,10 +2508,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               </p>
             )}
             {viewing && !boxed && (view==="Clip" || view==="Slice") && <button className="plane-grip"
-              aria-label="Drag cutting plane" data-help="Drag vertically to move the plane. Use the arrow keys for fine steps."
+              role="slider" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={+(100*position).toFixed(2)} aria-valuetext={numeric(figure?.plane??0,5)+" µm"} aria-label="Drag cutting plane" data-help="Drag vertically to move the plane. Use arrow keys for fine steps or Shift + arrow for 5%."
               style={{top:(85-position*65)+"%"}}
               onKeyDown={e=>{
-                if(e.key==="ArrowUp"||e.key==="ArrowDown")move(Math.max(.001,Math.min(1,position+(e.key==="ArrowUp"?.001:-.001))));
+                if(e.key==="ArrowUp"||e.key==="ArrowDown"){
+                  e.preventDefault();
+                  move(Math.max(view==="Clip"?.001:0,Math.min(1,position+(e.key==="ArrowUp"?1:-1)*(e.shiftKey?.05:.001))));
+                }
               }}
               onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
               onPointerMove={e=>{
@@ -2504,7 +2536,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         ? field.corner
                           ? "Fitted faces · " + field.unit
                           : "Interpolated on boundary"
-                        : options.animate ? "Direction markers · illustrative speed" : "Interpolated trajectories"}
+                        : options.mobility && field.name==="Electric field" ? "Drift window · "+formatQuantity(figure!.trajectories.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0),"s",4) : options.animate ? "Direction markers · illustrative speed" : "Interpolated trajectories"}
                     </span>
                   </div>
                 )}
@@ -2542,6 +2574,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </button>
                   <button
                     aria-label="Download plot as PNG"
+                    disabled={view==="Deformation" && cycling}
+                    data-help={view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : "Export the plot with its current orientation and color scale."}
                     onClick={async () => {
                       const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
                       if (design) {
@@ -2569,8 +2603,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                           pen.font = "22px system-ui";
                           pen.fillStyle = light ? "#435972" : "#a8c6df";
                           const quantity = viewing ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
-                          const extra =
-                            view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
+                          const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
+                            : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
+                            : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
                           pen.fillText(
                             (p.equations ? "Custom equations" : physicsChoices[activePhysics(p)]) +
                               "  ·  " +
@@ -2597,7 +2632,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             )}
           </div>
           {viewing && run?.data.timeline && (timeline ?
-            <Timeline key={run.id} volume duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+            <Timeline key={run.id} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
             <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
           <div className="v-controls" hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
             {expanded && viewing && (
@@ -2627,6 +2662,15 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {name}
                 </button>
               ))}
+            {view==="Deformation" && motion && <>
+              <button aria-label={cycling?"Stop deformation":"Animate deformation"} aria-pressed={cycling} onClick={()=>cycle(!cycling)}
+                data-help="Cycle between the undeformed and solved shapes. This illustrates a static displacement, not a time-dependent vibration.">
+                {cycling?<Square/>:<Play/>} Deformation
+              </button>
+              {amplification>1 && <button aria-pressed={trueScale} onClick={()=>actual(!trueScale)} data-help="Toggle actual displacement and magnification. Colors always show solved values.">
+                {trueScale?"True scale":numeric(amplification,3)+"×"}
+              </button>}
+            </>}
             {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
               data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
               onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
@@ -2728,6 +2772,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               </section>,
               Profile:probes.length>1 && <Profile points={probes} r={result} field={field}/>,
               Integrals:<section className="measure3">
+                        {triangle && field && <Group name={"Probes "+(probes.length-2)+" → "+(probes.length-1)+" → "+probes.length}
+                          help="Integrate over the triangle formed by the last three probes. The right-hand rule sets the positive flux direction.">
+                          <div className="metric">Area <b>{numeric(triangle.area)} µm²</b></div>
+                          <div className="metric">Mean <b>{formatQuantity(triangle.integral/triangle.area,field.unit,5)}</b></div>
+                          <div className="metric">Integral <b>{formatIntegral(triangle.integral,field.unit,2)}</b></div>
+                          {triangle.flux!==undefined && <div className="metric">Signed flux <b>{formatIntegral(triangle.flux,field.unit,2)}</b></div>}
+                        </Group>}
                         {sliceTotal && field && <Group name="Full slice" help="The mean uses the displayed triangle samples. Signed flux uses cell vectors dotted with the positive plane normal.">
                           <div className="metric">Area <b>{numeric(sliceTotal.area)} µm²</b></div>
                           <div className="metric">Mean <b>{sliceTotal.area ? formatQuantity(sliceTotal.integral / sliceTotal.area, field.unit, 5) : "—"}</b></div>
@@ -2771,6 +2822,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         <Modal heading="3D examples" close={() => browse(false)}>
           <Gallery
             catalog={volumeCatalog}
+            additions={volumeAdditions}
             note="Replaces current model and results"
             open={(name) => {
               load(preset(name));

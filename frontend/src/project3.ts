@@ -245,7 +245,8 @@ export function validate(p: Volume, r?: VolumeResult | null) {
 export function difference(current: Run, reference: Run, f: Scalar, relative = false): Scalar | undefined {
   const other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit);
   if (!other || current.project.size.some((s, k) => s !== reference.project.size[k])) return;
-  const values = current.data.points.map((pt, i) => f.values[i] - interpolate(reference.data, other.values, pt));
+  const same = !!current.data.meshId && current.data.meshId === reference.data.meshId && f.values.length===other.values.length;
+  const values = current.data.points.map((pt, i) => f.values[i] - (same ? other.values[i] : interpolate(reference.data, other.values, pt)));
   if (values.some((v) => !Number.isFinite(v))) return;
   if (relative) {
     const peak = other.values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);

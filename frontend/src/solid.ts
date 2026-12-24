@@ -64,6 +64,7 @@ export type Volume = {
   wavelength: number;
 };
 export type Scalar = {
+  imaginary?: {values:number[];cellValues:number[]};
   expression?: string;
   quadratic?: number[];
   name: string;
@@ -73,6 +74,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;
   points: Vec[];
@@ -133,8 +135,23 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
   if (kind === "electrothermal") model.feedback ??= 0.0039;
   else if (kind === "joule") delete model.feedback;
 }
+export const volumeAdditions = [
+  ["Photonic crystal woodpile", "Maxwell", "Explore four crossed layers of dielectric bars with a half-period offset."],
+  ["Photonic crystal slab", "Maxwell", "Inspect a missing air hole in a perforated dielectric membrane."],
+  ["Photonic crystal channel", "Maxwell", "Follow a TEM excitation along a missing row between two arrays of posts."],
+  ["Photonic crystal vacancy", "Maxwell", "Inspect the field around a missing dielectric cube in a finite cubic lattice."],
+  ["Dielectric pillar grating", "Maxwell", "Compare the near field across three rows of stepped dielectric pillars."],
+  ["Absorbing window", "Maxwell", "Measure how a lossy optical film changes reflection and transmission."],
+  ["Pin-fin heat sink", "Thermal", "Trace heat from a buried die through nine fins to a cold lid."],
+  ["Annular microheater", "Thermal", "Inspect the temperature inside the unheated center of a hot ring."],
+  ["Quadrupole electrodes", "Electrical", "Locate the field minimum between two opposed pairs of biased poles."],
+  ["Concentric capacitor", "Electrical", "Map the radial field between nested cylindrical electrodes."],
+  ["Via array", "Electrical", "Compare current sharing between four vertical contacts of unequal conductivity."],
+  ["Fuse link", "Coupled", "Follow a 50 ns pulse through a narrow resistive link between broad leads."],
+] as const;
 export const volumeCatalog = [
   ["Photonic crystal cavity", "Maxwell", "Detune a half-wave defect between two periodic dielectric mirrors."],
+  ...volumeAdditions,
   ["Transient microheater", "Coupled", "Track electrothermal warm-up in a narrow resistive film during a 100 ns voltage step."],
   ["Plasmonic nanorod dimer", "Maxwell", "Drive two gold rods along their length and inspect the field in the 40 nm gap."],
   ["Microchip cooling", "Thermal", "Compare thermal management of a microchip with and without a buried heat spreader."],
@@ -195,6 +212,205 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Photonic crystal woodpile": {
+      p.physics = "wave";
+      p.size = [0.48, 0.48, 0.72];
+      p.grid = [8, 8, 12];
+      p.wavelength = 1.08;
+      for (let layer = 0; layer < 4; layer++) {
+        const alongX = layer % 2 === 0;
+        // The second pair repeats the orientation, shifted by half the 120 nm pitch.
+        for (const offset of layer < 2 ? [-0.18, -0.06, 0.06, 0.18] : [-0.12, 0, 0.12]) {
+          const bar = body("box", alongX ? [0.48, 0.06, 0.12] : [0.06, 0.48, 0.12]);
+          bar.center = [alongX ? 0 : offset, alongX ? offset : 0, (layer - 1.5) * 0.12];
+          bar.name = "Bar " + (p.items.length + 1);
+          bar.mat.n = 1.8;
+          p.items.push(bar);
+        }
+      }
+      break;
+    }
+    case "Photonic crystal slab": {
+      p.physics = "wave";
+      p.size = [0.5, 0.3, 0.4];
+      p.grid = [10, 6, 8];
+      p.wavelength = 1.1;
+      const membrane = body("box", [0.5, 0.3, 0.2]);
+      membrane.name = "Membrane";
+      membrane.mat.n = 2;
+      p.items.push(membrane);
+      for (let i = -2; i <= 2; i++) {
+        for (let j = -1; j <= 1; j++) {
+          if (i === 0 && j === 0) continue;
+          const hole = body("box", [0.05, 0.05, 0.2]);
+          hole.center = [0.1 * i, 0.1 * j, 0];
+          hole.name = "Air hole " + p.items.length;
+          hole.op = "subtract";
+          p.items.push(hole);
+        }
+      }
+      break;
+    }
+    case "Photonic crystal channel": {
+      p.physics = "wave";
+      p.size = [0.5, 0.2, 0.9];
+      p.grid = [10, 4, 18];
+      p.wavelength = 1.05;
+      for (const x of [-0.2, -0.1, 0.1, 0.2]) {
+        for (const z of [-0.3, -0.15, 0, 0.15, 0.3]) {
+          const post = body("box", [0.05, 0.2, 0.05]);
+          post.center = [x, 0, z];
+          post.mat.n = 2;
+          post.name = "Post " + (p.items.length + 1);
+          p.items.push(post);
+        }
+      }
+      break;
+    }
+    case "Photonic crystal vacancy": {
+      p.physics = "wave";
+      p.size = [0.42, 0.42, 0.56];
+      p.grid = [6, 6, 8];
+      p.wavelength = 1.2;
+      for (const z of [-0.07, 0.07]) {
+        for (const x of [-0.14, 0, 0.14]) {
+          for (const y of [-0.14, 0, 0.14]) {
+            if (z > 0 && x === 0 && y === 0) continue;
+            const cube = body("box", [0.07, 0.07, 0.07]);
+            cube.center = [x, y, z];
+            cube.mat.n = 1.9;
+            cube.name = "Cell " + (p.items.length + 1);
+            p.items.push(cube);
+          }
+        }
+      }
+      break;
+    }
+    case "Dielectric pillar grating": {
+      p.physics = "wave";
+      p.size = [0.48, 0.48, 0.6];
+      p.grid = [8, 8, 10];
+      p.wavelength = 1.08;
+      for (const x of [-0.18, 0, 0.18]) {
+        for (const y of [-0.18, 0, 0.18]) {
+          const height = 0.24 + x * 2 / 3;
+          const pillar = body("box", [0.06, 0.06, height]);
+          pillar.center = [x, y, height / 2 - 0.18];
+          pillar.name = "Pillar " + (p.items.length + 1);
+          pillar.mat.n = 1.75;
+          p.items.push(pillar);
+        }
+      }
+      break;
+    }
+    case "Absorbing window": {
+      p.physics = "wave";
+      p.size = [0.4, 0.4, 1.2];
+      p.grid = [5, 5, 32];
+      p.wavelength = 1.3;
+      const film = body("box", [0.4, 0.4, 0.3]);
+      film.mat.n = 1.6;
+      film.mat.loss = 0.15;
+      film.name = "Lossy film";
+      p.items.push(film);
+      break;
+    }
+    case "Pin-fin heat sink": {
+      p.sink = "z_max";
+      const die = body("box", [2, 1.5, 0.4]);
+      die.name = "Die";
+      die.center[2] = -0.6;
+      die.mat.q = 2e14;
+      die.mat.k = 35;
+      const base = body("box", [3.5, 2.5, 0.4]);
+      base.name = "Base";
+      base.center[2] = -0.2;
+      base.mat.k = 120;
+      p.items = [die, base];
+      for (const x of [-1.25, 0, 1.25]) {
+        for (const y of [-0.75, 0, 0.75]) {
+          const pin = body("box", [0.5, 0.5, 1]);
+          pin.name = "Fin " + (p.items.length - 1);
+          pin.mat.k = 120;
+          pin.center = [x, y, 0.5];
+          p.items.push(pin);
+        }
+      }
+      break;
+    }
+    case "Annular microheater": {
+      const ring = body("cylinder", [2.4, 2.4, 0.4]);
+      ring.name = "Heating ring";
+      ring.mat.q = 1.5e14;
+      ring.mat.k = 20;
+      const hole = body("cylinder", [1.4, 1.4, 0.4]);
+      hole.name = "Central opening";
+      hole.op = "subtract";
+      p.items = [ring, hole];
+      break;
+    }
+    case "Quadrupole electrodes": {
+      p.physics = "static";
+      p.voltage = 1;
+      p.size = [4, 4, 2];
+      p.grid = [16, 16, 8];
+      for (const axis of [0, 1]) {
+        for (const sign of [-1, 1]) {
+          const pole = body("cylinder", [0.9, 0.9, 1.5]);
+          pole.center[axis] = sign * 1.05;
+          pole.name = (axis ? "Ground" : "Drive") + (sign > 0 ? " B" : " A");
+          if (sign > 0) pole.op = "union";
+          p.items.push(pole);
+        }
+      }
+      p.contacts = { terminal: { body: "Drive A", surface: true }, ground: { body: "Ground A", surface: true } };
+      break;
+    }
+    case "Concentric capacitor": {
+      p.physics = "static";
+      p.voltage = 1;
+      p.size = [4, 4, 2];
+      p.grid = [16, 16, 8];
+      const shield = body("cylinder", [3, 3, 1.5]);
+      shield.name = "Shield";
+      const bore = body("cylinder", [2.4, 2.4, 1.5]);
+      bore.op = "subtract";
+      bore.name = "Bore";
+      const center = body("cylinder", [0.8, 0.8, 1.5]);
+      center.name = "Inner conductor";
+      p.items = [shield, bore, center];
+      p.contacts = { terminal: { body: center.name, surface: true }, ground: { body: shield.name, surface: true } };
+      break;
+    }
+    case "Via array": {
+      p.physics = "current";
+      p.electrodes = "z";
+      p.voltage = 1;
+      for (const x of [-0.8, 0.8]) {
+        for (const y of [-0.65, 0.65]) {
+          const via = body("cylinder", [0.7, 0.7, 2]);
+          via.center = [x, y, 0];
+          via.name = "Contact " + (p.items.length + 1);
+          via.mat.sigma = 25 * (p.items.length + 1);
+          p.items.push(via);
+        }
+      }
+      break;
+    }
+    case "Fuse link": {
+      p.physics = "joule";
+      p.transient = { duration: 50, steps: 20, initial: p.temperature };
+      p.bg.sigma = 0.001;
+      p.voltage = 1.2;
+      for (const x of [-1.25, 0, 1.25]) {
+        const strip = body("box", [x ? 1.5 : 1, x ? 1.5 : 0.25, 0.4]);
+        strip.center[0] = x;
+        strip.name = x === 0 ? "Fuse" : x < 0 ? "Input pad" : "Output pad";
+        Object.assign(strip.mat, {sigma: x ? 3000 : 500, capacity: 2e6, k: x ? 50 : 8});
+        p.items.push(strip);
+      }
+      break;
+    }
     case "Photonic crystal cavity": {
       p.physics = "wave";
       p.size = [0.25, 0.25, 2];

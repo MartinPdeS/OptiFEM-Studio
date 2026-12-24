@@ -14,6 +14,10 @@ const escape = (value: unknown) =>
   String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 export async function captureVolume(width:number,height:number,light:boolean) {
+  return volumeFrame(width,height,light).toDataURL();
+}
+
+export function volumeFrame(width:number,height:number,light:boolean) {
   const panels = Array.from(document.querySelectorAll<HTMLElement>(".plots3 > div"));
   if(!panels.length)throw Error("Select a solved plot in Results first.");
   const output=document.createElement("canvas");
@@ -54,7 +58,7 @@ export async function captureVolume(width:number,height:number,light:boolean) {
       }
     }
   }
-  return output.toDataURL();
+  return output;
 }
 
 export async function publish(

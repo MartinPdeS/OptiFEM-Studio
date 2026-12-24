@@ -90,11 +90,11 @@ export function FlowScene({
       scene.add(key);
     }
     const ramp = colors.map((color) => new T.Color(color));
-    const tracks: { path: T.CatmullRomCurve3; marker: T.Mesh; offset: number }[] = [];
+    const tracks: { path: T.CatmullRomCurve3; marker: T.Mesh; offset: number; seconds?:number[] }[] = [];
     const bead = new T.SphereGeometry(length * 0.007, 10, 8);
     const markerMaterial = new T.MeshBasicMaterial({ color: light ? 0x15273b : 0xffffff });
     const paint = new T.MeshBasicMaterial({ vertexColors: true });
-    for (const { points, values } of figure.trajectories) {
+    for (const { points, values, seconds } of figure.trajectories) {
       const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
       const segments = points.length - 1;
       const tube = new T.TubeGeometry(path, segments, length * 0.0032, 6, false);
@@ -107,9 +107,9 @@ export function FlowScene({
       }
       tube.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
       scene.add(new T.Mesh(tube, paint));
-      if (options.animate) {
+      if (options.animate || seconds) {
         const marker = new T.Mesh(bead, markerMaterial);
-        tracks.push({ path, marker, offset: (tracks.length * 0.618) % 1 });
+        tracks.push({ path, marker, seconds, offset: (tracks.length * 0.618) % 1 });
         scene.add(marker);
       }
     }
@@ -147,9 +147,16 @@ export function FlowScene({
       draw();
     });
     observer.observe(root);
+    const duration=tracks.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
     if (tracks.length)
       gl.setAnimationLoop((time) => {
-        for (const { path, marker, offset } of tracks) path.getPointAt((time / 2800 + offset) % 1, marker.position);
+        const elapsed=(time/4000%1)*duration;
+        for (const {path,marker,offset,seconds} of tracks) {
+          if(!seconds){path.getPointAt((time/2800+offset)%1,marker.position);continue;}
+          const k=seconds.findIndex(t=>t>elapsed);
+          marker.visible=k>0;
+          if(k>0)marker.position.lerpVectors(path.points[k-1],path.points[k],(elapsed-seconds[k-1])/(seconds[k]-seconds[k-1]));
+        }
         draw();
       });
     return () => {
@@ -172,7 +179,7 @@ export function FlowScene({
     <div
       ref={panel}
       className="flow-scene"
-      data-help="Drag to orbit. Moving markers show direction only, not speed or particle motion."
+      data-help={figure.trajectories[0]?.seconds?"Positive tracers drift from the seed plane or probes. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
     >
       {!figure.trajectories.length && <span className="flow-empty">No flow at these seeds. Move the seed plane.</span>}
       <div className="flow-scale colorbar" data-palette={figure.palette}>

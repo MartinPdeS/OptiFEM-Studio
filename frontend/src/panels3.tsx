@@ -208,6 +208,7 @@ export function Boundaries({
   );
 }
 export function Sizing({
+  adaptiveMetric,
   p,
   edit,
   targets,
@@ -216,6 +217,7 @@ export function Sizing({
   checking,
   notice,
 }: VolumeSelection & {
+  adaptiveMetric?: string;
   targets?: number[];
   checking: boolean;
   notice: { region?: number; message: string; limited: boolean } | null;
@@ -245,6 +247,7 @@ export function Sizing({
     <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
       <section className="mesh-block">
         <MeshPresets
+          adaptive={adaptiveMetric ? !!p.adaptiveTarget : undefined}
           active={
             p.physics === "scattering"
               ? steps.findIndex((n) => p.waveSteps === n)
@@ -257,6 +260,13 @@ export function Sizing({
           )}
           apply={(i) =>
             edit((d) => {
+              if (i===4) {
+                d.adaptiveTarget=1;
+                d.featureSizing=true;
+                return;
+              }
+              if(d.adaptiveTarget) delete d.featureSizing;
+              delete d.adaptiveTarget;
               rescaleGrid(d, grids[i]);
               if (d.physics === "scattering") d.waveSteps = steps[i];
             })
@@ -324,9 +334,9 @@ export function Sizing({
       </section>
       {p.physics !== "wave" && p.physics !== "scattering" && (
         <section className="mesh-block">
-          <Check label="Resolve fine features" value={!!p.featureSizing}
-            help="Resolve planar gaps with three intervals and refine sphere surfaces. Skip mesh smoothing when wall layers are active."
-            onChange={enabled => edit(d => { d.featureSizing = enabled; })} />
+          {!(adaptiveMetric && p.adaptiveTarget) && <Check label="Resolve fine features" value={!!p.featureSizing}
+            help="Resolve planar gaps and thin extrusions along their normal. Refine curved interfaces and gaps between spheres. Skip mesh smoothing when wall layers are active."
+            onChange={enabled => edit(d => { d.featureSizing = enabled; })} />}
           <Check label="Wall layers" value={!!p.wallLayers}
             help="Stack tetrahedral layers along the wall normal. Each layer grows by 40% toward the interior."
             onChange={enabled => edit(d => {

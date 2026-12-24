@@ -65,10 +65,15 @@ def application():
         """Identify the numerical environment for portable study archives."""
         return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
 
+    try:
+        from OptiFEM import laboratory
+    except ImportError:
+        laboratory = None
+
     @app.get("/api/devices")
     async def devices():
         """Expose optional studies supported by the installed engine."""
-        return {"ring": hasattr(OptiFEM, "Microring")}
+        return {"ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
 
     @app.get("/api/examples")
     async def presets():
@@ -79,11 +84,15 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
-                if action == "ring":
+                if action == "laboratory":
+                    if laboratory is None or not isinstance(project, dict):
+                        raise ValueError("Provide a study with a laboratory-enabled engine.")
+                    result = await run_in_threadpool(laboratory.run_experiment, study=project["study"], parameters=project.get("parameters"))
+                elif action == "ring":
                     try:
                         from OptiFEM import Microring
                     except ImportError as error:

@@ -3,6 +3,13 @@ import { Search, ArrowUpRight, X } from "lucide-react";
 import { previews, captions } from "./previews";
 
 type Entry<Name extends string> = readonly [Name, string, string];
+export function exampleTopics(name: string, group: string): string[] {
+  const topics = [group];
+  if (name.startsWith("Photonic crystal ")) topics.push("Photonic crystals");
+  if (group === "Maxwell" && name !== "Empty TEM guide") topics.push("Photonics");
+  return topics;
+}
+
 export function Gallery<Name extends string>({
   open,
   catalog,
@@ -18,14 +25,14 @@ export function Gallery<Name extends string>({
     [query, search] = useState("");
   const visible = (category === "New" ? additions : catalog).filter(
     (entry) =>
-      (category === "All" || category === "New" || entry[1] === category) &&
-      [...entry, captions[entry[0]]].join(" ").toLowerCase().includes(query.toLowerCase().trim()),
+      (category === "All" || category === "New" || exampleTopics(entry[0], entry[1]).includes(category)) &&
+      [...entry, ...exampleTopics(entry[0], entry[1]), captions[entry[0]]].join(" ").toLowerCase().includes(query.toLowerCase().trim()),
   );
   return (
     <div className="gallery">
       <div className="filters">
         <div className="categories">
-          {["All", ...(additions.length ? ["New"] : []), ...new Set(catalog.map((entry) => entry[1]))].map((group) => (
+          {["All", ...(additions.length ? ["New"] : []), ...new Set(catalog.flatMap(([name, group]) => exampleTopics(name, group)))].map((group) => (
             <button key={group} aria-pressed={category === group} onClick={() => filter(group)}>
               {group}
             </button>

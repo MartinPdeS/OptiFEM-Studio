@@ -240,3 +240,17 @@ def test_ring_study():
         assert report["quality"]>1000
         assert report["thermal_balance"]<1e-12
         assert client.post("/api/section/ring", json=dict(project, radius=-1)).status_code==400
+
+
+def test_laboratory_controls():
+    """Only supported studies can run, and overrides reach the engine."""
+    with TestClient(create_app()) as client:
+        studies = client.get("/api/devices").json()["laboratory"]
+        route = "/api/section/laboratory"
+        assert client.post(route, json={"study": "missing"}).status_code == 400
+        if studies:
+            assert len(studies) >= 8
+            assert client.post(route, json={"study": "trap", "parameters": {"power": -1}}).status_code == 400
+            result = client.post(route, json={"study": "trap", "parameters": {"power": 30}}).json()
+            assert result["parameters"]["power"] == 30
+            assert result["metrics"]["Depth (kBT)"] == pytest.approx(3.42632, rel=1e-5)

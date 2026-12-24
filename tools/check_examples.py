@@ -10,19 +10,41 @@ frontend = Path(__file__).resolve().parents[1] / "frontend"
 script = """
 const {buildSync} = require("esbuild");
 const source = buildSync({
-    stdin: {contents: 'export {project} from "./src/catalog"; export {preset} from "./src/solid";', resolveDir: process.cwd()},
+    stdin: {contents: 'export {project} from "./src/catalog"; export {preset, volumeAdditions} from "./src/solid";', resolveDir: process.cwd()},
     bundle: true, format: "cjs", write: false
 }).outputFiles[0].text;
-const {preset, project} = new Function("module", source + ";return module.exports;")({exports:{}});
-const volumes = ["Twin bead capacitor", "Insulated microheater", "Self-heating microbridge", "Comb capacitor", "Fabry-Perot cavity"];
+const {preset, project, volumeAdditions} = new Function("module", source + ";return module.exports;")({exports:{}});
+const additions = volumeAdditions.map(([name]) => name);
+const volumes = [...additions, "Twin bead capacitor", "Insulated microheater", "Self-heating microbridge", "Comb capacitor", "Fabry-Perot cavity"];
 const sections = ["Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
-console.log(JSON.stringify([...volumes.map(preset), ...sections.map(project)]));
+console.log(JSON.stringify({ additions, models: [...volumes.map(preset), ...sections.map(project)] }));
 """
-models = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
-for model in models:
+cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
+for model in cases["models"]:
     result = calculate(project=model, solve=True)
     fields = {field["name"]: np.asarray(field["values"]) for field in result["fields"]}
     name = model["name"]
+    if name in cases["additions"]:
+        assert fields and all(values.size and np.isfinite(values).all() for values in fields.values()), name
+        metrics = dict(result["metrics"])
+        if model["physics"] == "wave":
+            assert metrics["Relative residual"] < 1e-8
+            power = metrics["Reflection"] + metrics["Transmission"]
+            np.testing.assert_allclose(power, 0.672 if name == "Absorbing window" else 1, atol=0.005)
+            transmission = {
+                "Photonic crystal woodpile": 0.9697,
+                "Photonic crystal slab": 0.7835,
+                "Photonic crystal channel": 0.9749,
+                "Photonic crystal vacancy": 0.9885,
+            }
+            if name in transmission:
+                np.testing.assert_allclose(metrics["Transmission"], transmission[name], atol=0.001)
+        elif model["physics"] in ("static", "current"):
+            assert np.ptp(fields["Potential"]) > 0
+        else:
+            assert fields["Temperature"].max() > model["temperature"]
+        print(name, len(result["cells"]), "tetrahedra")
+        continue
     if model["format"] == 2:
         centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
         if name == "Reactive screen":

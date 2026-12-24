@@ -1,8 +1,7 @@
 Run Studio locally
 ==================
 
-Studio requires OptiFEM 0.16.x for time-dependent heat transfer and local
-mesh refinement. Use Python 3.12, 3.13 or 3.14. Pip installs the matching engine.
+Use Python 3.12, 3.13 or 3.14. Pip installs the matching engine.
 
 .. code-block:: console
 
@@ -15,6 +14,22 @@ in the browser. The module command ``python -m optifem_studio`` also works.
 Open ``http://127.0.0.1:8050`` on the same machine. The server runs
 locally until you stop it with Ctrl+C. Leave the loopback binding in
 place. The app is designed for a single researcher.
+
+Choose a workspace
+------------------
+
+Choose **New 2D drawing** for a cross section or **New 3D model** for a
+volume. Cyan marks planar models and amber marks volumes. The same
+dimension badge appears beside the project name in the editor.
+
+Use **2D** or **3D** beside **Examples** to narrow the gallery. Combine
+the dimension with a physics topic or a search term. To open a saved
+simulation, use **Open project** or drop an .ofem file onto the page.
+
+.. figure:: _static/examples-gallery.png
+   :alt: Studio home with planar and volume launch cards and eight flagship examples
+
+   Search for **flagship** to see these eight engineering studies.
 
 Your first solve
 ----------------

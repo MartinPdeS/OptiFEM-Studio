@@ -510,4 +510,23 @@ def test_large_thermal_expansion(volume):
     volume["bg"]["q"]=1e12
     data=calculate(project=volume,solve=True)
     assert data["structuralSolver"]=="Block Jacobi CG"
+    displacement=np.asarray(data["displacementNm"])
+    assert displacement.shape==np.shape(data["points"])
+    magnitude=next(field["values"] for field in data["fields"] if field["name"]=="Displacement")
+    np.testing.assert_allclose(np.linalg.norm(displacement,axis=1),magnitude)
+    np.testing.assert_allclose(displacement[np.asarray(data["points"])[:,2]==-1],0,atol=1e-10)
     assert dict(data["metrics"])["Peak displacement (nm)"]>0
+
+
+def test_adaptive_caps(volume):
+    """Thin cylinders and the gap between them get three axial intervals."""
+    volume.update(physics="static", featureSizing=True, adaptiveTarget=1,items=[
+        dict(name=str(i),kind="cylinder",op="layer",center=[0,0,i*.05],size=[1,1,.06],mat=volume["bg"])
+        for i in (-1,1)])
+    data=calculate(project=volume,solve=False)
+    depth=np.asarray(data["points"])[:,2]
+    for start,end in ((-.08,-.02),(-.02,.02),(.02,.08)):
+        for coordinate in np.linspace(start,end,4):
+            assert np.any(np.isclose(depth,coordinate,atol=1e-10))
+    assert set(data["labels"])=={0,1,2}
+    assert sum(data["volumes"])==pytest.approx(24)

@@ -20,6 +20,12 @@ function* refinementSteps(draft: Volume, mesh: VolumeResult, target: Volume, reg
     }
     return;
   }
+  if (target.adaptiveTarget && !draft.adaptiveTarget) {
+    // Preserve error-driven refinement when geometric presizing alone
+    // exceeds the available memory. Reuse the last valid base mesh.
+    if (!draft.featureSizing) yield {...target, featureSizing:false};
+    return;
+  }
   if (target.grid.some((n, i) => n < draft.grid[i])) return;
   const seen = new Set([draft.grid.join(), target.grid.join()]);
   for (const fraction of [0.75, 0.5, 0.25]) {
@@ -60,6 +66,9 @@ export async function previewRefinement(
         limit = data.resources.warning;
         continue;
       }
+      if (target.adaptiveTarget && !draft.adaptiveTarget && model!==target) return {
+        model,data,limited:true,message:"Adaptive solve · kept base grid within budget"
+      };
       if (model !== target && data.meshId === mesh.meshId) continue;
       return { model, data, limited, message: model === target ? "" : "Smaller step applied · refinement limit reached" };
     } catch (reason) {

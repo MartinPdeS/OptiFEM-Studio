@@ -936,3 +936,6 @@
     display: none;
   }
 }
+
+.mesh-presets.with-adaptive { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.work3 .mesh-presets.with-adaptive button { font-size:11px; white-space: normal; line-height:1.05; }

@@ -16,7 +16,7 @@ const {
   validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
-  pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
+  pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
   pathSample,
@@ -560,6 +560,18 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  const totals=sliceIntegral(plane,[0,0,1],mesh.cells.map(()=>[4,5,-2]));
  assert.ok(Math.abs(totals.area-1)<1e-12 && Math.abs(totals.integral-1)<1e-12);
  assert.ok(Math.abs(totals.flux+2)<1e-12);
+ const patch=[[-.3,-.25,.1],[.3,-.25,.1],[-.3,.15,.4]];
+ const traceField={...field,vectors:mesh.cells.map(()=>[0,0,2])};
+ const face=probeTriangle(mesh,traceField,patch);
+ assert.ok(Math.abs(face.area-.15)<1e-12 && Math.abs(face.flux-.24)<1e-12);
+ assert.ok(Math.abs(face.integral/face.area-patch.map(scalar).reduce((a,b)=>a+b)/3)<1e-12);
+ assert.ok(Math.abs(probeTriangle(mesh,traceField,[...patch].reverse()).flux+.24)<1e-12);
+ assert.equal(probeTriangle(mesh,field,[patch[0],patch[0],patch[2]]),undefined);
+ const electric={...field,name:"Electric field",unit:"V/m",vectors:mesh.cells.map(()=>[100,0,0])};
+ const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
+   "Streamlines",electric,0,.5,.5,false,-1,{probeSeeds:true,mobility:1e-4},[[0,0,0]]).trajectories[0];
+ assert.ok(drift.points.length>4);
+ drift.points.forEach(([x],i)=>assert.ok(Math.abs(drift.seconds[i]-x*1e-6/(100*1e-4))<1e-15));
  const layers=[.25,.75].map(level=>volumeFigure({size:[1,1,1],grid:[2,2,2],items:[]},mesh,"Volume",field,2,.5,level,false,-1,{},[]).data[0]);
  assert.equal(layers[0].samples,layers[1].samples);
  assert.equal(layers[1].threshold,1.75);

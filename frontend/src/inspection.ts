@@ -1,5 +1,7 @@
 import type { Body, Vec, Volume } from "./solid";
-import type { section } from "./tetra";
+import { section, type DisplayField } from "./tetra";
+import type { VolumeResult } from "./solid";
+import { Vector3 } from "three";
 
 export function dimensions(body: Body): Vec {
   const a = ((body.angle ?? 0) * Math.PI) / 180,
@@ -139,4 +141,44 @@ export function sliceIntegral(cut: ReturnType<typeof section>, normal: Vec, vect
     }
   });
   return { area, integral, flux: vectors ? flux : undefined };
+}
+
+// Intersect the actual tetrahedra, then clip each trace to the three
+// oriented half-planes. Retain the owning cell for discontinuous flux.
+export function probeTriangle(mesh:VolumeResult,field:DisplayField,points:Vec[]) {
+  const [a,b,c]=points.map(point=>new Vector3(...point));
+  const normal=b.clone().sub(a).cross(c.clone().sub(a));
+  if(normal.length()<=1e-12*Math.max(a.distanceToSquared(b),a.distanceToSquared(c)))return;
+  normal.normalize();
+  const n=normal.toArray();
+  const plane=normal.dot(a);
+  const cut=section(mesh,field.values,0,plane,false,[],field.corner,n);
+  if(!cut.triangles.length)Object.assign(cut,section(mesh,field.values,0,plane,true,[],field.corner,n));
+  const polygon=[a,b,c];
+  const sides=polygon.map((origin,i)=>normal.clone().cross(polygon[(i+1)%3].clone().sub(origin)));
+  let area=0,integral=0,flux=0;
+  cut.triangles.forEach((tri,index)=>{
+    let ring=tri.map(i=>({at:new Vector3(...cut.vertices[i]),value:cut.intensity[i]}));
+    for(let i=0;i<3 && ring.length;i++){
+      const distances=ring.map(p=>sides[i].dot(p.at.clone().sub(polygon[i])));
+      const next:typeof ring=[];
+      ring.forEach((p,j)=>{
+        const k=(j+1)%ring.length, q=ring[k];
+        if(distances[j]>=0)next.push(p);
+        if(distances[j]*distances[k]<0){
+          const f=distances[j]/(distances[j]-distances[k]);
+          next.push({at:p.at.clone().lerp(q.at,f),value:p.value+f*(q.value-p.value)});
+        }
+      });
+      ring=next;
+    }
+    for(let i=2;i<ring.length;i++){
+      const [p,q,r]=[ring[0],ring[i-1],ring[i]];
+      const weight=q.at.clone().sub(p.at).cross(r.at.clone().sub(p.at)).length()/2;
+      area+=weight;
+      integral+=weight*(p.value+q.value+r.value)/3;
+      if(field.vectors)flux+=weight*normal.dot(new Vector3(...field.vectors[cut.owners[index]]));
+    }
+  });
+  return area ? {area,integral,flux:field.vectors?flux:undefined} : undefined;
 }

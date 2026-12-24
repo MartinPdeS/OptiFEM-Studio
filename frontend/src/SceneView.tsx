@@ -23,12 +23,14 @@ export function SceneView({
   rig,
   click,
   comparison = false,
+  deformation,
   interaction,
 }: {
   fig: SceneData;
   rig: StudioCamera;
   click?: (point: Pick) => void;
   comparison?: boolean;
+  deformation?: {vectors:Vec[]; factor:number; playing:boolean};
   interaction?: {
     region?:(point:Vec)=>string;
     draw?: (a: Vec, b: Vec, done: boolean) => void;
@@ -36,6 +38,8 @@ export function SceneView({
     outline?: Vec[];
   };
 }) {
+  const motion = useRef(deformation);
+  motion.current = deformation;
   const host = useRef<HTMLDivElement>(null);
   const update = useRef<(fig: SceneData) => void>(() => {});
   const onPick = useRef(click);
@@ -78,6 +82,7 @@ export function SceneView({
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
     }
+    let animation=0;
     let previous: SceneData | undefined;
     update.current = (next) => {
       const outline = actions.current?.outline;
@@ -87,10 +92,11 @@ export function SceneView({
         line.geometry.dispose();
         line.geometry = new LineGeometry().setPositions(outline.flat());
       }
-      if (previous === next) {
+      if (previous === next && !motion.current) {
         draw();
         return;
       }
+      cancelAnimationFrame(animation);
       const volume = next.data.find((l) => l.type === "volume"),
         old = previous?.data.find((l) => l.type === "volume");
       if (
@@ -113,7 +119,7 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (previous && previous.grid===next.grid && previous.ink===next.ink &&
+      if (!motion.current && previous && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
           JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
@@ -189,6 +195,34 @@ export function SceneView({
         layers.push({ type: "lines", points: lines, line: { color: next.ink, width: 1 }, opacity: 0.23 });
       }
       for (const layer of layers) viewport.add(layer, next.domain);
+      if (motion.current) {
+        const index = layers.findIndex(layer=>layer.type==="surface" && layer.intensity);
+        const layer = layers[index];
+        if (layer?.type==="surface") {
+          const geometry = objects[index].geometry;
+          const position = geometry.getAttribute("position") as T.BufferAttribute;
+          const rest = new Float32Array(position.array);
+          const offsets = new Float32Array(rest.length);
+          const vectors = motion.current.vectors;
+          layer.triangles.forEach((face,i)=>{
+            for(let k=0;k<3;k++) offsets.set(vectors[face[k]],9*i+3*k);
+          });
+          // Animate the load factor in one existing GPU buffer. Physical
+          // coordinates and solver samples remain unchanged for export.
+          const start=performance.now();
+          const move=(time:number)=>{
+            if (!motion.current) return;
+            const {playing,factor}=motion.current;
+            const scale=factor*0.001*(playing ? (1+Math.cos((time-start)*Math.PI/1500))/2 : 1);
+            for(let i=0;i<rest.length;i++) position.array[i]=rest[i]+offsets[i]*scale;
+            position.needsUpdate=true;
+            geometry.boundingSphere=null;
+            draw();
+            if(playing)animation=requestAnimationFrame(move);
+          };
+          move(start);
+        }
+      }
       labels.forEach(({ at, text, contour }, i) => {
         const node = document.createElement("span");
         node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
@@ -204,6 +238,7 @@ export function SceneView({
       draw();
     };
     const pick = (event: MouseEvent) => {
+      if(motion.current)return;
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(
         new T.Vector2(
@@ -364,6 +399,7 @@ export function SceneView({
     return () => {
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
+      cancelAnimationFrame(animation);
       viewport.dispose();
       clearTags();
       for (const line of guides) {
@@ -376,7 +412,7 @@ export function SceneView({
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
   }, [rig, size, comparison]);
-  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   return (
     <div ref={host} className="chart scene-view">
