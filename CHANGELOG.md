@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 - Extract the Three.js camera, GPU layers and viewport into a standalone renderer. Add direct typed-array support for indexed surfaces and line segments.
 
 ## [0.8.0] - 2026-12-24
@@ -95,7 +97,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.0
 [0.8.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.8.0
 [0.7.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.7.0
 [0.6.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.6.0
