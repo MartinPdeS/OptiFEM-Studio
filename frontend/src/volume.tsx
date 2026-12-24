@@ -14,7 +14,7 @@ import { ScaleRange } from "./ScaleRange";
 import { palettes, phaseSamples, companionVector } from "./fieldScale";
 import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
-import { StudioCamera,captureScene } from "./camera";
+import { StudioCamera,captureScene } from "../renderer";
 import { Materials3, ProjectMaterials } from "./materials/volume";
 import { MeshQuality } from "./meshPanel";
 import { Options } from "./options";

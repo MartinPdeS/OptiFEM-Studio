@@ -38,3 +38,8 @@ Run `make help` for developer commands. Use `make quality` for Ruff and README
 checks, `make coverage` for the terminal and XML reports, and `make build`
 to build and validate both distributions. `make clean` removes build outputs,
 coverage reports and tool caches.
+
+The [shared 3D renderer](frontend/renderer/README.md) contains the camera,
+GPU layers and viewport lifecycle. Keep project formats, solver units and
+React interactions in the host. Refresh MomentRT Studio's pinned module when
+adopting a renderer change there.

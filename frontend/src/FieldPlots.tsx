@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
-import { StudioCamera } from "./camera";
+import { StudioCamera } from "../renderer";
 import { SceneView, type SceneData } from "./SceneView";
 import { palettes, crossing } from "./fieldScale";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 import type { Point } from "./model";
-import type { Layer, Scale } from "./volumeView";
+import type { Layer, Scale } from "../renderer";
 
 type Samples = (number | null)[];
 export type FieldMapData = {

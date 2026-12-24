@@ -2,7 +2,7 @@ import { equationRows } from "./guide";
 import { checks } from "./checks";
 import { section } from "./tetra";
 import { color } from "./model";
-import {captureScene} from "./camera";
+import {captureScene} from "../renderer";
 import { runtime, downloadBlob } from "./archive";
 import { download, type Project, type Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";

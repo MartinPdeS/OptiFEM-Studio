@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Extract the Three.js camera, GPU layers and viewport into a standalone renderer. Add direct typed-array support for indexed surfaces and line segments.
+
 ## [0.8.0] - 2026-12-24
 
 - Fit curved sections and improve tetrahedral quality on locally sized steady models with OptiFEM 0.17.

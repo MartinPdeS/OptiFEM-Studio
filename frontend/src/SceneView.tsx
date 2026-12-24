@@ -5,9 +5,7 @@ import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { StudioCamera, bindOrbit } from "./camera";
-import { buildLayer } from "./sceneLayers";
-import type { Layer } from "./volumeView";
+import { StudioCamera, mountViewport, type Layer } from "../renderer";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 
@@ -46,13 +44,8 @@ export function SceneView({
   actions.current = interaction;
   const size = Math.max(...fig.domain);
   useLayoutEffect(() => {
-    const root = host.current!,
-      gl = rig.attach(root, "3D field", comparison),
-      canvas = gl.domElement;
-    const scene = new T.Scene(),
-      camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.001 * size, 30 * size);
+    const root = host.current!;
     const tags: { at: T.Vector3; node: HTMLElement }[] = [];
-    const objects: ReturnType<typeof buildLayer>[] = [];
     const guides = [0x132339, 0xffd273].map((color, index) => {
       const line = new Line2(
         new LineGeometry(),
@@ -66,8 +59,7 @@ export function SceneView({
     tooltip.className = "field-tip";
     tooltip.hidden = true;
     root.appendChild(tooltip);
-    const draw = () => {
-      gl.render(scene, camera);
+    const positionTags = (camera: T.OrthographicCamera) => {
       const placed:T.Vector3[]=[];
       for (const { node, at } of tags) {
         const pos = at.clone().project(camera);
@@ -80,30 +72,9 @@ export function SceneView({
         node.style.top = 50 - 50 * pos.y + "%";
       }
     };
-    const resize = () => {
-      const w = root.clientWidth,
-        h = root.clientHeight;
-      if (!w || !h) return;
-      const span = (0.69 * size) / Math.min(w, h);
-      camera.left = -w * span;
-      camera.right = w * span;
-      camera.top = h * span;
-      camera.bottom = -h * span;
-      camera.updateProjectionMatrix();
-      gl.setSize(w, h);
-      draw();
-    };
-    resize();
-    const orbit = bindOrbit(rig, camera, gl, size, draw);
-    const observer = new ResizeObserver(resize);
-    observer.observe(root);
-    function clear() {
-      for (const obj of objects) {
-        obj.geometry.dispose();
-        obj.material.dispose();
-      }
-      scene.clear();
-      objects.length = 0;
+    const viewport = mountViewport(root, { rig, size, comparison, afterDraw: positionTags });
+    const { gl, canvas, scene, camera, draw, objects } = viewport;
+    function clearTags() {
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
     }
@@ -141,7 +112,8 @@ export function SceneView({
         return;
       }
       previous = next;
-      clear();
+      viewport.clear();
+      clearTags();
       const labels = next.marks.slice();
       const layers = next.data.slice();
       scene.add(...guides);
@@ -165,12 +137,7 @@ export function SceneView({
         }
         layers.push({ type: "lines", points: lines, line: { color: next.ink, width: 1 }, opacity: 0.23 });
       }
-      for (const layer of layers) {
-        const obj = buildLayer(layer, next.domain, gl.extensions.has("OES_texture_float_linear"));
-        obj.userData.layer = layer;
-        scene.add(obj);
-        objects.push(obj);
-      }
+      for (const layer of layers) viewport.add(layer, next.domain);
       labels.forEach(({ at, text, contour }, i) => {
         const node = document.createElement("span");
         node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
@@ -346,9 +313,8 @@ export function SceneView({
     return () => {
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
-      observer.disconnect();
-      orbit.dispose();
-      clear();
+      viewport.dispose();
+      clearTags();
       for (const line of guides) {
         line.material.dispose();
         line.geometry.dispose();
@@ -357,7 +323,6 @@ export function SceneView({
       dot.remove();
       tooltip.remove();
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
-      canvas.remove();
     };
   }, [rig, size, comparison]);
   useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline]);

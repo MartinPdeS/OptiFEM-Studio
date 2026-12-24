@@ -1,0 +1,11 @@
+{
+  "name": "@martinpdes/studio-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./index.ts",
+  "scripts": { "build": "node build.mjs" },
+  "peerDependencies": { "three": "0.180.0" },
+  "devDependencies": { "@types/three": "0.180.0", "esbuild": "0.27.3" }
+}

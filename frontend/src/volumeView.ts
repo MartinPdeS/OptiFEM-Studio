@@ -1,3 +1,4 @@
+import type { Layer, Scale } from "../renderer";
 import { formatQuantity } from "./quantities";
 import { locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
@@ -8,25 +9,6 @@ import { Vec, Volume, VolumeResult } from "./solid";
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
 export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"];
 const axes = ["x", "y", "z"];
-export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
-export type Layer =
-  | { type: "lines"; directions?:Vec[]; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
-  | {
-      type: "surface";
-      points: Vec[];
-      triangles: number[][];
-      intensity?: number[];
-      perCell?: boolean;
-      relief?: boolean;
-      scale?: Scale;
-      facecolor?: string[];
-      vertexcolor?: string[];
-      color?: string;
-      opacity?: number;
-      name?: string;
-      meta?: number;
-    }
-  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number };
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
 const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: string[] }>();

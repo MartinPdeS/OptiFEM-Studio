@@ -7,3 +7,6 @@ recursive-include docs *.rst *.py *.svg *.png
 recursive-include tests *.py
 include ruff.toml AGENTS.md
 include CITATION.cff .zenodo.json pytest.ini .coveragerc
+include frontend/renderer/LICENSE frontend/renderer/README.md
+prune frontend/renderer/node_modules
+prune frontend/renderer/dist

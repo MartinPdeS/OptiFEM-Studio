@@ -4,7 +4,7 @@ import { parseQuantity } from "./quantities";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
-import { bindOrbit, type StudioCamera } from "./camera";
+import { bindOrbit, type StudioCamera } from "../renderer";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
 import { namedPlanes, boundary, contacts, exterior } from "./project3";

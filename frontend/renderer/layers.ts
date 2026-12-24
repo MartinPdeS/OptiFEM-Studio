@@ -1,7 +1,30 @@
 import * as T from "three";
-import type { Layer, Scale } from "./volumeView";
-import type { Vec } from "./solid";
-import { fraction } from "./fieldScale";
+import { fraction } from "./scale";
+
+export type Vec = [number, number, number];
+export type PackedLayer =
+  | { type: "segments"; positions: Float32Array; color: string; opacity?: number }
+  | { type: "indexed"; positions: Float32Array; indices: Uint16Array | Uint32Array; color: string; opacity?: number };
+
+export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
+export type Layer =
+  | { type: "lines"; directions?:Vec[]; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
+  | {
+      type: "surface";
+      points: Vec[];
+      triangles: number[][];
+      intensity?: number[];
+      perCell?: boolean;
+      relief?: boolean;
+      scale?: Scale;
+      facecolor?: string[];
+      vertexcolor?: string[];
+      color?: string;
+      opacity?: number;
+      name?: string;
+      meta?: number;
+    }
+  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number };
 
 export function ramp(stops: Scale["stops"], t: number) {
   const i = stops.findIndex(([u]) => u >= t);
@@ -51,8 +74,18 @@ const rayShader = `
   #include <colorspace_fragment>
  }`;
 
-export function buildLayer(layer: Layer, domain: Vec, linearFloat: boolean) {
+export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat: boolean) {
   const geometry = layer.type === "volume" ? new T.BoxGeometry(...domain) : new T.BufferGeometry();
+  if (layer.type === "segments" || layer.type === "indexed") {
+    if (layer.positions.length % (layer.type === "segments" ? 6 : 3)) throw Error("Incomplete XYZ coordinates");
+    geometry.setAttribute("position", new T.BufferAttribute(layer.positions, 3));
+    const opacity = layer.opacity ?? 1;
+    const style = { color: layer.color, opacity, transparent: opacity < 1, depthWrite: opacity === 1 };
+    if (layer.type === "segments") return new T.LineSegments(geometry, new T.LineBasicMaterial(style));
+    if (layer.indices.length % 3) throw Error("Incomplete triangle indices");
+    geometry.setIndex(new T.BufferAttribute(layer.indices, 1));
+    return new T.Mesh(geometry, new T.MeshBasicMaterial({ ...style, side: T.DoubleSide }));
+  }
   if (layer.type === "lines") {
     if(layer.directions){
       // Project each vector into the camera plane. Pixel offsets keep the wings
