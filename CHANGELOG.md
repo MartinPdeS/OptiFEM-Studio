@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
 - Add guided experiments with reference plots to all eight flagship models.
 - Reuse solver workers and compatible heat systems, resume independent sweeps and update compatible field buffers in place. Add larger steady iterative meshes with RAM estimates.
 
@@ -117,7 +119,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
 [0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
 [0.9.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.1
 [0.9.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.0
