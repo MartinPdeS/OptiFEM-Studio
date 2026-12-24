@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
 - Choose one-way optical heating, index feedback or expansion feedback in free-space scattering. Add three solved gallery studies with field and mesh figures.
 - Add automatic feature sizing, wall layers and peak-temperature adjoint weighting for scalar volume workflows.
 - Extend CPU and thermal expansion budgets with matrix-free solves and reuse linear electrical fields across voltage changes.
@@ -129,7 +131,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.13.0
 [0.12.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.12.0
 [0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
 [0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
