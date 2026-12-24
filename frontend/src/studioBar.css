@@ -1,0 +1,183 @@
+.bar.studio-bar {
+  display: grid;
+  grid-template-areas: "home project files settings history solve";
+  grid-template-columns: auto minmax(0, 1fr) repeat(4, auto);
+  flex: none;
+  align-items: center;
+  gap: 0;
+  min-height: 54px;
+  position: static;
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
+  padding: 0 16px;
+}
+.studio-bar .studio-home {
+  grid-area: home;
+  padding: 0;
+  height: 34px;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+.studio-bar .studio-home img {
+  width: 113px;
+  flex: none;
+  margin: 0;
+  display: block;
+}
+.studio-bar .project-title {
+  grid-area: project;
+  min-width: 0;
+  padding-left: 16px;
+  margin: 0 14px 0 16px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.project-title .dimension {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line);
+  color: var(--mute);
+  font: 600 11px/19px system-ui;
+  border-radius: 5px;
+  padding: 0 5px;
+}
+.studio-bar .project-title input:not([type="checkbox"]) {
+  display: block;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  width: 100%;
+  max-width: 340px;
+  min-width: 0;
+  height: 30px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 6px;
+  text-overflow: ellipsis;
+}
+.studio-bar .project-title input:is(:hover, :focus):not([type="checkbox"]) {
+  border-color: var(--line);
+  background: var(--panel);
+}
+.studio-bar .tabs {
+  order: initial;
+  margin: 0;
+  flex: 1;
+  overflow: auto hidden;
+}
+.studio-bar .tabs > div {
+  padding: 0;
+  border: 0;
+  flex: none;
+  max-width: 100%;
+}
+.studio-bar .tabs > div:only-child {
+  background: transparent;
+}
+.studio-bar .tabs > div:only-child input:not([type="checkbox"]) {
+  field-sizing: content;
+  width: auto;
+  min-width: 0;
+}
+.studio-bar .tabs i { flex: none; }
+.studio-bar .tabs button[title="Close project"] {
+  color: var(--mute);
+  padding: 0 4px;
+}
+.studio-bar .tabs > div:not(:only-child) input:not([type="checkbox"]) {
+  width: 150px;
+}
+.studio-bar .tabs button:not([title]) {
+  overflow: hidden;
+  min-width: 0;
+  flex-shrink: 1;
+  justify-content: flex-start;
+  max-width: 150px;
+}
+.studio-bar .file-actions,
+.studio-bar .bar-settings,
+.studio-bar .bar-history {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.studio-bar .file-actions { grid-area: files; }
+.studio-bar .bar-settings { grid-area: settings; }
+.studio-bar .bar-history { grid-area: history; }
+.studio-bar .bar-settings,
+.studio-bar .bar-history {
+  border-left: 1px solid var(--line);
+  margin-left: 10px;
+  padding-left: 10px;
+}
+.studio-bar button:not(.studio-home, .primary, .stop) {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  gap: 7px;
+  color: var(--mute);
+}
+.studio-bar button:not(.primary, .stop):hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--panel);
+}
+.studio-bar button[aria-pressed="true"] { color: var(--blue); }
+.studio-bar button svg { width: 16px; height: 16px; }
+.bar.studio-bar .model-actions:not([hidden]) { display: contents; }
+.studio-bar .model-actions :is(.primary, .stop) {
+  grid-area: solve;
+  margin-left: 14px;
+  height: 32px;
+  min-width: 96px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+@media (max-width: 1050px) {
+  .bar.studio-bar { padding: 0 10px; }
+  .studio-bar .file-actions button span, .studio-bar .solve-detail { display: none; }
+  .studio-bar .project-title { margin: 0 8px 0 12px; padding-left: 12px; }
+  .studio-bar .bar-settings, .studio-bar .bar-history { margin-left: 6px; padding-left: 6px; }
+  .studio-bar .model-actions :is(.primary, .stop) { margin-left: 8px; }
+}
+@media (max-width: 815px) {
+  .studio-bar .studio-home { width: 28px; }
+  .studio-bar .project-title { margin: 0 6px; padding: 0; border: 0; gap: 3px; }
+}
+@media (max-width: 710px) {
+  .bar.studio-bar {
+    grid-template-areas: "home project project solve" "files files history settings";
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: 3px;
+    padding: 5px 8px 3px;
+  }
+  .studio-bar .bar-settings, .studio-bar .bar-history {
+    justify-self: end;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .studio-bar .bar-history { margin-right: 6px; }
+  .studio-bar .tabs > div:not(.active) [title="Close project"] { display: none; }
+  .studio-bar .tabs > div:not(:only-child) { max-width: 65%; }
+  .studio-bar .tabs > div:not(.active) { max-width: 32%; }
+  .studio-bar .tabs > div:not(.active) button { display: block; text-overflow: ellipsis; }
+  .studio-bar .model-actions :is(.primary, .stop) {
+    justify-self: end;
+    min-width: 76px;
+    padding: 0 9px;
+    margin: 0;
+    font-size: 12px;
+  }
+  .studio-bar .file-actions { justify-content: flex-start; }
+  .studio-bar .bar-settings { padding-left: 4px; border-left: 1px solid var(--line); }
+  .studio-bar button:not(.studio-home, .primary, .stop) { padding: 0 7px; }
+}
+@media (min-width: 520px) and (max-width: 710px) {
+  .studio-bar .file-actions button span { display: inline; }
+}
+@media (max-width: 370px) {
+  .studio-bar button:not(.studio-home, .primary, .stop) { padding: 0 5px; }
+}

@@ -1,9 +1,10 @@
-"""Run one cancellable Studio job using a JSON message stream."""
+"""Process newline-framed Studio jobs in an isolated cancellable worker."""
 
 import json
 import sys
 from importlib.util import find_spec
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 
 def emit(*, stage):
@@ -11,21 +12,45 @@ def emit(*, stage):
     print(json.dumps({"stage": stage}), flush=True)
 
 
-if __name__ == "__main__":
+def execute(*, request, cache):
+    """Emit one terminal result or error after any progress messages."""
     try:
-        request = json.load(sys.stdin.buffer)
-        if request["action"] not in ("mesh", "solve"):
+        # Do not keep a sparse factorization resident alongside an
+        # unrelated high-memory study on the same worker.
+        model = request["project"]
+        if request["action"] != "mesh" and (
+            request["action"] != "solve" or not isinstance(model, dict) or model.get("format") != 3
+            or model.get("physics") not in ("heat", "joule") or model.get("transient") or model.get("equations")
+            or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct")
+        ):
+            cache.clear()
+        if request["action"] == "track":
+            models = request["project"]
+            if not isinstance(models, list) or not 2 <= len(models) <= 41:
+                raise ValueError("Choose 2–41 optical samples.")
+            branch = []
+            for index, model in enumerate(models):
+                if not isinstance(model, dict) or model.get("format") != 2 or model.get("equations") or not model["physics"]["optical"]:
+                    raise ValueError("Tracking requires a 2D optical study.")
+                emit(stage=f"Tracking modes · {index + 1}/{len(models)}")
+                sample = calculate(project=model, solve=True, progress=emit, branch=branch)
+                print(json.dumps({"sample": sample}, allow_nan=False, separators=(",", ":")), flush=True)
+                del sample
+            result = measured = {"count": len(models)}
+        elif request["action"] == "refine":
+            options = request["project"]
+            result = refine_study(project=options["model"], quantity=options["quantity"], tolerance=options["tolerance"], progress=emit)
+            measured = result["data"]
+        elif request["action"] in ("mesh", "solve"):
+            result = calculate(project=request["project"], solve=request["action"] == "solve", progress=emit, cache=cache)
+            measured = result
+        else:
             raise ValueError("Unknown study operation.")
-        result = calculate(
-            project=request["project"],
-            solve=request["action"] == "solve",
-            progress=emit,
-        )
         if find_spec("resource") is not None:
             import resource
 
             peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            result["peakBytes"] = peak if sys.platform == "darwin" else peak * 1024
+            measured["peakBytes"] = peak if sys.platform == "darwin" else peak * 1024
         print(
             json.dumps({"result": result}, allow_nan=False, separators=(",", ":")),
             flush=True,
@@ -39,4 +64,12 @@ if __name__ == "__main__":
         ArithmeticError,
         RecursionError,
     ) as error:
-        print(json.dumps({"error": str(error)}), flush=True)
+        cache.clear()
+        print(json.dumps({"error": str(error) or "Invalid solver request."}), flush=True)
+
+
+if __name__ == "__main__":
+    cache = {}
+    for line in sys.stdin.buffer:
+        execute(request=json.loads(line), cache=cache)
+        del line

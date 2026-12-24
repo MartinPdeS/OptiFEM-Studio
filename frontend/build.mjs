@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 const outdir = process.env.STUDIO_OUT || "../optifem_studio/assets";
 await build({
-  entryPoints: ["src/app.tsx"],
+  entryPoints: ["src/app.tsx", "src/flowWorker.ts"],
   bundle: true,
   minify: true,
   legalComments: "inline",

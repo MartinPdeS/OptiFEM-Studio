@@ -1,0 +1,73 @@
+"""Analytical verification of the Studio weak form path."""
+
+from copy import deepcopy
+import numpy as np
+import pytest
+from optifem_studio.builder import calculate
+
+
+@pytest.fixture(params=[2, 3])
+def model(request):
+    """Unit micrometer slab with insulated sidewalls and prescribed ends."""
+    d = request.param
+    material = dict(n=1.5, k=1, sigma=1, eps=1, dn=0, r=0, q=0)
+    row = dict(
+        name="u",
+        unit="K",
+        diffusion=2,
+        reaction=0,
+        source=0,
+        drift=[0] * d,
+        coupling=[0],
+        regions={},
+        faces=[dict(kind="fixed", value=0), dict(kind="fixed", value=1)] + [dict(kind="flux", value=0) for _ in range(2 * d - 2)],
+    )
+    return dict(format=d, items=[], bg=material, study=dict(res=8), w=1, h=1, size=[1] * d, grid=[4] * d, physics="heat", equations=[row])
+
+
+def test_linear_mixed(model):
+    """Constant second field and nonzero source cancel in the first equation."""
+    row = model["equations"][0]
+    row.update(coupling=[0, 3e12], source=6e12)
+    second = deepcopy(row)
+    second.update(name="v", coupling=[0, 0], source=2e12, reaction=1e12)
+    second["faces"] = [dict(kind="flux", value=0) for _ in second["faces"]]
+    model["equations"].append(second)
+    result = calculate(project=model, solve=True)
+    x = np.asarray(result["points"])[:, 0]
+    if model["format"] == 2:
+        x = x[result["cells"]].mean(axis=1)
+    np.testing.assert_allclose(result["fields"][0]["values"], x + 0.5, atol=2e-12)
+    np.testing.assert_allclose(result["fields"][1]["values"], 2, atol=2e-12)
+    assert float(result["metrics"][-1][1]) < 1e-10
+
+
+def test_flux(model):
+    """Check flux sign and material override with a known gradient."""
+    row = model["equations"][0]
+    row["regions"] = {"0": dict(diffusion=4, reaction=0, source=0)}
+    row["faces"][1] = dict(kind="flux", value=4e6)
+    result = calculate(project=model, solve=True)
+    assert float(result["metrics"][0][1]) == pytest.approx(0.5)
+    row["faces"][2] = dict(kind="fixed", value=3)
+    with pytest.raises(ValueError, match="corner"):
+        calculate(project=model, solve=True)
+    row["diffusion"] = float("nan")
+    with pytest.raises(ValueError):
+        calculate(project=model, solve=True)
+
+
+def test_transport(model):
+    """Match the drift of a linear field with a uniform source."""
+    equation = model["equations"][0]
+    equation["drift"][0] = 1.25
+    equation["source"] = 1.25e6
+    result = calculate(project=model, solve=True)
+    assert float(result["metrics"][0][1]) == pytest.approx(0.5)
+    equation["faces"][0] = {"kind": "flux", "value": 0}
+    equation["faces"][1] = {"kind": "flux", "value": 0}
+    with pytest.raises(ValueError, match="reference"):
+        calculate(project=model, solve=True)
+    equation["regions"] = {"5": dict(diffusion=1, reaction=1, source=1)}
+    with pytest.raises(ValueError, match="override"):
+        calculate(project=model, solve=True)

@@ -1,7 +1,10 @@
 """Studio HTTP and WebSocket integration tests."""
 
+from fastapi.testclient import TestClient
 import numpy as np
 import pytest
+from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 from optifem_studio.studio import create_app
 
 
@@ -26,8 +29,6 @@ def test_builder_routes(blank_project):
     """Load an empty canvas, open examples and solve an actual drawing."""
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    pytest.importorskip("plotly")
-    from fastapi.testclient import TestClient
 
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content
@@ -42,9 +43,183 @@ def test_builder_routes(blank_project):
         assert socket.receive_json()["result"]["observables"] == result["observables"]
         assert socket.receive()["type"] == "websocket.close"
     assert result["observables"][0][1] == pytest.approx(1e6)
+    energy = float(dict(result["metrics"])["Stored energy"].split()[0])
+    assert energy == pytest.approx(3 * 8.8541878128e-12, rel=1e-5, abs=0)
     assert set(result["labels"]) == {0, 1}
     np.testing.assert_allclose(result["fields"][1]["values"], 1e6, rtol=1e-9)
     blank_project["items"][0]["x"] = 1
     assert client.post("/api/section/mesh", json=blank_project).status_code == 400
     blank_project["items"][0].update(x=0, op="union")
     assert client.post("/api/section/mesh", json=blank_project).status_code == 400
+
+
+def test_editor_voltage_scaling(blank_project):
+    """Doubling bias quadruples Joule power and raises the optical index."""
+    mesh = calculate(project=blank_project, solve=False)
+    assert mesh["fields"] == []
+    metrics = []
+    for voltage in (2, 4):
+        blank_project["bc"]["electric"][0]["value"] = voltage
+        result = calculate(project=blank_project, solve=True)
+        assert result["cells"] == mesh["cells"]
+        assert all(len(field["values"]) == len(mesh["cells"]) for field in result["fields"])
+        values = dict(result["metrics"])
+        assert float(values["Joule power"].split()[0]) == pytest.approx(2 * voltage**2)
+        assert values["Resistance × depth"] == "0.5 Ω m"
+        metrics.append(values)
+    assert float(metrics[1]["Mode 1 · Re(nₑff)"]) > float(metrics[0]["Mode 1 · Re(nₑff)"])
+
+
+def test_studio_field_samples(blank_project):
+    """Recover normalized centroid intensity from the exported E phasors."""
+    blank_project["physics"] = dict(optical=True, electric="off", heat=False)
+    blank_project["bg"]["tensor"] = np.diag([2.25, 2.24, 2.25]).tolist()
+    stages = []
+    out = calculate(project=blank_project, solve=True, progress=lambda *, stage: stages.append(stage))
+    assert len([stage for stage in stages if "residual" in stage]) == len(out["diagnostics"]["residuals"])
+    phasors = np.asarray(out["phasors"][0])
+    assert phasors.shape == (len(out["cells"]), 12)
+    np.testing.assert_allclose(np.sum(phasors[:, :6] ** 2, axis=1), out["fields"][0]["values"])
+    assert 0 < min(out["quality"]) <= max(out["quality"]) <= 1 + 1e-12
+    assert out["diagnostics"]["unknowns"] > 0
+    assert out["diagnostics"]["residuals"][-1] < 1e-6
+    blank_project["bg"]["tensor"][0][0] = -1
+    with pytest.raises(ValueError, match="positive definite"):
+        calculate(project=blank_project, solve=True)
+
+
+def test_device_response():
+    """Verify SI conversion, Cartesian sampling and the MEMS stability guard."""
+    client = TestClient(create_app())
+    endpoint = "/api/section/device"
+    response = client.post(endpoint, json=dict(study="mzi", x=[0, 0.5e-6, 1e-6], y=[1e-6, 2e-6]))
+    np.testing.assert_allclose(response.json(), [[1, 0, 1], [1, 0.5, 0]], atol=1e-12)
+    assert client.post(endpoint, json=dict(study="mems", x=[12], y=[2e-6])).status_code == 400
+    assert client.post(endpoint, json=dict(study="mzi", x=[1] * 102, y=[1])).status_code == 400
+
+
+def test_section_feedback(blank_project):
+    """Check the integrated field directions and signs against a uniform conductor."""
+    blank_project["physics"]["optical"] = False
+    base = calculate(project=blank_project, solve=True)
+    field = next(field for field in base["fields"] if field["name"] == "Electric field")
+    np.testing.assert_allclose(np.array(field["planar"])[:, 0], 1e6)
+    coupled = calculate(project=dict(blank_project, feedback=0.01, featureResolution=2), solve=True)
+    assert dict(coupled["observables"])["Joule power (W/m)"] < dict(base["observables"])["Joule power (W/m)"]
+    assert float(dict(coupled["metrics"])["Temperature defect"].split()[0]) <= 1e-4
+
+    assert coupled["heatImbalance"] < 1e-6
+    disconnected = calculate(project=dict(blank_project, coupling={"joule": False}), solve=True)
+    assert dict(disconnected["observables"])["Peak temperature (K)"] == pytest.approx(293.15)
+    assert dict(disconnected["observables"])["Joule power (W/m)"] > 0
+
+
+def test_bend_controls(blank_project):
+    """Check attenuation units against the imaginary effective index."""
+    blank_project.update(physics=dict(optical=True, electric="off", heat=False), bend=dict(radius=5, absorber=0.15))
+    result = calculate(project=blank_project, solve=True)
+    index = float(dict(result["metrics"])["Mode 1 · Im(nₑff)"])
+    assert dict(result["observables"])["Mode 1 attenuation (dB/m)"] == pytest.approx(40 * np.pi * index / 1.55e-6 / np.log(10), rel=1e-4)
+
+
+def test_transient_section(blank_project):
+    """Uniform heating has a linear temperature history in an insulated film."""
+    project = blank_project
+    project["physics"] = dict(heat=True, optical=False, electric="off")
+    project["bg"].update(q=2e15, capacity=4e6)
+    project["bc"]["heat"] = [dict(type="free", value=0)] * 4
+    project["transient"] = dict(duration=20, steps=4, initial=300, profile="uniform")
+    result = calculate(project=project, solve=True)
+    for index, values in enumerate(result["timeline"]["samples"][0]):
+        np.testing.assert_allclose(values, 300 + index * 2.5, atol=1e-8, rtol=0)
+    assert result["fields"][0]["values"] == result["timeline"]["samples"][0][-1]
+    project["transient"]["profile"] = "pulses"
+    project["bg"]["q"] = 0
+    result = calculate(project=project, solve=True)
+    frames = result["timeline"]["samples"][0]
+    assert max(frames[0]) > max(frames[-1]) > 300
+    project["transient"]["steps"] = 0
+    with pytest.raises(ValueError, match="steps"):
+        calculate(project=project, solve=True)
+    project["physics"]["optical"] = True
+    with pytest.raises(ValueError, match="alone"):
+        calculate(project=project, solve=True)
+
+
+def test_region_refinement(blank_project):
+    """Refine the projected grid around a rectangle and reject invalid factors."""
+    item = dict(kind="rectangle", w=0.5, h=0.3, x=0, y=0, op="layer", mat=blank_project["bg"])
+    blank_project["items"].append(item)
+    base = calculate(project=blank_project, solve=False)
+    item["refinement"] = 2
+    refined = calculate(project=blank_project, solve=False)
+    assert len(refined["cells"]) > len(base["cells"])
+    item["refinement"] = 5
+    with pytest.raises(ValueError, match="refinement"):
+        calculate(project=blank_project, solve=False)
+
+
+def test_verify_section(blank_project):
+    """Check the streamed refinement history against the uniform 8 W/m conductor."""
+    blank_project["physics"]["optical"] = False
+    client = TestClient(create_app())
+    with client.websocket_connect("/api/run") as socket:
+        socket.send_json({"action": "refine", "project": {"model": blank_project, "quantity": "Joule power (W/m)", "tolerance": 1}})
+        message = socket.receive_json()
+        while "stage" in message:
+            message = socket.receive_json()
+        assert socket.receive()["type"] == "websocket.close"
+    result = message["result"]["data"]
+    assert result["currentImbalance"] < 1e-7
+    assert result["fields"][-1]["name"] == "Flux jump indicator"
+    assert len(result["fields"][-1]["values"]) == len(result["cells"])
+    assert result["refinement"]["reason"] == "Target met"
+    assert [row["value"] for row in result["refinement"]["history"]] == pytest.approx([8, 8, 8])
+    blank_project["study"]["res"] = 64
+    blank_project["physics"] = dict(heat=False, electric="static", optical=False)
+    data = refine_study(project=blank_project, quantity="Stored energy (J/m)")["data"]
+    assert data["chargeImbalance"] < 1e-6
+    assert data["refinement"]["reason"] == "Resolution limit reached"
+
+
+def test_tracked_optical_sweep(blank_project):
+    """Repeating one section gives unit field overlap and preserves branch order."""
+    blank_project["physics"] = dict(optical=True, electric="off", heat=False)
+    blank_project["study"].update(count=2, target=1.35)
+    with TestClient(create_app()).websocket_connect("/api/run") as socket:
+        socket.send_json({"action": "track", "project": [blank_project, blank_project]})
+        samples = []
+        while True:
+            message = socket.receive_json()
+            assert "error" not in message, message
+            if "sample" in message:
+                samples.append(message["sample"])
+            if "result" in message:
+                assert message["result"]["count"] == len(samples) == 2
+                break
+        assert socket.receive()["type"] == "websocket.close"
+    np.testing.assert_allclose(samples[1]["tracking"]["confidence"], [1, 1], atol=1e-6)
+    np.testing.assert_allclose([v for _, v in samples[0]["observables"]], [v for _, v in samples[1]["observables"]])
+
+
+def test_worker_session():
+    """Check that complete WebSocket jobs reuse a worker and isolate invalid requests."""
+    model = dict(format=3, physics="heat", grid=[6, 4, 4], size=[4, 3, 2], items=[],
+                 bg=dict(k=1, q=1e12), temperature=300, sink="z_min")
+    with TestClient(create_app()) as client:
+        for index in range(3):
+            with client.websocket_connect("/api/run") as socket:
+                if index == 1:
+                    socket.send_text("{bad json")
+                    assert "error" in socket.receive_json()
+                    continue
+                model["bg"]["q"] = (index + 1) * 1e12
+                socket.send_json({"action": "solve", "project": model})
+                message = socket.receive_json()
+                while "stage" in message:
+                    message = socket.receive_json()
+                data = message["result"]
+                assert socket.receive()["type"] == "websocket.close"
+                assert bool(data.get("reusedThermalSystem")) == bool(index)
+                cold = calculate(project=model, solve=True)
+                assert dict(data["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)

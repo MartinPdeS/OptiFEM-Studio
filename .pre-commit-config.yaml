@@ -1,0 +1,28 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+        exclude: ^optifem_studio/assets/
+      - id: mixed-line-ending
+        exclude: ^optifem_studio/assets/
+      - id: check-yaml
+      - id: check-toml
+      - id: detect-private-key
+      - id: check-json
+      - id: check-case-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+    hooks:
+      - id: ruff
+        args: [--output-format, concise]
+  - repo: local
+    hooks:
+      - id: frontend
+        name: Check frontend and bundled assets
+        language: system
+        entry: make frontend-check
+        files: ^(frontend|optifem_studio/assets)/
+        pass_filenames: false

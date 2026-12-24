@@ -1,33 +1,30 @@
 """Optional local Studio workspace and chart checks."""
 
-import base64
-import json
 from unittest.mock import patch
 import numpy as np
 import pytest
-from optifem_studio.studio import main, _simulate, _figures, create_app, _read_project, _INPUTS
+from optifem_studio.studio import main, _simulate, _figures, create_app, _validate_project, _INPUTS
 
 
 def test_local_dashboard():
     """Request the layout and compare the probe and raster data."""
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    pytest.importorskip("plotly")
     from fastapi.testclient import TestClient
 
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content
     assert client.get("/examples").status_code == 200
-    for asset in ("app.css", "app.js", "logo-light.svg", "logo-dark.svg"):
+    for asset in ("app.css", "app.js", "favicon.svg", "logo-light.svg", "logo-dark.svg"):
         assert client.get("/assets/" + asset).status_code == 200
     settings = client.get("/api/examples").json()["EME cavity"]["settings"]
     response = client.post("/api/section/preset", json={"optifem": 1, "settings": settings})
-    assert len(response.json()["curves"][0]["x"]) == 101
+    assert len(response.json()["profile"]["curves"][0]["x"]) == 101
     modes, cavity = _simulate(preset="Silicon strip", width=0.5, height=0.22, gap=0, core=3.48, cladding=1.44, target=2.5, resolution=16, count=1, wavelength=1550, order=2, symmetry="Ex parity")
     field, profile, title = _figures(modes=modes, cavity=cavity, number=0, quantity="Ex", part="Real", overlays=["Mesh"])
-    assert len(field.data) == 2 and "Horizontal cut" in title
-    image = field.data[0].z
-    np.testing.assert_allclose(profile.data[0].y, image[np.nanargmax(abs(image)) // len(field.data[0].x)], equal_nan=True)
+    assert len(field["mesh"]) == len(modes.space.cells) and "Horizontal cut" in title
+    image = field["z"]
+    np.testing.assert_allclose(profile["curves"][0]["y"], image[np.nanargmax(abs(image)) // len(field["x"])], equal_nan=True)
 
 
 def test_cavity_preset():
@@ -49,22 +46,20 @@ def test_studio_command(arguments, port):
 
 def test_studio_probe():
     """Compare clicked horizontal and vertical profiles with solved cell temperatures."""
-    pytest.importorskip("plotly")
     settings = dict(preset="Heated strip", width=0.5, height=0.22, gap=2, core=3.48, cladding=1.44, target=2.5, resolution=12, count=1, wavelength=1550, order=2, symmetry="Full domain")
     modes, study = _simulate(**settings)
     probe = {"x": 0.31, "y": -0.07}
     for direction in ("Horizontal", "Vertical"):
         field, profile, title = _figures(modes=modes, cavity=study, number=0, quantity="Temperature", part="Magnitude", overlays=["Core"], geometry=settings, direction=direction, probe=probe)
-        raster = field.data[0]
         if direction == "Vertical":
-            expected = raster.z[:, np.argmin(abs(raster.x - probe["x"]))]
+            expected = field["z"][:, np.argmin(abs(field["x"] - probe["x"]))]
         else:
-            expected = raster.z[np.argmin(abs(raster.y - probe["y"]))]
-        np.testing.assert_array_equal(profile.data[0].y, expected)
-        assert title.startswith(direction) and profile.layout.yaxis.title.text == "K"
-        assert field.layout.shapes[0].type == "rect"
-        np.testing.assert_allclose(field.layout.xaxis.range, [-1.05, 1.05])
-        np.testing.assert_allclose(field.layout.yaxis.range, [-0.81, 0.81])
+            expected = field["z"][np.argmin(abs(field["y"] - probe["y"]))]
+        np.testing.assert_array_equal(profile["curves"][0]["y"], expected)
+        assert title.startswith(direction) and profile["vertical"] == "K"
+        assert field["outlines"][0]["height"] == settings["height"]
+        np.testing.assert_allclose(np.array(field["bounds"])[:, 0], [-1.05, 1.05])
+        np.testing.assert_allclose(np.array(field["bounds"])[:, 1], [-0.81, 0.81])
 
 
 def test_studio_project():
@@ -72,13 +67,12 @@ def test_studio_project():
     settings = dict.fromkeys(_INPUTS, 1)
     settings.update(preset="Pockels strip", symmetry="Full domain", gap=-5, r11=16.5)
     for changes in ({}, {"r11": float("inf")}, {"unknown": 2}, {"symmetry": "Ex parity"}, {"gap": True}, {"height": None}):
-        payload = json.dumps({"optifem": 1, "settings": settings | changes}).encode()
-        contents = "data:application/json;base64," + base64.b64encode(payload).decode()
+        data = {"optifem": 1, "settings": settings | changes}
         if changes:
             with pytest.raises(ValueError):
-                _read_project(contents=contents)
+                _validate_project(data=data)
         else:
-            assert _read_project(contents=contents) == settings
+            assert _validate_project(data=data) == settings
 
 
 @pytest.mark.parametrize(("preset", "coefficient"), [("Heated strip", "dndt"), ("Pockels strip", "r11")])
@@ -89,3 +83,14 @@ def test_studio_coupling(preset, coefficient):
     _, disabled = _simulate(**settings, **{coefficient: 0})
     assert abs(active.shift[0]) > 1e-8
     assert abs(disabled.shift[0]) < 1e-9
+
+
+@pytest.mark.parametrize("preset", ["Pockels strip", "Heated strip"])
+def test_studio_polarity(preset):
+    """Joule heat is even in bias and the first-order Pockels shift is odd."""
+    shifts = []
+    for voltage in (-2, 2):
+        _, study = _simulate(preset=preset, width=0.8, height=0.4, gap=voltage, core=2.2, cladding=1.44, target=1.95, resolution=14, count=1, wavelength=1550, order=1, symmetry="Full domain")
+        shifts.append(study.shift[0])
+    assert abs(shifts[0]) > 1e-6
+    np.testing.assert_allclose(shifts[0], shifts[1] if preset == "Heated strip" else -shifts[1], rtol=0.002, atol=0)

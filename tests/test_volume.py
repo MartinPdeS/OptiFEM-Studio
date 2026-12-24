@@ -1,0 +1,477 @@
+"""Independent references for the Studio volume models and 3D Maxwell edge solver."""
+
+import gzip
+import json
+import numpy as np
+from optifem_studio.batch import read_project, solve_archive
+import pytest
+import OptiFEM as fem
+from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
+
+
+@pytest.fixture
+def volume():
+    """Return a homogeneous 3D conductor with two opposite electrodes."""
+    return dict(
+        format=3,
+        physics="joule",
+        size=[4, 3, 2],
+        grid=[8, 6, 4],
+        items=[],
+        bg=dict(sigma=2, k=1, eps=1, n=1, loss=0, q=0),
+        voltage=2,
+        electrodes="x",
+        sink="z_min",
+        temperature=300,
+    )
+
+
+@pytest.mark.parametrize("backend", fem.available_backends())
+def test_joule_compute(volume, backend):
+    """Match both electrical and thermal stages to direct LU."""
+    direct = calculate(project=volume, solve=True)
+    data = calculate(project=dict(volume, compute=backend, workers=2), solve=True)
+    assert data["compute"].startswith(backend.upper())
+    assert dict(data["metrics"]) == pytest.approx(dict(direct["metrics"]), rel=1e-8)
+
+
+def test_invalid_backend(volume):
+    """Reject an invalid compute backend rather than silently selecting CPU."""
+    with pytest.raises(ValueError):
+        calculate(project=dict(volume, compute="unknown"), solve=True)
+
+
+def test_joule_volume(volume):
+    """Check uniform Ohmic power and one-dimensional temperature rise."""
+    data = calculate(project=volume, solve=True)
+    metrics = dict(data["metrics"])
+    assert metrics["Joule power (W)"] == pytest.approx(12e-6)
+    assert metrics["Resistance (Ω)"] == pytest.approx(4 / 12e-6)
+    assert metrics["Peak above sink (K)"] == pytest.approx(metrics["Peak temperature (K)"] - 300)
+    # The exact temperature profile is quadratic. Test P1 peak convergence.
+    errors = [abs(metrics["Peak temperature (K)"] - 301)]
+    for n in (2, 3):
+        refined = dict(volume, grid=[8 * n, 6 * n, 4 * n])
+        peak = dict(calculate(project=refined, solve=True)["metrics"])["Peak temperature (K)"]
+        errors.append(abs(peak - 301))
+    assert errors[2] < errors[1] < errors[0]
+    assert errors[2] < 0.006
+    assert len(data["cells"]) == 6 * 8 * 6 * 4
+    assert len(data["points"]) == 9 * 7 * 5
+    volume["physics"] = "static"
+    capacitor = calculate(project=volume, solve=True)
+    expected_energy = 0.5 * 8.8541878128e-12 * (5e5)**2 * 24e-18
+    assert dict(capacitor["metrics"])["Stored energy (J)"] == pytest.approx(expected_energy, rel=1e-7, abs=0)
+    fields = capacitor["fields"]
+    np.testing.assert_allclose(fields[1]["values"], 5e5, rtol=1e-10)
+
+
+def test_construction(volume):
+    """Check extrusion, subtraction, material ordering and the interactive budget."""
+    solid = dict(
+        kind="extrusion",
+        center=[0, 0, 0],
+        size=[3, 2, 2],
+        points=[[-0.5, -0.5], [0.5, -0.5], [0, 0.5]],
+        op="layer",
+        mat=volume["bg"],
+    )
+    volume["items"] = [solid]
+    initial = calculate(project=volume, solve=False)
+    assert "primitiveBits" not in initial
+    original = np.dot(initial["volumes"], initial["labels"])
+    volume["items"].append(dict(solid, kind="cylinder", size=[1, 1, 2], op="subtract"))
+    perforated = calculate(project=volume, solve=False)
+    masks = np.asarray(perforated["primitiveBits"])
+    assert np.any(masks == 3)
+    np.testing.assert_array_equal(perforated["labels"], masks == 1)
+    assert 0 < np.dot(perforated["volumes"], perforated["labels"]) < original
+    volume["grid"] = [48, 48, 48]
+    with pytest.raises(ValueError, match="Reduce"):
+        calculate(project=volume, solve=True)
+
+
+@pytest.mark.parametrize("method", ["direct","fgmres"])
+def test_wave_volume(volume,method):
+    """Exclude computational absorber cells from the physical display grid."""
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16],linearSolver=method)
+    result = calculate(project=volume, solve=True)
+    assert len(result["points"]) == 5 * 5 * 17
+    assert max(map(max, result["cells"])) < len(result["points"])
+    assert abs(complex(*result["ports"]["S11"])) < 0.01
+
+
+def test_fitted_box(volume):
+    """Check all six off-grid faces, exact material volume and conforming refinement."""
+    center = np.array([0.13, -0.17, 0.07])
+    width = 1.1
+    solid = dict(kind="box", center=center.tolist(), size=[width] * 3, op="layer", mat=volume["bg"])
+    volume["items"] = [solid]
+    count = 0
+    for target in (0, 0.21):
+        solid["meshSize"] = target
+        result = calculate(project=volume, solve=True)
+        assert len(result["cells"]) > count
+        count = len(result["cells"])
+        points = np.asarray(result["points"])
+        cells = np.asarray(result["cells"])
+        tetrahedra = points[cells]
+        inside = np.asarray(result["labels"]) == 1
+        assert np.all(np.abs(tetrahedra[inside] - center) <= width / 2 + 1e-12)
+        outside = tetrahedra[~inside] - center
+        assert np.all(((outside.min(axis=1) >= width / 2 - 1e-12) | (outside.max(axis=1) <= -width / 2 + 1e-12)).any(axis=1))
+        assert np.dot(result["labels"], result["volumes"]) == pytest.approx(width**3, abs=1e-11)
+        assert sum(result["volumes"]) == pytest.approx(24)
+        assert dict(result["metrics"])["Joule power (W)"] == pytest.approx(12e-6)
+        quality = result["quality"]
+        assert sum(quality["histogram"]) == count == quality["total"]
+        assert 0 < quality["minimum"] <= quality["median"] <= 1
+        assert quality["aspect"] >= 1
+        # Every face with a single owner must lie on the exterior.
+        faces = np.concatenate([np.delete(cells, i, axis=1) for i in range(4)])
+        unique, counts = np.unique(np.sort(faces, axis=1), axis=0, return_counts=True)
+        assert counts.max() == 2
+        boundary = points[unique[counts == 1]]
+        assert np.all(((np.ptp(boundary, axis=1) < 1e-12) & np.isclose(abs(boundary[:, 0]), np.array(volume["size"]) / 2)).any(axis=1))
+
+
+def test_boolean_materials(volume):
+    """Subtraction reveals the layer underneath a group of off-grid boxes."""
+    base = dict(kind="box", center=[0, 0, 0], size=[1.7] * 3, op="layer", mat=volume["bg"])
+    volume["items"] = [base, dict(base, size=[1.3] * 3), dict(base, size=[0.6] * 3, op="subtract")]
+    result = calculate(project=volume, solve=False)
+    measures = np.bincount(result["labels"], weights=result["volumes"])
+    np.testing.assert_allclose(measures, [24 - 1.7**3, 1.7**3 - 1.3**3 + 0.6**3, 1.3**3 - 0.6**3])
+
+
+def test_sphere_refinement(volume):
+    """Measure geometric convergence against the analytical sphere volume."""
+    sphere = dict(kind="sphere", center=[0, 0, 0], size=[1.6] * 3, op="layer", mat=volume["bg"])
+    volume["items"] = [sphere]
+    errors = []
+    for target in (0.4, 0.2):
+        sphere["meshSize"] = target
+        result = calculate(project=volume, solve=False)
+        errors.append(abs(np.dot(result["labels"], result["volumes"]) / (4 * np.pi * 0.8**3 / 3) - 1))
+    assert errors[1] < errors[0]
+    assert errors[1] < 0.05
+    sphere["meshSize"] = 1e-6
+    with pytest.raises(ValueError, match="100,000"):
+        calculate(project=volume, solve=False)
+
+
+def test_fitted_pml(volume):
+    """Keep the PML plane fixed when slab interfaces lie between grid lines."""
+    slab = dict(kind="box", center=[0, 0, 0.017], size=[0.3, 0.25, 0.23], op="layer", mat=volume["bg"])
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16], items=[slab])
+    result = calculate(project=volume, solve=True)
+    assert np.dot(result["labels"], result["volumes"]) == pytest.approx(0.3 * 0.25 * 0.23)
+    assert np.max(np.array(result["points"])[:, 2]) == pytest.approx(0.5)
+    assert result["quality"]["total"] > len(result["cells"])
+    assert abs(complex(*result["ports"]["S11"])) < 0.01
+
+
+def test_selected_contact(volume):
+    """Ground a buried plane. Check the exact piecewise-linear voltage in volts."""
+    volume.update(physics="static", items=[dict(kind="box", center=[1, 0, 0], size=[2, 3, 2], op="layer", mat=volume["bg"])])
+    mesh = calculate(project=volume, solve=False)
+    points = np.array(mesh["points"])
+    cells = np.array(mesh["cells"])
+    faces = np.concatenate([np.delete(cells, i, axis=1) for i in range(4)])
+    interior = faces[np.all(np.isclose(points[faces, 0], 0), axis=1)]
+    volume["contacts"] = {"ground": {"meshId": mesh["meshId"], "faces": np.unique(np.sort(interior, axis=1), axis=0).tolist()}}
+    result = calculate(project=volume, solve=True)
+    np.testing.assert_allclose(result["fields"][0]["values"], np.maximum(-points[:, 0], 0), atol=1e-10)
+    with pytest.raises(ValueError, match="Mesh changed"):
+        calculate(project=dict(volume, grid=[10, 6, 4]), solve=True)
+    volume["contacts"]["ground"]["faces"] = [[0, 0, 0]]
+    with pytest.raises(ValueError, match="interface triangles"):
+        calculate(project=volume, solve=True)
+
+
+def test_rotated_box(volume):
+    """Compare fitted volume in µm³ for a box rotated about its local z axis."""
+    volume["items"] = [dict(kind="box", angle=30, center=[0, 0, 0], size=[1.6, 1, 1.1], meshSize=0.13, op="layer", mat=volume["bg"])]
+    result = calculate(project=volume, solve=False)
+    assert np.dot(result["labels"], result["volumes"]) == pytest.approx(1.76, rel=0.08)
+
+
+def test_bridge_refinement(volume):
+    """Check that the Studio presets resolve the conductor near its bore progressively."""
+    bridge = dict(kind="box", center=[0, 0, 0], size=[4, 1.5, 0.4], op="layer", mat=dict(volume["bg"], sigma=50))
+    bore = dict(bridge, kind="cylinder", size=[0.95, 0.95, 1], op="subtract")
+    volume.update(items=[bridge, bore], bg=dict(volume["bg"], sigma=0.01))
+    previous_count = previous_local = 0
+    previous_size = np.inf
+    for grid in ([8, 6, 6], [16, 12, 10], [24, 18, 14]):
+        result = calculate(project=dict(volume, grid=grid), solve=False)
+        centers = np.asarray(result["points"])[result["cells"]].mean(axis=1)
+        near_bore = (np.asarray(result["labels"]) == 1) & (np.linalg.norm(centers[:, :2], axis=1) < 0.65)
+        size = np.median(np.cbrt(np.asarray(result["volumes"])[near_bore]))
+        assert len(result["cells"]) > previous_count
+        assert near_bore.sum() > previous_local
+        assert size < previous_size
+        previous_count, previous_local, previous_size = len(result["cells"]), near_bore.sum(), size
+
+
+def test_parallel_conductor_samples(volume):
+    """Preserve the current jump in A/m² for parallel conductors under uniform bias."""
+    volume.update(physics="current", items=[dict(kind="box", center=[0, 0.9, 0], size=[4, 1.2, 2], op="layer", mat=dict(volume["bg"], sigma=5))])
+    data = calculate(project=volume, solve=True)
+    current = next(field for field in data["fields"] if field["name"] == "Current density")
+    expected = np.where(np.asarray(data["labels"]) == 1, 5, 2) * 2 / 4e-6
+    np.testing.assert_allclose(current["cellValues"], expected, rtol=1e-10)
+    interface = np.isclose(np.asarray(data["points"])[:, 1], 0.3)
+    blended = np.asarray(current["values"])[interface]
+    assert blended.size and np.all((blended > 1e6) & (blended < 2.5e6))
+
+
+def test_feedback_and_heat_balance(volume):
+    """Resistive feedback lowers fixed-voltage power and preserves heat balance."""
+    initial = calculate(project=volume, solve=True)
+    result = calculate(project=dict(volume, feedback=0.004), solve=True)
+    fixed = calculate(project=dict(volume, feedback=0.004, bg=dict(volume["bg"], alpha=0)), solve=True)
+    assert dict(fixed["metrics"])["Joule power (W)"] == pytest.approx(dict(initial["metrics"])["Joule power (W)"])
+    assert result["heatImbalance"] < 1e-6
+    assert dict(result["metrics"])["Temperature defect (K)"] <= 1e-4
+    assert dict(result["metrics"])["Joule power (W)"] < dict(initial["metrics"])["Joule power (W)"]
+
+
+def test_named_plane_on_remesh(volume):
+    """Keep the sink on the upper surface of the same embedded box."""
+    body = dict(name="Plate", op="layer", kind="box", center=[0, 0, 0], size=[2, 1, 1], mat=dict(volume["bg"], q=1e14))
+    volume.update(physics="heat", items=[body], contacts={"sink": {"body": "Plate", "plane": "z_max"}})
+    for grid in ([8, 6, 4], [12, 9, 8]):
+        result = calculate(project=dict(volume, grid=grid), solve=True)
+        nodes = np.unique(result["selections"]["sink"])
+        assert len(nodes) > 3
+        np.testing.assert_allclose(np.asarray(result["points"])[nodes, 2], 0.5)
+        np.testing.assert_allclose(np.asarray(result["fields"][0]["values"])[nodes], 300)
+        assert max(result["fields"][0]["values"]) > 300
+    body["name"] = "Different"
+    with pytest.raises(ValueError, match="unique named"):
+        calculate(project=volume, solve=True)
+
+
+@pytest.mark.parametrize("kind", ["sphere", "cylinder", "box"])
+def test_entire_surface_on_remesh(volume, kind):
+    """Fix all and only exterior facets of the embedded region at both resolutions."""
+    body = dict(name="Core", op="layer", kind=kind, center=[0, 0, 0], size=[1, 1, 1], mat=dict(volume["bg"], q=1e14))
+    volume.update(physics="heat", items=[body], contacts={"sink": {"body": "Core", "surface": True}})
+    for grid in ([8, 6, 4], [12, 9, 8]):
+        result = calculate(project=dict(volume, grid=grid), solve=True)
+        cells = np.asarray(result["cells"])[np.asarray(result["labels"]) == 1]
+        boundary = set()
+        for cell in cells:
+            for index in range(4):
+                boundary.symmetric_difference_update([tuple(sorted(np.delete(cell, index)))])
+        assert boundary == {tuple(face) for face in result["selections"]["sink"]}
+        nodes = np.unique(result["selections"]["sink"])
+        assert len(nodes) > 3
+        np.testing.assert_allclose(np.asarray(result["fields"][0]["values"])[nodes], 300)
+
+
+def test_cylinder_cap_and_invalid_face(volume):
+    """Select a cylinder cap without including its curved wall."""
+    body = dict(name="Core", op="layer", kind="cylinder", center=[0, 0, 0], size=[1, 1, 1], mat=volume["bg"])
+    target = {"body": "Core", "plane": "z_max"}
+    volume.update(physics="heat", items=[body], contacts={"sink": target})
+    result = calculate(project=volume, solve=False)
+    nodes = np.unique(result["selections"]["sink"])
+    np.testing.assert_allclose(np.asarray(result["points"])[nodes, 2], 0.5)
+    target["plane"] = "x_max"
+    with pytest.raises(ValueError, match="cylinder cap"):
+        calculate(project=volume, solve=False)
+    body["kind"] = "sphere"
+    with pytest.raises(ValueError, match="flat face|cylinder cap"):
+        calculate(project=volume, solve=False)
+
+
+def test_refine_temperature(volume):
+    """The quadratic temperature rise tends to 1 K and independent balances close."""
+    verified = refine_study(project=volume, quantity="Peak above sink (K)")
+    data = verified["data"]
+    history = data["refinement"]["history"]
+    errors = [abs(row["value"] - 1) for row in history]
+    assert errors[-1] < errors[0] and errors[-1] < 0.02
+    assert data["refinement"]["reason"] == "Target met"
+    assert len(history) >= 3 and all(row["change"] <= 1 for row in history[-2:])
+    assert data["currentImbalance"] < 1e-7 and data["heatImbalance"] < 1e-7
+    assert volume["grid"] == [8, 6, 4]
+    assert calculate(project=verified["model"], solve=False)["meshId"] == data["meshId"]
+
+
+def test_refine_regions(volume):
+    """Refine the source and verify globally before accepting a stable value."""
+    volume.update(physics="heat", items=[
+        dict(name="Core", kind="box", size=[3, 2, 1.5], center=[0, 0, 0], op="layer", mat=dict(volume["bg"], q=1e15))
+    ])
+    study = refine_study(project=volume, quantity="Peak above sink (K)")["data"]["refinement"]
+    assert [row["step"] for row in study["history"][:3]] == ["Baseline", "Local · Core", "Global"]
+    assert "meshSize" not in volume["items"][0]
+    volume["contacts"] = {"sink": {"meshId": "old"}}
+    with pytest.raises(ValueError, match="named surfaces"):
+        refine_study(project=volume, quantity="Peak above sink (K)")
+
+
+def test_zero_power_refinement(volume):
+    """Identical zeros have no defined relative change."""
+    volume.update(voltage=0)
+    study = refine_study(project=volume, quantity="Joule power (W)", levels=3)["data"]["refinement"]
+    assert study["reason"] == "Level limit reached"
+    assert all(row["change"] is None for row in study["history"])
+
+
+def test_transient_heat_reference(volume):
+    """Match the 1D insulated-tip slab solution at 2 µs and check step refinement."""
+    volume.update(physics="heat", grid=[8, 6, 6], transient=dict(initial=300, duration=2000, steps=4))
+    volume["bg"].update(q=5e11, capacity=2e6)
+    # Exact thickness-averaged rise for a step source, fixed bottom and insulated top.
+    roots = (np.arange(100) + 0.5) * np.pi
+    reference = 2/3 - 4 * np.sum(np.exp(-0.25 * roots**2) / roots**4)
+    errors = []
+    for steps in (4, 8, 16):
+        volume["transient"]["steps"] = steps
+        result = calculate(project=volume, solve=True)
+        history = np.array(result["timeline"]["samples"][0])
+        assert history.shape == (steps + 1, len(result["points"]))
+        np.testing.assert_allclose(history[0], 300)
+        np.testing.assert_allclose(history[:, np.array(result["points"])[:, 2] == -1], 300)
+        assert np.allclose(history[-1], result["fields"][0]["values"])
+        mean = np.average(history[-1][result["cells"]].mean(axis=1), weights=result["volumes"])
+        errors.append(abs(mean - 300 - reference))
+    assert errors[0] > errors[1] > errors[2] and errors[-1] < 0.01
+    volume["bg"]["thermalSlope"] = 0.02
+    hotter_conductor = calculate(project=volume, solve=True)
+    assert max(hotter_conductor["fields"][0]["values"]) < history[-1].max()
+    volume["bg"]["thermalSlope"] = -0.5
+    with pytest.raises(ValueError, match="nonpositive"):
+        calculate(project=volume, solve=True)
+
+
+def test_transient_joule(volume):
+    """Validate electrical power, feedback direction and independence from the heat-only path."""
+    volume["transient"] = dict(initial=300, duration=2000, steps=8)
+    base = calculate(project=volume, solve=True)
+    assert dict(base["metrics"])["Joule power (W)"] == pytest.approx(12e-6)
+    volume["feedback"] = 0.01
+    coupled = calculate(project=volume, solve=True)
+    assert 0 < dict(coupled["metrics"])["Joule power (W)"] < 12e-6
+    assert 300 < max(coupled["fields"][0]["values"]) < max(base["fields"][0]["values"])
+    volume["bg"]["alpha"] = 0
+    override = calculate(project=volume, solve=True)
+    np.testing.assert_allclose(override["timeline"]["samples"], base["timeline"]["samples"])
+    volume["transient"]["steps"] = 0
+    with pytest.raises(ValueError, match="time steps"):
+        calculate(project=volume, solve=True)
+
+
+def test_adaptive_indicator(volume):
+    """Reject spurious hotspots for uniform current and resolve two symmetric sources."""
+    data = refine_study(project=volume, quantity="Joule power (W)", levels=3)["data"]
+    field = data["fields"][-1]
+    assert field["name"] == "Flux jump indicator"
+    assert np.max(field["cellValues"]) == 0
+    volume.update(physics="heat", items=[
+        dict(name=name, kind="box", size=[1.5, 2, 1.5], center=[x, 0, 0], op="layer", mat=dict(volume["bg"], q=1e15))
+        for name, x in (("Left", -1), ("Right", 1))
+    ])
+    data = refine_study(project=volume, quantity="Peak above sink (K)", levels=3)["data"]
+    step = data["refinement"]["history"][1]["step"]
+    assert "Left" in step and "Right" in step
+    field = data["fields"][-1]
+    assert len(field["values"]) == len(data["points"])
+    assert len(field["cellValues"]) == len(data["cells"])
+    assert min(field["cellValues"]) >= 0 and max(field["cellValues"]) == 100
+
+
+def test_adaptive_budget_retry(volume, monkeypatch):
+    """Fit an intermediate mesh under a synthetic cap using real electrical solves."""
+    def limited_solve(*, project, solve, progress):
+        """Impose a small test budget before tetrahedralization."""
+        if project["grid"][0] > 9:
+            raise ValueError("Exceeded the test mesh budget.")
+        return calculate(project=project, solve=solve, progress=progress)
+
+    monkeypatch.setattr("optifem_studio.refinement.calculate", limited_solve)
+    out = refine_study(project=volume, quantity="Joule power (W)")
+    assert out["model"]["grid"] == [9, 7, 4]
+    assert out["data"]["refinement"]["reason"] == "Mesh limit reached"
+    rows = out["data"]["refinement"]["history"]
+    assert len(rows) == 2 and rows[1]["elements"] > rows[0]["elements"]
+    assert rows[-1]["value"] == pytest.approx(12e-6, rel=1e-7)
+
+
+@pytest.mark.parametrize("backend", ["cpu", "direct"])
+def test_worker_thermal_reuse(volume, backend):
+    """Reuse a fixed thermal operator across loads and invalidate changed physics."""
+    cache = {}
+    volume.update(compute=backend, physics="joule")
+    for voltage in (2, 1, 2):
+        volume["voltage"] = voltage
+        warm = calculate(project=volume, solve=True, cache=cache)
+        cold = calculate(project=volume, solve=True)
+        assert dict(warm["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)
+    assert warm["reusedThermalSystem"]
+    volume["bg"]["k"] = 2
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+    volume["sink"] = "x_max"
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+    volume["grid"][0] += 1
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+
+
+def test_large_steady_budget(volume, monkeypatch):
+    """Use a larger iterative mesh and reject solves without sufficient headroom."""
+    volume.update(grid=[32, 25, 22], compute="cpu", physics="heat")
+    data = calculate(project=volume, solve=False)
+    assert len(data["cells"]) == 105600 and data["planningMiB"] > 400
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (1024, False))
+    with pytest.raises(ValueError, match="available RAM"):
+        calculate(project=volume, solve=True)
+    with pytest.raises(ValueError, match="bricks"):
+        calculate(project=dict(volume, compute="direct"), solve=False)
+
+
+def test_elastic_heating(volume):
+    """Check zero-load equilibrium and linear response to heat."""
+    volume.update(physics="heat", structural=dict(young=70, poisson=.3, expansion=20, clamp="z_min"))
+    peaks = []
+    for power in (0, 1e14, 2e14):
+        volume["bg"]["q"] = power
+        data = calculate(project=volume, solve=True)
+        peaks.append(dict(data["metrics"])["Peak displacement (nm)"])
+        assert "Von Mises stress" in [field["name"] for field in data["fields"]]
+    assert peaks[0] == pytest.approx(0, abs=1e-9)
+    assert peaks[1] > 0
+    assert peaks[2] == pytest.approx(2*peaks[1])
+
+
+def test_element_replay(volume):
+    """Replay the accepted element splits, rejecting changed parent meshes."""
+    volume.update(physics="heat", adaptiveTarget=1)
+    volume["bg"]["q"] = 1e14
+    accepted = refine_study(project=volume, quantity="Peak above sink (K)", levels=3)
+    model = accepted["model"]
+    assert isinstance(model["bisections"][0]["cells"], list)
+    assert model["bisections"][1]["cells"] == "all"
+    assert calculate(project=model, solve=False)["meshId"] == accepted["data"]["meshId"]
+    model["grid"][0] += 1
+    with pytest.raises(ValueError, match="base mesh"):
+        calculate(project=model, solve=False)
+
+
+def test_batch_archive(volume, tmp_path):
+    """Preserve project inputs and full numerical fields for off-line viewing."""
+    path = tmp_path / "source.json"
+    volume["name"] = "Source"
+    path.write_text(json.dumps(volume))
+    target = tmp_path / "result.ofem"
+    data = solve_archive(project=read_project(path=path), output=target)
+    assert read_project(path=target) == volume
+    with gzip.open(target) as stream:
+        saved = json.load(stream)
+    assert saved["state"]["runs"][0]["data"]["fields"] == data["fields"]
+    with pytest.raises(FileExistsError):
+        solve_archive(project=volume, output=target)

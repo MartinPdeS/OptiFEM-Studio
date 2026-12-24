@@ -1,9 +1,10 @@
+import { Vector3 } from "three";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -11,7 +12,18 @@ const built = await build({
   write: false,
 });
 const {
-  expressions,
+  tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
+  designSolid, body: designBody,
+  cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
+  pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
+  referenceSamples,
+  extremePoint,
+  pathSample,
+  onPath,
+  triangleArea,
+  derive,
+  parameterInputs, expressions,
   prepare,
   scatteringCheck,
   wavelengthGrid,
@@ -34,10 +46,12 @@ const {
   previews,
   examples,
   preset,
+  activePhysics,
+  selectPhysics,
   parseVolume,
   extrude,
   interpolate,
-  section: cutSection,
+  formatIntegral, boxSection, sliceIntegral, section: cutSection,
   meshFaces,
   meshEdges,
   curvedSurface,
@@ -58,7 +72,11 @@ for (const [name] of catalog) {
   if (name === "EME cavity") continue;
   const model = project(name);
   assert.equal(model.name, name);
-  assert.ok(model.items.length > 0 && model.items.length <= 24);
+  if (name === "Heat pulses") {
+    assert.equal(model.items.length, 0);
+    assert.equal(model.transient.steps, 40);
+    assert.throws(() => parse({...model, transient: {...model.transient, steps: 0}}));
+  } else assert.ok(model.items.length > 0 && model.items.length <= 24);
   for (const shape of model.items) {
     assert.ok(2 * Math.abs(shape.x) + shape.w <= model.w + 1e-10, name);
     assert.ok(2 * Math.abs(shape.y) + shape.h <= model.h + 1e-10, name);
@@ -147,7 +165,53 @@ for (const plane of [-1, -0.41, 0, 0.22, 0.61, 1]) {
 }
 assert.ok(Number.isNaN(interpolate(mesh, samples, [2.1, 0, 0])));
 
+assert.equal(new Set(references.map(item=>item.name)).size, references.length);
+for (const item of references) {
+  const limits = opticalRange(item);
+  if (limits) {
+    for (let i=0; i<=100; i++) {
+      const nm = i===100 ? limits[1] : limits[0] + (limits[1]-limits[0])*i/100;
+      const optical = sample(item,nm);
+      assert.ok(optical.n>0 && optical.loss>=0, item.name);
+    }
+    assert.throws(()=>sample(item,limits[1]+1));
+  }
+  if (item.k) assert.ok(item.k>0 && item.capacity>0);
+  if (item.sigma) assert.ok(item.sigma>0 && item.alpha>0);
+}
+const copper = references.find(item=>item.formula==="Cu");
+const gold = references.find(item=>item.formula==="Au");
+const light = {fields:["n"],nm:520.9};
+assert.deepEqual(sample(gold,520.9),{n:0.62,loss:2.081});
+assert.ok(unavailable(gold,{...light,lossless:true}));
+assert.ok(unavailable(copper,{...light,fields:["eps"]}));
+assert.ok(Math.abs(indexAt("CaF2",589.3)-1.4338)<0.0002);
+assert.ok(Math.abs(indexAt("H2O",589.3)-1.33334906)<1e-8);
+const active = applyReference({n:1.5,q:430,sigma:1,model:"silica",thermalSlope:0.002},copper,{fields:["k","sigma"],nm:1550});
+assert.equal(active.sigma,59.6e6);
+assert.equal(active.capacity,8960*385);
+assert.equal(active.thermalSlope,undefined);
+assert.equal(active.model,"silica");
+assert.equal(active.q,430);
+const libraryModel = prepare(preset("Buried heat source"));
+const heaterSource = libraryModel.items[1].mat.q;
+assignVolume(libraryModel,[0,1],copper,{fields:["k"],nm:1550});
+const count = libraryModel.media.length;
+assignVolume(libraryModel,[0,1],copper,{fields:["k"],nm:1550});
+assert.equal(libraryModel.media.length,count);
+assert.equal(libraryModel.items[1].mat.q,heaterSource);
+assert.equal(libraryModel.items[0].mat.k,401);
+const opticalVolume = prepare(preset("Mie sphere"));
+assignVolume(opticalVolume,[0],gold,light);
+opticalVolume.wavelength=0.5486;
+assert.equal(prepare(parseVolume(JSON.parse(JSON.stringify(opticalVolume)))).items[0].mat.loss,2.455);
+
 const shared = prepare(preset("Buried heat source"));
+assert.equal(shared.compute, "cpu");
+assert.equal(shared.workers, 6);
+const explicit = prepare({ ...shared, compute: "metal", workers: 2 });
+assert.equal(explicit.compute, "metal");
+assert.equal(explicit.workers, 2);
 const previousHeat = shared.items[1].mat.q;
 assign(shared, 1, shared.items[0].medium);
 shared.media.find((m) => m.id === shared.items[0].medium).mat.k = 17;
@@ -175,7 +239,9 @@ assert.deepEqual(candidates[0].grid, dense.grid);
 assert.ok(candidates[0].items[0].meshSize > 0.1);
 assert.equal(dense.items[0].meshSize, 0.1);
 assert.ok(
-  candidates.every((p) => p.grid[2] === 20 && p.pml === 4 && p.wavelength === dense.wavelength && validate(p).length === 0),
+  candidates.every(
+    (p) => p.grid[2] === 20 && p.pml === 4 && p.wavelength === dense.wavelength && validate(p).length === 0,
+  ),
 );
 assert.ok(meshLimit("Reduce mesh intervals or increase local spacing to stay within 16,000 tetrahedra."));
 assert.ok(!meshLimit("Ports need a lossless background."));
@@ -235,7 +301,11 @@ model.items[1].meshSize = 0.15;
 const coarse = structuredClone(model);
 rescaleGrid(coarse, [8, 6, 5]);
 assert.equal(coarse.items[1].meshSize, 0.3);
-const trial = { id: 1, project: coarse, data: { meshId: "a", cells: [0, 1], metrics: [["Power", 0]], fields: [current] } };
+const trial = {
+  id: 1,
+  project: coarse,
+  data: { meshId: "a", cells: [0, 1], metrics: [["Power", 0]], fields: [current] },
+};
 const refined = {
   id: 2,
   project: model,
@@ -286,7 +356,7 @@ assert.equal(trace.triangles.length, 4);
 assert.equal(trace.owners.length, 4);
 trace.vertices.forEach(([x], i) => assert.ok(Math.abs(trace.intensity[i] - x * x) < 1e-12));
 assert.ok(Math.abs(interpolate(recoveredMesh, quadratic.values, [0.3, 0.1, 0.2], quadratic.corner) - 0.09) < 1e-12);
-const checks = [1, 1.02, 1.03].map((v, i) => ({
+const convergenceChecks = [1, 1.02, 1.03].map((v, i) => ({
   data: {
     cells: Array(i + 1),
     metrics: [
@@ -297,7 +367,505 @@ const checks = [1, 1.02, 1.03].map((v, i) => ({
     ],
   },
 }));
-assert.equal(scatteringCheck(checks.slice(1)), undefined);
-assert.equal(scatteringCheck(checks).stable, true);
-checks[2].data.metrics[3][1] = 5;
-assert.equal(scatteringCheck(checks).stable, false);
+assert.equal(scatteringCheck(convergenceChecks.slice(1)), undefined);
+assert.equal(scatteringCheck(convergenceChecks).stable, true);
+convergenceChecks[2].data.metrics[3][1] = 5;
+assert.equal(scatteringCheck(convergenceChecks).stable, false);
+
+// A tilted plane x + y + z = 0.5 cuts exactly three edges of this tetrahedron.
+const tilted = cutSection(
+  {
+    points: [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    cells: [[0, 1, 2, 3]],
+  },
+  [0, 2, 4, 6],
+  0,
+  0.5,
+  false,
+  [],
+  undefined,
+  [1, 1, 1],
+);
+assert.equal(tilted.triangles.length, 1);
+assert.deepEqual(tilted.intensity.slice().sort(), [1, 2, 3]);
+for (const [x, y, z] of tilted.vertices) assert.equal(x + y + z, 0.5);
+const fieldSamples = [
+  { name: "x", values: [3, 5] },
+  { name: "y", values: [4, 12] },
+];
+assert.deepEqual(derive(fieldSamples, "sqrt(f1^2 + f2^2)", "r", "m").values, [5, 13]);
+assert.deepEqual(derive(fieldSamples, "-f1^2 + 3e0", "r", "m").values, [-6, -22]);
+for (const invalid of ["f3", "f1/0", "constructor()", "1; 2", "sqrt(-1)", "f1.x"]) {
+  assert.throws(() => derive(fieldSamples, invalid, "r", "m"));
+}
+
+const boundVolume = preset("Buried heat source");
+boundVolume.parameters = "pitch = 500 nm";
+boundVolume.bindings = ["pitch * 10", "", ""];
+boundVolume.items[0].bindings = ["pitch * 2", "", ""];
+const resolvedVolume = prepare(boundVolume);
+assert.equal(resolvedVolume.size[0], 5);
+assert.equal(resolvedVolume.items[0].size[0], 1);
+assert.throws(() => prepare({ ...boundVolume, parameters: "pitch = -1 nm" }));
+
+const connected = project("Heated strip");
+connected.coupling = { joule: true, thermal: true, pockels: false };
+connected.feedback = 0.0039;
+connected.featureResolution = 2;
+assert.deepEqual(parse(structuredClone(connected)), connected);
+assert.throws(() => parse({ ...connected, feedback: Infinity }));
+assert.throws(() => parse({ ...connected, featureResolution: 0 }));
+const bridge = preset("Perforated bridge");
+assert.equal(activePhysics(bridge), "joule");
+selectPhysics(bridge, "electrothermal");
+assert.equal(bridge.physics, "joule");
+assert.equal(bridge.feedback, 0.0039);
+for (const coefficient of [0, -0.002, 0.004]) {
+  bridge.feedback = coefficient;
+  const reopened = parseVolume(JSON.parse(JSON.stringify(bridge)));
+  assert.equal(activePhysics(reopened), "electrothermal");
+  assert.equal(reopened.feedback, coefficient);
+}
+selectPhysics(bridge, "joule");
+assert.equal(activePhysics(bridge), "joule");
+assert.ok(!("feedback" in bridge));
+const sphereContact = preset("Dielectric sphere");
+sphereContact.contacts = { terminal: { body: "Sphere", surface: true } };
+assert.deepEqual(parseVolume(structuredClone(sphereContact)), sphereContact);
+assert.equal(validate(prepare(sphereContact)).length, 0);
+sphereContact.contacts.terminal.plane = "z_min";
+assert.throws(() => parseVolume(sphereContact));
+delete sphereContact.contacts.terminal.surface;
+assert.ok(validate(prepare(sphereContact)).some((issue) => issue.mode === "Physics"));
+sphereContact.items[0].kind = "cylinder";
+assert.equal(validate(prepare(sphereContact)).length, 0);
+sphereContact.contacts.terminal.plane = "x_max";
+assert.ok(validate(prepare(sphereContact)).some((issue) => issue.mode === "Physics"));
+const named = preset("Thermal vias");
+named.contacts = { sink: { body: "Via 1", plane: "z_min" } };
+assert.deepEqual(parseVolume(structuredClone(named)), named);
+assert.equal(validate(prepare(named)).length, 0);
+named.items[1].name = "Other";
+assert.ok(validate(prepare(named)).some((issue) => issue.mode === "Physics"));
+assert.throws(() => parseVolume({ ...named, irradiance: -1 }));
+
+const splitSquare = {
+  points: [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ],
+  cells: [
+    [0, 1, 2],
+    [0, 2, 3],
+  ],
+  fields: [{ name: "T", values: [5, 9] }],
+};
+const route = [
+  [0, 0.5],
+  [1, 0.5],
+  [1, 1],
+];
+const pathTrace = pathSample(splitSquare, 0, route);
+assert.equal(pathTrace.length, 1.5);
+assert.deepEqual(pathTrace.segments, [
+  [-0.75, -0.25, 9],
+  [-0.25, 0.25, 5],
+  [0.25, 0.75, 5],
+]);
+assert.deepEqual(onPath(route, 1.25), [1, 0.75]);
+assert.equal(triangleArea(splitSquare, 0), 0.5);
+const relativeChange = difference(base, base, shifted, true);
+assert.equal(relativeChange.unit, "%");
+assert.ok(relativeChange.values.every((v) => Math.abs(v - 200 / Math.max(...samples.map(Math.abs))) < 1e-8));
+
+const squareMesh = { points: [[0,0],[1,0],[0,1],[1,1]], cells: [[0,1,2],[1,3,2]] };
+const reordered = { ...squareMesh, cells: [...squareMesh.cells].reverse() };
+assert.deepEqual(referenceSamples(reordered, squareMesh, [4,7]), [7,4]);
+assert.throws(() => referenceSamples(reordered, {...squareMesh, cells: [[0,1,2]]}, [4]), /cover/);
+const singleTet = { points: [[0,0,0],[1,0,0],[0,1,0],[0,0,1]], cells: [[0,1,2,3]] };
+assert.deepEqual(extremePoint(singleTet, {values: [0,1,2,3]}, 2), [0,1,0]);
+assert.deepEqual(extremePoint(singleTet, {corner: () => 7}, 7), [0.25,0.25,0.25]);
+
+// Unit prefixes affect presentation only, including for already-prefixed model units.
+for (const [value, unit, expected, suffix] of [
+  [1e14, "W/m³", 100, "TW/m³"], [2e6, "J/m³/K", 2, "MJ/m³/K"],
+  [-0.0000123, "V", -12.3, "µV"], [0.012, "µm", 12, "nm"],
+  [0.5, "µm", 0.5, "µm"], [1000, "ns", 1, "µs"], [999.999, "S/m", 999.999, "S/m"],
+  [0, "nm", 0, "nm"], [1e14, "custom", 1e14, "custom"], [0.0039, "1/K", 0.0039, "1/K"],
+]) {
+  assert.deepEqual(displayQuantity(value, unit), { value: expected, unit: suffix });
+  assert.equal(parseQuantity(String(expected), suffix, unit), value);
+}
+assert.equal(formatQuantity(1e14, "W/m³"), "100 TW/m³");
+assert.equal(parseQuantity("500 GW/m³", "TW/m³", "W/m³"), 5e11);
+assert.equal(parseQuantity("1.2e-2", "TW/m³", "W/m³"), 1.2e10);
+assert.ok(Number.isNaN(parseQuantity("4 W/m²", "TW/m³", "W/m³")));
+assert.deepEqual(displayQuantity(0, "W/m³", 3e14), { value: 0, unit: "TW/m³" });
+assert.deepEqual(displayQuantity(-2e12, "W/m³", 3e14), { value: -2, unit: "TW/m³" });
+
+const recoveryMesh = {
+  points: [[0,0],[1,0],[0,1],[0,-2],[-1,0]],
+  cells: [[0,1,2],[0,3,1],[0,2,4]],
+  labels: [1,1,2],
+};
+const original = [1,4,50];
+assert.deepEqual(recoverCorners(recoveryMesh, original), [[3,3,1],[3,4,3],[50,50,50]]);
+assert.deepEqual(original,[1,4,50]);
+assert.deepEqual(crossing([[0,0],[2,0],[0,2]],[0,2,2],1),[[1,0],[0,1]]);
+assert.deepEqual(crossing([[0,0],[2,0],[0,2]],[1,1,1],1),[]);
+assert.equal(fraction(4,4,4,false),.5);
+for (const log of [true,false]) {
+  levels(0,100,log).forEach((value,i)=>assert.ok(Math.abs(fraction(value,0,100,log)-(i+1)/10)<1e-10));
+}
+assert.equal(automaticPalette("Temperature",false),"Inferno");
+assert.equal(automaticPalette("Δ Temperature",true),"Balance");
+assert.ok(Math.abs(phaseSamples([1],[2],90)[0]-2)<1e-12);
+assert.ok(Math.abs(phaseSamples([1],[2],180)[0]+1)<1e-12);
+assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temperature").name,"Heat flux");
+
+// A plane intersecting a unit tetrahedron has either three or four crossings.
+{
+ const points=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]], cells=[[0,1,2,3]];
+ for (const [field,count] of [[([x])=>x,1],[([x,y])=>x+y,2]]){
+   const iso=isosurface(points,cells,points.map(field),.25);
+   assert.equal(iso.triangles.length,count);
+   assert.ok(iso.points.every(p=>field(p)===.25));
+ }
+ assert.equal(isosurface(points,cells,[0,0,0,1],1).triangles.length,0);
+ const cube=Array.from({length:8},(_,i)=>[0,1,2].map(k=>((i>>k)&1)-.5));
+ const mesh={points:cube,cells:[[0,1,3,7],[0,1,5,7],[0,2,3,7],[0,2,6,7],[0,4,5,7],[0,4,6,7]]};
+ const scalar=([x,y,z])=>x+2*y+4*z;
+ const field={values:cube.map(scalar),limits:[-3.5,3.5],unit:"K",name:"Temperature"};
+ // An affine field must be exact at all clipped vertices, including
+ // intersections between a tetrahedron edge and two independent bounds.
+ for (const [low,high] of [[[-.4,-.23,-.1],[.12,.33,.41]],[[-.5,-.5,-.5],[.5,.5,.5]]]) {
+   const box=boxSection(mesh,field.values,[low,high]);
+   const [x,y,z]=high.map((v,k)=>v-low[k]);
+   assert.ok(Math.abs(sliceIntegral(box,[0,0,1]).area-2*(x*y+y*z+x*z))<1e-12);
+   box.vertices.forEach((point,i)=>{
+     assert.ok(point.every((v,k)=>v>=low[k]-1e-12 && v<=high[k]+1e-12));
+     assert.ok(Math.abs(box.intensity[i]-scalar(point))<1e-12);
+   });
+   const raw=boxSection(mesh,field.values,[low,high],cell=>cell+1);
+   raw.triangles.forEach((tri,i)=>assert.ok(tri.every(n=>raw.intensity[n]===raw.owners[i]+1)));
+ }
+ const plane=cutSection(mesh,field.values,2,.25,false);
+ const totals=sliceIntegral(plane,[0,0,1],mesh.cells.map(()=>[4,5,-2]));
+ assert.ok(Math.abs(totals.area-1)<1e-12 && Math.abs(totals.integral-1)<1e-12);
+ assert.ok(Math.abs(totals.flux+2)<1e-12);
+ const layers=[.25,.75].map(level=>volumeFigure({size:[1,1,1],grid:[2,2,2],items:[]},mesh,"Volume",field,2,.5,level,false,-1,{},[]).data[0]);
+ assert.equal(layers[0].samples,layers[1].samples);
+ assert.equal(layers[1].threshold,1.75);
+ const {samples,dimensions:[nx,ny,nz]}=layers[0];
+ for(let k=0;k<nz;k++) for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){
+   const expected=scalar([i/(nx-1)-.5,j/(ny-1)-.5,k/(nz-1)-.5]);
+   assert.ok(Math.abs(samples[i+nx*(j+ny*k)]-expected)<2e-7);
+ }
+}
+
+// Integrate f(x,y) = 2x + y over a rectangle straddling a diagonal.
+{
+ const cut = {vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],triangles:[[0,1,2],[0,2,3]],intensity:[0,2,3,1]};
+ const stats=regionStats(cut,[.75,.75,0],[.25,.25,0],[1,0,0],[0,1,0]);
+ assert.deepEqual(stats,{area:.25,integral:.375,average:1.5});
+ const clipped=regionStats(cut,[-2,-1,0],[.5,2,0],[1,0,0],[0,1,0]);
+ assert.ok(Math.abs(clipped.integral-.5)<1e-12 && Math.abs(clipped.area-.5)<1e-12);
+ const project={size:[6,6,6],items:[{name:"A",kind:"box",center:[1,0,0],size:[1,.5,.5]}]};
+ const ring=pattern(project,0,4,1,0,0,true,[0,0]);
+ assert.equal(ring.error,"");
+ assert.equal(ring.copies.length,3);
+ assert.ok(Math.abs(ring.copies[0].center[0])<1e-12 && ring.copies[0].center[1]===1);
+ assert.equal(ring.copies[0].angle,90);
+ assert.equal(pattern(project,0,3,2,-1,1,false,[0,0]).copies.length,5);
+ assert.ok(pattern(project,0,2,1,2,0,false,[0,0]).error);
+ assert.ok(pattern(project,0,5,5,0,0,false,[0,0]).error);
+ assert.deepEqual(alignment(.52,1,[0,2],.03),{position:.5,guide:0});
+ assert.equal(alignment(.52,1,[0,2],.01),undefined);
+}
+
+assert.equal(parseQuantity("(2 + 3) × 4", "mV", "V"), 0.02);
+assert.equal(parseQuantity("1 V + 50 mV", "mV", "V"), 1.05);
+assert.equal(parseQuantity("1 µm / 2 + 50 nm", "nm", "µm"), 0.55);
+assert.equal(parseQuantity("500 GW/m³ / 2", "TW/m³", "W/m³"), 2.5e11);
+assert.equal(parseQuantity("290 K + 3 K", "K", "K"), 293);
+for (const source of ["1 V + 2", "2 K", "1 V / 0", "1 V / 2 V", "1 V * 2 V", "alert(1)", "1 / (1 / 0)"])
+  assert.ok(Number.isNaN(parseQuantity(source, "mV", "V")), source);
+
+{
+  const result = { ...refined.data, quality: {minimum: 0.5}, volumes: [], heatImbalance: 1 };
+  assert.ok(checks(model,{...result,volumes:[1,1000],fields:[{...current,cellValues:[100,0]}]}).some(f=>f.message.includes("volume RMS")));
+  assert.ok(!checks(model, result).some(f => f.message.includes("imbalance")));
+  assert.ok(checks(model, {...result, heatImbalance: 1.1}).some(f => f.message.includes("imbalance")));
+  assert.ok(checks(prepare(particle), {...result, metrics: [["Energy mismatch (%)", 3.1]]})
+    .some(f => f.mode === "Study" && f.severity === "Warning"));
+  const wave = prepare(preset("Scattering post"));
+  assert.ok(checks(wave, {...result, ports: {S11:[0,0], S21:[1,0]}, metrics: [["Min. steps / λ", 7]]})
+    .some(f => f.message.includes("eight steps")));
+  for (const [power, warn] of [[0.5, false], [1, false], [1.01, true]])
+    assert.equal(checks(wave, {...result, ports: {S11:[0,0], S21:[0, Math.sqrt(power)]}})
+      .some(f => f.message.includes("power exceed")), warn);
+
+  const signal = new AbortController().signal;
+  const step = await previewRefinement(coarse, trial.data, model, undefined, signal, async candidate => {
+    if (candidate.grid[0] > 12) throw Error("Mesh preview exceeds 16,000 tetrahedra");
+    return result;
+  });
+  assert.equal(step.model.grid[0], 12);
+  assert.equal(step.data, result);
+  assert.equal(coarse.grid[0], 8);
+  assert.equal(model.grid[0], 16);
+  const target = structuredClone(model);
+  target.items[1].meshSize = 0.1;
+  const local = await previewRefinement(model, result, target, 1, signal, async candidate => {
+    assert.deepEqual(candidate.grid, model.grid);
+    assert.deepEqual(candidate.items[0], model.items[0]);
+    return candidate.items[1].meshSize < 0.125 ? {resources:{warning:"RAM estimate"}} : trial.data;
+  });
+  assert.equal(local.model.items[1].meshSize, 0.125);
+  await assert.rejects(previewRefinement(model, result, target, 1, AbortSignal.abort(), async () => result), /abort/i);
+  await assert.rejects(previewRefinement(model, result, target, 1, signal, async () => { throw Error("Invalid solid"); }), /Invalid solid/);
+
+  const stores = {};
+  globalThis.window = Object.fromEntries(["sessionStorage", "localStorage"].map(store => [store, {
+    getItem: () => stores[store], setItem: (_, value) => { stores[store] = value; },
+  }]));
+  assert.deepEqual(saveDraft(model, true), []);
+  saveDraft(coarse, false);
+  assert.deepEqual(recoverVolume().grid, coarse.grid);
+  stores.sessionStorage = "{";
+  assert.deepEqual(recoverVolume().grid, model.grid);
+  window.localStorage.setItem = () => {throw Error("Quota exceeded");};
+  assert.deepEqual(saveDraft(model, true), ["localStorage"]);
+  delete globalThis.window;
+
+  const requests = [];
+  globalThis.location = new URL("http://localhost/");
+  globalThis.WebSocket = class {
+    constructor() { queueMicrotask(() => this.onopen()); }
+    send(request) {
+      requests.push(request);
+      this.onmessage({data:JSON.stringify({result:{cells:[1], resources:request.includes("dynamic") ? {} : undefined}})});
+      this.onclose();
+    }
+  };
+  const first = await runJob(model,"mesh",signal,()=>{});
+  first.cells[0] = 4;
+  assert.equal((await runJob(model,"mesh",signal,()=>{})).cells[0], 1);
+  assert.equal(requests.length, 1);
+  await runJob(coarse,"mesh",signal,()=>{});
+  for (let i=0; i<2; i++) {
+    await runJob(model,"solve",signal,()=>{});
+    await runJob({name:"dynamic"},"mesh",signal,()=>{});
+  }
+  assert.equal(requests.length, 6);
+  delete globalThis.WebSocket;
+  delete globalThis.location;
+}
+
+{
+const squareMesh = { points:[[-1,-1],[1,-1],[1,1],[-1,1]], cells:[[0,1,2],[0,3,2]] };
+assert.equal(cellAt(squareMesh,[.4,-.2]),0);
+assert.equal(cellAt(squareMesh,[-.4,.2]),1);
+assert.equal(cellAt(squareMesh,[0,0]),0);
+assert.equal(cellAt(squareMesh,[1.1,0]),-1);
+const lines=traceFlow(squareMesh,[[1,0],[1,0]],2,2);
+assert.ok(lines.length>0);
+for(const line of lines) for(const [i,[x,y]] of line.entries()){
+  assert.ok(Math.abs(x)<=1 && Math.abs(y)<=1);
+  assert.equal(y,line[0][1]);
+  if(i)assert.ok(x>line[i-1][0]);
+}
+assert.deepEqual(traceFlow(squareMesh,[[0,0],[0,0]],2,2),[]);
+}
+
+// Signed volume catches reversed faces. Surface area also catches interior
+// walls left behind when the fingers meet their bus along a shared plane.
+function measureSolid(base, tools) {
+  const geometry = designSolid(base, tools);
+  const position = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  let volume = 0, area = 0;
+  for (let i = 0; i < position.count; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map(j => new Vector3().fromBufferAttribute(position, j));
+    const cross = b.sub(a).cross(c.sub(a));
+    assert.ok(cross.dot(new Vector3().fromBufferAttribute(normals, i)) >= -1e-7);
+    area += cross.length() / 2;
+    volume += a.dot(cross) / 6;
+  }
+  geometry.dispose();
+  return { volume, area };
+}
+
+const combItems = preset("Comb capacitor").items;
+for (const start of [0, 4]) {
+  const { volume, area } = measureSolid(combItems[start], combItems.slice(start + 1, start + 4));
+  assert.ok(Math.abs(volume - 1.5625) < 1e-6);
+  assert.ok(Math.abs(area - 16.75) < 1e-6);
+}
+const [beam, bore] = preset("Perforated bridge").items;
+assert.ok(Math.abs(measureSolid(beam, [bore]).volume - (2.4 - 0.4 * Math.PI * 0.475 ** 2)) < 0.0004);
+const cube = designBody("box", [2, 2, 2]);
+for (const [op, expected] of [["union", 12], ["subtract", 4], ["intersect", 4]]) {
+  const tool = { ...cube, op, center: [1, 0, 0] };
+  assert.ok(Math.abs(measureSolid(cube, [tool]).volume - expected) < 1e-6, op);
+}
+
+const cavity = { ...designBody("sphere", [1, 1, 1]), op: "subtract" };
+assert.ok(Math.abs(measureSolid(cube, [cavity]).volume - (8 - Math.PI / 6)) < 0.005);
+const prism = { ...designBody("extrusion", [1, 1, 1]), angle: 30, op: "intersect" };
+assert.ok(Math.abs(measureSolid(cube, [prism]).volume - 0.5) < 1e-6);
+
+{
+  const table = parseSpectrum("measured.csv", "wavelength_nm,n,k\n1500,1.8,0\n1600,1.6,0.02");
+  assert.ok(Math.abs(opticalSample(table,1550).n-1.7)<1e-12);
+  assert.equal(opticalSample(table,1550).loss,0.01);
+  assert.throws(()=>opticalSample(table,1450));
+  assert.throws(()=>parseSpectrum("bad.csv","wavelength_nm,n,k\n500,1,0\n450,1,0"));
+  const ranking = rankDesigns([10,8,7,5],true,[9,8,3,7],true,8);
+  assert.deepEqual(ranking.available,[1,2,3]);
+  assert.deepEqual([...ranking.frontier],[1,2]);
+  const draws = tolerancePairs([[1,2],[5,7]],16,42);
+  assert.deepEqual(draws,tolerancePairs([[1,2],[5,7]],16,42));
+  assert.ok(draws.every(([x,y])=>x>=1 && x<2 && y>=5 && y<7));
+  const [[nm,ng,D]] = dispersionRows([1500,1550,1600].map(x=>[x,2+x*1e-4+1e-8*(x-1550)**2]),1);
+  assert.equal(nm,1550);
+  assert.ok(Math.abs(ng-2)<1e-10);
+  assert.ok(Math.abs(D+1550*2e-8*1e15/299792458)<1e-6);
+  const dxf = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n8\ncore\n10\n0.1\n20\n0.2\n40\n0.002\n0\nENDSEC\n0\nEOF";
+  const drawing = await importLayout({name:"core.dxf",size:dxf.length,text:async()=>dxf});
+  assert.equal(drawing.items[0].w,4);
+  assert.equal(drawing.items[0].x,0);
+  await assert.rejects(importLayout({name:"bad.dxf",size:dxf.length,text:async()=>dxf.replace("CIRCLE","LINE")}));
+  const gds = Buffer.from("00140305"+"00".repeat(8)+"3e40000000000000"+"00040500"+"00040800"+"00060d020001"+"002c1003"+
+    "00000000000000000000000400000000000000040000000400000000000000040000000000000000"+"00041100"+"00040700"+"00040400","hex");
+  const imported=await importLayout({name:"chip.gds",size:gds.length,arrayBuffer:async()=>Uint8Array.from(gds).buffer});
+  assert.equal(imported.items[0].kind,"rectangle");
+  assert.equal(imported.items[0].w,3906.25);
+}
+
+{
+const linked = project("Directional coupler");
+linked.parameters = "pitch = width + gap\ngap = 160 nm\nwidth = 450 nm";
+linked.domainBindings = {w:"pitch * 10"};
+linked.items[0].bind = {x:"-pitch/2",w:"width"};
+assert.equal(resolve(linked).w,6.1);
+const linkedVolume = extrude(linked);
+const inputs = parameterInputs(linkedVolume);
+assert.equal(inputs.length,2);
+inputs[0].set(linkedVolume,200);
+inputs[1].set(linkedVolume,500);
+const moved = prepare(linkedVolume);
+assert.equal(moved.items[0].center[0],-0.35);
+assert.equal(moved.items[0].size[0],0.5);
+assert.equal(moved.size[0],7);
+assert.throws(()=>expressions("a = b\nb = a"),/Circular/);
+assert.throws(()=>resolve({...linked,domainBindings:{w:"width - width"}}),/Domain/);
+}
+
+{
+  const mesh={volumes:[2],cells:[[0,1,2,3]]};
+  for (const [values,expected] of [
+    [[1,0,0,0],.125], [[0,1,0,1],.5], [[1,1,1,0],.875], [[.5,.5,.5,.5],1], [[0,0,0,0],0]
+  ]) assert.equal(volumeAbove(mesh,{values},.5).percent,expected*100);
+  const values=[0.1,0.2,0.6,1.3];
+  const exact=values.reduce((sum,x,i)=>x<=.5?sum:sum+(x-.5)**3/values.reduce((q,y,j)=>i===j?q:q*(x-y),1),0);
+  assert.ok(Math.abs(volumeAbove(mesh,{values},.5).volume-2*exact)<1e-12);
+  const model=preset("Self-heating microbridge");
+  model.transient={duration:200,steps:20,initial:300};
+  model.bg.capacity=1.5e6;
+  model.bg.thermalSlope=.002;
+  const stored=prepare(model);
+  assert.deepEqual(prepare(parseVolume(JSON.parse(JSON.stringify(stored)))),stored);
+  assert.throws(()=>parseVolume({...stored,transient:{...model.transient,steps:0}}));
+}
+
+// Exercise the public renderer entry in isolation. Keep scientific arrays and
+// Three.js objects in the same realm, without a DOM, React or solver imports.
+const renderer = await build({
+  entryPoints: ["renderer/index.ts"], bundle: true, format: "esm", write: false, metafile: true,
+});
+for (const path of Object.keys(renderer.metafile.inputs))
+  assert(/^(renderer\/|(?:.*\/)?node_modules\/three\/)/.test(path.replaceAll("\\", "/")), "Unexpected renderer dependency " + path);
+const { buildLayer } = await import("data:text/javascript;base64," + Buffer.from(renderer.outputFiles[0].contents).toString("base64"));
+const xyz = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+const indices = new Uint32Array([0, 1, 2]);
+const surface = buildLayer({ type: "indexed", positions: xyz, indices, color: "#ffffff" }, [1,1,1], false);
+assert.equal(surface.geometry.attributes.position.array, xyz);
+assert.equal(surface.geometry.index.array, indices);
+const endpoints = xyz.subarray(0, 6);
+const wire = buildLayer({ type: "segments", positions: endpoints, color: "#ffffff" }, [1,1,1], false);
+assert.equal(wire.geometry.attributes.position.array, endpoints);
+assert.throws(() => buildLayer({ type: "segments", positions: xyz }, [1,1,1], false), /Incomplete/);
+
+assert.equal(formatIntegral(-2, "A/m²", 2), "-2 pA");
+assert.equal(formatIntegral(3e12, "W/m³", 3), "3 µW");
+assert.equal(formatIntegral(1, "C/m²", 2), "1 pC");
+
+assert.deepEqual(Object.keys(tutorials).sort(),[...flagships.keys()].sort());
+for(const lessons of Object.values(tutorials))for(const lesson of lessons){
+  assert.ok(lesson.points.length>=2 && lesson.points.every(([x,y])=>Number.isFinite(x+y)));
+  assert.equal(new Set(lesson.points.map(([x])=>x)).size,lesson.points.length);
+}
+{
+  const queue=new SweepQueue();
+  const controller=new AbortController();
+  const visits=[];
+  let active=0, peak=0;
+  await assert.rejects(queue.execute("A",5,true,controller.signal,async i=>{
+    active++;
+    peak=Math.max(peak,active);
+    visits.push(i);
+    if(i===2)controller.abort();
+    await Promise.resolve();
+    active--;
+    return i;
+  }),/Cancelled/);
+  assert.equal(peak,2);
+  assert.ok(queue.resumable("A") && !queue.resumable("B"));
+  const resumed=[];
+  const ordered=await queue.execute("A",5,true,new AbortController().signal,async i=>{
+    resumed.push(i);
+    return i;
+  });
+  assert.deepEqual(ordered,[0,1,2,3,4]);
+  assert.ok(!resumed.includes(0) && resumed.includes(4));
+  assert.ok(!queue.resumable("A"));
+}
+
+{
+  const bounds = [[0,2],[0,2]], points = [], values = [];
+  for (let i=0;i<20;i++) {
+    const [x,y] = nextDesign(bounds,points,rankDesigns(values,false,[],true,0).available[0]);
+    assert.ok(x>=0 && x<=2 && y>=0 && y<=2);
+    points.push({x,y});
+    values.push((x-1.5)**2+(y-.5)**2);
+  }
+  assert.equal(Math.min(...values),0);
+  assert.equal(new Set(points.map(p=>JSON.stringify(p))).size,20);
+  for (const rounded of [true,false]) {
+    const polygon=cornerProfile([4,2,1],.25,rounded);
+    assert.equal(polygon.length,rounded?24:8);
+    assert.ok(validProfile(polygon));
+    const area=polygon.reduce((sum,[x,y],i)=>{const [u,v]=polygon[(i+1)%polygon.length];return sum+(x*v-y*u)*4},0);
+    assert.ok(Math.abs(area-(8-.25**2*(rounded?4-Math.PI:2)))<.004);
+  }
+  assert.throws(()=>cornerProfile([1,1,1],.5,true));
+}
+
+{
+  assert.ok(!validProfile([[-.5,-.5],[.5,.4],[.4,-.5],[-.5,.5]]));
+  assert.ok(!validProfile([[0,0],[0,.1],[0,.2]]));
+  const box=designBody("box",[1,1,1]);
+  extendEnd(box,.5,1);
+  assert.equal(box.center[2]-box.size[2]/2,-.5);
+  assert.equal(box.center[2]+box.size[2]/2,1);
+  extendEnd(box,.5,-1);
+  assert.equal(box.center[2]-box.size[2]/2,-1);
+}

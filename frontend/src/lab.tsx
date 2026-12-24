@@ -1,7 +1,8 @@
+import { Options } from "./options";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
 import { palettes, Reference, Palette } from "./analysis";
-import { Chart } from "./presets";
+import { FieldMap } from "./FieldPlots";
 import { Check, NumberBox } from "./controls";
 import { Download, Printer, Play, Pause } from "lucide-react";
 
@@ -71,10 +72,13 @@ export function Lab({
     const preparePrint = () => {
       const element = lab.current;
       if (!element) return;
-      // Preserve the screen dimensions of Plotly's pixel-sized SVG and WebGL layers.
+      // Preserve the screen dimensions of the SVG and WebGL layers.
       element.style.setProperty("--plot-width", element.clientWidth + "px");
       element.style.setProperty("--plot-height", element.clientHeight + "px");
-      element.style.setProperty("--print-scale", String(Math.min(980 / element.clientWidth, 690 / element.clientHeight)));
+      element.style.setProperty(
+        "--print-scale",
+        String(Math.min(980 / element.clientWidth, 690 / element.clientHeight)),
+      );
     };
     window.addEventListener("beforeprint", preparePrint);
     return () => window.removeEventListener("beforeprint", preparePrint);
@@ -119,51 +123,8 @@ export function Lab({
     const max = delta ? Math.max(1e-30, ...grid.z.flat().filter(Number.isFinite).map(Math.abs)) : 0;
     const [min, upper] = limits ?? (delta ? [-max, max] : [low, high]);
     const colors = delta ? ["#215baa", "#eef2f6", "#be3837"] : palettes[map];
-    const colorscale = colors.map((c, i) => [i / (colors.length - 1), c]);
-    const layout = {
-      template: light ? "plotly_white" : "plotly_dark",
-      font: { size: 11, color: light ? "#203143" : "#c3d3e7" },
-      paper_bgcolor: "transparent",
-      plot_bgcolor: "transparent",
-      margin: { t: 20, b: 45, l: 64, r: 18 },
-      showlegend: false,
-      uirevision: style,
-      xaxis: { title: { text: "x (µm)" }, gridcolor: "#8794a52e" },
-      yaxis: { title: { text: "y (µm)" }, scaleanchor: "x", gridcolor: "#8794a52e" },
-      scene: { xaxis: { title: { text: "x (µm)" } }, yaxis: { title: { text: "y (µm)" } }, zaxis: { title: { text: unit } } },
-    };
-    const traces: object[] = [
-      {
-        ...grid,
-        type: surface ? "surface" : "heatmap",
-        colorscale,
-        colorbar: { title: { text: unit }, thickness: 13 },
-        ...(surface
-          ? { cmin: min, cmax: upper, contours: { z: { show: lines, project: { z: lines } } } }
-          : { zmin: min, zmax: upper, zsmooth: false }),
-        hovertemplate: "x %{x:.4g} µm<br>y %{y:.4g} µm<br>%{z:.5g} " + unit + "<extra></extra>",
-      },
-    ];
-    if (lines && !surface)
-      traces.push({
-        ...grid,
-        type: "contour",
-        contours: { coloring: "none" },
-        line: { color: "#fefefe", width: 0.8 },
-        ncontours: count,
-        showscale: false,
-        hoverinfo: "skip",
-        connectgaps: false,
-      });
-    if (cut)
-      traces.push({
-        type: "scatter",
-        mode: "lines+markers",
-        x: [start[0], end[0]],
-        y: [start[1], end[1]],
-        line: { color: "#f09538", width: 3 },
-      });
-    return { data: traces, layout };
+    return {...grid,unit,limits:[min,upper],colors,surface,contours:lines?count:0,segment:cut?[start,end]:undefined,
+      bounds:[[-p.w/2,-p.h/2],[p.w/2,p.h/2]] as [Point,Point]};
   }, [grid, limits, low, high, style, lines, surface, start, end, cut, count, light, map, delta, unit]);
   const frame = useRef<SVGSVGElement>(null);
   useEffect(() => {
@@ -173,7 +134,11 @@ export function Lab({
   }, [animate, vectors, freq]);
   const offset = component === "E" ? 0 : 6;
   const scale = useMemo(
-    () => Math.max(1e-30, ...(phasors ?? []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4]))),
+    () =>
+      Math.max(
+        1e-30,
+        ...(phasors ?? []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),
+      ),
     [phasors, offset],
   );
   const angle = (phase * Math.PI) / 180;
@@ -200,22 +165,82 @@ export function Lab({
     });
     return segments.sort(([a], [b]) => a - b);
   }, [cut, start, end, f, length, data]);
+  function animation() {
+    if (!frame.current || !phasors) return;
+    const image = frame.current.cloneNode(true) as SVGSVGElement;
+    const paths = image.querySelectorAll("path[data-cell]");
+    for (const path of paths) {
+      const v = phasors[Number(path.getAttribute("data-cell"))];
+      const frames = Array.from({ length: 37 }, (_, step) => {
+        const t = (step * Math.PI) / 18;
+        const [x, y] = [offset, offset + 1].map(
+          (k) => ((v[k] * Math.cos(t) + v[k + 3] * Math.sin(t)) * Math.max(p.w, p.h)) / (20 * scale),
+        );
+        return (
+          "M0 0L" +
+          x +
+          " " +
+          -y +
+          "M" +
+          (0.7 * x + 0.2 * y) +
+          " " +
+          (-0.7 * y + 0.2 * x) +
+          "L" +
+          x +
+          " " +
+          -y +
+          "M" +
+          (0.7 * x - 0.2 * y) +
+          " " +
+          (-0.7 * y - 0.2 * x) +
+          "L" +
+          x +
+          " " +
+          -y
+        );
+      });
+      path.setAttribute("transform", path.getAttribute("transform")!.split(" rotate")[0]);
+      path.setAttribute("d", frames[0]);
+      const motion = document.createElementNS(image.namespaceURI, "animate");
+      motion.setAttribute("attributeName", "d");
+      motion.setAttribute("dur", 1.8 / freq + "s");
+      motion.setAttribute("repeatCount", "indefinite");
+      motion.setAttribute("values", frames.join(";"));
+      path.appendChild(motion);
+    }
+    image.querySelector("title")!.textContent = p.name + " · " + component + " transverse field · mode " + (mode + 1);
+    download(new XMLSerializer().serializeToString(image), p.name + "-phase.svg");
+  }
   async function save() {
     if (vectors && frame.current) {
       download(new XMLSerializer().serializeToString(frame.current), p.name + ".svg");
       return;
     }
-    const plot = document.querySelector(".field-lab .js-plotly-plot");
-    if (plot) await window.Plotly.downloadImage(plot, { format: "svg", filename: p.name, width: 1300, height: 850 });
+    const svg=lab.current?.querySelector(".field-map svg");
+    const canvas=lab.current?.querySelector<HTMLCanvasElement>(".scene-view canvas");
+    if(svg){
+      const clone=svg.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute("color","#253449");
+      download(new XMLSerializer().serializeToString(clone),p.name+".svg");
+    }else if(canvas){
+      const width=canvas.width,height=canvas.height;
+      const image=document.createElement("canvas");
+      image.width=width;image.height=height+46;
+      const ctx=image.getContext("2d")!;
+      ctx.drawImage(canvas,0,0);
+      ctx.fillStyle="#23354c";ctx.font="18px system-ui";
+      ctx.fillText(fig.limits.map(n=>numeric(n)).join(" – ")+" "+unit,16,height+30);
+      download(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${image.height}"><image width="${width}" height="${image.height}" href="${image.toDataURL()}"/></svg>`,p.name+".svg");
+    }
   }
   return (
     <div ref={lab} className="field-lab">
       <div className="lab-tools">
-        <select
-          aria-label="View type"
+        <Options
+          label="View type"
           value={style}
-          onChange={(e) => {
-            display(e.target.value);
+          onPick={(nextValue) => {
+            display(nextValue);
             bounds(null);
           }}
         >
@@ -228,15 +253,23 @@ export function Lab({
           ].map((v) => (
             <option key={v}>{v}</option>
           ))}
-        </select>
+        </Options>
         {vectors ? (
           <>
-            <select aria-label="Vector field" value={component} onChange={(e) => vector(e.target.value)}>
+            <Options label="Vector field" value={component} onPick={(nextValue) => vector(nextValue)}>
               <option>E</option>
               <option>H</option>
-            </select>
+            </Options>
+            <button onClick={animation}>Animated SVG</button>
             <button onClick={() => play(!animate)}>{animate ? <Pause /> : <Play />}Phase</button>
-            <input type="range" min={0} max={359} aria-label="Phase" value={phase} onChange={(e) => rotate(+e.target.value)} />
+            <input
+              type="range"
+              min={0}
+              max={359}
+              aria-label="Phase"
+              value={phase}
+              onChange={(e) => rotate(+e.target.value)}
+            />
             {Math.round(phase)}°
             <select aria-label="Speed" value={freq} onChange={(e) => speed(+e.target.value)}>
               <option value=".5">½×</option>
@@ -262,12 +295,14 @@ export function Lab({
               <>
                 <NumberBox
                   label="Min"
+                  fixedUnit unit={unit}
                   value={limits?.[0] ?? low}
                   max={limits?.[1] ?? high}
                   onChange={(v) => bounds([v, limits?.[1] ?? high])}
                 />
                 <NumberBox
                   label="Max"
+                  fixedUnit unit={unit}
                   min={limits?.[0] ?? low}
                   value={limits?.[1] ?? high}
                   onChange={(v) => bounds([limits?.[0] ?? low, v])}
@@ -326,7 +361,10 @@ export function Lab({
               s.kind === "rectangle" ? (
                 <rect key={i} x={s.x - s.w / 2} y={-s.y - s.h / 2} width={s.w} height={s.h} />
               ) : s.kind === "polygon" ? (
-                <polygon key={i} points={s.points.map(([x, y]) => [s.x + x * s.w, -s.y - y * s.h].join(",")).join(" ")} />
+                <polygon
+                  key={i}
+                  points={s.points.map(([x, y]) => [s.x + x * s.w, -s.y - y * s.h].join(",")).join(" ")}
+                />
               ) : (
                 <ellipse key={i} cx={s.x} cy={-s.y} rx={s.w / 2} ry={s.h / 2} />
               ),
@@ -335,12 +373,15 @@ export function Lab({
           {phasors.map((v, i) => {
             if (i % Math.ceil(phasors.length / 600)) return null;
             const [x, y] = [0, 1].map((k) => data.cells[i].reduce((a, j) => a + data.points[j][k] / 3, 0));
-            const [u, w] = [offset, offset + 1].map((k) => (v[k] * Math.cos(angle) + v[k + 3] * Math.sin(angle)) / scale);
+            const [u, w] = [offset, offset + 1].map(
+              (k) => (v[k] * Math.cos(angle) + v[k + 3] * Math.sin(angle)) / scale,
+            );
             const l = (Math.hypot(u, w) * Math.max(p.w, p.h)) / 20;
             return (
               <path
                 key={i}
                 fill="none"
+                data-cell={i}
                 stroke="#77e1f4"
                 strokeWidth={p.w / 800}
                 transform={"translate(" + x + " " + -y + ") rotate(" + (-Math.atan2(w, u) * 180) / Math.PI + ")"}
@@ -350,8 +391,8 @@ export function Lab({
           })}
         </svg>
       ) : (
-        <Chart
-          fig={fig}
+        <FieldMap
+          field={fig}
           click={
             cut
               ? ({ x, y }) => {
@@ -368,7 +409,10 @@ export function Lab({
             {length.toFixed(5)} µm
             <button
               onClick={() =>
-                download(["start_um,end_um,value_" + unit, ...samples.map((row) => row.join(","))].join("\n"), "line.csv")
+                download(
+                  ["start_um,end_um,value_" + unit, ...samples.map((row) => row.join(","))].join("\n"),
+                  "line.csv",
+                )
               }
             >
               Export cut

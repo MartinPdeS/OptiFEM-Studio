@@ -1,0 +1,178 @@
+.context-help {
+  min-width: 0;
+  flex: 1;
+  font: 13px/18px system-ui;
+  color: var(--mute);
+}
+.context-help > div {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 3px 10px;
+  gap: 9px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.context-help svg {
+  color: var(--accent, var(--blue));
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.context-help[data-active="true"] > div {
+  color: var(--ink);
+  background: var(--tint);
+}
+.work2 > .alert {
+  position: static;
+  transform: none;
+  width: 100%;
+  flex: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.modal:has(> .dialog-content) {
+  display: flex;
+  flex-direction: column;
+  max-height: 85dvh;
+}
+.dialog-content {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px;
+}
+.modal > .context-help {
+  flex: none;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+@media (max-width: 1050px) {
+  .vol.work3 {
+    display: flex;
+    overflow: hidden;
+  }
+  .work3 .v-layout {
+    overflow: auto;
+  }
+  .context-help {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .context-help > div {
+    min-height: 54px;
+    padding: 3px 6px;
+  }
+}
+@media (max-width: 900px) {
+  #root:has(> .work2:not([hidden])) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .work2 > main {
+    overflow: auto;
+  }
+  .work2 > main > :is(.stage, .model2) {
+    flex: none;
+  }
+}
+@media (max-width: 800px) {
+  .work3 .v-layout {
+    grid-template-rows: auto auto;
+    align-content: start;
+  }
+  .work3 .v-layout > .v-left {
+    overflow: visible;
+  }
+}
+
+/* Reserve the same slots while the mesh builds, tools change and help wraps. */
+.studio-footer {
+  --activity: 0px;
+  --help-height: 48px;
+  display: grid;
+  grid-template-areas: "status nodes cells help activity model";
+  grid-template-columns: 126px 96px 130px minmax(0, 1fr) var(--activity) 168px;
+  align-items: center;
+  position: static;
+  flex: none;
+  gap: 0;
+  padding: 4px 12px;
+  font: 12px/16px system-ui;
+  font-variant-numeric: tabular-nums;
+  background: var(--base);
+}
+.work2 .studio-footer {
+  --activity: 92px;
+}
+.studio-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  min-width: 0;
+}
+.studio-status > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-status::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: #4bd1ab;
+  border-radius: 50%;
+}
+.studio-status.busy::before { background: #6bbcf9; }
+.studio-status.issue::before { background: #ee9651; }
+.node-count { grid-area: nodes; }
+.element-count { grid-area: cells; }
+.studio-footer .activity-toggle { grid-area: activity; }
+.studio-footer .physics-mark {
+  grid-area: model;
+  justify-self: end;
+  font-size: inherit;
+}
+.studio-footer .context-help {
+  grid-area: help;
+  height: var(--help-height);
+}
+.studio-footer .context-help > div {
+  height: 100%;
+  min-height: 0;
+}
+.studio-footer .context-help span {
+  max-height: 100%;
+  overflow-y: auto;
+}
+@media (max-width: 1199px) {
+  .studio-footer {
+    grid-template-areas: "status nodes cells . activity model" "help help help help help help";
+    --help-height: 54px;
+    grid-template-rows: 24px auto;
+    font-size: 11px;
+  }
+  .studio-footer .context-help { font: 12px/16px system-ui; }
+}
+@media (max-width: 660px) {
+  .studio-footer {
+    grid-template-areas: "status model model" "nodes cells activity" "help help help";
+    grid-template-columns: 1fr 1.35fr var(--activity);
+    grid-template-rows: 20px 24px auto;
+    --help-height: 70px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .work2 .studio-footer { --activity: 78px; }
+  .studio-footer .physics-mark { grid-column: 1 / -1; }
+  .studio-status { max-width: 124px; }
+  .studio-footer .element-count { white-space: nowrap; }
+  .studio-footer .activity-toggle { padding: 0 2px; }
+}
+@media (max-width: 360px) {
+  .studio-footer { --help-height: 86px; }
+}

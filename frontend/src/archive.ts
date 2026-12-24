@@ -1,0 +1,316 @@
+import { palettes } from "./fieldScale";
+import { prepare } from "./project3";
+import { parse, type Project, type Result, type Point, type View } from "./model";
+import { parseVolume, type Volume, type Vec, type VolumeResult } from "./solid";
+import type { Study } from "./presets";
+import type { Reference, Palette } from "./analysis";
+import type { Scan } from "./solver";
+import type { Run } from "./project3";
+import type { Series } from "./panels3";
+import { checkEquations } from "./equations";
+
+export type SectionState = {
+  selected?: number;
+  frame?: number;
+  path?: Point[] | null;
+  profile?: boolean;
+  contours?: boolean;
+  smoothMap?: boolean;
+  contourLabels?: boolean;
+  scaleBar?: boolean;
+  bounds?: [number, number] | null;
+  runs: Reference[];
+  jobs: Project[];
+  logs: string[];
+  scan: Scan | null;
+  view: View;
+  point: Point | null;
+  pin: import("./model").Curve | null;
+  vertical: boolean;
+  paired: boolean;
+  outlines: boolean;
+  field: number;
+  runId: number;
+  palette: Palette | "Auto";
+  reference: Reference | null;
+  overlay: boolean;
+  log: boolean;
+  mesh: Result | null;
+};
+export type VolumeState = {
+  crop?: import("./tetra").Crop;
+  timeIndex?:number;
+  selected?: number;
+  runs: Run[];
+  runId: number;
+  refId: number;
+  fieldIndex: number;
+  view: string;
+  axis: number;
+  position: number;
+  level: number;
+  options: {
+    overlay: boolean;
+    cross: boolean;
+    linked?: boolean;
+    resultGrid?: boolean;
+    isolines?: boolean;
+    contourLabels?:boolean;
+    animate?: boolean;
+    density?: number;
+    probeSeeds?: boolean;
+    sliceFlow?: boolean;
+    showMax?: boolean;
+    arrows: number;
+    ghost?: boolean;
+    grid: boolean;
+    frame: boolean;
+    paths: boolean;
+    local: boolean;
+    camera: string;
+    palette: string;
+    revision: number;
+    normal?: Vec;
+    pose?: object;
+  };
+  probes: Vec[];
+  hidden: number[];
+  quality: string;
+  meshView: string;
+  configs: { name: string; project: Volume; study: Series }[];
+  study: Series;
+  report: string[];
+  mesh: VolumeResult | null;
+  pair: boolean;
+  relative?: boolean;
+  sampling: string;
+  manual: boolean;
+  low: number;
+  high: number;
+  log: boolean;
+};
+type Payload =
+  | { kind: "section"; model: Project; state: SectionState }
+  | { kind: "volume"; model: Volume; state: VolumeState }
+  | { kind: "guided"; model: Study; state: import("./presets").GuidedState };
+const limit = 256 * 1024 * 1024;
+export const runtime = () =>
+  fetch("/api/runtime").then((r) => {
+    if (!r.ok) throw Error("Runtime unavailable");
+    return r.json();
+  });
+export function downloadBlob(data: Blob, name: string) {
+  const url = URL.createObjectURL(data),
+    link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+export async function saveArchive(payload: Payload, name: string) {
+  const meta = await runtime();
+  if (new Blob([JSON.stringify(payload.model)]).size > 131072)
+    throw Error("Inputs exceed 128 KiB. Reduce selections before saving.");
+  const raw = new Blob([
+    JSON.stringify({ schema: "ofem/1", saved: new Date().toISOString(), runtime: meta, ...payload }),
+  ]);
+  if (raw.size > limit) throw Error("Project exceeds 256 MiB. Remove runs before saving.");
+  const compressed = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  downloadBlob(compressed, (name || "project") + ".ofem");
+}
+export async function openArchive(file: File): Promise<Payload> {
+  if (file.size > limit || !file.name.toLowerCase().endsWith(".ofem"))
+    throw Error("Choose a compressed .ofem project.");
+  const stream = file.stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const chunks: BlobPart[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await stream.cancel();
+      throw Error("Project exceeds 256 MiB.");
+    }
+    chunks.push(value);
+  }
+  const project = JSON.parse(await new Blob(chunks).text());
+  if (
+    project.schema !== "ofem/1" ||
+    typeof project.runtime?.engine !== "string" ||
+    !["guided", "section", "volume"].includes(project.kind)
+  )
+    throw Error("Unsupported archive.");
+  const payload = project as Payload;
+  if (payload.kind === "guided") {
+    const { options, output } = payload.state;
+    if (
+      !options ||
+      !Array.isArray(options.overlays) ||
+      !Number.isInteger(options.mode) ||
+      !payload.model?.settings ||
+      payload.model.optifem !== 1
+    )
+      throw Error("Invalid guided study.");
+    // The model is authoritative. Discard cached pictures without numerical samples.
+    if (output && !Array.isArray(output.field?.z)) {
+      delete payload.state.output;
+      delete payload.state.comparison;
+    } else if (output) {
+      const {x, y, z, bounds} = output.field;
+      if (!Array.isArray(x) || !Array.isArray(y) || !x.length || !y.length ||
+          !Array.isArray(bounds) || bounds.length !== 2 ||
+          bounds.some(point => !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) ||
+          z.length !== y.length || z.some(row => !Array.isArray(row) || row.length !== x.length) ||
+          !Array.isArray(output.profile?.curves) || !Array.isArray(output.metrics) ||
+          output.profile.curves.some(curve => !Array.isArray(curve.x) || !Array.isArray(curve.y) || curve.x.length !== curve.y.length))
+        throw Error("Invalid guided samples.");
+    }
+    return payload;
+  }
+  const dimension = payload.kind === "volume" ? 3 : 2;
+  const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
+  if (payload.kind === "volume") models.push(...payload.state.configs.map((c) => c.project));
+  else models.push(...payload.state.jobs, ...(payload.state.reference ? [payload.state.reference.project] : []));
+  for (const model of models) {
+    if (model.format !== dimension || new Blob([JSON.stringify(model)]).size > 131072) throw Error("Invalid model.");
+    if (model.format === 2) parse(model);
+    else prepare(parseVolume(model));
+    if (model.equations) checkEquations(model.equations, dimension);
+  }
+  const state = payload.state;
+  if (!Number.isSafeInteger(state.runId) || state.runId < 0 || !Array.isArray(state.runs))
+    throw Error("Invalid study history.");
+  if (state.selected !== undefined && (!Number.isInteger(state.selected) || state.selected < -1 || state.selected >= payload.model.items.length))
+    throw Error("Invalid selection.");
+  const ids = state.runs.map((r) => ("id" in r ? r.id : r.run));
+  if (new Set(ids).size !== ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1))
+    throw Error("Invalid run IDs.");
+  if (payload.kind === "volume") {
+    const s = payload.state;
+    if (
+      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines"].includes(s.view) ||
+      ![0, 1, 2].includes(s.axis) ||
+      (s.relative !== undefined && typeof s.relative !== "boolean") ||
+      !s.options ||
+      (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
+        s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
+        s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
+      (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+      [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
+      (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
+      !Array.isArray(s.probes) ||
+      !Array.isArray(s.hidden) ||
+      typeof s.quality !== "string" ||
+      typeof s.meshView !== "string" ||
+      !Array.isArray(s.configs) ||
+      !Array.isArray(s.report) ||
+      !s.study ||
+      !Number.isInteger(s.study.count) ||
+      s.study.count < 2 ||
+      s.study.count > 32 ||
+      ![s.position, s.level, s.low, s.high].every(Number.isFinite) ||
+      (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
+    )
+      throw Error("Invalid volume settings.");
+    const run = s.runs.find((r) => r.id === s.runId);
+    if(s.timeIndex !== undefined && (!Number.isInteger(s.timeIndex) || s.timeIndex<0 || s.timeIndex>= (run?.data.timeline?.samples[0].length??1))) throw Error("Invalid time frame.");
+    if (s.runId && (!run || !run.data.fields[s.fieldIndex])) throw Error("Missing volume solution.");
+  } else {
+    const s = payload.state;
+    if (
+      s.path != null &&
+      (!Array.isArray(s.path) ||
+        s.path.length > 256 ||
+        s.path.some(
+          (pt, i) =>
+            !Array.isArray(pt) ||
+            pt.length !== 2 ||
+            !pt.every(Number.isFinite) ||
+            Math.abs(pt[0]) > payload.model.w / 2 ||
+            Math.abs(pt[1]) > payload.model.h / 2 ||
+            (i > 0 && pt[0] === s.path![i - 1][0] && pt[1] === s.path![i - 1][1]),
+        ))
+    )
+      throw Error("Invalid profile path.");
+    if (
+      s.bounds != null &&
+      (!Array.isArray(s.bounds) ||
+        s.bounds.length !== 2 ||
+        !s.bounds.every(Number.isFinite) ||
+        s.bounds[1] <= s.bounds[0])
+    )
+      throw Error("Invalid color range.");
+    if(s.palette!=="Auto" && !Object.hasOwn(palettes,s.palette)) throw Error("Invalid palette.");
+    if ([s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
+      throw Error("Invalid display option.");
+    if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
+      throw Error("Invalid section settings.");
+    if (s.frame !== undefined && (!Number.isSafeInteger(s.frame) || s.frame < 0)) throw Error("Invalid frame.");
+    if (s.view === "result" && !(s.mesh ?? s.runs.find((r) => r.run === s.runId)?.data)?.fields[s.field])
+      throw Error("Missing section solution.");
+  }
+  const results: (Result | VolumeResult)[] = payload.state.runs.map((r) => r.data);
+  if (payload.state.mesh) results.push(payload.state.mesh);
+  if (payload.kind === "section" && payload.state.reference) results.push(payload.state.reference.data);
+  for (const r of results) {
+    const study = r.refinement;
+    if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
+        !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > 5 ||
+        study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
+          typeof row.step !== "string" || !(row.change === null || Number.isFinite(row.change)))))
+      throw Error("Invalid refinement history.");
+    for (const balance of [r.chargeImbalance,r.currentImbalance,r.heatImbalance])
+      if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
+    if ("timeline" in r && r.timeline !== undefined) {
+      const t = r.timeline;
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== (dimension===3?1:2) ||
+          t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
+          t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
+            series.some(values => !Array.isArray(values) || values.length !== (dimension===3?r.points.length:r.cells.length) || !values.every(Number.isFinite))) ||
+          !Array.isArray(t.ranges) || t.ranges.length !== t.samples.length ||
+          t.ranges.some(pair => !Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite) || pair[0] > pair[1]))
+        throw Error("Invalid time history.");
+    }
+    if (
+      dimension === 3 &&
+      (!("volumes" in r) ||
+        r.volumes.length !== r.cells.length ||
+        r.ratios.length !== r.cells.length ||
+        (r.primitiveBits !== undefined && (!Array.isArray(r.primitiveBits) || r.primitiveBits.length !== r.cells.length ||
+          r.primitiveBits.some(mask => !Number.isInteger(mask) || mask < 0 || mask >= 2 ** 24))) ||
+        !r.quality ||
+        !Array.isArray(r.quality.histogram))
+    )
+      throw Error("Invalid tetrahedral mesh.");
+    if (
+      dimension === 2 &&
+      (!("observables" in r) || !Array.isArray(r.observables) || r.quality.length !== r.cells.length)
+    )
+      throw Error("Invalid triangular mesh.");
+    if (
+      !r.points.length ||
+      !r.cells.length ||
+      r.points.some((p) => p.length !== dimension || !p.every(Number.isFinite)) ||
+      r.cells.some(
+        (c) => c.length !== dimension + 1 || !c.every((i) => Number.isInteger(i) && i >= 0 && i < r.points.length),
+      ) ||
+      r.labels.length !== r.cells.length ||
+      !Array.isArray(r.metrics) ||
+      r.fields.some(
+        (f) =>
+          typeof f.name !== "string" ||
+          typeof f.unit !== "string" ||
+          f.values.length !== (dimension === 2 ? r.cells.length : r.points.length) ||
+          ("planar" in f &&
+            f.planar !== undefined &&
+            (!Array.isArray(f.planar) ||
+              f.planar.length !== r.cells.length ||
+              f.planar.some((v) => !Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)))) ||
+          !f.values.every(Number.isFinite),
+      )
+    )
+      throw Error("Invalid result arrays.");
+  }
+  return payload;
+}

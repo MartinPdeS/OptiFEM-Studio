@@ -1,4 +1,4 @@
-import { resolve } from "./parameters";
+import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
 export function run(
@@ -11,15 +11,29 @@ export function run(
   return runJob<Result>(project, action, signal, progress);
 }
 
+// Store serialized previews only. Each consumer receives independent arrays.
+// Resource estimates depend on live machine conditions and must be recomputed.
+const previews = new Map<string, string>();
+const maxCharacters = 4 * 1024 * 1024;
+
 export function runJob<T>(
   project: object,
-  action: "solve" | "mesh",
+  action: "solve" | "mesh" | "refine" | "track",
   signal: AbortSignal,
   progress: (stage: string) => void,
+  sample?: (data: Result) => void,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new Error("Cancelled"));
+      return;
+    }
+    const request = JSON.stringify({ action, project });
+    const cached = previews.get(request);
+    if (cached) {
+      previews.delete(request);
+      previews.set(request, cached);
+      resolve(JSON.parse(cached).result);
       return;
     }
     const url = new URL("/api/run", location.href);
@@ -30,13 +44,28 @@ export function runJob<T>(
       reject(new Error("Cancelled"));
     };
     signal.addEventListener("abort", cancel, { once: true });
-    socket.onopen = () => socket.send(JSON.stringify({ action, project }));
+    socket.onopen = () => socket.send(request);
     socket.onmessage = (event) => {
       if (signal.aborted) return;
       const msg = JSON.parse(event.data);
+      if (msg.sample && sample) {
+        try { sample(msg.sample); } catch(error) { reject(error); socket.close(); }
+      }
       if (msg.stage) progress(msg.stage);
       if (msg.error) reject(new Error(msg.error));
-      if (msg.result) resolve(msg.result);
+      if (msg.result) {
+        if (action === "mesh" && !msg.result.resources && event.data.length + request.length <= maxCharacters) {
+          previews.set(request, event.data);
+          let size = 0;
+          for (const [key, value] of previews) size += key.length + value.length;
+          for (const [key, value] of previews) {
+            if (size <= maxCharacters && previews.size <= 6) break;
+            previews.delete(key);
+            size -= key.length + value.length;
+          }
+        }
+        resolve(msg.result);
+      }
     };
     socket.onclose = () => {
       signal.removeEventListener("abort", cancel);
@@ -44,12 +73,32 @@ export function runJob<T>(
     };
   });
 }
-export type Scan = { key: string; unit: string; labels: string[]; rows: number[][] };
+export type Scan = { tracking?: NonNullable<Result["tracking"]>[]; key: string; unit: string; labels: string[]; rows: number[][] };
 export function parameterList(p: Project) {
   const variables: { key: string; unit: string; set: (project: Project, n: number) => void; value: number }[] = [];
-  if (p.physics.optical)
-    variables.push({ key: "Wavelength", unit: "nm", value: p.study.wavelength, set: (doc, n) => (doc.study.wavelength = n) });
-  if (p.physics.electric !== "off")
+  p.equations?.forEach((row, i) => {
+    for (const k of ["diffusion", "reaction", "source"] as const)
+      variables.push({
+        key: row.name + " · " + k,
+        value: row[k],
+        unit: "SI",
+        set: (doc, n) => (doc.equations![i][k] = n),
+      });
+  });
+  if (!p.equations && p.physics.optical && p.bend) {
+    variables.push(
+      { key: "Bend radius", unit: "mm", value: p.bend.radius, set: (doc, n) => (doc.bend!.radius = n) },
+      { key: "PML thickness", unit: "µm", value: p.bend.absorber, set: (doc, n) => (doc.bend!.absorber = n) },
+    );
+  }
+  if (!p.equations && p.physics.optical)
+    variables.push({
+      key: "Wavelength",
+      unit: "nm",
+      value: p.study.wavelength,
+      set: (doc, n) => (doc.study.wavelength = n),
+    });
+  if (!p.equations && p.physics.electric !== "off")
     p.bc.electric.forEach((bc, i) => {
       if (bc.type === "fixed")
         variables.push({
@@ -74,6 +123,48 @@ export function parameterList(p: Project) {
       });
     }
   });
-  variables.push({ key: "Domain width", unit: "µm", value: p.w, set: (doc, n) => (doc.w = n) });
+  variables.push(...parameterInputs(p));
+  if (!p.domainBindings?.w) variables.push({ key: "Domain width", unit: "µm", value: p.w, set: (doc, n) => (doc.w = n) });
+  if (!p.domainBindings?.h) variables.push({ key: "Domain height", unit: "µm", value: p.h, set: (doc,n) => (doc.h = n) });
   return variables;
+}
+
+// One in-memory checkpoint per workspace. Commit in parameter order even
+// when the second worker finishes first. Never share results across inputs.
+export class SweepQueue<T> {
+  private key = "";
+  private results = new Map<number,T>();
+
+  resumable(key:string) {
+    return key===this.key && this.results.size>0;
+  }
+
+  async execute(key:string, count:number, parallel:boolean, signal:AbortSignal,
+    solve:(index:number,signal:AbortSignal)=>Promise<T>) {
+    if (this.key!==key) this.results=new Map();
+    this.key=key;
+    const saved=this.results;
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    signal.addEventListener("abort",cancel,{once:true});
+    let cursor=0;
+    const worker=async()=>{
+      while(cursor<count && !signal.aborted && !controller.signal.aborted){
+        const index=cursor++;
+        if(saved.has(index))continue;
+        const value=await solve(index,controller.signal);
+        if(!controller.signal.aborted)saved.set(index,value);
+      }
+    };
+    try {
+      await Promise.all(parallel ? [worker(),worker()] : [worker()]);
+      if(signal.aborted)throw Error("Cancelled");
+      const ordered=Array.from({length:count},(_,i)=>saved.get(i)!);
+      saved.clear();
+      return ordered;
+    } finally {
+      cancel();
+      signal.removeEventListener("abort",cancel);
+    }
+  }
 }

@@ -1,18 +1,29 @@
-import { useState, useMemo } from "react";
-import { Plus, Trash2, ArrowRight, Check, AlertTriangle, Copy } from "lucide-react";
+import { formatIntegral, formatQuantity } from "./quantities";
+import { parameterInputs } from "./parameters";
+import { MeshPresets } from "./meshPanel";
+import { Options } from "./options";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Box, Square, Triangle, Minus, Plus, RotateCcw } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
-import { Volume, Medium, Contact, VolumeResult, Vec, Scalar, physics } from "./solid";
-import { indexAt, solids } from "./parameters";
 import {
-  assign,
+  BoundaryTarget,
+  FaceMode,
+  Volume,
+  VolumeSelection,
+  VolumeEdit,
+  Contact,
+  VolumeResult,
+  Vec,
+  Scalar,
+} from "./solid";
+import {
   prepare,
   exterior,
   boundary,
   contactNames,
   contacts,
+  namedPlanes,
   faces,
-  Issue,
-  materialId,
   Run,
   meshSeries,
   convergenceRows,
@@ -23,238 +34,6 @@ import {
 } from "./project3";
 import { color, numeric, download } from "./model";
 import { interpolate, DisplayField } from "./tetra";
-export type Edit = (change: (p: Volume) => void, id?: number) => void;
-type Common = { p: Volume; edit: Edit; selected: number; select: (i: number) => void };
-const labels: Record<keyof Medium, [string, string]> = {
-  n: ["Refractive index", ""],
-  loss: ["Extinction κ", ""],
-  eps: ["Relative ε", ""],
-  sigma: ["Electrical σ", "S/m"],
-  k: ["Thermal k", "W/m K"],
-  q: ["Heat source", "W/m³"],
-};
-export function Assignment({ p, selected, edit }: Omit<Common, "select">) {
-  const entry = p.media!.find((m) => m.id === materialId(p, selected))!;
-  const optical = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
-  const availableModels =
-    p.physics === "wave" || p.physics === "scattering"
-      ? Object.entries(solids).filter(([id]) => !p.media!.some((m) => m.model === id))
-      : [];
-  const fields: (keyof Medium)[] =
-    p.physics === "wave" || p.physics === "scattering"
-      ? ["n", "loss"]
-      : p.physics === "joule"
-        ? ["sigma", "k"]
-        : p.physics === "heat"
-          ? ["k"]
-          : p.physics === "static"
-            ? ["eps"]
-            : ["sigma"];
-  return (
-    <Group name="Properties">
-      <Choice
-        label="Material"
-        value={entry.custom ? "" : entry.id}
-        choices={{
-          "": "Custom values",
-          ...Object.fromEntries(p.media!.filter((m) => !m.custom).map((m) => [m.id, m.name])),
-          ...Object.fromEntries(availableModels.map(([id, m]) => ["model:" + id, m[0] + " · n(λ)"])),
-        }}
-        onChange={(id) =>
-          edit((d) => {
-            const model = availableModels.find(([key]) => "model:" + key === id);
-            if (!model) return assign(d, selected, id);
-            const key = crypto.randomUUID();
-            d.media!.push({ id: key, name: model[1][0], model: model[0], mat: { ...entry.mat, q: 0 } });
-            assign(d, selected, key);
-          })
-        }
-      />
-      <fieldset className="material-values" disabled={!entry.custom}>
-        {fields.map((k) =>
-          k === "n" && optical && (p.wavelength * 1000 < optical[1] || p.wavelength * 1000 > optical[2]) ? (
-            <p className="warn" key={k}>
-              Index unavailable at {p.wavelength} µm.
-            </p>
-          ) : (
-            <NumberBox
-              key={k}
-              label={labels[k][0]}
-              unit={labels[k][1]}
-              min={k === "loss" ? 0 : 1e-12}
-              value={entry.custom ? entry.mat[k] : +entry.mat[k].toPrecision(8)}
-              onChange={(v) =>
-                edit((d) => {
-                  d.media!.find((m) => m.id === entry.id)!.mat[k] = v;
-                })
-              }
-            />
-          ),
-        )}
-      </fieldset>
-      {entry.model && (p.physics === "wave" || p.physics === "scattering") && (
-        <p>Dispersion sets n only. Check κ in Materials.</p>
-      )}
-    </Group>
-  );
-}
-export function Materials3({ p, selected, select, edit }: Common) {
-  const [chosen, pick] = useState(materialId(p, selected));
-  const [query, filter] = useState("");
-  const items = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))];
-  const id = chosen && p.media!.some((m) => m.id === chosen) ? chosen : materialId(p, selected);
-  const entry = p.media!.find((m) => m.id === id)!;
-  const assigned = items.filter((i) => materialId(p, i) === entry.id);
-  function add(copy: boolean) {
-    if (p.media!.length >= 100) return;
-    const id = crypto.randomUUID();
-    edit((d) => {
-      d.media!.push({
-        ...structuredClone(entry),
-        custom: undefined,
-        id,
-        name: copy ? entry.name + " copy" : "Material " + (p.media!.length + 1),
-        model: copy ? entry.model : undefined,
-      });
-      if (!copy) assign(d, selected, id);
-    });
-    pick(id);
-  }
-  const model = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
-  const curve = model
-    ? Array.from({ length: 80 }, (_, i) => indexAt(entry.model!, model[1] + ((model[2] - model[1]) * i) / 79))
-    : [];
-  return (
-    <>
-      <div className="spread">
-        <b>Project materials</b>
-        <button title="New material for selection" onClick={() => add(false)}>
-          <Plus />
-        </button>
-      </div>
-      <input
-        type="search"
-        placeholder="Find material"
-        aria-label="Find material"
-        value={query}
-        onChange={(e) => filter(e.target.value)}
-      />
-      <div className="rows3">
-        {p.media!.map((m, j) => {
-          if (!m.name.toLowerCase().includes(query.toLowerCase())) return null;
-          const matches = items.filter((i) => materialId(p, i) === m.id);
-          return (
-            <button
-              key={m.id}
-              aria-pressed={entry === m}
-              onClick={() => {
-                pick(m.id);
-                if (matches.length) select(matches[0]);
-              }}
-            >
-              <i style={{ background: color(j * 2) }} />
-              {m.name}
-              <small>{matches.length}</small>
-            </button>
-          );
-        })}
-      </div>
-      <Group name="Definition">
-        <div className="row">
-          <input
-            aria-label="Material name"
-            key={entry.id + entry.name}
-            defaultValue={entry.name}
-            maxLength={45}
-            onBlur={(e) => {
-              const name = e.target.value.trim();
-              if (name && name !== entry.name)
-                edit((d) => {
-                  const material = d.media!.find((m) => m.id === entry.id)!;
-                  material.name = name;
-                  delete material.custom;
-                });
-            }}
-          />
-          <button title="Duplicate material" onClick={() => add(true)}>
-            <Copy />
-          </button>
-          <button
-            title="Remove unused material"
-            disabled={!!assigned.length}
-            onClick={() => edit((d) => (d.media = d.media!.filter((m) => m.id !== entry.id)))}
-          >
-            <Trash2 />
-          </button>
-        </div>
-        <Choice
-          label="Optical model"
-          value={entry.model ?? ""}
-          choices={{ "": "Constant n", ...Object.fromEntries(Object.entries(solids).map(([k, v]) => [k, v[0]])) }}
-          onChange={(v) => edit((d) => (d.media!.find((m) => m.id === entry.id)!.model = v || undefined))}
-        />
-        {model && (
-          <>
-            <svg viewBox="0 0 240 52" className="spark">
-              <polyline
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                points={curve
-                  .map((v, i) =>
-                    [i * 3, 48 - (44 * (v - Math.min(...curve))) / (Math.max(...curve) - Math.min(...curve))].join(","),
-                  )
-                  .join(" ")}
-              />
-            </svg>
-            <p>
-              {model[1]}–{model[2]} nm ·{" "}
-              {p.wavelength * 1000 >= model[1] && p.wavelength * 1000 <= model[2]
-                ? "n = " + numeric(entry.mat.n, 6) + " at " + p.wavelength + " µm"
-                : "Wavelength out of range"}
-            </p>
-          </>
-        )}
-        {model && <p>Dispersion updates the real index only.</p>}
-        {(["n", "loss", "eps", "sigma", "k"] as const).map((k) =>
-          model && k === "n" ? null : (
-            <NumberBox
-              key={k}
-              label={labels[k][0]}
-              unit={labels[k][1]}
-              min={k === "loss" ? 0 : 1e-12}
-              value={entry.mat[k]}
-              onChange={(v) => edit((d) => (d.media!.find((m) => m.id === entry.id)!.mat[k] = v))}
-            />
-          ),
-        )}
-      </Group>
-      <Group name="Assignments">
-        {items.map((i) => (
-          <label key={i}>
-            {p.items[i]?.name ?? "Domain background"}
-            <input
-              type="checkbox"
-              checked={assigned.includes(i)}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                edit((d) => {
-                  if (checked) assign(d, i, entry.id);
-                  else {
-                    const id = crypto.randomUUID();
-                    d.media!.push({ ...structuredClone(entry), custom: undefined, id, name: entry.name + " copy" });
-                    assign(d, i, id);
-                  }
-                });
-              }}
-            />
-          </label>
-        ))}
-        <p>Uncheck to make an independent copy.</p>
-      </Group>
-    </>
-  );
-}
 export function Boundaries({
   p,
   r,
@@ -262,98 +41,187 @@ export function Boundaries({
   contact,
   pick,
   scope,
-  setScope,
-  single,
-  toggle,
+  method,
+  setPicking,
+  mark,
 }: {
   p: Volume;
   r: VolumeResult | null;
-  edit: Edit;
+  edit: VolumeEdit;
   contact: Contact;
   pick: (key: Contact) => void;
   scope: number;
-  setScope: (n: number) => void;
-  single: boolean;
-  toggle: (v: boolean) => void;
+  method: FaceMode | null;
+  setPicking: (selection: { scope: number; method: FaceMode | null } | null) => void;
+  mark: (value: BoundaryTarget) => void;
 }) {
   const layers = p.items.filter((s) => s.op === "layer");
+  const layer = layers[scope - 1];
+  const unique = layer?.name && layers.filter((s) => s.name === layer.name).length === 1;
+  const planes = layer ? (unique ? namedPlanes(layer) : {}) : faces;
   const value = boundary(p, contact);
+  const side =
+    typeof value === "string" ? !layer && value : "plane" in value && value.body === layer?.name && value.plane;
+  const keys = contacts(p);
   return (
-    <>
-      <Group name="Boundary conditions">
-        {contacts(p).map((k) => {
-          const b = boundary(p, k);
-          return (
-            <button className="bc3" key={k} aria-pressed={contact === k} onClick={() => pick(k)}>
-              <i style={{ background: { terminal: "#faa954", ground: "#44cbbc", sink: "#599eff" }[k] }} />
-              {contactNames[k]}
-              <small>
-                {typeof b === "string"
-                  ? faces[b as keyof typeof faces]
-                  : b.meshId === r?.meshId
-                    ? b.faces.length + " triangles"
-                    : "Reselect"}
-              </small>
-            </button>
-          );
-        })}
-        <Choice
-          label="Pick on"
-          value={String(scope)}
-          choices={{ "-1": "Domain planes", 0: "Outer mesh", ...Object.fromEntries(layers.map((s, i) => [i + 1, s.name])) }}
-          onChange={(v) => setScope(+v)}
-        />
-        {scope >= 0 && (
-          <Choice
-            label="Selection"
-            choices={{ plane: "Coplanar", single: "Triangle" }}
-            value={single ? "single" : "plane"}
-            onChange={(v) => toggle(v === "single")}
-          />
-        )}
-        <p>
-          {scope < 0
-            ? "Click a domain face to assign " + contactNames[contact].toLowerCase() + "."
-            : "Select fitted faces. Shift-click to add or remove. Remeshing requires reselection."}
-        </p>
-        <Choice
-          label={contactNames[contact]}
-          value={typeof value === "string" ? value : "patch"}
-          choices={typeof value === "string" ? faces : { patch: "Mesh selection", ...faces }}
-          onChange={(v) => {
-            if (v !== "patch") edit((d) => ((d.contacts ??= {})[contact] = v));
-          }}
-        />
-        {p.contacts && Object.keys(p.contacts).length > 0 && (
-          <button onClick={() => edit((d) => delete d.contacts)}>Reset assignments</button>
-        )}
-      </Group>
-      {p.physics === "joule" && (
-        <Group name="Coupling">
-          <div className="coupling3">
-            DC current <ArrowRight /> Joule heat <ArrowRight /> Thermal
+    <Group>
+      {keys.map((k) => {
+        const target = boundary(p, k);
+        const summary =
+          typeof target === "string"
+            ? "Domain · " + faces[target as keyof typeof faces]
+            : "body" in target
+              ? target.body +
+                " · " +
+                ("surface" in target ? "Entire surface" : faces[target.plane as keyof typeof faces])
+              : target.meshId === r?.meshId
+                ? target.faces.length + (target.faces.length === 1 ? " triangle" : " triangles")
+                : "Reselect";
+        const label = (
+          <>
+            <i style={{ background: { terminal: "#faa954", ground: "#44cbbc", sink: "#599eff" }[k] }} />
+            <span>
+              {k === "terminal" ? "Terminal bias" : contactNames[k]}
+              <small>{summary}</small>
+            </span>
+          </>
+        );
+        return (
+          <div
+            className="bc3"
+            key={k}
+            data-active={keys.length > 1 && contact === k}
+            onFocus={(event) => {
+              if (event.target.tagName === "INPUT" && contact !== k) pick(k);
+            }}
+          >
+            {keys.length > 1 ? (
+              <button
+                aria-pressed={contact === k}
+                onClick={() => pick(k)}
+                data-help={"Choose the surface for " + contactNames[k].toLowerCase() + " below."}
+              >
+                {label}
+              </button>
+            ) : (
+              <div>{label}</div>
+            )}
+            {k === "terminal" ? (
+              <NumberBox
+                label="Terminal bias"
+                unit="V"
+                value={p.voltage}
+                help="Set the potential on the terminal relative to ground."
+                onChange={(v) =>
+                  edit((d) => {
+                    d.voltage = v;
+                  })
+                }
+              />
+            ) : k === "sink" ? (
+              <NumberBox
+                label="Heat sink temperature"
+                unit="K"
+                value={p.temperature}
+                min={0}
+                help="Hold the selected heat sink surface at this temperature in kelvin."
+                onChange={(v) =>
+                  edit((d) => {
+                    d.temperature = v;
+                  })
+                }
+              />
+            ) : (
+              <span className="ground-value" data-help="Ground fixes the reference potential at zero volts.">
+                0 V
+              </span>
+            )}
           </div>
-        </Group>
+        );
+      })}
+      {layers.length > 0 && (
+        <Choice
+          label="Region"
+          value={String(scope)}
+          choices={{ 0: "Domain", ...Object.fromEntries(layers.map((s, i) => [i + 1, s.name])) }}
+          onChange={(v) => setPicking({ scope: +v, method: layers[+v - 1]?.kind === "sphere" ? null : "flat" })}
+        />
       )}
-      {contacts(p).includes("sink") && (
-        <Group name="Heat generation">
-          {[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i) => (
-            <NumberBox
-              key={i}
-              label={p.items[i]?.name ?? "Background"}
-              value={(p.items[i]?.mat ?? p.bg).q}
-              unit="W/m³"
-              onChange={(v) => edit((d) => ((d.items[i]?.mat ?? d.bg).q = v))}
-            />
-          ))}
-        </Group>
+      <div className="boundary-options" role="group" aria-label="Apply boundary to">
+        <strong>Apply boundary to</strong>
+        {layer && (
+          <button
+            aria-pressed={method === "surface"}
+            disabled={!unique}
+            data-help="Assign the full boundary of this solid, including interfaces. The selection follows mesh refinement."
+            onClick={() => mark({ body: layer.name, surface: true })}
+          >
+            <Box size={16} />
+            Entire surface
+          </button>
+        )}
+        {layer && !unique && <small>Give this solid a unique name to assign its entire surface.</small>}
+        {layer?.kind !== "sphere" && (
+          <button
+            aria-pressed={method === "flat"}
+            data-help="Choose a side or click a flat face in the model."
+            onClick={() => setPicking({ scope, method: "flat" })}
+          >
+            <Square size={16} />
+            Flat face
+          </button>
+        )}
+        {method === "flat" && Object.keys(planes).length > 0 && (
+          <div className="boundary-sides">
+            {Object.entries(planes).map(([plane, text]) => (
+              <button
+                key={plane}
+                aria-pressed={side === plane}
+                onClick={() => mark(layer ? { body: layer.name, plane } : plane)}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          disabled={!r}
+          aria-pressed={method === "triangles"}
+          data-help="Click a triangle on the mesh. Shift-click to add or remove triangles. Reselect after remeshing."
+          onClick={() => setPicking({ scope, method: "triangles" })}
+        >
+          <Triangle size={16} />
+          Individual triangles
+        </button>
+      </div>
+      {p.contacts && Object.keys(p.contacts).length > 0 && (
+        <button
+          onClick={() => {
+            setPicking(null);
+            edit((d) => delete d.contacts);
+          }}
+        >
+          Reset surfaces
+        </button>
       )}
-    </>
+    </Group>
   );
 }
-export function Sizing({ p, edit, targets }: Pick<Common, "p" | "edit"> & { targets?: number[] }) {
+export function Sizing({
+  p,
+  edit,
+  targets,
+  selected,
+  select,
+  checking,
+  notice,
+}: VolumeSelection & {
+  targets?: number[];
+  checking: boolean;
+  notice: { region?: number; message: string; limited: boolean } | null;
+}) {
   const maxIntervals = p.physics === "scattering" ? 2147483647 : 48;
-  const steps = p.order === 2 ? [3, 4, 5] : [5, 6.5, 8];
+  const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
   const grids: Vec[] =
     p.physics === "scattering"
       ? steps.map((n) => wavelengthGrid(p, n))
@@ -362,94 +230,198 @@ export function Sizing({ p, edit, targets }: Pick<Common, "p" | "edit"> & { targ
             [3, 3, 12],
             [5, 5, 20],
             [6, 6, 28],
+            [7, 7, 32],
           ]
         : [
             [8, 6, 6],
             [16, 12, 10],
             [24, 18, 14],
+            [32, 24, 18],
           ];
   const spacing = Math.max(...p.size.map((v, i) => v / p.grid[i]));
+  const overrides = p.items.filter((s) => s.meshSize).length;
+  const layers = p.items.filter((s) => s.op === "layer");
   return (
-    <>
-      <div className="segments3">
-        {["Coarse", "Normal", "Fine"].map((name, i) => (
-          <button
-            key={name}
-            aria-pressed={p.physics === "scattering" ? p.waveSteps === steps[i] : p.grid.every((n, k) => grids[i][k] === n)}
-            onClick={() =>
-              edit((d) => {
-                rescaleGrid(d, grids[i]);
-                if (d.physics === "scattering") d.waveSteps = steps[i];
-              })
-            }
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {p.physics === "scattering" && (
-        <>
-          <NumberBox
-            label="Steps / host λ"
-            min={2}
-            max={24}
-            value={p.waveSteps ?? +(p.wavelength / (p.bg.n * spacing)).toPrecision(4)}
-            onChange={(v) => edit((d) => (d.waveSteps = v))}
-          />
-          <p>
-            {p.waveSteps ? "Tracks wavelength and background index." : "Manual grid."} Zero local spacing adapts to curvature and
-            material wavelength.
-          </p>
-        </>
-      )}
-      <NumberBox
-        label="Target spacing"
-        unit="µm"
-        min={Math.max(...p.size) / maxIntervals}
-        value={+spacing.toPrecision(6)}
-        onChange={(v) =>
-          edit((d) => rescaleGrid(d, d.size.map((s) => Math.min(maxIntervals, Math.max(2, Math.ceil(s / v - 1e-6)))) as Vec))
-        }
-      />
-      {(p.physics === "wave" || p.physics === "scattering") && (
-        <p>
-          {numeric(p.wavelength / Math.max(p.bg.n, ...p.items.map((s) => s.mat.n)) / spacing, 3)} base steps per shortest
-          wavelength
-        </p>
-      )}
-      {p.items.length > 0 && (
-        <Group name="Local refinement">
-          {p.items.map((s, i) => (
+    <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
+      <section className="mesh-block">
+        <MeshPresets
+          active={
+            p.physics === "scattering"
+              ? steps.findIndex((n) => p.waveSteps === n)
+              : grids.findIndex((grid) => grid.every((n, k) => p.grid[k] === n))
+          }
+          hints={grids.map((grid, i) =>
+            p.physics === "scattering"
+              ? steps[i] + " intervals per host wavelength."
+              : "Use " + grid.join(" × ") + " base intervals. Local spacings scale with the grid.",
+          )}
+          apply={(i) =>
+            edit((d) => {
+              rescaleGrid(d, grids[i]);
+              if (d.physics === "scattering") d.waveSteps = steps[i];
+            })
+          }
+        />
+        {notice && notice.region === undefined && (
+          <small className="mesh-note" role="status">
+            {notice.message}
+          </small>
+        )}
+        {p.physics === "scattering" && (
+          <>
             <NumberBox
-              key={i}
-              label={s.name}
-              unit="µm"
-              value={s.meshSize ?? 0}
-              min={0}
-              onChange={(v) => edit((d) => (d.items[i].meshSize = v), i)}
+              label="Steps / host λ"
+              help="Track wavelength and background index. Automatic refinement adapts to curvature and material wavelength."
+              min={2}
+              max={24}
+              value={p.waveSteps ?? +(p.wavelength / (p.bg.n * spacing)).toPrecision(4)}
+              onChange={(v) => edit((d) => (d.waveSteps = v))}
+            />
+            {!p.waveSteps && <p>Manual grid.</p>}
+          </>
+        )}
+        <NumberBox
+          label="Target spacing"
+          help={p.physics === "wave"
+            ? "Reduce spacing and check that reflection and transmission stay stable."
+            : "Set the base cell size. Smaller spacing increases the number of elements."}
+          unit="µm"
+          min={Math.max(...p.size) / maxIntervals}
+          value={+spacing.toPrecision(6)}
+          onChange={(v) =>
+            edit((d) =>
+              rescaleGrid(d, d.size.map((s) => Math.min(maxIntervals, Math.max(2, Math.ceil(s / v - 1e-6)))) as Vec),
+            )
+          }
+        />
+        {(p.physics === "wave" || p.physics === "scattering") && (
+          <p>
+            {numeric(p.wavelength / Math.max(p.bg.n, ...p.items.map((s) => s.mat.n)) / spacing, 3)} base steps per
+            shortest wavelength
+          </p>
+        )}
+        <fieldset className="geometry-vector mesh-axes">
+          <legend>Axis intervals</legend>
+          {["x", "y", "z"].map((axis, i) => (
+            <NumberBox
+              key={axis}
+              label={"N" + axis}
+              shortLabel={axis.toUpperCase()}
+              help={"Number of base intervals along " + axis.toUpperCase() + "."}
+              integer
+              min={2}
+              max={maxIntervals}
+              value={p.grid[i]}
+              onChange={(v) =>
+                edit((d) => {
+                  delete d.waveSteps;
+                  d.grid[i] = v;
+                })
+              }
             />
           ))}
-          {p.items.map((s, i) =>
-            !s.meshSize && targets?.[i] ? (
-              <p key={i}>
-                {s.name} · auto {numeric(targets[i], 4)} µm
-              </p>
-            ) : null,
-          )}
-          <p>Zero uses automatic sizing. Presets scale local spacing too.</p>
-        </Group>
+        </fieldset>
+      </section>
+      {p.items.length > 0 && (
+        <section
+          className="mesh-block"
+          data-help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
+        >
+          <h3>
+            Local refinement{" "}
+            {overrides > 0 && (
+              <span>
+                {overrides} {overrides === 1 ? "override" : "overrides"}
+              </span>
+            )}
+          </h3>
+          {p.items.map((solid, i) => {
+            // Axis-aligned boxes have no extra automatic target. Start at the base spacing.
+            const target = solid.meshSize || targets?.[i] || spacing;
+            const pending = !solid.meshSize && targets?.[i] === undefined;
+            const coarser = Math.min(spacing, target * 1.25);
+            const finer = target / 1.25;
+            return (
+              <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
+                <button
+                  className="mesh-region"
+                  aria-pressed={selected === i}
+                  data-help="Highlight this part in the Elements view."
+                  onClick={() => select(selected === i ? -1 : i)}
+                >
+                  {solid.op === "layer" && (
+                    <i style={{ background: selected === i ? "#f6b95e" : color(layers.indexOf(solid) * 2) }} />
+                  )}
+                  {solid.name}
+                </button>
+                {!!solid.meshSize && (
+                  <button
+                    aria-label={"Reset " + solid.name + " to automatic sizing"}
+                    data-help="Remove the local override and restore automatic sizing."
+                    onClick={() =>
+                      edit((d) => {
+                        delete d.items[i].meshSize;
+                      }, i)
+                    }
+                  >
+                    <RotateCcw />
+                  </button>
+                )}
+                <div>
+                  <button
+                    aria-label={"Less refinement for " + solid.name}
+                    data-help="Increase local spacing by up to 25%, limited by the base spacing."
+                    disabled={pending || coarser <= target}
+                    onClick={() => edit((d) => (d.items[i].meshSize = +coarser.toPrecision(12)), i)}
+                  >
+                    <Minus />
+                  </button>
+                  <output className={solid.meshSize ? "manual" : ""}>
+                    {!solid.meshSize && <small className={pending ? "" : "mesh-auto"}>Auto</small>}
+                    {!pending && <span>{numeric(target, 4)} µm</span>}
+                  </output>
+                  <button
+                    aria-label={"More refinement for " + solid.name}
+                    data-help={
+                      notice?.region === i && notice.limited
+                        ? "Coarsen another region or the base grid to allow more refinement."
+                        : "Reduce spacing by up to 20%. Studio checks the mesh budget before applying a change."
+                    }
+                    disabled={pending || finer < 1e-6 || (notice?.region === i && notice.limited)}
+                    onClick={() => edit((d) => (d.items[i].meshSize = +finer.toPrecision(12)), i)}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+                {notice?.region === i && (
+                  <small className="mesh-note" role="status">
+                    {notice.message}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </section>
       )}
-    </>
+    </fieldset>
   );
 }
 export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml";
 export type Series = { kind: StudyKind; key: string; start: number; end: number; count: number };
 export function parameters(p: Volume) {
   const values: Record<string, [number, string]> = {};
-  if (p.physics === "wave" || p.physics === "scattering") values.wavelength = [p.wavelength, "µm"];
-  if (contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
-  if (contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
-  p.items.forEach((s, i) => (values["size" + i] = [s.size[0], "µm"]));
+  p.equations?.forEach((row, i) => {
+    for (const k of ["diffusion", "reaction", "source"] as const) values["eq." + i + "." + k] = [row[k], "SI"];
+  });
+  if (!p.equations && (p.physics === "wave" || p.physics === "scattering")) values.wavelength = [p.wavelength, "µm"];
+  if (!p.equations && p.physics === "scattering" && p.irradiance !== undefined)
+    values.irradiance = [p.irradiance, "W/m²"];
+  if (!p.equations && contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
+  if (!p.equations && contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
+  p.items.forEach((s, i) => {
+    if (!s.bindings?.[0]) values["size" + i] = [s.size[0], "µm"];
+  });
+  for (const input of parameterInputs(p)) values[input.key] = [input.value,input.unit];
   return values;
 }
 export function variants(p: Volume, study: Series) {
@@ -466,6 +438,7 @@ export function variants(p: Volume, study: Series) {
           );
   return list.map((v) => {
     const d = structuredClone(p);
+    delete d.bisections;
     if (kind === "pml") d.pml = v;
     else if (kind === "convergence") {
       // Hold longitudinal spacing fixed if changing it would also change PML thickness.
@@ -474,17 +447,29 @@ export function variants(p: Volume, study: Series) {
           d,
           p.grid.map((n, i) => (i === 2 && p.physics === "wave" && p.pml ? n : Math.max(2, Math.round(n * v)))) as Vec,
         );
+    } else if (key.startsWith("Parameter · ")) {
+      const input = parameterInputs(d).find(item => item.key === key);
+      if (!input) throw Error("Choose an existing parameter.");
+      input.set(d,v);
+    } else if (key.startsWith("eq.")) {
+      const [, index, coefficient] = key.split(".");
+      if (
+        !d.equations?.[+index] ||
+        !(coefficient === "diffusion" || coefficient === "reaction" || coefficient === "source")
+      )
+        throw Error("Choose a valid equation term.");
+      d.equations[+index][coefficient] = v;
     } else if (key.startsWith("size")) {
       const s = d.items[+key.slice(4)];
       s.size[0] = v;
       if (s.kind === "cylinder" || s.kind === "sphere") s.size[1] = v;
       if (s.kind === "sphere") s.size[2] = v;
-    } else if (key === "wavelength" || key === "voltage" || key === "temperature") d[key] = v;
+    } else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
     return prepare(d);
   });
 }
 
-export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: VolumeResult | null }) {
+export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; mesh: VolumeResult | null }) {
   const stats = mesh?.resources;
   const bricks = p.grid.reduce((v, n) => v * (n + 2 * (p.shell ?? 2)), 1);
   return (
@@ -504,7 +489,7 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
           <div className="metric">
             Peak / budget
             <b>
-              {stats.peakMiB.toLocaleString()} / {stats.budgetMiB.toLocaleString()} MiB
+              {stats.peakMiB.toLocaleString("en-US")} / {stats.budgetMiB.toLocaleString("en-US")} MiB
             </b>
           </div>
           <div className="memory-track">
@@ -517,14 +502,19 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
           </div>
           <div className="metric">
             Time per solve
-            <b>~{stats.seconds < 60 ? Math.max(1, Math.round(stats.seconds)) + " s" : numeric(stats.seconds / 60, 2) + " min"}</b>
+            <b>
+              ~
+              {stats.seconds < 60
+                ? Math.max(1, Math.round(stats.seconds)) + " s"
+                : numeric(stats.seconds / 60, 2) + " min"}
+            </b>
           </div>
         </>
       )}
-      <details>
-        <summary>Resource limits</summary>
+      <Group name="Resource limits">
         <NumberBox
           label="Available RAM share"
+          help="Allow 5–80% of available RAM per job. The default is 40%. Estimates vary with hardware and convergence."
           unit="%"
           min={5}
           max={80}
@@ -533,6 +523,7 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
         />
         <NumberBox
           label="Time budget"
+          help="Set a time limit for the estimate. Zero disables the check. Actual time depends on hardware and convergence."
           unit="min"
           min={0}
           max={1440}
@@ -541,30 +532,15 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: Edit; mesh: 
         />
         {stats && (
           <p>
-            {stats.fallback ? "Assumed" : "Available"} RAM {stats.availableMiB.toLocaleString()} MiB ·{" "}
+            {stats.fallback ? "Assumed" : "Available"} RAM {stats.availableMiB.toLocaleString("en-US")} MiB ·{" "}
             {stats.fallback ? "fallback" : "at preview"}
           </p>
         )}
-        <p>5–80% per job · 40% default. Time budget 0 disables the check. Estimates can vary with hardware and convergence.</p>
-      </details>
+      </Group>
     </Group>
   );
 }
-export function Study3({
-  pending,
-  p,
-  issues,
-  jump,
-  study,
-  setStudy,
-}: {
-  p: Volume;
-  pending: boolean;
-  issues: Issue[];
-  jump: (i: Issue) => void;
-  study: Series;
-  setStudy: (s: Series) => void;
-}) {
+export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
@@ -573,78 +549,93 @@ export function Study3({
     setStudy({ ...study, key: k, kind, start: v - delta, end: v + delta });
   }
   return (
-    <>
-      <b>{physics[p.physics]}</b>
-      <Group name="Study setup">
-        <Choice
-          label="Study type"
-          value={study.kind}
-          choices={{
-            single: "Single solve",
-            sweep: "Parameter sweep",
-            convergence: "Mesh convergence",
-            sensitivity: "Sensitivity",
-            ...(p.physics === "wave" ? { pml: "PML sweep" } : {}),
-          }}
-          onChange={(k) => update(key, k as StudyKind)}
-        />
-        {["sweep", "sensitivity"].includes(study.kind) && (
-          <>
-            <Choice
-              label="Parameter"
-              value={key}
-              choices={Object.fromEntries(
-                Object.keys(params).map((k) => [k, k.startsWith("size") ? p.items[+k.slice(4)].name + " · size X" : k]),
-              )}
-              onChange={(k) => update(k, study.kind)}
-            />
-            <NumberBox
-              label="Start"
-              unit={params[key][1]}
-              value={study.start}
-              onChange={(v) => setStudy({ ...study, start: v })}
-            />
-            <NumberBox label="End" unit={params[key][1]} value={study.end} onChange={(v) => setStudy({ ...study, end: v })} />
-            {study.kind === "sweep" && (
-              <NumberBox
-                label="Samples"
-                integer
-                min={2}
-                max={8}
-                value={study.count}
-                onChange={(v) => setStudy({ ...study, count: v })}
-              />
+    <Group>
+      <Choice
+        label="Study type"
+        help={
+          study.kind === "pml"
+            ? "Compare 4, 8, 12 and 16 output layers."
+            : "Choose a single solve or compare solutions across parameter values or mesh sizes."
+        }
+        value={p.transient ? "time" : study.kind}
+        choices={{
+          single: "Single solve",
+          ...(!p.equations && ["heat","joule"].includes(p.physics) ? {time:"Time dependent"} : {}),
+          sweep: "Parameter sweep",
+          convergence: "Mesh convergence",
+          sensitivity: "Sensitivity",
+          ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
+        }}
+        onChange={k => {
+          if(k==="time"){
+            edit(d=>{d.transient={duration:1000,steps:20,initial:d.temperature}});
+            update(key,"single");
+          } else {
+            if(p.transient) edit(d=>{delete d.transient});
+            update(key,k as StudyKind);
+          }
+        }}
+      />
+      {p.transient && <>
+        <NumberBox label="Duration" unit="ns" min={1e-6} max={1e12} value={p.transient.duration}
+          onChange={v=>edit(d=>{d.transient!.duration=v})}/>
+        <NumberBox label="Time steps" min={1} max={200} integer value={p.transient.steps}
+          help="Implicit steps of equal length. Refine the time grid to check accuracy."
+          onChange={v=>edit(d=>{d.transient!.steps=v})}/>
+        <NumberBox label="Initial temperature" unit="K" min={0} max={1e6} value={p.transient.initial}
+          help="The fixed sink temperature applies from the first frame."
+          onChange={v=>edit(d=>{d.transient!.initial=v})}/>
+      </>}
+      {["sweep", "sensitivity"].includes(study.kind) && (
+        <>
+          <Choice
+            label="Parameter"
+            value={key}
+            choices={Object.fromEntries(
+              Object.keys(params).map((k) => [
+                k,
+                k.startsWith("eq.")
+                  ? p.equations![+k.split(".")[1]].name + " · " + k.split(".")[2]
+                  : k.startsWith("size")
+                    ? p.items[+k.slice(4)].name + " · size X"
+                    : k,
+              ]),
             )}
-          </>
-        )}
-        {study.kind === "convergence" && (
-          <p>
-            Compare 60%, 80% and 100% of the current intervals with scaled local spacing.
-            {p.physics === "scattering" &&
-              " Checks both changes in all three cross sections and final energy mismatch against 3%. PML thickness also varies."}
-            {p.physics === "wave" && p.pml > 0 ? " Z stays fixed to preserve PML depth." : ""}
-          </p>
-        )}
-        {study.kind === "pml" && <p>Compare 4, 8, 12 and 16 output layers.</p>}
-      </Group>
-      {(!pending || issues.length > 0) && (
-        <Group name="Model checks">
-          {issues.length ? (
-            issues.map((v, i) => (
-              <button className="issue3" key={i} onClick={() => jump(v)}>
-                <AlertTriangle />
-                {v.message} <ArrowRight />
-              </button>
-            ))
-          ) : (
-            <div className="valid3">
-              <Check />
-              Model inputs checked
-            </div>
+            onChange={(k) => update(k, study.kind)}
+          />
+          <NumberBox
+            label="Start"
+            unit={params[key][1]}
+            scaleWith={study.end} value={study.start}
+            onChange={(v) => setStudy({ ...study, start: v })}
+          />
+          <NumberBox
+            label="End"
+            unit={params[key][1]}
+            scaleWith={study.start} value={study.end}
+            onChange={(v) => setStudy({ ...study, end: v })}
+          />
+          {study.kind === "sweep" && (
+            <NumberBox
+              label="Samples"
+              integer
+              min={2}
+              max={32}
+              value={study.count}
+              onChange={(v) => setStudy({ ...study, count: v })}
+            />
           )}
-        </Group>
+        </>
       )}
-    </>
+      {study.kind === "convergence" && (
+        <p>
+          Compare 60%, 80% and 100% of the current intervals with scaled local spacing.
+          {p.physics === "scattering" &&
+            " Checks both changes in all three cross sections and final energy mismatch against 3%. PML thickness also varies."}
+          {p.physics === "wave" && p.pml > 0 ? " Z stays fixed to preserve PML depth." : ""}
+        </p>
+      )}
+    </Group>
   );
 }
 export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; field: DisplayField }) {
@@ -657,12 +648,37 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
       interpolate(r, field.values, a.map((v, k) => v + ((b[k] - v) * i) / 100) as Vec, field.corner),
     ]);
   }, [r, field, points]);
+  const chart=useRef<SVGSVGElement>(null);
+  const [cursor,mark]=useState<number|null>(null);
+  useEffect(()=>{
+    const scope=chart.current?.closest(".work3");
+    const track=(event:Event)=>{
+      const position=(event as CustomEvent).detail.position;
+      if(!position)return mark(null);
+      const [a,b]=points.slice(-2);
+      const delta=b.map((v,i)=>v-a[i]);
+      const t=delta.reduce((sum,d,i)=>sum+d*(position[i]-a[i]),0)/(Math.hypot(...delta)**2||1);
+      mark(Math.round(Math.min(1,Math.max(0,t))*100));
+    };
+    scope?.addEventListener("field-sample",track);
+    return ()=>scope?.removeEventListener("field-sample",track);
+  },[points]);
   if (!line.length) return null;
   const min = Math.min(...line.map((v) => v[1])),
     max = Math.max(...line.map((v) => v[1]));
   return (
     <Group name="Last two probes">
-      <svg viewBox="0 0 244 84" className="spark">
+      <svg ref={chart} viewBox="0 0 244 84" className="spark" preserveAspectRatio="none"
+        onPointerMove={event=>{
+          const rect=event.currentTarget.getBoundingClientRect();
+          const t=Math.max(0,Math.min(1,((event.clientX-rect.left)*244/rect.width-2)/240));
+          const [a,b]=points.slice(-2);
+          mark(Math.round(t*100));
+          const detail=a.map((v,i)=>v+t*(b[i]-v));
+          event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point",{detail}));
+        }}
+        onPointerLeave={event=>{mark(null);event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point"));}}>
+        {cursor!==null && <path d={"M"+(2+cursor*2.4)+" 0v84"} stroke="var(--ink)" strokeWidth=".5"/>}
         <polyline
           fill="none"
           stroke="currentColor"
@@ -671,7 +687,8 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
         />
       </svg>
       <p>
-        {numeric(line.at(-1)![0])} µm · {numeric(min)} – {numeric(max)} {field.unit}
+        {cursor!==null ? numeric(line[cursor][0])+" µm · "+numeric(line[cursor][1])+" "+field.unit :
+          numeric(line.at(-1)![0])+" µm · "+numeric(min)+" – "+numeric(max)+" "+field.unit}
       </p>
       <button
         onClick={() =>
@@ -687,19 +704,21 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
   );
 }
 
-export function Integrals({ r, p, field }: { r: VolumeResult; p: Volume; field: Scalar }) {
-  const [region, select] = useState(0);
+export function Integrals({ r, p, field, region, select }: {
+  r: VolumeResult; p: Volume; field: Scalar; region: number; select: (region: number) => void;
+}) {
+  const layers = p.items.filter((item) => item.op === "layer");
   const total = useMemo(() => {
     let volume = 0,
       area = 0,
       bulk = 0,
       border = 0;
     r.cells.forEach((tet, i) => {
-      if (region && r.labels[i] !== region) return;
+      if (region >= 0 && r.labels[i] !== region) return;
       volume += r.volumes[i];
       bulk += r.volumes[i] * (field.cellValues?.[i] ?? tet.reduce((v, j) => v + field.values[j] / 4, 0));
     });
-    for (const [a, b, c] of exterior(r, region)) {
+    for (const [a, b, c] of exterior(r, region, region<0)) {
       const u = r.points[a].map((v, k) => v - r.points[c][k]),
         v = r.points[b].map((x, k) => x - r.points[c][k]);
       const measure = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
@@ -709,32 +728,34 @@ export function Integrals({ r, p, field }: { r: VolumeResult; p: Volume; field: 
     return { volume, area, bulk, border };
   }, [region, field, r]);
   return (
-    <Group name="Integrals">
-      <Choice
-        label="Region"
-        value={String(region)}
-        choices={{ 0: "Domain", ...Object.fromEntries(p.items.filter((s) => s.op === "layer").map((s, i) => [i + 1, s.name])) }}
-        onChange={(s) => select(+s)}
-      />
-      <div className="metric">
-        Volume <b>{numeric(total.volume, 6)} µm³</b>
+    <Group name="Integrals" help="Surface integrals use interpolated nodal values over the whole fitted boundary.">
+      {layers.length > 0 && (
+        <Choice
+          label="Region"
+          value={String(region)}
+          choices={{ "-1": "Domain", ...Object.fromEntries([...new Set(r.labels)].map(label=>[label,layers[label-1]?.name??"Background"])) }}
+          onChange={(s) => select(+s)}
+        />
+      )}
+      <div role="group" aria-label="Volume" className="integral-measure">
+        <div className="metric">
+          Volume <b>{numeric(total.volume, 6)} µm³</b>
+        </div>
+        <div className="metric">
+          Mean <b>{total.volume ? formatQuantity(total.bulk / total.volume, field.unit, 6) : "—"}</b>
+        </div>
+        <div className="metric">
+          Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b>
+        </div>
       </div>
-      <div className="metric">
-        Volume integral{" "}
-        <b>
-          {numeric(total.bulk * 1e-18, 6)} ({field.unit}) m³
-        </b>
+      <div role="group" aria-label="Surface" className="integral-measure">
+        <div className="metric">
+          Surface area <b>{numeric(total.area, 6)} µm²</b>
+        </div>
+        <div className="metric">
+          Integral <b>{formatIntegral(total.border, field.unit, 2)}</b>
+        </div>
       </div>
-      <div className="metric">
-        Surface area <b>{numeric(total.area, 6)} µm²</b>
-      </div>
-      <div className="metric">
-        Surface integral{" "}
-        <b>
-          {numeric(total.border * 1e-12, 6)} ({field.unit}) m²
-        </b>
-      </div>
-      <p>Surface uses the interpolated nodal field.</p>
     </Group>
   );
 }
@@ -742,24 +763,30 @@ export function Integrals({ r, p, field }: { r: VolumeResult; p: Volume; field: 
 export function ProbeInput({ size, add }: { size: Vec; add: (pt: Vec) => void }) {
   const [point, setPoint] = useState<Vec>([0, 0, 0]);
   return (
-    <details>
-      <summary>Probe coordinates</summary>
-      {["X", "Y", "Z"].map((k, i) => (
-        <NumberBox
-          key={k}
-          label={"Probe " + k}
-          unit="µm"
-          min={-size[i] / 2}
-          max={size[i] / 2}
-          value={point[i]}
-          onChange={(v) => setPoint((pt) => pt.map((x, j) => (j === i ? v : x)) as Vec)}
-        />
-      ))}
-      <button onClick={() => add(point)}>
-        <Plus />
-        Add probe
-      </button>
-    </details>
+    <section className="point-input">
+      <h3>Point probe</h3>
+      <div className="probe-grid">
+        {["X", "Y", "Z"].map((k, i) => (
+          <NumberBox
+            key={k}
+            label={"Probe " + k}
+            shortLabel={k}
+            unit="µm"
+            min={-size[i] / 2}
+            max={size[i] / 2}
+            value={point[i]}
+            onChange={(v) => setPoint((pt) => pt.map((x, j) => (j === i ? v : x)) as Vec)}
+          />
+        ))}
+        <button
+          aria-label="Add probe"
+          data-help="Add a measurement at these coordinates. Two or more probes form a line profile."
+          onClick={() => add(point)}
+        >
+          <Plus />
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -795,14 +822,19 @@ export function Convergence({ runs, run }: { runs: Run[]; run: Run }) {
           Final energy mismatch {numeric(check.mismatch, 3)}%
         </p>
       )}
-      <select aria-label="Convergence quantity" value={quantity} onChange={(event) => select(event.target.value)}>
+      <Options label="Convergence quantity" value={quantity} onPick={(nextValue) => select(nextValue)}>
         {choices.map((q) => (
           <option key={q}>{q}</option>
         ))}
-      </select>
+      </Options>
       {last.count !== first.count && (
         <svg viewBox="0 0 240 54" className="spark" aria-label={quantity + " by tetrahedron count"}>
-          <polyline fill="none" stroke="currentColor" strokeWidth="1.5" points={plot.map((pt) => pt.join(",")).join(" ")} />
+          <polyline
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            points={plot.map((pt) => pt.join(",")).join(" ")}
+          />
           {plot.map(([x, y], i) => (
             <circle key={i} cx={x} cy={y} r={rows[i].id === run.id ? 4 : 2.5} fill="currentColor">
               <title>

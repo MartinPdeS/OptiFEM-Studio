@@ -1,19 +1,24 @@
-import { physicsKind, PhysicsMark } from "./modes";
+import {importLayout} from "./layoutImport";
+import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
+import { physicsKind } from "./modes";
+import { StudioBar } from "./StudioBar";
 import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Sun, Moon, FolderOpen, Save, Plus, X, Keyboard, Library, House, HardDrive, Check } from "lucide-react";
+import { X, HardDrive, Check } from "lucide-react";
 import { Gallery } from "./gallery";
 import { project, ExampleName, catalog, additions } from "./catalog";
-import { blank, parse, Project, download } from "./model";
+import { blank, parse, Project } from "./model";
 import { Modal } from "./controls";
 import { Workspace } from "./workspace";
-import { Preset, Study } from "./presets";
+import { Preset, Study, type GuidedState } from "./presets";
 import { Home, LocalCopy } from "./home";
 import "./app.css";
 import "./studio.css";
 type Doc = Project | Study;
-type Tab = { id: number; doc: Doc; dirty: boolean; local?: string };
+type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
+const requested = new URLSearchParams(location.search).get("example");
+const example = catalog.find(([name]) => name === requested)?.[0];
 const study: Study = { optifem: 1, settings: { preset: "EME cavity" } };
 const label = (d: Doc) => ("format" in d ? d.name : d.settings.preset);
 for (const edge of ["left", "right"]) {
@@ -21,9 +26,16 @@ for (const edge of ["left", "right"]) {
   if (size > 150 && size < 650) document.documentElement.style.setProperty("--" + edge, size + "px");
 }
 function App() {
-  const [tabs, update] = useState<Tab[]>([{ id: 1, doc: location.pathname === "/examples" ? study : blank(), dirty: false }]),
+  const [actions, mountActions] = useState<HTMLDivElement | null>(null);
+  const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
+  const snapshots = useRef(new Map<number, () => SectionState>());
+  const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
+
+  const [tabs, update] = useState<Tab[]>([
+      { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
+    ]),
     [id, focus] = useState(1);
-  const [home, goHome] = useState(location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
+  const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
   const visited = useRef(!home);
   const [copies, remember] = useState<LocalCopy[]>(() => {
     try {
@@ -91,12 +103,17 @@ function App() {
   document.documentElement.classList.toggle("light", light);
   const active = tabs.find((t) => t.id === id)!;
   useEffect(() => {
-    document.querySelector(".tabs .active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [id]);
+    const list = document.querySelector(".studio-bar .tabs");
+    const current = list?.querySelector(".active");
+    if (!list || !current) return;
+    const observer = new ResizeObserver(() => current.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [id, home, volume]);
   function launch(name: ExampleName) {
     add(name === "EME cavity" ? study : project(name));
   }
-  function add(doc: Doc, local?: string) {
+  function add(doc: Doc, local?: string, state?: SectionState, guided?: GuidedState) {
     const fresh = !visited.current;
     enter();
     if (local) {
@@ -106,14 +123,20 @@ function App() {
         return;
       }
     }
-    if (fresh && tabs.length === 1 && !active.dirty && !active.local && JSON.stringify(active.doc) === JSON.stringify(blank())) {
-      update([{ id: ++seq.current, doc, local, dirty: false }]);
+    if (
+      fresh &&
+      tabs.length === 1 &&
+      !active.dirty &&
+      !active.local &&
+      JSON.stringify(active.doc) === JSON.stringify(blank())
+    ) {
+      update([{ id: ++seq.current, doc, local, state, guided, dirty: false }]);
       focus(seq.current);
       show("");
       return;
     }
     const id = ++seq.current;
-    update((ts) => [...ts, { id, doc, local, dirty: false }]);
+    update((ts) => [...ts, { id, doc, local, state, guided, dirty: false }]);
     focus(id);
     show("");
   }
@@ -127,9 +150,18 @@ function App() {
     if (!next.length) add(blank());
     else if (id === t.id) focus(next.at(-1)!.id);
   }
-  function save(doc: Doc) {
-    download(JSON.stringify(doc, null, 2), (label(doc) || "project") + ".json");
-    edit(id, doc, false);
+  async function save(doc: Doc) {
+    try {
+      await saveArchive(
+        "format" in doc
+          ? { kind: "section", model: doc, state: snapshots.current.get(id)!() }
+          : { kind: "guided", model: doc, state: guidedSnapshots.current.get(id)!() },
+        label(doc),
+      );
+      update((ts) => ts.map((t) => (t.id === id && t.doc === doc ? { ...t, dirty: false } : t)));
+    } catch (e) {
+      show((e as Error).message);
+    }
   }
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
@@ -144,9 +176,22 @@ function App() {
   async function open(file?: File) {
     if (!file) return;
     try {
-      if (file.size > 128 * 1024) throw Error();
-      const doc = JSON.parse(await file.text());
-      if (doc.optifem === 1) {
+      if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
+        add(await importLayout(file));
+        return;
+      }
+      const archive = await openArchive(file);
+      if (archive.kind === "volume") {
+        if (
+          visited.current &&
+          !confirm("Open the volume and close all section tabs? Save any runs you want to keep first.")
+        )
+          return;
+        openVolume(archive);
+        return;
+      }
+      if (archive.kind === "guided") {
+        const doc = archive.model;
         const info = (await (await fetch("/api/examples")).json())[doc.settings.preset];
         if (
           !info?.settings ||
@@ -155,66 +200,41 @@ function App() {
           Object.keys(info.settings).some((k) => typeof info.settings[k] !== typeof doc.settings[k])
         )
           throw Error();
-        add(doc);
-      } else add(parse(doc));
-    } catch {
-      show("Unsupported project file");
+        add(doc, undefined, undefined, archive.state);
+      } else add(archive.model, undefined, archive.state);
+    } catch (error) {
+      show(error instanceof Error && error.message || "Unsupported project file");
     }
   }
+  if (volume) return <VolumeStudio initial={volume} />;
   return (
     <>
-      <header className="bar">
-        <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />
-        {home && <span className="studio-mark">Studio</span>}
-        <button hidden={home} title="Workspace home" onClick={() => (home ? enter() : goHome(true))}>
-          <House />
-        </button>
-        <button hidden={home} title="New project" onClick={() => add(blank())}>
-          <Plus />
-          <span>New</span>
-        </button>
-        <button hidden={home} title="Open project" onClick={() => input.current?.click()}>
-          <FolderOpen />
-          <span>Open</span>
-        </button>
-        <input
-          hidden
-          ref={input}
-          type="file"
-          accept=".json"
-          onChange={(e) => {
-            open(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        {!home && "format" in active.doc && (
-          <button className="local" title="Keep locally" onClick={keep}>
+      <StudioBar
+        home={home}
+        physics={"format" in active.doc ? physicsKind(active.doc) : undefined}
+        dimension={"format" in active.doc ? "2D" : "Guided"}
+        light={light}
+        onHome={() => goHome(true)}
+        onNew={() => add(blank())}
+        onOpen={() => input.current?.click()}
+        onExamples={() => show("Examples")}
+        onSave={() => save(active.doc)}
+        disableSave={"settings" in active.doc && !active.doc.settings.order}
+        localCopy={"format" in active.doc && (
+          <button title="Keep locally" aria-label="Keep locally" aria-pressed={saved === active.doc} onClick={keep}>
             {saved === active.doc ? <Check /> : <HardDrive />}
-            <span>{saved === active.doc ? "Saved" : "Keep locally"}</span>
           </button>
         )}
-        <button
-          hidden={home}
-          title="Save project"
-          disabled={"settings" in active.doc && !active.doc.settings.order}
-          onClick={() => save(active.doc)}
-        >
-          <Save />
-          <span>Save JSON</span>
-        </button>
-        <button hidden={home} className="browse" title="Examples" onClick={() => show("Examples")}>
-          <Library />
-          <span>Examples</span>
-        </button>
-        {home && <div className="grow" />}
-        <div hidden={home} className="tabs">
+        onShortcuts={() => show("Keyboard shortcuts")}
+        onTheme={() => {
+          localStorage.setItem("theme", light ? "dark" : "light");
+          theme(!light);
+        }}
+        mountActions={mountActions}
+      >
+        <div className="tabs">
           {tabs.map((t) => (
-            <div
-              key={t.id}
-              className={id === t.id ? "active" : ""}
-              data-physics={"format" in t.doc ? physicsKind(t.doc.physics) : undefined}
-            >
-              {"format" in t.doc && <PhysicsMark kind={physicsKind(t.doc.physics)} />}
+            <div key={t.id} className={id === t.id ? "active" : ""}>
               {id === t.id && "format" in t.doc ? (
                 <input
                   aria-label="Project name"
@@ -234,24 +254,18 @@ function App() {
               </button>
             </div>
           ))}
-          <button title="Add tab" onClick={() => add(blank())}>
-            <Plus />
-          </button>
         </div>
-
-        <button title="Keyboard shortcuts" onClick={() => show("Keyboard shortcuts")}>
-          <Keyboard />
-        </button>
-        <button
-          title="Switch theme"
-          onClick={() => {
-            localStorage.setItem("theme", light ? "dark" : "light");
-            theme(!light);
-          }}
-        >
-          {light ? <Moon /> : <Sun />}
-        </button>
-      </header>
+      </StudioBar>
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept=".ofem,.dxf,.gds,.gdsii"
+        onChange={(e) => {
+          open(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       {home && recover.length > 0 && (
         <div className="recovery">
           Unsaved drawings · {recover.length}
@@ -282,26 +296,42 @@ function App() {
       {home && (
         <Home
           newDrawing={() => add(blank())}
+          bend={() => {
+            const fiber = project("Step-index fiber");
+            fiber.name = "Bent fiber";
+            fiber.bend = { radius: 5, absorber: 7 };
+            fiber.study.res = 36;
+            fiber.study.order = 1;
+            add(fiber);
+          }}
           launch={launch}
-          examples={() => show("Examples")}
           open={() => input.current?.click()}
           resume={visited.current ? enter : undefined}
           drop={open}
           copies={copies}
           load={(copy) => add(copy.model, copy.id)}
           remove={(copy) => {
-            if (confirm("Remove " + copy.model.name + " from this browser?") && library(copies.filter((c) => c.id !== copy.id))) {
+            if (
+              confirm("Remove " + copy.model.name + " from this browser?") &&
+              library(copies.filter((c) => c.id !== copy.id))
+            ) {
               update((ts) => ts.map((t) => (t.local === copy.id ? { ...t, local: undefined, dirty: true } : t)));
               mark(null);
             }
           }}
         />
       )}
-      {tabs.map(({ id: key, doc }) =>
+      {tabs.map(({ id: key, doc, state, guided }) =>
         "format" in doc ? (
           <Workspace
+            actions={actions}
             key={key}
             initial={doc}
+            session={state}
+            register={(snapshot) => {
+              if (snapshot) snapshots.current.set(key, snapshot);
+              else snapshots.current.delete(key);
+            }}
             active={!home && key === id}
             light={light}
             save={save}
@@ -309,7 +339,18 @@ function App() {
             launch={launch}
           />
         ) : (
-          <Preset key={key} doc={doc} active={!home && key === id} light={light} change={(p, dirty) => edit(key, p, dirty)} />
+          <Preset
+            key={key}
+            doc={doc}
+            session={guided}
+            register={(snapshot) => {
+              if (snapshot) guidedSnapshots.current.set(key, snapshot);
+              else guidedSnapshots.current.delete(key);
+            }}
+            active={!home && key === id}
+            light={light}
+            change={(p, dirty) => edit(key, p, dirty)}
+          />
         ),
       )}
       {modal && (
@@ -317,7 +358,7 @@ function App() {
           {modal === "Examples" ? (
             <Gallery catalog={catalog} additions={additions} open={launch} note="Opens in a new tab" />
           ) : modal === "Browser storage full" ? (
-            <p>Save a JSON file to keep this model.</p>
+            <p>Save an .ofem file to keep this model.</p>
           ) : modal === "Keyboard shortcuts" ? (
             [
               ["Commands", "⌘ / Ctrl + K"],
@@ -341,7 +382,7 @@ function App() {
               </div>
             ))
           ) : (
-            <p>Open a version 1 or 2 OptiFEM JSON file up to 128 KiB.</p>
+            <p>Choose an OptiFEM Studio .ofem archive (up to 256 MiB expanded).</p>
           )}
         </Modal>
       )}
@@ -352,3 +393,7 @@ createRoot(document.getElementById("root")!).render(
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
 );
 import "./workbench.css";
+import "./bench.css";
+import "./materials/materials.css";
+import "./help.css";
+import "./studioBar.css";

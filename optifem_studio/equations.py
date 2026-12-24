@@ -1,0 +1,114 @@
+"""Compile declarative steady scalar equations into OptiFEM weak forms."""
+
+import re
+import numpy as np
+import OptiFEM as fem
+from .builder import _number
+
+
+def solve_equations(*, space, labels, equations, progress=None):
+    """Solve coupled diffusion, reaction and transport on a shared linear mesh.
+
+    Parameters
+    ----------
+    space : OptiFEM.FunctionSpace
+        Linear triangles or tetrahedra, in meters.
+    labels : array_like
+        Material index per cell, zero for the background.
+    equations : list of dict
+        One to four scalar fields with SI coefficients and Cartesian face data.
+    progress : callable, optional
+        Receives solver stages.
+
+    Returns
+    -------
+    tuple
+        Named nodal values, volume means and projected relative residual.
+    """
+    if not isinstance(equations, list) or not 1 <= len(equations) <= 4:
+        raise ValueError("Define one to four equations.")
+    dimension = space.points.shape[1]
+    names = []
+    for row in equations:
+        if (
+            not isinstance(row, dict)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,30}", str(row.get("name", "")))
+            or not isinstance(row.get("name"), str)
+            or not isinstance(row.get("unit"), str)
+        ):
+            raise ValueError("Use simple field identifiers and text units.")
+        names.append(row["name"])
+    if len(set(names)) != len(names):
+        raise ValueError("Each dependent variable needs a unique name.")
+    if len(names) * len(space.points) > 40000:
+        raise ValueError("Reduce the grid to at most 40,000 custom scalar unknowns.")
+    if progress:
+        progress(stage="Assembling weak forms")
+    mixed = fem.MixedSpace(space=space, fields=dict.fromkeys(names, 1))
+    blocks, sources, fixed = {}, {}, {}
+    surface = np.zeros(mixed.size)
+    facets = space.boundary_facets
+    vertices = space.points[facets]
+    for index, row in enumerate(equations):
+        name = names[index]
+        coefficients = {}
+        regions = row["regions"]
+        if not isinstance(regions, dict) or not all(isinstance(item, dict) for item in regions.values()):
+            raise ValueError("Expected material coefficient overrides.")
+        if any(not region.isdecimal() or int(region) not in labels for region in regions):
+            raise ValueError("A material override no longer has cells. Reassign it in Equations.")
+        if not isinstance(row["drift"], list):
+            raise ValueError("Supply drift coefficients as an array.")
+        for key in ("diffusion", "reaction", "source"):
+            lower = 1e-30 if key == "diffusion" else -1e18
+            values = np.full(len(labels), _number(value=row[key], low=lower), dtype=float)
+            for region, item in regions.items():
+                values[np.asarray(labels) == int(region)] = _number(value=item[key], low=lower)
+            coefficients[key] = values
+        sources[name] = coefficients["source"]
+        matrix = space.stiffness(coefficient=coefficients["diffusion"]) + space.mass(coefficient=coefficients["reaction"])
+        velocity = [_number(value=v) for v in row["drift"]]
+        if len(velocity) != dimension:
+            raise ValueError("Supply one drift coefficient per axis.")
+        if any(velocity):
+            matrix = matrix + fem.AffineElements(space=space).advection(velocity=velocity)
+        blocks[name, name] = matrix
+        if not isinstance(row["coupling"], list) or len(row["coupling"]) != len(names):
+            raise ValueError("Coupling width must match the field count.")
+        for other, value in zip(names, row["coupling"]):
+            if _number(value=value):
+                if other == name:
+                    raise ValueError("Use reaction for the diagonal term.")
+                blocks[name, other] = space.mass(coefficient=value)
+        if (
+            not any(row["coupling"])
+            and not np.any(coefficients["reaction"])
+            and isinstance(row["faces"], list)
+            and not any(isinstance(c, dict) and c.get("kind") == "fixed" for c in row["faces"])
+        ):
+            raise ValueError("Add a reference boundary or reaction for " + name)
+        dofs = mixed.dofs(field=name)
+        if not isinstance(row["faces"], list) or len(row["faces"]) != 2 * dimension:
+            raise ValueError("Set conditions for every outer face.")
+        for face, condition in enumerate(row["faces"]):
+            if not isinstance(condition, dict) or condition.get("kind") not in ("fixed", "flux"):
+                raise ValueError("Choose fixed value or outward normal derivative times diffusivity.")
+            axis = face // 2
+            coord = space.points[:, axis]
+            limit = coord.max() if face % 2 else coord.min()
+            mask = (abs(vertices[:, :, axis] - limit) <= np.ptp(coord) * 1e-10).all(axis=1)
+            value = _number(value=condition["value"])
+            if condition["kind"] == "fixed":
+                for node in dofs[np.unique(facets[mask])]:
+                    if fixed.setdefault(node, value) != value:
+                        raise ValueError(f"Conflicting prescribed values on {name} at a shared corner.")
+            elif value:
+                surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * value)
+    if progress:
+        progress(stage="Solving coupled equations")
+    system = fem.ConstrainedSystem(matrix=mixed.assemble(blocks=blocks), dofs=list(fixed), values=list(fixed.values()))
+    result = system.solve(rhs=mixed.load(sources=sources) + surface)
+    weights = space.integral_weights()
+    fields = [(row["name"], row["unit"], result.values[mixed.dofs(field=row["name"])]) for row in equations]
+    metrics = [[f"Mean {name} ({unit})", float(weights @ values / weights.sum())] for name, unit, values in fields]
+    return fields, metrics, float(result.relative_residual[0])

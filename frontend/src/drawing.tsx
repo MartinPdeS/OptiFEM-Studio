@@ -1,5 +1,9 @@
+import { formatQuantity } from "./quantities";
+import { sampleAt } from "./ResultTools";
+import { FieldRaster } from "./fieldRaster";
+import { companionVector, recoverCorners, crossing, levels, fraction } from "./fieldScale";
 import { Palette, palettes, cellAt } from "./analysis";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useMemo } from "react";
 import {
   Project,
   Shape,
@@ -18,11 +22,21 @@ import {
 } from "./model";
 
 type Props = {
+  streamlines:boolean;
+  selectRegion:(index:number)=>void;
+  selectedCell: number;
+  path: Point[] | null;
+  drawPath: (points: Point[]) => void;
+  profile: boolean;
+  contours: boolean;
+  smoothMap: boolean;
+  contourLabels: boolean;
+  scaleBar: boolean;
+  materialsOnly: boolean;
   ids: number[];
   pick: (ids: number[], append: boolean) => void;
   edge: (index: number) => void;
   inspect: (index: number) => void;
-  menu: (x: number, y: number) => void;
   measure: boolean;
   distance: (s: string) => void;
   editDimension: (key: "w" | "h") => void;
@@ -36,6 +50,7 @@ type Props = {
   labels: boolean;
   grid: boolean;
   outlines: boolean;
+  vectors: boolean;
   zoomTo: (v: number) => void;
   project: Project;
   selected: Selection;
@@ -53,21 +68,104 @@ type Props = {
   light: boolean;
   commit: (p: Project, index: number) => void;
   select: (key: Selection) => void;
+  placingProbe: boolean;
   probe: (point: Point) => void;
   message: (text: string) => void;
   cancel: () => void;
 };
-type Drag = { x: number; y: number; pan?: boolean; kind?: Kind; original?: Shape; corner?: Point; draft?: Shape };
+type Drag = {
+  dimension?: "w" | "h";
+  x: number;
+  y: number;
+  pan?: boolean;
+  kind?: Kind;
+  original?: Shape;
+  corner?: Point;
+  draft?: Shape;
+};
+type ResultLayer = {
+  key: unknown[];
+  image: HTMLCanvasElement;
+  arrows?: Path2D;
+};
+
 export function Drawing(props: Props) {
+  const pointer=useRef<HTMLSpanElement>(null);
+  const flowCanvas=useRef<HTMLCanvasElement>(null);
+  const transform=useRef({cx:0,cy:0,scale:1,width:0,height:0});
+  const data=props.data;
+  const values=props.active && props.view==="result" && props.smoothMap && data?.fields[props.fieldIndex]?.values;
+  const recovered=useMemo(()=>data && values ? recoverCorners(data,values):undefined,[data,values]);
+  const vectors=data && props.view==="result" && props.streamlines &&
+    companionVector(data.fields.filter(f=>f.planar),data.fields[props.fieldIndex]?.name)?.planar;
+  useLayoutEffect(()=>{
+    if(!props.active||!vectors||!data)return;
+    const target=flowCanvas.current!,ctx=target.getContext("2d")!;
+    const worker=new Worker("/assets/flowWorker.js");
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame=0;
+    worker.onmessage=({data:lines}:{data:Point[][]})=>{
+      const path=new Path2D();
+      for(const line of lines){
+        path.moveTo(...line[0]);
+        for(let i=1;i<line.length;i++)path.lineTo(...line[i]);
+      }
+      let last=-Infinity;
+      const paint=(time:number)=>{
+        frame=requestAnimationFrame(paint);
+        if(time-last<32 || !target.clientWidth)return;
+        last=time;
+        const {cx,cy,scale,width,height}=transform.current;
+        const ratio=window.devicePixelRatio||1;
+        if(target.width!==Math.round(width*ratio))target.width=Math.round(width*ratio);
+        if(target.height!==Math.round(height*ratio))target.height=Math.round(height*ratio);
+        ctx.setTransform(ratio,0,0,ratio,0,0);
+        ctx.clearRect(0,0,width,height);
+        ctx.translate(cx,cy);
+        ctx.scale(scale,-scale);
+        ctx.lineWidth=2.3/scale;
+        ctx.strokeStyle="rgba(10,20,36,.55)";
+        ctx.setLineDash([]);
+        ctx.stroke(path);
+        ctx.lineWidth=1.3/scale;
+        ctx.strokeStyle="white";
+        ctx.setLineDash([9/scale,8/scale]);
+        ctx.lineDashOffset=reduced?0:-time*.035/scale;
+        ctx.stroke(path);
+      };
+      frame=requestAnimationFrame(paint);
+    };
+    worker.postMessage({mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
+    return ()=>{worker.terminate();cancelAnimationFrame(frame);ctx.resetTransform();ctx.clearRect(0,0,target.width,target.height)};
+  },[props.active,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
+  const resultLayer = useRef<ResultLayer | null>(null);
+  const raster = useRef<FieldRaster | null>(null);
+  useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);
   const node = useRef<HTMLCanvasElement>(null),
     coords = useRef<HTMLSpanElement>(null);
   const pan = useRef<Point>([0, 0]),
     polygon = useRef<Point[]>([]);
   useLayoutEffect(() => {
-    if (!props.active) return;
+    if (!props.active) {
+      resultLayer.current = null;
+      return;
+    }
     const canvas = node.current!,
       ctx = canvas.getContext("2d")!;
-    const { tool, view, data: modelData, fieldIndex, point, vertical, showMesh, snap, zoom, busy, probe, message } = props;
+    const {
+      tool,
+      view,
+      data: modelData,
+      fieldIndex,
+      point,
+      vertical,
+      showMesh,
+      snap,
+      zoom,
+      busy,
+      probe,
+      message,
+    } = props;
     // Pointer moves edit a private draft. Commit just one undo entry on release.
     const p = structuredClone(props.project);
     let selected = props.selected;
@@ -85,11 +183,13 @@ export function Drawing(props: Props) {
           ctx.isPointInPath(path(s), (e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio),
       );
     };
-    const group = (id: number) => p.items.flatMap((s, i) => (i === id || (s.group && s.group === p.items[id]?.group) ? [i] : []));
+    const group = (id: number) =>
+      p.items.flatMap((s, i) => (i === id || (s.group && s.group === p.items[id]?.group) ? [i] : []));
 
     if (tool !== "polygon") polygon.current = [];
     const vertices = polygon.current;
     let [panX, panY] = pan.current;
+    let copyOnMove = false;
     let drag: Drag | null = null,
       width = 0,
       height = 0,
@@ -148,39 +248,31 @@ export function Drawing(props: Props) {
       ctx.stroke();
     }
     function paintLayers() {
-      // Compose each Boolean group on a transparent surface before stacking it.
-      const temp = document.createElement("canvas");
-      temp.width = canvas.width;
-      temp.height = canvas.height;
-      const brush = temp.getContext("2d")!;
-      brush.setTransform(ctx.getTransform());
-      let invisible = false;
-      for (let i = 0; i < p.items.length; i++) {
-        const s = p.items[i];
-        if (s.op === "layer") {
-          if (i) ctx.drawImage(temp, 0, 0, width, height);
-          brush.clearRect(0, 0, width, height);
-          brush.fillStyle = color(i);
+      // Paint each additive path through its subsequent cuts. Later unions
+      // start a new contribution, so an earlier cut cannot eat a later union.
+      let layer = 0;
+      for (const [i, shape] of p.items.entries()) {
+        if (shape.op === "layer") layer = i;
+        if (p.items[layer].hidden || shape.hidden || (shape.op !== "layer" && shape.op !== "union")) continue;
+        ctx.save();
+        for (let j=i+1;j<p.items.length && p.items[j].op!=="layer";j++) {
+          const tool=p.items[j];
+          if (tool.hidden || tool.op==="union") continue;
+          const clip=path(tool);
+          if (tool.op==="subtract") {
+            clip.rect(0,0,width,height);
+            ctx.clip(clip,"evenodd");
+          } else ctx.clip(clip);
         }
-        if (s.op === "layer") invisible = !!s.hidden;
-        if (invisible || s.hidden) continue;
-        brush.globalCompositeOperation = (
-          {
-            layer: "source-over",
-            union: "source-over",
-            subtract: "destination-out",
-            intersect: "destination-in",
-          } as const
-        )[s.op];
-        brush.fill(path(s));
+        ctx.fillStyle=color(layer);
+        ctx.fill(path(shape));
+        ctx.restore();
       }
-      ctx.drawImage(temp, 0, 0, width, height);
     }
     const colors = palettes[props.palette];
     const { low, high, log } = props;
     const floor = log ? Math.max(low, high * 1e-6) : low;
-    const normalize = (v: number) =>
-      high === low ? 0.5 : log ? Math.log(Math.max(floor, v) / floor) / Math.log(high / floor) : (v - low) / (high - low);
+    const normalize = (v: number) => fraction(v,low,high,log);
     function shade(t: number) {
       const u = clamp(t, 0, 1) * (colors.length - 1),
         i = Math.min(Math.floor(u), colors.length - 2);
@@ -189,33 +281,116 @@ export function Drawing(props: Props) {
         [1, 3, 5]
           .map((k) =>
             Math.round(
-              parseInt(colors[i].slice(k, k + 2), 16) * (1 - u + i) + parseInt(colors[i + 1].slice(k, k + 2), 16) * (u - i),
+              parseInt(colors[i].slice(k, k + 2), 16) * (1 - u + i) +
+                parseInt(colors[i + 1].slice(k, k + 2), 16) * (u - i),
             ),
           )
           .join(",") +
         ")"
       );
     }
+    const field = view === "result" ? modelData?.fields[fieldIndex] : undefined;
+    const vector = field && modelData && companionVector(modelData.fields.filter(f => f.planar), field.name);
+
     function paintMesh() {
       if (!modelData) return;
-      const field = view === "result" ? modelData.fields[fieldIndex] : null;
       const points = modelData.points.map(([x, y]): Point => [px(x), py(y)]);
+      let corners: number[][] | undefined;
+      if (field && recovered) {
+        try {
+          raster.current ??= new FieldRaster();
+          corners = recovered;
+          raster.current.draw(ctx,width,height,points,modelData.cells,corners,props.palette,low,high,log);
+        } catch {
+          corners = undefined;
+          props.message("Smooth maps require WebGL 2. Showing raw elements.");
+        }
+      }
       ctx.lineWidth = 0.6;
-      modelData.cells.forEach(([a, b, c], i) => {
+      if (!corners || showMesh) modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
-        ctx.fillStyle = field ? shade(normalize(field.values[i])) : id ? color(id - 1) : "#283b50";
+        ctx.fillStyle = field
+          ? shade(normalize(field.values[i]))
+          : modelData.quality[i] < 0.1
+            ? "#ff504b"
+            : id
+              ? color(id - 1)
+              : "#283b50";
         ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : "rgba(181,212,237,.6)";
         ctx.beginPath();
         ctx.moveTo(...points[a]);
         ctx.lineTo(...points[b]);
         ctx.lineTo(...points[c]);
         ctx.closePath();
-        ctx.fill();
+        if (!corners) ctx.fill();
         ctx.stroke();
       });
+      if (view === "mesh" && modelData.cells[props.selectedCell]) {
+        const [a, b, c] = modelData.cells[props.selectedCell];
+        ctx.beginPath();
+        ctx.moveTo(...points[a]);
+        ctx.lineTo(...points[b]);
+        ctx.lineTo(...points[c]);
+        ctx.closePath();
+        ctx.fillStyle = "#ffbb55";
+        ctx.fill();
+        ctx.strokeStyle = "#142536";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       if (field) {
+        if (props.contours && corners && high > low) {
+          const values = levels(low, high, log);
+          const labels = new Map<number,Point>();
+          ctx.beginPath();
+          modelData.cells.forEach((tri,i)=>{
+            const v = corners![i], min = Math.min(...v), max = Math.max(...v);
+            const coordinates = tri.map(n=>points[n]);
+            for (const iso of values) {
+              if (min >= iso || max < iso) continue;
+              const [a,b] = crossing(coordinates,v,iso);
+              if (!b) continue;
+              if (props.contourLabels && values.indexOf(iso)%2===0 && !labels.has(iso) && a[0]>56 && a[0]<width-56 && a[1]>32 && a[1]<height-90 &&
+                  [...labels.values()].every(([x,y])=>Math.abs(a[0]-x)>83 || Math.abs(a[1]-y)>32)) {
+                labels.set(iso,[a[0],a[1]]);
+              }
+              ctx.moveTo(a[0],a[1]);
+              ctx.lineTo(b[0],b[1]);
+            }
+          });
+          ctx.strokeStyle="rgba(10,18,38,.48)";
+          ctx.lineWidth=2;
+          ctx.stroke();
+          ctx.strokeStyle="rgba(255,255,255,.82)";
+          ctx.lineWidth=.85;
+          ctx.stroke();
+          ctx.save();
+          ctx.font="11px system-ui";
+          ctx.textAlign="center";
+          for(const [iso,[x,y]] of labels) {
+            const text=formatQuantity(iso,field.unit,4);
+            const w=ctx.measureText(text).width+10;
+            ctx.fillStyle="#101826dd";
+            ctx.beginPath();ctx.roundRect(x-w/2,y-9,w,18,4);ctx.fill();
+            ctx.fillStyle="#fff";ctx.fillText(text,x,y+4);
+          }
+          ctx.restore();
+        } else if (props.contours && high > low) {
+          const edges = new Map<number, number>();
+          ctx.strokeStyle = "rgba(16,24,39,.63)";
+          ctx.lineWidth = 1;
+          modelData.cells.forEach((cell, i) => {
+            const band = Math.floor(clamp(normalize(field.values[i]), 0, 0.999999) * 10);
+            cell.forEach((a, k) => {
+              const b = cell[(k + 1) % 3],
+                id = Math.min(a, b) * points.length + Math.max(a, b);
+              if (edges.has(id) && edges.get(id) !== band) segment(...points[a], ...points[b]);
+              edges.set(id, band);
+            });
+          });
+        }
         if (props.outlines) {
-          ctx.strokeStyle = "rgba(255,255,255,.82)";
+          ctx.strokeStyle = "rgba(255,255,255,.58)";
           ctx.lineWidth = 1.15;
           const edges = new Map<number, number>();
           modelData.cells.forEach((cell, i) =>
@@ -227,14 +402,70 @@ export function Drawing(props: Props) {
             }),
           );
         }
+      }
+    }
+
+    function paintAnnotations(layer: ResultLayer | null) {
+      if (field) {
         ctx.strokeStyle = "rgba(255,255,255,.7)";
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 5]);
         const x = px(point?.[0] ?? 0),
           y = py(point?.[1] ?? 0);
-        if (vertical) segment(x, py(-p.h / 2), x, py(p.h / 2));
-        else segment(px(-p.w / 2), y, px(p.w / 2), y);
+        if (props.path) {
+          ctx.setLineDash([]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "white";
+          ctx.fillStyle = "#10223a";
+          props.path.forEach(([a, b], i) => {
+            if (i) segment(px(props.path![i - 1][0]), py(props.path![i - 1][1]), px(a), py(b));
+            ctx.beginPath();
+            ctx.arc(px(a), py(b), 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        } else if (props.profile && vertical) segment(x, py(-p.h / 2), x, py(p.h / 2));
+        else if (props.profile) segment(px(-p.w / 2), y, px(p.w / 2), y);
         ctx.setLineDash([]);
+      }
+      if (props.vectors && vector?.planar && modelData) {
+        const arrows = layer?.arrows ?? new Path2D();
+        if (!layer?.arrows) {
+          const maximum = vector.values.reduce((a, b) => Math.max(a, b), 0);
+          const occupied = new Set<string>();
+          const spacing = clamp(Math.sqrt(width*height/850),22,38);
+          vector.planar.forEach(([u, v], i) => {
+            const magnitude = Math.hypot(u, v);
+            const length = (19 * magnitude) / maximum;
+            if (!(length > 1) || !Number.isFinite(length)) return;
+            const [a, b, c] = modelData.cells[i];
+            const points = modelData.points;
+            const x = (px(points[a][0]) + px(points[b][0]) + px(points[c][0])) / 3;
+            const y = (py(points[a][1]) + py(points[b][1]) + py(points[c][1])) / 3;
+            if(x < -12 || x > width+12 || y < -12 || y > height+12)return;
+            const key = Math.floor(x / spacing) + "," + Math.floor(y / spacing);
+            if (occupied.has(key)) return;
+            occupied.add(key);
+            // Canvas y increases downwards. Rotate the shaft and both wings in screen space.
+            const dx = u / magnitude, dy = -v / magnitude;
+            const endX = x + dx * length / 2, endY = y + dy * length / 2;
+            const tip = Math.min(4.5, length * 0.55);
+            arrows.moveTo(endX - dx * length, endY - dy * length);
+            arrows.lineTo(endX, endY);
+            for (const side of [-0.6, 0.6]) {
+              arrows.moveTo(endX - tip * (dx + side * dy), endY - tip * (dy - side * dx));
+              arrows.lineTo(endX, endY);
+            }
+          });
+          if (layer) layer.arrows = arrows;
+        }
+        ctx.save();
+        ctx.strokeStyle = "#fff";
+        ctx.shadowColor = "#102335";
+        ctx.shadowBlur = 2;
+        ctx.lineWidth = 1.35;
+        ctx.stroke(arrows);
+        ctx.restore();
       }
       if (point && field) {
         ctx.strokeStyle = "white";
@@ -244,7 +475,7 @@ export function Drawing(props: Props) {
       }
     }
     function draw() {
-      const ratio = window.devicePixelRatio || 1;
+      const ratio = Math.max(window.devicePixelRatio || 1, Number(canvas.dataset.captureRatio)||0);
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
@@ -267,9 +498,27 @@ export function Drawing(props: Props) {
         top = py(p.h / 2),
         w = p.w * scale,
         h = p.h * scale;
+      transform.current={cx,cy,scale,width,height};
       const step = gridStep();
-      ctx.fillStyle = css.backgroundColor;
-      ctx.fillRect(0, 0, width, height);
+      // Keep one display-sized snapshot below the interactive overlays. Bypass
+      // the cache during drags and high-resolution capture (32 MiB RGBA limit).
+      const cacheable = vector?.planar && !drag && !canvas.dataset.captureRatio &&
+        canvas.width * canvas.height <= 8 * 1024 * 1024;
+      const key = [modelData, fieldIndex, low, high, log, props.palette, props.smoothMap,
+        showMesh, props.contours, props.contourLabels, props.outlines, props.grid,
+        css.backgroundColor, ink("grid"), ink("axis"), width, height, ratio, cx, cy, scale, p.w, p.h];
+      const previous = resultLayer.current;
+      let layer = cacheable && previous && key.every((value, i) => previous.key[i] === value)
+        ? previous : null;
+      if (layer) {
+        ctx.save();
+        ctx.resetTransform();
+        ctx.drawImage(layer.image, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = css.backgroundColor;
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.font = "11px ui-monospace, Menlo, monospace";
       ctx.fillStyle = ink("mute");
       ctx.save();
@@ -281,7 +530,7 @@ export function Drawing(props: Props) {
       ctx.clip();
       ctx.strokeStyle = ink("grid");
       ctx.lineWidth = 0.6;
-      if (props.grid) {
+      if (props.grid && !layer) {
         for (let i = -Math.floor((w / (2 * step * scale)) * 5); i <= Math.floor((w / (2 * step * scale)) * 5); i++) {
           const x = px((i * step) / 5);
           ctx.globalAlpha = i % 5 === 0 ? 1 : 0.46;
@@ -327,7 +576,18 @@ export function Drawing(props: Props) {
           }
           ctx.font = "11px ui-monospace,Menlo,monospace";
         }
-      } else paintMesh();
+      } else if (!layer) {
+        paintMesh();
+        if (cacheable) {
+          const image = previous?.image ?? document.createElement("canvas");
+          image.width = canvas.width;
+          image.height = canvas.height;
+          image.getContext("2d")!.drawImage(canvas, 0, 0);
+          layer = { key, image };
+        }
+      }
+      resultLayer.current = layer;
+      if (field) paintAnnotations(layer);
       ctx.restore();
       ctx.strokeStyle = ink("axis");
       ctx.lineWidth = 1;
@@ -380,7 +640,7 @@ export function Drawing(props: Props) {
           else segment(left, top + (3 - f) * h, left + w, top + (3 - f) * h);
         }
       }
-      if (view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
+      if (!props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
         const s = shape()!;
         ctx.strokeStyle = ink("blue");
         ctx.lineWidth = 1.5;
@@ -423,15 +683,29 @@ export function Drawing(props: Props) {
         const field = modelData.fields[fieldIndex],
           lo = floor,
           hi = high;
+        if (props.scaleBar && width>255) {
+          const target = Math.min(width*.22,110)/scale;
+          const decade = 10 ** Math.floor(Math.log10(target));
+          const length = (target/decade >= 5 ? 5 : target/decade >= 2 ? 2 : 1)*decade;
+          const start = width-48-length*scale;
+          ctx.save();
+          ctx.strokeStyle = ctx.fillStyle = ink("ink");
+          ctx.lineWidth=1.5;
+          segment(start,height-49,width-48,height-49);
+          for (const x of [start,width-48]) segment(x,height-53,x,height-45);
+          ctx.textAlign="right";
+          ctx.fillText(numeric(length)+" µm",start-7,height-45);
+          ctx.restore();
+        }
         const grad = ctx.createLinearGradient(46, 0, width - 46, 0);
         colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
         ctx.fillStyle = lo === hi ? shade(0.5) : grad;
         ctx.fillRect(46, height - 31, width - 92, 8);
         ctx.fillStyle = ink("mute");
         ctx.textAlign = "left";
-        ctx.fillText((floor > low ? "≤" : "") + numeric(lo), 46, height - 6);
+        ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
         ctx.textAlign = "right";
-        ctx.fillText(numeric(hi), width - 46, height - 6);
+        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), width - 46, height - 6);
         ctx.textAlign = "center";
         ctx.fillText((log ? "log · " : "") + field.unit, width / 2, height - 6);
       }
@@ -445,22 +719,48 @@ export function Drawing(props: Props) {
         ctx.font = "11px ui-monospace,Menlo,monospace";
         edges.forEach(([a, b, c, d], i) => {
           const labels = [];
+          let missing = false;
           for (const key of ["electric", "heat"] as const) {
             if (key === "heat" ? !p.physics.heat : p.physics.electric === "off") continue;
             const condition = p.bc[key][i];
+            if (!(key === "heat" && p.transient) && !p.bc[key].some((b) => b.type === "fixed" || (key === "heat" && b.type === "film" && b.value > 0))) {
+              missing = true;
+              labels.push(key === "heat" ? "Set sink" : "Set voltage");
+            }
+            if (condition.type === "flux" && condition.value !== 0) {
+              const direction = Math.sign(condition.value);
+              ctx.strokeStyle = "#ffb467";
+              ctx.lineWidth = 1.6;
+              for (const fraction of [0.24, 0.76]) {
+                ctx.save();
+                ctx.translate(a + (c - a) * fraction, b + (d - b) * fraction);
+                ctx.rotate([0, Math.PI, -Math.PI / 2, Math.PI / 2][i] + (direction < 0 ? Math.PI : 0));
+                segment(-12, 0, 12, 0);
+                segment(7, -4, 12, 0);
+                segment(7, 4, 12, 0);
+                ctx.restore();
+              }
+            }
             if (condition.type === "fixed") labels.push(condition.value + (key === "heat" ? " K" : " V"));
-            else if (condition.type !== "free") labels.push(title(condition.type));
+            else if (condition.type === "film") labels.push("h " + numeric(condition.value) + " · " + numeric(condition.ambient) + " K");
+            else if (condition.type === "flux") labels.push(numeric(condition.value) + (key === "heat" ? " W/m²" : p.physics.electric === "static" ? " C/m²" : " A/m²"));
+            else if (!missing && key === "heat") labels.push("Insulated");
           }
-          if (p.physics.optical) labels.push((i === 0 ? p.bc.left : i === 2 ? p.bc.bottom : null) === "magnetic" ? "PMC" : "PEC");
+          if (p.physics.optical)
+            labels.push((i === 0 ? p.bc.left : i === 2 ? p.bc.bottom : null) === "magnetic" ? "PMC" : "PEC");
           if (!labels.length) return;
-          ctx.strokeStyle = ctx.fillStyle = i === props.face ? "#e29435" : ink("blue");
+          ctx.strokeStyle = ctx.fillStyle = missing ? "#ff7169" : i === props.face ? "#e29435" : ink("blue");
           ctx.lineWidth = 3;
           segment(a, b, c, d);
           ctx.textAlign = i === 0 ? "left" : i === 1 ? "right" : "center";
-          ctx.fillText(labels.join(" / "), (a + c) / 2 + (i === 0 ? 8 : i === 1 ? -8 : 0), (b + d) / 2 + (i === 2 ? -8 : 16));
+          ctx.fillText(
+            labels.join(" / "),
+            (a + c) / 2 + (i === 0 ? 8 : i === 1 ? -8 : 0),
+            (b + d) / 2 + (i === 2 ? -8 : 16),
+          );
         });
       }
-      if (view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
+      if (!props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
         const obj = (drag?.draft ?? shape())!;
         const y = py(obj.y + obj.h / 2) - 14;
         const x = px(obj.x),
@@ -486,7 +786,9 @@ export function Drawing(props: Props) {
           ctx.fillText(text, tx, ty + 4);
         }
       }
-      canvas.style.cursor = tool === "pan" ? "grab" : tool === "select" && view === "design" ? "default" : "crosshair";
+      canvas.style.cursor = tool === "pan" ? "grab" :
+        view === "result" ? (props.placingProbe || props.path ? "crosshair" : "default") :
+        tool === "select" && view === "design" ? "default" : "crosshair";
     }
     function finishPolygon() {
       if (vertices.length < 3) return message("Place at least three vertices.");
@@ -521,15 +823,15 @@ export function Drawing(props: Props) {
       e.preventDefault();
       const i = hit(e);
       if (view === "design" && i >= 0 && !props.ids.includes(i)) props.pick([i], false);
-      props.menu(e.clientX, e.clientY);
     };
     canvas.ondblclick = (e) => {
-      if (view !== "design" || !shape() || shape()!.locked) return;
+      if (props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
       const r = canvas.getBoundingClientRect(),
         s = shape()!;
       props.editDimension(e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h");
     };
     canvas.onpointerdown = (e) => {
+      copyOnMove = false;
       if (!props.paired && (tool === "pan" || (zoom > 1 && (e.button === 1 || (e.shiftKey && view !== "design"))))) {
         canvas.setPointerCapture(e.pointerId);
         drag = { pan: true, x: e.clientX - panX, y: e.clientY - panY };
@@ -538,7 +840,18 @@ export function Drawing(props: Props) {
       if (e.button !== 0 || busy) return;
       const [x, y] = position(e);
       if (view === "result") {
-        if (inDomain([x, y])) probe([x, y]);
+        if (inDomain([x, y])) {
+          if (props.placingProbe) {
+            probe([x, y]);
+          } else if (props.path) {
+            if (props.path.length >= 256) return message("Profile limit reached. Restart the path to draw another.");
+            const last = props.path.at(-1);
+            if (!last || Math.hypot(last[0] - x, last[1] - y) * scale >= 2) props.drawPath([...props.path, [x, y]]);
+          } else if(modelData && !props.reference){
+            const cell=cellAt(modelData,[x,y]);
+            if(cell>=0)props.selectRegion(modelData.labels[cell]);
+          }
+        }
         return;
       }
       if (view === "mesh" && modelData) {
@@ -546,6 +859,11 @@ export function Drawing(props: Props) {
         return;
       }
       if (view !== "design" || tool === "pan") return;
+      if (props.materialsOnly) {
+        const index = hit(e);
+        props.pick(index < 0 ? [] : [index], e.shiftKey);
+        return;
+      }
       if (tool === "select") {
         const d = [Math.abs(x + p.w / 2), Math.abs(x - p.w / 2), Math.abs(y + p.h / 2), Math.abs(y - p.h / 2)];
         if (
@@ -563,9 +881,11 @@ export function Drawing(props: Props) {
           return;
         }
       }
+      if (selected === "physics" || selected === "boundary") return;
       if (tool === "polygon") {
         if (!inDomain([x, y])) return;
-        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12) return finishPolygon();
+        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12)
+          return finishPolygon();
         vertices.push([round(x), round(y)]);
         if (vertices.length === 16) finishPolygon();
         draw();
@@ -579,6 +899,20 @@ export function Drawing(props: Props) {
       }
       if (shape() && !shape()!.locked && !shape()!.hidden) {
         const s = shape()!;
+        const dimension =
+          s.w * scale > 42 &&
+          Math.abs(x - s.x) * scale < Math.min(40, (s.w * scale) / 2) &&
+          Math.abs((y - s.y - s.h / 2) * scale - 20) < 9
+            ? "w"
+            : s.h * scale > 24 && Math.abs(y - s.y) * scale < 11 && Math.abs((x - s.x - s.w / 2) * scale - 35) < 24
+              ? "h"
+              : null;
+        if (dimension) {
+          if (s.bind?.[dimension] || (s.kind === "circle" && s.bind?.w))
+            return message("Edit the bound parameter to change this dimension.");
+          drag = { dimension, x, y, original: copy(s) };
+          return;
+        }
         if (s.kind !== "circle" && Math.hypot((s.x - x) * scale, (s.y + s.h / 2 - y) * scale + 42) < 10) {
           rotation = true;
           drag = { x, y, original: copy(s) };
@@ -586,7 +920,7 @@ export function Drawing(props: Props) {
         }
         const v = corners(shape()!),
           index = v.findIndex(([a, b]) => Math.hypot(a - x, b - y) * scale < 11);
-        if (index !== -1) {
+        if (index !== -1 && (e.metaKey || e.ctrlKey || e.pointerType === "touch")) {
           drag = { x, y, corner: v[(index + 2) % 4], original: copy(shape()) };
           return;
         }
@@ -606,6 +940,7 @@ export function Drawing(props: Props) {
         props.pick(group(index), true);
         return;
       }
+      copyOnMove = e.altKey && p.items[index].op === "layer";
       selected = index;
       moving = props.ids.includes(index) ? props.ids : group(index);
       if (moving.some((i) => p.items[i].locked)) {
@@ -648,10 +983,16 @@ export function Drawing(props: Props) {
         }
       }
       coords.current!.textContent = location.map((v) => v.toFixed(3)).join(", ") + " µm";
-      if (!drag && view === "result" && modelData && inDomain(location)) {
-        const f = modelData.fields[fieldIndex],
-          i = cellAt(modelData, location);
-        if (i >= 0) coords.current!.textContent += " · " + numeric(f.values[i], 6) + " " + f.unit;
+      if (field && modelData) {
+        const i=!drag && inDomain(location)?cellAt(modelData,location):-1;
+        const coordsText=coords.current!.textContent;
+        coords.current!.textContent="";
+        if(i<0)sampleAt(canvas);
+        else {
+          const label=p.items[modelData.labels[i]-1]?.name??"Background";
+          const readout=[field,...(vector && vector!==field?[vector]:[])].map(f=>f.name+" "+formatQuantity(f.values[i],f.unit,5));
+          sampleAt(canvas,[label,...readout,coordsText].join(" · "),field.values[i],location);
+        }
       }
       if (!drag) return;
       if (drag.pan) {
@@ -666,7 +1007,20 @@ export function Drawing(props: Props) {
         drag.draft = { ...item(p, drag.kind, 0, 0, 1, 1), ...box(drag.x, drag.y, x, y, drag.kind) };
       } else {
         const s = drag.original!;
-        if (rotation) {
+        if (drag.dimension) {
+          const key = drag.dimension;
+          const horizontal = key === "w";
+          const limitX = p.w - 2 * Math.abs(s.x),
+            limitY = p.h - 2 * Math.abs(s.y);
+          const maximum = s.kind === "circle" ? Math.min(limitX, limitY) : horizontal ? limitX : limitY;
+          const length = clamp(
+            s[key] + (horizontal ? location[0] - drag.x : location[1] - drag.y),
+            Math.min(3 / scale, maximum),
+            maximum,
+          );
+          shape()![key] = round(length);
+          if (s.kind === "circle") shape()!.w = shape()!.h = round(length);
+        } else if (rotation) {
           const theta = Math.atan2(y - s.y, x - s.x) - Math.PI / 2,
             cs = Math.cos(theta),
             sn = Math.sin(theta);
@@ -674,7 +1028,10 @@ export function Drawing(props: Props) {
             s.kind === "polygon"
               ? s.points
               : s.kind === "ellipse"
-                ? Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8) / 2, Math.sin((i * Math.PI) / 8) / 2])
+                ? Array.from({ length: 16 }, (_, i) => [
+                    Math.cos((i * Math.PI) / 8) / 2,
+                    Math.sin((i * Math.PI) / 8) / 2,
+                  ])
                 : [
                     [-0.5, -0.5],
                     [0.5, -0.5],
@@ -730,7 +1087,12 @@ export function Drawing(props: Props) {
           [a, b] = end ?? boxStart;
         boxStart = end = null;
         if (props.measure) {
-          props.distance(numeric(Math.hypot(a - x, b - y), 7) + " µm");
+          props.distance(
+            numeric(Math.hypot(a - x, b - y), 7) +
+              " µm · " +
+              numeric((Math.atan2(b - y, a - x) * 180) / Math.PI, 4) +
+              "°",
+          );
           draw();
           return;
         }
@@ -775,7 +1137,14 @@ export function Drawing(props: Props) {
       } else if (typeof selected === "number") {
         if (JSON.stringify(movement.original) !== JSON.stringify(shape())) {
           p.items[selected] = tidyShape(p, shape()!);
-          props.commit(p, selected);
+          if (copyOnMove && moving.length === 1) {
+            const duplicate = copy(p.items[selected]);
+            p.items[selected] = copy(props.project.items[selected]);
+            duplicate.name += " copy";
+            delete duplicate.group;
+            delete duplicate.bind;
+            add(duplicate);
+          } else props.commit(p, selected);
         } else props.pick(moving.length ? moving : [selected], false);
       }
     };
@@ -813,14 +1182,30 @@ export function Drawing(props: Props) {
     };
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.onpointerleave = () => {
+      if(field)sampleAt(canvas);
       if (coords.current) coords.current.textContent = "";
     };
-    const observer = new ResizeObserver(draw);
+    // observe() also reports the initial size, already painted synchronously below.
+    const scope=canvas.closest(".work2");
+    const highlight=(event:Event)=>{
+      const point=(event as CustomEvent).detail;
+      const dot=pointer.current!;
+      dot.hidden=!point;
+      if(point){dot.style.left=px(point[0])+"px";dot.style.top=py(point[1])+"px"}
+    };
+    if(field)scope?.addEventListener("trace-point",highlight);
+    const observer = new ResizeObserver(() => {
+      if (canvas.clientWidth !== width || canvas.clientHeight !== height) draw();
+    });
     observer.observe(canvas);
+    canvas.addEventListener("capture-resolution",draw);
     window.addEventListener("keydown", key);
     draw();
     return () => {
+      scope?.removeEventListener("trace-point",highlight);
+      if(pointer.current)pointer.current.hidden=true;
       observer.disconnect();
+      canvas.removeEventListener("capture-resolution",draw);
       canvas.removeEventListener("wheel", wheel);
       canvas.onpointerleave = null;
       canvas.oncontextmenu = null;
@@ -837,6 +1222,8 @@ export function Drawing(props: Props) {
         id={props.active && !props.reference ? "canvas" : undefined}
         tabIndex={0}
       />
+      {vectors && <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>}
+      <span ref={pointer} hidden className="trace-dot"/>
       <span ref={coords} className="coords" />
     </>
   );

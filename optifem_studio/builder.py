@@ -1,0 +1,381 @@
+"""Studio project geometry, boundary data and shared-mesh field calculations."""
+
+from dataclasses import replace
+from time import perf_counter
+import numpy as np
+import OptiFEM
+from OptiFEM.tracking import track_modes
+from OptiFEM.materials import AnisotropicMaterial
+from OptiFEM.waveguide import Waveguide
+from OptiFEM.multiphysics import CurrentSolver, ElectricalProperties, ElectrostaticSolver, MultiphysicsMaterial, ThermalProperties, ThermalSolver
+
+
+def _number(*, value, low=-1e18, high=1e18):
+    """Check a finite JSON scalar within the editor's inclusive range."""
+    if type(value) not in (int, float) or not low <= value <= high:
+        raise ValueError(f"Enter a number from {low:g} to {high:g}.")
+    return value
+
+
+def _medium(*, data):
+    """Convert one object's display units to a material in SI units."""
+    tensor = np.zeros((6, 3))
+    tensor[0, 0] = _number(value=data["r"]) * 1e-12
+    index = _number(value=data["n"], low=1e-4, high=100)
+    loss = _number(value=data.get("loss", 0), low=0, high=100)
+    optical = complex(index, loss) if loss else index
+    if "tensor" in data:
+        if loss:
+            raise ValueError("Choose either scalar loss or a real permittivity tensor.")
+        values = np.asarray(data["tensor"], dtype=float)
+        if values.shape != (3, 3) or not np.isfinite(values).all() or not np.array_equal(values, values.T) or np.linalg.eigvalsh(values).min() <= 0:
+            raise ValueError("Use a symmetric positive definite 3 × 3 relative permittivity tensor.")
+        optical = AnisotropicMaterial(permittivity=values)
+    return MultiphysicsMaterial(
+        optical=optical,
+        thermal=ThermalProperties(conductivity=_number(value=data["k"], low=1e-12), thermo_optic_coefficient=_number(value=data["dn"])),
+        electrical=ElectricalProperties(relative_permittivity=_number(value=data["eps"], low=1e-12), conductivity=_number(value=data["sigma"], low=1e-18), pockels=tensor if tensor.any() else None),
+    )
+
+
+def _boundaries(*, solver, conditions):
+    """Apply the left, right, bottom and top conditions in SI units."""
+    if len(conditions) != 4:
+        raise ValueError("Provide four boundary conditions.")
+    for face, condition in zip(("x_min", "x_max", "y_min", "y_max"), conditions):
+        kind = condition["type"]
+        value = _number(value=condition["value"])
+        if kind == "fixed":
+            solver.set_dirichlet(boundary=face, value=value)
+        elif kind == "flux":
+            solver.set_neumann(boundary=face, flux=value)
+        elif kind == "film" and isinstance(solver, ThermalSolver):
+            solver.set_robin(boundary=face, coefficient=value, ambient=_number(value=condition["ambient"], low=0))
+        elif kind != "free":
+            raise ValueError("Unknown boundary condition.")
+
+
+def calculate(*, project, solve, progress=None, branch=None, cache=None):
+    """Mesh or solve a local Studio project.
+
+    Parameters
+    ----------
+    project : dict
+        Version 2 section. Coordinates in µm, wavelength in nm, Pockels
+        coefficient in pm/V and other material and boundary data in SI.
+        Version 3 volumes use µm for both coordinates and wavelength.
+    solve : bool
+        Run the enabled physics in electrical, thermal, optical order.
+
+    progress : callable, optional
+        Receive stage names before each enabled physics solve.
+    cache : dict, optional
+        Worker-local storage for one compatible thermal solver.
+    branch : list, optional
+        Mutable single-entry history of aligned vector modes for this sweep.
+
+    Returns
+    -------
+    dict
+        For sections, coordinates in µm, zero-based triangles, region indices, scalar
+        samples in triangle order, mode diagnostics and field units.
+        Quality is 4√3 times area divided by the sum of squared side lengths.
+        Each optical mode has a (cells, 12) array of xyz triples for real
+        and imaginary E (V/m), then real and imaginary H (A/m).
+        Volumes return tetrahedra, nodal fields and study metrics.
+    """
+    if isinstance(project, dict) and project.get("format") == 3:
+        from .volume import calculate_volume
+
+        return dict(calculate_volume(project=project, solve=solve, progress=progress, cache=cache), engine=OptiFEM.__version__)
+    start = perf_counter()
+    if project["format"] != 2 or not isinstance(project["items"], list) or len(project["items"]) > 24:
+        raise ValueError("Choose an OptiFEM project with at most 24 shapes.")
+    study = project["study"]
+    resolution = study["res"]
+    if type(resolution) is not int or not 4 <= resolution <= 64:
+        raise ValueError("Choose a mesh resolution from 4 to 64.")
+    size = np.array([_number(value=project[key], low=0.001, high=1e5) for key in ("w", "h")])
+    guide = Waveguide(size=size * 1e-6, background=_medium(data=project["bg"]), resolution=resolution)
+    operations = []
+    sources = [project["bg"]]
+    for index, item in enumerate(project["items"], 1):
+        center = np.array([_number(value=item[key]) for key in ("x", "y")])
+        extent = np.array([_number(value=item[key], low=1e-6) for key in ("w", "h")])
+        if np.any(abs(center) + extent / 2 > size / 2 + 1e-10):
+            raise ValueError(f"Shape {index} extends outside the domain. Resize the domain or move the shape.")
+        options = dict(name=f"region{index}", material=_medium(data=item["mat"]))
+        position = center * 1e-6
+        width, height = extent * 1e-6
+        kind = item["kind"]
+        if kind == "rectangle":
+            guide.add_rectangle(**options, width=width, height=height, position=position)
+        elif kind in ("circle", "ellipse"):
+            if kind == "circle" and width != height:
+                raise ValueError("A circle needs equal diameters.")
+            guide.add_ellipse(**options, radii=(width / 2, height / 2), position=position)
+        elif kind == "polygon":
+            if not 3 <= len(item["points"]) <= 16:
+                raise ValueError("Use 3 to 16 polygon vertices.")
+            vertices = np.asarray(item["points"], dtype=float)
+            if vertices.shape != (len(vertices), 2) or not np.all(np.abs(vertices) <= 0.50000001):
+                raise ValueError("Invalid polygon coordinates.")
+            guide.add_polygon(**options, vertices=(center + vertices * extent) * 1e-6)
+        else:
+            raise ValueError("Unknown drawing tool.")
+        operations.append(item["op"])
+        sources.append(item["mat"])
+    if progress is not None:
+        progress(stage="Generating mesh")
+    features = project.get("featureResolution", 1)
+    if type(features) is not int or not 1 <= features <= 3:
+        raise ValueError("Choose one to three subdivisions per feature.")
+    if features > 1:
+        # Bound the tensor grid before allocating it, including projected polygon anchors.
+        anchors = sum(7 if item["kind"] in ("ellipse", "circle") else len(item["points"]) + 1 if item["kind"] == "polygon" else 2 for item in project["items"])
+        if resolution + (anchors + 1) * features > 195:
+            raise ValueError("Too many feature anchors. Reduce subdivisions or simplify the geometry.")
+    refinement = {f"region{i}": item["refinement"] for i, item in enumerate(project["items"], 1) if "refinement" in item}
+    sizing = {"feature_resolution": features} if features > 1 else {}
+    if refinement:
+        if any(type(factor) is not int or not 1 <= factor <= 4 for factor in refinement.values()):
+            raise ValueError("Choose local refinement from 1 to 4.")
+        sizing["region_refinement"] = refinement
+        sizing["max_triangles"] = 80000
+    section = guide.mesh(region_operations=operations, fit_interfaces=True, **sizing)
+    if len(section.space.cells) > 80000:
+        raise ValueError("Simplify the geometry or reduce the resolution for interactive viewing.")
+    space = section.space
+    fields = []
+    metrics = []
+    observables = []
+    result = dict(engine=OptiFEM.__version__,points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
+    triangles = space.points[space.cells]
+    sides = np.roll(triangles, -1, axis=1) - triangles
+    twice_area = np.abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
+    result["quality"] = (2 * np.sqrt(3) * twice_area / np.sum(sides**2, axis=(1, 2))).tolist()
+    result["seconds"] = perf_counter() - start
+    if not solve:
+        return result
+    time = project.get("transient")
+    if time is not None and (not isinstance(time, dict) or "equations" in project or project["physics"] != dict(heat=True, optical=False, electric="off")):
+        raise ValueError("Time-dependent studies require heat transfer alone.")
+    if "equations" in project:
+        from .equations import solve_equations
+
+        # Waveguide labels retain Boolean operand slots, while overrides
+        # are numbered by material layers in both editors.
+        layer_numbers = np.cumsum([0, *(op == "layer" for op in operations)])
+        solved, means, residual = solve_equations(space=space,labels=layer_numbers[section.labels],equations=project["equations"],progress=progress)
+        for name,unit,values in solved:
+            fields.append(dict(name=name,unit=unit,values=values[space.cells].mean(axis=1).tolist()))
+        observables.extend(means)
+        metrics.extend([[key,f"{value:.8g}"] for key,value in means])
+        metrics.append(["Relative residual", f"{residual:.3g}"])
+        result["diagnostics"] = dict(unknowns=len(space.points)*len(solved),residuals=[residual])
+        result["seconds"] = perf_counter() - start
+        return result
+    physics = project["physics"]
+    boundaries = project["bc"]
+    coupling = project.get("coupling", {})
+    if not isinstance(coupling, dict) or set(coupling) - {"joule", "thermal", "pockels"} or any(type(value) is not bool for value in coupling.values()):
+        raise ValueError("Invalid physics connections.")
+    joule = physics["electric"] == "current" and coupling.get("joule", True)
+    bias = temperature = None
+    if physics["electric"] != "off":
+        current = physics["electric"] == "current"
+        if not current and physics["electric"] != "static":
+            raise ValueError("Choose DC current or electrostatics.")
+        if progress is not None:
+            progress(stage="Electrical field")
+        electrical = CurrentSolver(mesh=section) if current else ElectrostaticSolver(mesh=section)
+        _boundaries(solver=electrical, conditions=boundaries["electric"])
+    if physics["heat"] is True:
+        if progress is not None:
+            progress(stage="Heat transfer")
+        thermal = ThermalSolver(mesh=section)
+        _boundaries(solver=thermal, conditions=boundaries["heat"])
+        thermal.add_heat_source(power_density=np.array([_number(value=data["q"]) for data in sources])[section.labels])
+        if time is not None:
+            if not hasattr(thermal, "transient_problem"):
+                raise ValueError("This study requires an OptiFEM engine with transient heat support.")
+            duration = _number(value=time["duration"], low=1e-6, high=1e12)
+            steps = time["steps"]
+            if type(steps) is not int or not 1 <= steps <= 200:
+                raise ValueError("Choose 1 to 200 time steps.")
+            if len(space.cells) * (steps + 1) > 1500000:
+                raise ValueError("Reduce the number of time steps or mesh resolution to store this history.")
+            capacity = np.array([_number(value=data.get("capacity", 2e6), low=1) for data in sources])[section.labels]
+            problem = thermal.transient_problem(heat_capacity=capacity)
+            initial = np.full(len(space.points), _number(value=time["initial"], low=0), dtype=float)
+            if time["profile"] == "pulses":
+                x, y = space.points.T / size[:, None] * 1e6
+                initial += 100 * np.exp(-((6 * x + 1.4) ** 2 + (3 * y) ** 2) / 0.32**2)
+                initial += 60 * np.exp(-((6 * x - 1.4) ** 2 + (3 * y) ** 2) / 0.7**2)
+            elif time["profile"] != "uniform":
+                raise ValueError("Choose a uniform temperature or two heat pulses.")
+            initial[problem.dofs] = problem.values
+            times = np.linspace(0, duration * 1e-9, steps + 1)
+            if progress is not None:
+                progress(stage="Integrating heat transfer")
+            # Backward Euler damps abrupt boundary changes for uniform starts.
+            theta = 0.5 if time["profile"] == "pulses" and all(c["type"] == "free" for c in boundaries["heat"]) else 1
+            history = [initial]
+            history.extend(state.values for state in problem.integrate(initial=initial, times=times, theta=theta))
+            basis = OptiFEM.AffineElements(space=space)
+            temperatures = np.array([values[space.cells].mean(axis=1) for values in history])
+            flux = np.array([thermal.coefficient * np.linalg.norm(basis.gradient(values=values), axis=1) for values in history])
+            for name, unit, samples in (("Temperature", "K", temperatures), ("Heat flux", "W/m²", flux)):
+                fields.append(dict(name=name, unit=unit, values=samples[-1].tolist()))
+            result["timeline"] = dict(duration=duration, samples=[temperatures.tolist(), flux.tolist()],
+                                      ranges=[[float(a.min()), float(a.max())] for a in (temperatures, flux)])
+            peak = float(history[-1].max())
+            observables.append(("Final peak temperature (K)", peak))
+            metrics.extend([["Final peak temperature", f"{peak:.6g} K"], ["Integrator", "Crank–Nicolson" if theta == 0.5 else "Backward Euler"]])
+            result["seconds"] = perf_counter() - start
+            return result
+    if joule and physics["heat"] and project.get("feedback") is not None:
+        from OptiFEM.feedback import electrothermal
+
+        if progress:
+            progress(stage="Iterating resistivity and Joule heat")
+        default_slope = _number(value=project["feedback"], low=-1, high=1)
+        slopes = np.array([_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in sources])[section.labels]
+        pair = electrothermal(electrical=electrical, thermal=thermal, resistivity_slope=slopes)
+        bias, temperature = pair.current, pair.temperature
+        metrics.extend([["Feedback iterations", str(len(pair.defects))], ["Temperature defect", f"{pair.defects[-1]:.3g} K"]])
+    else:
+        if physics["electric"] != "off":
+            bias = electrical.solve()
+        if physics["heat"]:
+            if joule:
+                thermal.add_joule_heating(current=bias)
+            temperature = thermal.solve()
+    if bias is not None:
+        # Dirichlet reactions balance only in the absence of applied flux.
+        if not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
+            scale = np.abs(bias.reactions).sum() / 2
+            if scale > 0:
+                result["chargeImbalance" if not current else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
+        metrics.append(["DC free-node residual" if current else "Electrostatic free-node residual", f"{bias.residual:.3g}"])
+        fields.extend(
+            [
+                dict(name="Potential", unit="V", values=bias.cell_values.tolist()),
+                dict(name="Electric field", unit="V/m", planar=bias.electric_field.tolist(), values=np.linalg.norm(bias.electric_field, axis=1).tolist()),
+            ]
+        )
+        fields.append(dict(name="Current density" if current else "Electric displacement",
+                           unit="A/m²" if current else "C/m²", planar=bias.flux.tolist(),
+                           values=np.linalg.norm(bias.flux, axis=1).tolist()))
+        observables.append(("Peak electric field (V/m)", float(np.max(np.linalg.norm(bias.electric_field, axis=1)))))
+        if current:
+            observables.append(("Joule power (W/m)", float(bias.dissipated_power)))
+            voltages = {side["value"] for side in boundaries["electric"] if side["type"] == "fixed"}
+            if len(voltages) == 2 and bias.dissipated_power > 0 and not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
+                resistance_depth = (max(voltages) - min(voltages)) ** 2 / bias.dissipated_power
+                metrics.append(["Resistance × depth", f"{resistance_depth:.6g} Ω m"])
+            fields.append(dict(name="Joule heating", unit="W/m³", values=bias.joule_heating.tolist()))
+            metrics.append(["Joule power", f"{bias.dissipated_power:.5g} W/m"])
+        else:
+            energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ space.measures)
+            observables.append(("Stored energy (J/m)", energy))
+            metrics.append(["Stored energy", f"{energy:.6g} J/m"])
+    if temperature is not None:
+        metrics.append(["Thermal free-node residual", f"{temperature.residual:.3g}"])
+        fields.append(dict(name="Heat flux", unit="W/m²", values=np.linalg.norm(temperature.flux, axis=1).tolist(), planar=temperature.flux.tolist()))
+        if all(side["type"] in ("free", "fixed") for side in boundaries["heat"]):
+            generated = float(thermal.source @ space.measures)
+            if joule and project.get("feedback") is not None:
+                generated += bias.dissipated_power
+            if generated:
+                result["heatImbalance"] = 100 * abs(generated + temperature.reactions.sum()) / abs(generated)
+        fields.insert(0, dict(name="Temperature", unit="K", values=temperature.cell_values.tolist()))
+        observables.append(("Peak temperature (K)", float(temperature.values.max())))
+        metrics.append(["Peak temperature", f"{temperature.values.max():.6g} K"])
+        sinks = {side["value"] for side in boundaries["heat"] if side["type"] == "fixed"}
+        if len(sinks) == 1:
+            observables.append(("Peak above sink (K)", float(temperature.values.max() - next(iter(sinks)))))
+            metrics.append(["Peak above sink", f"{temperature.values.max() - next(iter(sinks)):.6g} K"])
+    if physics["optical"] is True:
+        order = study["order"]
+        count = study["count"]
+        if type(order) is not int or order not in (1, 2) or type(count) is not int or not 1 <= count <= 6:
+            raise ValueError("Choose optical order 1 or 2 and 1–6 modes.")
+        if len(space.cells) * order**2 > 26000:
+            raise ValueError("Reduce mesh resolution or optical order for the interactive solver.")
+        target = _number(value=study["target"], low=0, high=100)
+        if target == 0:
+            target = max(sources[i]["n"] for i in np.unique(section.labels)) * 0.97
+        # A DC field can heat a conductor with no electro-optic response.
+        has_response = any(sources[i]["r"] != 0 for i in np.unique(section.labels))
+        if progress is not None:
+            progress(stage="Optical modes")
+
+        def report_iteration(*, iteration, residual):
+            """Send subspace residuals through the existing stage channel."""
+            progress(stage=f"Optical modes · step {iteration} · residual {residual:.3e}")
+
+        bend = project.get("bend")
+        options = {}
+        if bend is not None:
+            if not isinstance(bend, dict):
+                raise ValueError("Provide radius in mm and PML thickness in µm.")
+            options = dict(bend_radius=_number(value=bend["radius"], low=0.001) * 1e-3, pml_thickness=_number(value=bend["absorber"], low=1e-4, high=min(size) * 0.49) * 1e-6)
+        modes = section.solve(
+            **options,
+            iteration_callback=report_iteration if progress is not None else None,
+            wavelength=_number(value=study["wavelength"], low=1, high=1e8) * 1e-9,
+            target_index=target,
+            order=order,
+            count=count,
+            temperature=temperature if coupling.get("thermal", True) else None,
+            electric_field=bias if has_response and coupling.get("pockels", True) else None,
+            symmetry_x=boundaries["left"],
+            symmetry_y=boundaries["bottom"],
+        )
+        if branch is not None:
+            # Equal connectivity alone is insufficient on a moving geometry.
+            # Reuse the common quadrature path for unchanged physical meshes.
+            if branch and np.array_equal(branch[0].space.points, modes.space.points) and np.array_equal(branch[0].space.cells, modes.space.cells):
+                modes = replace(modes, space=branch[0].space)
+            modes = track_modes(results=[*branch, modes], minimum_overlap=0.6)[-1]
+            branch[:] = [modes]
+            indices = modes.effective_indices
+            result["tracking"] = dict(confidence=modes.tracking_confidence.tolist(),
+                                      degenerate=[bool(np.count_nonzero(abs(indices - n) <= 1e-8) > 1) for n in indices])
+        result["diagnostics"] = dict(unknowns=modes.system_size, residuals=modes.residual_history)
+        result["phasors"] = []
+        for index, neff in enumerate(modes.effective_indices):
+            label = f"Mode {index + 1}"
+            if bend is not None:
+                attenuation = float(modes.loss_db_per_m[index])
+                observables.append((label + " attenuation (dB/m)", attenuation))
+                metrics.append([label + " attenuation", f"{attenuation:.6g} dB/m"])
+            electric = modes.electric[:, :, index]
+            magnetic = modes.magnetic[:, :, index]
+            result["phasors"].append(np.column_stack((electric.real, electric.imag, magnetic.real, magnetic.imag)).tolist())
+            metrics.append([label + " · Im(nₑff)", f"{neff.imag:.5g}"])
+            observables[2 * index : 2 * index] = [(label + " Re(neff)", float(neff.real)), (label + " area (µm²)", float(modes.effective_area[index] * 1e12))]
+            metrics.extend([[label + " · Re(nₑff)", f"{neff.real:.8f}"], [label + " · area", f"{modes.effective_area[index] * 1e12:.5g} µm²"], [label + " · residual", f"{modes.residuals[index]:.2e}"]])
+            fields.append(dict(name=label + " · |E|²", unit="V²/m²", values=np.sum(abs(electric) ** 2, axis=1).tolist()))
+            for axis, component in zip("xyz", electric.T):
+                fields.append(dict(name=label + " · |E" + axis + "|", unit="V/m", values=abs(component).tolist()))
+        if count == 2 and operations == ["layer", "layer"] and len(modes.effective_indices) == 2:
+            from OptiFEM.experiments import response
+
+            split = abs(float(np.diff(modes.effective_indices.real)[0]))
+            # Equal excitation of even and odd lossless supermodes.
+            fraction = float(response(study="coupler", x=50e-6, y=split, wavelength=study["wavelength"] * 1e-9)) if split else 0.0
+            observables.append(("Ideal transfer at 50 µm", fraction))
+    if bias is not None and not physics["optical"] and not project.get("transient"):
+        flux = bias.flux
+        fields.append(dict(
+            name="Current density" if current else "Electric displacement",
+            unit="A/m²" if current else "C/m²",
+            planar=flux.tolist(),
+            values=np.linalg.norm(flux, axis=1).tolist(),
+        ))
+    if not fields:
+        raise ValueError("Select at least one physics model.")
+    result["seconds"] = perf_counter() - start
+    return result

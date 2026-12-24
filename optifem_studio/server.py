@@ -1,16 +1,19 @@
 """Loopback HTTP and WebSocket transport for the packaged Studio application."""
 
 import asyncio
+from contextlib import asynccontextmanager
+import numpy as np
+import OptiFEM
+from ._version import __version__
 import json
 from pathlib import Path
 import sys
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from plotly import __file__ as plotly_file
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from OptiFEM.builder import calculate
+from optifem_studio.builder import calculate
 from .studio import preset_view, _PRESETS, _PARAMETERS, _COEFFICIENTS, _symmetries
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -19,7 +22,34 @@ _LIMIT = 131072
 
 def application():
     """Serve the local workspace with at most two simultaneous native jobs."""
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    idle = []
+    running = False
+
+    async def stop(process):
+        """Reap even a cancelled worker blocked writing a large field."""
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+        while await process.stdout.read(1024 * 1024):
+            pass
+        await process.wait()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        """Keep subprocesses local to this server and event loop."""
+        nonlocal running
+        running = True
+        try:
+            yield
+        finally:
+            running = False
+            while idle:
+                process, _ = idle.pop()
+                await stop(process)
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     app.mount("/assets", StaticFiles(directory=_ASSETS), name="assets")
     slots = asyncio.Semaphore(2)
@@ -30,10 +60,10 @@ def application():
         """Load the compiled workspace for either entry point."""
         return FileResponse(_ASSETS / "index.html", headers={"Cache-Control": "no-store"})
 
-    @app.get("/plotly.js")
-    async def plotting():
-        """Load the local Plotly runtime only for the example explorer."""
-        return FileResponse(Path(plotly_file).parent / "package_data" / "plotly.min.js", media_type="text/javascript")
+    @app.get("/api/runtime")
+    async def runtime():
+        """Identify the numerical environment for portable study archives."""
+        return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
 
     @app.get("/api/examples")
     async def presets():
@@ -44,11 +74,21 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
-                if action == "preset":
+                if action == "device":
+                    try:
+                        from OptiFEM.experiments import response
+                    except ImportError as error:
+                        raise RuntimeError("Install the matching OptiFEM engine checkout for device experiments.") from error
+
+                    x, y = (np.asarray(project[key],dtype=float) for key in ("x","y"))
+                    if any(axis.ndim != 1 or not 1 <= len(axis) <= 101 for axis in (x,y)):
+                        raise ValueError("Use 1–101 samples per axis.")
+                    result = response(study=project["study"],x=x[None,:],y=y[:,None]).tolist()
+                elif action == "preset":
                     result = await run_in_threadpool(preset_view, request=project)
                 else:
                     result = await run_in_threadpool(calculate, project=project, solve=action == "solve")
@@ -66,37 +106,57 @@ def application():
         try:
             payload = await socket.receive_text()
             if len(payload.encode()) > _LIMIT:
-                await socket.close(code=1009)
-                return
+                try:
+                    request = json.loads(payload) if len(payload.encode()) <= 41 * _LIMIT else {}
+                    batch = request["project"]
+                    if (request["action"] != "track" or not isinstance(batch, list) or not 2 <= len(batch) <= 41
+                            or any(len(json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()) > _LIMIT for m in batch)):
+                        raise ValueError
+                except (KeyError, ValueError, TypeError, RecursionError):
+                    await socket.close(code=1009)
+                    return
 
             async def stream():
                 """Isolate a calculation so a native factorization can be interrupted."""
                 async with slots:
-                    process = await asyncio.create_subprocess_exec(sys.executable, "-m", "optifem_studio.worker", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
                     try:
-                        process.stdin.write(payload.encode())
+                        # Re-encode to prevent embedded newlines becoming extra jobs.
+                        frame = json.dumps(json.loads(payload), separators=(",", ":"), allow_nan=False).encode() + b"\n"
+                    except (ValueError, RecursionError):
+                        await socket.send_json({"error": "Invalid JSON solver request."})
+                        return
+                    while idle and idle[-1][0].returncode is not None:
+                        await stop(idle.pop()[0])
+                    if idle:
+                        process, completed = idle.pop()
+                    else:
+                        process = await asyncio.create_subprocess_exec(
+                            sys.executable, "-m", "optifem_studio.worker",
+                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                        )
+                        completed = 0
+                    recycle = False
+                    try:
+                        process.stdin.write(frame)
                         await process.stdin.drain()
-                        process.stdin.close()
-                        # A fitted scattering result can exceed StreamReader's
-                        # line limit. Preserve one JSON message per worker line.
                         pending = bytearray()
                         while chunk := await process.stdout.read(1024 * 1024):
-                            for part in chunk.splitlines(keepends=True):
+                            *frames, remainder = chunk.split(b"\n")
+                            for part in frames:
                                 pending.extend(part)
-                                if part.endswith(b"\n"):
-                                    await socket.send_text(pending.decode())
-                                    pending.clear()
-                        if pending:
-                            await socket.send_json({"error": "Solver returned an incomplete result."})
-                        if await process.wait():
-                            await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
+                                await socket.send_text(pending.decode())
+                                # Only a complete terminal message releases a worker.
+                                if pending.startswith((b'{"result":', b'{"error":')):
+                                    recycle = running and completed < 31 and pending.startswith(b'{"result":')
+                                    return
+                                pending.clear()
+                            pending.extend(remainder)
+                        await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
                     finally:
-                        if process.returncode is None:
-                            try:
-                                process.kill()
-                            except ProcessLookupError:
-                                pass
-                            await process.wait()
+                        if recycle:
+                            idle.append((process, completed + 1))
+                        else:
+                            await stop(process)
 
             job = asyncio.create_task(stream())
             disconnect = asyncio.create_task(socket.receive())

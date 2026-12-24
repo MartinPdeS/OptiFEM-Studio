@@ -1,0 +1,216 @@
+import { Vector2, WebGLRenderer, Matrix4, OrthographicCamera, Quaternion, Vector3 } from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+
+type Point = { x: number; y: number; z: number };
+export type Pose = { eye: Point; center: Point; up: Point; projection: { type: "orthographic" } };
+type Listener = (pose: Pose, final: boolean) => void;
+const vector = (p: Point) => new Vector3(p.x, p.y, p.z);
+const point = ({ x, y, z }: Vector3) => ({ x, y, z });
+const radius = 2.4;
+
+function preset(key: string): Pose {
+  const eye =
+    key === "x"
+      ? new Vector3(1, 0, 0)
+      : key === "y"
+        ? new Vector3(0, -1, 0)
+        : key === "z"
+          ? new Vector3(0, 0, 1)
+          : new Vector3(1.42, -1.6, 1.1);
+  return {
+    eye: point(eye.setLength(radius)),
+    center: { x: 0, y: 0, z: 0 },
+    up: key === "z" ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 },
+    projection: { type: "orthographic" },
+  };
+}
+
+function orientation(p: Pose) {
+  return new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(vector(p.eye), vector(p.center), vector(p.up)));
+}
+
+// Keep the camera outside the lifetime of a particular mesh, plot or React tab.
+export class StudioCamera {
+  private engines = new Map<boolean, WebGLRenderer>();
+  attach(host: HTMLElement, label: string, comparison = false) {
+    let renderer = this.engines.get(comparison);
+    if (!renderer) {
+      renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      this.engines.set(comparison, renderer);
+    }
+    renderer.shadowMap.enabled = false;
+    const canvas = renderer.domElement;
+    canvas.style.cursor = "grab";
+    canvas.removeAttribute("aria-busy");
+    canvas.setAttribute("aria-label", label);
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    host.appendChild(canvas);
+    return renderer;
+  }
+  dispose = () => {
+    this.stop();
+    for (const renderer of this.engines.values()) {
+      renderer.dispose();
+      renderer.forceContextLoss();
+    }
+    this.engines.clear();
+  };
+  pose = preset("iso");
+  private frame = 0;
+  private listeners = new Set<Listener>();
+  constructor(key: string, saved?: object) {
+    this.restore(key, saved);
+  }
+  restore(key: string, saved?: object) {
+    this.stop();
+    const p = saved as Partial<Pose> | undefined;
+    const valid = (v?: Point) => v && [v.x, v.y, v.z].every(Number.isFinite);
+    this.pose =
+      p?.eye && p.up && valid(p.eye) && valid(p.up) && (!p.center || valid(p.center))
+        ? { ...preset(key), eye: p.eye, up: p.up, center: p.center ?? { x: 0, y: 0, z: 0 } }
+        : preset(key);
+    this.notify(true);
+  }
+  subscribe(listener: Listener) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  stop = () => {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  };
+  private notify(final: boolean, source?: Listener) {
+    for (const listener of this.listeners) if (listener !== source) listener(this.pose, final);
+  }
+  orbit(pose: Pose, source: Listener) {
+    this.stop();
+    this.pose = structuredClone(pose);
+    this.notify(true, source);
+  }
+  focus(key: string) {
+    this.stop();
+    const start = this.pose,
+      end = preset(key);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.pose = end;
+      this.notify(true);
+      return;
+    }
+    const from = orientation(start),
+      to = orientation(end);
+    const distance = vector(start.eye).distanceTo(vector(start.center));
+    let first: number | undefined;
+    const tick = (now: number) => {
+      first ??= now;
+      const t = Math.min(1, (now - first) / 270),
+        f = t * t * (3 - 2 * t);
+      const q = from.clone().slerp(to, f);
+      const center = vector(start.center).multiplyScalar(1 - f);
+      const eye = new Vector3(0, 0, distance ** (1 - f) * radius ** f).applyQuaternion(q).add(center);
+      this.pose =
+        t === 1
+          ? end
+          : {
+              eye: point(eye),
+              center: point(center),
+              up: point(new Vector3(0, 1, 0).applyQuaternion(q)),
+              projection: end.projection,
+            };
+      this.frame = t < 1 ? requestAnimationFrame(tick) : 0;
+      this.notify(t === 1);
+    };
+    this.frame = requestAnimationFrame(tick);
+  }
+}
+
+const viewports = new WeakMap<HTMLCanvasElement, { renderer: WebGLRenderer; draw: () => void }>();
+
+// Resize only the drawing buffer. The CSS box, orthographic frustum and
+// control target stay unchanged, even if encoding fails.
+export function captureScene(canvas: HTMLCanvasElement, longEdge: number) {
+  const viewport = viewports.get(canvas);
+  if (!viewport || Math.max(canvas.width, canvas.height) >= longEdge) return canvas;
+  const { renderer, draw } = viewport;
+  const { x, y } = renderer.getSize(new Vector2());
+  const scale = longEdge / Math.max(x, y);
+  const ratio = renderer.getPixelRatio();
+  const output = document.createElement("canvas");
+  try {
+    renderer.setDrawingBufferSize(x, y, scale);
+    draw();
+    output.width = canvas.width;
+    output.height = canvas.height;
+    output.getContext("2d")!.drawImage(canvas, 0, 0);
+    return output;
+  } finally {
+    renderer.setDrawingBufferSize(x, y, ratio);
+    draw();
+  }
+}
+
+// The saved view stores pan in scene units and zoom as eye distance. Three uses
+// physical coordinates and an explicit orthographic zoom.
+export function bindOrbit(
+  rig: StudioCamera,
+  camera: OrthographicCamera,
+  renderer: WebGLRenderer,
+  size: number,
+  draw: () => void,
+) {
+  const canvas = renderer.domElement;
+  viewports.set(canvas, { renderer, draw });
+  const sceneUnit = size / 1.55;
+  let orbit: OrbitControls;
+  const apply: Listener = (pose, final) => {
+    const target = vector(pose.center).multiplyScalar(sceneUnit);
+    const direction = vector(pose.eye).sub(vector(pose.center));
+    camera.zoom = radius / direction.length();
+    camera.position.copy(direction.setLength(5 * size)).add(target);
+    camera.up.copy(vector(pose.up));
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    if (final) {
+      // OrbitControls fixes the up axis in its constructor.
+      const enabled = orbit?.enabled ?? true;
+      orbit?.dispose();
+      orbit = new OrbitControls(camera, canvas);
+      orbit.enabled = enabled;
+      orbit.minZoom = 0.12;
+      orbit.maxZoom = 80;
+      orbit.addEventListener("start", rig.stop);
+    }
+    orbit.target.copy(target);
+    if (final) {
+      orbit.update();
+      orbit.addEventListener("change", record);
+    }
+    draw();
+  };
+  function record() {
+    const center = orbit.target.clone().divideScalar(sceneUnit);
+    const eye = camera.position
+      .clone()
+      .sub(orbit.target)
+      .setLength(radius / camera.zoom)
+      .add(center);
+    rig.orbit(
+      { eye: point(eye), center: point(center), up: point(camera.up), projection: { type: "orthographic" } },
+      apply,
+    );
+    draw();
+  }
+  apply(rig.pose, true);
+  const unsubscribe = rig.subscribe(apply);
+  return {
+    set enabled(value: boolean) {
+      orbit.enabled = value;
+    },
+    dispose() {
+      viewports.delete(canvas);
+      unsubscribe();
+      orbit.dispose();
+    },
+  };
+}

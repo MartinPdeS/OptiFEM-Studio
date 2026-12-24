@@ -1,10 +1,17 @@
+import { metals } from "./materials/metals";
+import { opticalSample } from "./spectra";
 import { Project, Point } from "./model";
 
 export type Vec = [number, number, number];
-export type Medium = { n: number; loss: number; eps: number; sigma: number; k: number; q: number };
+export type Medium = { capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
-export type Patch = { meshId: string; faces: Vec[] };
+export type NamedPlane = { body: string; plane: string };
+export type Patch = { meshId: string; region?: number; faces: Vec[] };
+export type BoundaryTarget = string | Patch | NamedPlane | { body: string; surface: true };
+export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
+  centerBindings?: [string, string, string];
+  bindings?: [string, string, string];
   angle?: number;
   medium?: string;
   name: string;
@@ -18,9 +25,18 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
-  contacts?: Partial<Record<Contact, string | Patch>>;
+  adaptiveTarget?: number;
+  bisections?: {mesh:string; cells:number[] | "all"}[];
+  structural?: {young:number; poisson:number; expansion:number; clamp:string};
+  transient?: { duration:number; steps:number; initial:number };
+  feedback?: number;
+  irradiance?: number;
+  parameters?: string;
+  bindings?: [string, string, string];
+  equations?: import("./equations").Equation[];
+  contacts?: Partial<Record<Contact, BoundaryTarget>>;
   background?: string;
-  media?: { custom?: boolean; id: string; name: string; mat: Medium; model?: string }[];
+  media?: { custom?: boolean; spectrum?: import("./spectra").Spectrum; id: string; name: string; mat: Medium; model?: string }[];
   name: string;
   size: Vec;
   grid: Vec;
@@ -29,7 +45,9 @@ export type Volume = {
   waveSteps?: number;
   ramPercent?: number;
   maxMinutes?: number;
-  linearSolver?: "auto" | "direct" | "iterative";
+  compute?: "auto" | "direct" | "cpu" | "metal" | "cuda";
+  workers?: number;
+  linearSolver?: "auto" | "direct" | "iterative" | "fgmres";
   ellipticity?: number;
   shell?: number;
   order?: number;
@@ -43,6 +61,7 @@ export type Volume = {
   wavelength: number;
 };
 export type Scalar = {
+  expression?: string;
   quadratic?: number[];
   name: string;
   unit: string;
@@ -51,11 +70,19 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  timeline?: import("./model").Result["timeline"];
+  engine?: string;
   points: Vec[];
   meshId: string;
+  selections?: Partial<Record<Contact, Vec[]>>;
+  refinement?: import("./Verification").Refinement;
+  currentImbalance?: number;
+  chargeImbalance?: number;
+  heatImbalance?: number;
   linearSolve?: { method: string; iterations: number };
   sampleIds?: number[];
   localTargets?: number[];
+  primitiveBits?: number[];
   resources?: {
     availableMiB: number;
     budgetMiB: number;
@@ -67,6 +94,8 @@ export type VolumeResult = {
     fallback: boolean;
     elapsedSeconds?: number;
   };
+  planningMiB?: number;
+  reusedThermalSystem?: boolean;
   peakBytes?: number;
   ratios: number[];
   cells: number[][];
@@ -74,6 +103,10 @@ export type VolumeResult = {
   volumes: number[];
   quality: { minimum: number; median: number; aspect: number; histogram: number[]; total: number };
   fields: Scalar[];
+  compute?: string;
+  studySeconds?: number;
+  thermalResidual?: number;
+  electricResidual?: number;
   metrics: [string, number][];
   farField?: [number, number, number, number, number][];
   ports?: Record<string, number[]>;
@@ -86,7 +119,21 @@ export const physics = {
   wave: "Full-wave Maxwell",
   scattering: "Free-space scattering",
 };
+export const physicsChoices = { ...physics, electrothermal: "Electrothermal feedback" };
+export type PhysicsChoice = keyof typeof physicsChoices;
+export function activePhysics(model: Volume): PhysicsChoice {
+  return model.physics === "joule" && model.feedback !== undefined ? "electrothermal" : model.physics;
+}
+export function selectPhysics(model: Volume, kind: PhysicsChoice) {
+  model.physics = kind === "electrothermal" ? "joule" : kind;
+  if (kind === "electrothermal") model.feedback ??= 0.0039;
+  else if (kind === "joule") delete model.feedback;
+}
 export const volumeCatalog = [
+  ["Photonic crystal cavity", "Maxwell", "Detune a half-wave defect between two periodic dielectric mirrors."],
+  ["Transient microheater", "Coupled", "Track electrothermal warm-up in a narrow resistive film during a 100 ns voltage step."],
+  ["Plasmonic nanorod dimer", "Maxwell", "Drive two gold rods along their length and inspect the field in the 40 nm gap."],
+  ["Microchip cooling", "Thermal", "Compare thermal management of a microchip with and without a buried heat spreader."],
   ["Buried heat source", "Thermal", "Trace heat from a buried heater through a spreading plate."],
   ["Perforated bridge", "Coupled", "Inspect current crowding and Joule heating around a bore."],
   ["Dielectric sphere", "Electrical", "Find where the electric field peaks around a dielectric inclusion."],
@@ -95,7 +142,14 @@ export const volumeCatalog = [
   ["Dielectric slab", "Maxwell", "Vary the slab thickness and compare reflection and transmission."],
   ["Scattering post", "Maxwell", "Guided TEM wave along an off-center cylinder’s axis."],
   ["Broadside cylinder", "Maxwell", "Illuminate a finite cylinder from the side in free space."],
-  ["Mie sphere", "Maxwell", "Compare scattering and absorption with a homogeneous sphere reference."],
+  ["Mie sphere", "Maxwell", "Check nanoparticle scattering against the Mie reference of 0.00882 µm²."],
+  ["Bragg reflector", "Maxwell", "Reflect a guided wave with three quarter-wave layers."],
+  ["Twin bead capacitor", "Electrical", "Bias two spherical electrodes and map the field in the narrow gap."],
+  ["Insulated microheater", "Thermal", "Compare a hot core inside an insulating shell with a bare heater."],
+  ["Self-heating microbridge", "Coupled", "Drive a narrow resistive neck and test how self-heating changes the power."],
+  ["Thermal vias", "Thermal", "Trace heat down three pillars to a cooled base."],
+  ["Comb capacitor", "Electrical", "Measure interdigitated capacitance and resolve fringing across 125 nm gaps."],
+  ["Fabry-Perot cavity", "Maxwell", "Detune a pair of dielectric mirrors and follow the standing wave."],
   ["Blank volume", "Custom", "Start with an empty domain and build your own 3D model."],
 ] as const;
 export const examples = volumeCatalog.map(([name]) => name);
@@ -134,6 +188,175 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Photonic crystal cavity": {
+      p.physics = "wave";
+      p.size = [0.25, 0.25, 2];
+      p.grid = [4, 4, 48];
+      // Two high-index layers per mirror, separated by quarter-wave air gaps.
+      for (const z of [-0.75, -1 / 3, 1 / 3, 0.75]) {
+        const film = body("box", [0.25, 0.25, 1 / 6]);
+        film.center[2] = z;
+        film.name = "Mirror layer " + (p.items.length + 1);
+        film.mat.n = 1.5;
+        p.items.push(film);
+      }
+      break;
+    }
+    case "Transient microheater": {
+      p.physics = "joule";
+      p.bg.sigma = 1e-4;
+      p.voltage = 1.5;
+      p.transient = { duration: 100, steps: 24, initial: p.temperature };
+      const film = body("box", [4, 0.5, 0.2]);
+      film.name = "Resistive film";
+      film.mat.sigma = 1600;
+      film.mat.capacity = 2e6;
+      film.mat.k = 8;
+      p.items.push(film);
+      break;
+    }
+    case "Plasmonic nanorod dimer": {
+      p.physics = "scattering";
+      p.wavelength = 0.8;
+      p.size = [0.8, 0.8, 0.8];
+      p.grid = [6, 6, 6];
+      p.waveSteps = 6;
+      p.linearSolver = "direct";
+      p.shell = 2;
+      p.order = 1;
+      p.angles = [0, 0, 90];
+      for (const side of [-1, 1]) {
+        const rod = body("box", [0.06, 0.06, 0.14]);
+        rod.center[2] = side * 0.09;
+        rod.meshSize = 0.03;
+        rod.name = side < 0 ? "Lower rod" : "Upper rod";
+        const spectrum = { source: "Au · Johnson & Christy", rows: metals.Au };
+        Object.assign(rod.mat, opticalSample(spectrum, p.wavelength * 1000), { spectrum });
+        p.items.push(rod);
+      }
+      break;
+    }
+    case "Microchip cooling": {
+      p.size = [8, 6, 2];
+      p.grid = [16, 12, 8];
+      const plate = body("box", [7, 5, 0.25]);
+      plate.name = "Heat spreader";
+      plate.center[2] = 0.125;
+      plate.mat.k = 130;
+      p.items.push(plate);
+      for (const x of [-1.5, 1.5]) {
+        for (const y of [-1, 1]) {
+          const tile = body("box", [2, 1, 0.5]);
+          tile.name = "Core " + p.items.length;
+          tile.center = [x, y, 0.5];
+          tile.mat.k = 55;
+          tile.mat.q = x < 0 && y > 0 ? 2e14 : 8e13;
+          p.items.push(tile);
+        }
+      }
+      break;
+    }
+    case "Comb capacitor": {
+      p.physics = "static";
+      p.voltage = 1;
+      p.size = [5, 3, 1.5];
+      p.grid = [20, 12, 6];
+      for (const sign of [-1, 1]) {
+        const bus = body("box", [0.5, 2.5, 0.5]);
+        bus.name = sign < 0 ? "Drive" : "Return";
+        bus.center[0] = sign * 1.75;
+        p.items.push(bus);
+        for (let i = 0; i < 3; i++) {
+          const finger = body("box", [2.5, 0.25, 0.5]);
+          finger.op = "union";
+          finger.name = bus.name + " finger " + (i + 1);
+          finger.center = [sign * 0.25, (i - 1) * 0.75 + sign * 0.1875, 0];
+          p.items.push(finger);
+        }
+      }
+      p.contacts = { terminal: { body: "Drive", surface: true }, ground: { body: "Return", surface: true } };
+      break;
+    }
+    case "Fabry-Perot cavity":
+      p.physics = "wave";
+      p.size = [0.25, 0.25, 1.5];
+      p.grid = [4, 4, 48];
+      for (const sign of [-1, 1]) {
+        const mirror = body("box", [0.25, 0.25, 0.125]);
+        mirror.name = sign < 0 ? "Input mirror" : "Output mirror";
+        mirror.center[2] = sign * 0.3125;
+        mirror.mat.n = 2;
+        p.items.push(mirror);
+      }
+      break;
+    case "Bragg reflector":
+      p.physics = "wave";
+      p.size = [0.3, 0.25, 1.5];
+      p.grid = [5, 4, 48];
+      p.items = [-0.375, 0, 0.375].map((z, index) => {
+        const layer = body("box", [0.3, 0.25, 0.125]);
+        layer.center[2] = z;
+        layer.mat.n = 2;
+        layer.name = "Layer " + (index + 1);
+        return layer;
+      });
+      break;
+    case "Twin bead capacitor": {
+      p.physics = "static";
+      p.voltage = 1;
+      for (const sign of [-1, 1]) {
+        const bead = body("sphere", [1, 1, 1]);
+        bead.name = sign < 0 ? "Anode" : "Cathode";
+        bead.center[0] = sign * 0.68;
+        p.items.push(bead);
+      }
+      p.contacts = { terminal: { body: "Anode", surface: true }, ground: { body: "Cathode", surface: true } };
+      break;
+    }
+    case "Insulated microheater": {
+      const shell = body("sphere", [1.5, 1.5, 1.5]);
+      shell.name = "Insulation";
+      shell.mat.k = 0.25;
+      const core = body("sphere", [0.8, 0.8, 0.8]);
+      core.name = "Hot core";
+      core.mat.k = 12;
+      core.mat.q = 2e14;
+      p.items = [shell, core];
+      break;
+    }
+    case "Self-heating microbridge": {
+      p.physics = "joule";
+      p.feedback = 0.0039;
+      p.bg.sigma = 0.001;
+      p.voltage = 3;
+      const neck = body("box", [1, 0.5, 0.4]);
+      neck.name = "Neck";
+      neck.mat.sigma = 250;
+      p.items = [neck];
+      for (const sign of [-1, 1]) {
+        const pad = body("box", [1.5, 2, 0.4]);
+        pad.center[0] = sign * 1.25;
+        pad.name = sign < 0 ? "Left pad" : "Right pad";
+        pad.mat.sigma = 250;
+        p.items.push(pad);
+      }
+      break;
+    }
+    case "Thermal vias": {
+      const heater = body("box", [3, 1, 0.2]);
+      heater.center[2] = 0.5;
+      heater.mat.q = 3e14;
+      heater.name = "Heater";
+      p.items.push(heater);
+      for (const x of [-1, 0, 1]) {
+        const via = body("box", [0.5, 0.5, 1.4]);
+        via.center = [x, 0, -0.3];
+        via.mat.k = 80;
+        via.name = "Via " + (x + 2);
+        p.items.push(via);
+      }
+      break;
+    }
     case "Buried heat source": {
       const heater = body("box", [1.5, 1, 0.4]);
       heater.center = [0.25, 0, 0.4];
@@ -199,8 +422,17 @@ export function preset(name: string): Volume {
   return p;
 }
 export function extrude(section: Project): Volume {
-  if ([section.bg, ...section.items.map((s) => s.mat)].some((m) => m.tensor)) throw Error("Extrusion requires scalar indices.");
+  if ([section.bg, ...section.items.map((s) => s.mat)].some((m) => m.tensor))
+    throw Error("Extrusion requires scalar indices.");
   const p = preset("Blank volume");
+  if (section.equations)
+    p.equations = section.equations.map((row) => ({
+      ...row,
+      drift: [...row.drift, 0],
+      faces: [...row.faces, { kind: "flux", value: 0 }, { kind: "flux", value: 0 }],
+    }));
+  if (section.parameters) p.parameters = section.parameters;
+  if (section.domainBindings) p.bindings = [section.domainBindings.w ?? "", section.domainBindings.h ?? "", ""];
   p.name = section.name + " · 3D";
   p.size = [section.w, section.h, Math.max(section.w, section.h)];
   p.grid = [18, 18, 6];
@@ -224,20 +456,38 @@ export function extrude(section: Project): Volume {
       p.size[2] * (p.physics === "wave" ? 0.5 : 1),
     ]);
     t.center = [s.x, s.y, 0];
+    if (s.bind) {
+      t.centerBindings = [s.bind.x ?? "", s.bind.y ?? "", ""];
+      t.bindings = [s.bind.w ?? "", s.kind === "circle" ? "" : s.bind.h ?? "", ""];
+    }
     t.name = s.name;
     t.op = s.op;
     t.mat = { ...s.mat, loss: s.mat.loss ?? 0 };
     if (s.kind === "polygon") t.points = s.points;
     if (s.kind === "ellipse")
-      t.points = Array.from({ length: 32 }, (_, i) => [Math.cos((i * Math.PI) / 16) / 2, Math.sin((i * Math.PI) / 16) / 2]);
+      t.points = Array.from({ length: 32 }, (_, i) => [
+        Math.cos((i * Math.PI) / 16) / 2,
+        Math.sin((i * Math.PI) / 16) / 2,
+      ]);
     return t;
   });
   return p;
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  if (p.adaptiveTarget !== undefined && !(Number.isFinite(p.adaptiveTarget) && p.adaptiveTarget >= 0.001 && p.adaptiveTarget <= 25))
+    throw Error("Invalid adaptive change target.");
+  if (p.transient !== undefined) {
+    const t = p.transient;
+    if (!t || !["heat","joule"].includes(p.physics) || p.equations || !Number.isInteger(t.steps) || t.steps<1 || t.steps>200 ||
+        !Number.isFinite(t.duration) || t.duration<1e-6 || t.duration>1e12 || !Number.isFinite(t.initial) || t.initial<0 || t.initial>1e6)
+      throw Error("Invalid transient volume settings.");
+  }
   const vector = (v: Vec) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-  const medium = (m: Medium) => Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
+  const medium = (m: Medium) =>
+    (m.capacity===undefined || (Number.isFinite(m.capacity) && m.capacity>=1 && m.capacity<=1e12)) &&
+    (m.thermalSlope===undefined || (Number.isFinite(m.thermalSlope) && Math.abs(m.thermalSlope)<=1)) &&
+    (m.alpha===undefined || (Number.isFinite(m.alpha) && Math.abs(m.alpha)<=1)) && Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
   if (
     p.media !== undefined &&
     (!Array.isArray(p.media) ||
@@ -252,6 +502,21 @@ export function parseVolume(input: unknown): Volume {
       new Set(p.media.map((m) => m.id)).size !== p.media.length)
   )
     throw Error("Invalid material library.");
+  if (p.irradiance !== undefined && (!Number.isFinite(p.irradiance) || p.irradiance < 0 || p.irradiance > 1e16))
+    throw Error("Invalid irradiance.");
+  if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>8 ||
+      p.bisections.some(pass=> !pass || !/^[a-f0-9]{64}$/.test(pass.mesh) ||
+      (pass.cells!=="all" && (!Array.isArray(pass.cells) || !pass.cells.length || pass.cells.length>1500 ||
+        pass.cells.some(i=>!Number.isSafeInteger(i) || i<0))))))
+    throw Error("Invalid element refinement history.");
+  if (p.structural !== undefined) {
+    const s = p.structural;
+    if (!s || ![s.young,s.poisson,s.expansion].every(Number.isFinite) || s.young <= 0 ||
+        s.poisson <= -1 || s.poisson >= 0.5 || !/^[xyz]_(min|max)$/.test(s.clamp))
+      throw Error("Invalid thermal expansion settings.");
+  }
+  if (p.feedback !== undefined && (!Number.isFinite(p.feedback) || Math.abs(p.feedback) > 1))
+    throw Error("Invalid feedback slope.");
   if (
     p.contacts !== undefined &&
     (!p.contacts ||
@@ -259,11 +524,16 @@ export function parseVolume(input: unknown): Volume {
       Object.values(p.contacts).some((t) =>
         typeof t === "string"
           ? !/^[xyz]_(min|max)$/.test(t)
-          : !t ||
-            typeof t.meshId !== "string" ||
-            !Array.isArray(t.faces) ||
-            !t.faces.length ||
-            t.faces.some((face) => !vector(face) || face.some((v) => !Number.isInteger(v) || v < 0)),
+          : t && typeof t === "object" && "body" in t
+            ? typeof t.body !== "string" ||
+              !t.body ||
+              ("surface" in t ? t.surface !== true || "plane" in t : !/^[xyz]_(min|max)$/.test(t.plane))
+            : !t ||
+              typeof t.meshId !== "string" ||
+              (t.region !== undefined && (!Number.isSafeInteger(t.region) || t.region < 0)) ||
+              !Array.isArray(t.faces) ||
+              !t.faces.length ||
+              t.faces.some((face) => !vector(face) || face.some((v) => !Number.isInteger(v) || v < 0)),
       ))
   )
     throw Error("Invalid contacts.");
@@ -275,7 +545,9 @@ export function parseVolume(input: unknown): Volume {
     !vector(p.grid) ||
     (p.angles !== undefined && (!vector(p.angles) || p.angles.some((a) => Math.abs(a) > 360))) ||
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
-    (p.linearSolver !== undefined && !["auto", "direct", "iterative"].includes(p.linearSolver)) ||
+    (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
+    (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
+    (p.linearSolver !== undefined && !["auto", "direct", "iterative", "fgmres"].includes(p.linearSolver)) ||
     (p.ramPercent !== undefined && (!Number.isFinite(p.ramPercent) || p.ramPercent < 5 || p.ramPercent > 80)) ||
     (p.maxMinutes !== undefined && (!Number.isFinite(p.maxMinutes) || p.maxMinutes < 0 || p.maxMinutes > 1440)) ||
     (p.waveSteps !== undefined && (!Number.isFinite(p.waveSteps) || p.waveSteps < 2 || p.waveSteps > 24)) ||
@@ -305,4 +577,49 @@ export function parseVolume(input: unknown): Volume {
     )
       throw Error("Invalid solid.");
   return p;
+}
+
+export type VolumeEdit = (change: (p: Volume) => void, id?: number) => void;
+export type VolumeSelection = { p: Volume; edit: VolumeEdit; selected: number; select: (i: number) => void };
+
+// Four vertical edges, converted to an editable normalized polygon.
+export function cornerProfile(size: Vec, radius: number, rounded: boolean): Point[] {
+  if (!(radius > 0 && radius < Math.min(size[0], size[1])/2))
+    throw Error("Corner size must be less than half the shorter side.");
+  const steps = rounded ? 5 : 1;
+  return Array.from({length: 4*(steps+1)}, (_, i) => {
+    const corner = Math.floor(i/(steps+1));
+    const angle = (corner + i%(steps+1)/steps)*Math.PI/2;
+    const rx = radius/size[0], ry = radius/size[1];
+    return [(corner===0 || corner===3 ? 1 : -1)*(.5-rx)+rx*Math.cos(angle),
+            (corner<2 ? 1 : -1)*(.5-ry)+ry*Math.sin(angle)];
+  });
+}
+
+export function validProfile(points: Point[]) {
+  if (points.length<3 || points.length>32 || points.some(p=>p.length!==2 ||
+      p.some(v=>!Number.isFinite(v) || Math.abs(v)>.5))) return false;
+  const cross = (a:Point,b:Point,c:Point) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  let area = 0;
+  for (let i=0;i<points.length;i++) {
+    const a=points[i], b=points[(i+1)%points.length], prev=points[(i+points.length-1)%points.length];
+    if (Math.hypot(a[0]-b[0],a[1]-b[1])<1e-8) return false;
+    if (Math.abs(cross(prev,a,b))<1e-12 && (prev[0]-a[0])*(b[0]-a[0])+(prev[1]-a[1])*(b[1]-a[1])>0) return false;
+    area+=a[0]*b[1]-a[1]*b[0];
+    for (let j=i+2;j<points.length;j++) {
+      if (!i && j===points.length-1) continue;
+      const c=points[j],d=points[(j+1)%points.length];
+      if ([0,1].some(k=>Math.max(a[k],b[k])<Math.min(c[k],d[k]) || Math.max(c[k],d[k])<Math.min(a[k],b[k]))) continue;
+      if (cross(a,b,c)*cross(a,b,d)<=0 && cross(c,d,a)*cross(c,d,b)<=0) return false;
+    }
+  }
+  return Math.abs(area)>1e-10;
+}
+
+export function extendEnd(solid: Body, distance:number, sign:-1|1) {
+  if (solid.kind==="sphere" || solid.bindings?.[2] || solid.centerBindings?.[2] ||
+      !Number.isFinite(distance) || distance<=0 || solid.size[2]+distance>10000)
+    throw Error("Choose a positive extension on a solid with unbound depth and Z center.");
+  solid.center[2]+=sign*distance/2;
+  solid.size[2]+=distance;
 }

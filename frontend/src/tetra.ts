@@ -2,7 +2,11 @@ import type { Vec, VolumeResult, Scalar } from "./solid";
 
 type Mesh = Pick<VolumeResult, "points" | "cells">;
 const difference = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function buildIndex({ points, cells }: Mesh) {
@@ -15,7 +19,8 @@ function buildIndex({ points, cells }: Mesh) {
       low[k] = Math.min(low[k], point[k]);
       high[k] = Math.max(high[k], point[k]);
     }
-  const bin = (x: number, k: number) => Math.min(n - 1, Math.max(0, Math.floor((n * (x - low[k])) / (high[k] - low[k]))));
+  const bin = (x: number, k: number) =>
+    Math.min(n - 1, Math.max(0, Math.floor((n * (x - low[k])) / (high[k] - low[k]))));
   const rows = new Float64Array(9 * cells.length);
   cells.forEach((cell, i) => {
     const [a, b, c, d] = cell.map((j) => points[j]);
@@ -30,7 +35,8 @@ function buildIndex({ points, cells }: Mesh) {
     const start = [0, 1, 2].map((k) => bin(Math.min(a[k], b[k], c[k], d[k]), k));
     const end = [0, 1, 2].map((k) => bin(Math.max(a[k], b[k], c[k], d[k]), k));
     for (let x = start[0]; x <= end[0]; x++)
-      for (let y = start[1]; y <= end[1]; y++) for (let z = start[2]; z <= end[2]; z++) bins[(x * n + y) * n + z].push(i);
+      for (let y = start[1]; y <= end[1]; y++)
+        for (let z = start[2]; z <= end[2]; z++) bins[(x * n + y) * n + z].push(i);
   });
   return (pt: Vec) => {
     const candidates = bins[(bin(pt[0], 0) * n + bin(pt[1], 1)) * n + bin(pt[2], 2)];
@@ -126,17 +132,20 @@ export function section(
   first: boolean,
   shell: number[][] = [],
   corner?: CornerValue,
+  normal?: Vec,
 ) {
   const vertices: Vec[] = [],
     intensity: number[] = [],
     triangles: Vec[] = [],
     wire: Vec[] = [];
-  const u = (axis + 1) % 3,
-    v = (axis + 2) % 3;
+  // Dropping the dominant normal coordinate gives a nondegenerate projection.
+  const projected = normal ? normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs))) : axis;
+  const u = (projected + 1) % 3,
+    v = (projected + 2) % 3;
   const owners: number[] = [];
   const coordinates: number[][] = [];
   const { points, cells } = mesh;
-  const distances = points.map((pt) => (pt[axis] - plane) * (first ? -1 : 1));
+  const distances = points.map((pt) => ((normal ? dot(pt, normal) : pt[axis]) - plane) * (first ? -1 : 1));
   const tolerance = distances.reduce((m, d) => Math.max(m, Math.abs(d)), 0) * 1e-12;
   const signed = distances.map((d) => (Math.abs(d) < tolerance ? 0 : d));
   for (const group of [cells, shell]) {
@@ -231,7 +240,8 @@ export function meshFaces({ points, cells }: Mesh, region: (cell: number) => num
           0;
         faces.set(key, inward ? [a, e, b, label, c] : [a, b, e, label, c]);
       } else if (prev[3] === label) faces.delete(key);
-      else if (!prev[3]) faces.set(key, [prev[0], prev[2], prev[1], label, c]);
+      else if (!prev[3]) faces.set(key, [prev[0], prev[2], prev[1], label, c, prev[4]]);
+      else prev[5] = c;
     }
   }
 
@@ -251,4 +261,72 @@ export function meshEdges(points: Vec[], faces: number[][]) {
       wire.push(points[a], points[b], gap);
     }
   return wire;
+}
+
+// Resolve the displayed sample, including side-specific corner values and P2 edge nodes.
+export function extremePoint(mesh: VolumeResult, field: DisplayField, value: number): Vec | undefined {
+  if (!field.corner) return mesh.points[field.values.indexOf(value)];
+  if (field.corner.evaluate && field.quadratic && mesh.sampleIds) {
+    const id = field.quadratic.indexOf(value);
+    const slot = mesh.sampleIds.indexOf(id);
+    if (slot < 0) return;
+    const tet = mesh.cells[Math.floor(slot / 10)], local = slot % 10;
+    if (local < 4) return mesh.points[tet[local]];
+    const [a,b] = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]][local-4];
+    return mesh.points[tet[a]].map((v,k) => (v + mesh.points[tet[b]][k])/2) as Vec;
+  }
+  for (let i=0;i<mesh.cells.length;i++) {
+    const tet = mesh.cells[i];
+    const node = tet.find(n => field.corner!(i,n) === value);
+    if (node === undefined) continue;
+    const constant = tet.every(n => field.corner!(i,n) === value);
+    const center = [0,1,2].map(k => tet.reduce((sum,n) => sum + mesh.points[n][k]/4,0)) as Vec;
+    // Stay on the selected material's side of a discontinuous interface.
+    return constant ? center : center.map((v,k) => mesh.points[node][k] * (1-1e-6) + v * 1e-6) as Vec;
+  }
+}
+
+// Each side samples the tetrahedra on the retained side of the plane.
+// Clip the resulting triangles in-plane, carrying the local field through
+// each intersection so discontinuous values never cross material boundaries.
+export type Crop = [Vec, Vec];
+
+export function boxSection(mesh: Mesh, values: number[], bounds: Crop, corner?: CornerValue) {
+  const vertices: Vec[] = [], intensity: number[] = [], triangles: Vec[] = [], wire: Vec[] = [], owners: number[] = [];
+  for (let axis = 0; axis < 3; axis++) {
+    for (const side of [0, 1]) {
+      const face = section(mesh, values, axis, bounds[side][axis], side === 0, [], corner);
+      face.triangles.forEach((tri, index) => {
+        let polygon = tri.map(n => [...face.vertices[n], face.intensity[n]]);
+        for (let k = 0; k < 3; k++) {
+          if (axis === k) continue;
+          for (const edge of [0, 1]) {
+            const limit = bounds[edge][k];
+            const next: number[][] = [];
+            for (let i = 0; i < polygon.length; i++) {
+              const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+              const da = (a[k] - limit) * (edge ? -1 : 1);
+              const db = (b[k] - limit) * (edge ? -1 : 1);
+              if (da >= 0) next.push(a);
+              if (da * db < 0) next.push(a.map((x, j) => x + (b[j] - x) * da / (da - db)));
+            }
+            polygon = next;
+            if (polygon.length < 3) return;
+          }
+        }
+        const start = vertices.length;
+        for (const [x, y, z, value] of polygon) {
+          vertices.push([x, y, z]);
+          intensity.push(value);
+        }
+        for (let i = 1; i < polygon.length - 1; i++) {
+          triangles.push([start, start + i, start + i + 1]);
+          owners.push(face.owners[index]);
+        }
+        for (let i = start; i < vertices.length; i++) wire.push(vertices[i]);
+        wire.push(vertices[start], [NaN, NaN, NaN]);
+      });
+    }
+  }
+  return { vertices, intensity, triangles, wire, owners };
 }

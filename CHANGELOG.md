@@ -1,6 +1,138 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+- Support local tetrahedron refinement, replay and coarsening in scalar volume studies.
+- Add thermal expansion, constrained design searches and profile editing.
+- Run saved projects in batch mode and export richer engineering reports.
+
+## [0.11.0] - 2026-12-24
+
+- Add guided experiments with reference plots to all eight flagship models.
+- Reuse solver workers and compatible heat systems, resume independent sweeps and update compatible field buffers in place. Add larger steady iterative meshes with RAM estimates.
+
+- Refine multiple regions using normal flux jumps, inspect the indicator in Results and retry smaller mesh changes near resource limits.
+- Add a 3D clipping box, signed slice flux, run metric differences and higher resolution PNG figures.
+
+## [0.10.0] - 2026-12-24
+
+- Feature eight engineering studies with computed thumbnails, paired mesh figures and numerical references in Checks. Add a photonic crystal cavity, gold nanorod dimer, transient microheater and four-core chip.
+
+- Assign sourced material data from a shared offline catalog in Materials. Inspect dispersion, filter by study and keep custom definitions in the library.
+
+- Solve 3D time-dependent heat and Joule studies with temperature-dependent thermal conductivity and electrothermal feedback.
+- Play and record temperature histories, export probe traces and measure the volume above a fixed isosurface threshold.
+- Track optical modes by field overlap during section sweeps and withhold dispersion for ambiguous branches.
+
+## [0.9.1] - 2026-12-24
+
+- Choose from four illustrated mesh resolutions in 2D and 3D, with a Custom indicator for manual spacing.
+
+## [0.9.0] - 2026-12-24
+
+- Extract the Three.js camera, GPU layers and viewport into a standalone renderer. Add direct typed-array support for indexed surfaces and line segments.
+
+## [0.8.0] - 2026-12-24
+
+- Fit curved sections and improve tetrahedral quality on locally sized steady models with OptiFEM 0.17.
+- Link domain dimensions and centers, preserve expressions during extrusion and sweep independent parameters.
+
+- Monitor mesh sensitivity, refine selected regions and inspect electrical balance checks.
+- Publish verification history, printable reports, LaTeX summaries and VTK datasets.
+- Import flat GDSII and DXF profiles, optical CSV data and per-material feedback coefficients.
+- Compare constrained designs, sample tolerances and estimate modal dispersion. Cache volume surface connectivity.
+
+## [0.7.0] - 2026-12-24
+
+- Show the original shapes in Geometry and keep Boolean solids intact during selection and editing. Grid and label overlays are optional.
+- Select individual parts in the mesh or the local refinement list. Edit all three axis intervals directly.
+- Inspect fields with a shared interactive colorbar, live readings, linked profiles and a collapsible measurement drawer.
+- Compare aligned runs with Swipe, trace animated 2D streamlines and label 3D slice contours.
+- Report weighted means, electrostatic energy, resistance and temperature rise where the model supports them.
+
+## [0.6.0] - 2026-12-23
+
+- Toggle heat flux and electric field arrows without redrawing the full 2D mesh.
+- Browse the example gallery across the full width of the window.
+
+- Explore six new solved examples covering thermal transients, fringing fields, tracer transport, optical confinement, Joule heating and cavity resonance.
+
+- Keep editing during a single solve. Review the completed snapshot in Runs and resume the last edited 3D draft after closing the tab.
+- Enter arithmetic with compatible units and bind dimensions directly to named parameters. Show geometry tools for the current selection.
+- Reuse recent mesh previews and slice geometry, try smaller global refinement steps within budget and flag energy balance issues in Checks.
+
+- Edit dimensions in the viewport, snap to nearby solids, measure geometry and create rectangular or circular arrays.
+- Assign supported boundary conditions with a right-click in Physics. Drag probes and profiles and integrate rectangular slice regions.
+- Inspect exploded, transparent and clipped geometry, export on white and search 3D commands.
+
+- Share one Three.js canvas across the 3D workspace and keep the camera steady while changing slices and field thresholds.
+- Extract isosurfaces from tetrahedra and render volumes with GPU ray marching.
+- Draw guided field maps and profiles with Canvas and SVG. The guided endpoint now returns numerical samples and curves. Older guided archives with embedded chart definitions require a new solve from their inputs.
+
+- Inspect linked 3D sections, rotate cuts, trace animated streamlines and play full-wave component phase.
+- Adjust field contrast with histograms, draw material-aware isolines and step or loop through heat histories.
+- Export paired views, transparent figures and printable results.
+
+## [0.5.0] - 2026-12-23
+
+- Use the Tetra logo in the Studio header, browser tab, README and documentation.
+- Match Studio accents to the active physics in light and dark themes. Material colors and result palettes retain their original meaning.
+- Align the 2D and 3D project bars. Keep the project name and Solve visible on small screens and use the OptiFEM logo to return home.
+- Keep status, node and element counts, help and model type in consistent positions across all six tabs in both workspaces.
+- Simplify the 3D Mesh toolbar to Elements, Quality and Cell size. The quality summary still counts poor tetrahedra.
+- Show Move handles when selecting a solid. Use Command or Ctrl to resize. Select Place probe before picking a point in Results.
+- Scale numeric fields and material properties with SI prefixes. Enter a number in the displayed unit or type a compatible unit explicitly.
+- Show units inside numeric fields and reserve space for hover and keyboard help. Explain which wave patterns contribute to reported port powers.
+- Simplify the six workspace tabs, keep the 3D viewport clear of redundant toolbars and run 2D sweeps from the main solve button.
+- Show a single material summary for empty domains and keep the selected region visible without repeating its name in the inspector.
+- Refine a selected region, resize solids from their faces and sketch rectangular pads. Probe extremes, compare 2D fields, inspect probe histories and export playback.
+- Run time-dependent 2D heat studies with the transient OptiFEM engine. Play the Heat pulses example, inspect temperature and heat flux at each step, and save the time history with the project.
+
+## [0.4.0] - 2026-12-23
+
+- Solve a self-heating microbridge, twin bead capacitor and insulated microheater with computed previews and illustrated walkthroughs.
+- Inspect equations, set values beside boundary surfaces and select electrothermal feedback directly. Keep named solid surfaces and cylinder caps across remeshing.
+- Explore the redesigned geometry, materials, mesh and results panels. Keep the last working mesh when refinement exceeds the budget.
+- Build the generated README, Sphinx guide, browser screenshots and Conda package from the repository.
+
+## [0.3.0] - 2026-12-22
+
+- Require OptiFEM 0.15.x for coupled DC heating, temperature-dependent resistivity and cell-resolved optical heating.
+- Explore ten reduced device experiments, a 3D photothermal study and a bent fiber with absorbing boundaries.
+- Compare two-parameter design grids and refine meshes using an observable and a tolerance.
+- Drag dimensions, retain named box contacts through remeshing and inspect field arrows, residuals and heat balance.
+- Export paired mesh and field figures and animated SVG phasors.
+
+## [0.2.0] - 2026-12-22
+
+**Breaking change** — Studio 0.2.0 requires OptiFEM 0.14.x and opens only compressed `.ofem` projects. Keep Studio 0.1.0 available if you need to open older JSON projects.
+
+- Browse 50 searchable 2D and 3D examples, inspect their meshes and try guided experiments.
+- Explore tracer drift, coupled diffusion, a dielectric bowtie, a Bragg reflector and thermal vias.
+
+- Save models and solved datasets together in a single project archive.
+- Add a shared model tree, coupled scalar equations, preflight checks, derived fields and study playback.
+- Link 3D comparison cameras, support oblique sections and export figures, data, reports and Python scripts.
+- Offer flexible GMRES for Maxwell studies. Move SciPy to the independent reference tests.
+
+## [0.1.0] - 2026-12-22
+
+- Handle saved projects and Python exports in Studio with the standalone OptiFEM solver.
+- Select CPU, Metal or CUDA for supported 3D studies with OptiFEM 0.13.
 
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
+
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
+[0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
+[0.9.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.1
+[0.9.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.0
+[0.8.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.8.0
+[0.7.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.7.0
+[0.6.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.6.0
+[0.5.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.5.0
+[0.4.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.4.0
+[0.3.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.1.0

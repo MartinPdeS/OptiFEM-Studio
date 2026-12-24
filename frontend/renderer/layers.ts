@@ -1,0 +1,240 @@
+import * as T from "three";
+import { fraction } from "./scale";
+
+export type Vec = [number, number, number];
+export type PackedLayer =
+  | { type: "segments"; positions: Float32Array; color: string; opacity?: number }
+  | { type: "indexed"; positions: Float32Array; indices: Uint16Array | Uint32Array; color: string; opacity?: number };
+
+export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
+export type Layer =
+  | { type: "lines"; directions?:Vec[]; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
+  | {
+      type: "surface";
+      points: Vec[];
+      triangles: number[][];
+      intensity?: number[];
+      perCell?: boolean;
+      relief?: boolean;
+      scale?: Scale;
+      facecolor?: string[];
+      vertexcolor?: string[];
+      color?: string;
+      opacity?: number;
+      name?: string;
+      meta?: number;
+    }
+  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number };
+
+export function ramp(stops: Scale["stops"], t: number) {
+  const i = stops.findIndex(([u]) => u >= t);
+  if (i <= 0) return new T.Color(stops[i === 0 ? 0 : stops.length - 1][1]);
+  const [a, c] = stops[i - 1],
+    [b, d] = stops[i];
+  return new T.Color(c).lerp(new T.Color(d), (t - a) / (b - a));
+}
+
+// Interpolate the scalar before mapping to color, including on logarithmic scales.
+const mapShader = `
+ uniform float low,high;
+ uniform bool logarithmic;
+ uniform sampler2D palette;
+ vec3 shade(float value){
+  float t=high>low?(value-low)/(high-low):.5;
+  float floorValue=max(low,high*1.e-6);
+  if(logarithmic && high>floorValue && floorValue>0.)
+    t=log(max(value,floorValue)/floorValue)/log(high/floorValue);
+  return texture2D(palette,vec2(clamp(t,0.,1.),.5)).rgb;
+ }
+`;
+const rayShader = `
+ precision highp sampler3D;
+ uniform sampler3D field;
+ uniform vec3 span;
+ uniform float threshold;
+ varying vec3 local;
+ void main(){
+  vec3 direction=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+  vec3 start=local/span+.5;
+  vec3 stepDir=direction/span;
+  vec3 distances=(step(.0,stepDir)-start)/(stepDir+vec3(1.e-15));
+  float lengthInside=min(distances.x,min(distances.y,distances.z));
+  vec3 dims=vec3(textureSize(field,0));
+  vec4 sum=vec4(0.);
+  for(int i=0;i<128;i++){
+    vec3 p=start+stepDir*lengthInside*((float(i)+.5)/128.);
+    float v=texture(field,(p*(dims-1.)+.5)/dims).r;
+    if(v<threshold) continue;
+    float alpha=.012+.058*clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.);
+    sum+=(1.-sum.a)*vec4(shade(v)*alpha,alpha);
+    if(sum.a>.995)break;
+  }
+  if(sum.a<.001)discard;
+  gl_FragColor=vec4(sum.rgb/sum.a,sum.a);
+  #include <colorspace_fragment>
+ }`;
+
+export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat: boolean) {
+  const geometry = layer.type === "volume" ? new T.BoxGeometry(...domain) : new T.BufferGeometry();
+  if (layer.type === "segments" || layer.type === "indexed") {
+    if (layer.positions.length % (layer.type === "segments" ? 6 : 3)) throw Error("Incomplete XYZ coordinates");
+    geometry.setAttribute("position", new T.BufferAttribute(layer.positions, 3));
+    const opacity = layer.opacity ?? 1;
+    const style = { color: layer.color, opacity, transparent: opacity < 1, depthWrite: opacity === 1 };
+    if (layer.type === "segments") return new T.LineSegments(geometry, new T.LineBasicMaterial(style));
+    if (layer.indices.length % 3) throw Error("Incomplete triangle indices");
+    geometry.setIndex(new T.BufferAttribute(layer.indices, 1));
+    return new T.Mesh(geometry, new T.MeshBasicMaterial({ ...style, side: T.DoubleSide }));
+  }
+  if (layer.type === "lines") {
+    if(layer.directions){
+      // Project each vector into the camera plane. Pixel offsets keep the wings
+      // legible through zoom and preserve foreshortening of the shaft.
+      const positions:number[]=[],directions:number[]=[],glyph:number[]=[];
+      layer.points.forEach((point,i)=>{
+        for(const [x,y] of [[-8,0],[8,0],[8,0],[3,3],[8,0],[3,-3]]){
+          positions.push(...point);
+          directions.push(...layer.directions![i]);
+          glyph.push(x,y);
+        }
+      });
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setAttribute("direction",new T.Float32BufferAttribute(directions,3));
+      geometry.setAttribute("glyph",new T.Float32BufferAttribute(glyph,2));
+      const size=new T.Vector2();
+      const material=new T.ShaderMaterial({
+        uniforms:{size:{value:size}},depthWrite:false,transparent:true,
+        vertexShader:`
+          attribute vec3 direction;
+          attribute vec2 glyph;
+          uniform vec2 size;
+          void main(){
+            vec2 dir=(mat3(modelViewMatrix)*direction).xy;
+            vec2 side=vec2(-dir.y,dir.x);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            gl_Position.xy+=2.*(dir*glyph.x+side*glyph.y)/size*gl_Position.w;
+            gl_Position.z-=.00005;
+          }`,
+        fragmentShader:"void main(){gl_FragColor=vec4(1.);}"
+      });
+      const lines=new T.LineSegments(geometry,material);
+      lines.onBeforeRender=renderer=>{renderer.getSize(size)};
+      lines.renderOrder=5;
+      return lines;
+    }
+    const points: number[] = [],
+      colors: number[] = [];
+    const color = layer.line.color;
+    for (let i = 1; i < layer.points.length; i++) {
+      if (!Number.isFinite(layer.points[i - 1][0]) || !Number.isFinite(layer.points[i][0])) continue;
+      for (const j of [i - 1, i]) {
+        points.push(...layer.points[j]);
+        if (typeof color !== "string" && layer.scale) {
+          const { stops, min, max, log } = layer.scale;
+          colors.push(...ramp(stops, fraction(color[j], min, max, log)).toArray());
+        }
+      }
+    }
+    geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    if (colors.length) geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    return new T.LineSegments(
+      geometry,
+      new T.LineBasicMaterial({
+        color: typeof color === "string" ? color : "#ffffff",
+        vertexColors: !!colors.length,
+        opacity: layer.opacity ?? 1,
+        transparent: true,
+        depthWrite: false,
+        linewidth: layer.line.width,
+      }),
+    );
+  }
+  if (layer.type === "surface") {
+    const positions: number[] = [],
+      colors: number[] = [],
+      samples: number[] = [];
+    layer.triangles.forEach((face, i) => {
+      for (let k = 0; k < 3; k++) {
+        const j = face[k];
+        positions.push(...layer.points[j]);
+        if (layer.intensity) samples.push(layer.intensity[layer.perCell ? i : j]);
+        const color = layer.facecolor?.[i] ?? layer.vertexcolor?.[j];
+        if (color) colors.push(...new T.Color(color).toArray());
+      }
+    });
+    geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    if (samples.length) geometry.setAttribute("scalar", new T.Float32BufferAttribute(samples, 1));
+    if (!layer.scale) {
+      if (colors.length) geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      return new T.Mesh(
+        geometry,
+        new T.MeshBasicMaterial({
+          color: layer.color ?? "#ffffff",
+          vertexColors: !!colors.length,
+          side: T.DoubleSide,
+          transparent: (layer.opacity ?? 1) < 1,
+          opacity: layer.opacity ?? 1,
+          depthWrite: (layer.opacity ?? 1) === 1,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1,
+        }),
+      );
+    }
+  }
+  const { min, max, log, stops } = layer.scale!;
+  const buffer = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    const c = ramp(stops, i / 255);
+    buffer.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4);
+  }
+  const palette = new T.DataTexture(buffer, 256, 1);
+  palette.minFilter = palette.magFilter = T.LinearFilter;
+  palette.needsUpdate = true;
+  const volume = layer.type === "volume";
+  const field = volume ? new T.Data3DTexture(layer.samples, ...layer.dimensions) : null;
+  if (field) {
+    field.format = T.RedFormat;
+    field.type = T.FloatType;
+    field.magFilter = field.minFilter = linearFloat ? T.LinearFilter : T.NearestFilter;
+    field.needsUpdate = true;
+  }
+  const material = new T.ShaderMaterial({
+    side: volume ? T.FrontSide : T.DoubleSide,
+    transparent: volume,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+    uniforms: {
+      relief: { value: layer.type === "surface" && !!layer.relief },
+      palette: { value: palette },
+      low: { value: min },
+      high: { value: max },
+      logarithmic: { value: log },
+      span: { value: new T.Vector3(...domain) },
+      field: { value: field },
+      threshold: { value: volume ? layer.threshold : 0 },
+    },
+    vertexShader: volume
+      ? `varying vec3 local;void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
+      : `attribute float scalar;varying vec3 eyePosition;varying float value;void main(){eyePosition=(modelViewMatrix*vec4(position,1.)).xyz;value=scalar;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:
+      mapShader +
+      (volume
+        ? rayShader
+        : `varying vec3 eyePosition;uniform bool relief;varying float value;void main(){
+    vec3 rgb=shade(value);
+    if(relief){
+       vec3 n=normalize(cross(dFdx(eyePosition),dFdy(eyePosition)));
+       rgb*=.48+.65*max(dot(n,normalize(vec3(-.5,.75,1.))),0.);
+    }
+    gl_FragColor=vec4(rgb,1.);
+    #include <colorspace_fragment>
+   }`),
+  });
+  material.addEventListener("dispose", () => {
+    palette.dispose();
+    field?.dispose();
+  });
+  return new T.Mesh(geometry, material);
+}

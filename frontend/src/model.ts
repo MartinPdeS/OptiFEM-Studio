@@ -5,6 +5,9 @@ export type Tool = Kind | "select" | "pan";
 export type View = "design" | "mesh" | "result";
 export type Selection = number | "domain" | "physics" | "boundary" | "study" | "mesh" | "result" | "sweep";
 export type Material = {
+  spectrum?: import("./spectra").Spectrum;
+  alpha?: number;
+  capacity?: number;
   model?: string;
   loss?: number;
   tensor?: number[][];
@@ -17,6 +20,7 @@ export type Material = {
   q: number;
 };
 export type Shape = {
+  refinement?: number;
   bind?: Partial<Record<"x" | "y" | "w" | "h", string>>;
   locked?: boolean;
   hidden?: boolean;
@@ -35,8 +39,15 @@ type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambi
 export type Project = {
   name: string;
   parameters?: string;
+  domainBindings?: Partial<Record<"w" | "h", string>>;
   guides?: Point[];
   format: 2;
+  feedback?: number;
+  transient?: { duration: number; steps: number; initial: number; profile: "uniform" | "pulses" };
+  bend?: { radius: number; absorber: number };
+  coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
+  featureResolution?: number;
+  equations?: import("./equations").Equation[];
   w: number;
   h: number;
   bg: Material;
@@ -46,14 +57,21 @@ export type Project = {
   study: { wavelength: number; target: number; res: number; order: number; count: number };
 };
 export type Result = {
+  tracking?: {confidence:number[]; degenerate:boolean[]};
+  engine?: string;
   cells: [number, number, number][];
   labels: number[];
   points: Point[];
-  fields: { name: string; unit: string; values: number[] }[];
+  fields: { planar?: Point[]; expression?: string; name: string; unit: string; values: number[] }[];
   metrics: [string, string][];
   observables: [string, number][];
   quality: number[];
   peakBytes?: number;
+  refinement?: import("./Verification").Refinement;
+  currentImbalance?: number;
+  chargeImbalance?: number;
+  heatImbalance?: number;
+  timeline?: { duration: number; samples: number[][][]; ranges: [number, number][] };
   diagnostics?: { unknowns: number; residuals: number[] };
   phasors?: number[][][];
   seconds: number;
@@ -179,9 +197,15 @@ function validate(obj: unknown, template: unknown) {
     for (const [key, value] of Object.entries(template)) validate((obj as Record<string, unknown>)[key], value);
   }
 }
+export function supportsTime(p: Project) {
+  return !p.equations && p.physics.heat && !p.physics.optical && p.physics.electric === "off";
+}
 export function parse(doc: Project) {
   const scalar = (m: Material) => {
-    const { model, loss, tensor, ...plain } = m;
+    const { model, loss, tensor, capacity, spectrum, alpha, ...plain } = m;
+    if (spectrum !== undefined && (!spectrum || model || tensor)) throw Error("Choose one optical model.");
+    if (alpha !== undefined && (!Number.isFinite(alpha) || Math.abs(alpha)>1)) throw Error("Invalid resistivity slope.");
+    if (capacity !== undefined && (!Number.isFinite(capacity) || capacity < 1)) throw Error("Invalid heat capacity.");
     if (model !== undefined) validate(model, "");
     if (loss !== undefined) validate(loss, 0);
     if (tensor !== undefined)
@@ -192,8 +216,26 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, guides, ...base } = doc;
+  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, featureResolution, transient, ...base } = doc;
+  if (transient !== undefined) {
+    validate(transient, { duration: 0, steps: 0, initial: 0, profile: "" });
+    if (!supportsTime(doc) || !["uniform", "pulses"].includes(transient.profile) || transient.initial < 0 ||
+        transient.duration < 1e-6 || transient.duration > 1e12 || !Number.isInteger(transient.steps) ||
+        transient.steps < 1 || transient.steps > 200) throw Error("Invalid transient heat study.");
+  }
+  if (coupling !== undefined) validate(coupling, { joule: true, thermal: true, pockels: true });
+  if (bend !== undefined) {
+    validate(bend, { radius: 1, absorber: 1 });
+    if (bend.radius <= 0 || bend.absorber <= 0) throw Error("Invalid bend radius or PML.");
+  }
+  if (feedback !== undefined && (!Number.isFinite(feedback) || Math.abs(feedback) > 1))
+    throw Error("Invalid feedback slope.");
+  if (featureResolution !== undefined && ![1, 2, 3].includes(featureResolution))
+    throw Error("Invalid feature resolution.");
   if (parameters !== undefined && (typeof parameters !== "string" || parameters.length > 4096)) throw Error();
+  if (domainBindings !== undefined && (!domainBindings || typeof domainBindings !== "object" || Array.isArray(domainBindings) ||
+      Object.entries(domainBindings).some(([key, value]) => !["w", "h"].includes(key) || typeof value !== "string")))
+    throw Error("Invalid domain bindings.");
   if (guides !== undefined) {
     if (!Array.isArray(guides) || guides.length > 50) throw Error();
     guides.forEach((v) => validate(v, [0, 0]));
@@ -210,7 +252,8 @@ export function parse(doc: Project) {
   )
     throw Error();
   doc.items.forEach((s, i) => {
-    const { locked, hidden, bind, group, ...shape } = s;
+    const { locked, hidden, bind, group, refinement, ...shape } = s;
+    if (refinement !== undefined && ![1, 2, 3, 4].includes(refinement)) throw Error("Invalid local refinement.");
     if (locked !== undefined) validate(locked, false);
     if (hidden !== undefined) validate(hidden, false);
     if (group !== undefined) validate(group, "");
@@ -230,7 +273,13 @@ export function parse(doc: Project) {
   });
   return resolve(doc);
 }
-export function sample(modelData: Result, p: Project, fieldIndex: number, vertical: boolean, point: Point | null): Curve {
+export function sample(
+  modelData: Result,
+  p: Project,
+  fieldIndex: number,
+  vertical: boolean,
+  point: Point | null,
+): Curve {
   const field = modelData.fields[fieldIndex],
     along = vertical ? 1 : 0,
     cross = 1 - along;
@@ -251,5 +300,97 @@ export function sample(modelData: Result, p: Project, fieldIndex: number, vertic
       segments.push([Math.min(...positions), Math.max(...positions), field.values[index]]);
   });
   segments.sort((a, b) => a[0] - b[0]);
-  return { segments, field: field.name, vertical, length, caption: (vertical ? "x" : "y") + " = " + numeric(coordinate) + " µm" };
+  return {
+    segments,
+    field: field.name,
+    vertical,
+    length,
+    caption: (vertical ? "x" : "y") + " = " + numeric(coordinate) + " µm",
+  };
+}
+
+// Project every triangle into the local coordinates of each path segment.
+// Keep the original piecewise constant cell values even across interfaces.
+export function pathSample(data: Result, field: number, path: Point[]): Curve {
+  const segments: number[][] = [];
+  let length = 0;
+  for (let j = 1; j < path.length; j++) {
+    const [x, y] = path[j - 1],
+      dx = path[j][0] - x,
+      dy = path[j][1] - y;
+    const span = Math.hypot(dx, dy);
+    if (!span) continue;
+    const points = data.points.map(([a, b]) => [
+      ((a - x) * dx + (b - y) * dy) / span,
+      ((b - y) * dx - (a - x) * dy) / span,
+    ]);
+    const start = segments.length;
+    for (const sign of [1, -1]) {
+      data.cells.forEach((cell, i) => {
+        const hits: number[] = [];
+        for (let k = 0; k < 3; k++) {
+          const [a, u] = points[cell[k]],
+            [b, v] = points[cell[(k + 1) % 3]];
+          if (u * sign > 0 !== v * sign > 0) hits.push(a + ((b - a) * u) / (u - v));
+        }
+        const left = Math.max(0, Math.min(...hits)),
+          right = Math.min(span, Math.max(...hits));
+        if (right > left + span * 1e-12) segments.push([length + left, length + right, data.fields[field].values[i]]);
+      });
+      if (segments.length > start) break;
+    }
+    length += span;
+  }
+  segments.sort((a, b) => a[0] - b[0]);
+  return {
+    segments: segments.map(([a, b, v]) => [a - length / 2, b - length / 2, v]),
+    length,
+    caption: numeric(length, 5) + " µm",
+    field: data.fields[field].name,
+    vertical: false,
+  };
+}
+export function onPath(path: Point[], distance: number): Point {
+  for (let i = 1; i < path.length; i++) {
+    const [x, y] = path[i - 1],
+      dx = path[i][0] - x,
+      dy = path[i][1] - y,
+      length = Math.hypot(dx, dy);
+    if (length && distance <= length) return [x + (dx * distance) / length, y + (dy * distance) / length];
+    distance -= length;
+  }
+  return path.at(-1)!;
+}
+
+export function triangleArea(data: Result, cell: number) {
+  const [a, b, c] = data.cells[cell].map((i) => data.points[i]);
+  return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+}
+
+// Compare cell-centered fields at the current triangle centroids. A uniform
+// spatial index avoids scanning every reference cell for every sample.
+export function referenceSamples(mesh: Result, reference: Result, values: number[]) {
+  const count = Math.ceil(Math.sqrt(reference.cells.length / 4));
+  const bounds = [0,1].map(k => {
+    const coords = reference.points.map(p=>p[k]);
+    return [Math.min(...coords),Math.max(...coords)];
+  });
+  const bin = (v:number,k:number) => clamp(Math.floor(count*(v-bounds[k][0])/(bounds[k][1]-bounds[k][0])),0,count-1);
+  const bins: number[][] = Array.from({length:count*count},()=>[]);
+  reference.cells.forEach((tri,i)=>{
+    const x = tri.map(n=>bin(reference.points[n][0],0)), y=tri.map(n=>bin(reference.points[n][1],1));
+    for(let v=Math.min(...y);v<=Math.max(...y);v++)
+      for(let u=Math.min(...x);u<=Math.max(...x);u++) bins[v*count+u].push(i);
+  });
+  return mesh.cells.map(nodes=>{
+    const [x,y]=[0,1].map(k=>nodes.reduce((sum,n)=>sum+mesh.points[n][k]/3,0));
+    const i=bins[bin(y,1)*count+bin(x,0)].find(id=>{
+      const [a,b,c]=reference.cells[id].map(n=>reference.points[n]);
+      const cross=(u:Point,v:Point)=>(v[0]-u[0])*(y-u[1])-(v[1]-u[1])*(x-u[0]);
+      const sides=[cross(a,b),cross(b,c),cross(c,a)];
+      return Math.min(...sides)>=0 || Math.max(...sides)<=0;
+    });
+    if (i===undefined) throw Error("The reference mesh does not cover this domain.");
+    return values[i];
+  });
 }

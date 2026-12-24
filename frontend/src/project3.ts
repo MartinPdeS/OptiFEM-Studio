@@ -1,5 +1,7 @@
-import { Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
-import { indexAt, solids } from "./parameters";
+import { opticalSample } from "./spectra";
+import {dimensions} from "./inspection";
+import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
+import { indexAt, solids, expressions } from "./parameters";
 import type { Mode } from "./modes";
 import { interpolate } from "./tetra";
 export type Run = { id: number; project: Volume; data: VolumeResult; time: string };
@@ -12,12 +14,22 @@ export function assign(p: Volume, i: number, id: string) {
   if (!id) {
     id = crypto.randomUUID();
     const mat = i < 0 ? p.bg : p.items[i].mat;
-    p.media!.push({ id, custom: true, name: (i < 0 ? "Background" : p.items[i].name) + " (custom)", mat: { ...mat, q: 0 } });
+    p.media!.push({
+      id,
+      custom: true,
+      name: (i < 0 ? "Background" : p.items[i].name) + " (custom)",
+      mat: { ...mat, q: 0 },
+    });
   }
   const source = p.media?.find((m) => m.id === id);
   if (!source) return;
   const mat = i < 0 ? p.bg : p.items[i].mat;
   // A volumetric heat source belongs to its region.
+  delete mat.alpha;
+  delete mat.capacity;
+  delete mat.thermalSlope;
+  if ("spectrum" in mat) delete mat.spectrum;
+  if ("model" in mat) delete mat.model;
   Object.assign(mat, source.mat, { q: mat.q });
   if (i < 0) p.background = id;
   else p.items[i].medium = id;
@@ -29,9 +41,46 @@ export function wavelengthGrid(p: Volume, steps: number): Vec {
 }
 export function prepare(input: Volume): Volume {
   const p = structuredClone(input);
+  if (p.parameters !== undefined && (typeof p.parameters !== "string" || p.parameters.length > 4096))
+    throw Error("Invalid parameter definitions.");
+  const { length } = expressions(p.parameters ?? "");
+  for (const body of [p, ...p.items]) {
+    if ("center" in body && body.centerBindings !== undefined) {
+      const links = body.centerBindings;
+      if (!Array.isArray(links) || links.length !== 3 || !links.every(v => typeof v === "string"))
+        throw Error("Invalid center bindings.");
+      links.forEach((source, axis) => {
+        if (source.trim()) body.center[axis] = length(source);
+      });
+    }
+    if (!body.bindings) continue;
+    if (
+      !Array.isArray(body.bindings) ||
+      body.bindings.length !== 3 ||
+      !body.bindings.every((v) => typeof v === "string")
+    )
+      throw Error("Invalid dimension bindings.");
+    body.bindings.forEach((source, axis) => {
+      if (!source.trim()) return;
+      const value = length(source);
+      if (value < 0.001 || value > 1e4) throw Error("Enter a size from 0.001 to 10000 µm.");
+      body.size[axis] = value;
+    });
+    if ("kind" in body && (body.kind === "sphere" || body.kind === "cylinder")) {
+      body.size[1] = body.size[0];
+      if (body.kind === "sphere") body.size[2] = body.size[0];
+    }
+  }
+  p.compute ??= "cpu";
+  p.workers ??= 6;
   p.media ??= [];
   for (const m of p.media)
-    if (m.model && Object.hasOwn(solids, m.model)) {
+    if (m.spectrum) {
+      opticalSample(m.spectrum,m.spectrum.rows?.[0]?.[0]);
+      const nm=p.wavelength*1000;
+      if (nm>=m.spectrum.rows[0][0] && nm<=m.spectrum.rows.at(-1)![0])
+        Object.assign(m.mat,opticalSample(m.spectrum,nm));
+    } else if (m.model && Object.hasOwn(solids, m.model)) {
       const [, low, high] = solids[m.model];
       if (p.wavelength * 1000 >= low && p.wavelength * 1000 <= high) m.mat.n = indexAt(m.model, p.wavelength * 1000);
     }
@@ -40,11 +89,12 @@ export function prepare(input: Volume): Volume {
     let id = materialId(p, i);
     if (!p.media.find((m) => m.id === id)) {
       id = crypto.randomUUID();
-      p.media.push({ id, name: i < 0 ? "Background" : p.items[i].name + " material", mat: { ...mat, q: 0 } });
+      const {spectrum,model,...constant} = mat as Medium & {spectrum?:import("./spectra").Spectrum; model?:string};
+      p.media.push({ id, name: i < 0 ? "Background" : p.items[i].name + " material", mat: { ...constant, q: 0 }, ...(spectrum ? { spectrum } : {}), ...(model ? { model } : {}) });
     }
     assign(p, i, id!);
   }
-  if (p.physics === "scattering" && p.waveSteps) p.grid = wavelengthGrid(p, p.waveSteps);
+  if (!p.equations && p.physics === "scattering" && p.waveSteps) p.grid = wavelengthGrid(p, p.waveSteps);
   const assignments = [p.background, ...p.items.map((s) => s.medium)];
   p.media = p.media.filter((m) => {
     if (!m.custom) return true;
@@ -76,6 +126,7 @@ export function* meshCandidates(p: Volume) {
     [0, 1],
   ]) {
     const next = structuredClone(p);
+    delete next.bisections;
     delete next.waveSteps;
     next.grid = p.grid.map((n, i) => {
       // Keep PML thickness and port resolution fixed.
@@ -95,6 +146,11 @@ export function* meshCandidates(p: Volume) {
     }
   }
 }
+export function namedPlanes(body: Body): Record<string, string> {
+  if (body.kind === "box" && !body.angle) return faces;
+  if (body.kind === "cylinder") return { z_min: faces.z_min, z_max: faces.z_max };
+  return {};
+}
 export function boundary(p: Volume, key: Contact) {
   return p.contacts?.[key] ?? (key === "sink" ? p.sink : p.electrodes + (key === "ground" ? "_max" : "_min"));
 }
@@ -105,18 +161,19 @@ export function contacts(p: Volume): Contact[] {
   return keys;
 }
 export function validate(p: Volume, r?: VolumeResult | null) {
+  if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
+  if (p.structural && r && r.points?.length > 5000)
+    issues.push({mode:"Mesh",message:"Thermal expansion supports 5,000 nodes. Coarsen the mesh or disable expansion."});
+  if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
+      !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
+    issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
   if (p.size.some((v) => v < 0.001 || v > 10000))
     issues.push({ mode: "Geometry", message: "Check domain dimensions.", item: -1 });
   if (p.items.length && p.items[0].op !== "layer")
     issues.push({ mode: "Geometry", message: "Start with a material layer.", item: 0 });
   p.items.forEach((s, i) => {
-    const a = ((s.angle ?? 0) * Math.PI) / 180;
-    const dims = [
-      Math.abs(Math.cos(a)) * s.size[0] + Math.abs(Math.sin(a)) * s.size[1],
-      Math.abs(Math.sin(a)) * s.size[0] + Math.abs(Math.cos(a)) * s.size[1],
-      s.size[2],
-    ];
+    const dims=dimensions(s);
     if (s.center.some((v, k) => Math.abs(v) * 2 + dims[k] > p.size[k] + 1e-10))
       issues.push({ mode: "Geometry", message: s.name + " exceeds domain.", item: i });
     else if (p.physics === "scattering" && s.center.some((v, k) => Math.abs(v) * 2 + dims[k] >= p.size[k]))
@@ -133,13 +190,18 @@ export function validate(p: Volume, r?: VolumeResult | null) {
       (p.wavelength * 1000 < model[1] || p.wavelength * 1000 > model[2])
     )
       issues.push({ mode: "Materials", message: m.name + " needs " + model[1] + "–" + model[2] + " nm.", item: i });
-    const required: (keyof Medium)[] =
+    if (m.spectrum && (p.physics==="wave" || p.physics==="scattering") &&
+        (p.wavelength*1000<m.spectrum.rows[0][0] || p.wavelength*1000>m.spectrum.rows.at(-1)![0]))
+      issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
+    const required: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">[] =
       p.physics === "joule"
         ? ["k", "sigma"]
         : p.physics === "heat"
           ? ["k"]
           : p.physics === "wave" || p.physics === "scattering"
-            ? ["n"]
+            ? p.physics === "scattering" && p.irradiance !== undefined
+              ? ["n", "k"]
+              : ["n"]
             : p.physics === "static"
               ? ["eps"]
               : ["sigma"];
@@ -147,41 +209,56 @@ export function validate(p: Volume, r?: VolumeResult | null) {
       issues.push({ mode: "Materials", message: "Check " + m.name + " properties.", item: i });
   }
   if (p.physics === "scattering") {
-    if (p.bg.loss !== 0) issues.push({ mode: "Materials", message: "Scattering needs a lossless background.", item: -1 });
+    if (p.bg.loss !== 0)
+      issues.push({ mode: "Materials", message: "Scattering needs a lossless background.", item: -1 });
   }
   if (p.physics === "wave" && p.bg.loss !== 0)
     issues.push({ mode: "Materials", message: "Ports need a lossless background.", item: -1 });
   if (
     p.physics !== "scattering" &&
-    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 : 12000)
+    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 :
+      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? 24000 : 12000)
   )
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {
     const b = boundary(p, key);
-    if (r && typeof b !== "string" && b.meshId !== r.meshId)
+    if (typeof b !== "string" && "body" in b) {
+      const layers = p.items.filter((item) => item.op === "layer" && item.name === b.body);
+      if (layers.length !== 1 || ("plane" in b && !(b.plane in namedPlanes(layers[0]))))
+        issues.push({
+          mode: "Physics",
+          message: "Reassign " + contactNames[key] + " to a valid surface on a uniquely named solid.",
+        });
+    } else if (r && typeof b !== "string" && b.meshId !== r.meshId)
       issues.push({ mode: "Physics", message: "Reselect " + contactNames[key] + " after remeshing." });
   }
   if (
     contacts(p).includes("terminal") &&
     typeof boundary(p, "terminal") === "string" &&
     typeof boundary(p, "ground") === "string" &&
-    (boundary(p, "terminal") === boundary(p, "ground") || String(boundary(p, "terminal"))[0] !== String(boundary(p, "ground"))[0])
+    (boundary(p, "terminal") === boundary(p, "ground") ||
+      String(boundary(p, "terminal"))[0] !== String(boundary(p, "ground"))[0])
   )
     issues.push({ mode: "Physics", message: "Biased and grounded planes share an edge." });
   return issues;
 }
-export function difference(current: Run, reference: Run, f: Scalar): Scalar | undefined {
+export function difference(current: Run, reference: Run, f: Scalar, relative = false): Scalar | undefined {
   const other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit);
   if (!other || current.project.size.some((s, k) => s !== reference.project.size[k])) return;
   const values = current.data.points.map((pt, i) => f.values[i] - interpolate(reference.data, other.values, pt));
   if (values.some((v) => !Number.isFinite(v))) return;
+  if (relative) {
+    const peak = other.values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    if (!peak) return;
+    return { name: "Δ " + f.name + " / peak |ref|", unit: "%", values: values.map((v) => (100 * v) / peak) };
+  }
   return { name: "Δ " + f.name, unit: f.unit, values };
 }
-export function exterior(r: VolumeResult, label: number) {
+export function exterior(r: VolumeResult, label: number, all = label === 0) {
   const table = new Map<number, Vec>();
   const n = r.points.length;
   r.cells.forEach((tet, i) => {
-    if (label && r.labels[i] !== label) return;
+    if (!all && r.labels[i] !== label) return;
     for (let d = 0; d < 4; d++) {
       const face = tet.filter((_, k) => k !== d).sort((a, b) => a - b) as Vec;
       const key = (face[0] * n + face[1]) * n + face[2];
@@ -194,7 +271,9 @@ export function exterior(r: VolumeResult, label: number) {
 export function rescaleGrid(p: Volume, grid: Vec) {
   const factor = Math.cbrt(p.grid.reduce((v, n, i) => (v * n) / grid[i], 1));
   if (factor !== 1)
-    for (const item of p.items) if (item.meshSize) item.meshSize = Math.min(1e4, +(item.meshSize * factor).toPrecision(12));
+    for (const item of p.items)
+      if (item.meshSize) item.meshSize = Math.min(1e4, +(item.meshSize * factor).toPrecision(12));
+  delete p.bisections;
   delete p.waveSteps;
   p.grid = grid;
 }
@@ -203,7 +282,9 @@ export function meshSeries(runs: Run[], selected: Run) {
   const key = (run: Run) =>
     JSON.stringify(run.project, (k, v) => {
       if (k === "grid" && run.project.physics === "wave" && run.project.pml) return v[2];
-      return k === "grid" || k === "waveSteps" || k === "ramPercent" || k === "maxMinutes" || k === "meshSize" ? undefined : v;
+      return k === "grid" || k === "waveSteps" || k === "ramPercent" || k === "maxMinutes" || k === "meshSize"
+        ? undefined
+        : v;
     });
   const target = key(selected);
   const unique = new Map<string, Run>();
@@ -215,16 +296,21 @@ export const peakLabel = (field: Scalar) =>
   "Peak " + (field.name.startsWith("|") ? field.name : "|" + field.name + "|") + " (" + field.unit + ")";
 export function convergenceRows(runs: Run[], quantity: string) {
   let previous: number | undefined;
-  return runs.map((run) => {
-    const f = run.data.fields.find((f) => peakLabel(f) === quantity);
-    const value = f
-      ? (f.cellValues ?? f.values).reduce((a, v) => Math.max(a, Math.abs(v)), 0)
-      : run.data.metrics.find(([name]) => name === quantity)![1];
-    const change = previous === undefined ? undefined : Math.abs(value - previous);
-    const percent = previous === undefined || previous === 0 ? undefined : (100 * change!) / Math.abs(previous);
-    previous = value;
-    return { id: run.id, count: run.data.cells.length, value, change, percent };
-  });
+  return runs
+    .filter(
+      (run) =>
+        run.data.fields.some((f) => peakLabel(f) === quantity) || run.data.metrics.some(([key]) => key === quantity),
+    )
+    .map((run) => {
+      const f = run.data.fields.find((f) => peakLabel(f) === quantity);
+      const value = f
+        ? (f.cellValues ?? f.values).reduce((a, v) => Math.max(a, Math.abs(v)), 0)
+        : run.data.metrics.find(([name]) => name === quantity)![1];
+      const change = previous === undefined ? undefined : Math.abs(value - previous);
+      const percent = previous === undefined || previous === 0 ? undefined : (100 * change!) / Math.abs(previous);
+      previous = value;
+      return { id: run.id, count: run.data.cells.length, value, change, percent };
+    });
 }
 
 // Test both refinement steps and all three independently computed areas.
@@ -245,6 +331,7 @@ export function scatteringCheck(series: Run[]) {
   );
   const mismatch = areas[2][3];
   const distinct =
-    recent[0].data.cells.length < recent[1].data.cells.length && recent[1].data.cells.length < recent[2].data.cells.length;
+    recent[0].data.cells.length < recent[1].data.cells.length &&
+    recent[1].data.cells.length < recent[2].data.cells.length;
   return { changes, mismatch, stable: distinct && Math.max(...changes, mismatch) <= 3 };
 }

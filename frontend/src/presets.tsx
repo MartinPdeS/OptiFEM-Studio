@@ -1,14 +1,15 @@
+import {FieldMap,Profile,type FieldMapData,type ProfileData,type Curve} from "./FieldPlots";
+import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Play, Download, Pin } from "lucide-react";
 import { NumberBox, Group, Choice, Check } from "./controls";
 import { download } from "./model";
 type Settings = { preset: string; [key: string]: string | number };
 export type Study = { optifem: 1; settings: Settings };
-type Figure = { data: object[]; layout: object };
+type Position = {x:number;y:number};
 type Output = {
-  field: Figure;
-  profile: Figure;
-  curves: object[];
+  field: FieldMapData;
+  profile: ProfileData;
   title: string;
   quantity: string;
   quantities: string[];
@@ -16,115 +17,55 @@ type Output = {
   indices: number[];
   csv: string;
 };
-type Position = { x: number; y: number; z?: number; data?: { meta?: number; type?: string } };
-type PlotAPI = {
-  toImage: (el: Element, options: object) => Promise<string>;
-  downloadImage: (el: Element, options: object) => Promise<void>;
-  react: (el: HTMLElement, data: object[], layout: object, config: object) => Promise<void>;
-  purge: (el: HTMLElement) => void;
-  Plots: { resize: (el: HTMLElement) => void };
-};
-declare global {
-  interface Window {
-    Plotly: PlotAPI;
-  }
-}
-let script: Promise<PlotAPI> | undefined;
-export function Chart({
-  fig,
-  click,
-  interactive = false,
-}: {
-  fig: Figure;
-  interactive?: boolean;
-  click?: (p: Position) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const camera = useRef<object | null>(null);
-  const onPoint = useRef(click);
-  onPoint.current = click;
-  useEffect(() => {
-    const el = ref.current!;
-    return () => {
-      if (interactive) window.Plotly?.purge(el);
-    };
-  }, [interactive]);
-  useEffect(() => {
-    const el = ref.current! as HTMLDivElement & { on: (key: string, fn: (event: { points: Position[] }) => void) => void };
-    let disposed = false;
-    const handlePoint = ({ points }: { points: Position[] }) => {
-      if (points[0]) onPoint.current?.(points[0]);
-    };
-    const obs = new ResizeObserver(() => {
-      if (el.clientWidth) window.Plotly.Plots.resize(el);
-    });
-    script ??= new Promise((resolve) => {
-      const s = document.createElement("script");
-      s.src = "/plotly.js";
-      s.onload = () => resolve(window.Plotly);
-      document.head.appendChild(s);
-    });
-    script
-      .then(async (api) => {
-        if (disposed) return;
-        const layout = fig.layout as { scene?: object };
-        const current =
-          layout.scene && camera.current ? { ...layout, scene: { ...layout.scene, camera: camera.current } } : layout;
-        await api.react(
-          el,
-          fig.data,
-          { ...current, autosize: true, height: undefined, width: undefined },
-          { displaylogo: false, scrollZoom: true, ...(interactive ? { displayModeBar: false } : {}) },
-        );
-        if (disposed) return;
-        obs.observe(el);
-        if (click) el.on("plotly_click", handlePoint);
-      })
-      .catch(() => {
-        if (!disposed) el.textContent = "Plot unavailable. Select Map or check WebGL support.";
-      });
-    return () => {
-      disposed = true;
-      obs.disconnect();
-      if (interactive) {
-        (el as HTMLElement & { removeListener?: (key: string, fn: typeof handlePoint) => void }).removeListener?.(
-          "plotly_click",
-          handlePoint,
-        );
-        return;
-      }
-      camera.current = (el as HTMLElement & { layout?: { scene?: { camera?: object } } }).layout?.scene?.camera ?? null;
-      window.Plotly?.purge(el);
-    };
-  }, [fig]);
-  return <div className="chart" ref={ref} />;
-}
 const opts = (names: string[]) => Object.fromEntries(names.map((v) => [v, v]));
+export type GuidedState = {
+  output?: Output;
+  comparison?: { key: string; curves: Curve[]; caption: string };
+  options: {
+    quantity: string;
+    part: string;
+    direction: string;
+    overlays: string[];
+    mode: number;
+    probe: Position | null;
+  };
+};
 export function Preset({
+  session,
+  register,
   doc,
   active,
   light,
   change,
 }: {
   doc: Study;
+  session?: GuidedState;
+  register: (snapshot?: () => GuidedState) => void;
   active: boolean;
   light: boolean;
   change: (doc: Study, dirty: boolean) => void;
 }) {
   const [library, set] = useState<Record<string, { settings: Settings; symmetries: string[] }>>({});
-  const [out, result] = useState<Output>(),
+  const [out, result] = useState<Output | undefined>(session?.output),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [comparison, pin] = useState<{ key: string; curves: object[]; caption: string }>();
-  const [options, view] = useState({
-    quantity: "",
-    part: "Magnitude",
-    direction: "Auto",
-    overlays: ["Core"],
-    mode: 0,
-    probe: null as Position | null,
+  const [comparison, pin] = useState<GuidedState["comparison"]>(session?.comparison);
+  const [options, view] = useState(
+    session?.options ?? {
+      quantity: "",
+      part: "Magnitude",
+      direction: "Auto",
+      overlays: ["Core"],
+      mode: 0,
+      probe: null as Position | null,
+    },
+  );
+  const [solved, solve] = useState<Study | undefined>(session?.output ? doc : undefined);
+  useEffect(() => {
+    register(() => ({ output: out, comparison, options }));
+    return () => register();
   });
-  const [solved, solve] = useState<Study>();
+  const restored = useRef(!!session?.output);
   const s = doc.settings,
     n = s.preset,
     eme = n === "EME cavity",
@@ -141,6 +82,10 @@ export function Preset({
       .catch(() => warn("Cannot load examples."));
   }, []);
   useEffect(() => {
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     if (!solved) return;
     const controller = new AbortController();
     wait(true);
@@ -182,7 +127,9 @@ export function Preset({
       />
     );
   }
-  const key = [eme ? "ports" : out?.quantity, options.part, options.direction, options.overlays.includes("Log")].join("/");
+  const key = [eme ? "ports" : out?.quantity, options.part, options.direction, options.overlays.includes("Log")].join(
+    "/",
+  );
   const compare = comparison?.key === key;
   return (
     <div hidden={!active} className="workspace">
@@ -206,11 +153,11 @@ export function Preset({
           {library[n] && (
             <>
               <Group name="Model">
-                <select aria-label="Preset" value={n} onChange={(e) => edit(library[e.target.value].settings)}>
+                <Options label="Preset" value={n} onPick={(nextValue) => edit(library[nextValue].settings)}>
                   {Object.keys(library).map((k) => (
                     <option key={k}>{k}</option>
                   ))}
-                </select>
+                </Options>
                 {num("width", fiber ? "Core radius" : "Width", "µm")}
                 {num("height", fiber ? "Outer radius" : "Height", "µm")}
                 {n !== "Silicon strip" &&
@@ -258,26 +205,9 @@ export function Preset({
             <p role="alert">{error}</p>
           ) : out ? (
             <>
-              <Chart fig={out.field} click={eme ? undefined : (probe) => view({ ...options, probe })} />
+              <FieldMap field={out.field} click={eme ? undefined : (probe) => view({ ...options, probe })} />
               <h3>{out.title}</h3>
-              <Chart
-                fig={
-                  compare
-                    ? {
-                        ...out.profile,
-                        data: [
-                          ...out.profile.data,
-                          ...comparison.curves.map((c) => ({
-                            ...c,
-                            mode: "lines",
-                            line: { dash: "dash", color: "#ecad61" },
-                            showlegend: false,
-                          })),
-                        ],
-                      }
-                    : out.profile
-                }
-              />
+              <Profile profile={out.profile} reference={compare?comparison.curves:undefined}/>
             </>
           ) : (
             <div className="placeholder">
@@ -314,7 +244,10 @@ export function Preset({
                     label={k}
                     value={options.overlays.includes(k)}
                     onChange={(v) =>
-                      view({ ...options, overlays: v ? [...options.overlays, k] : options.overlays.filter((x) => x !== k) })
+                      view({
+                        ...options,
+                        overlays: v ? [...options.overlays, k] : options.overlays.filter((x) => x !== k),
+                      })
                     }
                   />
                 ))}
@@ -334,7 +267,11 @@ export function Preset({
                     onChange={(direction) => view({ ...options, direction })}
                   />
                 )}
-                <button onClick={() => pin(comparison ? undefined : { key, curves: out.curves, caption: n + " · " + out.title })}>
+                <button
+                  onClick={() =>
+                    pin(comparison ? undefined : { key, curves: out.profile.curves, caption: n + " · " + out.title })
+                  }
+                >
                   <Pin />
                   {comparison ? "Unpin" : "Pin profile"}
                 </button>

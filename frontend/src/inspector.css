@@ -1,0 +1,285 @@
+.workspace-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: stretch;
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
+}
+.work2 .workflow .work-modes {
+  flex-grow: 1;
+}
+.work-modes .workspace-actions button.has-findings {
+  color: var(--warn, #e69237);
+}
+.work-modes .workspace-actions button[data-action="checks"]:not(.has-findings) svg {
+  color: #38ad85;
+}
+.work-modes .workspace-actions button[data-blocked="true"] {
+  color: #ef6262;
+}
+.workspace-actions b {
+  border-radius: 8px;
+  padding: 1px 5px;
+  background: var(--base);
+}
+@media (max-width: 1090px) {
+  .workspace-actions span {
+    display: none;
+  }
+  :is(.vol.work3, .workspace.work2) .work-modes .workspace-actions button {
+    padding: 0 7px;
+    min-width: 29px;
+    justify-content: center;
+    flex-direction: row;
+  }
+}
+@media (max-width: 620px) {
+  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
+    padding-inline: 2px;
+    flex: 1 0 auto;
+    min-width: 0;
+    font-size: 10px;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+  }
+  .workspace-actions {
+    padding: 0;
+  }
+  .workspace-actions b {
+    display: none;
+  }
+}
+.work-modes dialog .modal:has(.inspector-panel) {
+  width: min(540px, 92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  line-height: 1.55;
+  font-size: 13px;
+  white-space: normal;
+}
+.work-modes .modal header button {
+  height: 32px;
+  min-height: 32px;
+}
+.inspector-panel .branch {
+  flex-wrap: wrap;
+}
+.work-modes .inspector-panel button.issue {
+  width: 100%;
+  align-items: flex-start;
+  line-height: 1.55;
+  padding: 12px;
+  gap: 10px;
+  background: var(--base);
+  margin-bottom: 8px;
+}
+.inspector-panel .issue svg {
+  margin-top: 3px;
+}
+.inspector-panel .issue strong {
+  display: block;
+  color: var(--accent, var(--blue));
+}
+.inspector-panel .issue span {
+  display: block;
+}
+.inspector-panel .branch,
+.inspector-panel label,
+.inspector-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 32px;
+}
+.inspector-panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.work-modes .inspector-panel button,
+.vol .work-modes .inspector-panel button[aria-pressed] {
+  min-height: 28px;
+  height: auto;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: row;
+  flex: none;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.work-modes .inspector-panel button:hover,
+.work-modes .inspector-panel button[aria-pressed="true"],
+.vol .work-modes .inspector-panel button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.inspector-panel p {
+  color: var(--mute);
+}
+.inspector-panel .formula {
+  background: var(--base);
+  color: var(--blue);
+  padding: 12px;
+  border-radius: 6px;
+  font:
+    15px/1.6 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.inspector-panel h4 {
+  margin: 15px 0 7px;
+  letter-spacing: 0.04em;
+}
+.inspector-panel label {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.inspector-panel input,
+.inspector-panel select {
+  background: var(--base);
+  color: var(--ink);
+  padding: 6px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.inspector-panel label input,
+.inspector-panel label select {
+  width: 46%;
+}
+.inspector-panel p {
+  font-size: 12px;
+}
+.inspector-panel svg {
+  flex: none;
+  vertical-align: middle;
+}
+.inspector-panel .issue,
+.inspector-panel [role="alert"] {
+  color: #e79743;
+}
+.work-modes .inspector-panel button.primary {
+  background: var(--blue);
+  color: var(--base);
+  font-weight: 600;
+}
+.inspector-panel textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.work-modes dialog .modal:has(.inspector-panel) header {
+  display: flex;
+  justify-content: space-between;
+}
+.work-modes dialog .modal:has(.inspector-panel) header button {
+  flex: none;
+}
+.inspector-panel .issue span + span {
+  margin-top: 8px;
+}
+.workspace.work2 .model2 .parameter-link,
+.vol.work3 .parameter-link {
+  color: var(--blue);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .workspace.work2 .workflow {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .workspace.work2 .workflow .work-modes {
+    width: auto;
+    min-width: 0;
+    order: 1;
+  }
+  .workspace.work2 .workflow #solve,
+  .workspace.work2 .workflow .stop {
+    padding: 0 8px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 480px) {
+  .workspace.work2 .workflow .work-modes {
+    padding: 0;
+    gap: 0;
+  }
+  .workspace.work2 .workflow .work-modes .workspace-actions button {
+    min-width: 25px;
+    padding: 0 4px;
+  }
+  .workspace.work2 .workflow #solve,
+  .workspace.work2 .workflow .stop {
+    font-size: 0;
+    gap: 0;
+    padding: 0 7px;
+  }
+  .workspace.work2 .workflow #solve svg,
+  .workspace.work2 .workflow .stop svg {
+    display: block;
+    width: 16px;
+  }
+}
+
+.verify-study {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.verify-study table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.verify-study :is(th,td) {text-align:right;padding:5px 2px}
+.verify-study :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+.inspector-panel .example-reference {
+  margin: 10px 0;
+  padding: 6px 12px;
+  background: var(--area);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.inspector-panel .example-reference summary {
+  display: list-item;
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--accent,var(--blue));
+}
+.example-reference b {
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector-panel .tutorial {display:grid; gap:12px; min-width:0; line-height:1.45}
+.tutorial :is(h3,p) {margin:0}
+.tutorial small {color:var(--mute)}
+.lesson-options {display:flex;flex-wrap:wrap;gap:6px}
+.lesson-chart {background:var(--area);padding:14px;border:1px solid var(--line);border-radius:8px}
+.work-modes .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
+.lesson-chart text {fill:var(--ink);font:13px system-ui;font-variant-numeric:tabular-nums}
+.lesson-chart small {color:var(--blue)}
+.lesson-chart small span,.tutorial output {color:#39c5a1}
+@media(max-width:1300px){.workspace-actions:has([aria-label=Experiments]) span {display:none}}
+
+.work-modes .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
+.work-modes .tutorial label {min-height:0;color:var(--mute)}
+.work-modes .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
+.work-modes .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
+.work-modes .inspector-panel .tutorial .lesson-options button {transition:none}
+.work-modes .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}

@@ -1,0 +1,265 @@
+.material-regions {
+  padding: 14px 0 12px;
+}
+.work2 .material-regions,
+.work2 .region-editor {
+  padding-inline: 14px;
+}
+.material-columns,
+.material-regions .material-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  line-height: 1.35;
+  height: auto;
+  min-height: 36px;
+  font-size: 12px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+}
+.material-columns {
+  color: var(--mute);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  min-height: 26px;
+  padding-block: 0;
+}
+.material-columns span:nth-child(2),
+.material-list small {
+  text-align: right;
+}
+.material-list {
+  max-height: 30vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.material-list button span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.material-list small {
+  font-size: 11px;
+  color: var(--mute);
+}
+.material-list button span i,
+.material-manager .rows3 i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+  border: 1px solid var(--line);
+}
+.material-list button span svg {
+  width: 12px;
+  flex: none;
+}
+.material-regions .material-list button:hover {
+  background: var(--raised);
+}
+.material-regions .material-list button[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: none;
+  color: var(--accent, var(--blue));
+}
+.material-list button[aria-pressed="true"] small {
+  color: inherit;
+}
+.material-manager .open-materials {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--blue);
+  font-size: 12px;
+  min-height: 34px;
+  margin-top: 10px;
+  white-space: normal;
+  height: auto;
+  padding: 6px;
+}
+.open-materials svg,
+.material-manager svg:not(.spark) {
+  width: 15px;
+  height: 15px;
+}
+.region-editor {
+  padding-block: 14px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.region-editor strong {
+  display: block;
+  margin-bottom: 6px;
+}
+.work2 .region-editor label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--mute);
+}
+.vol .v-left .region-editor > select,
+.work2 .region-editor label select {
+  max-width: none;
+  width: 100%;
+  min-height: 33px;
+  color: var(--ink);
+}
+.region-editor p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mute);
+  margin: 8px 0 2px;
+}
+.work2 .region-editor {
+  padding-bottom: 0;
+}
+.vol dialog .modal:has(.material-manager) {
+  width: min(710px, 93vw);
+  max-height: 86dvh;
+  overflow: auto;
+}
+.material-manager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 22px;
+  font-size: 13px;
+}
+.material-manager .open-materials {
+  margin: 0 0 10px;
+}
+.material-manager .rows3 {
+  margin-top: 8px;
+  max-height: 25vh;
+}
+.material-manager .rows3 button {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.material-manager .row {
+  display: flex;
+  gap: 4px;
+}
+.material-manager input:not([type="checkbox"]) {
+  min-width: 0;
+}
+.material-manager label {
+  overflow-wrap: anywhere;
+}
+.material-manager .row button {
+  flex: none;
+}
+.material-manager .group p {
+  margin-block: 8px;
+}
+.material-manager .group label select {
+  width: 55%;
+}
+@media (max-width: 640px) {
+  .material-manager {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .material-list {
+    max-height: 40vh;
+  }
+}
+
+.material-columns span:nth-child(2) {
+  text-transform: none;
+  letter-spacing: 0.03em;
+  font-size: 11px;
+}
+.region-coefficients {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.work2 .region-coefficients {
+  padding: 0 14px;
+}
+.region-coefficients > div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.material-manager .group .row {
+  display: flex;
+  align-items: center;
+}
+.material-manager .group .row input {
+  height: 30px;
+}
+
+.media-browser label:not(.number) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 6px;
+  margin-block: 10px;
+}
+.media-browser section > button.primary {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.material-manager .group p {
+  overflow-wrap: anywhere;
+}
+
+.single-region h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.material-regions .material-list button > svg {
+  justify-self: end;
+  width: 15px;
+  height: 15px;
+}
+.region-editor:empty {
+  display: none;
+}
+.material-values {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.region-pair h3,
+.region-pair + .region-editor h3 {
+  margin: 0 0 8px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 500;
+}
+.region-pair + .region-editor {
+  padding-top: 0;
+  border-top: 0;
+}
+.region-pair .direct-options,
+.region-editor .direct-options {
+  width: 100%;
+}
