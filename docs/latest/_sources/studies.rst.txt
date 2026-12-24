@@ -1,7 +1,7 @@
 Design and convergence
 ======================
 
-#. Open **Directional coupler → Study → Design & convergence**.
+#. Open **Directional coupler → Study → Optimization & analysis**.
    Choose **Design grid**. The first two controls vary both rail widths
    together and the edge-to-edge gap. Sliders show a schematic XY
    projection. The preview ignores Boolean clipping and depth.

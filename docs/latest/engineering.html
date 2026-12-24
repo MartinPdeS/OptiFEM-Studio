@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.14.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.16.1 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=361a893e"></script>
+    <script src="_static/documentation_options.js?v=56c55dd0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.14.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.16.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14.0" />
+  <meta name="docsearch:version" content="0.16.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -190,6 +190,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -202,13 +209,6 @@
   </a>
 </li>
 
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
             <li class="nav-item dropdown">
                 <button class="btn dropdown-toggle nav-item" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false"
@@ -217,6 +217,13 @@
                 </button>
                 <ul id="pst-nav-more-links" class="dropdown-menu">
                     
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="materials.html">
+    Material library
+  </a>
+</li>
+
+
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="drawing.html">
     2D models
@@ -422,6 +429,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -602,6 +616,7 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
@@ -716,7 +731,7 @@ the following results.</p>
 with quality below 0.1. Repeat with peak temperature selected if that
 is the quantity that matters for your design.</p></li>
 </ol>
-<p>For a new 3D study, enable <strong>Adaptive mesh</strong> in <strong>Mesh</strong> before pressing
+<p>For a new 3D study, select <strong>Mesh → Adaptive</strong> before pressing
 <strong>Solve</strong>. Single steady runs monitor peak rise above the sink for heat,
 stored energy for electrostatics and Joule power for DC or Joule heating.
 Use <strong>Checks</strong> after a solve to choose another observable or to refine
@@ -738,7 +753,7 @@ of each contribution. This prioritizes cells influencing the current
 peak. The hottest location can change under refinement. Check the
 observed change in the peak across meshes. If the adjoint fails to
 converge, Studio uses the unweighted jumps.</p>
-<p>With <strong>Adaptive mesh</strong> enabled in 3D, Studio ranks individual tetrahedra
+<p>With <strong>Adaptive</strong> selected in 3D, Studio ranks individual tetrahedra
 and marks enough to cover half the total indicator, up to 1,500 per
 local pass. Each marked cell splits along its longest edge. Neighboring
 cells sharing that edge split too. Global passes mark every tetrahedron.
@@ -783,7 +798,7 @@ The test requires improvement with refinement, a final error below
 </section>
 <section id="compare-feasible-designs">
 <h2>Compare feasible designs<a class="headerlink" href="#compare-feasible-designs" title="Link to this heading">#</a></h2>
-<p>In <strong>Study → Design &amp; convergence → Design grid</strong>, choose an objective
+<p>In <strong>Study → Optimization &amp; analysis → Design grid</strong>, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use <strong>Monte Carlo</strong> to sample
@@ -838,19 +853,32 @@ the verified result. VTK exports an unstructured grid in meters with
 region labels and fields. In ParaView check whether a quantity is
 attached to cells or points before comparing values across interfaces.</p>
 </section>
-<section id="optimize-two-dimensions">
-<h2>Optimize two dimensions<a class="headerlink" href="#optimize-two-dimensions" title="Link to this heading">#</a></h2>
-<p>Open <strong>Study → Design &amp; convergence</strong>. Under <strong>Sampling</strong>, choose
-<strong>Optimize</strong>. Set two independent inputs, their permitted ranges, a
-solve budget, and a quantity to maximize or minimize. An optional limit
-can reject designs that run too hot. Each solve updates the geometry
-preview and the curve of observed values. The last selection is the
-best feasible sample. If none meets the limit, the nearest sample
-appears with an <strong>Outside</strong> label.</p>
-<p>The search starts at the center, checks coordinate directions and
-halves the step after exhausting the neighbors of the current best
-point. This local search can miss separated optima. Check the chosen
-geometry with a finer mesh and a Monte Carlo tolerance study.</p>
+<section id="optimize-a-design">
+<h2>Optimize a design<a class="headerlink" href="#optimize-a-design" title="Link to this heading">#</a></h2>
+<p>Open <strong>Study → Optimization &amp; analysis → Optimize</strong>. Choose one or two
+independent inputs and a half range around each nominal value. Use
+<strong>Maximize</strong>, <strong>Minimize</strong> or <strong>Target</strong>. A target ranks designs by
+absolute deviation from the requested value. An optional limit rejects
+candidates that violate a second observable. If no design meets the limit,
+the nearest violation remains visible but cannot be applied.</p>
+<p>Try <strong>Dielectric sphere</strong>. Select voltage and sphere diameter, use 10%
+half ranges, a design budget of three, 1% input tolerance and a target
+peak electric field of 1 MV/m. Each candidate evaluates its nominal
+response and four corners. Fifteen solves produce three rows in the
+viewer. Export the CSV for individual cases. Case zero is nominal.
+The other rows contain the perturbed inputs. Element counts refer to
+the nominal solve and times to the complete candidate.</p>
+<p>Input tolerance uses the original input magnitudes, or one input unit
+at zero. The offsets can extend outside the nominal search range.
+Choose a range where the geometry and physics stay valid. Ranking uses
+the worst sampled objective and constraint independently. For a single
+input, the two endpoints replace the four corners. Sampling does not
+bound intermediate responses.</p>
+<p>Studio uses a derivative-free local coordinate search with fresh solves.
+It starts at the center and halves the step after testing the neighbors
+of the best feasible candidate. Check the chosen inputs on a finer mesh.
+For problems with gradients, the Python engine also provides
+<code class="docutils literal notranslate"><span class="pre">optimize_design</span></code> and <code class="docutils literal notranslate"><span class="pre">adjoint_gradient</span></code>.</p>
 </section>
 <section id="thermal-expansion">
 <h2>Thermal expansion<a class="headerlink" href="#thermal-expansion" title="Link to this heading">#</a></h2>
@@ -955,7 +983,7 @@ connectivity and field values.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#track-optical-branches">Track optical branches</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bring-in-a-layout-and-optical-data">Bring in a layout and optical data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#share-a-run">Share a run</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimize-two-dimensions">Optimize two dimensions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimize-a-design">Optimize a design</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thermal-expansion">Thermal expansion</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reopen-a-python-study">Reopen a Python study</a></li>
 </ul>

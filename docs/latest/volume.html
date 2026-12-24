@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.14.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.16.1 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=361a893e"></script>
+    <script src="_static/documentation_options.js?v=56c55dd0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.14.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.16.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14.0" />
+  <meta name="docsearch:version" content="0.16.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -190,6 +190,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -202,13 +209,6 @@
   </a>
 </li>
 
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
             <li class="nav-item dropdown">
                 <button class="btn dropdown-toggle nav-item" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false"
@@ -217,6 +217,13 @@
                 </button>
                 <ul id="pst-nav-more-links" class="dropdown-menu">
                     
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="materials.html">
+    Material library
+  </a>
+</li>
+
+
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="drawing.html">
     2D models
@@ -422,6 +429,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="examples.html">
     Examples
   </a>
@@ -602,6 +616,7 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
@@ -845,7 +860,12 @@ all vertices of the selection. Shared vertices cannot take conflicting
 values. Full-wave ports remain on the two z planes.</p>
 </li>
 <li><p>In <strong>Mesh</strong>, use a preset or enter a target spacing. Edit X, Y and Z
-directly under <strong>Axis intervals</strong>. For example, 16
+directly under <strong>Axis intervals</strong>. In steady scalar studies with
+named boundaries, <strong>Adaptive</strong> starts from the current grid. It tries
+geometric refinement first and keeps the base grid if that exceeds the
+budget. Press <strong>Solve</strong> to refine using the computed fields.
+The sidebar reports the latest change in the monitored quantity.
+Choosing a fixed preset clears the adaptive history. For example, 16
 intervals across 4 µm give a base spacing of 0.25 µm. Under
 <strong>Local refinement</strong>, select a part by name or click its surface in
 <strong>Elements</strong>. In <strong>Comb capacitor</strong>, each finger can be highlighted
@@ -1013,7 +1033,42 @@ illustrative. Interpolation can smooth abrupt changes at interfaces.</p>
 Choose <strong>Play phase</strong> to rotate the real and imaginary field components
 through one cycle. <strong>Phase angle</strong> in <strong>Plot settings</strong> sets the angle
 manually. The field uses a fixed symmetric range during playback.
-The exported dataset retains the original complex components.</p>
+The saved run retains both components. For <strong>Mie sphere</strong>, select
+<strong>Re E total · pol</strong> to see the instantaneous projection on the input
+polarization axis. Playback works on slices, cuts and solid surfaces.</p>
+</section>
+<section id="measure-an-arbitrary-triangle">
+<h2>Measure an arbitrary triangle<a class="headerlink" href="#measure-an-arbitrary-triangle" title="Link to this heading">#</a></h2>
+<p>Place three noncollinear probes, using coordinates or clicks on different
+cuts. Open <strong>Integrals</strong>. The last three probes bound the highlighted
+triangle. Studio clips the tetrahedral section to those edges and integrates
+the displayed linear trace. For a vector quantity, the order of the pins
+sets the positive normal by the right-hand rule. Reverse the order to
+reverse signed flux. Use <strong>Profile</strong> for the last two points.</p>
+</section>
+<section id="trace-charges-and-view-motion">
+<h2>Trace charges and view motion<a class="headerlink" href="#trace-charges-and-view-motion" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Twin bead capacitor</strong>. Solve, choose <strong>Electric field</strong>, then
+<strong>Streamlines → Plot settings → Trace positive charges</strong>. Enter a mobility
+in m²/(V s). Each tracer follows the interpolated electric field with
+speed equal to mobility times field strength. All seeds share the same
+playback clock. The drift window shows the longest sampled time.
+The paths stop at the domain boundary, a stagnation point, an unresolved
+reversal or the integration step limit. This steady drift model omits
+diffusion, inertia, space charge and collisions with material surfaces.</p></li>
+<li><p><strong>Thermal vias</strong>. Enable <strong>Thermal expansion</strong> in <strong>Physics</strong> and solve.
+Select <strong>Deformation</strong>. Play the load cycle or toggle the magnification
+to see the actual displacement. Color values retain physical units.
+The cycle interpolates between the original and solved shape. It does
+not predict vibration frequencies. Stop playback to export the full
+displacement with the scale factor in the PNG caption.</p></li>
+<li><p><strong>Transient microheater</strong>. With temperature selected, choose <strong>Export
+animation</strong> in the timeline. Studio records a 1920 × 1080 video with the
+field name, time in ns and color scale. The browser selects MP4 or WebM
+according to the available encoders. Use the time labels for physical
+time because recording speed depends on rendering performance.</p></li>
+</ul>
 </section>
 <section id="inspect-a-dielectric-sphere">
 <h2>Inspect a dielectric sphere<a class="headerlink" href="#inspect-a-dielectric-sphere" title="Link to this heading">#</a></h2>
@@ -1056,7 +1111,8 @@ mesh. The sink face has prescribed temperature and other faces are
 adiabatic. The background fills the bore, so check its conductivity.
 Studio accepts up to 24 solids. For steady heat, DC, electrostatics and
 linear Joule heating, <strong>Resolve fine features</strong> requests three intervals
-between planar cuts and sets a sphere chord target of 4% of the smallest
+between planar cuts, including thin extrusion caps. It also refines
+narrow sphere gaps with the updated engine and sets a curved surface chord target of 4% of the smallest
 base spacing. Two mesh optimization passes improve element quality.
 <strong>Wall layers</strong> adds 1–12 layers at a domain face, growing inward by
 a factor of 1.4. This disables smoothing to preserve the wall spacing.</p>
@@ -1064,8 +1120,10 @@ a factor of 1.4. This disables smoothing to preserve the wall spacing.</p>
 fitted tetrahedra and uses matrix-free products above 200,000 elements.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
-100,000 limits. Mesh shows a working memory allowance for steady linear
-models. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
+100,000 limits. The mesh panel compares assembly work with the Medium grid using
+the tetrahedron count before the solve. This ratio excludes factorization
+and iteration costs. The scalar working memory estimate includes a
+32-byte allowance per retained temperature per node for transient runs. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
 otherwise. Thermal expansion adds 2 KiB per element. This planning heuristic excludes retained runs and cannot
 predict sparse fill. Beyond 100,000 elements, a solve needs three times
 the iterative allowance in available RAM.</p>
@@ -1220,8 +1278,11 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. The GUI permits 2,000 base grid cells and
-16,000 fitted tetrahedra including the absorber. The TEM fixture does not implement arbitrary optical mode ports.</p>
+transmission to exceed unity. Automatic and direct solves allow 2,000 base cells and
+16,000 fitted tetrahedra including the absorber. Explicit <strong>Matrix-free
+GMRES</strong> and <strong>Auxiliary GMRES</strong> allow up to 16,000 base cells and 96,000
+tetrahedra, subject to a planning allowance of one third of available RAM.
+Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.</p>
 <p>For a reproducible empty-guide check, run the following with the GUI
 or SciPy extra installed.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">OptiFEM</span><span class="w"> </span><span class="kn">import</span> <span class="n">box_mesh</span><span class="p">,</span> <span class="n">solve_maxwell_3d</span>
@@ -1238,6 +1299,100 @@ and unit complex transmission. For 2 × 2 × 8, 4 × 4 × 16 and 6 × 6 × 24
 grid cells the absolute complex transmission errors were approximately
 0.0602, 0.0144 and 0.00634. The dielectric slab test also compares both
 complex amplitudes with the two-interface analytical solution.</p>
+<section id="explore-five-photonic-crystals">
+<h3>Explore five photonic crystals<a class="headerlink" href="#explore-five-photonic-crystals" title="Link to this heading">#</a></h3>
+<p>On the home screen select <strong>3D</strong>, then <strong>Photonic crystals</strong> in the
+physics filter. Start with <strong>Photonic crystal woodpile</strong>. Rotate the
+four layers to see how alternating bars cross and how the next parallel
+layer shifts by half a period. Select <strong>Solve</strong> and inspect the electric
+field between the bars in <strong>Results</strong>.</p>
+<figure class="align-default" id="id1">
+<img alt="Four alternating layers of dielectric bars in the 3D editor." src="_images/woodpile.png" />
+<figcaption>
+<p><span class="caption-text">The woodpile contains fourteen independently editable bars. The
+colors distinguish solids with the same dielectric properties.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Compare the woodpile with a missing hole in <strong>slab</strong>, a missing row of
+posts in <strong>channel</strong>, or a missing cube in <strong>vacancy</strong>. For the layered
+mirror case, follow the <strong>Photonic crystal cavity</strong> study in
+<a class="reference internal" href="flagships.html"><span class="doc">Eight engineering studies</span></a>.</p>
+<p>The table reports transmitted TEM power as a fraction of incident power
+at each preset wavelength. Keep the geometry and transverse mesh fixed.
+In <strong>Mesh</strong>, double the z interval count and solve again.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Crystal</p></th>
+<th class="head"><p>Wavelength (µm)</p></th>
+<th class="head"><p>z intervals</p></th>
+<th class="head"><p>Original</p></th>
+<th class="head"><p>Refined</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Woodpile</p></td>
+<td><p>1.08</p></td>
+<td><p>12 → 24</p></td>
+<td><p>0.9697</p></td>
+<td><p>0.9691</p></td>
+</tr>
+<tr class="row-odd"><td><p>Slab</p></td>
+<td><p>1.10</p></td>
+<td><p>8 → 16</p></td>
+<td><p>0.7835</p></td>
+<td><p>0.7793</p></td>
+</tr>
+<tr class="row-even"><td><p>Channel</p></td>
+<td><p>1.05</p></td>
+<td><p>18 → 36</p></td>
+<td><p>0.9749</p></td>
+<td><p>0.9741</p></td>
+</tr>
+<tr class="row-odd"><td><p>Vacancy</p></td>
+<td><p>1.20</p></td>
+<td><p>8 → 16</p></td>
+<td><p>0.9885</p></td>
+<td><p>0.9885</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These finite structures sit in a driven guide. The comparison measures
+sensitivity to axial resolution alone. Check the transverse mesh before
+interpreting local field peaks. Transmission at one wavelength cannot
+establish a band gap for an infinite crystal.</p>
+</section>
+<section id="other-volume-experiments">
+<h3>Other volume experiments<a class="headerlink" href="#other-volume-experiments" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Compare the <strong>Dielectric pillar grating</strong> and <strong>Absorbing window</strong>.
+Check how much incident power returns through the two TEM ports.</p></li>
+<li><p>Compare heat spreading in <strong>Pin-fin heat sink</strong> with heating around
+the unpowered center of <strong>Annular microheater</strong>.</p></li>
+<li><p>Find the field minimum in <strong>Quadrupole electrodes</strong> and inspect the
+radial field in <strong>Concentric capacitor</strong>.</p></li>
+<li><p>Compare current sharing in <strong>Via array</strong> with the temperature rise
+over the first 50 ns in <strong>Fuse link</strong>.</p></li>
+</ul>
+</section>
+<section id="measure-distributions-and-spectra">
+<h3>Measure distributions and spectra<a class="headerlink" href="#measure-distributions-and-spectra" title="Link to this heading">#</a></h3>
+<p>In <strong>Results</strong>, open <strong>Distribution</strong> and select a bar. The percentage
+counts the area or volume of cells at or above the lower bin edge.
+The RMS and peak location use one sample per cell, from raw cell values
+or the average of linear nodal values. A peak cell center is an approximate
+location. The CSV stores bin edges and fractions.</p>
+<p>For a driven TEM guide, open <strong>Polarization</strong>. Studio uses the complex
+x and y components of the electric field in the tetrahedron containing
+the latest probe, or the origin. The dot marks phase zero. Positive
+ellipticity rotates x toward y under exp(−iωt). The longitudinal field
+is excluded. The exported ellipse samples one cycle in V/m.</p>
+<p>For a transient run choose <strong>Spectrum</strong> at a probe. The latest 3D probe
+defaults to the origin. At least four uniformly spaced samples are needed.
+Studio removes the mean and applies a periodic Hann window. The bars show
+one-sided amplitudes in the field unit. The export uses Hz. A thermal
+step can produce a large low-frequency bin without any resonance.</p>
+</section>
 <section id="edit-a-solid-on-the-canvas">
 <h3>Edit a solid on the canvas<a class="headerlink" href="#edit-a-solid-on-the-canvas" title="Link to this heading">#</a></h3>
 <p>Select a box and hold <strong>Command</strong> on macOS or <strong>Ctrl</strong> on Windows or Linux
@@ -1264,6 +1419,24 @@ polygons of 3 to 32 vertices.</p>
 <p>For a box, cylinder or extrusion with unbound Z position and depth,
 open <strong>Extend end face</strong> and enter a distance. <strong>Extend +Z</strong> or
 <strong>Extend −Z</strong> changes one end while keeping the other fixed.</p>
+</section>
+<section id="sketch-and-inspect-an-assembly">
+<h3>Sketch and inspect an assembly<a class="headerlink" href="#sketch-and-inspect-an-assembly" title="Link to this heading">#</a></h3>
+<p>Choose <strong>Geometry → Add → Extrusion</strong>. In <strong>XY sketch</strong>, use <strong>Redraw</strong>
+and click the points of your outline in order. <strong>Close profile</strong> accepts
+a simple polygon and makes one undoable edit. Select a vertex to type
+its X and Y offsets from the center. <strong>Keep axes</strong> preserves connected
+horizontal and vertical edges while moving that vertex. The dimensions
+above the sketch control its scale and extrusion depth.</p>
+<p><strong>Assembly</strong> shows the volumes of the Boolean groups and positive-volume
+intersections between groups. Touching faces do not count as overlap.
+An intended overlap can represent material precedence. <strong>Export STEP</strong>
+preserves the separate parts, including such overlaps, in millimetres.
+It excludes the background and physics. The optional OptiFEM CAD extra
+provides these operations in an isolated local process.</p>
+<p><strong>Model history</strong> lists recent changes to solids held in the undo stack.
+Restoring an entry also restores the physics and materials at that edit.
+Undo returns to the previous model. Save projects for permanent copies.</p>
 </section>
 </section>
 </section>
@@ -1318,12 +1491,18 @@ open <strong>Extend end face</strong> and enter a distance. <strong>Extend +Z</s
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#explore-a-linked-section">Explore a linked section</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#measure-an-arbitrary-triangle">Measure an arbitrary triangle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#trace-charges-and-view-motion">Trace charges and view motion</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-a-dielectric-sphere">Inspect a dielectric sphere</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#static-volume-studies">Static volume studies</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#free-space-scattering">Free-space scattering</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#driven-maxwell-studies">Driven Maxwell studies</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#explore-five-photonic-crystals">Explore five photonic crystals</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#other-volume-experiments">Other volume experiments</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#measure-distributions-and-spectra">Measure distributions and spectra</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-on-the-canvas">Edit a solid on the canvas</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-extend-a-solid">Sketch and extend a solid</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-inspect-an-assembly">Sketch and inspect an assembly</a></li>
 </ul>
 </li>
 </ul>
