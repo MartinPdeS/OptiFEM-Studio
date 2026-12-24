@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
 - Feature eight engineering studies with computed thumbnails, paired mesh figures and numerical references in Checks. Add a photonic crystal cavity, gold nanorod dimer, transient microheater and four-core chip.
 
 - Assign sourced material data from a shared offline catalog in Materials. Inspect dispersion, filter by study and keep custom definitions in the library.
@@ -109,7 +111,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
 [0.9.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.1
 [0.9.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.0
 [0.8.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.8.0
