@@ -51,7 +51,11 @@ try:
         quality = page.get_by_role("region", name="Mesh quality")
         assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
         quality.get_by_text("3,072", exact=True).wait_for()
-        density.get_by_text("Normal", exact=True).click()
+        assert density.locator("svg").count() == 4
+        density.get_by_text("Extra Fine", exact=True).click()
+        page.wait_for_function("document.querySelector('.mesh-presets [aria-pressed=true]')?.textContent === 'Extra Fine'")
+        assert page.get_by_label("Resolution", exact=True).input_value() == "64"
+        density.get_by_text("Medium", exact=True).click()
         quality.get_by_text("768", exact=True).wait_for()
         assert page.get_by_label("Resolution", exact=True).input_value() == "24"
         assert quality.locator(".quality-bars span").count() == 10
@@ -346,7 +350,7 @@ try:
                 sections.get_by_role("button", name="Model").click()
                 assert not sink.count()
                 page.locator("[data-view=mesh]").click()
-                assert density.locator("[aria-pressed=true]").inner_text() == "Normal"
+                assert density.locator("[aria-pressed=true]").inner_text() == "Medium"
                 quality.get_by_text("11,520", exact=True).wait_for()
                 assert "Tetrahedra" in quality.inner_text()
                 assert not page.get_by_role("button", name="Rebuild mesh").count()

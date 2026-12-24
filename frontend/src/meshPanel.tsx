@@ -2,6 +2,17 @@ import { useMemo } from "react";
 import { numeric, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
+const presets = ["Coarse", "Medium", "Fine", "Extra Fine"].map((name, index) => {
+  const count = [2, 3, 5, 7][index];
+  const step = 30 / count;
+  let path = "M30 0V30H0";
+  for (let x = 0; x < count; x++) {
+    path += `M${x * step} 0v30M0 ${x * step}h30`;
+    for (let y = 0; y < count; y++) path += `M${x * step} ${y * step}l${step} ${step}`;
+  }
+  return { name, path };
+});
+
 export function MeshPresets({
   active,
   apply,
@@ -12,20 +23,20 @@ export function MeshPresets({
   hints: string[];
 }) {
   return (
-    <div className="mesh-presets" role="group" aria-label="Mesh density">
-      {["Coarse", "Normal", "Fine"].map((name, i) => (
-        <button
-          key={name}
-          data-help={hints[i]}
-          aria-pressed={i === active}
-          onClick={() => {
-            if (i !== active) apply(i);
-          }}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
+    <>
+      <h3 className="mesh-heading">Resolution{active < 0 && <span>Custom</span>}</h3>
+      <div className="mesh-presets" role="group" aria-label="Mesh density">
+        {presets.map(({ name, path }, i) => (
+          <button key={name} type="button" data-help={hints[i]} aria-pressed={i === active}
+            onClick={() => { if (i !== active) apply(i); }}>
+            <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
+              <path d={path} stroke="currentColor" fill="none" strokeWidth="1.25" />
+            </svg>
+            {name}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 

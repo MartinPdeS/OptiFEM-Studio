@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Choose from four illustrated mesh resolutions in 2D and 3D, with a Custom indicator for manual spacing.
+
 ## [0.9.0] - 2026-12-24
 
 - Extract the Three.js camera, GPU layers and viewport into a standalone renderer. Add direct typed-array support for indexed surfaces and line segments.

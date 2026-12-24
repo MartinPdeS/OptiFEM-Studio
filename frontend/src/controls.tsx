@@ -533,11 +533,10 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   if (node === "mesh") {
-    const resolutions = [12, 24, 48];
+    const resolutions = [12, 24, 48, 64];
     return (
       <>
         <section className="mesh-block group">
-          <h3>Global sizing</h3>
           <MeshPresets
             active={resolutions.indexOf(study.res)}
             hints={resolutions.map((value) => "Set resolution to " + value + ".")}

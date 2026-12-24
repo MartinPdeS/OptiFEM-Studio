@@ -80,9 +80,9 @@ peak has no percentage view.
 Inspect the mesh and field
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Open **Mesh** and choose **Coarse**, **Normal** or **Fine** under
-**Global sizing**. Studio updates the mesh automatically. In 2D the
-presets set the resolution to 12, 24 or 48. Enter a resolution from
+Open **Mesh** and choose **Coarse**, **Medium**, **Fine** or **Extra Fine** under
+**Resolution**. Studio updates the mesh automatically. In 2D the
+presets set the resolution to 12, 24, 48 or 64. Enter a resolution from
 4 to 64 to choose a different value. In 3D, select a layer name under
 **Local refinement** to highlight it in **Elements**. The reset arrow
 appears beside regions with a manual spacing.

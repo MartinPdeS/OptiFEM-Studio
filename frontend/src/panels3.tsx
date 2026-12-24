@@ -220,7 +220,7 @@ export function Sizing({
   notice: { region?: number; message: string; limited: boolean } | null;
 }) {
   const maxIntervals = p.physics === "scattering" ? 2147483647 : 48;
-  const steps = p.order === 2 ? [3, 4, 5] : [5, 6.5, 8];
+  const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
   const grids: Vec[] =
     p.physics === "scattering"
       ? steps.map((n) => wavelengthGrid(p, n))
@@ -229,11 +229,13 @@ export function Sizing({
             [3, 3, 12],
             [5, 5, 20],
             [6, 6, 28],
+            [7, 7, 32],
           ]
         : [
             [8, 6, 6],
             [16, 12, 10],
             [24, 18, 14],
+            [32, 24, 18],
           ];
   const spacing = Math.max(...p.size.map((v, i) => v / p.grid[i]));
   const overrides = p.items.filter((s) => s.meshSize).length;
@@ -241,7 +243,6 @@ export function Sizing({
   return (
     <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
       <section className="mesh-block">
-        <h3>Global sizing</h3>
         <MeshPresets
           active={
             p.physics === "scattering"
