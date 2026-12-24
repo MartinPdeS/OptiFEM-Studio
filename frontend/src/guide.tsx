@@ -68,6 +68,7 @@ export function equationRows(model: Project | Volume) {
         : model.physics === "current" || model.physics === "joule";
     const electrostatic = model.format === 2 ? model.physics.electric === "static" : model.physics === "static";
     const absorption = model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined;
+    const feedback = model.format === 3 && absorption ? model.opticalFeedback : undefined;
     const heat =
       model.format === 2 ? model.physics.heat : model.physics === "heat" || model.physics === "joule" || absorption;
     const optical =
@@ -82,7 +83,7 @@ export function equationRows(model: Project | Volume) {
               heat && model.coupling?.thermal !== false && "T",
               (electrostatic || current) && model.coupling?.pockels !== false && "Eₛ",
             ].filter(Boolean)
-          : [];
+          : feedback ? (feedback.expansion === undefined ? ["T"] : ["T", "∇·u"]) : [];
       const permittivity = response.length ? "εᵣ(" + response.join(", ") + ")" : "εᵣ";
       rows.push([
         "wave",
@@ -91,9 +92,10 @@ export function equationRows(model: Project | Volume) {
       ]);
     }
     if (heat)
-      rows.push(["heat", "Heat transfer", (model.transient ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? " + σ|∇V|²" : absorption ? "abs" : "")]);
-    if (model.format===3 && model.structural && heat)
+      rows.push(["heat", "Heat transfer", (model.transient && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? " + σ|∇V|²" : absorption ? "abs" : "")]);
+    if (model.format===3 && heat && (absorption ? feedback?.expansion !== undefined : model.structural))
       rows.push(["equations", "Thermal expansion", "∇·σ = 0, εₜₕ = α(T − T₀)I"]);
+    if (feedback) rows.push(["equations", "Index shift", feedback.expansion === undefined ? "Δn = (dn/dT) ΔT" : "Δn = (dn/dT) ΔT + p ∇·u"]);
     if (joule && model.feedback !== undefined) rows.push(["joule", "Resistivity feedback", "ρ(T) = ρ₀[1 + α(T − T₀)]"]);
   }
 
@@ -128,7 +130,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
               : model.format === 3 && model.physics === "joule"
                 ? physicsChoices[activePhysics(model)]
                 : model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined
-                  ? "Optical heating"
+                  ? model.opticalFeedback ? "Thermo-optic feedback" : "Optical heating"
                   : "Active physics"}
           </h3>
         )}
@@ -149,7 +151,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
             {editor?.dimension === 3 && model.format === 3 && kind === "heat" && i > 0 && (
               <section className="connection" data-connected="true">
                 {model.physics !== "joule"
-                  ? "Absorption → temperature"
+                  ? model.opticalFeedback ? "Absorption ↔ temperature" : "Absorption → temperature"
                   : model.feedback !== undefined
                     ? "DC conduction ↔ Heat transfer"
                     : "DC current → Joule heat"}

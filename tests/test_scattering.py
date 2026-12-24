@@ -65,3 +65,19 @@ def test_photothermal_power():
         peaks.append(metrics["Peak temperature (K)"] - 295)
     assert peaks[0] > 0
     assert peaks[1] == pytest.approx(2 * peaks[0], rel=1e-5)
+
+
+def test_expansion_feedback():
+    """Feedback includes the strain response and closes the heat balance."""
+    project = dict(format=3, physics="scattering", grid=[4]*3, size=[1.2]*3, wavelength=1,
+                   temperature=295, irradiance=2e9, bg=dict(n=1,loss=0,k=1.4),
+                   items=[dict(kind="sphere",op="layer",center=[0]*3,size=[.4]*3,mat=dict(n=1.2,loss=.02,k=3))],
+                   opticalFeedback=dict(slope=120, expansion=10, strain=-.5, young=70, poisson=.2))
+    result=calculate(project=project,solve=True)
+    metrics=dict(result["metrics"])
+    assert metrics["Peak displacement (nm)"] > 0
+    assert metrics["Largest |Δn|"] > 1e-6
+    assert metrics["Feedback iterations"] > 1
+    assert result["couplingDefects"][-1] < 1e-7
+    assert result["heatImbalance"] < 1e-4
+    assert {"Temperature", "Index shift", "Displacement"} <= {field["name"] for field in result["fields"]}

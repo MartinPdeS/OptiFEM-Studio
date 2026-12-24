@@ -55,7 +55,7 @@ def _boundaries(*, solver, conditions):
             raise ValueError("Unknown boundary condition.")
 
 
-def calculate(*, project, solve, progress=None, branch=None, cache=None):
+def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_goal=False):
     """Mesh or solve a local Studio project.
 
     Parameters
@@ -70,7 +70,9 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None):
     progress : callable, optional
         Receive stage names before each enabled physics solve.
     cache : dict, optional
-        Worker-local storage for one compatible thermal solver.
+        Worker-local thermal solver and linear voltage response.
+    peak_goal : bool
+        Request thermal dual weights during an adaptive volume study.
     branch : list, optional
         Mutable single-entry history of aligned vector modes for this sweep.
 
@@ -87,7 +89,7 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None):
     if isinstance(project, dict) and project.get("format") == 3:
         from .volume import calculate_volume
 
-        return dict(calculate_volume(project=project, solve=solve, progress=progress, cache=cache), engine=OptiFEM.__version__)
+        return dict(calculate_volume(project=project, solve=solve, progress=progress, cache=cache, peak_goal=peak_goal), engine=OptiFEM.__version__)
     start = perf_counter()
     if project["format"] != 2 or not isinstance(project["items"], list) or len(project["items"]) > 24:
         raise ValueError("Choose an OptiFEM project with at most 24 shapes.")

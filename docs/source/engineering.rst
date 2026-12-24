@@ -40,6 +40,14 @@ on that mesh. A value of 100 locates the strongest mismatch. It says
 nothing about the percentage error of the solution. A uniform flux
 produces a zero map.
 
+For steady 3D heat with a peak temperature or rise target, Studio solves
+a second problem with a load at the current hottest nodes. The local
+variation of that adjoint weights the flux jumps, retaining at least 5%
+of each contribution. This prioritizes cells influencing the current
+peak. The hottest location can change under refinement. Check the
+observed change in the peak across meshes. If the adjoint fails to
+converge, Studio uses the unweighted jumps.
+
 With **Adaptive mesh** enabled in 3D, Studio ranks individual tetrahedra
 and marks enough to cover half the total indicator, up to 1,500 per
 local pass. Each marked cell splits along its longest edge. Neighboring
@@ -186,8 +194,10 @@ strain. The engine solves small-strain equilibrium with one fixed face
 and all other faces traction-free. Results include displacement in nm
 and von Mises stress in MPa. Peak stress uses raw element values. The
 visible surface range can differ after interpolation. There is no
-feedback from displacement to the heat or electrical solve. This study
-requires an engine exposing ``ElasticSolid`` and accepts up to 5,000 nodes.
+feedback from displacement to the heat or electrical solve. Studio uses a direct
+solve through 5,000 nodes and matrix-free block Jacobi CG above that
+size. Thermal expansion is limited to 120,000 tetrahedra and remains
+subject to the mesh and memory limits for the thermal solve.
 
 Reopen a Python study
 ---------------------

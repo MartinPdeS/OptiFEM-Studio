@@ -163,8 +163,8 @@ export function contacts(p: Volume): Contact[] {
 export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
-  if (p.structural && r && r.points?.length > 5000)
-    issues.push({mode:"Mesh",message:"Thermal expansion supports 5,000 nodes. Coarsen the mesh or disable expansion."});
+  if (p.structural && r && r.cells.length > 120000)
+    issues.push({mode:"Mesh",message:"Thermal expansion supports 120,000 tetrahedra. Coarsen the mesh or disable expansion."});
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
       !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
     issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
@@ -217,7 +217,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (
     p.physics !== "scattering" &&
     p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 :
-      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? 24000 : 12000)
+      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? (p.compute==="cpu" ? 90000 : 24000) : 12000)
   )
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {

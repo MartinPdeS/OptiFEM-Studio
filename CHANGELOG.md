@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Choose one-way optical heating, index feedback or expansion feedback in free-space scattering. Add three solved gallery studies with field and mesh figures.
+- Add automatic feature sizing, wall layers and peak-temperature adjoint weighting for scalar volume workflows.
+- Extend CPU and thermal expansion budgets with matrix-free solves and reuse linear electrical fields across voltage changes.
+
 ## [0.12.0] - 2026-12-24
 
 - Support local tetrahedron refinement, replay and coarsening in scalar volume studies.

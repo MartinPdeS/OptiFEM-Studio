@@ -90,7 +90,12 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         # spacing change before giving up. Never coarsen the accepted mesh.
         for attempt in range(3):
             try:
-                result = calculate(project=model, solve=True, progress=progress)
+                peak_goal = volume and model.get("adaptiveTarget") and model["physics"] == "heat" and quantity in ("Peak above sink (K)", "Peak temperature (K)") and level%2 == 0 and level+1 < levels
+                if peak_goal:
+                    result = calculate(project=model, solve=True, progress=progress, peak_goal=True)
+                else:
+                    result = calculate(project=model, solve=True, progress=progress)
+                weights = result.pop("_goalWeights", None)
                 break
             except ValueError as error:
                 if accepted is None or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors", "reduce the resolution")):
@@ -142,6 +147,13 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         if flux is None and not thermal:
             flux = next((f for f in result["fields"] if f["name"] == "Electric displacement"), None)
         indicators = _cell_scores(result=result, field=flux) if flux else None
+        jumps = indicators
+        if result.get("goalFallback"):
+            history[-1]["marking"] = result["goalFallback"]
+        if indicators is not None and weights is not None and np.any(weights):
+            # Keep a global floor so smooth dual regions still receive marks.
+            indicators = indicators * (0.05 + 0.95 * weights)
+            history[-1]["marking"] = "Peak temperature adjoint"
         if len(history) >= 3 and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:]):
             reason = "Target met"
             break
@@ -206,12 +218,12 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 reason = "Resolution limit reached"
                 break
             model["study"]["res"] = min(64, int(np.ceil(resolution * 1.4)))
-    if indicators is not None:
+    if jumps is not None:
         data = accepted["data"]
         # Normalize only within the accepted mesh. Percent of peak is a
         # spatial diagnostic, never a percentage error in the observable.
-        peak = indicators.max()
-        relative = 100 * np.sqrt(indicators / peak) if peak else np.zeros_like(indicators)
+        peak = jumps.max()
+        relative = 100 * np.sqrt(jumps / peak) if peak else np.zeros_like(jumps)
         field = dict(name="Flux jump indicator", unit="%", values=relative.tolist())
         if volume:
             cells = np.asarray(data["cells"])

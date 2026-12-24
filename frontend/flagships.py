@@ -14,6 +14,9 @@ from PIL import Image
 
 # Field, plane normal and offset (µm), horizontal and vertical axes, plot width and height (µm).
 VIEWS = {
+    "Laser-heated bead": ("Temperature", 2, 0, 0, 1, 1.2, 1.0),
+    "Thermo-optic pair": ("Index shift", 2, 0, 0, 1, 1.2, 1.0),
+    "Expanding photonic pillar": ("Displacement", 1, 0, 0, 2, 1.2, 1.2),
     "Photonic crystal cavity": ("|E|", 1, 0, 2, 0, 2, 0.25),
     "Transient microheater": ("Temperature", 0, 0, 1, 2, 3, 2),
     "Plasmonic nanorod dimer": ("|E total|", 1, 0, 2, 0, 0.52, 0.32),
@@ -102,7 +105,7 @@ def illustrate(*, model, data, slicer):
                     if abs(center[axis] - plane) > size[axis] / 2:
                         continue
                     if item["kind"] == "sphere":
-                        shape = Circle((0, 0), size[0] / 2)
+                        shape = Circle((center[horizontal], center[vertical]), size[0] / 2)
                     else:
                         shape = Rectangle(
                             (center[horizontal] - size[horizontal] / 2, center[vertical] - size[vertical] / 2), size[horizontal], size[vertical]

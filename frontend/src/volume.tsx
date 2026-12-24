@@ -555,8 +555,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     const next = structuredClone(draft);
     change(next);
     if (next.bisections && (next.physics!==draft.physics || next.transient || next.equations ||
-        JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings]) !==
-        JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings]))) delete next.bisections;
+        JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings,next.featureSizing,next.wallLayers]) !==
+        JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings,draft.featureSizing,draft.wallLayers]))) delete next.bisections;
     replace(next, id);
   }
   function choose(i: number, extend = false, scale = false) {
@@ -1502,17 +1502,27 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   />
                   {scattering ? (
                     <>
-                      <Check
-                        label="Absorption → temperature"
-                        help="Use absorbed light as the only heat source. Set the incoming intensity and outer wall temperature."
-                        value={p.irradiance !== undefined}
-                        onChange={(v) =>
-                          edit((d) => {
-                            if (v) d.irradiance = 1e9;
-                            else delete d.irradiance;
-                          })
-                        }
-                      />
+                      <Choice label="Optical coupling"
+                        help="Heating transfers absorbed power once. Feedback repeats Maxwell and heat solves until the refractive index settles."
+                        value={p.irradiance === undefined ? "off" : !p.opticalFeedback ? "heat" : p.opticalFeedback.expansion === undefined ? "index" : "strain"}
+                        choices={{off:"Optics only",heat:"Optical heating",index:"Index feedback",strain:"Expansion feedback"}}
+                        onChange={v => edit(d => {
+                          if (v === "off") delete d.irradiance;
+                          else d.irradiance ??= 1e9;
+                          const slope = d.opticalFeedback?.slope ?? 100;
+                          if (v === "strain") d.opticalFeedback = {slope,expansion:12,strain:-0.5,young:70,poisson:0.2};
+                          else if (v === "index") d.opticalFeedback = {slope};
+                          else delete d.opticalFeedback;
+                        })}/>
+                      {p.opticalFeedback && <>
+                        <NumberBox label="dn/dT" unit="10⁻⁶/K" help="Index slope of every inclusion relative to the wall temperature. The background index stays fixed." min={-1e5} max={1e5} value={p.opticalFeedback.slope} onChange={v => edit(d => d.opticalFeedback!.slope = v)}/>
+                        {p.opticalFeedback.expansion !== undefined && <>
+                          <NumberBox label="Expansion" unit="10⁻⁶/K" help="The whole physical domain is a solid clamped at −Z. Geometry stays fixed during the optical solve." min={-1e4} max={1e4} value={p.opticalFeedback.expansion} onChange={v => edit(d => d.opticalFeedback!.expansion = v)}/>
+                          <NumberBox label="Index / strain" help="Change of inclusion index per unit volumetric strain." min={-100} max={100} value={p.opticalFeedback.strain!} onChange={v => edit(d => d.opticalFeedback!.strain = v)}/>
+                          <NumberBox label="Young modulus" unit="GPa" min={1e-6} max={1e5} value={p.opticalFeedback.young!} onChange={v => edit(d => d.opticalFeedback!.young = v)}/>
+                          <NumberBox label="Poisson ratio" min={-0.99} max={0.499} value={p.opticalFeedback.poisson!} onChange={v => edit(d => d.opticalFeedback!.poisson = v)}/>
+                        </>}
+                      </>}
                       {p.irradiance !== undefined && (
                         <>
                           <NumberBox
@@ -1568,7 +1578,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       />
                       <Choice
                         label="Nédélec"
-                        help="Local second order adds detail on scatterer edges and faces, with a limit of 16,000 tetrahedra."
+                        help="Local second order adds detail on scatterer edges and faces. The mesh allowance depends on available memory."
                         value={String(p.order ?? 1)}
                         choices={{ 1: "First order", 2: "Local second order" }}
                         onChange={(v) =>
@@ -1601,7 +1611,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               )}
 
               {!p.transient && ["heat","joule"].includes(p.physics) && (
-                <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only, up to 5,000 nodes.">
+                <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
                   <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
                     if (enabled) d.structural = {young: 70, poisson: 0.33, expansion: 23, clamp: "z_min"};
                     else delete d.structural;
@@ -1938,6 +1948,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         {result.heatImbalance !== undefined && (
                           <div className="metric">
                             Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
+                          </div>
+                        )}
+                        {result.couplingDefects && (
+                          <div className="metric" data-help="Largest index update at each Maxwell solve. Feedback stops at 10⁻⁷.">
+                            Index updates<b style={{overflowWrap:"anywhere"}}>{result.couplingDefects.map(value => value.toExponential(1)).join(" → ")}</b>
                           </div>
                         )}
                         {result.thermalResidual !== undefined && (

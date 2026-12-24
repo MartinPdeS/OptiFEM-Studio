@@ -47,6 +47,21 @@ Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
 Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
 ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
 
+How does laser heating change a particle’s refractive index?
+------------------------------------------------------------
+
+Open **Thermo-optic pair**, choose **Solve** and display **Index shift**.
+Reverse the sign of **dn/dT** and compare the scattering cross sections.
+The host keeps its original index.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
+   :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
+
+   The larger bead has a stronger index shift in this example.
+
+See the `three optical heating experiments <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/optical_feedback.html>`__
+for one-way heating, index feedback and strain feedback.
+
 Where does a current-carrying bridge get hottest?
 -------------------------------------------------
 

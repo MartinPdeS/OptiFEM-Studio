@@ -54,7 +54,7 @@ if __name__ == "__main__":
     """
     )
     parser = argparse.ArgumentParser()
-    parser.add_argument("--flagships", action="store_true", help="Refresh only the eight flagship studies")
+    parser.add_argument("--flagships", action="store_true", help="Refresh only paired field and mesh studies")
     options = parser.parse_args()
     images, captions = {}, {}
     if options.flagships:

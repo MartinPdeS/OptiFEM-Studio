@@ -1,4 +1,4 @@
-"""3D mesh planning and the OptiFEM 0.17 native membership interface.
+"""3D mesh planning and the OptiFEM native membership interface.
 
 The engine currently exposes overlap masks and exact edge numbering only
 through native bindings. Keep those calls here, outside the study builder.
@@ -31,6 +31,21 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     """
     scattering = mode == "scattering"
     sample = _native.Sample(extent * 1e-6, -(extent if scattering else size) * 0.5e-6)
+    features = project.get("featureSizing", False)
+    wall = project.get("wallLayers")
+    scalar = mode in ("heat", "current", "static", "joule")
+    if type(features) is not bool:
+        raise ValueError("Choose automatic feature sizing on or off.")
+    if scalar and (features or wall is not None):
+        if not hasattr(sample, "feature_sizing"):
+            raise ValueError("Feature sizing and wall layers require an updated OptiFEM engine.")
+        if features:
+            sample.feature_sizing(3, float(min(spacing)) * 0.04e-6)
+        if wall is not None:
+            if not isinstance(wall, dict) or wall.get("face") not in {a + side for a in "xyz" for side in ("_min","_max")} or type(wall.get("count")) is not int or not 1 <= wall["count"] <= 12:
+                raise ValueError("Choose a domain face and 1–12 wall layers.")
+            first = _number(value=wall.get("first"),low=1e-9,high=1e4)
+            sample.boundary_layers(wall["face"], first * 1e-6, wall["count"], 1.4)
     planes = [size[2] * 0.5e-6] if layers else []
     # Scale feature targets with the linear resolution relative to Studio's Normal grid.
     normal_count = 216 if scattering else 5 * 5 * 20 if mode == "wave" else 16 * 12 * 10
@@ -93,7 +108,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
         # Preserve longitudinal PML planes and edge numbering on Maxwell grids.
-        passes = int(mode in ("heat", "current", "static", "joule") and any(targets))
+        passes = 0 if scalar and wall else 2 if scalar and features else int(scalar and any(targets))
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

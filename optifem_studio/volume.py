@@ -1,6 +1,8 @@
 """Boundary-fitted tetrahedral studies for the three-dimensional Studio editor."""
 
 import json
+from inspect import signature
+from dataclasses import replace
 from hashlib import sha256
 from math import prod
 from time import perf_counter
@@ -14,7 +16,7 @@ from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
 
 
-def calculate_volume(*, project, solve, progress=None, cache=None):
+def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=False):
     """Build a bounded Studio volume and optionally solve it.
 
     Parameters
@@ -24,6 +26,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
         in W/m³ and boundary data in V or K.
     solve : bool
         Return fields in addition to the labeled mesh.
+    peak_goal : bool
+        Compute dual weights for a peak-temperature refinement pass.
     cache : dict, optional
         Bounded worker-local factorization storage for steady heat.
     progress : callable, optional
@@ -78,10 +82,15 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
     else:
         large = scalable and project.get("compute") in ("cpu", "metal", "cuda")
-        brick_limit = 2000 if mode == "wave" else 24000 if large else 12000
+        brick_limit = 2000 if mode == "wave" else 90000 if large and project.get("compute") == "cpu" else 24000 if large else 12000
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
-        budget = 16000 if mode == "wave" else 200000 if large else 100000
+        budget = 16000 if mode == "wave" else 540000 if large and project.get("compute") == "cpu" else 200000 if large else 100000
+    if scalable and bricks > 24000 and project.get("compute") == "cpu":
+        available, _ = available_memory()
+        allowance = 6144 if project.get("structural") is not None else 4096
+        if 128 + (bricks * 6 * allowance + 1048575) // 1048576 > available // 3:
+            raise ValueError("Mesh preview exceeds one third of available RAM. Reduce intervals.")
     solids = project["items"]
     if not isinstance(solids, list) or len(solids) > 24:
         raise ValueError("Use up to 24 solids.")
@@ -172,6 +181,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
         estimate = resources.estimate(cells=len(labels), unknowns=unknowns, solver=solver)
         if solve and estimate["warning"]:
             raise ValueError(estimate["warning"])
+    if project.get("structural") is not None and mode in ("heat", "joule") and len(labels)>120000:
+        raise ValueError("Mesh preview exceeds 120,000 tetrahedra for thermal expansion.")
     keep = np.zeros(len(points), dtype=bool)
     keep[mesh.cells[physical]] = True
     cells = np.cumsum(keep)[mesh.cells[physical]] - 1
@@ -237,14 +248,17 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             if not len(selected):
                 raise ValueError(f"Missing {key} surface. Check layer overlap and refine the mesh.")
             result.setdefault("selections", {})[key] = selected.tolist()
+    del vertices, longest, area
     if scalable:
         # Planning allowance for native working arrays, JSON and the browser.
         # Direct sparse fill varies with topology, so this is not a bound.
         available, _ = available_memory()
         allowance = 4096 if large else 8192
+        if project.get("structural") is not None:
+            allowance += 2048
         estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
         result["planningMiB"] = estimate
-        if solve and large and len(cells) > 100000 and estimate > available // 3:
+        if (solve or len(cells) > 200000) and large and len(cells) > 100000 and estimate > available // 3:
             raise ValueError(f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement.")
     if not solve:
         return result
@@ -273,10 +287,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             polarization = np.cos(tilt) * horizontal + np.sin(tilt) * np.cross(direction, horizontal)
             if progress:
                 progress(stage="Plane wave · Maxwell solve and far field")
-            solution = solve_scattering_3d(
+            options = dict(
                 mesh=mesh,
                 wavelength=wavelength * 1e-6,
-                permittivity=(index + 1j * loss) ** 2,
                 background_index=project["bg"]["n"],
                 direction=direction,
                 polarization=polarization,
@@ -289,6 +302,34 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
                 reconstruct=order == 2,
                 max_iterations=max(4800, min(12000, unknowns // 14)),
             )
+            coupled = None
+            coupling = project.get("opticalFeedback")
+            if coupling is None:
+                solution = solve_scattering_3d(permittivity=(index + 1j * loss) ** 2, **options)
+            else:
+                if not isinstance(coupling, dict) or project.get("irradiance") is None:
+                    raise ValueError("Optical feedback requires an irradiance.")
+                try:
+                    from OptiFEM import solve_photothermal
+                except ImportError as error:
+                    raise ValueError("Update OptiFEM to use optical feedback.") from error
+                bodies = labels != 0
+                mechanics = {}
+                if "expansion" in coupling:
+                    mechanics = dict(expansion=_number(value=coupling["expansion"], low=-1e4, high=1e4)*1e-6,
+                                     strain_optic=bodies*_number(value=coupling["strain"],low=-100,high=100),
+                                     young=_number(value=coupling["young"],low=1e-6,high=1e5)*1e9,
+                                     poisson=_number(value=coupling["poisson"],low=-.99,high=.499))
+                coupled = solve_photothermal(**options, **mechanics, index=index+1j*loss,
+                    conductivity=coefficient(key="k"), irradiance=_number(value=project["irradiance"],low=0,high=1e16),
+                    bath=_number(value=project["temperature"],low=1e-6),
+                    thermo_optic=bodies*_number(value=coupling["slope"],low=-1e5,high=1e5)*1e-6,
+                    progress=(lambda i: progress(stage=f"Optical feedback · iteration {i}")) if progress else None)
+                if not np.array_equal(physical, coupled.physical):
+                    raise ValueError("Align the thermal domain with the optical PML.")
+                solution = coupled.optical
+                result["couplingDefects"] = list(coupled.defects)
+                metrics.extend([["Feedback iterations", len(coupled.defects)], ["Final index change", coupled.defects[-1]]])
             for label, vector in (("scattered", solution.scattered), ("total", solution.scattered + solution.incident), ("incident", solution.incident)):
                 display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
                 display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
@@ -360,15 +401,26 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
                 irradiance = _number(value=project["irradiance"], low=0, high=1e16)
                 # Retain exactly the physical tetrahedra. Optical PML cells
                 # have no thermal meaning and must not conduct heat.
-                space = FunctionSpace(points=mesh.points[keep], cells=cells)
-                heat = ThermalSolver(mesh=space, conductivity=coefficient(key="k")[physical])
-                bath = _number(value=project["temperature"], low=0)
-                for side in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
-                    heat.set_temperature(boundary=side, temperature=bath)
                 power = solution.cell_absorption * irradiance
                 density = power / mesh.measures
-                heat.add_heat_source(power_density=density[physical])
-                temperature = heat.solve(backend="cpu")
+                if coupled is None:
+                    space = FunctionSpace(points=mesh.points[keep], cells=cells)
+                    heat = ThermalSolver(mesh=space, conductivity=coefficient(key="k")[physical])
+                    bath = _number(value=project["temperature"], low=0)
+                    for side in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+                        heat.set_temperature(boundary=side, temperature=bath)
+                    heat.add_heat_source(power_density=density[physical])
+                    temperature = heat.solve(backend="cpu")
+                else:
+                    temperature = coupled.temperature
+                    shift = coupled.index.real-index
+                    display(name="Index shift", unit="1", values=shift)
+                    metrics.append(["Largest |Δn|", float(abs(shift).max())])
+                    if coupled.deformation is not None:
+                        motion = coupled.deformation.displacement*1e9
+                        magnitude = np.linalg.norm(motion,axis=1)
+                        fields.append(dict(name="Displacement", unit="nm", values=magnitude.tolist(), vectors=motion[cells].mean(axis=1).tolist()))
+                        metrics.append(["Peak displacement (nm)", float(magnitude.max())])
                 display(name="Absorbed power density", unit="W/m³", values=density)
                 fields.append(dict(name="Temperature", unit="K", values=temperature.values.tolist()))
                 absorbed = float(power[physical].sum())
@@ -471,6 +523,12 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
     compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
     bias = None
     solve_start = perf_counter()
+    matrix_free = scalable and backend == "cpu" and len(cells) > 200000
+    if matrix_free:
+        if "matrix_free" not in signature(ThermalSolver.solve).parameters:
+            raise ValueError("Update OptiFEM to run matrix-free CPU studies above 200,000 tetrahedra.")
+        compute["matrix_free"] = True
+        result["matrixFree"] = True
     reusable = cache is not None and scalable and backend in ("direct", "cpu") and mode in ("heat", "joule")
     if mode in ("heat", "joule"):
         if progress:
@@ -491,7 +549,6 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             heat = ThermalSolver(mesh=mesh, workers=workers, conductivity=conductivity)
             prescribe(solver=heat, key="sink", default=sink, value=temperature)
             if reusable:
-                cache.clear()
                 cache.update(key=key, heat=heat)
         heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
     if mode in ("static", "current", "joule"):
@@ -505,7 +562,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
         axis = project["electrodes"]
         if axis not in ("x", "y", "z"):
             raise ValueError("Choose an electrode axis.")
-        prescribe(solver=electric, key="terminal", default=axis + "_min", value=_number(value=project["voltage"]))
+        voltage = _number(value=project["voltage"])
+        reuse_bias = cache is not None and scalable and backend in ("direct", "cpu") and voltage != 0
+        prescribe(solver=electric, key="terminal", default=axis + "_min", value=1 if reuse_bias else voltage)
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
         history, flux, bias, residual, iterations = thermal_history(
@@ -529,6 +588,20 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             pair = electrothermal(electrical=electric, thermal=heat, resistivity_slope=slopes, **compute)
             bias, thermal = pair.current, pair.temperature
             metrics.extend([["Feedback iterations", len(pair.defects)], ["Temperature defect (K)", pair.defects[-1]]])
+        elif reuse_bias:
+            # At fixed material properties both DC and scalar electrostatics
+            # depend linearly on voltage. Joule heating scales quadratically.
+            electric_key = (mode, result["meshId"], axis, backend, workers, electric.coefficient.tobytes(),
+                            json.dumps([contacts.get("terminal"), contacts.get("ground")], sort_keys=True))
+            if cache.get("electricKey") == electric_key:
+                unit = cache["unitBias"]
+                result["reusedElectricField"] = True
+            else:
+                unit = electric.solve(**compute)
+                cache.update(electricKey=electric_key, unitBias=unit)
+            bias = replace(unit, values=unit.values*voltage, cell_values=unit.cell_values*voltage,
+                           gradient=unit.gradient*voltage, mean_square_gradient=unit.mean_square_gradient*voltage**2,
+                           reactions=unit.reactions*voltage, residual=unit.residual*abs(voltage))
         else:
             bias = electric.solve(**compute)
     if bias is not None:
@@ -565,6 +638,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             if bias is not None:
                 heat.add_joule_heating(current=bias)
             thermal = heat.solve(**compute, reuse=reusable)
+        if peak_goal and mode == "heat" and hasattr(heat, "goal_weights"):
+            peak = np.flatnonzero(thermal.values == thermal.values.max())
+            try:
+                result["_goalWeights"] = heat.goal_weights(nodes=peak)
+            except RuntimeError:
+                # A failed dual solve must never be treated as a converged goal.
+                result["goalFallback"] = "Adjoint failed to converge. Using flux jumps."
         generated = float(heat.source @ mesh.measures) + (bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0)
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
@@ -585,12 +665,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
             import OptiFEM as fem
             if not hasattr(fem, "ElasticSolid"):
                 raise ValueError("Thermal expansion requires an OptiFEM build with ElasticSolid.")
-            if len(points) > 5000:
-                raise ValueError("Thermal expansion exceeds the 5,000 node budget. Reduce mesh density.")
+            iterative = len(points) > 5000
+            if iterative and "method" not in signature(fem.ElasticSolid).parameters:
+                raise ValueError("Update OptiFEM for iterative thermal expansion above 5,000 nodes.")
+            result["structuralSolver"] = "Block Jacobi CG" if iterative else "Direct"
             if not isinstance(structural, dict) or structural.get("clamp") not in {a + b for a in "xyz" for b in ("_min", "_max")}:
                 raise ValueError("Choose a clamp plane.")
             solid = fem.ElasticSolid(space=mesh, young=_number(value=structural.get("young"), low=1e-6, high=1e5)*1e9,
-                                     poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499), clamp=structural["clamp"])
+                                     poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499), clamp=structural["clamp"], **({"method":"cg", "workers":workers} if iterative else {}))
             deformation = solid.solve(temperature_change=thermal.values[mesh.cells].mean(axis=1)-project["temperature"],
                                       expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4)*1e-6)
             motion = deformation.displacement * 1e9

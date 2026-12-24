@@ -20,10 +20,17 @@ def execute(*, request, cache):
         model = request["project"]
         if request["action"] != "mesh" and (
             request["action"] != "solve" or not isinstance(model, dict) or model.get("format") != 3
-            or model.get("physics") not in ("heat", "joule") or model.get("transient") or model.get("equations")
+            or model.get("physics") not in ("heat", "joule", "current", "static") or model.get("transient") or model.get("equations")
             or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct")
         ):
             cache.clear()
+        elif request["action"] == "solve":
+            if model["physics"] == "heat":
+                cache.pop("electricKey", None)
+                cache.pop("unitBias", None)
+            elif model["physics"] in ("current", "static"):
+                cache.pop("key", None)
+                cache.pop("heat", None)
         if request["action"] == "track":
             models = request["project"]
             if not isinstance(models, list) or not 2 <= len(models) <= 41:

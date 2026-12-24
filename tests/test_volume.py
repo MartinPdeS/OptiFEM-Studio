@@ -454,6 +454,7 @@ def test_element_replay(volume):
     volume["bg"]["q"] = 1e14
     accepted = refine_study(project=volume, quantity="Peak above sink (K)", levels=3)
     model = accepted["model"]
+    assert accepted["data"]["refinement"]["history"][0]["marking"] == "Peak temperature adjoint"
     assert isinstance(model["bisections"][0]["cells"], list)
     assert model["bisections"][1]["cells"] == "all"
     assert calculate(project=model, solve=False)["meshId"] == accepted["data"]["meshId"]
@@ -475,3 +476,38 @@ def test_batch_archive(volume, tmp_path):
     assert saved["state"]["runs"][0]["data"]["fields"] == data["fields"]
     with pytest.raises(FileExistsError):
         solve_archive(project=volume, output=target)
+
+
+def test_mesh_features(volume):
+    """Resolve a thin film with conforming layers and reject invalid wall depths."""
+    volume.update(physics="heat", featureSizing=True, wallLayers=dict(first=.01, count=3, face="z_max"))
+    volume["items"]=[dict(name="Film",kind="box",op="layer",center=[0,0,0],size=[4,3,.03],mat=volume["bg"])]
+    result=calculate(project=volume,solve=False)
+    depth=np.unique(np.asarray(result["points"])[:,2])
+    np.testing.assert_allclose(depth[-4:],[.9564,.976,.99,1])
+    assert len(depth[np.abs(depth)<.015001]) == 4
+    volume["wallLayers"]["first"]=1
+    with pytest.raises(ValueError,match="inside"):
+        calculate(project=volume,solve=False)
+
+
+def test_unit_bias(volume):
+    """Reuse the voltage response, invalidating changed material properties."""
+    cache={}
+    for voltage in [2,-1,.3]:
+        volume["voltage"]=voltage
+        data=calculate(project=volume,solve=True,cache=cache)
+        assert bool(data.get("reusedElectricField")) == (voltage != 2)
+        assert dict(data["metrics"]) == pytest.approx(dict(calculate(project=volume,solve=True)["metrics"]))
+    volume["bg"]["sigma"]=3
+    assert "reusedElectricField" not in calculate(project=volume,solve=True,cache=cache)
+
+
+def test_large_thermal_expansion(volume):
+    """Exercise the matrix-free displacement path beyond the old direct limit."""
+    volume.update(physics="heat", grid=[17]*3, workers=2,compute="cpu",
+                  structural=dict(young=70,poisson=.3,expansion=20,clamp="z_min"))
+    volume["bg"]["q"]=1e12
+    data=calculate(project=volume,solve=True)
+    assert data["structuralSolver"]=="Block Jacobi CG"
+    assert dict(data["metrics"])["Peak displacement (nm)"]>0

@@ -106,7 +106,9 @@ changing face assignments.
 In a 2D coupled model the
 electrical solve precedes heat transfer and optical modes. Temperature
 feedback iterates the electrical and thermal solves. Optical heating
-in 3D runs the scattering solve first.
+in 3D runs the scattering solve first. Choose **Optical coupling** in
+**Physics** to feed temperature and strain back into scattering.
+See :doc:`optical_feedback` for three comparisons.
 
 The selected tab, Solve button and status bar follow the model physics.
 Heat transfer uses peach, DC conduction mint and electrostatics violet.
@@ -411,13 +413,20 @@ the grounded opposite face. Other faces are insulated. **Perforated
 bridge** transfers Joule heat into a steady thermal solve on the same
 mesh. The sink face has prescribed temperature and other faces are
 adiabatic. The background fills the bore, so check its conductivity.
-Studio accepts up to 24 solids. Steady heat, DC, electrostatics and
-Joule heating with an explicit CPU, Metal or CUDA iterative backend can
-use up to 24,000 base cells and 200,000 fitted tetrahedra. Direct and
+Studio accepts up to 24 solids. For steady heat, DC, electrostatics and
+linear Joule heating, **Resolve fine features** requests three intervals
+between planar cuts and sets a sphere chord target of 4% of the smallest
+base spacing. Two mesh optimization passes improve element quality.
+**Wall layers** adds 1–12 layers at a domain face, growing inward by
+a factor of 1.4. This disables smoothing to preserve the wall spacing.
+
+The explicit CPU backend allows up to 90,000 base cells and 540,000
+fitted tetrahedra and uses matrix-free products above 200,000 elements.
+Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
 100,000 limits. Mesh shows a working memory allowance for steady linear
 models. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
-otherwise. This planning heuristic excludes retained runs and cannot
+otherwise. Thermal expansion adds 2 KiB per element. This planning heuristic excludes retained runs and cannot
 predict sparse fill. Beyond 100,000 elements, a solve needs three times
 the iterative allowance in available RAM.
 

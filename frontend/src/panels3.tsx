@@ -4,7 +4,7 @@ import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Box, Square, Triangle, Minus, Plus, RotateCcw } from "lucide-react";
-import { NumberBox, Choice, Group } from "./controls";
+import { NumberBox, Choice, Group, Check } from "./controls";
 import {
   BoundaryTarget,
   FaceMode,
@@ -322,6 +322,26 @@ export function Sizing({
           ))}
         </fieldset>
       </section>
+      {p.physics !== "wave" && p.physics !== "scattering" && (
+        <section className="mesh-block">
+          <Check label="Resolve fine features" value={!!p.featureSizing}
+            help="Resolve planar gaps with three intervals and refine sphere surfaces. Skip mesh smoothing when wall layers are active."
+            onChange={enabled => edit(d => { d.featureSizing = enabled; })} />
+          <Check label="Wall layers" value={!!p.wallLayers}
+            help="Stack tetrahedral layers along the wall normal. Each layer grows by 40% toward the interior."
+            onChange={enabled => edit(d => {
+              if (enabled) d.wallLayers = {face:"z_min",first:+(d.size[2]/d.grid[2]/4).toPrecision(6),count:3};
+              else delete d.wallLayers;
+            })} />
+          {p.wallLayers && <>
+            <Choice label="Wall" choices={faces} value={p.wallLayers.face} onChange={face => edit(d => { d.wallLayers!.face = face; })} />
+            <NumberBox label="First thickness" unit="µm" min={1e-9} value={p.wallLayers.first}
+              onChange={first => edit(d => { d.wallLayers!.first = first; })} />
+            <NumberBox label="Layers" integer min={1} max={12} value={p.wallLayers.count}
+              onChange={count => edit(d => { d.wallLayers!.count = count; })} />
+          </>}
+        </section>
+      )}
       {p.items.length > 0 && (
         <section
           className="mesh-block"

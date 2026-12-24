@@ -25,12 +25,15 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
+  featureSizing?: boolean;
+  wallLayers?: {face:string; first:number; count:number};
   adaptiveTarget?: number;
   bisections?: {mesh:string; cells:number[] | "all"}[];
   structural?: {young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
+  opticalFeedback?: {slope:number; expansion?:number; strain?:number; young?:number; poisson?:number};
   parameters?: string;
   bindings?: [string, string, string];
   equations?: import("./equations").Equation[];
@@ -106,6 +109,7 @@ export type VolumeResult = {
   compute?: string;
   studySeconds?: number;
   thermalResidual?: number;
+  couplingDefects?: number[];
   electricResidual?: number;
   metrics: [string, number][];
   farField?: [number, number, number, number, number][];
@@ -141,6 +145,9 @@ export const volumeCatalog = [
   ["Empty TEM guide", "Maxwell", "Check transmission through a uniform guide before adding a scatterer."],
   ["Dielectric slab", "Maxwell", "Vary the slab thickness and compare reflection and transmission."],
   ["Scattering post", "Maxwell", "Guided TEM wave along an off-center cylinder’s axis."],
+  ["Laser-heated bead", "Coupled", "Convert absorbed optical power into a temperature map with fixed outer walls."],
+  ["Thermo-optic pair", "Coupled", "Watch two unequal absorbers change index as they heat each other."],
+  ["Expanding photonic pillar", "Coupled", "Follow laser heating through strain and refractive index back into Maxwell scattering."],
   ["Broadside cylinder", "Maxwell", "Illuminate a finite cylinder from the side in free space."],
   ["Mie sphere", "Maxwell", "Check nanoparticle scattering against the Mie reference of 0.00882 µm²."],
   ["Bragg reflector", "Maxwell", "Reflect a guided wave with three quarter-wave layers."],
@@ -390,6 +397,33 @@ export function preset(name: string): Volume {
       p.electrodes = "z";
       p.items = [body("cylinder", [1, 1, 2])];
       break;
+    case "Laser-heated bead":
+    case "Thermo-optic pair":
+    case "Expanding photonic pillar": {
+      p.physics = "scattering";
+      p.size = [1.2,1.2,1.2];
+      p.grid = [6,6,6];
+      p.angles = [0,0,0];
+      p.shell = 2;
+      p.order = 1;
+      p.irradiance = 2e9;
+      const pillar = name === "Expanding photonic pillar";
+      const pair = name === "Thermo-optic pair";
+      const core = pillar ? body("box",[0.4,0.4,0.8]) : body("sphere",pair ? [0.36,0.36,0.36] : [0.5,0.5,0.5]);
+      core.mat = {...core.mat,n:1.45,loss:0.035,k:2};
+      p.items = [core];
+      if (pair) {
+        core.center[1] = -0.24;
+        const second = body("sphere",[0.28,0.28,0.28]);
+        second.mat = {...core.mat};
+        second.center[1] = 0.22;
+        second.name = "Small bead";
+        p.items.push(second);
+        p.opticalFeedback = {slope:160};
+      }
+      if (pillar) p.opticalFeedback = {slope:80,expansion:12,strain:-0.5,young:70,poisson:0.2};
+      break;
+    }
     case "Broadside cylinder":
     case "Mie sphere": {
       const sphere = name === "Mie sphere";
@@ -475,6 +509,13 @@ export function extrude(section: Project): Volume {
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  if (p.featureSizing !== undefined && typeof p.featureSizing !== "boolean") throw Error("Invalid feature sizing.");
+  if (p.wallLayers !== undefined) {
+    const wall = p.wallLayers;
+    if (!wall || !["x_min","x_max","y_min","y_max","z_min","z_max"].includes(wall.face) ||
+        !Number.isInteger(wall.count) || wall.count<1 || wall.count>12 ||
+        !Number.isFinite(wall.first) || wall.first<1e-9 || wall.first>1e4) throw Error("Invalid wall layers.");
+  }
   if (p.adaptiveTarget !== undefined && !(Number.isFinite(p.adaptiveTarget) && p.adaptiveTarget >= 0.001 && p.adaptiveTarget <= 25))
     throw Error("Invalid adaptive change target.");
   if (p.transient !== undefined) {
@@ -502,6 +543,13 @@ export function parseVolume(input: unknown): Volume {
       new Set(p.media.map((m) => m.id)).size !== p.media.length)
   )
     throw Error("Invalid material library.");
+  if (p.opticalFeedback !== undefined) {
+    const feedback = p.opticalFeedback;
+    if (!feedback || p.irradiance === undefined || !Number.isFinite(feedback.slope) || Math.abs(feedback.slope) > 1e5 ||
+        (feedback.expansion !== undefined && (!Number.isFinite(feedback.expansion) || Math.abs(feedback.expansion)>1e4 ||
+        !Number.isFinite(feedback.strain) || Math.abs(feedback.strain!)>100 || !(feedback.young! >= 1e-6 && feedback.young! <= 1e5) ||
+        !(feedback.poisson! >= -0.99 && feedback.poisson! <= 0.499)))) throw Error("Invalid optical feedback settings.");
+  }
   if (p.irradiance !== undefined && (!Number.isFinite(p.irradiance) || p.irradiance < 0 || p.irradiance > 1e16))
     throw Error("Invalid irradiance.");
   if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>8 ||
