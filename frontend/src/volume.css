@@ -57,9 +57,18 @@
   border-radius: 2px;
   flex-shrink: 0;
 }
-.vol .group label.footprint {
+.vol .profile-sketch {
   display: block;
+  width: 100%;
+  color: var(--accent);
+  background: var(--base);
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
 }
+.vol .profile-sketch line {cursor: copy}
+.vol .profile-sketch circle {cursor: grab}
+.vol .profile-sketch circle:hover {stroke: var(--ink)}
 .vol textarea {
   width: 100%;
   background: var(--base);

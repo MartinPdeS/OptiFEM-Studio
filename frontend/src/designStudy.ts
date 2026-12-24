@@ -40,3 +40,23 @@ export function dispersionRows(rows: number[][], index: number) {
     return [wavelength, row[index] - wavelength * derivative, (-wavelength * curvature * 1e15) / 299792458];
   });
 }
+
+// Poll both coordinate directions around the best feasible observation.
+// When none are feasible, start with the smallest constraint violation.
+export function nextDesign(bounds: number[][], samples: {x:number;y:number}[], best: number) {
+  const centre = samples[best];
+  const axes = bounds.map(axis => [axis[0],axis.at(-1)!]);
+  if (!centre) return axes.map(([a,b]) => (a+b)/2);
+  for (let level=1; level<=20; level++) {
+    for (let axis=0; axis<2; axis++) {
+      const [low,high] = axes[axis];
+      for (const sign of [-1,1]) {
+        const point = [centre.x,centre.y];
+        point[axis] = Math.min(high,Math.max(low,point[axis]+sign*(high-low)/2**level));
+        if (!samples.some(s => Math.abs(s.x-point[0])<=1e-10*(axes[0][1]-axes[0][0]) &&
+                               Math.abs(s.y-point[1])<=1e-10*(axes[1][1]-axes[1][0]))) return point;
+      }
+    }
+  }
+  return [];
+}

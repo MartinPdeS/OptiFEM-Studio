@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Support local tetrahedron refinement, replay and coarsening in scalar volume studies.
+- Add thermal expansion, constrained design searches and profile editing.
+- Run saved projects in batch mode and export richer engineering reports.
+
 ## [0.11.0] - 2026-12-24
 
 - Add guided experiments with reference plots to all eight flagship models.

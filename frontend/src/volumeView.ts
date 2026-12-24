@@ -508,7 +508,7 @@ export function volumeFigure(
       data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale });
     }
   }
-  const layeredFlow = (surfaceView && options.paths) || (view === "Slice" && options.sliceFlow);
+  const layeredFlow = field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
   const flux = layeredFlow
     ? (companionVector(
         r.fields.filter((f) => f.vectors),

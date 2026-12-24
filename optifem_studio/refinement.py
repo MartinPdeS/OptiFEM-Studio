@@ -95,7 +95,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             except ValueError as error:
                 if accepted is None or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors", "reduce the resolution")):
                     raise
-                if attempt == 2:
+                if model.get("bisections") or attempt == 2:
                     reason = "Mesh limit reached"
                     break
                 previous_model = accepted["model"]
@@ -148,6 +148,19 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         if level == levels - 1:
             break
         model = deepcopy(model)
+        if volume and (model.get("adaptiveTarget") or model.get("bisections")):
+            if len(model.get("bisections", [])) >= 8:
+                reason = "Level limit reached"
+                break
+            selection = "all"
+            step = "Global"
+            if level % 2 == 0 and indicators is not None and indicators.sum() > 0:
+                ranking = np.argsort(-indicators, kind="stable")
+                limit = np.searchsorted(np.cumsum(indicators[ranking]), indicators.sum() / 2) + 1
+                selection = ranking[:min(limit, 1500)].tolist()
+                step = f"Local · {len(selection)} cells"
+            model.setdefault("bisections", []).append(dict(mesh=result["meshId"], cells=selection))
+            continue
         # Re-evaluate the dominant regions after each solve. Alternate with
         # global refinement so untouched background cannot mask sensitivity.
         if indicators is not None and model["items"] and level % 2 == 0:

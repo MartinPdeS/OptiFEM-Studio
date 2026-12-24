@@ -126,6 +126,7 @@ export function* meshCandidates(p: Volume) {
     [0, 1],
   ]) {
     const next = structuredClone(p);
+    delete next.bisections;
     delete next.waveSteps;
     next.grid = p.grid.map((n, i) => {
       // Keep PML thickness and port resolution fixed.
@@ -162,6 +163,11 @@ export function contacts(p: Volume): Contact[] {
 export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
+  if (p.structural && r && r.points?.length > 5000)
+    issues.push({mode:"Mesh",message:"Thermal expansion supports 5,000 nodes. Coarsen the mesh or disable expansion."});
+  if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
+      !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
+    issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
   if (p.size.some((v) => v < 0.001 || v > 10000))
     issues.push({ mode: "Geometry", message: "Check domain dimensions.", item: -1 });
   if (p.items.length && p.items[0].op !== "layer")
@@ -267,6 +273,7 @@ export function rescaleGrid(p: Volume, grid: Vec) {
   if (factor !== 1)
     for (const item of p.items)
       if (item.meshSize) item.meshSize = Math.min(1e4, +(item.meshSize * factor).toPrecision(12));
+  delete p.bisections;
   delete p.waveSteps;
   p.grid = grid;
 }

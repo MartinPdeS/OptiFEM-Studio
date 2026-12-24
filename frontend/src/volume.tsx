@@ -1,3 +1,4 @@
+import { ProfileEditor } from "./ProfileEditor";
 import { Timeline } from "./transient";
 import { Trace } from "./insights";
 import { volumeAbove } from "./threshold";
@@ -111,6 +112,8 @@ import {
   selectPhysics,
   VolumeResult,
   extrude,
+  cornerProfile,
+  extendEnd,
 } from "./solid";
 import { displayField, extremePoint } from "./tetra";
 import { interpolate, roundLayers } from "./surfaces";
@@ -199,6 +202,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [tool, changeTool] = useState<Tool>("select");
   const [hidden, hide] = useState<number[]>(session?.hidden ?? []);
   const [snap, snapping] = useState(false);
+  const [extension,setExtension] = useState<number>();
+  const [cornerSize, setCornerSize] = useState<number>();
   const [adding, addMenu] = useState(false);
   const [multi, second] = useState(-1);
   const [context, menu] = useState<[number, number] | null>(null);
@@ -385,7 +390,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const curved = roundLayers(p);
   const surface = curved.length > 0;
   const vectors = earlierFrame ? [] : result?.fields.filter(f=>f.vectors) ?? [];
-  const flow = companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
+  const flow = field?.name==="Von Mises stress" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
   const [levelMin,levelMax] = timeline?.ranges[0] ?? [min,max];
@@ -506,6 +511,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }, [light]);
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
+    if (next.transient || next.equations || !["joule","heat"].includes(next.physics)) delete next.structural;
     const ready = prepare(next);
     reportFailure("");
     setSizingNotice(null);
@@ -548,6 +554,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   function edit(change: (draft: Volume) => void, id = selected) {
     const next = structuredClone(draft);
     change(next);
+    if (next.bisections && (next.physics!==draft.physics || next.transient || next.equations ||
+        JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings]) !==
+        JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings]))) delete next.bisections;
     replace(next, id);
   }
   function choose(i: number, extend = false, scale = false) {
@@ -702,6 +711,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       return;
     }
     const candidate = structuredClone(draft);
+    delete candidate.bisections;
     change(candidate);
     void calculate(false, { sizing: { model: prepare(candidate), region } });
   }
@@ -1396,6 +1406,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     );
                   })}
                 </fieldset>
+                {current?.kind === "box" && <details>
+                  <summary>Shape vertical edges</summary>
+                  <NumberBox label="Corner size" unit="µm" min={0.000001}
+                    value={cornerSize ?? Math.min(current.size[0],current.size[1])/10} onChange={setCornerSize}/>
+                  <div className="segments3">{["Chamfer","Round"].map((label,index) => <button key={label}
+                    data-help="Convert all four vertical corners to an editable extrusion. Rounded corners use five planar segments per arc."
+                    onClick={() => {
+                      try {
+                        const profile = cornerProfile(current.size,cornerSize ?? Math.min(current.size[0],current.size[1])/10,index===1);
+                        edit(d => {d.items[selected].points=profile; d.items[selected].kind="extrusion"});
+                        setCornerSize(undefined);
+                      } catch (error) { fail((error as Error).message); }
+                    }}>{label}</button>)}</div>
+                </details>}
                 {current && (current.kind === "box" || current.kind === "extrusion") && (
                   <NumberBox
                     label="Rotation Z"
@@ -1406,30 +1430,21 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     onChange={(v) => edit((d) => (d.items[selected].angle = v))}
                   />
                 )}
-                {current?.kind === "extrusion" && (
-                  <label className="footprint">
-                    Footprint · normalized xy
-                    <textarea
-                      key={JSON.stringify(current.points)}
-                      defaultValue={current.points.map((pt) => pt.join(", ")).join("\n")}
-                      onBlur={(e) => {
-                        const points = e.target.value
-                          .trim()
-                          .split("\n")
-                          .map((row) => row.split(",").map(Number));
-                        if (
-                          points.length < 3 ||
-                          points.length > 32 ||
-                          points.some(
-                            (pt) => pt.length !== 2 || pt.some((v) => !Number.isFinite(v) || Math.abs(v) > 0.5),
-                          )
-                        )
-                          return fail("Use 3–32 x,y lines with coordinates from −0.5 to 0.5.");
-                        edit((d) => (d.items[selected].points = points as [number, number][]));
-                      }}
-                    />
-                  </label>
-                )}
+                {current && current.kind!=="sphere" && !current.bindings?.[2] && !current.centerBindings?.[2] &&
+                  <details><summary>Extend end face</summary>
+                    <NumberBox label="Distance" unit="µm" min={.000001} value={extension ?? current.size[2]/10} onChange={setExtension}/>
+                    <div className="segments3">{([-1,1] as const).map(sign=><button key={sign}
+                      data-help="Move one end face outward and keep the opposite end fixed."
+                      onClick={()=>{
+                        const distance=extension ?? current.size[2]/10;
+                        if (Math.abs(current.center[2]+sign*(current.size[2]/2+distance))>p.size[2]/2+1e-10)
+                          return fail("The extended face would leave the domain.");
+                        try { edit(d=>extendEnd(d.items[selected],distance,sign)); }
+                        catch(error){ fail((error as Error).message); }
+                      }}>{sign===1?"Extend +Z":"Extend −Z"}</button>)}</div>
+                  </details>}
+                {current?.kind === "extrusion" && <ProfileEditor key={selected} points={current.points} snap={snap}
+                  fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/>}
               </Group>}
             </>
           )}
@@ -1585,6 +1600,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 </Group>
               )}
 
+              {!p.transient && ["heat","joule"].includes(p.physics) && (
+                <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only, up to 5,000 nodes.">
+                  <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
+                    if (enabled) d.structural = {young: 70, poisson: 0.33, expansion: 23, clamp: "z_min"};
+                    else delete d.structural;
+                  })}/>
+                  {p.structural && <>
+                    <Choice label="Fixed face" value={p.structural.clamp} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.clamp = v)}/>
+                    <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
+                    <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
+                    <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>
+                  </>}
+                </Group>
+              )}
               {p.physics === "joule" && p.feedback !== undefined && (
                 <Group name="Resistivity">
                   <ResistivitySlope
@@ -1675,11 +1704,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Mesh" && (
             <>
-              {adaptiveMetric && <Group help="Single solves alternate targeted refinement with global checks, up to four meshes. The target measures successive changes in the monitored result.">
+              {adaptiveMetric && <Group help="Single solves alternate local tetrahedron bisection at flux jumps with global checks, up to four meshes. The target measures successive changes in the monitored result.">
                 <Check label="Adaptive mesh" value={!!draft.adaptiveTarget}
-                  onChange={enabled => edit(d => { if (enabled) d.adaptiveTarget = 1; else delete d.adaptiveTarget; })}/>
+                  onChange={enabled => edit(d => { if (enabled) d.adaptiveTarget = 1; else {delete d.adaptiveTarget; delete d.bisections;} })}/>
                 {draft.adaptiveTarget && <>
                   <small>{adaptiveMetric}</small>
+                  {!!draft.bisections?.length && <button data-help="Undo the last conforming bisection pass. Disable Adaptive mesh to restore the original grid."
+                    onClick={() => edit(d => { d.bisections?.pop(); })}>Coarsen one level</button>}
                   <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit
                     value={draft.adaptiveTarget} onChange={target => edit(d => { d.adaptiveTarget = target; })}/>
                 </>}

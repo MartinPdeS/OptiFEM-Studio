@@ -623,3 +623,22 @@ In **Results**, select a field minimum or maximum to move the probe
 there. For a constant cell value the probe sits at the tetrahedron
 centroid. For discontinuous corner values the probe sits just inside
 the chosen element so the adjacent material does not supply the reading.
+
+
+Sketch and extend a solid
+-------------------------
+
+Select a box and open **Shape vertical edges**. Choose a corner size
+below half the shorter side. **Chamfer** cuts straight corners. **Round**
+uses five straight segments per quarter circle. Both actions convert
+the box to a polygon extrusion. Undo returns to the original box.
+
+Drag a vertex in the XY footprint. Double-click an edge to insert its
+midpoint and right-click a vertex to remove it. **Snap** uses tenths of
+each dimension. The square represents normalized coordinates, so the
+3D view shows the physical aspect ratio. The editor accepts simple
+polygons of 3 to 32 vertices.
+
+For a box, cylinder or extrusion with unbound Z position and depth,
+open **Extend end face** and enter a distance. **Extend +Z** or
+**Extend −Z** changes one end while keeping the other fixed.

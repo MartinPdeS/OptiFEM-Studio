@@ -13,7 +13,7 @@ const built = await build({
 });
 const {
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
-  volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
+  validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
@@ -600,6 +600,7 @@ for (const source of ["1 V + 2", "2 K", "1 V / 0", "1 V / 2 V", "1 V * 2 V", "al
 
 {
   const result = { ...refined.data, quality: {minimum: 0.5}, volumes: [], heatImbalance: 1 };
+  assert.ok(checks(model,{...result,volumes:[1,1000],fields:[{...current,cellValues:[100,0]}]}).some(f=>f.message.includes("volume RMS")));
   assert.ok(!checks(model, result).some(f => f.message.includes("imbalance")));
   assert.ok(checks(model, {...result, heatImbalance: 1.1}).some(f => f.message.includes("imbalance")));
   assert.ok(checks(prepare(particle), {...result, metrics: [["Energy mismatch (%)", 3.1]]})
@@ -836,4 +837,35 @@ for(const lessons of Object.values(tutorials))for(const lesson of lessons){
   assert.deepEqual(ordered,[0,1,2,3,4]);
   assert.ok(!resumed.includes(0) && resumed.includes(4));
   assert.ok(!queue.resumable("A"));
+}
+
+{
+  const bounds = [[0,2],[0,2]], points = [], values = [];
+  for (let i=0;i<20;i++) {
+    const [x,y] = nextDesign(bounds,points,rankDesigns(values,false,[],true,0).available[0]);
+    assert.ok(x>=0 && x<=2 && y>=0 && y<=2);
+    points.push({x,y});
+    values.push((x-1.5)**2+(y-.5)**2);
+  }
+  assert.equal(Math.min(...values),0);
+  assert.equal(new Set(points.map(p=>JSON.stringify(p))).size,20);
+  for (const rounded of [true,false]) {
+    const polygon=cornerProfile([4,2,1],.25,rounded);
+    assert.equal(polygon.length,rounded?24:8);
+    assert.ok(validProfile(polygon));
+    const area=polygon.reduce((sum,[x,y],i)=>{const [u,v]=polygon[(i+1)%polygon.length];return sum+(x*v-y*u)*4},0);
+    assert.ok(Math.abs(area-(8-.25**2*(rounded?4-Math.PI:2)))<.004);
+  }
+  assert.throws(()=>cornerProfile([1,1,1],.5,true));
+}
+
+{
+  assert.ok(!validProfile([[-.5,-.5],[.5,.4],[.4,-.5],[-.5,.5]]));
+  assert.ok(!validProfile([[0,0],[0,.1],[0,.2]]));
+  const box=designBody("box",[1,1,1]);
+  extendEnd(box,.5,1);
+  assert.equal(box.center[2]-box.size[2]/2,-.5);
+  assert.equal(box.center[2]+box.size[2]/2,1);
+  extendEnd(box,.5,-1);
+  assert.equal(box.center[2]-box.size[2]/2,-1);
 }

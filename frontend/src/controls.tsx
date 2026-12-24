@@ -82,7 +82,9 @@ export function NumberBox({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const shown = integer || fixedUnit ? { value, unit } : displayQuantity(value, unit, scaleWith);
-  const text = !integer && Math.abs(shown.value) >= 1e9 ? shown.value.toExponential() : String(shown.value);
+  // Hide arithmetic roundoff while retaining the stored value on an unchanged blur.
+  const readable = integer ? shown.value : Number(shown.value.toPrecision(14));
+  const text = !integer && Math.abs(readable) >= 1e9 ? readable.toExponential() : String(readable);
   const hint = [
     help,
     binding?.parameters.trim() ? "Enter a length or use a named parameter, e.g. pitch / 2." :

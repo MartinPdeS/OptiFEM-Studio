@@ -26,6 +26,8 @@ export type Body = {
 export type Volume = {
   format: 3;
   adaptiveTarget?: number;
+  bisections?: {mesh:string; cells:number[] | "all"}[];
+  structural?: {young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
@@ -502,6 +504,17 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Invalid material library.");
   if (p.irradiance !== undefined && (!Number.isFinite(p.irradiance) || p.irradiance < 0 || p.irradiance > 1e16))
     throw Error("Invalid irradiance.");
+  if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>8 ||
+      p.bisections.some(pass=> !pass || !/^[a-f0-9]{64}$/.test(pass.mesh) ||
+      (pass.cells!=="all" && (!Array.isArray(pass.cells) || !pass.cells.length || pass.cells.length>1500 ||
+        pass.cells.some(i=>!Number.isSafeInteger(i) || i<0))))))
+    throw Error("Invalid element refinement history.");
+  if (p.structural !== undefined) {
+    const s = p.structural;
+    if (!s || ![s.young,s.poisson,s.expansion].every(Number.isFinite) || s.young <= 0 ||
+        s.poisson <= -1 || s.poisson >= 0.5 || !/^[xyz]_(min|max)$/.test(s.clamp))
+      throw Error("Invalid thermal expansion settings.");
+  }
   if (p.feedback !== undefined && (!Number.isFinite(p.feedback) || Math.abs(p.feedback) > 1))
     throw Error("Invalid feedback slope.");
   if (
@@ -568,3 +581,45 @@ export function parseVolume(input: unknown): Volume {
 
 export type VolumeEdit = (change: (p: Volume) => void, id?: number) => void;
 export type VolumeSelection = { p: Volume; edit: VolumeEdit; selected: number; select: (i: number) => void };
+
+// Four vertical edges, converted to an editable normalized polygon.
+export function cornerProfile(size: Vec, radius: number, rounded: boolean): Point[] {
+  if (!(radius > 0 && radius < Math.min(size[0], size[1])/2))
+    throw Error("Corner size must be less than half the shorter side.");
+  const steps = rounded ? 5 : 1;
+  return Array.from({length: 4*(steps+1)}, (_, i) => {
+    const corner = Math.floor(i/(steps+1));
+    const angle = (corner + i%(steps+1)/steps)*Math.PI/2;
+    const rx = radius/size[0], ry = radius/size[1];
+    return [(corner===0 || corner===3 ? 1 : -1)*(.5-rx)+rx*Math.cos(angle),
+            (corner<2 ? 1 : -1)*(.5-ry)+ry*Math.sin(angle)];
+  });
+}
+
+export function validProfile(points: Point[]) {
+  if (points.length<3 || points.length>32 || points.some(p=>p.length!==2 ||
+      p.some(v=>!Number.isFinite(v) || Math.abs(v)>.5))) return false;
+  const cross = (a:Point,b:Point,c:Point) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  let area = 0;
+  for (let i=0;i<points.length;i++) {
+    const a=points[i], b=points[(i+1)%points.length], prev=points[(i+points.length-1)%points.length];
+    if (Math.hypot(a[0]-b[0],a[1]-b[1])<1e-8) return false;
+    if (Math.abs(cross(prev,a,b))<1e-12 && (prev[0]-a[0])*(b[0]-a[0])+(prev[1]-a[1])*(b[1]-a[1])>0) return false;
+    area+=a[0]*b[1]-a[1]*b[0];
+    for (let j=i+2;j<points.length;j++) {
+      if (!i && j===points.length-1) continue;
+      const c=points[j],d=points[(j+1)%points.length];
+      if ([0,1].some(k=>Math.max(a[k],b[k])<Math.min(c[k],d[k]) || Math.max(c[k],d[k])<Math.min(a[k],b[k]))) continue;
+      if (cross(a,b,c)*cross(a,b,d)<=0 && cross(c,d,a)*cross(c,d,b)<=0) return false;
+    }
+  }
+  return Math.abs(area)>1e-10;
+}
+
+export function extendEnd(solid: Body, distance:number, sign:-1|1) {
+  if (solid.kind==="sphere" || solid.bindings?.[2] || solid.centerBindings?.[2] ||
+      !Number.isFinite(distance) || distance<=0 || solid.size[2]+distance>10000)
+    throw Error("Choose a positive extension on a solid with unbound depth and Z center.");
+  solid.center[2]+=sign*distance/2;
+  solid.size[2]+=distance;
+}

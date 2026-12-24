@@ -438,6 +438,7 @@ export function variants(p: Volume, study: Series) {
           );
   return list.map((v) => {
     const d = structuredClone(p);
+    delete d.bisections;
     if (kind === "pml") d.pml = v;
     else if (kind === "convergence") {
       // Hold longitudinal spacing fixed if changing it would also change PML thickness.

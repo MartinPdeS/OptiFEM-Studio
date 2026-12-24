@@ -94,6 +94,19 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
       findings.push({ mode: "Mesh", severity: "Warning",
         message: "Heat imbalance exceeds 1%. Check the heat sink and refine the mesh." });
     if ("volumes" in mesh) {
+      for (const field of mesh.fields) {
+        const samples = field.cellValues;
+        if (!samples || samples.length!==mesh.volumes.length || !samples.length ||
+            !["Electric field","Current density","Heat flux","Von Mises stress"].includes(field.name)) continue;
+        let peak=0, energy=0, volume=0;
+        for (let i=0;i<samples.length;i++) {
+          peak=Math.max(peak,Math.abs(samples[i]));
+          energy+=samples[i]**2*mesh.volumes[i];
+          volume+=mesh.volumes[i];
+        }
+        if (energy>0 && peak**2*volume>100*energy)
+          findings.push({mode:"Mesh",severity:"Tip",message:field.name+" peaks above 10× its volume RMS. Refine near the peak and compare it with a regional average."});
+      }
       const mismatch = mesh.metrics.find(([name]) => name === "Energy mismatch (%)")?.[1];
       if (mismatch !== undefined && mismatch > 3)
         findings.push({ mode: "Study", severity: "Warning",

@@ -24,6 +24,7 @@ function* refinementSteps(draft: Volume, mesh: VolumeResult, target: Volume, reg
   const seen = new Set([draft.grid.join(), target.grid.join()]);
   for (const fraction of [0.75, 0.5, 0.25]) {
     const model = structuredClone(draft);
+    delete model.bisections;
     if (target.waveSteps) {
       // Preserve wavelength tracking only when both grids use that convention.
       if (!draft.waveSteps) return;

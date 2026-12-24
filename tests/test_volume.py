@@ -1,6 +1,9 @@
 """Independent references for the Studio volume models and 3D Maxwell edge solver."""
 
+import gzip
+import json
 import numpy as np
+from optifem_studio.batch import read_project, solve_archive
 import pytest
 import OptiFEM as fem
 from optifem_studio.builder import calculate
@@ -429,3 +432,46 @@ def test_large_steady_budget(volume, monkeypatch):
         calculate(project=volume, solve=True)
     with pytest.raises(ValueError, match="bricks"):
         calculate(project=dict(volume, compute="direct"), solve=False)
+
+
+def test_elastic_heating(volume):
+    """Check zero-load equilibrium and linear response to heat."""
+    volume.update(physics="heat", structural=dict(young=70, poisson=.3, expansion=20, clamp="z_min"))
+    peaks = []
+    for power in (0, 1e14, 2e14):
+        volume["bg"]["q"] = power
+        data = calculate(project=volume, solve=True)
+        peaks.append(dict(data["metrics"])["Peak displacement (nm)"])
+        assert "Von Mises stress" in [field["name"] for field in data["fields"]]
+    assert peaks[0] == pytest.approx(0, abs=1e-9)
+    assert peaks[1] > 0
+    assert peaks[2] == pytest.approx(2*peaks[1])
+
+
+def test_element_replay(volume):
+    """Replay the accepted element splits, rejecting changed parent meshes."""
+    volume.update(physics="heat", adaptiveTarget=1)
+    volume["bg"]["q"] = 1e14
+    accepted = refine_study(project=volume, quantity="Peak above sink (K)", levels=3)
+    model = accepted["model"]
+    assert isinstance(model["bisections"][0]["cells"], list)
+    assert model["bisections"][1]["cells"] == "all"
+    assert calculate(project=model, solve=False)["meshId"] == accepted["data"]["meshId"]
+    model["grid"][0] += 1
+    with pytest.raises(ValueError, match="base mesh"):
+        calculate(project=model, solve=False)
+
+
+def test_batch_archive(volume, tmp_path):
+    """Preserve project inputs and full numerical fields for off-line viewing."""
+    path = tmp_path / "source.json"
+    volume["name"] = "Source"
+    path.write_text(json.dumps(volume))
+    target = tmp_path / "result.ofem"
+    data = solve_archive(project=read_project(path=path), output=target)
+    assert read_project(path=target) == volume
+    with gzip.open(target) as stream:
+        saved = json.load(stream)
+    assert saved["state"]["runs"][0]["data"]["fields"] == data["fields"]
+    with pytest.raises(FileExistsError):
+        solve_archive(project=volume, output=target)

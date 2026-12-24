@@ -508,6 +508,13 @@ try:
                 page.get_by_text("Run 9 designs").click()
                 page.locator(".study-lab .sample-list button").nth(8).wait_for(timeout=60000)
                 page.get_by_text("Highest sample", exact=False).click()
+                page.get_by_label("Sampling", exact=True).select_option("search")
+                page.get_by_label("Solve budget", exact=True).fill("4")
+                page.get_by_label("Solve budget", exact=True).press("Enter")
+                page.get_by_text("Run 4 designs", exact=True).click()
+                page.locator(".study-lab .sample-list button").nth(3).wait_for(timeout=60000)
+                page.locator(".study-lab .primary").wait_for()
+                assert page.locator(".study-lab .sample-list button[aria-pressed=true]").count() == 1
                 page.get_by_label("Close dialog").click()
                 page.locator(".work-modes [data-view=design]").click()
             page.locator(".work-modes [data-view=mesh]").click()
@@ -726,6 +733,18 @@ try:
             with bridge.expect_download() as exported:
                 bridge.get_by_text(label + " ↓", exact=True).click()
             assert marker in exported.value.path().read_text(encoding="utf-8")
+            if label == "HTML report":
+                with TemporaryDirectory() as directory:
+                    report = Path(directory) / "study.html"
+                    exported.value.save_as(report)
+                    offline = browser.new_page(offline=True)
+                    offline.goto(report.as_uri())
+                    before = offline.locator("#cut").evaluate("canvas => canvas.toDataURL()")
+                    offline.select_option("#normal", "0")
+                    offline.locator("#depth").fill("200")
+                    offline.wait_for_function("before => document.querySelector('#cut').toDataURL() !== before", arg=before)
+                    assert "µm" in offline.locator("#distance").inner_text()
+                    offline.close()
         bridge.goto(url + "&example=Self-heating%20microbridge")
         bridge.locator("[data-view=study]").click()
         bridge.get_by_label("Study type", exact=True).select_option("time")

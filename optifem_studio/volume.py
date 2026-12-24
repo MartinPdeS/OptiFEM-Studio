@@ -131,6 +131,31 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
     if any(not np.any(labels == i) for i in range(1, len(media))):
         raise ValueError("A region vanished after combining solids. Check overlaps and resolution.")
 
+    refinement = project.get("bisections", [])
+    if not isinstance(refinement, list) or len(refinement) > 8:
+        raise ValueError("Invalid refinement history")
+    for record in refinement:
+        if mode not in ("heat", "current", "joule", "static") or not isinstance(record, dict):
+            raise ValueError("Element refinement requires a scalar volume")
+        identity = sha256(mesh.points.tobytes())
+        identity.update(mesh.cells.tobytes())
+        identity.update(labels.tobytes())
+        if record.get("mesh") != identity.hexdigest():
+            raise ValueError("The base mesh changed. Clear element refinement.")
+        marked = record.get("cells")
+        if marked == "all":
+            marked = np.arange(len(labels))
+        elif not isinstance(marked, list) or not 1 <= len(marked) <= 1500 or any(type(i) is not int or not 0 <= i < len(labels) for i in marked):
+            raise ValueError("Invalid marked tetrahedra")
+        mesh = mesh.refine(marked=marked)
+        if len(mesh.cells) > budget:
+            raise ValueError("Refinement exceeds the tetrahedra budget")
+        labels = labels[mesh.parent_cells]
+        if compound:
+            primitive_bits = primitive_bits[mesh.parent_cells]
+        points = mesh.points * 1e6
+        physical = physical[mesh.parent_cells]
+
     def coefficient(*, key, low=1e-12, high=1e15):
         """Map one material property to tetrahedral order."""
         return np.array([_number(value=m[key], low=low, high=high) for m in media])[labels]
@@ -555,5 +580,23 @@ def calculate_volume(*, project, solve, progress=None, cache=None):
         fields.insert(0, fields.pop())
         metrics.append(["Peak temperature (K)", float(thermal.values.max())])
         metrics.append(["Peak above sink (K)", float(thermal.values.max() - project["temperature"])])
+        structural = project.get("structural")
+        if structural is not None:
+            import OptiFEM as fem
+            if not hasattr(fem, "ElasticSolid"):
+                raise ValueError("Thermal expansion requires an OptiFEM build with ElasticSolid.")
+            if len(points) > 5000:
+                raise ValueError("Thermal expansion exceeds the 5,000 node budget. Reduce mesh density.")
+            if not isinstance(structural, dict) or structural.get("clamp") not in {a + b for a in "xyz" for b in ("_min", "_max")}:
+                raise ValueError("Choose a clamp plane.")
+            solid = fem.ElasticSolid(space=mesh, young=_number(value=structural.get("young"), low=1e-6, high=1e5)*1e9,
+                                     poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499), clamp=structural["clamp"])
+            deformation = solid.solve(temperature_change=thermal.values[mesh.cells].mean(axis=1)-project["temperature"],
+                                      expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4)*1e-6)
+            motion = deformation.displacement * 1e9
+            magnitude = np.linalg.norm(motion, axis=1)
+            display(name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1))
+            display(name="Von Mises stress", unit="MPa", values=deformation.von_mises * 1e-6)
+            metrics.extend([["Peak displacement (nm)", float(magnitude.max())], ["Peak von Mises (MPa)", float(deformation.von_mises.max()*1e-6)]])
     result["studySeconds"] = perf_counter() - solve_start
     return result

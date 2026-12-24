@@ -1,4 +1,4 @@
-import { rankDesigns, tolerancePairs } from "./designStudy";
+import { nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
 import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Modal, NumberBox } from "./controls";
@@ -17,13 +17,15 @@ export function changePercent(a: number, b: number) {
 export function refined(base: Model, step: number) {
   const model = structuredClone(base);
   if (model.format === 2) model.study.res = Math.min(64, Math.max(4, Math.round(model.study.res * step)));
-  else
+  else {
+    delete model.bisections;
     rescaleGrid(
       model,
       model.grid.map((n, i) =>
         i === 2 && model.physics === "wave" && model.pml ? n : Math.min(48, Math.max(2, Math.round(n * step))),
       ) as Vec,
     );
+  }
   return model;
 }
 export function Matrix({
@@ -227,6 +229,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
       },
     );
   }
+  const [search, setSearch] = useState(false);
   const [random, randomize] = useState(false), [seed, reseed] = useState(42),
     [draws, setDraws] = useState(16), [bound, constrain] = useState(""),
     [side, direction] = useState("≤"), [threshold, setThreshold] = useState(0);
@@ -264,6 +267,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     }
     if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
     if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
+    if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
     if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
   } else {
     if (base.physics.optical) {
@@ -284,7 +288,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
   const constrained = !!bound && labels.includes(bound) && bound!==label;
   const {available,frontier} = rankDesigns(values,goal==="Maximize",constrained?samples.map(s=>s.values[bound]):[],side==="≤",threshold);
   const best = available[0];
-  const sampleCount = random ? draws : count**2;
+  const sampleCount = random || search ? draws : count**2;
   const mean = values.reduce((sum,v)=>sum+v,0)/Math.max(1,values.length);
   const spread = Math.sqrt(values.reduce((sum,v)=>sum+(v-mean)**2,0)/Math.max(1,values.length-1));
   const sample = samples[selected];
@@ -293,6 +297,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
   function variant(x: number, y: number) {
     if (duplicateWidth) throw Error("Choose independent dimensions.");
     const model = structuredClone(base);
+    if (model.format===3) delete model.bisections;
     active[0].set(model, x);
     active[1].set(model, y);
     return model.format === 2 ? resolve(model) : prepare(model);
@@ -319,7 +324,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     const rows: Sample[] = [];
     let objective = label;
     const plan = grid
-      ? random ? tolerancePairs(lists,draws,seed) : lists[1].flatMap((y) => lists[0].map((x) => [x, y]))
+      ? search ? [nextDesign(lists,[],0)] : random ? tolerancePairs(lists,draws,seed) : lists[1].flatMap((y) => lists[0].map((x) => [x, y]))
       : [0.5, 0.7, 0.85, 1, 1.2, 1.45, 1.75, 2.1].map((x) => [x, 0]);
     const seen = new Set<string>();
     try {
@@ -334,7 +339,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           const warnings = validate(model);
           if (warnings.length) throw Error(warnings[0].message);
         }
-        const prefix = rows.length + 1 + " / " + plan.length + " · ";
+        const prefix = rows.length + 1 + " / " + (grid && search ? draws : plan.length) + " · ";
         status(prefix + "Solving");
         const start = performance.now();
         const data = await runJob<Result | VolumeResult>(model, "solve", controller.signal, (msg) =>
@@ -366,7 +371,15 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
         if (!grid && rows.at(-1)?.cells === cells) continue;
         rows.push({ model, x, y, cells, values: metrics, seconds: (performance.now() - start) / 1000 });
         save([...rows]);
-        pick(rows.length - 1);
+        if (grid && search) {
+          const limits = constrained ? rows.map(s=>s.values[bound]) : [];
+          if (!limits.every(Number.isFinite)) throw Error("Constraint unavailable for this design.");
+          const feasible = rankDesigns(rows.map(s=>s.values[objective]),goal==="Maximize",limits,side==="≤",threshold).available;
+          const centre = feasible[0] ?? limits.indexOf(side==="≤" ? Math.min(...limits) : Math.max(...limits));
+          const next = nextDesign(lists,rows,centre);
+          if (rows.length<draws && next.length) plan.push(next);
+          pick(rows.length===plan.length ? centre : rows.length-1);
+        } else pick(rows.length - 1);
         if (
           !grid &&
           rows.length >= 3 &&
@@ -423,7 +436,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
               {active.map((a, i) => (
                 <div key={i}>
                   <Options
-                    caption={random ? "Input "+(i+1) : i ? "Rows" : "Columns"}
+                    caption={random || search ? "Input "+(i+1) : i ? "Rows" : "Columns"}
                     label={i ? "Row parameter" : "Column parameter"}
                     value={indices[i]}
                     onPick={(nextValue) => {
@@ -465,10 +478,10 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                   </label>
                 </div>
               ))}
-              <Options label="Sampling" value={random?"uniform":"grid"} onPick={v=>{randomize(v==="uniform");reset()}}>
-                <option value="grid">Grid</option><option value="uniform">Monte Carlo</option>
+              <Options label="Sampling" value={search?"search":random?"uniform":"grid"} onPick={v=>{setSearch(v==="search");randomize(v==="uniform");reset()}}>
+                <option value="grid">Grid</option><option value="search">Optimize</option><option value="uniform">Monte Carlo</option>
               </Options>
-              {random ? <>
+              {search ? <NumberBox label="Solve budget" min={3} max={100} integer value={draws} onChange={v=>{setDraws(v);reset()}}/> : random ? <>
                 <NumberBox label="Samples" min={2} max={100} integer value={draws} onChange={v=>{setDraws(v);reset()}}/>
                 <NumberBox label="Seed" min={0} max={4294967295} integer value={seed} onChange={v=>{reseed(v);reset()}}/>
                 <p>Independent uniform variation inside each range.</p>
@@ -507,8 +520,8 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
               <option>Minimize</option>
             </Options>
           )}
-          {grid && samples.length>0 && labels.length>1 && <>
-            <Options caption="Constraint" label="Constraint" value={constrained?bound:""} onPick={v=>{constrain(v);setThreshold(samples[0].values[v]??0)}}>
+          {grid && (search || samples.length>0) && labels.length>1 && <>
+            <Options caption="Constraint" label="Constraint" value={constrained?bound:""} onPick={v=>{constrain(v);setThreshold(samples[0]?.values[v]??0)}}>
               <option value="">None</option>
               {labels.filter(k=>k!==label).map(k=><option key={k} value={k}>{k}</option>)}
             </Options>
@@ -532,7 +545,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                 Use preview
               </button>
             )}
-            <p>Select the observable before refining. After a run, inspect any additional field peaks.</p>
+            {!grid && <p>Select the observable before refining. After a run, inspect any additional field peaks.</p>}
           </>
         ) : (
           <>
@@ -546,7 +559,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
               </p>
             )}
             {grid ? (
-              random ? <p>Mean {numeric(mean,6)} · sample SD {values.length>1?numeric(spread,5):"—"} · {values.length} samples</p> :
+              search ? <><Geometry model={sample.model}/><CurvePlot values={values} selected={selected} pick={pick} /></> : random ? <p>Mean {numeric(mean,6)} · sample SD {values.length>1?numeric(spread,5):"—"} · {values.length} samples</p> :
               <Matrix columns={lists[0]} rows={lists[1]} values={values} pick={pick} selected={selected} />
             ) : (
               <>
@@ -559,7 +572,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
             )}
             {grid && constrained && <p>{available.length} of {samples.length} meet the limit · {frontier.size} Pareto designs</p>}
             {grid && best!==undefined && (
-              <button onClick={() => pick(best)}>
+              <button disabled={!!stage} onClick={() => pick(best)}>
                 {goal === "Maximize" ? "Highest" : "Lowest"} sample · {numeric(values[best], 6)}
               </button>
             )}

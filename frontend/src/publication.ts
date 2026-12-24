@@ -134,11 +134,11 @@ export async function publish(
     return;
   }
   if (format === "py") {
-    const json = JSON.stringify(JSON.stringify(model));
+    const json = "r'''" + JSON.stringify(model,null,2).replaceAll("'", "\\u0027") + "'''";
     download(
-      '"""Reproduce the selected Studio dataset using SI conversion in the builder."""\n\nimport json\nfrom optifem_studio.builder import calculate\n\nproject = json.loads(' +
+      '"""Reproduce the selected Studio dataset using SI conversion in the builder."""\n\nimport json\nfrom pathlib import Path\nfrom optifem_studio.batch import solve_archive\n\nproject = json.loads(' +
         json +
-        ')\nresult = calculate(project=project, solve=True)\nfor metric, value in result["metrics"]:\n    print(metric, value)\n',
+        ')\nresult = solve_archive(project=project, output=Path("result.ofem"))\nfor metric, value in result["metrics"]:\n    print(metric, value)\n',
       name + ".py",
     );
     return;
@@ -337,12 +337,13 @@ export async function publish(
   });
   const dimensions=model.format===3?model.size:[model.w,model.h];
   const materials=[["Background",model.bg],...model.items.filter(s=>s.op==="layer").map(s=>[s.name,s.mat] as const)] as [string,typeof model.bg][];
+  const explorer = format !== "print" && "volumes" in data ? sectionExplorer(data,field) : "";
   const html=`<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(model.name)}</title>
   <style>body{font:15px/1.5 system-ui;color:#172e44;max-width:950px;margin:4% auto;padding:0 24px}header{border-top:5px solid #087c86;padding-top:16px;color:#087c86}h1{font-size:32px;margin:10px 0}h2{font-size:19px;border-bottom:1px solid #87aaba;padding-bottom:5px;break-after:avoid}
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}tr{break-inside:avoid}td,th{text-align:left;padding:6px;border-bottom:1px solid #d5e0ec}th{background:#edf4fa}img{width:49%}svg{width:100%;height:auto;max-height:70vh}figure{margin:0;break-inside:avoid}pre,td{overflow-wrap:anywhere;white-space:pre-wrap}pre{font:12px monospace}small{color:#49637b}@media print{body{margin:0;padding:0;font-size:10pt}details{display:none}svg{max-height:135mm}}</style>
   <header>OptiFEM Studio ${escape(meta.studio)} · ENGINE ${escape(data.engine??meta.engine)} · ${new Date().toISOString()}</header>
   <h1>${escape(model.name)}</h1>${model.format}D · ${escape(dimensions.join(" × "))} µm · ${data.points.length} nodes · ${data.cells.length} elements
-  <figure>${svg}</figure><h2>Study metrics</h2><table>${rows(data.metrics)}</table>
+  <figure>${svg}</figure>${explorer}<h2>Study metrics</h2><table>${rows(data.metrics)}</table>
   <h2>Verification</h2><table>${rows(verification)}</table>
   ${study?`<h2>Mesh sensitivity · ${escape(study.quantity)}</h2><p>${escape(study.reason)} · target ${escape(study.tolerance)}%</p><table><tr><th>Step</th><th>Elements</th><th>Value</th><th>Change</th></tr>${rows(history)}</table>`:"<p>No adaptive mesh history recorded for this run.</p>"}
   <p>Changes between meshes measure sensitivity. Residuals and balance checks alone cannot establish physical accuracy.</p>
@@ -367,4 +368,61 @@ export async function publish(
     return;
   }
   downloadBlob(new Blob([html], { type: "text/html" }), name + ".html");
+}
+
+// Keep the viewer self-contained so a saved report can run without Studio.
+export function sectionExplorer(data: VolumeResult, field: number) {
+  const values = data.fields[field];
+  const geometry = JSON.stringify([data.points,data.cells,values.values]).replaceAll("<","\\u003c");
+  return `<section class="explore"><h2>Explore ${escape(values.name)} (${escape(values.unit)})</h2>
+  <label>Normal <select id="normal"><option value="0">X</option><option value="1">Y</option><option value="2" selected>Z</option></select></label>
+  <label>Slice <input id="depth" type="range" min="0" max="1000" value="500" style="width:48%"></label>
+  <output id="distance"></output>
+  <canvas id="cut" width="1200" height="630" style="width:100%;display:block"></canvas>
+  <small id="range"></small> · Mean of the interpolated vertices on each cut polygon
+  <script>
+  (()=>{
+    const [nodes,cells,values]=${geometry};
+    const normal=document.getElementById("normal"),depth=document.getElementById("depth");
+    const ctx=document.getElementById("cut").getContext("2d");
+    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    let low=Infinity,high=-Infinity;
+    nodes.forEach((p,i)=>{
+      for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}
+      low=Math.min(low,values[i]);high=Math.max(high,values[i]);
+    });
+    document.getElementById("range").textContent="Blue "+low.toPrecision(4)+" → yellow "+high.toPrecision(4);
+    let frame;
+    function draw(){
+      const k=Number(normal.value),a=k===0?1:0,b=k===2?1:2;
+      const scale=Math.min(1140/(hi[a]-lo[a]),555/(hi[b]-lo[b]));
+      const z=lo[k]+(hi[k]-lo[k])*depth.value/1000;
+      document.getElementById("distance").textContent=z.toPrecision(4)+" µm";
+      ctx.fillStyle="#101c2a";ctx.fillRect(0,0,1200,630);
+      ctx.font="20px system-ui";ctx.fillStyle="#ddd";
+      ctx.fillText("Horizontal  "+"XYZ"[a]+"    Vertical  "+"XYZ"[b],20,605);
+      for(const cell of cells){
+        const cut=[];
+        for(let i=0;i<4;i++)for(let j=0;j<i;j++){
+          const u=nodes[cell[i]],v=nodes[cell[j]];
+          if(z===hi[k] ? (u[k]<z)===(v[k]<z) : (u[k]>z)===(v[k]>z))continue;
+          const t=(z-u[k])/(v[k]-u[k]);
+          cut.push([600+scale*(u[a]+t*(v[a]-u[a])-(lo[a]+hi[a])/2),
+                    290-scale*(u[b]+t*(v[b]-u[b])-(lo[b]+hi[b])/2),
+                    values[cell[i]]*(1-t)+values[cell[j]]*t]);
+        }
+        if(cut.length<3)continue;
+        let x=0,y=0,m=0;
+        for(const p of cut){x+=p[0]/cut.length;y+=p[1]/cut.length;m+=p[2]/cut.length}
+        cut.sort((u,v)=>Math.atan2(u[1]-y,u[0]-x)-Math.atan2(v[1]-y,v[0]-x));
+        const f=(m-low)/(high-low||1);
+        ctx.fillStyle=ctx.strokeStyle="hsl("+(225-174*f)+",80%,"+(40+19*f)+"%)";
+        ctx.beginPath();for(const p of cut)ctx.lineTo(p[0],p[1]);
+        ctx.closePath();ctx.fill();ctx.stroke();
+      }
+    }
+    normal.onchange=depth.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)};
+    draw();
+  })();
+  </script></section>`;
 }

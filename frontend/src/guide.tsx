@@ -92,6 +92,8 @@ export function equationRows(model: Project | Volume) {
     }
     if (heat)
       rows.push(["heat", "Heat transfer", (model.transient ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? " + σ|∇V|²" : absorption ? "abs" : "")]);
+    if (model.format===3 && model.structural && heat)
+      rows.push(["equations", "Thermal expansion", "∇·σ = 0, εₜₕ = α(T − T₀)I"]);
     if (joule && model.feedback !== undefined) rows.push(["joule", "Resistivity feedback", "ρ(T) = ρ₀[1 + α(T − T₀)]"]);
   }
 
