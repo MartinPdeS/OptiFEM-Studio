@@ -1,6 +1,6 @@
 import type { Layer, Scale } from "../renderer";
 import { formatQuantity } from "./quantities";
-import { locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
+import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
 import { extremePoint } from "./tetra";
 import { color } from "./model";
@@ -87,6 +87,7 @@ export function volumeFigure(
     linked?: boolean;
     arrows: number;
     ghost?: boolean;
+    crop?: Crop;
     normal?: Vec;
   },
   probes: Vec[],
@@ -228,8 +229,10 @@ export function volumeFigure(
   }
   const faces = topology?.faces ?? [];
   if (view === "Clip") {
-    shell = shells.get(r) ?? meshFaces(r, () => 1);
-    shells.set(r, shell);
+    if (!options.crop) {
+      shell = shells.get(r) ?? meshFaces(r, () => 1);
+      shells.set(r, shell);
+    }
   } else if ((geometry && elements) || surfaceView) {
     const surface = topology
       ? topology.solid
@@ -301,7 +304,9 @@ export function volumeFigure(
           owners: elements ? [] : faces.map((f) => f[4]),
           wire: topology.wire,
         }
-      : (cut = section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
+      : (cut = view === "Clip" && options.crop
+          ? boxSection(r, values, options.crop, field?.corner)
+          : section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
       if (topology && elements && options.meshView !== "Solids") {
         const domain = topology.background;
@@ -334,7 +339,7 @@ export function volumeFigure(
                     [1, "#2080b0"],
                   ],
               min: 0,
-              max: size ? Math.max(...metrics) : 1,
+              max: size ? metrics.reduce((peak,value)=>Math.max(peak,value),0) : 1,
               unit: size ? "∛V · µm" : "Quality",
               log: false,
             },

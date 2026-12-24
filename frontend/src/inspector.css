@@ -265,3 +265,21 @@
 .example-reference b {
   font-variant-numeric: tabular-nums;
 }
+
+.inspector-panel .tutorial {display:grid; gap:12px; min-width:0; line-height:1.45}
+.tutorial :is(h3,p) {margin:0}
+.tutorial small {color:var(--mute)}
+.lesson-options {display:flex;flex-wrap:wrap;gap:6px}
+.lesson-chart {background:var(--area);padding:14px;border:1px solid var(--line);border-radius:8px}
+.work-modes .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
+.lesson-chart text {fill:var(--ink);font:13px system-ui;font-variant-numeric:tabular-nums}
+.lesson-chart small {color:var(--blue)}
+.lesson-chart small span,.tutorial output {color:#39c5a1}
+@media(max-width:1300px){.workspace-actions:has([aria-label=Experiments]) span {display:none}}
+
+.work-modes .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
+.work-modes .tutorial label {min-height:0;color:var(--mute)}
+.work-modes .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
+.work-modes .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
+.work-modes .inspector-panel .tutorial .lesson-options button {transition:none}
+.work-modes .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}

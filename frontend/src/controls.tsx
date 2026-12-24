@@ -689,6 +689,7 @@ export function ResultFields({
             <button
               key={i}
               aria-pressed={i === index}
+              data-help={quantity.name === "Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
               onClick={() => {
                 if (index !== i) select(i);
               }}

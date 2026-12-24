@@ -1,6 +1,7 @@
 """Loopback HTTP and WebSocket transport for the packaged Studio application."""
 
 import asyncio
+from contextlib import asynccontextmanager
 import numpy as np
 import OptiFEM
 from ._version import __version__
@@ -21,7 +22,34 @@ _LIMIT = 131072
 
 def application():
     """Serve the local workspace with at most two simultaneous native jobs."""
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    idle = []
+    running = False
+
+    async def stop(process):
+        """Reap even a cancelled worker blocked writing a large field."""
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+        while await process.stdout.read(1024 * 1024):
+            pass
+        await process.wait()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        """Keep subprocesses local to this server and event loop."""
+        nonlocal running
+        running = True
+        try:
+            yield
+        finally:
+            running = False
+            while idle:
+                process, _ = idle.pop()
+                await stop(process)
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     app.mount("/assets", StaticFiles(directory=_ASSETS), name="assets")
     slots = asyncio.Semaphore(2)
@@ -91,35 +119,44 @@ def application():
             async def stream():
                 """Isolate a calculation so a native factorization can be interrupted."""
                 async with slots:
-                    process = await asyncio.create_subprocess_exec(sys.executable, "-m", "optifem_studio.worker", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
                     try:
-                        process.stdin.write(payload.encode())
+                        # Re-encode to prevent embedded newlines becoming extra jobs.
+                        frame = json.dumps(json.loads(payload), separators=(",", ":"), allow_nan=False).encode() + b"\n"
+                    except (ValueError, RecursionError):
+                        await socket.send_json({"error": "Invalid JSON solver request."})
+                        return
+                    while idle and idle[-1][0].returncode is not None:
+                        await stop(idle.pop()[0])
+                    if idle:
+                        process, completed = idle.pop()
+                    else:
+                        process = await asyncio.create_subprocess_exec(
+                            sys.executable, "-m", "optifem_studio.worker",
+                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                        )
+                        completed = 0
+                    recycle = False
+                    try:
+                        process.stdin.write(frame)
                         await process.stdin.drain()
-                        process.stdin.close()
-                        # A fitted scattering result can exceed StreamReader's
-                        # line limit. Preserve one JSON message per worker line.
                         pending = bytearray()
                         while chunk := await process.stdout.read(1024 * 1024):
-                            for part in chunk.splitlines(keepends=True):
+                            *frames, remainder = chunk.split(b"\n")
+                            for part in frames:
                                 pending.extend(part)
-                                if part.endswith(b"\n"):
-                                    await socket.send_text(pending.decode())
-                                    pending.clear()
-                        if pending:
-                            await socket.send_json({"error": "Solver returned an incomplete result."})
-                        if await process.wait():
-                            await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
+                                await socket.send_text(pending.decode())
+                                # Only a complete terminal message releases a worker.
+                                if pending.startswith((b'{"result":', b'{"error":')):
+                                    recycle = running and completed < 31 and pending.startswith(b'{"result":')
+                                    return
+                                pending.clear()
+                            pending.extend(remainder)
+                        await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
                     finally:
-                        if process.returncode is None:
-                            try:
-                                process.kill()
-                            except ProcessLookupError:
-                                pass
-                            # A cancelled sweep may have paused the pipe transport
-                            # halfway through a large sample. Drain it before wait.
-                            while await process.stdout.read(1024 * 1024):
-                                pass
-                            await process.wait()
+                        if recycle:
+                            idle.append((process, completed + 1))
+                        else:
+                            await stop(process)
 
             job = asyncio.create_task(stream())
             disconnect = asyncio.create_task(socket.receive())

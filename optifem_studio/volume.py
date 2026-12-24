@@ -1,19 +1,20 @@
 """Boundary-fitted tetrahedral studies for the three-dimensional Studio editor."""
 
+import json
 from hashlib import sha256
 from math import prod
 from time import perf_counter
 import numpy as np
 from .builder import _number
 from OptiFEM import FunctionSpace, solve_scattering_3d
-from ._resources import ScatteringBudget
+from ._resources import ScatteringBudget, available_memory
 from OptiFEM.fullwave import solve_maxwell_3d
 from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
 
 
-def calculate_volume(*, project, solve, progress=None):
+def calculate_volume(*, project, solve, progress=None, cache=None):
     """Build a bounded Studio volume and optionally solve it.
 
     Parameters
@@ -23,6 +24,8 @@ def calculate_volume(*, project, solve, progress=None):
         in W/m³ and boundary data in V or K.
     solve : bool
         Return fields in addition to the labeled mesh.
+    cache : dict, optional
+        Bounded worker-local factorization storage for steady heat.
     progress : callable, optional
         Receives solver stages as keyword arguments.
 
@@ -67,16 +70,18 @@ def calculate_volume(*, project, solve, progress=None):
     else:
         extended[2] += layers
     bricks = prod(map(int, extended))
+    scalable = mode in ("heat", "current", "static", "joule") and not transient and not project.get("equations") and project.get("feedback") is None
     if scattering:
         resources = ScatteringBudget.from_project(project=project, order=order)
         budget = resources.mesh_capacity
         if bricks * 6 > budget:
             raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
     else:
-        brick_limit = 2000 if mode == "wave" else 12000
+        large = scalable and project.get("compute") in ("cpu", "metal", "cuda")
+        brick_limit = 2000 if mode == "wave" else 24000 if large else 12000
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
-        budget = 16000 if mode == "wave" else 100000
+        budget = 16000 if mode == "wave" else 200000 if large else 100000
     solids = project["items"]
     if not isinstance(solids, list) or len(solids) > 24:
         raise ValueError("Use up to 24 solids.")
@@ -207,6 +212,15 @@ def calculate_volume(*, project, solve, progress=None):
             if not len(selected):
                 raise ValueError(f"Missing {key} surface. Check layer overlap and refine the mesh.")
             result.setdefault("selections", {})[key] = selected.tolist()
+    if scalable:
+        # Planning allowance for native working arrays, JSON and the browser.
+        # Direct sparse fill varies with topology, so this is not a bound.
+        available, _ = available_memory()
+        allowance = 4096 if large else 8192
+        estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
+        result["planningMiB"] = estimate
+        if solve and large and len(cells) > 100000 and estimate > available // 3:
+            raise ValueError(f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement.")
     if not solve:
         return result
 
@@ -432,14 +446,28 @@ def calculate_volume(*, project, solve, progress=None):
     compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
     bias = None
     solve_start = perf_counter()
+    reusable = cache is not None and scalable and backend in ("direct", "cpu") and mode in ("heat", "joule")
     if mode in ("heat", "joule"):
         if progress:
             progress(stage="Steady heat transfer")
-        heat = ThermalSolver(mesh=mesh, workers=workers, conductivity=coefficient(key="k"))
+        conductivity = coefficient(key="k")
         sink = project["sink"]
         if sink not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
             raise ValueError("Choose a cooled face.")
-        prescribe(solver=heat, key="sink", default=sink, value=_number(value=project["temperature"], low=0))
+        temperature = _number(value=project["temperature"], low=0)
+        if reusable:
+            key = (result["meshId"], backend, workers, conductivity.tobytes(), sink, temperature,
+                   json.dumps(contacts.get("sink"), sort_keys=True))
+        if reusable and cache.get("key") == key:
+            heat = cache["heat"]
+            heat.source.fill(0)
+            result["reusedThermalSystem"] = True
+        else:
+            heat = ThermalSolver(mesh=mesh, workers=workers, conductivity=conductivity)
+            prescribe(solver=heat, key="sink", default=sink, value=temperature)
+            if reusable:
+                cache.clear()
+                cache.update(key=key, heat=heat)
         heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
     if mode in ("static", "current", "joule"):
         if progress:
@@ -511,7 +539,7 @@ def calculate_volume(*, project, solve, progress=None):
         if mode == "heat" or project.get("feedback") is None:
             if bias is not None:
                 heat.add_joule_heating(current=bias)
-            thermal = heat.solve(**compute)
+            thermal = heat.solve(**compute, reuse=reusable)
         generated = float(heat.source @ mesh.measures) + (bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0)
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)

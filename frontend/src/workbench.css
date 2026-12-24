@@ -1228,3 +1228,6 @@ label.number > div > input:not([type="checkbox"]) {
 .work3 .time-strip button[aria-pressed=true] { color:var(--accent);background:var(--tint) }
 .work3 .time-strip output,.work3 .v-controls output { white-space:nowrap; font-size:12px; }
 .work3 .time-final {color:var(--mute);flex-basis:26px}
+
+.domain-range button strong { white-space: normal; }
+.metric-delta { display:block; text-align:right; color:var(--blue); font-variant-numeric:tabular-nums; }

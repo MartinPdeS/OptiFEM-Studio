@@ -111,6 +111,57 @@ export function SceneView({
         draw();
         return;
       }
+      // Fixed-size scalar surfaces can stream new samples and positions
+      // directly into the existing GPU buffers. Retain the grid and labels.
+      if (previous && previous.grid===next.grid && previous.ink===next.ink &&
+          next.domain.every((v,i)=>previous!.domain[i]===v) &&
+          JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
+          previous.data.length===next.data.length && next.data.every((layer,i)=>{
+            const before=previous!.data[i];
+            if (before===layer) return true;
+            if (layer.type==="surface" && before.type==="surface" && !layer.scale && !before.scale)
+              return layer.points===before.points && layer.triangles===before.triangles &&
+                layer.facecolor===before.facecolor && layer.vertexcolor===before.vertexcolor &&
+                layer.color===before.color && layer.opacity===before.opacity && layer.meta===before.meta;
+            if (layer.type==="lines" && before.type==="lines" && !layer.directions && !before.directions &&
+                typeof layer.line.color==="string" && layer.line.color===before.line.color &&
+                layer.line.width===before.line.width && layer.opacity===before.opacity &&
+                layer.points.length===before.points.length) {
+              return layer.points.every((point,j)=>point.every((v,k)=>Object.is(v,before.points[j][k])));
+            }
+            return layer.type==="surface" && before.type==="surface" &&
+              layer.intensity && before.intensity && layer.scale && before.scale &&
+              layer.triangles.length===before.triangles.length &&
+              JSON.stringify(layer.scale.stops)===JSON.stringify(before.scale.stops);
+          })) {
+        next.data.forEach((layer,i)=>{
+          if(layer.type!=="surface" || !layer.scale || !layer.intensity || previous!.data[i]===layer)return;
+          const object=objects[i];
+          const positions=object.geometry.getAttribute("position");
+          const scalar=object.geometry.getAttribute("scalar");
+          const prior=previous!.data[i];
+          const moved=prior.type!=="surface" || prior.points!==layer.points || prior.triangles!==layer.triangles;
+          for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
+            const vertex=layer.triangles[t][j];
+            if(moved)positions.setXYZ(3*t+j,...layer.points[vertex]);
+            scalar.setX(3*t+j,layer.intensity[layer.perCell?t:vertex]);
+          }
+          if(moved){
+            positions.needsUpdate=true;
+            object.geometry.computeBoundingSphere();
+          }
+          scalar.needsUpdate=true;
+          const uniforms=(object.material as T.ShaderMaterial).uniforms;
+          uniforms.low.value=layer.scale.min;
+          uniforms.high.value=layer.scale.max;
+          uniforms.logarithmic.value=layer.scale.log;
+          uniforms.relief.value=!!layer.relief;
+          object.userData.layer=layer;
+        });
+        previous=next;
+        draw();
+        return;
+      }
       previous = next;
       viewport.clear();
       clearTags();

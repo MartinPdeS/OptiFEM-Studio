@@ -362,3 +362,70 @@ def test_transient_joule(volume):
     volume["transient"]["steps"] = 0
     with pytest.raises(ValueError, match="time steps"):
         calculate(project=volume, solve=True)
+
+
+def test_adaptive_indicator(volume):
+    """Reject spurious hotspots for uniform current and resolve two symmetric sources."""
+    data = refine_study(project=volume, quantity="Joule power (W)", levels=3)["data"]
+    field = data["fields"][-1]
+    assert field["name"] == "Flux jump indicator"
+    assert np.max(field["cellValues"]) == 0
+    volume.update(physics="heat", items=[
+        dict(name=name, kind="box", size=[1.5, 2, 1.5], center=[x, 0, 0], op="layer", mat=dict(volume["bg"], q=1e15))
+        for name, x in (("Left", -1), ("Right", 1))
+    ])
+    data = refine_study(project=volume, quantity="Peak above sink (K)", levels=3)["data"]
+    step = data["refinement"]["history"][1]["step"]
+    assert "Left" in step and "Right" in step
+    field = data["fields"][-1]
+    assert len(field["values"]) == len(data["points"])
+    assert len(field["cellValues"]) == len(data["cells"])
+    assert min(field["cellValues"]) >= 0 and max(field["cellValues"]) == 100
+
+
+def test_adaptive_budget_retry(volume, monkeypatch):
+    """Fit an intermediate mesh under a synthetic cap using real electrical solves."""
+    def limited_solve(*, project, solve, progress):
+        """Impose a small test budget before tetrahedralization."""
+        if project["grid"][0] > 9:
+            raise ValueError("Exceeded the test mesh budget.")
+        return calculate(project=project, solve=solve, progress=progress)
+
+    monkeypatch.setattr("optifem_studio.refinement.calculate", limited_solve)
+    out = refine_study(project=volume, quantity="Joule power (W)")
+    assert out["model"]["grid"] == [9, 7, 4]
+    assert out["data"]["refinement"]["reason"] == "Mesh limit reached"
+    rows = out["data"]["refinement"]["history"]
+    assert len(rows) == 2 and rows[1]["elements"] > rows[0]["elements"]
+    assert rows[-1]["value"] == pytest.approx(12e-6, rel=1e-7)
+
+
+@pytest.mark.parametrize("backend", ["cpu", "direct"])
+def test_worker_thermal_reuse(volume, backend):
+    """Reuse a fixed thermal operator across loads and invalidate changed physics."""
+    cache = {}
+    volume.update(compute=backend, physics="joule")
+    for voltage in (2, 1, 2):
+        volume["voltage"] = voltage
+        warm = calculate(project=volume, solve=True, cache=cache)
+        cold = calculate(project=volume, solve=True)
+        assert dict(warm["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)
+    assert warm["reusedThermalSystem"]
+    volume["bg"]["k"] = 2
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+    volume["sink"] = "x_max"
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+    volume["grid"][0] += 1
+    assert "reusedThermalSystem" not in calculate(project=volume, solve=True, cache=cache)
+
+
+def test_large_steady_budget(volume, monkeypatch):
+    """Use a larger iterative mesh and reject solves without sufficient headroom."""
+    volume.update(grid=[32, 25, 22], compute="cpu", physics="heat")
+    data = calculate(project=volume, solve=False)
+    assert len(data["cells"]) == 105600 and data["planningMiB"] > 400
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (1024, False))
+    with pytest.raises(ValueError, match="available RAM"):
+        calculate(project=volume, solve=True)
+    with pytest.raises(ValueError, match="bricks"):
+        calculate(project=dict(volume, compute="direct"), solve=False)

@@ -171,6 +171,8 @@ def test_verify_section(blank_project):
         assert socket.receive()["type"] == "websocket.close"
     result = message["result"]["data"]
     assert result["currentImbalance"] < 1e-7
+    assert result["fields"][-1]["name"] == "Flux jump indicator"
+    assert len(result["fields"][-1]["values"]) == len(result["cells"])
     assert result["refinement"]["reason"] == "Target met"
     assert [row["value"] for row in result["refinement"]["history"]] == pytest.approx([8, 8, 8])
     blank_project["study"]["res"] = 64
@@ -198,3 +200,26 @@ def test_tracked_optical_sweep(blank_project):
         assert socket.receive()["type"] == "websocket.close"
     np.testing.assert_allclose(samples[1]["tracking"]["confidence"], [1, 1], atol=1e-6)
     np.testing.assert_allclose([v for _, v in samples[0]["observables"]], [v for _, v in samples[1]["observables"]])
+
+
+def test_worker_session():
+    """Check that complete WebSocket jobs reuse a worker and isolate invalid requests."""
+    model = dict(format=3, physics="heat", grid=[6, 4, 4], size=[4, 3, 2], items=[],
+                 bg=dict(k=1, q=1e12), temperature=300, sink="z_min")
+    with TestClient(create_app()) as client:
+        for index in range(3):
+            with client.websocket_connect("/api/run") as socket:
+                if index == 1:
+                    socket.send_text("{bad json")
+                    assert "error" in socket.receive_json()
+                    continue
+                model["bg"]["q"] = (index + 1) * 1e12
+                socket.send_json({"action": "solve", "project": model})
+                message = socket.receive_json()
+                while "stage" in message:
+                    message = socket.receive_json()
+                data = message["result"]
+                assert socket.receive()["type"] == "websocket.close"
+                assert bool(data.get("reusedThermalSystem")) == bool(index)
+                cold = calculate(project=model, solve=True)
+                assert dict(data["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)

@@ -5,8 +5,8 @@ import numpy as np
 from .builder import calculate
 
 
-def _region_scores(*, result, field):
-    """Integrate squared normal flux jumps over interior facets by region.
+def _cell_scores(*, result, field):
+    """Integrate squared normal flux jumps over interior facets by cell.
 
     Parameters
     ----------
@@ -18,7 +18,7 @@ def _region_scores(*, result, field):
     Returns
     -------
     ndarray
-        Relative marking weights indexed by material label. These are
+        Relative marking weights indexed by element. These are
         indicators for choosing a region, not bounds on the output error.
     """
     cells = np.asarray(result["cells"])
@@ -36,9 +36,14 @@ def _region_scores(*, result, field):
                else np.cross(edge, vertices[:, 2] - vertices[:, 0]) / 2)
     measures = np.linalg.norm(normals, axis=1)
     jumps = np.einsum("ij,ij->i", vectors[first] - vectors[second], normals)
-    weights = jumps**2 / measures
-    labels = np.asarray(result["labels"])
-    return np.bincount(np.concatenate((labels[first], labels[second])), weights=np.tile(weights, 2))
+    # Avoid magnifying roundoff in a spatially constant field.
+    scale = np.linalg.norm(vectors, axis=1).max()
+    jumps[np.abs(jumps) <= 1e-10 * scale * measures] = 0
+    # Scale the facet integral by a characteristic facet length. Split
+    # each interior contribution equally between the adjacent elements.
+    lengths = measures ** (1 / (dimension - 1))
+    weights = 0.5 * lengths * jumps**2 / measures
+    return np.bincount(np.concatenate((first, second)), weights=np.tile(weights, 2), minlength=len(cells))
 
 
 def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
@@ -74,18 +79,45 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     if any(isinstance(target, dict) and "meshId" in target for target in project.get("contacts", {}).values()):
         raise ValueError("Use named surfaces before refining. Triangle IDs change with the mesh.")
     model = deepcopy(project)
+    accepted = None
     history = []
     reason = "Level limit reached"
     step = "Baseline"
     for level in range(levels):
         if progress:
             progress(stage=f"Mesh {level + 1}/{levels} · {step}")
-        try:
-            result = calculate(project=model, solve=True, progress=progress)
-        except ValueError as error:
-            if not history or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors")):
-                raise
-            reason = "Mesh limit reached"
+        # If a jump in resolution is too expensive, bisect the requested
+        # spacing change before giving up. Never coarsen the accepted mesh.
+        for attempt in range(3):
+            try:
+                result = calculate(project=model, solve=True, progress=progress)
+                break
+            except ValueError as error:
+                if accepted is None or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors", "reduce the resolution")):
+                    raise
+                if attempt == 2:
+                    reason = "Mesh limit reached"
+                    break
+                previous_model = accepted["model"]
+                if volume:
+                    model["grid"] = [(old + new) // 2 for old, new in zip(previous_model["grid"], model["grid"])]
+                    for index, item in enumerate(model["items"]):
+                        if item.get("meshSize"):
+                            original = previous_model["items"][index].get("meshSize") or accepted["data"]["localTargets"][index]
+                            if not original:
+                                original = float(max(np.divide(previous_model["size"], previous_model["grid"])))
+                            item["meshSize"] = (item["meshSize"] + original) / 2
+                else:
+                    model["study"]["res"] = (previous_model["study"]["res"] + model["study"]["res"]) // 2
+                    for old, item in zip(previous_model["items"], model["items"]):
+                        if item.get("refinement", 1) != old.get("refinement", 1):
+                            item["refinement"] = old.get("refinement", 1)
+                if model == previous_model or (not volume and model["study"]["res"] == previous_model["study"]["res"]):
+                    reason = "Mesh limit reached"
+                    break
+                if progress:
+                    progress(stage=f"Mesh {level + 1}/{levels} · Reducing refinement to fit")
+        if reason == "Mesh limit reached":
             break
         metrics = dict(result["metrics" if volume else "observables"])
         if quantity not in metrics or not np.isfinite(metrics[quantity]):
@@ -104,26 +136,32 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     change = None
         history.append(dict(elements=count, value=value, change=change, step=step))
         accepted = dict(model=model, data=result)
+        thermal = "temperature" in quantity.lower() or "sink" in quantity.lower()
+        target_field = "Heat flux" if thermal else "Current density"
+        flux = next((f for f in result["fields"] if f["name"] == target_field), None)
+        if flux is None and not thermal:
+            flux = next((f for f in result["fields"] if f["name"] == "Electric displacement"), None)
+        indicators = _cell_scores(result=result, field=flux) if flux else None
         if len(history) >= 3 and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:]):
             reason = "Target met"
             break
         if level == levels - 1:
             break
         model = deepcopy(model)
-        # Alternate regional and global changes to avoid declaring stability
-        # while a coarse background or a remote interface never changes.
-        thermal = "temperature" in quantity.lower() or "sink" in quantity.lower()
-        target_field = "Heat flux" if thermal else "Current density"
-        flux = next((f for f in result["fields"] if f["name"] == target_field), None)
-        if flux is None and not thermal:
-            flux = next((f for f in result["fields"] if f["name"] == "Electric displacement"), None)
-        if flux and model["items"] and level % 2 == 0:
-            scores = _region_scores(result=result, field=flux)
+        # Re-evaluate the dominant regions after each solve. Alternate with
+        # global refinement so untouched background cannot mask sensitivity.
+        if indicators is not None and model["items"] and level % 2 == 0:
+            scores = np.bincount(result["labels"], weights=indicators)
             indices = [i for i, item in enumerate(model["items"]) if item["op"] == "layer"]
             candidates = [(scores[label], index) for ordinal, index in enumerate(indices, 1)
                           if (label := ordinal if volume else index + 1) < len(scores)]
-            score, index = max(candidates, default=(0, 0))
-            if score > 0 and score >= scores[0]:
+            marked = []
+            captured = 0.0
+            target = 0.5 * scores.sum()
+            cutoff = 0.0
+            for score, index in sorted(candidates, reverse=True):
+                if score <= 0 or score < cutoff or scores[0] > target:
+                    break
                 item = model["items"][index]
                 if volume:
                     base = float(max(np.divide(model["size"], model["grid"])))
@@ -131,10 +169,15 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 elif item.get("refinement", 1) < 4:
                     item["refinement"] = item.get("refinement", 1) + 1
                 else:
-                    score = 0
-                if score:
-                    step = "Local · " + item.get("name", str(index + 1))
                     continue
+                marked.append(item.get("name", str(index + 1)))
+                captured += score
+                if captured >= target and not cutoff:
+                    # Include nearly tied partners of symmetric structures.
+                    cutoff = 0.99 * score
+            if marked:
+                step = "Local · " + ", ".join(marked)
+                continue
         step = "Global"
         if volume:
             if any(n >= 48 for n in model["grid"]):
@@ -150,5 +193,19 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 reason = "Resolution limit reached"
                 break
             model["study"]["res"] = min(64, int(np.ceil(resolution * 1.4)))
+    if indicators is not None:
+        data = accepted["data"]
+        # Normalize only within the accepted mesh. Percent of peak is a
+        # spatial diagnostic, never a percentage error in the observable.
+        peak = indicators.max()
+        relative = 100 * np.sqrt(indicators / peak) if peak else np.zeros_like(indicators)
+        field = dict(name="Flux jump indicator", unit="%", values=relative.tolist())
+        if volume:
+            cells = np.asarray(data["cells"])
+            volumes = np.asarray(data["volumes"])
+            field["cellValues"] = field["values"]
+            field["values"] = (np.bincount(cells.ravel(), weights=np.repeat(relative * volumes, 4))
+                               / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))).tolist()
+        data["fields"].append(field)
     accepted["data"]["refinement"] = dict(quantity=quantity, tolerance=tolerance, history=history, reason=reason)
     return accepted

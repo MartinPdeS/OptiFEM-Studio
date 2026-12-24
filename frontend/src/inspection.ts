@@ -121,3 +121,22 @@ export function regionStats(cut: ReturnType<typeof section>, a: Vec, b: Vec, u: 
   }
   return { area, integral, average: area ? integral / area : NaN };
 }
+
+// Integrate each linear trace once. Vector samples belong to the owning
+// tetrahedron, including when a cut coincides with a material interface.
+export function sliceIntegral(cut: ReturnType<typeof section>, normal: Vec, vectors?: Vec[]) {
+  let area = 0, integral = 0, flux = 0;
+  cut.triangles.forEach(([a,b,c], i) => {
+    const start = cut.vertices[a];
+    const u = cut.vertices[b].map((x,k) => x - start[k]);
+    const v = cut.vertices[c].map((x,k) => x - start[k]);
+    const weight = Math.hypot(u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0])/2;
+    area += weight;
+    integral += weight * (cut.intensity[a] + cut.intensity[b] + cut.intensity[c])/3;
+    if (vectors) {
+      const vector = vectors[cut.owners[i]];
+      flux += weight * normal.reduce((sum,n,k) => sum + n * vector[k], 0);
+    }
+  });
+  return { area, integral, flux: vectors ? flux : undefined };
+}

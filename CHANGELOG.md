@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add guided experiments with reference plots to all eight flagship models.
+- Reuse solver workers and compatible heat systems, resume independent sweeps and update compatible field buffers in place. Add larger steady iterative meshes with RAM estimates.
+
+- Refine multiple regions using normal flux jumps, inspect the indicator in Results and retry smaller mesh changes near resource limits.
+- Add a 3D clipping box, signed slice flux, run metric differences and higher resolution PNG figures.
+
 ## [0.10.0] - 2026-12-24
 
 - Feature eight engineering studies with computed thumbnails, paired mesh figures and numerical references in Checks. Add a photonic crystal cavity, gold nanorod dimer, transient microheater and four-core chip.

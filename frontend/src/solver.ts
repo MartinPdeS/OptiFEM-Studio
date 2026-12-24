@@ -128,3 +128,43 @@ export function parameterList(p: Project) {
   if (!p.domainBindings?.h) variables.push({ key: "Domain height", unit: "µm", value: p.h, set: (doc,n) => (doc.h = n) });
   return variables;
 }
+
+// One in-memory checkpoint per workspace. Commit in parameter order even
+// when the second worker finishes first. Never share results across inputs.
+export class SweepQueue<T> {
+  private key = "";
+  private results = new Map<number,T>();
+
+  resumable(key:string) {
+    return key===this.key && this.results.size>0;
+  }
+
+  async execute(key:string, count:number, parallel:boolean, signal:AbortSignal,
+    solve:(index:number,signal:AbortSignal)=>Promise<T>) {
+    if (this.key!==key) this.results=new Map();
+    this.key=key;
+    const saved=this.results;
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    signal.addEventListener("abort",cancel,{once:true});
+    let cursor=0;
+    const worker=async()=>{
+      while(cursor<count && !signal.aborted && !controller.signal.aborted){
+        const index=cursor++;
+        if(saved.has(index))continue;
+        const value=await solve(index,controller.signal);
+        if(!controller.signal.aborted)saved.set(index,value);
+      }
+    };
+    try {
+      await Promise.all(parallel ? [worker(),worker()] : [worker()]);
+      if(signal.aborted)throw Error("Cancelled");
+      const ordered=Array.from({length:count},(_,i)=>saved.get(i)!);
+      saved.clear();
+      return ordered;
+    } finally {
+      cancel();
+      signal.removeEventListener("abort",cancel);
+    }
+  }
+}

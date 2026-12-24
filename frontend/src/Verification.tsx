@@ -50,7 +50,7 @@ export function Verification({
     model.format === 3 && Object.values(model.contacts ?? {}).some((c) => typeof c === "object" && "meshId" in c);
   return (
     <section className="verify-study">
-      <h4>Mesh sensitivity</h4>
+      <h4>Adaptive refinement</h4>
       {study && (
         <>
           <strong>

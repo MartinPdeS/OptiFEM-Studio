@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -12,7 +12,7 @@ const built = await build({
   write: false,
 });
 const {
-  references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
   volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
@@ -51,7 +51,7 @@ const {
   parseVolume,
   extrude,
   interpolate,
-  section: cutSection,
+  formatIntegral, boxSection, sliceIntegral, section: cutSection,
   meshFaces,
   meshEdges,
   curvedSurface,
@@ -543,6 +543,23 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  const mesh={points:cube,cells:[[0,1,3,7],[0,1,5,7],[0,2,3,7],[0,2,6,7],[0,4,5,7],[0,4,6,7]]};
  const scalar=([x,y,z])=>x+2*y+4*z;
  const field={values:cube.map(scalar),limits:[-3.5,3.5],unit:"K",name:"Temperature"};
+ // An affine field must be exact at all clipped vertices, including
+ // intersections between a tetrahedron edge and two independent bounds.
+ for (const [low,high] of [[[-.4,-.23,-.1],[.12,.33,.41]],[[-.5,-.5,-.5],[.5,.5,.5]]]) {
+   const box=boxSection(mesh,field.values,[low,high]);
+   const [x,y,z]=high.map((v,k)=>v-low[k]);
+   assert.ok(Math.abs(sliceIntegral(box,[0,0,1]).area-2*(x*y+y*z+x*z))<1e-12);
+   box.vertices.forEach((point,i)=>{
+     assert.ok(point.every((v,k)=>v>=low[k]-1e-12 && v<=high[k]+1e-12));
+     assert.ok(Math.abs(box.intensity[i]-scalar(point))<1e-12);
+   });
+   const raw=boxSection(mesh,field.values,[low,high],cell=>cell+1);
+   raw.triangles.forEach((tri,i)=>assert.ok(tri.every(n=>raw.intensity[n]===raw.owners[i]+1)));
+ }
+ const plane=cutSection(mesh,field.values,2,.25,false);
+ const totals=sliceIntegral(plane,[0,0,1],mesh.cells.map(()=>[4,5,-2]));
+ assert.ok(Math.abs(totals.area-1)<1e-12 && Math.abs(totals.integral-1)<1e-12);
+ assert.ok(Math.abs(totals.flux+2)<1e-12);
  const layers=[.25,.75].map(level=>volumeFigure({size:[1,1,1],grid:[2,2,2],items:[]},mesh,"Volume",field,2,.5,level,false,-1,{},[]).data[0]);
  assert.equal(layers[0].samples,layers[1].samples);
  assert.equal(layers[1].threshold,1.75);
@@ -785,3 +802,38 @@ const endpoints = xyz.subarray(0, 6);
 const wire = buildLayer({ type: "segments", positions: endpoints, color: "#ffffff" }, [1,1,1], false);
 assert.equal(wire.geometry.attributes.position.array, endpoints);
 assert.throws(() => buildLayer({ type: "segments", positions: xyz }, [1,1,1], false), /Incomplete/);
+
+assert.equal(formatIntegral(-2, "A/m²", 2), "-2 pA");
+assert.equal(formatIntegral(3e12, "W/m³", 3), "3 µW");
+assert.equal(formatIntegral(1, "C/m²", 2), "1 pC");
+
+assert.deepEqual(Object.keys(tutorials).sort(),[...flagships.keys()].sort());
+for(const lessons of Object.values(tutorials))for(const lesson of lessons){
+  assert.ok(lesson.points.length>=2 && lesson.points.every(([x,y])=>Number.isFinite(x+y)));
+  assert.equal(new Set(lesson.points.map(([x])=>x)).size,lesson.points.length);
+}
+{
+  const queue=new SweepQueue();
+  const controller=new AbortController();
+  const visits=[];
+  let active=0, peak=0;
+  await assert.rejects(queue.execute("A",5,true,controller.signal,async i=>{
+    active++;
+    peak=Math.max(peak,active);
+    visits.push(i);
+    if(i===2)controller.abort();
+    await Promise.resolve();
+    active--;
+    return i;
+  }),/Cancelled/);
+  assert.equal(peak,2);
+  assert.ok(queue.resumable("A") && !queue.resumable("B"));
+  const resumed=[];
+  const ordered=await queue.execute("A",5,true,new AbortController().signal,async i=>{
+    resumed.push(i);
+    return i;
+  });
+  assert.deepEqual(ordered,[0,1,2,3,4]);
+  assert.ok(!resumed.includes(0) && resumed.includes(4));
+  assert.ok(!queue.resumable("A"));
+}

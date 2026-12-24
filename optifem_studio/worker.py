@@ -1,4 +1,4 @@
-"""Run one cancellable Studio job using a JSON message stream."""
+"""Process newline-framed Studio jobs in an isolated cancellable worker."""
 
 import json
 import sys
@@ -12,9 +12,18 @@ def emit(*, stage):
     print(json.dumps({"stage": stage}), flush=True)
 
 
-if __name__ == "__main__":
+def execute(*, request, cache):
+    """Emit one terminal result or error after any progress messages."""
     try:
-        request = json.load(sys.stdin.buffer)
+        # Do not keep a sparse factorization resident alongside an
+        # unrelated high-memory study on the same worker.
+        model = request["project"]
+        if request["action"] != "mesh" and (
+            request["action"] != "solve" or not isinstance(model, dict) or model.get("format") != 3
+            or model.get("physics") not in ("heat", "joule") or model.get("transient") or model.get("equations")
+            or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct")
+        ):
+            cache.clear()
         if request["action"] == "track":
             models = request["project"]
             if not isinstance(models, list) or not 2 <= len(models) <= 41:
@@ -33,7 +42,7 @@ if __name__ == "__main__":
             result = refine_study(project=options["model"], quantity=options["quantity"], tolerance=options["tolerance"], progress=emit)
             measured = result["data"]
         elif request["action"] in ("mesh", "solve"):
-            result = calculate(project=request["project"], solve=request["action"] == "solve", progress=emit)
+            result = calculate(project=request["project"], solve=request["action"] == "solve", progress=emit, cache=cache)
             measured = result
         else:
             raise ValueError("Unknown study operation.")
@@ -55,4 +64,12 @@ if __name__ == "__main__":
         ArithmeticError,
         RecursionError,
     ) as error:
-        print(json.dumps({"error": str(error)}), flush=True)
+        cache.clear()
+        print(json.dumps({"error": str(error) or "Invalid solver request."}), flush=True)
+
+
+if __name__ == "__main__":
+    cache = {}
+    for line in sys.stdin.buffer:
+        execute(request=json.loads(line), cache=cache)
+        del line

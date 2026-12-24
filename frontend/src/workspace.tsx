@@ -72,7 +72,7 @@ import { Profile, PointReading, Results, cellAt, Reference, Palette, palettes } 
 import { Focus, ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
 import { Properties, Check } from "./controls";
 import { Drawing } from "./drawing";
-import { run, runJob, parameterList, Scan as SweepData } from "./solver";
+import { SweepQueue, run, runJob, parameterList, Scan as SweepData } from "./solver";
 import { catalog, ExampleName } from "./catalog";
 import { previews } from "./previews";
 import { Sweep, sweepPlan, type SweepPlan } from "./scan";
@@ -576,6 +576,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     zoomTo(1);
     reset((v) => v + 1);
   }
+  const [sweepQueue] = useState(()=>new SweepQueue<import("./model").Result>());
+  const sweepKey = useMemo(()=>JSON.stringify([p,sweep]),[p,sweep]);
   function runStudy() {
     if (node !== "sweep") return calculate("solve");
     if (sweep && sweep.start !== sweep.end) return calculate("solve", sweep);
@@ -610,10 +612,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         if (p.physics.optical && !p.equations) {
           await runJob(models.map(m=>m.copy),"track",job.signal,setProgress,record);
         } else {
-          for (const {copy} of models) {
-            const report = (stage: string) => setProgress((series.rows.length+1) + "/" + sweep.count + " · " + stage);
-            record(await run(copy, "solve", job.signal, report));
-          }
+          const results=await sweepQueue.execute(sweepKey,models.length,!p.transient,job.signal,
+            (i,signal)=>runJob(models[i].copy,"solve",signal,stage=>setProgress((i+1)+"/"+sweep.count+" · "+stage)));
+          if(!job.signal.aborted)results.forEach(record);
         }
         return;
       }
@@ -941,7 +942,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             id="solve"
             busy={busy}
             blocked={blocked || (node === "sweep" && sweep?.start === sweep?.end)}
-            label={node === "sweep" ? "Run sweep" : p.equations ? "Solve equations" : "Solve"}
+            label={node === "sweep" ? sweepQueue.resumable(sweepKey) ? "Resume sweep" : "Run sweep" : p.equations ? "Solve equations" : "Solve"}
             action={busy ? cancel : runStudy}
           />
         </>, toolbar)}

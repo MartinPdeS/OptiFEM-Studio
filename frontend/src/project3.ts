@@ -210,7 +210,8 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({ mode: "Materials", message: "Ports need a lossless background.", item: -1 });
   if (
     p.physics !== "scattering" &&
-    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 : 12000)
+    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 :
+      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? 24000 : 12000)
   )
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {

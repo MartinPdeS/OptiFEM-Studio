@@ -25,6 +25,7 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
+  adaptiveTarget?: number;
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
@@ -91,6 +92,8 @@ export type VolumeResult = {
     fallback: boolean;
     elapsedSeconds?: number;
   };
+  planningMiB?: number;
+  reusedThermalSystem?: boolean;
   peakBytes?: number;
   ratios: number[];
   cells: number[][];
@@ -470,6 +473,8 @@ export function extrude(section: Project): Volume {
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  if (p.adaptiveTarget !== undefined && !(Number.isFinite(p.adaptiveTarget) && p.adaptiveTarget >= 0.001 && p.adaptiveTarget <= 25))
+    throw Error("Invalid adaptive change target.");
   if (p.transient !== undefined) {
     const t = p.transient;
     if (!t || !["heat","joule"].includes(p.physics) || p.equations || !Number.isInteger(t.steps) || t.steps<1 || t.steps>200 ||

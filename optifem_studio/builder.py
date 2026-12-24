@@ -55,7 +55,7 @@ def _boundaries(*, solver, conditions):
             raise ValueError("Unknown boundary condition.")
 
 
-def calculate(*, project, solve, progress=None, branch=None):
+def calculate(*, project, solve, progress=None, branch=None, cache=None):
     """Mesh or solve a local Studio project.
 
     Parameters
@@ -69,6 +69,8 @@ def calculate(*, project, solve, progress=None, branch=None):
 
     progress : callable, optional
         Receive stage names before each enabled physics solve.
+    cache : dict, optional
+        Worker-local storage for one compatible thermal solver.
     branch : list, optional
         Mutable single-entry history of aligned vector modes for this sweep.
 
@@ -85,7 +87,7 @@ def calculate(*, project, solve, progress=None, branch=None):
     if isinstance(project, dict) and project.get("format") == 3:
         from .volume import calculate_volume
 
-        return dict(calculate_volume(project=project, solve=solve, progress=progress), engine=OptiFEM.__version__)
+        return dict(calculate_volume(project=project, solve=solve, progress=progress, cache=cache), engine=OptiFEM.__version__)
     start = perf_counter()
     if project["format"] != 2 or not isinstance(project["items"], list) or len(project["items"]) > 24:
         raise ValueError("Choose an OptiFEM project with at most 24 shapes.")
@@ -262,6 +264,9 @@ def calculate(*, project, solve, progress=None, branch=None):
                 dict(name="Electric field", unit="V/m", planar=bias.electric_field.tolist(), values=np.linalg.norm(bias.electric_field, axis=1).tolist()),
             ]
         )
+        fields.append(dict(name="Current density" if current else "Electric displacement",
+                           unit="A/m²" if current else "C/m²", planar=bias.flux.tolist(),
+                           values=np.linalg.norm(bias.flux, axis=1).tolist()))
         observables.append(("Peak electric field (V/m)", float(np.max(np.linalg.norm(bias.electric_field, axis=1)))))
         if current:
             observables.append(("Joule power (W/m)", float(bias.dissipated_power)))

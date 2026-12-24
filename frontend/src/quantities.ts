@@ -4,7 +4,7 @@ import { evaluate } from "./parameters";
 const prefixes = ["a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E"];
 const units = new Map<string, { symbol: string; index: number }>();
 for (const symbol of [
-  "m", "s", "Hz", "V", "A", "W", "J", "Pa", "V/m", "A/m²", "C/m²", "S/m",
+  "m", "s", "Hz", "V", "A", "C", "W", "J", "Pa", "V/m", "A/m²", "C/m²", "S/m",
   "W/m²", "W/m³", "W/m K", "W/m/K", "W/m²/K", "J/m³/K", "m/V",
 ]) {
   prefixes.forEach((prefix, index) => units.set(prefix + symbol, { symbol, index }));
@@ -73,4 +73,11 @@ export function parseQuantity(text: string, shown: string, stored: string) {
 export function formatQuantity(value: number, unit: string, places = 7) {
   const display = displayQuantity(+value.toPrecision(places), unit);
   return (display.value + " " + display.unit).trim();
+}
+
+// The geometry uses micrometres, while flux and source densities use SI.
+export function formatIntegral(value: number, unit: string, dimension: 2 | 3) {
+  const measure = dimension === 2 ? "m²" : "m³";
+  const product = unit.endsWith("/" + measure) ? unit.slice(0, -3) : "(" + unit + ") " + measure;
+  return formatQuantity(value * (dimension === 2 ? 1e-12 : 1e-18), product, 6);
 }

@@ -1,3 +1,4 @@
+import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
 import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
@@ -740,10 +741,10 @@ export function Integrals({ r, p, field, region, select }: {
           Volume <b>{numeric(total.volume, 6)} µm³</b>
         </div>
         <div className="metric">
-          Mean <b>{total.volume ? numeric(total.bulk / total.volume, 6) + " " + field.unit : "—"}</b>
+          Mean <b>{total.volume ? formatQuantity(total.bulk / total.volume, field.unit, 6) : "—"}</b>
         </div>
         <div className="metric">
-          Integral <b>{numeric(total.bulk * 1e-18, 6)} ({field.unit}) m³</b>
+          Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b>
         </div>
       </div>
       <div role="group" aria-label="Surface" className="integral-measure">
@@ -751,7 +752,7 @@ export function Integrals({ r, p, field, region, select }: {
           Surface area <b>{numeric(total.area, 6)} µm²</b>
         </div>
         <div className="metric">
-          Integral <b>{numeric(total.border * 1e-12, 6)} ({field.unit}) m²</b>
+          Integral <b>{formatIntegral(total.border, field.unit, 2)}</b>
         </div>
       </div>
     </Group>

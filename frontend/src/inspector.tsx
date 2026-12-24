@@ -1,8 +1,9 @@
+import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
 import { Bindings } from "./bindings";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
-import { History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
+import { FlaskConical, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import type { Project, Result } from "./model";
@@ -12,7 +13,7 @@ import { derive } from "./derived";
 import { publish } from "./publication";
 import "./inspector.css";
 
-export type InspectorPage = "Checks" | "Equations" | "Runs" | "Publish" | "Parameters";
+export type InspectorPage = "Experiments" | "Checks" | "Equations" | "Runs" | "Publish" | "Parameters";
 type Props = {
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
@@ -98,6 +99,9 @@ export function Inspector({
   return (
     <>
       <div className="workspace-actions">
+        {benchmark && <button aria-label="Experiments" data-help="Run guided experiments with the original example and compare computed values." onClick={()=>open("Experiments")}>
+          <FlaskConical/><span>Experiments</span>
+        </button>}
         <button
           data-action="checks"
           aria-label="Checks"
@@ -137,6 +141,8 @@ export function Inspector({
             onPointerDown={(e) => e.stopPropagation()}
           >
             <fieldset disabled={busy}>
+              {page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
+                open={entry=>{verified(entry);open(null)}}/>}
               {page === "Parameters" && model.format === 3 && bind && (
                 <Bindings
                   initial={bindingTarget}

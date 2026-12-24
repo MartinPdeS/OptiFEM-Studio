@@ -122,3 +122,22 @@ or fails after 40 iterations. The transient iteration applies 80% of
 each correction. The heat residual reports the largest free-node
 linear balance defect across accepted steps. History storage allows
 200 steps and at most 1.5 million nodal temperature samples.
+
+
+Pausing a parameter sweep
+-------------------------
+
+Cancel a running independent sweep and choose **Resume sweep** in 2D
+or **Resume study** in 3D. Completed samples stay in memory until a
+different sweep starts or the workspace closes. The interrupted sample
+restarts. Reloading the browser discards this checkpoint. Results appear
+in parameter order after completion.
+
+Studio schedules up to two concurrent independent section solves or
+small CPU volume solves. Optical mode tracking follows the previous
+field and runs sequentially without checkpoints. Large volumes,
+GPU studies and transients keep sequential scheduling. Cancelling a job
+terminates its native worker. A successful worker can handle up to 32
+jobs before recycling. Compatible steady CPU and direct heat solves can
+reuse one thermal system per worker when the mesh, conductivity and
+sink conditions match. The worker peak records the process lifetime.

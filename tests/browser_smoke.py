@@ -711,6 +711,16 @@ try:
         history = bridge.locator(".verify-study").inner_text()
         assert "Target met" in history and "Local · Bridge" in history and "Global" in history
         bridge.keyboard.press("Escape")
+        bridge.get_by_text("Flux jump indicator", exact=True).click()
+        bridge.get_by_role("button", name="Clip", exact=True).click()
+        bridge.get_by_label("Clipping box", exact=True).check()
+        limit = bridge.get_by_label("X maximum", exact=True)
+        limit.press("ArrowRight")
+        assert limit.input_value() == "36"
+        assert not bridge.get_by_label("Plane position", exact=True).is_visible()
+        bridge.get_by_role("button", name="Reset bounds").click()
+        assert limit.input_value() == "50"
+        bridge.get_by_label("Clipping box", exact=True).uncheck()
         bridge.get_by_role("button", name="Publish", exact=True).click()
         for label, marker in (("HTML report", "Baseline"), ("VTK", "UNSTRUCTURED_GRID"), ("LaTeX", "ensuremath")):
             with bridge.expect_download() as exported:
@@ -906,6 +916,15 @@ try:
                 assert not page.locator(".v-tools").is_visible()
                 page.get_by_title("Focus viewport", exact=True).click()
                 page.get_by_title("Restore panels", exact=True).click()
+        page.goto(url + "&example=Comb%20capacitor")
+        page.get_by_role("button", name="Experiments", exact=True).click()
+        page.get_by_text("Halve the voltage", exact=True).click()
+        assert page.locator(".lesson-chart svg").bounding_box()["height"] > 80
+        page.get_by_text("Run experiment", exact=True).click()
+        page.locator(".tutorial output").wait_for(timeout=60000)
+        assert "0.09188" in page.locator(".lesson-chart").inner_text()
+        page.get_by_text("Open in Results", exact=True).click()
+        page.locator("[data-view=result][aria-pressed=true]").wait_for()
         page.goto(url + "&example=Mie%20sphere")
         page.locator(".work-modes [data-view=materials]").click()
         page.get_by_role("button", name="Checks", exact=True).click()
