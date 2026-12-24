@@ -39,7 +39,14 @@ checks, `make coverage` for the terminal and XML reports, and `make build`
 to build and validate both distributions. `make clean` removes build outputs,
 coverage reports and tool caches.
 
-The [shared 3D renderer](frontend/renderer/README.md) contains the camera,
-GPU layers and viewport lifecycle. Keep project formats, solver units and
-React interactions in the host. Refresh MomentRT Studio's pinned module when
-adopting a renderer change there.
+### Shared browser code
+
+Scientific-Renderer owns camera controls, GPU layers and viewport disposal.
+Scientific-Studio owns quantities, dimensional expressions, theme preferences
+and choice presentation. Keep model conventions and view state in this app.
+
+Normal builds use pinned files and need no sibling checkouts. To refresh,
+place both repositories alongside this one and run `npm ci --prefix frontend`
+in each library. Run `node frontend/sync-shared.mjs --refresh` here, followed
+by `make frontend`, `make check` and `make browser`. Review the changes to
+`frontend/shared.json` and the generated files together.

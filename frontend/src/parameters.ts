@@ -1,3 +1,5 @@
+import { expressions } from "../vendor/scientific-studio";
+export { expressions, evaluate } from "../vendor/scientific-studio";
 import { opticalSample } from "./spectra";
 import type { Project } from "./model";
 export const solids: Record<string, [string, number, number, number, number[][], string]> = {
@@ -75,73 +77,6 @@ export function indexAt(key: string, nm: number) {
   if (nm < min || nm > max) throw Error(name + " requires " + min + "–" + max + " nm.");
   const x = (nm / 1000) ** 2;
   return Math.sqrt(1 + base + terms.reduce((v, [b, l]) => v + (b * x) / (x - l * l), 0));
-}
-type Value = [number, number];
-const units: Record<string, number> = { nm: 0.001, um: 1, µm: 1, mm: 1000, m: 1e6 };
-const tokenPattern = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_µ]\w*|[^\s]/g;
-export function evaluate(source: string, vars: Map<string, Value>, scales = units, lexer = tokenPattern) {
-  if (source.length > 180) throw Error("Expression too long");
-  const tokens = source.match(lexer) ?? [];
-  let i = 0;
-  function term(level = 0): Value {
-    const t = tokens[i++];
-    let v: Value;
-    if (t === "(") {
-      v = term();
-      if (tokens[i++] !== ")") throw Error("Expected )");
-    } else if (t === "-" || t === "+") {
-      const [a, b] = term(3);
-      v = [t === "-" ? -a : a, b];
-    } else if (vars.has(t)) v = vars.get(t)!;
-    else if (Number.isFinite(Number(t)))
-      v = Object.hasOwn(scales, tokens[i]) ? [Number(t) * scales[tokens[i++]], 1] : [Number(t), 0];
-    else throw Error("Unknown parameter " + (t ?? ""));
-    while (i < tokens.length) {
-      const op = tokens[i],
-        rank = op === "+" || op === "-" ? 1 : op === "*" || op === "/" ? 2 : 0;
-      if (rank <= level) break;
-      i++;
-      const [a, b] = term(rank);
-      if (rank === 1 && v[1] !== b) throw Error("Different dimensions cannot be added");
-      v = op === "*" ? [v[0] * a, v[1] + b] : op === "/" ? [v[0] / a, v[1] - b] : [v[0] + (op === "+" ? a : -a), b];
-    }
-    if (!Number.isFinite(v[0])) throw Error("Non-finite result");
-    return v;
-  }
-  const result = term();
-  if (i !== tokens.length || !Number.isFinite(result[0])) throw Error("Invalid expression: " + source);
-  return result;
-}
-
-export function expressions(input: string) {
-  const vars = new Map<string, Value>();
-  const definitions = new Map<string, string>();
-  for (const line of input.split("\n").filter((x) => x.trim())) {
-    const match = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
-    if (!match || definitions.has(match[1]) || Object.hasOwn(units, match[1])) throw Error("Use unique names, one per line");
-    definitions.set(match[1], match[2]);
-  }
-  const visiting = new Set<string>();
-  function visit(name: string) {
-    if (vars.has(name)) return;
-    if (visiting.has(name)) throw Error("Circular parameter reference involving " + name);
-    visiting.add(name);
-    const source = definitions.get(name)!;
-    for (const token of source.match(tokenPattern) ?? []) {
-      if (definitions.has(token)) visit(token);
-    }
-    vars.set(name, evaluate(source, vars));
-    visiting.delete(name);
-  }
-  for (const name of definitions.keys()) visit(name);
-  return {
-    vars,
-    length: (expr: string) => {
-      const [v, d] = evaluate(expr, vars);
-      if (d !== 1) throw Error("Use a length, e.g. 500 nm");
-      return +v.toPrecision(12);
-    },
-  };
 }
 export function resolve(p: Project) {
   const { length } = expressions(p.parameters ?? "");

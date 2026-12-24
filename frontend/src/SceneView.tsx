@@ -5,7 +5,7 @@ import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { StudioCamera, mountViewport, type Layer } from "../renderer";
+import { StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 

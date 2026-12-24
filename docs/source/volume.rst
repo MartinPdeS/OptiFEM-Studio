@@ -640,8 +640,11 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. The GUI permits 2,000 base grid cells and
-16,000 fitted tetrahedra including the absorber. The TEM fixture does not implement arbitrary optical mode ports.
+transmission to exceed unity. Automatic and direct solves allow 2,000 base cells and
+16,000 fitted tetrahedra including the absorber. Explicit **Matrix-free
+GMRES** and **Auxiliary GMRES** allow up to 16,000 base cells and 96,000
+tetrahedra, subject to a planning allowance of one third of available RAM.
+Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.
 
 For a reproducible empty-guide check, run the following with the GUI
 or SciPy extra installed.
@@ -732,6 +735,27 @@ Other volume experiments
 * Compare current sharing in **Via array** with the temperature rise
   over the first 50 ns in **Fuse link**.
 
+Measure distributions and spectra
+----------------------------------
+
+In **Results**, open **Distribution** and select a bar. The percentage
+counts the area or volume of cells at or above the lower bin edge.
+The RMS and peak location use one sample per cell, from raw cell values
+or the average of linear nodal values. A peak cell center is an approximate
+location. The CSV stores bin edges and fractions.
+
+For a driven TEM guide, open **Polarization**. Studio uses the complex
+x and y components of the electric field in the tetrahedron containing
+the latest probe, or the origin. The dot marks phase zero. Positive
+ellipticity rotates x toward y under exp(−iωt). The longitudinal field
+is excluded. The exported ellipse samples one cycle in V/m.
+
+For a transient run choose **Spectrum** at a probe. The latest 3D probe
+defaults to the origin. At least four uniformly spaced samples are needed.
+Studio removes the mean and applies a periodic Hann window. The bars show
+one-sided amplitudes in the field unit. The export uses Hz. A thermal
+step can produce a large low-frequency bin without any resonance.
+
 Edit a solid on the canvas
 --------------------------
 
@@ -764,3 +788,24 @@ polygons of 3 to 32 vertices.
 For a box, cylinder or extrusion with unbound Z position and depth,
 open **Extend end face** and enter a distance. **Extend +Z** or
 **Extend −Z** changes one end while keeping the other fixed.
+
+Redraw a footprint and inspect the assembly
+------------------------------------------
+
+Choose **Geometry → Add → Extrusion**. In **XY sketch**, use **Redraw**
+and click the points of your outline in order. **Close profile** accepts
+a simple polygon and makes one undoable edit. Select a vertex to type
+its X and Y offsets from the center. **Keep axes** preserves connected
+horizontal and vertical edges while moving that vertex. The dimensions
+above the sketch control its scale and extrusion depth.
+
+**Assembly** shows the volumes of the Boolean groups and positive-volume
+intersections between groups. Touching faces do not count as overlap.
+An intended overlap can represent material precedence. **Export STEP**
+preserves the separate parts, including such overlaps, in millimetres.
+It excludes the background and physics. The optional OptiFEM CAD extra
+provides these operations in an isolated local process.
+
+**Model history** lists recent changes to solids held in the undo stack.
+Restoring an entry also restores the physics and materials at that edit.
+Undo returns to the previous model. Save projects for permanent copies.

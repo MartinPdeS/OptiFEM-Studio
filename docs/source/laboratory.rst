@@ -1,7 +1,7 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The first eight studies use
+Open **Device experiments** on the home page. The eight device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -16,6 +16,24 @@ compare the numbers when switching runs.
 
    A 100 W/m heater and 6.95 W/m optical absorption raise the hottest
    part of the ring by 16.64 K. The outlines show the nominal boundaries.
+
+Interactive 3D photonic bands
+-----------------------------
+
+With an engine providing ``solve_bloch_3d``, choose **3D photonic bands**.
+Pick a periodic woodpile, dielectric sphere or air pore. These are cubic
+unit cells of period 1 µm, independent of the finite guide examples.
+Set the dielectric index to 1 to recover vacuum dispersion. The first
+two bands at X should give a/λ = 0.5.
+
+Click a point on the diagram or select a band and move the wavevector
+slider. Inspect the electric or magnetic magnitude on XY, YZ and XZ
+slices. The normalization fixes the RMS magnetic amplitude to 1 A/m.
+The static Γ limits show geometry only. **Fine basis** increases the
+number of transverse plane waves from 54 to 250 at fixed 24³ voxels.
+Check how the apparent gaps change. Shading describes only the sampled
+path through reciprocal space. The CSV contains reduced wavevectors
+and frequencies ordered by value at each sample.
 
 How to read the checks
 ----------------------

@@ -1120,3 +1120,27 @@ button.primary {
   .lab-metrics {gap:5px;font-size:11px}
   .lab-metrics b {font-size:14px}
 }
+
+.bands { min-width: 0; display: grid; gap: 8px; }
+.bands svg { width: 100%; background: var(--area); border-radius: 6px; }
+.bands text { fill: var(--mute); font-size: 13px; }
+.bands .spread { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.bands button[aria-pressed=true] { background: var(--tint); color: var(--blue); }
+.band-controls, .band-mode { display:grid; align-items:center; gap:14px; grid-template-columns: 1fr 1fr auto; }
+.band-mode { grid-template-columns: minmax(0,1fr) minmax(200px,1fr); }
+.band-mode select { max-width:110px; }
+.band-mode[aria-busy=true] svg { opacity:0.4; }
+@media (max-width:680px) {
+  .band-controls, .band-mode { grid-template-columns: minmax(0,1fr); gap:5px; }
+  .study-lab:has(.bands) { grid-template-columns:minmax(0,1fr); }
+  .study-lab:has(.bands)>div:first-child { max-height:120px; overflow:auto; }
+}
+
+.design-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.design-methods button { justify-content:center; }
+.design-methods button[aria-pressed=true] { color:var(--blue); background:var(--tint); }
+
+@media(max-width:680px){
+  .study-lab:has(.design-methods) { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .study-lab:has(.design-methods) .sample-list button { white-space:normal; height:auto; padding:6px; }
+}

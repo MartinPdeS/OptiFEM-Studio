@@ -105,14 +105,18 @@ class ScatteringBudget:
             Memory in MiB, rough seconds and an actionable blocking reason.
             Estimates are planning heuristics, not allocator or runtime caps.
         """
-        if solver not in ("auto", "direct", "iterative", "fgmres"):
+        if solver not in ("auto", "direct", "iterative", "fgmres", "matrix_free", "auxiliary"):
             raise ValueError("Choose automatic, direct or iterative Maxwell solution.")
-        iterative = solver in ("iterative", "fgmres") or (solver == "auto" and unknowns >= 10000)
+        iterative = solver in ("iterative", "fgmres", "matrix_free", "auxiliary") or (solver == "auto" and unknowns >= 10000)
         # Native geometry, element matrices, COO conversion and result arrays.
         # GMRES stores a 140-vector complex basis and vertex patch inverses.
         # LU fill grows superlinearly on three-dimensional boxes.
         base = 128 + cells * (4 if self.order == 1 else 24) / 1024
         krylov = unknowns * (6 if self.order == 1 else 13) / 1024
+        if solver == "auxiliary":
+            if self.order != 1:
+                raise ValueError("Choose linear elements for auxiliary GMRES.")
+            krylov += unknowns * 6 / 1024
         if solver == "fgmres":
             krylov += unknowns * 140 * 16 / _MIB
         factor = 240 * (unknowns / 10000) ** 1.55

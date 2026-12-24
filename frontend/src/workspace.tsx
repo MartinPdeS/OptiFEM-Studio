@@ -1,3 +1,6 @@
+import { saveSectionSnapshot } from "./results/sectionSnapshot";
+import { resizePanel } from "./panelResize";
+import { Distribution, Spectrum } from "./Measurements";
 import { AnalysisDrawer, Swipe } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
 import { checks, type Finding } from "./checks";
@@ -66,7 +69,6 @@ import {
   item,
   tidyShape,
   download,
-  clamp,
 } from "./model";
 import { Profile, PointReading, Results, cellAt, Reference, Palette, palettes } from "./analysis";
 import { Focus, ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
@@ -418,39 +420,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       ? automaticPalette(current?.name ?? "", minimum < 0 && maximum > 0)
       : palette;
   function exportPNG() {
-    const canvases = Array.from(
-      document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas:not(.stream-overlay)"),
-    );
-    const image = document.createElement("canvas");
-    image.width = canvases.reduce((v, c) => v + c.width, 0);
-    const header = Math.round(42 * devicePixelRatio);
-    image.height = header + Math.max(...canvases.map((c) => c.height));
-    const ctx = image.getContext("2d")!,
-      style = getComputedStyle(document.documentElement);
-    ctx.fillStyle = style.getPropertyValue("--area");
-    ctx.fillRect(0, 0, image.width, image.height);
-    ctx.fillStyle = style.getPropertyValue("--ink");
-    ctx.font = 14 * devicePixelRatio + "px sans-serif";
-    let x = 0;
-    canvases.forEach((canvas, i) => {
-      const name = i ? reference!.project.name : p.name;
-      ctx.fillText(
-        name +
-          " · " +
-          (current && view === "result" ? "Run " + (i ? reference!.run : runId) + " · " + current.name : title(view)),
-        x + 14 * devicePixelRatio,
-        header * 0.69,
-        canvas.width - 28 * devicePixelRatio,
-      );
-      ctx.drawImage(canvas, x, header);
-      const stream=canvas.parentElement?.querySelector<HTMLCanvasElement>(".stream-overlay");
-      if(stream)ctx.drawImage(stream,x,header,canvas.width,canvas.height);
-      x += canvas.width;
-    });
-    const link = document.createElement("a");
-    link.download = p.name + "-" + view + ".png";
-    link.href = image.toDataURL();
-    link.click();
+    saveSectionSnapshot(p.name, view, current?.name, runId, reference);
   }
   const history = useRef<Project[]>([]),
     future = useRef<Project[]>([]),
@@ -693,28 +663,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     }
     show(n === "mesh" || n === "result" ? n : "design");
     select(n);
-  }
-  function resize(e: React.PointerEvent, edge: "left" | "right") {
-    const root = document.documentElement;
-    const move = (event: PointerEvent) => {
-      const px = clamp(
-        (edge === "left") !== swap ? event.clientX : innerWidth - event.clientX,
-        edge === "left" ? 265 : 285,
-        innerWidth * 0.32,
-      );
-      root.style.setProperty("--" + edge, px + "px");
-      localStorage.setItem("optifem-" + edge, String(px));
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.addEventListener("pointermove", move as EventListener);
-    const target = e.currentTarget;
-    target.addEventListener(
-      "lostpointercapture",
-      () => target.removeEventListener("pointermove", move as EventListener),
-      {
-        once: true,
-      },
-    );
   }
   useEffect(() => {
     if (!active) return;
@@ -1171,7 +1119,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             )}
           </aside>
         </div>
-        <div className="splitter" onPointerDown={(e) => resize(e, "left")} />
+        <div className="splitter" onPointerDown={(e) => resizePanel(e, "left", swap)} />
         <div className="stage">
           <div
             className="tools"
@@ -1524,6 +1472,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               setPin={setPin}
             />,
             Probes:<PointReading data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
+            Distribution:<Distribution data={result} field={current}/>,
+            Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,
             "Time history":timeline?.samples[field] && readingCell>=0 && <Trace samples={timeline.samples[field]} index={readingCell} frame={index}
               duration={timeline.duration} unit={current.unit} seek={seek}/>,
             Integrals:<RegionSummary data={result} project={p} region={measurement.run===runId?measurement.label:-1} field={field} select={label=>setMeasurement({run:runId,label})}/>

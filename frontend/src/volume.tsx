@@ -1,3 +1,7 @@
+import { FarPattern } from "./results/FarPattern";
+import { useFieldPhase } from "./results/useFieldPhase";
+import { Assembly } from "./Assembly";
+import { Distribution, Spectrum, Polarization } from "./Measurements";
 import { ProfileEditor } from "./ProfileEditor";
 import { Timeline } from "./transient";
 import { Trace } from "./insights";
@@ -15,10 +19,10 @@ import {PatternDialog,Commands} from "./ViewportTools";
 import {regionStats, sliceIntegral, probeTriangle} from "./inspection";
 import { captureVolume } from "./publication";
 import { ScaleRange } from "./ScaleRange";
-import { palettes, phaseSamples, companionVector } from "./fieldScale";
+import { palettes, companionVector } from "./fieldScale";
 import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
-import { StudioCamera,captureScene } from "../renderer";
+import { StudioCamera,captureScene } from "../vendor/scientific-renderer";
 import { Materials3 } from "./materials/volume";
 import { MeshQuality } from "./meshPanel";
 import { Options } from "./options";
@@ -194,6 +198,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [mode, workspace] = useState<Mode>(session?.runId ? "Results" : session?.view === "Mesh" ? "Mesh" : "Geometry");
   const [presentation, present] = useState(false);
   const [measuring,measure]=useState(false);
+  const [assembly,showAssembly]=useState(false);
   const [arrayOpen,openArray]=useState(false);
   const [displayStyle,setDisplayStyle]=useState("Presentation");
   const [spread,separate]=useState(0),[opacity,fade]=useState(1),[cut,clip]=useState(1);
@@ -332,26 +337,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   },[motion,p.size]);
   useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
   useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
-  const [phase,setPhase] = useState(0);
-  const [playingPhase,playPhase] = useState(false);
-  useEffect(()=>{setPhase(0);playPhase(false);},[runId,fieldIndex,view,refId,mode]);
-  useEffect(()=>{
-    if(!playingPhase || !imaginary)return;
-    const timer=setInterval(()=>setPhase(a=>(a+12)%360),125);
-    return ()=>clearInterval(timer);
-  },[playingPhase,imaginary]);
-  const rawField=useMemo(()=>{
-    if(!imaginary || !sourceField || !phase)return sourceField;
-    return {...sourceField,vectors:undefined,name:sourceField.name.slice(3)+" · "+phase+"°",
-      values:phaseSamples(sourceField.values,imaginary.values,phase),
-      cellValues:sourceField.cellValues && imaginary.cellValues
-        ? phaseSamples(sourceField.cellValues,imaginary.cellValues,phase) : undefined};
-  },[sourceField,imaginary,phase]);
-  const amplitude=useMemo(()=>{
-    if(!imaginary || !sourceField)return 0;
-    const real=sourceField.cellValues??sourceField.values, imag=imaginary.cellValues??imaginary.values;
-    return real.reduce((peak,v,i)=>Math.max(peak,Math.hypot(v,imag[i])),0);
-  },[imaginary,sourceField]);
+  const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
+    useFieldPhase(sourceField, imaginary, runId, fieldIndex, view, refId, mode);
   const [relative, percent] = useState(session?.relative ?? false);
   const delta = useMemo(
     () => (run && reference && rawField ? difference(run, reference, rawField, relative && !pair) : undefined),
@@ -1459,7 +1446,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         catch(error){ fail((error as Error).message); }
                       }}>{sign===1?"Extend +Z":"Extend −Z"}</button>)}</div>
                   </details>}
-                {current?.kind === "extrusion" && <ProfileEditor key={selected} points={current.points} snap={snap}
+                {current?.kind === "extrusion" && <ProfileEditor key={selected} points={current.points} size={current.size} snap={snap}
                   fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/>}
               </Group>}
             </>
@@ -1600,6 +1587,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         onChange={(v) =>
                           edit((d) => {
                             d.order = Number(v);
+                            if (d.order === 2 && d.linearSolver === "auxiliary") d.linearSolver = "auto";
                             if (d.waveSteps) d.waveSteps = d.order === 2 ? 4 : 6.5;
                           })
                         }
@@ -1721,7 +1709,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   <Choice
                     label="Linear solver"
                     value={p.linearSolver ?? "auto"}
-                    choices={{ auto: "Automatic", direct: "Sparse LU", iterative: "GMRES", fgmres: "Flexible GMRES" }}
+                    choices={{ auto: "Automatic", direct: "Sparse LU", iterative: "GMRES", fgmres: "Flexible GMRES", matrix_free: "Matrix-free GMRES", ...(!scattering || (p.order ?? 1) === 1 ? { auxiliary: "Auxiliary GMRES · SciPy" } : {}) }}
                     onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
                   />
                 )}
@@ -1983,8 +1971,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         )}
                         {result.linearSolve && (
                           <p>
-                            {["iterative", "fgmres"].includes(result.linearSolve.method)
-                              ? (result.linearSolve.method === "fgmres" ? "FGMRES" : "GMRES") +
+                            {["iterative", "fgmres", "matrix_free", "auxiliary"].includes(result.linearSolve.method)
+                              ? (result.linearSolve.method === "fgmres" ? "FGMRES" : result.linearSolve.method === "auxiliary" ? "Auxiliary GMRES" : result.linearSolve.method === "matrix_free" ? "Matrix-free GMRES" : "GMRES") +
                                 " · " +
                                 result.linearSolve.iterations +
                                 " iterations"
@@ -2110,6 +2098,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 </button>
                 <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
                   onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
+                {!!draft.items.length && <button data-help="Check overlapping parts and export STEP. Requires the optional CAD extra." onClick={()=>showAssembly(true)}><Box/>Assembly</button>}
               </fieldset>
             )}
             {boundaries && (
@@ -2729,6 +2718,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
           {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
             panels={{
+              Distribution:<Distribution data={run.data} field={field}/>,
+              Polarization:run.data.ports && <Polarization data={run.data} probe={probes.at(-1)}/>,
+              Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit="K"/>,
               "Time history":trace && timeline && <section>
                 <div className="spread">
                   <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} K</span>
@@ -2799,6 +2791,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             }}/>}
         </section>
       </section>
+      {assembly && <Assembly items={draft.items} history={history.current} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
       {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
         onPointerDown={e=>e.stopPropagation()}>
@@ -2863,74 +2856,5 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         }
       />
     </div>
-  );
-}
-
-function FarPattern({
-  rows,
-  angles,
-  elliptical,
-}: {
-  elliptical: boolean;
-  angles?: Vec;
-  rows: NonNullable<VolumeResult["farField"]>;
-}) {
-  const [a, e] = (angles ?? [0, 0, 0]).map((v) => (v * Math.PI) / 180);
-  const direction = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
-  const peak = Math.max(...rows.map((row) => row[3]));
-  const n = Math.sqrt(rows.length / 2);
-  return (
-    <>
-      <svg
-        role="img"
-        aria-label="Differential scattering in electric and magnetic planes"
-        viewBox="0 0 260 218"
-        style={{ width: "100%" }}
-      >
-        {[30, 60, 90].map((r) => (
-          <circle key={r} cx="130" cy="109" r={r} fill="none" stroke="currentColor" opacity=".24" />
-        ))}
-        <path d="M40 109h180 M130 19v180" stroke="currentColor" opacity=".3" />
-        <g fontSize="11" fill="currentColor" textAnchor="middle">
-          <text x="237" y="113">
-            0°
-          </text>
-          <text x="19" y="113">
-            180°
-          </text>
-          <text x="130" y="13">
-            90°
-          </text>
-          <text x="130" y="213">
-            270°
-          </text>
-        </g>
-        {[0, n / 2].map((offset, i) => {
-          const pairs = Array.from({ length: n }, (_, j) => [rows[2 * n * j + offset], rows[2 * n * j + offset + n]]);
-          const points = [...pairs.map((pair) => pair[0]), ...pairs.reverse().map((pair) => pair[1])].map((row, j) => {
-            const c = Math.max(-1, Math.min(1, row[0] * direction[0] + row[1] * direction[1] + row[2] * direction[2]));
-            const radius = peak ? (90 * row[3]) / peak : 0;
-            return [130 + radius * c, 109 + (j < n ? -1 : 1) * radius * Math.sqrt(1 - c * c)].join(",");
-          });
-          return (
-            <polygon
-              key={offset}
-              points={points.join(" ")}
-              fill="none"
-              stroke={i ? "#48b6bf" : "#ad8df4"}
-              strokeWidth="2"
-            >
-              <title>{elliptical ? (i ? "90° cut" : "0° cut") : i ? "H plane" : "E plane"}</title>
-            </polygon>
-          );
-        })}
-      </svg>
-      <p>
-        <span style={{ color: "#ad8df4" }}>{elliptical ? "0° cut" : "E plane"}</span> ·{" "}
-        <span style={{ color: "#48b6bf" }}>{elliptical ? "90° cut" : "H plane"}</span> · 0° forward
-        <br />
-        Outer ring {numeric(peak, 4)} µm²/sr
-      </p>
-    </>
   );
 }

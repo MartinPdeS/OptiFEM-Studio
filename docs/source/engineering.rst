@@ -99,7 +99,7 @@ The test requires improvement with refinement, a final error below
 Compare feasible designs
 ------------------------
 
-In **Study → Design & convergence → Design grid**, choose an objective
+In **Study → Optimization & analysis → Design grid**, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use **Monte Carlo** to sample
@@ -162,21 +162,36 @@ the verified result. VTK exports an unstructured grid in meters with
 region labels and fields. In ParaView check whether a quantity is
 attached to cells or points before comparing values across interfaces.
 
-Optimize two dimensions
------------------------
+Optimize a design
+-----------------
 
-Open **Study → Design & convergence**. Under **Sampling**, choose
-**Optimize**. Set two independent inputs, their permitted ranges, a
-solve budget, and a quantity to maximize or minimize. An optional limit
-can reject designs that run too hot. Each solve updates the geometry
-preview and the curve of observed values. The last selection is the
-best feasible sample. If none meets the limit, the nearest sample
-appears with an **Outside** label.
+Open **Study → Optimization & analysis → Optimize**. Choose one or two
+independent inputs and a half range around each nominal value. Use
+**Maximize**, **Minimize** or **Target**. A target ranks designs by
+absolute deviation from the requested value. An optional limit rejects
+candidates that violate a second observable. If no design meets the limit,
+the nearest violation remains visible but cannot be applied.
 
-The search starts at the center, checks coordinate directions and
-halves the step after exhausting the neighbors of the current best
-point. This local search can miss separated optima. Check the chosen
-geometry with a finer mesh and a Monte Carlo tolerance study.
+Try **Dielectric sphere**. Select voltage and sphere diameter, use 10%
+half ranges, a design budget of three, 1% input tolerance and a target
+peak electric field of 1 MV/m. Each candidate evaluates its nominal
+response and four corners. Fifteen solves produce three rows in the
+viewer. Export the CSV for individual cases. Case zero is nominal.
+The other rows contain the perturbed inputs. Element counts refer to
+the nominal solve and times to the complete candidate.
+
+Input tolerance uses the original input magnitudes, or one input unit
+at zero. The offsets can extend outside the nominal search range.
+Choose a range where the geometry and physics stay valid. Ranking uses
+the worst sampled objective and constraint independently. For a single
+input, the two endpoints replace the four corners. Sampling does not
+bound intermediate responses.
+
+Studio uses a derivative-free local coordinate search with fresh solves.
+It starts at the center and halves the step after testing the neighbors
+of the best feasible candidate. Check the chosen inputs on a finer mesh.
+For problems with gradients, the Python engine also provides
+``optimize_design`` and ``adjoint_gradient``.
 
 Thermal expansion
 -----------------

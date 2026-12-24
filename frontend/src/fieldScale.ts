@@ -19,7 +19,7 @@ export function automaticPalette(name: string, signed: boolean): Palette {
   return "Viridis";
 }
 
-export { fraction } from "../renderer/scale";
+export { fraction } from "../vendor/scientific-renderer";
 
 export function levels(low: number, high: number, log: boolean) {
   const floor = Math.max(low, high * 1e-6);

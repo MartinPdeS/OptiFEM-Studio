@@ -1,3 +1,4 @@
+import { choiceMode } from "../vendor/scientific-studio";
 import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
 
 type Props = {
@@ -16,8 +17,9 @@ export function Options({ label, caption, help, id, className, value, children, 
     if (!isValidElement<ComponentProps<"option">>(option) || option.props.disabled) return [];
     return [{ key: String(option.props.value ?? option.props.children), text: option.props.children }];
   });
-  if (!available.length) return null;
-  if (available.length > 2) {
+  const mode = choiceMode(available.length, available[0]?.key === String(value));
+  if (mode === "empty") return null;
+  if (mode === "menu") {
     const menu = (
       <select
         id={id}
@@ -40,7 +42,7 @@ export function Options({ label, caption, help, id, className, value, children, 
       menu
     );
   }
-  const fixed = available.length === 1 && available[0].key === String(value);
+  const fixed = mode === "fixed";
   const control = (
     <span data-help={help} aria-description={help} className="direct-options" role="group" id={id} aria-label={label}>
       {fixed ? (

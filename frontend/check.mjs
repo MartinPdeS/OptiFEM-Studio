@@ -1,10 +1,11 @@
+import "./sync-shared.mjs";
 import { Vector3 } from "three";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -12,8 +13,8 @@ const built = await build({
   write: false,
 });
 const {
-  tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
-  validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
+  spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
@@ -801,10 +802,10 @@ assert.throws(()=>resolve({...linked,domainBindings:{w:"width - width"}}),/Domai
 // Exercise the public renderer entry in isolation. Keep scientific arrays and
 // Three.js objects in the same realm, without a DOM, React or solver imports.
 const renderer = await build({
-  entryPoints: ["renderer/index.ts"], bundle: true, format: "esm", write: false, metafile: true,
+  entryPoints: ["vendor/scientific-renderer/index.ts"], bundle: true, format: "esm", write: false, metafile: true,
 });
 for (const path of Object.keys(renderer.metafile.inputs))
-  assert(/^(renderer\/|(?:.*\/)?node_modules\/three\/)/.test(path.replaceAll("\\", "/")), "Unexpected renderer dependency " + path);
+  assert(/^(vendor\/scientific-renderer\/|(?:.*\/)?node_modules\/three\/)/.test(path.replaceAll("\\", "/")), "Unexpected renderer dependency " + path);
 const { buildLayer } = await import("data:text/javascript;base64," + Buffer.from(renderer.outputFiles[0].contents).toString("base64"));
 const xyz = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
 const indices = new Uint32Array([0, 1, 2]);
@@ -881,3 +882,24 @@ for(const lessons of Object.values(tutorials))for(const lesson of lessons){
   extendEnd(box,.5,-1);
   assert.equal(box.center[2]-box.size[2]/2,-1);
 }
+
+const harmonic=spectrum(Array.from({length:64},(_,i)=>10+3*Math.cos(2*Math.PI*5*i/64)),63);
+assert.equal(harmonic[4].frequency,5/64);
+assert.ok(Math.abs(harmonic[4].amplitude-3)<1e-12);
+assert.equal(spectrum([1,1,1,1],3)[0].amplitude,0);
+assert.equal(spectrum([2,-2,2,-2],3)[1].amplitude,2);
+const weighted=distribution({volumes:[1,3],cells:[[0,1,2,3],[0,1,2,3]],points:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]]},{cellValues:[1,3]});
+assert.equal(weighted.bins.at(-1),.75);
+assert.equal(weighted.rms,Math.sqrt(7));
+assert.deepEqual(weighted.position,[.25,.25,.25]);
+
+assert.equal(polarization(1,0,0,1).ellipticity,45);
+assert.equal(polarization(1,0,0,-1).ellipticity,-45);
+assert.equal(polarization(1,0,1,0).azimuth,45);
+assert.equal(polarization(0,0,0,0),undefined);
+
+assert.deepEqual(designCases(4,5,[1,2]),[[4,5],[3,3],[3,7],[5,3],[5,7]]);
+const deviations=[{q:3},{q:5},{q:9}];
+assert.equal(scoreDesign(deviations,"q","Target",5),4);
+assert.equal(scoreDesign(deviations,"q","Maximize",0),3);
+assert.equal(scoreDesign(deviations,"q","Minimize",0),9);

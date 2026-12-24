@@ -1,4 +1,4 @@
-import { nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
+import { designCases, scoreDesign, nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
 import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Modal, NumberBox } from "./controls";
@@ -9,7 +9,7 @@ import { parameters, variants } from "./panels3";
 import { parameterList, runJob } from "./solver";
 import { resolve } from "./parameters";
 type Model = Project | Volume;
-type Sample = { model: Model; x: number; y: number; values: Record<string, number>; cells: number; seconds: number };
+type Sample = { cases:Record<string,number>[]; model: Model; x: number; y: number; values: Record<string, number>; cells: number; seconds: number };
 type Axis = { key: string; unit: string; value: number; set: (p: Model, n: number) => void };
 export function changePercent(a: number, b: number) {
   return a === b ? 0 : a === 0 ? Infinity : 100 * Math.abs((b - a) / a);
@@ -169,10 +169,10 @@ export function Experiment({ base, apply }: { base: Model; apply: (v: Model) => 
   return (
     <>
       <button className="experiment-open" onClick={() => setOpen(true)}>
-        Design & convergence ↗
+        Optimization & analysis ↗
       </button>
       {open && (
-        <Modal heading="Virtual laboratory" close={() => setOpen(false)}>
+        <Modal heading="Optimization & analysis" close={() => setOpen(false)}>
           <StudyLab
             base={base}
             apply={(m) => {
@@ -190,7 +190,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     base.format === 2
       ? parameterList(base).map((axis) => ({ ...axis, set: (p, n) => axis.set(p as Project, n) }))
       : Object.entries(parameters(base)).map(([key, [value, unit]]) => ({
-          key,
+          key: key.startsWith("size") ? base.items[+key.slice(4)].name+(["sphere","cylinder"].includes(base.items[+key.slice(4)].kind)?" · diameter":" · X") : key,
           unit,
           value,
           set: (p, n) => Object.assign(p, variants(p as Volume, { kind: "sweep", key, start: n, end: n, count: 2 })[0]),
@@ -229,12 +229,20 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
       },
     );
   }
-  const [search, setSearch] = useState(false);
-  const [random, randomize] = useState(false), [seed, reseed] = useState(42),
+  if (base.format===3) base.items.forEach((item,i)=>{
+    for (const axis of [1,2]) {
+      if (item.bindings?.[axis] || item.kind==="sphere" || (axis===1 && item.kind==="cylinder")) continue;
+      axes.push({key:item.name+" · "+"XYZ"[axis],unit:"µm",value:item.size[axis],
+        set:(model,v)=>{(model as Volume).items[i].size[axis]=v}});
+    }
+  });
+  const [study, chooseStudy] = useState(axes.length?"Optimize":"Refine mesh");
+  const search=study==="Optimize", random=study==="Monte Carlo", grid=study!=="Refine mesh";
+  const [target,setTarget]=useState(0), [margin,setMargin]=useState(0);
+  const [seed, reseed] = useState(42),
     [draws, setDraws] = useState(16), [bound, constrain] = useState(""),
     [side, direction] = useState("≤"), [threshold, setThreshold] = useState(0);
-  const [grid, design] = useState(false),
-    [count, size] = useState(3),
+  const [count, size] = useState(3),
     [tolerance, limit] = useState(1),
     [samples, save] = useState<Sample[]>([]),
     [metric, measure] = useState(""),
@@ -247,11 +255,13 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     [position, drag] = useState([0, 0]);
   const worker = useRef<AbortController | null>(null);
   useEffect(() => () => worker.current?.abort(), []);
+  const [single,fixSecond]=useState(false);
+  const one=search && (single || axes.length===1);
   const active = indices.map((i) => axes[i]);
   const duplicateWidth =
-    active.some((a) => a?.key === "Pair width") &&
+    !one && active.some((a) => a?.key === "Pair width") &&
     active.some((a) => a?.key.endsWith(" width") && a.key !== "Pair width");
-  const lists = active.map((a, i) =>
+  const lists = active.map((a, i) => one && i===1 ? [0,0] :
     Array.from(
       { length: count },
       (_, j) => (a?.value ?? 0) + ((Math.abs(a?.value ?? 0) || 1) * ((2 * j) / (count - 1) - 1) * span[i]) / 100,
@@ -280,13 +290,21 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     if (base.physics.electric === "current") known.push("Joule power (W/m)");
     if (base.physics.electric !== "off") known.push("Peak electric field (V/m)");
   }
+  const offsets = active.map((a,i)=>search && margin && !(one && i===1) ? (Math.abs(a?.value ?? 0)||1)*margin/100 : 0);
+  const caseCount=designCases(0,0,offsets).length;
   const labels = samples.length
-    ? Object.keys(samples[0].values).filter((key) => samples.every((s) => Number.isFinite(s.values[key])))
+    ? Object.keys(samples[0].values).filter((key) => samples.every((s) => s.cases.every(row=>Number.isFinite(row[key]))))
     : [...new Set([...known, ...(metric ? [metric] : [])])];
   const label = metric || known[0] || labels[0] || "";
   const values = samples.map((s) => s.values[label]);
+  const unitOf=(key:string)=>key.match(/\(([^()]*)\)$/)?.[1] ?? "";
   const constrained = !!bound && labels.includes(bound) && bound!==label;
-  const {available,frontier} = rankDesigns(values,goal==="Maximize",constrained?samples.map(s=>s.values[bound]):[],side==="≤",threshold);
+  function ranking(rows:Sample[], objective:string) {
+    const scores=rows.map(s=>scoreDesign(s.cases,objective,goal,target));
+    const limits=constrained?rows.map(s=>scoreDesign(s.cases,bound,side==="≤"?"Minimize":"Maximize",0)):[];
+    return {...rankDesigns(scores,goal==="Maximize",limits,side==="≤",threshold),scores,limits};
+  }
+  const {available,frontier,scores} = ranking(samples,label);
   const best = available[0];
   const sampleCount = random || search ? draws : count**2;
   const mean = values.reduce((sum,v)=>sum+v,0)/Math.max(1,values.length);
@@ -299,7 +317,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
     const model = structuredClone(base);
     if (model.format===3) delete model.bisections;
     active[0].set(model, x);
-    active[1].set(model, y);
+    if (!one) active[1].set(model, y);
     return model.format === 2 ? resolve(model) : prepare(model);
   }
   let preview = base,
@@ -307,7 +325,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
   if (grid && !sample)
     try {
       preview = variant(
-        ...(active.map((a, i) => a.value + ((Math.abs(a.value) || 1) * position[i]) / 100) as [number, number]),
+        ...(active.map((a, i) => one && i===1 ? 0 : a.value + ((Math.abs(a.value) || 1) * position[i]) / 100) as [number, number]),
       );
     } catch (e) {
       invalid = (e as Error).message;
@@ -335,46 +353,55 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           if (seen.has(key)) continue;
           seen.add(key);
         }
-        if (model.format === 3) {
-          const warnings = validate(model);
-          if (warnings.length) throw Error(warnings[0].message);
-        }
-        const prefix = rows.length + 1 + " / " + (grid && search ? draws : plan.length) + " · ";
-        status(prefix + "Solving");
         const start = performance.now();
-        const data = await runJob<Result | VolumeResult>(model, "solve", controller.signal, (msg) =>
-          status(prefix + msg),
-        );
-        if (controller.signal.aborted) return;
-        const metrics: Record<string, number> = Object.fromEntries(
-          "observables" in data
-            ? data.observables
-            : data.metrics.filter(
-                ([key]) =>
-                  ![
-                    "Free edges",
-                    "Relative residual",
-                    "Min. steps / λ",
-                    "Feedback iterations",
-                    "Temperature defect (K)",
-                  ].includes(key),
-              ),
-        );
-        for (const f of data.fields)
-          metrics["Peak |" + f.name + "| (" + f.unit + ")"] = (("cellValues" in f && f.cellValues) || f.values).reduce(
-            (a, v) => Math.max(a, Math.abs(v)),
-            0,
+        const cases:Record<string,number>[]=[];
+        let cells=0;
+        for (const [a,b] of designCases(x,y,offsets)) {
+          const candidate=cases.length ? variant(a,b) : model;
+          if (candidate.format === 3) {
+            const warnings = validate(candidate);
+            if (warnings.length) throw Error(warnings[0].message);
+          }
+          const prefix = rows.length + 1 + " / " + (grid && search ? draws : plan.length) + " · "+(caseCount>1?"Case "+(cases.length+1)+"/"+caseCount+" · ":"");
+          status(prefix + "Solving");
+
+          const data = await runJob<Result | VolumeResult>(candidate, "solve", controller.signal, (msg) =>
+            status(prefix + msg),
           );
+          if (controller.signal.aborted) return;
+          const metrics: Record<string, number> = Object.fromEntries(
+            "observables" in data
+              ? data.observables
+              : data.metrics.filter(
+                  ([key]) =>
+                    ![
+                      "Free edges",
+                      "Relative residual",
+                      "Min. steps / λ",
+                      "Feedback iterations",
+                      "Temperature defect (K)",
+                    ].includes(key),
+                ),
+          );
+          for (const f of data.fields)
+            metrics["Peak |" + f.name + "| (" + f.unit + ")"] = (("cellValues" in f && f.cellValues) || f.values).reduce(
+              (a, v) => Math.max(a, Math.abs(v)),
+              0,
+            );
+          if(!cases.length)cells=data.cells.length;
+          cases.push(metrics);
+        }
+        const metrics=cases[0];
         if (!objective) objective = Object.keys(metrics)[0];
-        if (!Number.isFinite(metrics[objective])) throw Error("Observable unavailable. Choose another quantity.");
-        const cells = data.cells.length;
+        if (!cases.every(row=>Number.isFinite(row[objective]))) throw Error("Observable unavailable. Choose another quantity.");
+
         if (!grid && rows.at(-1)?.cells === cells) continue;
-        rows.push({ model, x, y, cells, values: metrics, seconds: (performance.now() - start) / 1000 });
+        rows.push({ cases, model, x, y, cells, values: metrics, seconds: (performance.now() - start) / 1000 });
         save([...rows]);
         if (grid && search) {
-          const limits = constrained ? rows.map(s=>s.values[bound]) : [];
+          const {limits,available:feasible}=ranking(rows,objective);
           if (!limits.every(Number.isFinite)) throw Error("Constraint unavailable for this design.");
-          const feasible = rankDesigns(rows.map(s=>s.values[objective]),goal==="Maximize",limits,side==="≤",threshold).available;
+
           const centre = feasible[0] ?? limits.indexOf(side==="≤" ? Math.min(...limits) : Math.max(...limits));
           const next = nextDesign(lists,rows,centre);
           if (rows.length<draws && next.length) plan.push(next);
@@ -416,36 +443,29 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           </small>
         )}
         <fieldset disabled={!!stage}>
-          <div className="row">
-            {["Refine mesh", "Design grid"].map((text, i) => (
-              <button
-                key={text}
-                disabled={i === 1 && axes.length < 2}
-                aria-pressed={grid === !!i}
-                onClick={() => {
-                  design(!!i);
-                  reset();
-                }}
-              >
-                {text}
-              </button>
-            ))}
+          <div className="design-methods">
+            {["Optimize","Design grid","Monte Carlo","Refine mesh"].map(text=>
+              <button key={text} disabled={text==="Optimize" ? !axes.length : text!=="Refine mesh" && axes.length<2}
+                aria-pressed={study===text} onClick={()=>{chooseStudy(text);reset()}}>{text}</button>)}
           </div>
           {grid ? (
             <>
-              {active.map((a, i) => (
+              {search && axes.length>1 && <Options caption="Vary" label="Variable count" value={one?"1":"2"} onPick={v=>{fixSecond(v==="1");reset()}}>
+                <option value="1">One input</option><option value="2">Two inputs</option>
+              </Options>}
+              {active.slice(0,one?1:2).map((a, i) => (
                 <div key={i}>
                   <Options
                     caption={random || search ? "Input "+(i+1) : i ? "Rows" : "Columns"}
                     label={i ? "Row parameter" : "Column parameter"}
                     value={indices[i]}
                     onPick={(nextValue) => {
-                      choose(indices.map((v, k) => (k === i ? +nextValue : v)));
+                      choose(indices.map((v, k) => (k === i ? +nextValue : v===+nextValue ? indices[i] : v)));
                       reset();
                     }}
                   >
                     {axes.map((axis, j) => (
-                      <option key={j} value={j} disabled={indices[1 - i] === j}>
+                      <option key={j} value={j} disabled={!one && indices[1 - i] === j}>
                         {axis.key}{axis.unit && " · " + axis.unit}
                       </option>
                     ))}
@@ -478,10 +498,11 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                   </label>
                 </div>
               ))}
-              <Options label="Sampling" value={search?"search":random?"uniform":"grid"} onPick={v=>{setSearch(v==="search");randomize(v==="uniform");reset()}}>
-                <option value="grid">Grid</option><option value="search">Optimize</option><option value="uniform">Monte Carlo</option>
-              </Options>
-              {search ? <NumberBox label="Solve budget" min={3} max={100} integer value={draws} onChange={v=>{setDraws(v);reset()}}/> : random ? <>
+              {search ? <>
+                <NumberBox label="Design budget" min={3} max={100} integer value={draws} onChange={v=>{setDraws(v);reset()}}/>
+                <NumberBox label="Input tolerance" unit="%" min={0} max={50} value={margin} help="Check all four corners around each design. Offsets use the original input magnitudes or one unit at zero." onChange={v=>{setMargin(v);reset()}}/>
+                {margin>0 && <small>{caseCount*draws} solves maximum · worst sampled outcome</small>}
+              </> : random ? <>
                 <NumberBox label="Samples" min={2} max={100} integer value={draws} onChange={v=>{setDraws(v);reset()}}/>
                 <NumberBox label="Seed" min={0} max={4294967295} integer value={seed} onChange={v=>{reseed(v);reset()}}/>
                 <p>Independent uniform variation inside each range.</p>
@@ -496,7 +517,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                   reset();
                 }}
               />}
-              <p>Zero inputs span ± the selected percentage of one unit. Sliders preview values inside the grid.</p>
+
             </>
           ) : (
             <>
@@ -517,9 +538,10 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           {grid && (
             <Options label="Objective" value={goal} onPick={(nextValue) => optimize(nextValue)}>
               <option>Maximize</option>
-              <option>Minimize</option>
+              <option>Minimize</option><option>Target</option>
             </Options>
           )}
+          {grid && goal==="Target" && <NumberBox label="Target value" unit={unitOf(label)} value={target} onChange={setTarget}/>}
           {grid && (search || samples.length>0) && labels.length>1 && <>
             <Options caption="Constraint" label="Constraint" value={constrained?bound:""} onPick={v=>{constrain(v);setThreshold(samples[0]?.values[v]??0)}}>
               <option value="">None</option>
@@ -527,7 +549,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
             </Options>
             {constrained && <>
               <Options label="Constraint direction" value={side} onPick={direction}><option>≤</option><option>≥</option></Options>
-              <NumberBox label="Limit" value={threshold} onChange={setThreshold}/>
+              <NumberBox label="Limit" unit={unitOf(bound)} value={threshold} onChange={setThreshold}/>
             </>}
           </>}
         </fieldset>
@@ -559,7 +581,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
               </p>
             )}
             {grid ? (
-              search ? <><Geometry model={sample.model}/><CurvePlot values={values} selected={selected} pick={pick} /></> : random ? <p>Mean {numeric(mean,6)} · sample SD {values.length>1?numeric(spread,5):"—"} · {values.length} samples</p> :
+              search ? <><Geometry model={sample.model}/>{(margin>0 || goal==="Target") && <p>{margin>0?"Worst sampled ":""}{goal==="Target"?"absolute error":"value"} · {numeric(scores[selected],6)}</p>}<CurvePlot values={scores} selected={selected} pick={pick} /></> : random ? <p>Mean {numeric(mean,6)} · sample SD {values.length>1?numeric(spread,5):"—"} · {values.length} samples</p> :
               <Matrix columns={lists[0]} rows={lists[1]} values={values} pick={pick} selected={selected} />
             ) : (
               <>
@@ -573,14 +595,14 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
             {grid && constrained && <p>{available.length} of {samples.length} meet the limit · {frontier.size} Pareto designs</p>}
             {grid && best!==undefined && (
               <button disabled={!!stage} onClick={() => pick(best)}>
-                {goal === "Maximize" ? "Highest" : "Lowest"} sample · {numeric(values[best], 6)}
+                {goal === "Target" ? "Closest sample · error" : goal === "Maximize" ? "Highest sample" : "Lowest sample"} · {numeric(scores[best], 6)}
               </button>
             )}
             <div className="sample-list">
               {samples.map((s, i) => (
                 <button key={i} aria-pressed={i === selected} onClick={() => pick(i)}>
                   {grid && constrained && (frontier.has(i)?"Pareto · ":available.includes(i)?"":"Outside · ")}
-                  {grid ? numeric(s.x) + " × " + numeric(s.y) : s.cells + " cells"} · {numeric(values[i], 6)}{" "}
+                  {grid ? numeric(s.x) + (one?"":" × " + numeric(s.y)) : s.cells + " cells"} · {numeric(values[i], 6)}{" "}
                   {grid || !i
                     ? ""
                     : Number.isFinite(differences[i - 1])
@@ -590,7 +612,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                 </button>
               ))}
             </div>
-            <button disabled={!!stage} onClick={() => apply(sample.model)}>
+            <button disabled={!!stage || (grid && constrained && !available.includes(selected))} onClick={() => apply(sample.model)}>
               Use selected inputs
             </button>
             <button
@@ -599,14 +621,15 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
                   [
                     [
                       grid ? active[0].key + " (" + active[0].unit + ")" : "resolution factor",
-                      grid ? active[1].key + " (" + active[1].unit + ")" : "unused",
-                      "elements",
-                      "seconds",
+                      grid && !one ? active[1].key + " (" + active[1].unit + ")" : "unused",
+                      "case",
+                      "nominal elements",
+                      "design seconds",
                       ...Object.keys(sample.values),
                     ]
                       .map((header) => '"' + header.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"')
                       .join(","),
-                    ...samples.map((s) => [s.x, s.y, s.cells, s.seconds, ...Object.values(s.values)].join(",")),
+                    ...samples.flatMap(s=>designCases(s.x,s.y,offsets).map(([a,b],i)=>[a,b,i,s.cells,s.seconds,...Object.keys(sample.values).map(key=>s.cases[i][key])].join(","))),
                   ].join("\n"),
                   "study.csv",
                 )

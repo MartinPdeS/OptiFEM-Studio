@@ -4,12 +4,15 @@ import asyncio
 from contextlib import asynccontextmanager
 import numpy as np
 import OptiFEM
+from .bands import study_bands
+import subprocess
+from tempfile import TemporaryDirectory
 from ._version import __version__
 import json
 from pathlib import Path
 import sys
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -73,7 +76,7 @@ def application():
     @app.get("/api/devices")
     async def devices():
         """Expose optional studies supported by the installed engine."""
-        return {"ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
+        return {"bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
 
     @app.get("/api/examples")
     async def presets():
@@ -84,11 +87,27 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "bands", "assembly", "step") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
-                if action == "laboratory":
+                if action in ("assembly","step"):
+                    # Gmsh owns process-global native state and requires the main thread.
+                    with TemporaryDirectory() as folder:
+                        output=Path(folder)/("model.step" if action=="step" else "report.json")
+                        try:
+                            process = await run_in_threadpool(subprocess.run,[sys.executable,"-m","optifem_studio.assembly",str(output)],input=json.dumps(project),text=True,capture_output=True,timeout=60)
+                        except subprocess.TimeoutExpired as error:
+                            raise ValueError("Geometry processing timed out. Simplify the assembly.") from error
+                        if process.returncode:
+                            message=process.stderr.splitlines()
+                            raise ValueError(message[-1][:250] if process.returncode==1 and message else "Geometry processing failed. Check the solids and CAD installation.")
+                        result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
+                    if action=="step":
+                        return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
+                elif action == "bands":
+                    result = await run_in_threadpool(study_bands, project=project)
+                elif action == "laboratory":
                     if laboratory is None or not isinstance(project, dict):
                         raise ValueError("Provide a study with a laboratory-enabled engine.")
                     result = await run_in_threadpool(laboratory.run_experiment, study=project["study"], parameters=project.get("parameters"))

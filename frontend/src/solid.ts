@@ -50,7 +50,7 @@ export type Volume = {
   maxMinutes?: number;
   compute?: "auto" | "direct" | "cpu" | "metal" | "cuda";
   workers?: number;
-  linearSolver?: "auto" | "direct" | "iterative" | "fgmres";
+  linearSolver?: "auto" | "direct" | "iterative" | "fgmres" | "matrix_free" | "auxiliary";
   ellipticity?: number;
   shell?: number;
   order?: number;
@@ -811,7 +811,7 @@ export function parseVolume(input: unknown): Volume {
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
     (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
     (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
-    (p.linearSolver !== undefined && !["auto", "direct", "iterative", "fgmres"].includes(p.linearSolver)) ||
+    (p.linearSolver !== undefined && !["auto", "direct", "iterative", "fgmres", "matrix_free", "auxiliary"].includes(p.linearSolver)) ||
     (p.ramPercent !== undefined && (!Number.isFinite(p.ramPercent) || p.ramPercent < 5 || p.ramPercent > 80)) ||
     (p.maxMinutes !== undefined && (!Number.isFinite(p.maxMinutes) || p.maxMinutes < 0 || p.maxMinutes > 1440)) ||
     (p.waveSteps !== undefined && (!Number.isFinite(p.waveSteps) || p.waveSteps < 2 || p.waveSteps > 24)) ||

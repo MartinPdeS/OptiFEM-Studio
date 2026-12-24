@@ -60,3 +60,18 @@ export function nextDesign(bounds: number[][], samples: {x:number;y:number}[], b
   }
   return [];
 }
+
+export function designCases(x:number,y:number,offsets:number[]) {
+  const cases=[[x,y]];
+  if (offsets.some(Boolean)) {
+    for(const dx of offsets[0]?[-offsets[0],offsets[0]]:[0])
+      for(const dy of offsets[1]?[-offsets[1],offsets[1]]:[0]) cases.push([x+dx,y+dy]);
+  }
+  return cases;
+}
+
+export function scoreDesign(cases:Record<string,number>[],key:string,goal:string,target:number) {
+  const values=cases.map(row=>row[key]);
+  if(goal==="Target")return Math.max(...values.map(v=>Math.abs(v-target)));
+  return goal==="Maximize"?Math.min(...values):Math.max(...values);
+}

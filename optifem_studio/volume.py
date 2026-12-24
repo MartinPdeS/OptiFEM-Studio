@@ -75,6 +75,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         extended[2] += layers
     bricks = prod(map(int, extended))
     scalable = mode in ("heat", "current", "static", "joule") and not transient and not project.get("equations") and project.get("feedback") is None
+    large_guide = mode == "wave" and project.get("linearSolver") in ("matrix_free", "auxiliary")
     if scattering:
         resources = ScatteringBudget.from_project(project=project, order=order)
         budget = resources.mesh_capacity
@@ -82,10 +83,17 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
     else:
         large = scalable and project.get("compute") in ("cpu", "metal", "cuda")
-        brick_limit = 2000 if mode == "wave" else 90000 if large and project.get("compute") == "cpu" else 24000 if large else 12000
+        brick_limit = 16000 if large_guide else 2000 if mode == "wave" else 90000 if large and project.get("compute") == "cpu" else 24000 if large else 12000
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
-        budget = 16000 if mode == "wave" else 540000 if large and project.get("compute") == "cpu" else 200000 if large else 100000
+        budget = 96000 if large_guide else 16000 if mode == "wave" else 540000 if large and project.get("compute") == "cpu" else 200000 if large else 100000
+    if large_guide:
+        # Keep a third of available RAM as the ceiling for this job, including
+        # retained mesh, complex Krylov basis and optional nodal factorizations.
+        available, _ = available_memory()
+        budget = min(budget, max(0, (available // 3 - 128) * 32))
+        if bricks * 6 > budget:
+            raise ValueError(f"Guide preview exceeds the current memory allowance of {budget:,} tetrahedra.")
     if scalable and bricks > 24000 and project.get("compute") == "cpu":
         available, _ = available_memory()
         allowance = 6144 if project.get("structural") is not None else 4096
@@ -171,6 +179,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
 
     if scattering or (solve and mode == "wave"):
         solver = project.get("linearSolver", "auto")
+        if solver == "auxiliary":
+            from importlib.util import find_spec
+
+            if find_spec("scipy") is None or find_spec("OptiFEM.auxiliary") is None:
+                raise ValueError("Auxiliary GMRES requires an updated OptiFEM with SciPy. Choose Automatic or install OptiFEM[scipy].")
         index = coefficient(key="n", high=100)
         loss = coefficient(key="loss", low=0, high=50)
     if scattering:

@@ -92,7 +92,7 @@ def test_construction(volume):
         calculate(project=volume, solve=True)
 
 
-@pytest.mark.parametrize("method", ["direct","fgmres"])
+@pytest.mark.parametrize("method", ["direct","fgmres","matrix_free"] + (["auxiliary"] if hasattr(fem, "solve_bloch_3d") else []))
 def test_wave_volume(volume,method):
     """Exclude computational absorber cells from the physical display grid."""
     volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16],linearSolver=method)
@@ -100,6 +100,18 @@ def test_wave_volume(volume,method):
     assert len(result["points"]) == 5 * 5 * 17
     assert max(map(max, result["cells"])) < len(result["points"])
     assert abs(complex(*result["ports"]["S11"])) < 0.01
+
+
+def test_large_guide_budget(volume, monkeypatch):
+    """Large iterative guides retain the preview and memory safety checks."""
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=0, grid=[10, 10, 28], linearSolver="matrix_free")
+    assert len(calculate(project=volume, solve=False)["cells"]) == 16800
+    with pytest.raises(ValueError,match="bricks"):
+        calculate(project=volume | {"linearSolver":"direct"}, solve=False)
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (512, False))
+    with pytest.raises(ValueError,match="memory allowance"):
+        calculate(project=volume, solve=False)
 
 
 def test_fitted_box(volume):

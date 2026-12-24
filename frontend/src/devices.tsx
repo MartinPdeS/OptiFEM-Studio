@@ -1,3 +1,4 @@
+import { Bands } from "./Bands";
 import { useEffect, useState } from "react";
 import { FlaskConical } from "lucide-react";
 import { Laboratory, type Study } from "./Laboratory";
@@ -102,9 +103,10 @@ const devices: Device[] = [
 export function Devices({ bend }: { bend: () => void }) {
   const [studies, populate] = useState<Record<string, Study>>({});
   const [active, choose] = useState<string>();
+  const [bands, enableBands] = useState(false);
   const [ring, enableRing] = useState(false);
   useEffect(() => {
-    fetch("/api/devices").then(response => response.json()).then(data => { enableRing(data.ring === true); populate(data.laboratory ?? {}); choose(Object.keys(data.laboratory ?? {})[0]); }).catch(() => enableRing(false));
+    fetch("/api/devices").then(response => response.json()).then(data => { enableBands(data.bands === true); enableRing(data.ring === true); populate(data.laboratory ?? {}); choose(Object.keys(data.laboratory ?? {})[0]); }).catch(() => enableRing(false));
   }, []);
   const [open, show] = useState(false),
     [index, select] = useState(0);
@@ -119,6 +121,7 @@ export function Devices({ bend }: { bend: () => void }) {
           <div className="study-lab">
             <div>
               {Object.keys(studies).length > 0 && <p>Digital laboratory</p>}
+              {bands && <button aria-pressed={active==="bands"} onClick={()=>choose("bands")}>3D photonic bands</button>}
               {Object.entries(studies).map(([id, study]) => (
                 <button key={id} aria-pressed={active === id} onClick={() => choose(id)}>{study.title}</button>
               ))}
@@ -131,7 +134,7 @@ export function Devices({ bend }: { bend: () => void }) {
                 </button>
               ))}
             </div>
-            {active ? <Laboratory key={active} id={active} study={studies[active]} /> : index === -1 ? <RingStudy /> : <Response bend={bend} key={index} device={devices[index]} />}
+            {active === "bands" ? <Bands /> : active ? <Laboratory key={active} id={active} study={studies[active]} /> : index === -1 ? <RingStudy /> : <Response bend={bend} key={index} device={devices[index]} />}
           </div>
         </Modal>
       )}

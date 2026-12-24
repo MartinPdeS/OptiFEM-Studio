@@ -1,6 +1,8 @@
 """Studio HTTP and WebSocket integration tests."""
 
+from importlib.util import find_spec
 from fastapi.testclient import TestClient
+import OptiFEM
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -254,3 +256,38 @@ def test_laboratory_controls():
             result = client.post(route, json={"study": "trap", "parameters": {"power": 30}}).json()
             assert result["parameters"]["power"] == 30
             assert result["metrics"]["Depth (kBT)"] == pytest.approx(3.42632, rel=1e-5)
+
+
+def test_periodic_bands():
+    """Check cubic dispersion, field shape and bounded inputs."""
+    with TestClient(create_app()) as client:
+        route = "/api/section/bands"
+        if not client.get("/api/devices").json().get("bands"):
+            pytest.skip("Requires the 3D bands engine")
+        for invalid in [{"cell":"missing"}, {"index":-1}, {"point":21}, {"cutoff":20}]:
+            assert client.post(route, json=invalid).status_code == 400
+        report = client.post(route, json={"index":1}).json()
+        assert report["frequency"][4][0] == pytest.approx(.5)
+        assert len(report["fields"]["H"]) == 24**3
+        assert client.post(route, json={"index":1,"point":0}).json()["fields"] == {}
+
+
+def test_assembly_export():
+    """Preserve subtraction, physical size and overlapping layers in STEP."""
+    if find_spec("gmsh") is None:
+        pytest.skip("Optional Gmsh")
+    if not hasattr(OptiFEM.CAD,"export_step"):
+        pytest.skip("Needs the assembly-enabled engine")
+    box=dict(name="Plate",op="layer",kind="box",center=[0,0,0],size=[2,2,1])
+    hole=dict(box,op="subtract",center=[0,0,0],size=[1,1,2])
+    rib=dict(box,name="Rib",center=[1,0,0],size=[1,1,1])
+    with TestClient(create_app()) as client:
+        route="/api/section/"
+        for bad in ([],[hole],[dict(box,kind="bad")]):
+            assert client.post(route+"assembly",json=bad).status_code==400
+        report=client.post(route+"assembly",json=[box,hole,rib]).json()
+        assert report["volumes"]==pytest.approx([3.,1.])
+        assert report["overlaps"][0]==pytest.approx([0,1,.5])
+        output=client.post(route+"step",json=[box,hole,rib])
+        assert output.headers["content-type"]=="model/step"
+        assert output.content.startswith(b"ISO-10303-21;")

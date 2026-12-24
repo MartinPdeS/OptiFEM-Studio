@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { bindOrbit, type StudioCamera } from "../renderer";
+import { bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
 import { meshFaces } from "./tetra";
 import { palettes, fraction } from "./fieldScale";

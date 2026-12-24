@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Use pinned Scientific-Renderer and Scientific-Studio sources. Separate result snapshots, far-field plots, phase playback and panel resizing from the workspace.
+
+- Add target and tolerance optimization, dimensioned extrusion sketches, assembly inspection, model history and STEP export.
+
+- Explore periodic photonic bands, inspect probe spectra and field distributions, and run larger iterative TEM guides.
+
 ## [0.15.0] - 2026-12-24
 
 - Add twelve 3D examples with geometry and field previews. Find the woodpile, slab, channel, vacancy and mirror cavity under Photonic crystals.

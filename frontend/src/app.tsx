@@ -1,3 +1,4 @@
+import { readLightTheme, saveTheme } from "../vendor/scientific-studio";
 import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
 import { physicsKind } from "./modes";
@@ -99,7 +100,7 @@ function App() {
   const seq = useRef(1),
     input = useRef<HTMLInputElement>(null);
   const [modal, show] = useState(""),
-    [light, theme] = useState(localStorage.getItem("theme") === "light");
+    [light, theme] = useState(readLightTheme("theme"));
   document.documentElement.classList.toggle("light", light);
   const active = tabs.find((t) => t.id === id)!;
   useEffect(() => {
@@ -227,7 +228,7 @@ function App() {
         )}
         onShortcuts={() => show("Keyboard shortcuts")}
         onTheme={() => {
-          localStorage.setItem("theme", light ? "dark" : "light");
+          saveTheme("theme", !light);
           theme(!light);
         }}
         mountActions={mountActions}

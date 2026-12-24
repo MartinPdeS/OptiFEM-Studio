@@ -643,3 +643,15 @@
 
 .adaptive-outcome { flex-wrap:wrap; }
 .adaptive-outcome small { flex-basis:100%; color:var(--mute); }
+
+.sketch-edit { display:grid; gap:8px; margin-top:12px; }
+.sketch-edit .spread, .assembly-report>div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sketch-edit button[aria-pressed=true] { color:var(--blue); background:var(--tint); }
+.assembly-report { display:grid; gap:12px; width:100%; overflow-wrap:anywhere; }
+.assembly-report>div { padding-bottom:6px; border-bottom:1px solid var(--line); }
+.assembly-report b { white-space:nowrap; }
+.assembly-hit { color:#eba451; }
+
+.modal:has(.assembly-report) { width:min(520px,94vw); overflow:auto; max-height:86dvh; }
+.assembly-report details>button { display:flex; width:100%; justify-content:space-between; height:auto; white-space:normal; padding:8px; }
+.assembly-report summary { cursor:pointer; padding:6px 0; }

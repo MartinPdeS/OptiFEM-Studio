@@ -1,4 +1,4 @@
-import type { Layer, Scale } from "../renderer";
+import type { Layer, Scale } from "../vendor/scientific-renderer";
 import { formatQuantity } from "./quantities";
 import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";

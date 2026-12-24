@@ -69,3 +69,4 @@ export function mountViewport(host: HTMLElement, options: Options) {
     },
   };
 }
+export { fraction } from "./scale";

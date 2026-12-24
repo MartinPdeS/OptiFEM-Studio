@@ -1,0 +1,159 @@
+type Value = [number, number];
+const lengthUnits: Record<string, number> = { nm: 0.001, um: 1, µm: 1, mm: 1000, m: 1e6 };
+const tokenPattern = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_µ]\w*|[^\s]/g;
+export function evaluate(source: string, vars: Map<string, Value>, scales = lengthUnits, lexer = tokenPattern) {
+  if (source.length > 180) throw Error("Expression too long");
+  const tokens = source.match(lexer) ?? [];
+  let i = 0;
+  function term(level = 0): Value {
+    const t = tokens[i++];
+    let v: Value;
+    if (t === "(") {
+      v = term();
+      if (tokens[i++] !== ")") throw Error("Expected )");
+    } else if (t === "-" || t === "+") {
+      const [a, b] = term(3);
+      v = [t === "-" ? -a : a, b];
+    } else if (vars.has(t)) v = vars.get(t)!;
+    else if (Number.isFinite(Number(t)))
+      v = Object.hasOwn(scales, tokens[i]) ? [Number(t) * scales[tokens[i++]], 1] : [Number(t), 0];
+    else throw Error("Unknown parameter " + (t ?? ""));
+    while (i < tokens.length) {
+      const op = tokens[i],
+        rank = op === "+" || op === "-" ? 1 : op === "*" || op === "/" ? 2 : 0;
+      if (rank <= level) break;
+      i++;
+      const [a, b] = term(rank);
+      if (rank === 1 && v[1] !== b) throw Error("Different dimensions cannot be added");
+      v = op === "*" ? [v[0] * a, v[1] + b] : op === "/" ? [v[0] / a, v[1] - b] : [v[0] + (op === "+" ? a : -a), b];
+    }
+    if (!Number.isFinite(v[0])) throw Error("Non-finite result");
+    return v;
+  }
+  const result = term();
+  if (i !== tokens.length || !Number.isFinite(result[0])) throw Error("Invalid expression: " + source);
+  return result;
+}
+
+export function expressions(input: string) {
+  const vars = new Map<string, Value>();
+  const definitions = new Map<string, string>();
+  for (const line of input.split("\n").filter((x) => x.trim())) {
+    const match = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
+    if (!match || definitions.has(match[1]) || Object.hasOwn(lengthUnits, match[1])) throw Error("Use unique names, one per line");
+    definitions.set(match[1], match[2]);
+  }
+  const visiting = new Set<string>();
+  function visit(name: string) {
+    if (vars.has(name)) return;
+    if (visiting.has(name)) throw Error("Circular parameter reference involving " + name);
+    visiting.add(name);
+    const source = definitions.get(name)!;
+    for (const token of source.match(tokenPattern) ?? []) {
+      if (definitions.has(token)) visit(token);
+    }
+    vars.set(name, evaluate(source, vars));
+    visiting.delete(name);
+  }
+  for (const name of definitions.keys()) visit(name);
+  return {
+    vars,
+    length: (expr: string) => {
+      const [v, d] = evaluate(expr, vars);
+      if (d !== 1) throw Error("Use a length, e.g. 500 nm");
+      return +v.toPrecision(12);
+    },
+  };
+}
+// Prefix only the numerator. In particular, TW/m³ is still per cubic metre.
+const prefixes = ["a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E"];
+const units = new Map<string, { symbol: string; index: number }>();
+for (const symbol of [
+  "m", "s", "Hz", "V", "A", "C", "W", "J", "Pa", "V/m", "A/m²", "C/m²", "S/m",
+  "W/m²", "W/m³", "W/m K", "W/m/K", "W/m²/K", "J/m³/K", "m/V",
+]) {
+  prefixes.forEach((prefix, index) => units.set(prefix + symbol, { symbol, index }));
+}
+
+// Shift the decimal exponent directly to avoid displaying 0.1 * 1e-6 rounding noise.
+function shift(value: number, power: number) {
+  if (!power || !value) return value;
+  const [digits, exponent = "0"] = String(value).split("e");
+  return Number(digits + "e" + (Number(exponent) + power));
+}
+
+export function displayQuantity(value: number, unit: string, scaleWith = 0) {
+  const source = units.get(unit);
+  const magnitude = Math.max(Math.abs(value), Math.abs(scaleWith));
+  if (!source || !Number.isFinite(value) || !magnitude || (magnitude >= 0.1 && magnitude < 1000)) {
+    return { value, unit };
+  }
+  const exponent = Number(magnitude.toExponential().split("e")[1]);
+  const index = Math.max(0, Math.min(prefixes.length - 1, source.index + Math.floor(exponent / 3)));
+  return { value: shift(value, (source.index - index) * 3), unit: prefixes[index] + source.symbol };
+}
+
+function literal(text: string, shown: string, stored: string) {
+  const match = text.trim().match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/);
+  if (!match) return NaN;
+  const value = Number(match[1]);
+  const unit = match[2] || shown;
+  if (unit === stored) return value;
+  const from = units.get(unit.replace(/^u/, "µ"));
+  const to = units.get(stored);
+  if (!from || !to || from.symbol !== to.symbol) return NaN;
+  const result = shift(value, (from.index - to.index) * 3);
+  return value && !result ? NaN : result;
+}
+
+export function parseQuantity(text: string, shown: string, stored: string) {
+  const direct = literal(text, shown, stored);
+  if (!Number.isNaN(direct)) return direct;
+  // Bare arithmetic uses the displayed unit. Explicit units must yield one
+  // power of the requested quantity, even when the display prefix changes.
+  const scales: Record<string, number> = {};
+  if (stored) scales[stored] = 1;
+  const target = units.get(stored);
+  if (target) {
+    for (const [unit, source] of units) {
+      if (source.symbol !== target.symbol) continue;
+      scales[unit] = shift(1, (source.index - target.index) * 3);
+      if (unit.startsWith("µ")) scales["u" + unit.slice(1)] = scales[unit];
+    }
+  }
+  const suffixes = Object.keys(scales).map((u) => u.replace(/[.*+?^\$\{\}()|[\]\\]/g, "\\$&"));
+  const lexer = new RegExp(
+    [/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, ...suffixes, /\S/.source].join("|"), "g",
+  );
+  try {
+    const [value, power] = evaluate(text.replaceAll("×", "*").replaceAll("−", "-"), new Map(), scales, lexer);
+    if (power === 1) return +value.toPrecision(14);
+    if (power !== 0 || text.match(lexer)?.some((token) => Object.hasOwn(scales, token))) return NaN;
+    return literal(String(+value.toPrecision(14)), shown, stored);
+  } catch {
+    return NaN;
+  }
+}
+
+export function formatQuantity(value: number, unit: string, places = 7) {
+  const display = displayQuantity(+value.toPrecision(places), unit);
+  return (display.value + " " + display.unit).trim();
+}
+
+
+// Preferences remain usable when browser storage is disabled.
+export function readLightTheme(key: string) {
+  try { return localStorage.getItem(key) === "light"; }
+  catch { return false; }
+}
+
+export function saveTheme(key: string, light: boolean) {
+  try { localStorage.setItem(key, light ? "light" : "dark"); }
+  catch { /* The host still applies the current theme in memory. */ }
+}
+
+export function choiceMode(count: number, selected: boolean, limit = 2) {
+  if (!count) return "empty";
+  if (count > limit) return "menu";
+  return count === 1 && selected ? "fixed" : "buttons";
+}
