@@ -5,3 +5,5 @@ recursive-include frontend *.ts *.tsx *.mjs *.json *.html *.css *.py
 prune frontend/node_modules
 recursive-include docs *.rst *.py *.svg *.png
 recursive-include tests *.py
+include ruff.toml AGENTS.md
+include CITATION.cff .zenodo.json pytest.ini .coveragerc

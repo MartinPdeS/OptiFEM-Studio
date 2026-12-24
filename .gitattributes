@@ -1,0 +1,4 @@
+* text=auto
+docs/** linguist-documentation
+optifem_studio/assets/** linguist-generated
+frontend/package-lock.json linguist-generated

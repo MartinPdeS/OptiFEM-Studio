@@ -81,6 +81,8 @@ for source builds and screenshot generation.
 Contributing
 ------------
 
+|mps-ci| |mps-coverage|
+
 For development setup, tests, and pull requests, see the `contributing guide <https://github.com/MartinPdeS/OptiFEM-Studio/blob/HEAD/CONTRIBUTING.md>`__.
 
 Contact
@@ -116,10 +118,20 @@ OptiFEM-Studio is licensed under `MIT <https://github.com/MartinPdeS/OptiFEM-Stu
    :alt: Latest PyPI release date
    :target: https://pypi.org/project/optifem-studio/#history
 
-.. |mps-docs| image:: https://img.shields.io/badge/Docs-read-282D35?style=flat&labelColor=282D35&logoColor=white&label=Docs&logo=readthedocs&color=505E70
+.. |mps-docs| image:: https://img.shields.io/github/actions/workflow/status/MartinPdeS/OptiFEM-Studio/deploy_documentation.yml?style=flat&labelColor=282D35&logoColor=white&label=Docs&logo=readthedocs
    :height: 22px
    :alt: Documentation
    :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/
+
+.. |mps-ci| image:: https://img.shields.io/github/actions/workflow/status/MartinPdeS/OptiFEM-Studio/tests.yml?style=flat&labelColor=282D35&logoColor=white&label=Tests&logo=githubactions
+   :height: 22px
+   :alt: Tests
+   :target: https://github.com/MartinPdeS/OptiFEM-Studio/actions/workflows/tests.yml
+
+.. |mps-coverage| image:: https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMartinPdeS%2FOptiFEM-Studio%2Fpython-coverage-comment-action-data%2Fbadge.svg&query=%28%2F%2F%2A%5Blocal-name%28%29%3D%27text%27%5D%29%5Blast%28%29%5D%2Ftext%28%29&style=flat&labelColor=282D35&logoColor=white&label=Coverage&logo=codecov&color=505E70
+   :height: 22px
+   :alt: Test coverage
+   :target: https://htmlpreview.github.io/?https://github.com/MartinPdeS/OptiFEM-Studio/blob/python-coverage-comment-action-data/htmlcov/index.html
 
 .. |mps-conda| image:: https://img.shields.io/conda/vn/martinpdes/optifem-studio?style=flat&labelColor=282D35&logoColor=white&label=Conda&logo=anaconda&color=286A50
    :width: 110px

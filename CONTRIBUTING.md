@@ -33,3 +33,8 @@ Add release notes under Unreleased, fetch tags and run `make release-check`.
 From a clean checkout, `make release patch` (or `minor` or `major`) creates
 a version commit and annotated tag and pushes both. The tag workflow runs
 checks before publishing the Python package, Conda package and versioned docs.
+
+Run `make help` for developer commands. Use `make quality` for Ruff and README
+checks, `make coverage` for the terminal and XML reports, and `make build`
+to build and validate both distributions. `make clean` removes build outputs,
+coverage reports and tool caches.

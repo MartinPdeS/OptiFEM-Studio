@@ -4,7 +4,18 @@ INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
 RELEASE_KIND := $(filter major minor patch,$(MAKECMDGOALS))
 PORT ?= 8050
 
-.PHONY: editable frontend test browser check quality docs screenshots previews build serve readme release-check tag release major minor patch
+.PHONY: help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews build serve readme release-check tag release major minor patch
+
+help:
+	@echo "Development: editable quality test coverage check docs build clean"
+	@echo "Maintenance: readme readme-check release-check tag release"
+	@echo "Studio: frontend frontend-check browser serve screenshots previews"
+
+coverage:
+	$(PYTHON) -m pytest --cov=optifem_studio --cov-report=term-missing --cov-report=xml:coverage.xml
+
+clean:
+	$(RM) -r build dist htmlcov .pytest_cache .ruff_cache .coverage coverage.xml
 
 editable:
 	$(PYTHON) -m pip install --group dev -e ".[testing,documentation,previews]"
@@ -14,16 +25,24 @@ frontend:
 	npm --prefix frontend test
 	npm --prefix frontend run build
 
+frontend-check:
+	@set -eu; output=$$(mktemp -d); trap 'rm -rf "$$output"' EXIT; \
+	STUDIO_OUT="$$output" $(MAKE) frontend; \
+	for asset in "$$output"/*; do cmp "$$asset" "optifem_studio/assets/$${asset##*/}" || { echo "Run make frontend to refresh the bundle"; exit 1; }; done
+
 test:
 	$(PYTHON) -m pytest
 
 browser:
 	$(PYTHON) tests/browser_smoke.py
 
-check: frontend quality test release-check
+check: frontend-check quality test release-check
 	$(PYTHON) tools/check_examples.py
 
-quality:
+quality: readme-check
+	$(PYTHON) -m ruff check optifem_studio tests tools
+
+readme-check:
 	$(PYTHON) -m martinpdes_maintenance.cli readme --check
 
 docs:
@@ -40,6 +59,7 @@ previews:
 
 build: frontend
 	$(PYTHON) -m build
+	$(PYTHON) -m twine check --strict dist/*
 
 readme:
 	$(PYTHON) -m martinpdes_maintenance.cli readme
