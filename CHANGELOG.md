@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-24
+
 - Add twelve 3D examples with geometry and field previews. Find the woodpile, slab, channel, vacancy and mirror cavity under Photonic crystals.
 
 - Give planar and volume projects distinct colors and illustrations, and move project actions above the full-width example gallery.
@@ -146,7 +148,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.15.0
 [0.14.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.14.0
 [0.13.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.13.0
 [0.12.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.12.0
