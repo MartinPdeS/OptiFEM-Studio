@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
 - Render whole-body boundary conditions directly on CAD solids to keep curved electrodes smooth and selectable.
 - Add a heated microring experiment with a thermal mesh section, cold and heated transmission spectra, gap optimization and JSON export when the engine supports Microring.
 
@@ -134,7 +136,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.14.0
 [0.13.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.13.0
 [0.12.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.12.0
 [0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
