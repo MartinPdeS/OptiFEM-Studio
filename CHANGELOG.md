@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-24
+
 - Use pinned Scientific-Renderer and Scientific-Studio sources. Separate result snapshots, far-field plots, phase playback and panel resizing from the workspace.
 
 - Add target and tolerance optimization, dimensioned extrusion sketches, assembly inspection, model history and STEP export.
@@ -154,7 +156,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.0
 [0.15.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.15.0
 [0.14.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.14.0
 [0.13.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.13.0
