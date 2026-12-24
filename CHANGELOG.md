@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
 - Fit curved sections and improve tetrahedral quality on locally sized steady models with OptiFEM 0.17.
 - Link domain dimensions and centers, preserve expressions during extrusion and sweep independent parameters.
 
@@ -91,7 +93,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.8.0
 [0.7.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.7.0
 [0.6.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.6.0
 [0.5.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.5.0
