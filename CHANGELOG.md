@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
 - Support local tetrahedron refinement, replay and coarsening in scalar volume studies.
 - Add thermal expansion, constrained design searches and profile editing.
 - Run saved projects in batch mode and export richer engineering reports.
@@ -123,7 +125,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.12.0
 [0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
 [0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
 [0.9.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.1
