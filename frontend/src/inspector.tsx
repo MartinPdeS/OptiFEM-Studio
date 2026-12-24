@@ -1,7 +1,8 @@
+import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
 import { Bindings } from "./bindings";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
-import { BookOpen, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
+import { History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import type { Project, Result } from "./model";
@@ -13,7 +14,6 @@ import "./inspector.css";
 
 export type InspectorPage = "Checks" | "Equations" | "Runs" | "Publish" | "Parameters";
 type Props = {
-  openLibrary: () => void;
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
   verified: (run: VerifiedRun) => void;
@@ -40,7 +40,6 @@ type Props = {
 
 export function Inspector({
   verified,
-  openLibrary,
   ref,
   locate,
   model,
@@ -86,6 +85,7 @@ export function Inspector({
     data && ("volumes" in data ? data.quality.minimum : data.quality.reduce((min, q) => Math.min(min, q), Infinity)),
     [data]);
   const inspected = solved ?? model;
+  const benchmark = flagships.get(inspected.name);
   const blocked = warnings.some((item) => item.severity === "Error");
   const groups = new Map<string, Finding[]>();
   for (const warning of warnings) {
@@ -98,16 +98,6 @@ export function Inspector({
   return (
     <>
       <div className="workspace-actions">
-        <button
-          data-action="library"
-          aria-label="Material library"
-          title="Material library"
-          disabled={busy}
-          onClick={openLibrary}
-        >
-          <BookOpen />
-          <span>Material library</span>
-        </button>
         <button
           data-action="checks"
           aria-label="Checks"
@@ -199,8 +189,15 @@ export function Inspector({
                       <CircleCheck /> No issues detected
                     </p>
                   )}
-
-
+                  {benchmark && (
+                    <details className="example-reference">
+                      <summary>Original example · {inspected.name}</summary>
+                      <strong>{benchmark.quantity}</strong>
+                      <p>{benchmark.settings}</p>
+                      <b>{benchmark.values}</b>
+                      <p>{benchmark.interpretation}</p>
+                    </details>
+                  )}
                   {data && (
                     <>
                       <p>

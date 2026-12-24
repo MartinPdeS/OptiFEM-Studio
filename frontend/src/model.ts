@@ -57,6 +57,7 @@ export type Project = {
   study: { wavelength: number; target: number; res: number; order: number; count: number };
 };
 export type Result = {
+  tracking?: {confidence:number[]; degenerate:boolean[]};
   engine?: string;
   cells: [number, number, number][];
   labels: number[];

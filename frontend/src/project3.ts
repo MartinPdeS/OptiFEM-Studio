@@ -26,6 +26,8 @@ export function assign(p: Volume, i: number, id: string) {
   const mat = i < 0 ? p.bg : p.items[i].mat;
   // A volumetric heat source belongs to its region.
   delete mat.alpha;
+  delete mat.capacity;
+  delete mat.thermalSlope;
   if ("spectrum" in mat) delete mat.spectrum;
   if ("model" in mat) delete mat.model;
   Object.assign(mat, source.mat, { q: mat.q });
@@ -185,7 +187,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     if (m.spectrum && (p.physics==="wave" || p.physics==="scattering") &&
         (p.wavelength*1000<m.spectrum.rows[0][0] || p.wavelength*1000>m.spectrum.rows.at(-1)![0]))
       issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
-    const required: Exclude<keyof Medium,"alpha">[] =
+    const required: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">[] =
       p.physics === "joule"
         ? ["k", "sigma"]
         : p.physics === "heat"

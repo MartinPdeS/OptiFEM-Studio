@@ -25,7 +25,7 @@ the browser and solve it locally with the
 
 .. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/examples-gallery.png
 
-   Preview of the upcoming example gallery. Each thumbnail shows a computed field from a 2D or 3D simulation.
+   Eight engineering examples, each illustrated with a computed 2D or 3D field.
 
 
 Documentation

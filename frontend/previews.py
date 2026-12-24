@@ -1,5 +1,6 @@
 """Generate offline example thumbnails from the same models the editor loads."""
 
+import argparse
 import base64
 import io
 import json
@@ -11,6 +12,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 import numpy as np
 from PIL import Image, ImageDraw
+from flagships import VIEWS, illustrate
 from optifem_studio.builder import calculate
 from optifem_studio.studio import _simulate
 
@@ -33,9 +35,35 @@ if __name__ == "__main__":
             text=True,
         )
     )
-    images = {}
-    captions = {}
+    slicer = (
+        subprocess.check_output(
+            [
+                "node_modules/.bin/esbuild",
+                "src/tetra.ts",
+                "--bundle",
+                "--platform=node",
+                "--format=cjs",
+            ],
+            text=True,
+        )
+        + """
+    const {mesh,field,axis,plane=0}=JSON.parse(require("fs").readFileSync(0,"utf8"));
+    const projected=field && displayField(mesh,field,field.quadratic?"quadratic":"material");
+    const cut=section(mesh,field?.values??[],axis,plane,false,[],projected?.corner);
+    console.log(JSON.stringify([cut.vertices,cut.triangles,cut.intensity]));
+    """
+    )
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--flagships", action="store_true", help="Refresh only the eight flagship studies")
+    options = parser.parse_args()
+    images, captions = {}, {}
+    if options.flagships:
+        original = Path("src/previews.ts").read_text()
+        images, captions = [json.JSONDecoder().raw_decode(part)[0] for part in original.split(" = ")[1:]]
+
     for model in models:
+        if options.flagships and (not model or model["name"] not in VIEWS):
+            continue
         if model is None:
             name = "EME cavity"
             captions[name] = "Port powers"
@@ -66,6 +94,10 @@ if __name__ == "__main__":
         else:
             name = model["name"]
             data = calculate(project=model, solve=True)
+            if name in VIEWS:
+                images[name], captions[name] = illustrate(model=model, data=data, slicer=slicer)
+                print(name, captions[name], flush=True)
+                continue
             physics = model["physics"]
             if name == "Diffusion relay":
                 quantity = "Signal"
@@ -148,26 +180,14 @@ if __name__ == "__main__":
             text=True,
         )
     )
-    slicer = (
-        subprocess.check_output(
-            [
-                "node_modules/.bin/esbuild",
-                "src/tetra.ts",
-                "--bundle",
-                "--platform=node",
-                "--format=cjs",
-            ],
-            text=True,
-        )
-        + """
-    const {mesh,field,axis}=JSON.parse(require("fs").readFileSync(0,"utf8"));
-    const projected=field && displayField(mesh,field,field.quadratic?"quadratic":"material");
-    const cut=section(mesh,field?.values??[],axis,0,false,[],projected?.corner);
-    console.log(JSON.stringify([cut.vertices,cut.triangles,cut.intensity]));
-    """
-    )
     for model in volumes:
         name = model["name"]
+        if options.flagships and name not in VIEWS:
+            continue
+        if name in VIEWS:
+            images[name], captions[name] = illustrate(model=model, data=calculate(project=model, solve=True), slicer=slicer)
+            print(name, captions[name], flush=True)
+            continue
         quantity = {
             "heat": "Temperature",
             "joule": "Current density",

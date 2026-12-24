@@ -318,3 +318,47 @@ def test_zero_power_refinement(volume):
     study = refine_study(project=volume, quantity="Joule power (W)", levels=3)["data"]["refinement"]
     assert study["reason"] == "Level limit reached"
     assert all(row["change"] is None for row in study["history"])
+
+
+def test_transient_heat_reference(volume):
+    """Match the 1D insulated-tip slab solution at 2 µs and check step refinement."""
+    volume.update(physics="heat", grid=[8, 6, 6], transient=dict(initial=300, duration=2000, steps=4))
+    volume["bg"].update(q=5e11, capacity=2e6)
+    # Exact thickness-averaged rise for a step source, fixed bottom and insulated top.
+    roots = (np.arange(100) + 0.5) * np.pi
+    reference = 2/3 - 4 * np.sum(np.exp(-0.25 * roots**2) / roots**4)
+    errors = []
+    for steps in (4, 8, 16):
+        volume["transient"]["steps"] = steps
+        result = calculate(project=volume, solve=True)
+        history = np.array(result["timeline"]["samples"][0])
+        assert history.shape == (steps + 1, len(result["points"]))
+        np.testing.assert_allclose(history[0], 300)
+        np.testing.assert_allclose(history[:, np.array(result["points"])[:, 2] == -1], 300)
+        assert np.allclose(history[-1], result["fields"][0]["values"])
+        mean = np.average(history[-1][result["cells"]].mean(axis=1), weights=result["volumes"])
+        errors.append(abs(mean - 300 - reference))
+    assert errors[0] > errors[1] > errors[2] and errors[-1] < 0.01
+    volume["bg"]["thermalSlope"] = 0.02
+    hotter_conductor = calculate(project=volume, solve=True)
+    assert max(hotter_conductor["fields"][0]["values"]) < history[-1].max()
+    volume["bg"]["thermalSlope"] = -0.5
+    with pytest.raises(ValueError, match="nonpositive"):
+        calculate(project=volume, solve=True)
+
+
+def test_transient_joule(volume):
+    """Validate electrical power, feedback direction and independence from the heat-only path."""
+    volume["transient"] = dict(initial=300, duration=2000, steps=8)
+    base = calculate(project=volume, solve=True)
+    assert dict(base["metrics"])["Joule power (W)"] == pytest.approx(12e-6)
+    volume["feedback"] = 0.01
+    coupled = calculate(project=volume, solve=True)
+    assert 0 < dict(coupled["metrics"])["Joule power (W)"] < 12e-6
+    assert 300 < max(coupled["fields"][0]["values"]) < max(base["fields"][0]["values"])
+    volume["bg"]["alpha"] = 0
+    override = calculate(project=volume, solve=True)
+    np.testing.assert_allclose(override["timeline"]["samples"], base["timeline"]["samples"])
+    volume["transient"]["steps"] = 0
+    with pytest.raises(ValueError, match="time steps"):
+        calculate(project=volume, solve=True)

@@ -31,8 +31,8 @@ export function Verification({
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   if (
-    model.equations ||
-    (model.format === 2 ? model.transient || model.physics.optical : ["scattering", "wave"].includes(model.physics))
+    model.equations || model.transient ||
+    (model.format === 2 ? model.physics.optical : ["scattering", "wave"].includes(model.physics))
   )
     return null;
   const quantities = ("volumes" in data ? data.metrics : data.observables)

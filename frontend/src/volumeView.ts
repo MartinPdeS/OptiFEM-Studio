@@ -80,6 +80,7 @@ export function volumeFigure(
     quality: string;
     meshView?: string;
     range?: number[];
+    thresholdRange?: [number,number];
     log: boolean;
     overlay: boolean;
     cross: boolean;
@@ -138,10 +139,11 @@ export function volumeFigure(
   const normal = view === "Slice" || view === "Clip" ? options.normal : undefined;
   const plane =
     (normal ? normal.reduce((sum, n, i) => sum + Math.abs(n) * p.size[i], 0) : p.size[axis]) * (position - 0.5);
-  const threshold = low + (high - low) * level;
+  const [base, ceiling] = options.thresholdRange ?? [low,high];
+  const threshold = base + (ceiling - base) * level;
   const layers = p.items.filter((s) => s.op === "layer");
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
-  if (view === "Slice" && options.ghost) {
+  if ((view === "Slice" || view === "Isosurface") && options.ghost) {
     let skin = skins.get(r);
     if (!skin) {
       const triangles = meshFaces(r, (i) => labels[i] || -1);

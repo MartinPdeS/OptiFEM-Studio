@@ -76,7 +76,7 @@ export function MeasurementSummary({
   const slopes = useMemo(() => {
     if (!history || history.duration <= 0) return [];
     const samples = history.samples[0];
-    const peaks = samples.map((row) => Math.max(...row));
+    const peaks = samples.map(row => row.reduce((peak,v)=>Math.max(peak,v),-Infinity));
     const rate = (Math.max(...peaks.slice(1).map((v, i) => v - peaks[i])) * (peaks.length - 1)) / history.duration;
     return [
       ["Peak over time", numeric(Math.max(...peaks)) + " K"],

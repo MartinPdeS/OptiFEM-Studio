@@ -1,8 +1,10 @@
 """Studio project geometry, boundary data and shared-mesh field calculations."""
 
+from dataclasses import replace
 from time import perf_counter
 import numpy as np
 import OptiFEM
+from OptiFEM.tracking import track_modes
 from OptiFEM.materials import AnisotropicMaterial
 from OptiFEM.waveguide import Waveguide
 from OptiFEM.multiphysics import CurrentSolver, ElectricalProperties, ElectrostaticSolver, MultiphysicsMaterial, ThermalProperties, ThermalSolver
@@ -53,7 +55,7 @@ def _boundaries(*, solver, conditions):
             raise ValueError("Unknown boundary condition.")
 
 
-def calculate(*, project, solve, progress=None):
+def calculate(*, project, solve, progress=None, branch=None):
     """Mesh or solve a local Studio project.
 
     Parameters
@@ -67,6 +69,8 @@ def calculate(*, project, solve, progress=None):
 
     progress : callable, optional
         Receive stage names before each enabled physics solve.
+    branch : list, optional
+        Mutable single-entry history of aligned vector modes for this sweep.
 
     Returns
     -------
@@ -324,6 +328,16 @@ def calculate(*, project, solve, progress=None):
             symmetry_x=boundaries["left"],
             symmetry_y=boundaries["bottom"],
         )
+        if branch is not None:
+            # Equal connectivity alone is insufficient on a moving geometry.
+            # Reuse the common quadrature path for unchanged physical meshes.
+            if branch and np.array_equal(branch[0].space.points, modes.space.points) and np.array_equal(branch[0].space.cells, modes.space.cells):
+                modes = replace(modes, space=branch[0].space)
+            modes = track_modes(results=[*branch, modes], minimum_overlap=0.6)[-1]
+            branch[:] = [modes]
+            indices = modes.effective_indices
+            result["tracking"] = dict(confidence=modes.tracking_confidence.tolist(),
+                                      degenerate=[bool(np.count_nonzero(abs(indices - n) <= 1e-8) > 1) for n in indices])
         result["diagnostics"] = dict(unknowns=modes.system_size, residuals=modes.residual_history)
         result["phasors"] = []
         for index, neff in enumerate(modes.effective_indices):

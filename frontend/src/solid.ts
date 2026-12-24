@@ -1,7 +1,9 @@
+import { metals } from "./materials/metals";
+import { opticalSample } from "./spectra";
 import { Project, Point } from "./model";
 
 export type Vec = [number, number, number];
-export type Medium = { alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
+export type Medium = { capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
 export type NamedPlane = { body: string; plane: string };
 export type Patch = { meshId: string; region?: number; faces: Vec[] };
@@ -23,6 +25,7 @@ export type Body = {
 };
 export type Volume = {
   format: 3;
+  transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
   parameters?: string;
@@ -64,6 +67,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  timeline?: import("./model").Result["timeline"];
   engine?: string;
   points: Vec[];
   meshId: string;
@@ -121,6 +125,10 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
   else if (kind === "joule") delete model.feedback;
 }
 export const volumeCatalog = [
+  ["Photonic crystal cavity", "Maxwell", "Detune a half-wave defect between two periodic dielectric mirrors."],
+  ["Transient microheater", "Coupled", "Track electrothermal warm-up in a narrow resistive film during a 100 ns voltage step."],
+  ["Plasmonic nanorod dimer", "Maxwell", "Drive two gold rods along their length and inspect the field in the 40 nm gap."],
+  ["Microchip cooling", "Thermal", "Compare thermal management of a microchip with and without a buried heat spreader."],
   ["Buried heat source", "Thermal", "Trace heat from a buried heater through a spreading plate."],
   ["Perforated bridge", "Coupled", "Inspect current crowding and Joule heating around a bore."],
   ["Dielectric sphere", "Electrical", "Find where the electric field peaks around a dielectric inclusion."],
@@ -129,13 +137,13 @@ export const volumeCatalog = [
   ["Dielectric slab", "Maxwell", "Vary the slab thickness and compare reflection and transmission."],
   ["Scattering post", "Maxwell", "Guided TEM wave along an off-center cylinder’s axis."],
   ["Broadside cylinder", "Maxwell", "Illuminate a finite cylinder from the side in free space."],
-  ["Mie sphere", "Maxwell", "Compare scattering and absorption with a homogeneous sphere reference."],
+  ["Mie sphere", "Maxwell", "Check nanoparticle scattering against the Mie reference of 0.00882 µm²."],
   ["Bragg reflector", "Maxwell", "Reflect a guided wave with three quarter-wave layers."],
   ["Twin bead capacitor", "Electrical", "Bias two spherical electrodes and map the field in the narrow gap."],
   ["Insulated microheater", "Thermal", "Compare a hot core inside an insulating shell with a bare heater."],
   ["Self-heating microbridge", "Coupled", "Drive a narrow resistive neck and test how self-heating changes the power."],
   ["Thermal vias", "Thermal", "Trace heat down three pillars to a cooled base."],
-  ["Comb capacitor", "Electrical", "Explore fringing fields between interleaved fingers at 1 V."],
+  ["Comb capacitor", "Electrical", "Measure interdigitated capacitance and resolve fringing across 125 nm gaps."],
   ["Fabry-Perot cavity", "Maxwell", "Detune a pair of dielectric mirrors and follow the standing wave."],
   ["Blank volume", "Custom", "Start with an empty domain and build your own 3D model."],
 ] as const;
@@ -175,6 +183,74 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Photonic crystal cavity": {
+      p.physics = "wave";
+      p.size = [0.25, 0.25, 2];
+      p.grid = [4, 4, 48];
+      // Two high-index layers per mirror, separated by quarter-wave air gaps.
+      for (const z of [-0.75, -1 / 3, 1 / 3, 0.75]) {
+        const film = body("box", [0.25, 0.25, 1 / 6]);
+        film.center[2] = z;
+        film.name = "Mirror layer " + (p.items.length + 1);
+        film.mat.n = 1.5;
+        p.items.push(film);
+      }
+      break;
+    }
+    case "Transient microheater": {
+      p.physics = "joule";
+      p.bg.sigma = 1e-4;
+      p.voltage = 1.5;
+      p.transient = { duration: 100, steps: 24, initial: p.temperature };
+      const film = body("box", [4, 0.5, 0.2]);
+      film.name = "Resistive film";
+      film.mat.sigma = 1600;
+      film.mat.capacity = 2e6;
+      film.mat.k = 8;
+      p.items.push(film);
+      break;
+    }
+    case "Plasmonic nanorod dimer": {
+      p.physics = "scattering";
+      p.wavelength = 0.8;
+      p.size = [0.8, 0.8, 0.8];
+      p.grid = [6, 6, 6];
+      p.waveSteps = 6;
+      p.linearSolver = "direct";
+      p.shell = 2;
+      p.order = 1;
+      p.angles = [0, 0, 90];
+      for (const side of [-1, 1]) {
+        const rod = body("box", [0.06, 0.06, 0.14]);
+        rod.center[2] = side * 0.09;
+        rod.meshSize = 0.03;
+        rod.name = side < 0 ? "Lower rod" : "Upper rod";
+        const spectrum = { source: "Au · Johnson & Christy", rows: metals.Au };
+        Object.assign(rod.mat, opticalSample(spectrum, p.wavelength * 1000), { spectrum });
+        p.items.push(rod);
+      }
+      break;
+    }
+    case "Microchip cooling": {
+      p.size = [8, 6, 2];
+      p.grid = [16, 12, 8];
+      const plate = body("box", [7, 5, 0.25]);
+      plate.name = "Heat spreader";
+      plate.center[2] = 0.125;
+      plate.mat.k = 130;
+      p.items.push(plate);
+      for (const x of [-1.5, 1.5]) {
+        for (const y of [-1, 1]) {
+          const tile = body("box", [2, 1, 0.5]);
+          tile.name = "Core " + p.items.length;
+          tile.center = [x, y, 0.5];
+          tile.mat.k = 55;
+          tile.mat.q = x < 0 && y > 0 ? 2e14 : 8e13;
+          p.items.push(tile);
+        }
+      }
+      break;
+    }
     case "Comb capacitor": {
       p.physics = "static";
       p.voltage = 1;
@@ -394,8 +470,16 @@ export function extrude(section: Project): Volume {
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  if (p.transient !== undefined) {
+    const t = p.transient;
+    if (!t || !["heat","joule"].includes(p.physics) || p.equations || !Number.isInteger(t.steps) || t.steps<1 || t.steps>200 ||
+        !Number.isFinite(t.duration) || t.duration<1e-6 || t.duration>1e12 || !Number.isFinite(t.initial) || t.initial<0 || t.initial>1e6)
+      throw Error("Invalid transient volume settings.");
+  }
   const vector = (v: Vec) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   const medium = (m: Medium) =>
+    (m.capacity===undefined || (Number.isFinite(m.capacity) && m.capacity>=1 && m.capacity<=1e12)) &&
+    (m.thermalSlope===undefined || (Number.isFinite(m.thermalSlope) && Math.abs(m.thermalSlope)<=1)) &&
     (m.alpha===undefined || (Number.isFinite(m.alpha) && Math.abs(m.alpha)<=1)) && Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));
   if (
     p.media !== undefined &&

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Feature eight engineering studies with computed thumbnails, paired mesh figures and numerical references in Checks. Add a photonic crystal cavity, gold nanorod dimer, transient microheater and four-core chip.
+
+- Assign sourced material data from a shared offline catalog in Materials. Inspect dispersion, filter by study and keep custom definitions in the library.
+
+- Solve 3D time-dependent heat and Joule studies with temperature-dependent thermal conductivity and electrothermal feedback.
+- Play and record temperature histories, export probe traces and measure the volume above a fixed isosurface threshold.
+- Track optical modes by field overlap during section sweeps and withhold dispersion for ambiguous branches.
+
 ## [0.9.1] - 2026-12-24
 
 - Choose from four illustrated mesh resolutions in 2D and 3D, with a Custom indicator for manual spacing.

@@ -18,9 +18,10 @@ const maxCharacters = 4 * 1024 * 1024;
 
 export function runJob<T>(
   project: object,
-  action: "solve" | "mesh" | "refine",
+  action: "solve" | "mesh" | "refine" | "track",
   signal: AbortSignal,
   progress: (stage: string) => void,
+  sample?: (data: Result) => void,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -47,6 +48,9 @@ export function runJob<T>(
     socket.onmessage = (event) => {
       if (signal.aborted) return;
       const msg = JSON.parse(event.data);
+      if (msg.sample && sample) {
+        try { sample(msg.sample); } catch(error) { reject(error); socket.close(); }
+      }
       if (msg.stage) progress(msg.stage);
       if (msg.error) reject(new Error(msg.error));
       if (msg.result) {
@@ -69,7 +73,7 @@ export function runJob<T>(
     };
   });
 }
-export type Scan = { key: string; unit: string; labels: string[]; rows: number[][] };
+export type Scan = { tracking?: NonNullable<Result["tracking"]>[]; key: string; unit: string; labels: string[]; rows: number[][] };
 export function parameterList(p: Project) {
   const variables: { key: string; unit: string; set: (project: Project, n: number) => void; value: number }[] = [];
   p.equations?.forEach((row, i) => {

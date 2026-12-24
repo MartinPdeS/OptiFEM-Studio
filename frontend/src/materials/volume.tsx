@@ -1,3 +1,5 @@
+import { Library } from "./MaterialBrowser";
+import { assignVolume, type Study } from "./library";
 import { SpectrumInput } from "./SpectrumInput";
 import { formatQuantity } from "../quantities";
 import { useState } from "react";
@@ -10,7 +12,7 @@ import { indexAt, solids } from "../parameters";
 import { color, numeric } from "../model";
 import type { Medium, VolumeSelection } from "../solid";
 
-const labels: Record<Exclude<keyof Medium,"alpha">, [string, string]> = {
+const labels: Record<Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">, [string, string]> = {
   n: ["Refractive index", ""],
   loss: ["Extinction κ", ""],
   eps: ["Relative ε", ""],
@@ -26,9 +28,16 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
   const optical = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
   const targets = [selected, ...extra.filter((i) => i !== selected && items.includes(i))];
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
+  const study:Study = {
+    fields: p.physics === "scattering" || p.physics === "wave"
+      ? p.physics === "scattering" && p.irradiance !== undefined ? ["n","k"] : ["n"]
+      : p.physics === "joule" ? ["sigma","k"] : [p.physics === "heat" ? "k" : p.physics === "static" ? "eps" : "sigma"],
+    nm: p.wavelength*1000,
+    lossless: targets.includes(-1),
+  };
   const canAssign = p.media!.length > 1;
   const pair = items.length === 2 && p.media!.length === 2;
-  const fields: Exclude<keyof Medium,"alpha">[] =
+  const fields: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">[] =
     p.physics === "wave" || p.physics === "scattering"
       ? p.physics === "scattering" && p.irradiance !== undefined
         ? ["n", "loss", "k"]
@@ -99,6 +108,11 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
           </Options>
         </div>
       )}
+      {!p.equations && <Library study={study} editor="Project materials"
+        target={targets.length>1 ? targets.length+" regions" : p.items[selected]?.name ?? "Domain"}
+        assign={item=>edit(d=>assignVolume(d,targets,item,study))}>
+        <ProjectMaterials p={p} selected={selected} edit={edit}/>
+      </Library>}
       {mixed ? null : p.equations ? (
         <RegionCoefficients rows={p.equations} region={items.indexOf(selected)} />
       ) : (
@@ -130,14 +144,14 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
     </>
   );
 }
-export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">) {
+function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">) {
   const [chosen, pick] = useState(materialId(p, selected));
   const [query, filter] = useState("");
   const items = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))];
   const id = chosen && p.media!.some((m) => m.id === chosen) ? chosen : materialId(p, selected);
   const entry = p.media!.find((m) => m.id === id)!;
   const assigned = items.filter((i) => materialId(p, i) === entry.id);
-  function property(k: Exclude<keyof Medium,"alpha">) {
+  function property(k: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">) {
     return (
       <NumberBox
         key={k}
@@ -300,7 +314,17 @@ export function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "s
           {p.feedback!==undefined && <MaterialSlope fallback={p.feedback} value={entry.mat.alpha}
             set={alpha=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.alpha=alpha})}/>}
         </Group>
-        <Group name="Thermal properties">{property("k")}</Group>
+        <Group name="Thermal properties">
+          {property("k")}
+          {p.transient && <>
+            <NumberBox label="Heat capacity" unit="J/m³ K" min={1} max={1e12} value={entry.mat.capacity ?? 2e6}
+              help="Volumetric heat capacity for time-dependent studies."
+              onChange={v=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.capacity=v})}/>
+            <NumberBox label="Conductivity slope" unit="1/K" min={-1} max={1} value={entry.mat.thermalSlope ?? 0}
+              help="Time-dependent heat transfer uses k(T) = k₀ [1 + β (T − 293.15 K)]. Enter the fractional slope β."
+              onChange={v=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.thermalSlope=v})}/>
+          </>}
+        </Group>
       </div>
     </div>
   );

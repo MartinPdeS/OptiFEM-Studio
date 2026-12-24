@@ -538,7 +538,7 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; 
     </Group>
   );
 }
-export function Study3({ p, study, setStudy }: { p: Volume; study: Series; setStudy: (s: Series) => void }) {
+export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
@@ -555,16 +555,35 @@ export function Study3({ p, study, setStudy }: { p: Volume; study: Series; setSt
             ? "Compare 4, 8, 12 and 16 output layers."
             : "Choose a single solve or compare solutions across parameter values or mesh sizes."
         }
-        value={study.kind}
+        value={p.transient ? "time" : study.kind}
         choices={{
           single: "Single solve",
+          ...(!p.equations && ["heat","joule"].includes(p.physics) ? {time:"Time dependent"} : {}),
           sweep: "Parameter sweep",
           convergence: "Mesh convergence",
           sensitivity: "Sensitivity",
           ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
         }}
-        onChange={(k) => update(key, k as StudyKind)}
+        onChange={k => {
+          if(k==="time"){
+            edit(d=>{d.transient={duration:1000,steps:20,initial:d.temperature}});
+            update(key,"single");
+          } else {
+            if(p.transient) edit(d=>{delete d.transient});
+            update(key,k as StudyKind);
+          }
+        }}
       />
+      {p.transient && <>
+        <NumberBox label="Duration" unit="ns" min={1e-6} max={1e12} value={p.transient.duration}
+          onChange={v=>edit(d=>{d.transient!.duration=v})}/>
+        <NumberBox label="Time steps" min={1} max={200} integer value={p.transient.steps}
+          help="Implicit steps of equal length. Refine the time grid to check accuracy."
+          onChange={v=>edit(d=>{d.transient!.steps=v})}/>
+        <NumberBox label="Initial temperature" unit="K" min={0} max={1e6} value={p.transient.initial}
+          help="The fixed sink temperature applies from the first frame."
+          onChange={v=>edit(d=>{d.transient!.initial=v})}/>
+      </>}
       {["sweep", "sensitivity"].includes(study.kind) && (
         <>
           <Choice

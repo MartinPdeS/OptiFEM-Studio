@@ -248,3 +248,20 @@
 .verify-study table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
 .verify-study :is(th,td) {text-align:right;padding:5px 2px}
 .verify-study :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+.inspector-panel .example-reference {
+  margin: 10px 0;
+  padding: 6px 12px;
+  background: var(--area);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.inspector-panel .example-reference summary {
+  display: list-item;
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--accent,var(--blue));
+}
+.example-reference b {
+  font-variant-numeric: tabular-nums;
+}

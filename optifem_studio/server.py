@@ -78,8 +78,15 @@ def application():
         try:
             payload = await socket.receive_text()
             if len(payload.encode()) > _LIMIT:
-                await socket.close(code=1009)
-                return
+                try:
+                    request = json.loads(payload) if len(payload.encode()) <= 41 * _LIMIT else {}
+                    batch = request["project"]
+                    if (request["action"] != "track" or not isinstance(batch, list) or not 2 <= len(batch) <= 41
+                            or any(len(json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()) > _LIMIT for m in batch)):
+                        raise ValueError
+                except (KeyError, ValueError, TypeError, RecursionError):
+                    await socket.close(code=1009)
+                    return
 
             async def stream():
                 """Isolate a calculation so a native factorization can be interrupted."""
@@ -107,6 +114,10 @@ def application():
                             try:
                                 process.kill()
                             except ProcessLookupError:
+                                pass
+                            # A cancelled sweep may have paused the pipe transport
+                            # halfway through a large sample. Drain it before wait.
+                            while await process.stdout.read(1024 * 1024):
                                 pass
                             await process.wait()
 

@@ -10,6 +10,7 @@ Choose a starting point
 -----------------------
 
 * **First time here?** :doc:`Install Studio and solve a model <getting_started>`.
+* **Looking for a worked problem?** :doc:`Explore eight engineering studies <flagships>`.
 * **Designing a waveguide?** :doc:`Draw a cross section <drawing>` and :doc:`compare designs <studies>`.
 * **Working with electrodes or heat sinks?** :doc:`Assign surfaces in 3D <volume>`.
 * **Sharing a simulation?** :doc:`Save a project or export results <workspace>`.
@@ -25,8 +26,10 @@ and cannot open COMSOL files.
    :maxdepth: 2
 
    Start <getting_started>
+   Flagship studies <flagships>
    Examples <examples>
    Workspace <workspace>
+   Material library <materials>
    2D models <drawing>
    3D models <volume>
    Studies <studies>

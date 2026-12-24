@@ -15,7 +15,20 @@ def emit(*, stage):
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin.buffer)
-        if request["action"] == "refine":
+        if request["action"] == "track":
+            models = request["project"]
+            if not isinstance(models, list) or not 2 <= len(models) <= 41:
+                raise ValueError("Choose 2–41 optical samples.")
+            branch = []
+            for index, model in enumerate(models):
+                if not isinstance(model, dict) or model.get("format") != 2 or model.get("equations") or not model["physics"]["optical"]:
+                    raise ValueError("Tracking requires a 2D optical study.")
+                emit(stage=f"Tracking modes · {index + 1}/{len(models)}")
+                sample = calculate(project=model, solve=True, progress=emit, branch=branch)
+                print(json.dumps({"sample": sample}, allow_nan=False, separators=(",", ":")), flush=True)
+                del sample
+            result = measured = {"count": len(models)}
+        elif request["action"] == "refine":
             options = request["project"]
             result = refine_study(project=options["model"], quantity=options["quantity"], tolerance=options["tolerance"], progress=emit)
             measured = result["data"]

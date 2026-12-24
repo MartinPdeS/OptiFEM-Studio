@@ -27,7 +27,7 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    To cut a hole, draw a circle after the layer and choose **Subtract**
    under **Combine**. **Union** and **Intersect** also modify the
    preceding layer and use its material. Operations apply in order.
-#. Select the equations in **Physics**. Open **Material library** to
+#. Select the equations in **Physics**. Open **Materials → Material library → My templates** to
    save a named template in this browser. In **Materials**, select the
    background or a layer and choose **Assign a copy**. Shift-click
    multiple layers to assign the same template to each one. Changes
@@ -281,8 +281,9 @@ Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.
 
 Select **Sweep**, choose a variable, start, stop and sample count, then
-click **Run sweep** in the top bar. Each sample solves a copy of the drawing. Compare
-modes by field shape because the plotted mode numbers follow solver rank.
+click **Run sweep** in the top bar. Each sample solves a copy of the drawing. During an optical sweep, Studio
+:doc:`tracks modal branches by field overlap <engineering>`. Check the
+field shapes when two effective indices approach one another.
 Use **Stop** to interrupt an editor calculation. Completed sweep samples
 remain available for CSV export until the next edit or sweep.
 
@@ -330,9 +331,9 @@ as sweep inputs.
 Choose materials
 ^^^^^^^^^^^^^^^^
 
-Open **Material library** and select silicon to inspect its wavelength
-range. In **Materials**, select one rail and Shift-click the other.
-Choose silicon under **Assign a copy**. Change the study wavelength
+In **Materials**, select one rail and Shift-click the other.
+Open the :doc:`material library <materials>`, search for silicon, inspect
+its wavelength range and choose **Assign to 2 regions**. Change the study wavelength
 to update the real refractive index. The library links to sources including
 the `silicon fit by Salzberg and Villa <https://refractiveindex.info/?shelf=main&book=Si&page=Salzberg>`_
 and `fused silica fit by Malitson <https://refractiveindex.info/?shelf=main&book=SiO2&page=Malitson>`_.
@@ -408,7 +409,7 @@ and 0.70 µm.
 
 Insulated edges are allowed on all four sides. Prescribed temperatures
 apply from the initial frame. Check each region's volumetric heat capacity
-in **Materials**. The default is 2 × 10⁶ J/(m³ K). Use **Material library**
+in **Materials**. The default is 2 × 10⁶ J/(m³ K). Use **Material library → My templates**
 to define a different value. Sources and material properties stay constant.
 The solver uses Crank–Nicolson for the insulated two-pulse profile and
 backward Euler otherwise. Refine both the mesh and the time steps to

@@ -4,12 +4,12 @@ INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
 RELEASE_KIND := $(filter major minor patch,$(MAKECMDGOALS))
 PORT ?= 8050
 
-.PHONY: help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews build serve readme release-check tag release major minor patch
+.PHONY: help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews flagships build serve readme release-check tag release major minor patch
 
 help:
 	@echo "Development: editable quality test coverage check docs build clean"
 	@echo "Maintenance: readme readme-check release-check tag release"
-	@echo "Studio: frontend frontend-check browser serve screenshots previews"
+	@echo "Studio: frontend frontend-check browser serve screenshots previews flagships"
 
 coverage:
 	$(PYTHON) -m pytest --cov=optifem_studio --cov-report=term-missing --cov-report=xml:coverage.xml
@@ -53,6 +53,9 @@ serve:
 
 screenshots:
 	$(PYTHON) tools/screenshots.py --port $(PORT)
+
+flagships:
+	$(PYTHON) tools/check_flagships.py --refine
 
 previews:
 	cd frontend && $(INTERPRETER) previews.py

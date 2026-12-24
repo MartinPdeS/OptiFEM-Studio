@@ -1,3 +1,4 @@
+import { flagships } from "./flagships";
 import { recoverVolume } from "./recovery";
 import { Options } from "./options";
 import { Devices } from "./devices";
@@ -27,7 +28,7 @@ const gallery = [
     .map(([name, group, hint]) => ({ name, group, hint, dimension: "3D" as const })),
 ];
 const featured = [
-  "Comb capacitor",
+  ...flagships.keys(),
   "Heat capacity race",
   "Reactive screen",
   "Fabry-Perot cavity",
@@ -63,7 +64,7 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
   const terms = query.toLowerCase().trim().split(/\s+/);
   const browsing = !query.trim() && !topic && dimension === "All";
   const visible = gallery.filter((model) => {
-    const text = [model.name, model.group, model.hint, model.dimension, captions[model.name]].join(" ").toLowerCase();
+    const text = [model.name, model.group, model.hint, model.dimension, captions[model.name], flagships.has(model.name) ? "flagship" : ""].join(" ").toLowerCase();
     return (
       (dimension === "All" || dimension === model.dimension) &&
       (!topic || topic === model.group) &&

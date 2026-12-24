@@ -8,6 +8,7 @@ from .builder import _number
 from OptiFEM import FunctionSpace, solve_scattering_3d
 from ._resources import ScatteringBudget
 from OptiFEM.fullwave import solve_maxwell_3d
+from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
 
@@ -33,6 +34,9 @@ def calculate_volume(*, project, solve, progress=None):
     """
     started = perf_counter()
     mode = "heat" if "equations" in project else project["physics"]
+    transient = project.get("transient")
+    if transient is not None and (not isinstance(transient, dict) or mode not in ("heat", "joule") or "equations" in project):
+        raise ValueError("Time dependence requires heat transfer or Joule heating.")
     if project["format"] != 3 or mode not in (
         "heat",
         "static",
@@ -450,6 +454,20 @@ def calculate_volume(*, project, solve, progress=None):
             raise ValueError("Choose an electrode axis.")
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=_number(value=project["voltage"]))
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
+    if transient is not None:
+        history, flux, bias, residual, iterations = thermal_history(
+            project=project, heat=heat, electric=electric if mode == "joule" else None,
+            labels=labels, media=media, compute=compute, progress=progress,
+        )
+        result["timeline"] = dict(duration=transient["duration"], samples=[history[:, keep].tolist()],
+                                  ranges=[[float(history.min()), float(history.max())]])
+        result["thermalResidual"] = residual
+        result["compute"] = "CPU · backward Euler"
+        display(name="Temperature", unit="K", values=history[-1], nodal=True)
+        display(name="Heat flux", unit="W/m²", values=np.linalg.norm(flux, axis=1), vectors=flux)
+        metrics.extend([["Final peak temperature (K)", float(history[-1].max())],
+                        ["Peak over time (K)", float(history.max())], ["Max iterations per step", iterations]])
+    elif mode in ("static", "current", "joule"):
         if mode == "joule" and project.get("feedback") is not None:
             from OptiFEM.feedback import electrothermal
 
@@ -460,7 +478,8 @@ def calculate_volume(*, project, solve, progress=None):
             metrics.extend([["Feedback iterations", len(pair.defects)], ["Temperature defect (K)", pair.defects[-1]]])
         else:
             bias = electric.solve(**compute)
-        result["compute"] = f"{bias.backend.upper()} · {bias.precision}"
+    if bias is not None:
+        result["compute"] = f"{bias.backend.upper()} · {bias.precision}" + (" DC / CPU heat" if transient is not None else "")
         scale = np.abs(bias.reactions).sum() / 2
         if scale > 0:
             result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
@@ -488,7 +507,7 @@ def calculate_volume(*, project, solve, progress=None):
             metrics.append(["Stored energy (J)", energy])
             display(name="Electric displacement", unit="C/m²", values=np.linalg.norm(bias.flux, axis=1), vectors=bias.flux)
         metrics.append(["Peak electric field (V/m)", float(np.linalg.norm(bias.electric_field, axis=1).max())])
-    if mode in ("heat", "joule"):
+    if transient is None and mode in ("heat", "joule"):
         if mode == "heat" or project.get("feedback") is None:
             if bias is not None:
                 heat.add_joule_heating(current=bias)

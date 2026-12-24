@@ -5,7 +5,7 @@ import { ScaleRange } from "./ScaleRange";
 import { automaticPalette, companionVector } from "./fieldScale";
 import { createPortal } from "react-dom";
 import { RegionCoefficients } from "./materials/regions";
-import { Materials, SectionAssignment, SectionRegions } from "./materials/section";
+import { SectionAssignment, SectionRegions } from "./materials/section";
 import { Options } from "./options";
 import { HeatStudy, Timeline } from "./transient";
 import { supportsTime, referenceSamples, triangleArea } from "./model";
@@ -72,7 +72,7 @@ import { Profile, PointReading, Results, cellAt, Reference, Palette, palettes } 
 import { Focus, ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
 import { Properties, Check } from "./controls";
 import { Drawing } from "./drawing";
-import { run, parameterList, Scan as SweepData } from "./solver";
+import { run, runJob, parameterList, Scan as SweepData } from "./solver";
 import { catalog, ExampleName } from "./catalog";
 import { previews } from "./previews";
 import { Sweep, sweepPlan, type SweepPlan } from "./scan";
@@ -320,7 +320,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const actions: Record<string, () => void> = {
     Parameters: () => open("Parameters"),
     Materials: () => go("Materials"),
-    "Material library": () => open("Material library"),
     Boundaries: () => choose("boundary"),
     Physics: () => choose("physics"),
     "Study settings": () => choose("study"),
@@ -593,20 +592,28 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         const param = parameterList(p).find((x) => x.key === sweep.key)!;
         setScan(null);
         const series: SweepData = { key: param.key, unit: param.unit, labels: [], rows: [] };
-        for (let i = 0; i < sweep.count; i++) {
+        const models = Array.from({length:sweep.count}, (_,i) => {
           const v = sweep.start + ((sweep.end - sweep.start) * i) / (sweep.count - 1);
           const copy = structuredClone(p);
           param.set(copy, v);
-          resolve(copy);
-          const report = (stage: string) => setProgress(i + 1 + "/" + sweep.count + " · " + stage);
-          report("Starting");
-          const out = await run(copy, "solve", job.signal, report);
-          if (job.signal.aborted) return;
+          return {v,copy:resolve(copy)};
+        });
+        const record = (out: import("./model").Result) => {
+          const {v,copy} = models[series.rows.length];
           studies.record(copy, out);
           if (!out.observables.length) throw Error("No numeric observables for this model.");
+          if (out.tracking) (series.tracking ??= []).push(out.tracking);
           series.labels = out.observables.map(([k]) => k);
           series.rows.push([v, ...out.observables.map(([, n]) => n)]);
-          setScan({ ...series, rows: series.rows.slice() });
+          setScan({ ...series, rows: series.rows.slice(), tracking:series.tracking?.slice() });
+        };
+        if (p.physics.optical && !p.equations) {
+          await runJob(models.map(m=>m.copy),"track",job.signal,setProgress,record);
+        } else {
+          for (const {copy} of models) {
+            const report = (stage: string) => setProgress((series.rows.length+1) + "/" + sweep.count + " · " + stage);
+            record(await run(copy, "solve", job.signal, report));
+          }
         }
         return;
       }
@@ -875,7 +882,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       <div className="workflow">
         <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <Inspector
-            openLibrary={() => open("Material library")}
             locate={locate}
             ref={inspector}
             model={p}
@@ -1648,7 +1654,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               }}
             />
           )}
-          {dialog === "Material library" && <Materials p={p} from={shape?.mat ?? p.bg} />}
           {dialog === "Array" && ids.length > 0 && (
             <ArrayTool
               p={p}

@@ -1220,3 +1220,11 @@ label.number > div > input:not([type="checkbox"]) {
 .domain-range button strong {font-size:14px;line-height:1.55}
 .work3 .field-summary,.work2 .field-summary {padding-inline:10px}
 .work2 .swiping .run-label {top:2px;max-width:33%}
+.work3 .time-strip, .work3 .time-final {
+  display:flex; align-items:center; flex:0 0 42px; gap:5px; padding:0 12px;
+  overflow-x:auto; border-top:1px solid var(--line); font-variant-numeric:tabular-nums;
+}
+.work3 .time-strip input { flex:1; min-width:90px; accent-color:var(--accent); }
+.work3 .time-strip button[aria-pressed=true] { color:var(--accent);background:var(--tint) }
+.work3 .time-strip output,.work3 .v-controls output { white-space:nowrap; font-size:12px; }
+.work3 .time-final {color:var(--mute);flex-basis:26px}

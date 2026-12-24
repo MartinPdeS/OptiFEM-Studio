@@ -35,7 +35,8 @@ export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project)
   );
 }
 
-export function Timeline({ duration, last, index, seek }: {
+export function Timeline({ duration, last, index, seek, volume=false }: {
+  volume?:boolean;
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
   const [playing, play] = useState(false);
@@ -58,13 +59,17 @@ export function Timeline({ duration, last, index, seek }: {
   }, []);
   useEffect(() => {
     if (!recording || recorder.current || index !== 0) return;
-    const source = strip.current?.closest(".stage")?.querySelector<HTMLCanvasElement>("#canvas");
+    const source = volume
+      ? strip.current?.closest(".v-center")?.querySelector<HTMLCanvasElement>(".plots3 canvas")
+      : strip.current?.closest(".stage")?.querySelector<HTMLCanvasElement>("#canvas");
     if (!source) { setRecording(false); return; }
     const chunks: Blob[] = [];
     // Render the actual triangles at recording resolution instead of enlarging the finished bitmap.
-    capture.current=source;
-    source.dataset.captureRatio=String(Math.min(4,1920/Math.max(source.clientWidth,source.clientHeight,1)));
-    source.dispatchEvent(new Event("capture-resolution"));
+    if(!volume){
+      capture.current=source;
+      source.dataset.captureRatio=String(Math.min(4,1920/Math.max(source.clientWidth,source.clientHeight,1)));
+      source.dispatchEvent(new Event("capture-resolution"));
+    }
     const stream = source.captureStream(30);
     try {
       const mimeType=["video/mp4;codecs=avc1.42E028","video/webm;codecs=vp9","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
@@ -90,7 +95,7 @@ export function Timeline({ duration, last, index, seek }: {
       setRecording(false);
       warn("Recording unavailable");
     }
-  }, [recording,index,duration]);
+  }, [recording,index,duration,volume]);
   useEffect(()=>{
     if(!recording)return;
     return ()=>{

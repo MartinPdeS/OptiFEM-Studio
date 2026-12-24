@@ -38,6 +38,8 @@ try:
         page.locator(".response-chart").wait_for()
         page.get_by_label("Close dialog").click()
         search = page.get_by_label("Search examples")
+        search.fill("flagship")
+        assert page.locator(".home-grid .model").count() == 8
         search.fill("plume")
         page.get_by_role("button", name="3D", exact=True).click()
         page.get_by_text("No matching examples.", exact=False).wait_for()
@@ -107,7 +109,12 @@ try:
         page.locator(".model2 .tree").get_by_text("Neck", exact=True).click()
         library = page.get_by_role("button", name="Material library", exact=True)
         manager = page.get_by_role("dialog")
+        assert not library.count()
+        page.locator("[data-view=materials]").click()
         library.click()
+        manager.get_by_label("Search materials").fill("Cu")
+        assert "59.6 MS/m" in manager.inner_text()
+        manager.get_by_role("button", name="My templates").click()
         manager.get_by_label("Material name").fill("Test conductor")
         manager.get_by_label("Conductivity", exact=True).fill("151")
         manager.get_by_role("button", name="Save template").click()
@@ -128,6 +135,12 @@ try:
         assert "150 S/m" in page.locator(".model2 .inspector").inner_text()
         regions.get_by_role("button", name="Left contact").click(modifiers=["Shift"])
         assert regions.locator("[aria-pressed=true]").count() == 2
+        library.click()
+        manager.get_by_label("Search materials").fill("Copper")
+        manager.get_by_role("button", name="Assign to 2 regions").click()
+        regions.get_by_role("button", name="Neck").click()
+        assert "59.6 MS/m" in page.locator(".model2 .inspector").inner_text()
+        page.get_by_role("button", name="Undo", exact=True).click()
         regions.get_by_role("button", name="Neck").click()
         page.locator("[data-view=design]").click()
         page.get_by_label("Promote dimension to parameter").select_option(index=3)
@@ -287,7 +300,7 @@ try:
                 assert page.get_by_label("Size x", exact=True).input_value() == "0.5"
                 page.locator(".tree3").get_by_text("Domain", exact=False).first.click()
             page.locator(".work-modes [data-view=materials]").click()
-            assert library.count() == 1
+            assert library.count() == (0 if example == "Drifting plume" else 1)
             if example == "Drifting plume":
                 regions.get_by_role("button", name="Injector").click()
                 assert "10000" in page.locator(".region-coefficients").inner_text()
@@ -301,6 +314,12 @@ try:
                 assert regions.get_by_text("Via 2 material", exact=True).count() == 1
                 assert material.locator("option:checked").inner_text() == "Via 2 material"
                 library.click()
+                manager.get_by_label("Search materials").fill("Copper")
+                manager.get_by_role("button", name="Assign to Via 1").click()
+                assert "401 W/m K" in page.locator(".material-values").inner_text()
+                material.select_option(label="Via 2 material")
+                library.click()
+                manager.get_by_role("button", name="Project materials").click()
                 assert "Via 1, Via 2" in manager.inner_text()
                 assert not manager.get_by_role("checkbox").count()
                 manager.get_by_title("Duplicate material").click()
@@ -697,6 +716,41 @@ try:
             with bridge.expect_download() as exported:
                 bridge.get_by_text(label + " ↓", exact=True).click()
             assert marker in exported.value.path().read_text(encoding="utf-8")
+        bridge.goto(url + "&example=Self-heating%20microbridge")
+        bridge.locator("[data-view=study]").click()
+        bridge.get_by_label("Study type", exact=True).select_option("time")
+        bridge.locator(".bar .primary").click()
+        frames = bridge.get_by_label("Time frame", exact=True)
+        frames.wait_for(timeout=60000)
+        assert frames.input_value() == "20"
+        frames.fill("7")
+        bridge.get_by_text("Time history", exact=True).click()
+        with bridge.expect_download() as trace:
+            bridge.get_by_text("Export trace", exact=True).click()
+        rows = trace.value.path().read_text().splitlines()
+        assert len(rows) == 22 and rows[8].startswith("350,")
+        bridge.get_by_text("Isosurface", exact=True).click()
+        assert "µm³" in bridge.locator(".v-controls output").inner_text()
+        with bridge.expect_download() as save:
+            bridge.get_by_title("Save 3D project", exact=True).click()
+        with TemporaryDirectory() as folder:
+            snapshot = Path(folder) / "microbridge.ofem"
+            save.value.save_as(snapshot)
+            bridge.goto(url.split("?")[0])
+            bridge.locator("input[type=file]").first.set_input_files(snapshot)
+            frames.wait_for()
+            assert frames.input_value() == "7"
+        bridge.goto(url.split("?")[0] + "?example=Directional%20coupler")
+        bridge.locator("[data-view=study]").click()
+        bridge.get_by_role("group", name="Study type").get_by_text("Sweep", exact=True).click()
+        bridge.locator("#solve").click()
+        export = bridge.get_by_text("Export dispersion", exact=True)
+        export.wait_for(timeout=90000)
+        assert "Minimum overlap" in bridge.locator(".model2").inner_text()
+        with bridge.expect_download() as table:
+            export.click()
+        rows = table.value.path().read_text().splitlines()
+        assert len(rows) == 4 and float(rows[2].split(",")[0]) == 1550
         bridge.close()
         sphere = browser.new_page(viewport={"width": 1366, "height": 768})
         sphere.on("pageerror", lambda error: errors.append(str(error)))
@@ -854,6 +908,10 @@ try:
                 page.get_by_title("Restore panels", exact=True).click()
         page.goto(url + "&example=Mie%20sphere")
         page.locator(".work-modes [data-view=materials]").click()
+        page.get_by_role("button", name="Checks", exact=True).click()
+        page.locator(".example-reference summary").click()
+        assert "0.0088216" in page.locator(".example-reference").inner_text()
+        page.get_by_label("Close dialog").click()
         choices = page.get_by_role("group", name="Assigned material", exact=True)
         assert choices.get_by_role("button").count() == 2
         assert page.locator(".v-left").inner_text().count("Sphere material") == 1
@@ -861,6 +919,11 @@ try:
         assert choices.get_by_role("button", name="Sphere material").get_attribute("aria-pressed") == "true"
         regions.get_by_role("button", name="Domain").click(modifiers=["Shift"])
         assert regions.locator("[aria-pressed=true]").count() == 2
+        library.click()
+        manager.get_by_label("Search materials").fill("Au")
+        assert "background must be lossless" in manager.inner_text()
+        assert manager.get_by_role("button", name="Assign to 2 regions").is_disabled()
+        manager.get_by_label("Close dialog").click()
         choices.get_by_role("button", name="Background").click()
         assert choices.get_by_role("button", name="Background").get_attribute("aria-pressed") == "true"
         page.goto(url.split("?")[0] + "?example=Current%20bottleneck")

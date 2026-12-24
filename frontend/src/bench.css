@@ -554,21 +554,10 @@
 }
 
 @media (max-width: 480px) {
-  .workspace-actions:has([data-action="publish"]) button:not([data-action="library"]) span {
+  .workspace-actions:has([data-action="publish"]) button span {
     display: none;
   }
 }
-@media (min-width: 481px) and (max-width: 1090px) {
-  .workspace-actions [data-action="library"] span {
-    display: inline;
-  }
-}
-@media (min-width: 481px) and (max-width: 570px) {
-  .workspace-actions:has([data-action="publish"]) [data-action="library"] span {
-    display: none;
-  }
-}
-
 .governing.active-fields {
   padding: 10px 12px;
 }

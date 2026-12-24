@@ -1,3 +1,6 @@
+import { Timeline } from "./transient";
+import { Trace } from "./insights";
+import { volumeAbove } from "./threshold";
 import {importLayout} from "./layoutImport";
 import { formatQuantity } from "./quantities";
 import { AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
@@ -15,7 +18,7 @@ import { palettes, phaseSamples, companionVector } from "./fieldScale";
 import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { StudioCamera,captureScene } from "../renderer";
-import { Materials3, ProjectMaterials } from "./materials/volume";
+import { Materials3 } from "./materials/volume";
 import { MeshQuality } from "./meshPanel";
 import { Options } from "./options";
 import { ExperimentControls } from "./bench";
@@ -160,7 +163,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       window.history.replaceState(window.history.state, "", url);
     }
   }, []);
-  const [materialLibrary, openMaterialLibrary] = useState(false);
   const [selected, select] = useState(session?.selected ?? -1),
     [mesh, setResult] = useState<VolumeResult | null>(session?.mesh ?? null),
     [error, fail] = useState(""),
@@ -224,7 +226,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const run = mode === "Results" ? (runs.find((r) => r.id === runId) ?? runs[0]) : undefined;
   const reference = runs.find((r) => r.id === refId);
   const p = run?.project ?? draft;
+  const [timeIndex,seek] = useState(session?.timeIndex ?? Infinity);
+  const timeline = !fieldIndex && !reference && view !== "Streamlines" ? run?.data.timeline : undefined;
+  const lastFrame = (timeline?.samples[0].length ?? 1)-1;
+  const frame = Math.min(timeIndex,lastFrame);
+  // Keep the mesh identity stable so slice playback reuses surface and spatial indices.
   const result = run?.data ?? mesh;
+  const earlierFrame = !!timeline && frame !== lastFrame;
+  const trace = useMemo(()=>{
+    if(!timeline || !run)return;
+    const point = probes.at(-1) ?? [0,0,0];
+    const hit = locate(run.data,point);
+    if(!hit)return;
+    return timeline.samples[0].map(values=>[hit.nodes.reduce((v,j,k)=>v+hit.weights[k]*values[j],0)]);
+  },[timeline,run,probes]);
   const findings = useMemo(() => checks(draft, mesh), [draft, mesh]);
   const issues = findings.filter((item) => item.severity === "Error");
   const displayedFindings = useMemo(() => run ? checks(run.project, run.data) : findings, [run, findings]);
@@ -292,7 +307,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const history = useRef<Volume[]>([]),
     active = useRef<AbortController | null>(null),
     input = useRef<HTMLInputElement>(null);
-  const sourceField = run?.data.fields[fieldIndex];
+  const sourceField = useMemo(()=>{
+    const selected = run?.data.fields[fieldIndex];
+    if(!selected || !timeline || !earlierFrame) return selected;
+    return {...selected,values:timeline.samples[0][frame]};
+  },[run,fieldIndex,timeline,earlierFrame,frame]);
   const imaginary = !reference && view==="Slice" && p.physics==="wave" && sourceField?.name.startsWith("Re ")
     ? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
   const [phase,setPhase] = useState(0);
@@ -336,12 +355,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }, [pair, reference, delta, field, method]);
   const extent = useMemo(() => {
     if (manual && high > low) return [low, high];
+    if(timeline && timeline.ranges[0][1]>timeline.ranges[0][0])return timeline.ranges[0];
     if(amplitude) return [-amplitude,amplitude];
     if (!companion || !field) return;
     const min=Math.min(field.limits[0],companion.limits[0]), max=Math.max(field.limits[1],companion.limits[1]);
     const peak=Math.max(Math.abs(min),Math.abs(max));
     return min<0 && max>0 ? [-peak,peak] : [min,max];
-  }, [manual, high, low, field, companion, amplitude]);
+  }, [manual, high, low, field, companion, amplitude,timeline]);
   const balance = result?.ports
     ? Object.values(result.ports)
         .flat()
@@ -354,10 +374,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const viewing = !!field && view !== "Solids" && view !== "Mesh";
   const curved = roundLayers(p);
   const surface = curved.length > 0;
-  const vectors = result?.fields.filter(f=>f.vectors) ?? [];
+  const vectors = earlierFrame ? [] : result?.fields.filter(f=>f.vectors) ?? [];
   const flow = companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
+  const [levelMin,levelMax] = timeline?.ranges[0] ?? [min,max];
+  const above = useMemo(()=>view==="Isosurface" && result && field ?
+    volumeAbove(result,field,levelMin+level*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,level]);
   const [designGrid, setDesignGrid] = useState(false);
   const gridVisible = mode === "Geometry" ? designGrid : viewing ? !!options.resultGrid : options.grid;
   const isolines = method!=="raw" && (options.isolines ?? (field?.name==="Temperature" || field?.name==="Potential"));
@@ -397,8 +420,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               meshView,
               quality,
               range: extent,
-              sliceFlow: options.sliceFlow && (!delta || pair),
-              paths: options.paths && (!delta || pair),
+              thresholdRange: timeline?.ranges[0],
+              sliceFlow: !earlierFrame && options.sliceFlow && (!delta || pair),
+              paths: !earlierFrame && options.paths && (!delta || pair),
               log: useLog,
             },
             probes,
@@ -465,6 +489,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     document.documentElement.classList.toggle("light", light);
   }, [light]);
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
+    if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
     const ready = prepare(next);
     reportFailure("");
     setSizingNotice(null);
@@ -627,6 +652,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }
   function displayRun(out: Run) {
     fail("");
+    seek(Infinity);
     setRunId(out.id);
     compareTo(0);
     pick(
@@ -959,6 +985,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 refId,
                 selected,
                 fieldIndex,
+                timeIndex:timeline?frame:undefined,
                 view,
                 axis,
                 position,
@@ -1044,6 +1071,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             setRunId(state.runId);
             select(state.selected ?? -1);
             compareTo(state.refId);
+            seek(state.timeIndex??Infinity);
             pick(state.fieldIndex);
             orient(state.axis);
             move(state.position);
@@ -1078,14 +1106,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       />
       <Modes solved={!!runs.length} mode={mode} go={go}>
         <Inspector
-          openLibrary={() => openMaterialLibrary(true)}
           locate={jump}
           ref={inspector}
           model={draft}
           solved={run?.project}
           warnings={displayedFindings}
           data={result}
-          figureTitle={field?.name}
+          figureTitle={timeline && field ? field.name+" · "+numeric(timeline.duration*frame/lastFrame)+" ns" : field?.name}
           field={fieldIndex}
           verified={({model,data})=>{
             if(model.format!==3 || !("volumes" in data))return;
@@ -1626,7 +1653,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           )}
           {mode === "Study" && (
             <>
-              <Study3 p={draft} study={study} setStudy={setStudy} />
+              <Study3 edit={edit} p={draft} study={study} setStudy={setStudy} />
               <ExperimentControls
                 busy={solving}
                 ready={!blocked}
@@ -1842,7 +1869,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         )}
                         {result.compute && <div>Compute · {result.compute}</div>}
                         </details>
-                        {result.metrics.filter(([key])=>!(field?.name==="Temperature" && key==="Peak temperature (K)")).map(([key, value]) => (
+                        {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => (
                           <div className="metric" key={key}>
                             {key.replace(/ \([^)]+\)$/, "")}
                             <b>{formatQuantity(value,key.match(/\(([^)]+)\)$/)?.[1]??"",6)}</b>
@@ -2047,8 +2074,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   <label data-help="Moving markers show direction only. Their speed has no physical meaning.">Animate direction
                     <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
                   </label>
-                  <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>
                 </>}
+                {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
                 {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
                   Seed at probes<input type="checkbox" checked={seeded} onChange={e=>configure({...options,probeSeeds:e.target.checked})}/>
                 </label>}
@@ -2448,6 +2475,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               </>
             )}
           </div>
+          {viewing && run?.data.timeline && (timeline ?
+            <Timeline key={run.id} volume duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+            <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
           <div className="v-controls" hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
             {expanded && viewing && (
               <Options
@@ -2524,13 +2554,23 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   onChange={(e) => threshold(+e.target.value)}
                 />
                 <span>
-                  {numeric(min + level * (max - min))} {field.unit}
+                  {numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
                 </span>
+                {above && <output data-help="Volume at or above the isosurface, using linear interpolation inside each displayed tetrahedron.">
+                  {numeric(above.volume,4)} µm³ · {numeric(above.percent,4)}%
+                </output>}
               </>
             )}
           </div>
           {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
             panels={{
+              "Time history":trace && timeline && <section>
+                <div className="spread">
+                  <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} K</span>
+                  <button onClick={()=>download(["time_ns,temperature_K",...trace.map(([t],i)=>[i*timeline.duration/lastFrame,t].join(","))].join("\n"),"temperature-history.csv")}>Export trace</button>
+                </div>
+                <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit="K" seek={seek}/>
+              </section>,
               Probes:<section className="measure3">
                         {field && <ProbeInput key={"probe-"+run.id} size={p.size} add={inspect} />}
                         {field &&
@@ -2598,11 +2638,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           <button onClick={() => hide(p.items.map((_, j) => j).filter((j) => j !== selected))}>Isolate</button>
         </div>
       )}
-      {materialLibrary && (
-        <Modal heading="Material library" close={() => openMaterialLibrary(false)}>
-          <ProjectMaterials p={draft} selected={draft.items[selected]?.op === "layer" ? selected : -1} edit={edit} />
-        </Modal>
-      )}
       {library && (
         <Modal heading="3D examples" close={() => browse(false)}>
           <Gallery
@@ -2621,7 +2656,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         ...Object.fromEntries(modes.filter(m=>m!==mode&&(m!=="Results"||runs.length)).map(m=>[m,()=>go(m)])),
         ...Object.fromEntries(Object.keys(kinds).map(k=>["Add "+k,()=>create(k as Body["kind"])])),
         "Reset isometric view":()=>rig.focus("iso"),
-        "Material library":()=>openMaterialLibrary(true),
         "Measure distance, angle or area":()=>{go("Geometry");present(false);measure(true)},
         "Presentation view":()=>{go("Geometry");measure(false);present(true)},
         ...(current?.op==="layer"&&mode==="Geometry"&&p.items.length<24&&(!p.items[selected+1]||p.items[selected+1].op==="layer")?{"Create array":()=>openArray(true)}:{}),

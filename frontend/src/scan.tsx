@@ -26,12 +26,16 @@ export function Sweep({ project, plan, change, scan, busy }: {
   const ys = scan?.rows.map((r) => r[metric + 1]) ?? [];
   const low = Math.min(...ys),
     high = Math.max(...ys);
-  const dispersion = scan && scan.key==="Wavelength" && scan.rows.length>=3 && scan.labels[metric]?.endsWith("Re(neff)")
+  const branch = Number(scan?.labels[metric]?.match(/^Mode (\d+) Re/)?.[1]) - 1;
+  const matches = scan?.tracking;
+  const score = matches?.length && branch >= 0 ? Math.min(...matches.map(m=>m.confidence[branch])) : undefined;
+  const uncertain = score !== undefined && (score < 0.8 || matches?.some(m=>m.degenerate[branch]));
+  const dispersion = !busy && scan && scan.rows[0]?.[0] !== scan.rows.at(-1)?.[0] && matches?.length === scan.rows.length && !uncertain && scan.key==="Wavelength" && scan.rows.length>=3 && scan.labels[metric]?.endsWith("Re(neff)")
     ? dispersionRows(scan.rows,metric+1) : [];
   return (
     <>
       <fieldset disabled={busy} className="sweep-inputs">
-        <Group help="Each sample solves a copy of the active model. Mode numbers follow solver rank.">
+        <Group help="Each sample solves a copy of the active model. Optical branches follow field overlap between consecutive samples.">
           <Options
             label="Sweep parameter"
             value={param.key}
@@ -97,8 +101,8 @@ export function Sweep({ project, plan, change, scan, busy }: {
             onClick={() =>
               download(
                 [
-                  ["parameter (" + scan.unit + ")", ...scan.labels].join(","),
-                  ...scan.rows.map((r) => r.join(",")),
+                  ["parameter (" + scan.unit + ")", ...scan.labels, ...(matches?.[0]?.confidence.map((_,i)=>"Mode "+(i+1)+" overlap")??[])].join(","),
+                  ...scan.rows.map((r,i) => [...r,...(matches?.[i]?.confidence??[])].join(",")),
                 ].join("\n"),
                 "sweep.csv",
               )
@@ -107,9 +111,13 @@ export function Sweep({ project, plan, change, scan, busy }: {
             <Download />
             Export sweep
           </button>
+          {score !== undefined && <p data-help="Minimum overlap with the preceding sample. Dispersion requires at least 80% overlap and distinct modes.">
+            Minimum overlap · {(score*100).toFixed(1)}%{uncertain && " · ambiguous branch, dispersion withheld"}
+          </p>}
           {dispersion.length>0 && <>
             <p>Group index · {numeric(dispersion[Math.floor(dispersion.length/2)][1],6)} at {numeric(dispersion[Math.floor(dispersion.length/2)][0],6)} nm</p>
-            <button data-help="Centered differences by mode rank. Check mode identity and wavelength step before interpreting dispersion."
+            <p>Dispersion · {numeric(dispersion[Math.floor(dispersion.length/2)][2],6)} ps/(nm km)</p>
+            <button data-help="Centered differences along the tracked branch. Check mode identity and wavelength step before interpreting dispersion."
               onClick={()=>download(["wavelength_nm,group_index,D_ps_per_nm_km",...dispersion.map(row=>row.join(","))].join("\n"),"dispersion.csv")}>Export dispersion</button>
           </>}
         </Group>

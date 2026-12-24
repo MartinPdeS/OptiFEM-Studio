@@ -178,3 +178,23 @@ def test_verify_section(blank_project):
     data = refine_study(project=blank_project, quantity="Stored energy (J/m)")["data"]
     assert data["chargeImbalance"] < 1e-6
     assert data["refinement"]["reason"] == "Resolution limit reached"
+
+
+def test_tracked_optical_sweep(blank_project):
+    """Repeating one section gives unit field overlap and preserves branch order."""
+    blank_project["physics"] = dict(optical=True, electric="off", heat=False)
+    blank_project["study"].update(count=2, target=1.35)
+    with TestClient(create_app()).websocket_connect("/api/run") as socket:
+        socket.send_json({"action": "track", "project": [blank_project, blank_project]})
+        samples = []
+        while True:
+            message = socket.receive_json()
+            assert "error" not in message, message
+            if "sample" in message:
+                samples.append(message["sample"])
+            if "result" in message:
+                assert message["result"]["count"] == len(samples) == 2
+                break
+        assert socket.receive()["type"] == "websocket.close"
+    np.testing.assert_allclose(samples[1]["tracking"]["confidence"], [1, 1], atol=1e-6)
+    np.testing.assert_allclose([v for _, v in samples[0]["observables"]], [v for _, v in samples[1]["observables"]])

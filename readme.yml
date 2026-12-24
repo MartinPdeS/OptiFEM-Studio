@@ -12,7 +12,7 @@ links:
   First study: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html
 figure:
   path: docs/source/_static/examples-gallery.png
-  caption: Preview of the upcoming example gallery. Each thumbnail shows a computed field from a 2D or 3D simulation.
+  caption: Eight engineering examples, each illustrated with a computed 2D or 3D field.
 sections:
 - title: Installation
   content: |-

@@ -38,6 +38,7 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
+  timeIndex?:number;
   selected?: number;
   runs: Run[];
   runId: number;
@@ -209,6 +210,7 @@ export async function openArchive(file: File): Promise<Payload> {
     )
       throw Error("Invalid volume settings.");
     const run = s.runs.find((r) => r.id === s.runId);
+    if(s.timeIndex !== undefined && (!Number.isInteger(s.timeIndex) || s.timeIndex<0 || s.timeIndex>= (run?.data.timeline?.samples[0].length??1))) throw Error("Invalid time frame.");
     if (s.runId && (!run || !run.data.fields[s.fieldIndex])) throw Error("Missing volume solution.");
   } else {
     const s = payload.state;
@@ -258,10 +260,10 @@ export async function openArchive(file: File): Promise<Payload> {
       if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {
       const t = r.timeline;
-      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== 2 ||
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== (dimension===3?1:2) ||
           t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
           t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
-            series.some(values => !Array.isArray(values) || values.length !== r.cells.length || !values.every(Number.isFinite))) ||
+            series.some(values => !Array.isArray(values) || values.length !== (dimension===3?r.points.length:r.cells.length) || !values.every(Number.isFinite))) ||
           !Array.isArray(t.ranges) || t.ranges.length !== t.samples.length ||
           t.ranges.some(pair => !Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite) || pair[0] > pair[1]))
         throw Error("Invalid time history.");

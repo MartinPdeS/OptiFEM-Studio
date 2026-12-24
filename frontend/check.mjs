@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -12,7 +12,8 @@ const built = await build({
   write: false,
 });
 const {
-  parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
+  references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, checks, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
@@ -163,6 +164,47 @@ for (const plane of [-1, -0.41, 0, 0.22, 0.61, 1]) {
   });
 }
 assert.ok(Number.isNaN(interpolate(mesh, samples, [2.1, 0, 0])));
+
+assert.equal(new Set(references.map(item=>item.name)).size, references.length);
+for (const item of references) {
+  const limits = opticalRange(item);
+  if (limits) {
+    for (let i=0; i<=100; i++) {
+      const nm = i===100 ? limits[1] : limits[0] + (limits[1]-limits[0])*i/100;
+      const optical = sample(item,nm);
+      assert.ok(optical.n>0 && optical.loss>=0, item.name);
+    }
+    assert.throws(()=>sample(item,limits[1]+1));
+  }
+  if (item.k) assert.ok(item.k>0 && item.capacity>0);
+  if (item.sigma) assert.ok(item.sigma>0 && item.alpha>0);
+}
+const copper = references.find(item=>item.formula==="Cu");
+const gold = references.find(item=>item.formula==="Au");
+const light = {fields:["n"],nm:520.9};
+assert.deepEqual(sample(gold,520.9),{n:0.62,loss:2.081});
+assert.ok(unavailable(gold,{...light,lossless:true}));
+assert.ok(unavailable(copper,{...light,fields:["eps"]}));
+assert.ok(Math.abs(indexAt("CaF2",589.3)-1.4338)<0.0002);
+assert.ok(Math.abs(indexAt("H2O",589.3)-1.33334906)<1e-8);
+const active = applyReference({n:1.5,q:430,sigma:1,model:"silica",thermalSlope:0.002},copper,{fields:["k","sigma"],nm:1550});
+assert.equal(active.sigma,59.6e6);
+assert.equal(active.capacity,8960*385);
+assert.equal(active.thermalSlope,undefined);
+assert.equal(active.model,"silica");
+assert.equal(active.q,430);
+const libraryModel = prepare(preset("Buried heat source"));
+const heaterSource = libraryModel.items[1].mat.q;
+assignVolume(libraryModel,[0,1],copper,{fields:["k"],nm:1550});
+const count = libraryModel.media.length;
+assignVolume(libraryModel,[0,1],copper,{fields:["k"],nm:1550});
+assert.equal(libraryModel.media.length,count);
+assert.equal(libraryModel.items[1].mat.q,heaterSource);
+assert.equal(libraryModel.items[0].mat.k,401);
+const opticalVolume = prepare(preset("Mie sphere"));
+assignVolume(opticalVolume,[0],gold,light);
+opticalVolume.wavelength=0.5486;
+assert.equal(prepare(parseVolume(JSON.parse(JSON.stringify(opticalVolume)))).items[0].mat.loss,2.455);
 
 const shared = prepare(preset("Buried heat source"));
 assert.equal(shared.compute, "cpu");
@@ -707,6 +749,23 @@ assert.equal(moved.items[0].size[0],0.5);
 assert.equal(moved.size[0],7);
 assert.throws(()=>expressions("a = b\nb = a"),/Circular/);
 assert.throws(()=>resolve({...linked,domainBindings:{w:"width - width"}}),/Domain/);
+}
+
+{
+  const mesh={volumes:[2],cells:[[0,1,2,3]]};
+  for (const [values,expected] of [
+    [[1,0,0,0],.125], [[0,1,0,1],.5], [[1,1,1,0],.875], [[.5,.5,.5,.5],1], [[0,0,0,0],0]
+  ]) assert.equal(volumeAbove(mesh,{values},.5).percent,expected*100);
+  const values=[0.1,0.2,0.6,1.3];
+  const exact=values.reduce((sum,x,i)=>x<=.5?sum:sum+(x-.5)**3/values.reduce((q,y,j)=>i===j?q:q*(x-y),1),0);
+  assert.ok(Math.abs(volumeAbove(mesh,{values},.5).volume-2*exact)<1e-12);
+  const model=preset("Self-heating microbridge");
+  model.transient={duration:200,steps:20,initial:300};
+  model.bg.capacity=1.5e6;
+  model.bg.thermalSlope=.002;
+  const stored=prepare(model);
+  assert.deepEqual(prepare(parseVolume(JSON.parse(JSON.stringify(stored)))),stored);
+  assert.throws(()=>parseVolume({...stored,transient:{...model.transient,steps:0}}));
 }
 
 // Exercise the public renderer entry in isolation. Keep scientific arrays and

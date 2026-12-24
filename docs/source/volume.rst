@@ -46,9 +46,8 @@ and derived fields. **Publish** is available in **Results**.
 
 The six workspaces share a resizable panel. Draw the model in
 **Geometry**. Open **Physics** to choose equations and
-boundary conditions. Open **Material library** beside **Checks** to
-define materials from any workspace. **Materials** assigns them to
-regions and shows the active properties for the selection. **Mesh** controls resolution, **Study** configures
+boundary conditions. In **Materials**, select a region and open the
+:doc:`material library <materials>` to assign properties. **Mesh** controls resolution, **Study** configures
 runs and **Results** displays solved fields.
 
 The bottom bar keeps the same layout on every tab. It shows the current
@@ -149,7 +148,7 @@ and field palettes keep their own scales.
    Both coordinates must lie between −0.5 and 0.5. Union, subtraction
    and intersection modify the preceding layer. Later layers override
    earlier ones. Hiding an object only affects the design viewport.
-#. Open **Material library** beside **Checks** to create, rename or
+#. Open **Materials → Material library → Project materials** to create, rename or
    duplicate project materials. New materials start unassigned.
    **Used by** lists the regions affected by edits. Duplicate a shared
    material before changing it for one region. An optical model sets
