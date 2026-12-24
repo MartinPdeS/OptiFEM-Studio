@@ -1,0 +1,12 @@
+[
+  {
+    "name": "latest",
+    "version": "latest",
+    "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/latest"
+  },
+  {
+    "name": "v0.8.0",
+    "version": "v0.8.0",
+    "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/v0.8.0"
+  }
+]
