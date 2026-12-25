@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep slider tracks steady as level, section, time and CAD parameter readings change width.
+- Update isosurface volume statistics with the rendered surface to keep dragging responsive.
+
 ## [0.22.0] - 2026-12-25
 
 - Highlight low-quality triangles and tetrahedra, refine selected areas and compare minimum quality before and after each pass.

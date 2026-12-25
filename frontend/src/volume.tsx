@@ -427,8 +427,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
   const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[0]) : undefined;
   const [levelMin,levelMax] = thresholdRange ?? [min,max];
+  const renderedLevel = useDeferredValue(level);
   const above = useMemo(()=>view==="Isosurface" && result && field ?
-    volumeAbove(result,field,levelMin+level*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,level]);
+    volumeAbove(result,field,levelMin+renderedLevel*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,renderedLevel]);
   const [designGrid, setDesignGrid] = useState(false);
   const gridVisible = mode === "Geometry" ? designGrid : viewing ? !!options.resultGrid : options.grid;
   const isolines = method!=="raw" && (options.isolines ?? (field?.name==="Temperature" || field?.name==="Potential"));
@@ -442,7 +443,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const canvas = useRef<HTMLDivElement>(null);
   // Keep the thumb responsive while React coalesces intermediate slice positions.
   const renderedPosition=useDeferredValue(position);
-  const renderedLevel=useDeferredValue(level);
   const figure = useMemo(
     () =>
       !cad && result && (mode === "Mesh" || field)
@@ -2870,7 +2870,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   value={level}
                   onChange={(e) => threshold(+e.target.value)}
                 />
-                <span>
+                <span data-nested={view==="Isosurface" && options.nestedLevels || undefined}>
                   {view==="Isosurface" && options.nestedLevels ? [-1,0,1].map(offset=>numeric(levelMin+(level+offset*Math.min(level,1-level,0.2))*(levelMax-levelMin))).join(" · ") : numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
                 </span>
                 {above && <output data-help="Volume at or above the isosurface, using linear interpolation inside each displayed tetrahedron.">

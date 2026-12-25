@@ -23,6 +23,14 @@ dialog .modal:has(.cad-parameters) {
   display:block; min-width:0; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--base); color:var(--ink);
 }
 .cad-parameters textarea {resize:vertical;font:12px/1.6 ui-monospace,monospace}
+.cad-parameters .cad-slider output {
+  flex:0 0 18ch;
+  min-width:0;
+  text-align:right;
+  white-space:nowrap;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
 .cad-parameters .cad-slider input[type=range] {flex:1; min-width:45px; accent-color:var(--blue)}
 .cad-preview {border:1px solid var(--line);border-radius:8px;background:var(--base);padding:6px 10px}
 .cad-preview svg {display:block;width:100%;height:auto}

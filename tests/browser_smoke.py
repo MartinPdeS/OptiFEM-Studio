@@ -826,7 +826,21 @@ try:
                         plane.uncheck()
                         page.get_by_label("Close plot settings").click()
                     if representation != "Slice":
-                        page.get_by_role("slider", name="Threshold").press("ArrowRight")
+                        threshold = page.get_by_role("slider", name="Threshold")
+                        for nested in ([False, True] if representation == "Isosurface" else [False]):
+                            if nested:
+                                settings.click()
+                                page.get_by_label("Three levels").check()
+                                page.get_by_label("Close plot settings").click()
+                            track = threshold.bounding_box()
+                            for value in ("0.01", "0.5", "0.99", "0.45"):
+                                threshold.fill(value)
+                                page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                                assert threshold.bounding_box() == track
+                            if nested:
+                                settings.click()
+                                page.get_by_label("Three levels").uncheck()
+                                page.get_by_label("Close plot settings").click()
                 with page.expect_download() as exported:
                     page.get_by_role("button", name="Download plot as PNG").click()
                 assert exported.value.path().read_bytes().startswith(b"\x89PNG")
