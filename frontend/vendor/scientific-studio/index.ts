@@ -157,3 +157,106 @@ export function choiceMode(count: number, selected: boolean, limit = 2) {
   if (count > limit) return "menu";
   return count === 1 && selected ? "fixed" : "buttons";
 }
+
+/** Rank all-word matches, retaining the workspace order for equal scores. */
+export function commandMatches(labels: string[], query: string) {
+  const text = query.toLowerCase().trim();
+  const tokens = text.split(/\s+/);
+  return labels.map((label, index) => {
+    const name = label.toLowerCase();
+    const rank = name === text ? 0 : name.startsWith(text) ? 1 :
+      tokens.every(token => name.includes(token)) ? 2 : 3;
+    return {index, rank};
+  }).filter(item => item.rank < 3).sort((a,b) => a.rank-b.rank).map(item => item.index);
+}
+
+/** Attach a keyboard-accessible command list to a host dialog. Return its cleanup. */
+export function bindCommands(input: HTMLInputElement, list: HTMLElement, labels: string[], run: (index:number)=>void) {
+  let selected = 0;
+  let matches: number[] = [];
+  const controls = new AbortController();
+  const {signal} = controls;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "true");
+  input.setAttribute("aria-controls", list.id);
+  list.setAttribute("role", "listbox");
+  function highlight(index: number) {
+    list.children[selected]?.setAttribute("aria-selected", "false");
+    selected = index;
+    const row = list.children[selected];
+    if (!row) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    input.setAttribute("aria-activedescendant", row.id);
+    row.setAttribute("aria-selected", "true");
+    row.scrollIntoView({block:"nearest"});
+  }
+  function render() {
+    matches = commandMatches(labels, input.value);
+    list.replaceChildren();
+    for (const index of matches) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.tabIndex = -1;
+      row.id = list.id+"-"+index;
+      row.setAttribute("role","option");
+      row.textContent = labels[index];
+      row.onclick = () => run(index);
+      list.append(row);
+    }
+    if (!matches.length) list.textContent = "No matching commands";
+    highlight(0);
+  }
+  input.addEventListener("input", render, {signal});
+  input.addEventListener("keydown", event => {
+    if (event.isComposing || !matches.length) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      run(matches[selected]);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      highlight((selected + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+    }
+  }, {signal});
+  render();
+  input.focus();
+  return () => {
+    controls.abort();
+    list.replaceChildren();
+  };
+}
+
+/** Scroll only the inspector, leaving the camera and document position unchanged. */
+export function revealRow(panel: HTMLElement, row: HTMLElement) {
+  const bounds = panel.getBoundingClientRect();
+  const target = row.getBoundingClientRect();
+  if (target.top < bounds.top) panel.scrollTop += target.top - bounds.top;
+  else if (target.bottom > bounds.bottom) panel.scrollTop += target.bottom - bounds.bottom;
+}
+
+
+/** Mesh density glyphs. Consumers choose physical spacing and optional adaptive modes. */
+export const meshPresets = ["Coarse", "Medium", "Fine", "Extra Fine"].map((name, index) => {
+  const count = [2, 3, 5, 7][index];
+  const step = 30 / count;
+  let path = "M30 0V30H0";
+  for (let x = 0; x < count; x++) {
+    path += `M${x * step} 0v30M0 ${x * step}h30`;
+    for (let y = 0; y < count; y++) path += `M${x * step} ${y * step}l${step} ${step}`;
+  }
+  return { name, path };
+});
+
+/** Encode without duplicating a potentially large scientific image as a base64 string. */
+export function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
+  canvas.toBlob(blob => {
+    if (!blob) throw Error("Unable to encode the figure as PNG.");
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }, "image/png");
+}

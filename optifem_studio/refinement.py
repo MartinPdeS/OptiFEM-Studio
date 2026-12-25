@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 from math import gcd
+from inspect import signature
+from OptiFEM.waveguide import Waveguide
 from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
 import numpy as np
@@ -49,8 +51,72 @@ def _cell_scores(*, result, field):
     return np.bincount(np.concatenate((first, second)), weights=np.tile(weights, 2), minlength=len(cells))
 
 
+def _planar_scores(*, result, project, quantity):
+    """Score triangle edges by normalized field jumps, interface contrast and wall shear."""
+    cells = np.asarray(result["cells"])
+    fields = result["fields"]
+    labels = np.asarray(result["labels"])
+    edges = np.concatenate([cells[:, [i, (i+1) % 3]] for i in range(3)])
+    edges.sort(axis=1)
+    order = np.lexsort(edges.T)
+    shared = np.flatnonzero(np.all(edges[order[:-1]] == edges[order[1:]], axis=1))
+    first, second = order[shared] % len(cells), order[shared+1] % len(cells)
+    samples = []
+    flow = project.get("flow")
+    if flow:
+        velocity = np.asarray(fields[0]["planar"])
+        # Tangential velocity changes across an edge highlight shear layers.
+        centers = np.asarray(result["points"])[cells].mean(axis=1)
+        separation = centers[second] - centers[first]
+        difference = velocity[second] - velocity[first]
+        shear = (separation[:, 0]*difference[:, 1] - separation[:, 1]*difference[:, 0]) / np.sum(separation**2, axis=1)
+        samples.extend((velocity, fields[1]["values"]))
+        if len(fields) > 2:
+            samples.append(fields[2]["values"])
+    elif project.get("transient"):
+        samples.extend((fields[0]["values"], fields[1]["values"]))
+    elif project.get("equations"):
+        samples.extend(field["values"] for field in fields)
+    else:
+        mode = quantity.split()[1] if quantity.startswith("Mode ") else "1"
+        samples.append(next(field["values"] for field in fields if field["name"] == f"Mode {mode} · |E|²"))
+    weights = (labels[first] != labels[second]).astype(float)
+    if flow:
+        weights += (shear / max(np.abs(shear).max(), 1e-30))**2
+    for sample in samples:
+        values = np.asarray(sample).reshape(len(cells), -1)
+        scale = np.ptp(values, axis=0).max()
+        if scale > 1e-12 * np.abs(values).max():
+            weights += np.sum(((values[first] - values[second])/scale)**2, axis=1)
+    scores = np.bincount(np.concatenate((first, second)), weights=np.tile(weights, 2), minlength=len(cells))
+    if flow:
+        # Speed is prescribed zero at solid walls, including obstacle edges.
+        boundary = np.ones(len(edges), dtype=bool)
+        boundary[order[shared]] = boundary[order[shared+1]] = False
+        vertices = np.asarray(result["points"])[edges[boundary]]
+        wall = np.abs(vertices.mean(axis=1)[:, 0]) < project["w"] * (0.5 - 1e-9)
+        owners = np.flatnonzero(boundary)[wall] % len(cells)
+        speed = np.asarray(fields[0]["values"])
+        np.add.at(scores, owners, (speed[owners] / max(speed.max(), 1e-30))**2)
+    return scores
+
+
+def _path_change(*, coarse, fine, project):
+    """Compare corresponding path samples and detector times as percentages of domain and duration."""
+    indices = np.linspace(0, fine["last"], coarse["last"]+1).round().astype(int)
+    delta = np.asarray(fine["positions"])[indices] - np.asarray(coarse["positions"])
+    error = np.max(np.abs(delta) / [project["w"], project["h"]])
+    if "z" in fine:
+        error = max(error, np.max(np.abs(np.asarray(fine["z"])[indices]-coarse["z"])) / project["flow"]["depth"])
+    before, after = ({event[0]: event[1] for event in run.get("events", [])} for run in (coarse, fine))
+    if before.keys() != after.keys():
+        return 100.0
+    timing = max((abs(after[key]-before[key]) for key in after), default=0) / fine["duration"]
+    return float(100*max(error,timing))
+
+
 def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
-    """Track a steady scalar observable across up to five fitted meshes.
+    """Track a selected observable across up to five fitted meshes.
 
     Parameters
     ----------
@@ -81,13 +147,23 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         raise ValueError("Monitor Scattering (µm²) to check optical cross sections.")
     if wave and quantity!="Transmission":
         raise ValueError("Monitor Transmission to verify both complex ports.")
-    if project.get("equations") or project.get("transient") or (
-        project["physics"] not in ("heat", "current", "joule", "static","wave","scattering") if volume else project["physics"]["optical"]
-    ):
+    if volume and (project.get("equations") or project.get("transient") or project["physics"] not in ("heat", "current", "joule", "static","wave","scattering")):
         raise ValueError("Choose steady heat, electrostatics, DC, Joule heating guide transmission or scattering.")
     if any(isinstance(target, dict) and "meshId" in target for target in project.get("contacts", {}).values()):
         raise ValueError("Use named surfaces before refining. Triangle IDs change with the mesh.")
     model = deepcopy(project)
+    flow = project.get("flow") if not volume else None
+    transient = project.get("transient")
+    optical = not volume and not project.get("equations") and project["physics"]["optical"]
+    planar = not volume and bool(optical or flow or transient or project.get("equations"))
+    branch = [] if optical else None
+    particles = flow and flow.get("particles", 0) > 0
+    stochastic = particles and flow.get("diameter") and flow.get("brownian")
+    if flow and quantity not in ("Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"):
+        raise ValueError("Monitor pressure drop or peak speed for channel refinement.")
+    time_study = transient or (flow if flow and flow["steps"] else None)
+    if not volume and model.get("adaptiveMesh"):
+        model["adaptiveTarget"] = tolerance
     accepted = None
     history = []
     reason = "Level limit reached"
@@ -102,12 +178,17 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 peak_goal = volume and model.get("adaptiveTarget") and model["physics"] == "heat" and quantity in ("Peak above sink (K)", "Peak temperature (K)") and level%2 == 0 and level+1 < levels
                 if peak_goal:
                     result = calculate(project=model, solve=True, progress=progress, peak_goal=True)
+                elif optical:
+                    result = calculate(project=model, solve=True, progress=progress, branch=branch)
                 else:
                     result = calculate(project=model, solve=True, progress=progress)
                 weights = result.pop("_goalWeights", None)
                 break
             except ValueError as error:
-                if accepted is None or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors", "reduce the resolution")):
+                if accepted and optical and "Mode tracking confidence" in str(error):
+                    reason = "Optical mode changed"
+                    break
+                if accepted is None or not any(text in str(error) for text in ("tetrahedra", "bricks", "triangles", "budget", "anchors", "reduce the resolution", "40,000 custom scalar", "Reduce mesh resolution", "reduce mesh resolution")):
                     raise
                 if scattering or (wave and model.get("pml")) or model.get("bisections") or attempt == 2:
                     reason = "Mesh limit reached"
@@ -131,7 +212,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     break
                 if progress:
                     progress(stage=f"Mesh {level + 1}/{levels} · Reducing refinement to fit")
-        if reason == "Mesh limit reached":
+        if reason in ("Mesh limit reached", "Optical mode changed"):
             break
         metrics = dict(result["metrics" if volume else "observables"])
         if quantity not in metrics or not np.isfinite(metrics[quantity]):
@@ -149,6 +230,26 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 if not np.isfinite(change):
                     change = None
         row=dict(elements=count,value=value,change=change,step=step)
+        if planar:
+            row["resolution"] = model["study"]["res"]
+            if optical:
+                row["overlap"] = min(result["tracking"]["confidence"])
+            if flow:
+                # The turbulent channel prescribes pressure drop analytically.
+                # Always check the velocity actually sampled on the mesh too.
+                speed = max(result["fields"][0]["values"])
+                row["peakSpeed"] = speed
+                triangles = np.asarray(result["points"])[np.asarray(result["cells"])]
+                areas = np.abs(np.linalg.det(triangles[:, 1:] - triangles[:, :1])) / 2
+                row["meanSpeed"] = float(np.average(result["fields"][0]["values"], weights=areas))
+                if history and change is not None:
+                    for metric in ("peakSpeed", "meanSpeed"):
+                        difference = abs(row[metric] - history[-1][metric])
+                        row["change"] = max(row["change"], 100*difference/max(row[metric], 1e-30))
+            if history and particles and not stochastic:
+                row["pathChange"] = _path_change(coarse=accepted["data"]["channel"], fine=result["channel"], project=model)
+                if change is not None:
+                    row["change"] = max(row["change"], row["pathChange"])
         if volume:
             row.update(grid=list(model["grid"]),quality=result["quality"]["minimum"],total=result["quality"]["total"])
         if wave:
@@ -170,7 +271,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         flux = next((f for f in result["fields"] if f["name"] == target_field), None)
         if flux is None and not thermal:
             flux = next((f for f in result["fields"] if f["name"] == "Electric displacement"), None)
-        indicators = _cell_scores(result=result, field=flux) if flux else None
+        indicators = (_planar_scores(result=result, project=model, quantity=quantity)
+                      if planar else _cell_scores(result=result, field=flux) if flux else None)
         jumps = indicators
         if result.get("goalFallback"):
             history[-1]["marking"] = result["goalFallback"]
@@ -223,7 +325,27 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             continue
         # Re-evaluate the dominant regions after each solve. Alternate with
         # global refinement so untouched background cannot mask sensitivity.
-        if indicators is not None and model["items"] and level % 2 == 0:
+        if planar and level % 2 == 0 and indicators.sum() > 0 and "refinement_seeds" in signature(Waveguide.mesh).parameters:
+            centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
+            strips = model.setdefault("adaptiveStrips", [[], []])
+            previous_count = sum(map(len, strips))
+            for axis, extent in enumerate((model["w"], model["h"])):
+                bins = max(4, round(model["study"]["res"] * extent / max(model["w"], model["h"])))
+                coords = centers[:, axis]/extent
+                if flow and flow.get("turbulent") and axis == 1:
+                    coords = np.arcsin(np.clip(2*coords, -1, 1))/np.pi
+                indices = np.clip(((coords + 0.5)*bins).astype(int), 0, bins-1)
+                scores = np.bincount(indices, weights=indicators, minlength=bins)
+                for index in np.argsort(-scores)[:max(1, bins//4)]:
+                    if scores[index] <= 0 or len(strips[axis]) >= 256:
+                        break
+                    seed = float(coords[np.flatnonzero(indices == index)[np.argmax(indicators[indices == index])]])
+                    if seed not in strips[axis]:
+                        strips[axis].append(seed)
+            if sum(map(len, strips)) > previous_count:
+                step = "Local · field gradients"
+                continue
+        if not planar and indicators is not None and model["items"] and level % 2 == 0:
             scores = np.bincount(result["labels"], weights=indicators)
             indices = [i for i, item in enumerate(model["items"]) if item["op"] == "layer"]
             candidates = [(scores[label], index) for ordinal, index in enumerate(indices, 1)
@@ -278,21 +400,67 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 reason = "Resolution limit reached"
                 break
             model["study"]["res"] = min(256, int(np.ceil(resolution * 1.4)))
+    temporal = []
+    if time_study:
+        # Vary only the time grid on the last accepted mesh. Preserve the
+        # requested playback and the spatial history for direct comparison.
+        key = "transient" if transient else "flow"
+        coarse = accepted["data"]
+        steps = time_study["steps"]
+        limit = 200 if transient else 40
+        checked = False
+        for _ in range(2):
+            if 2*steps > limit:
+                break
+            candidate = deepcopy(accepted["model"])
+            candidate[key]["steps"] = 2*steps
+            if progress:
+                progress(stage=f"Time check · {2*steps} steps")
+            try:
+                fine = calculate(project=candidate, solve=True, progress=progress)
+            except ValueError as error:
+                if not any(term in str(error) for term in ("triangles", "time steps", "startup steps", "mesh resolution")):
+                    raise
+                break
+            error = 0.0
+            for index in range(1 if transient else len(fine["channel"]["frames"][0])):
+                if transient:
+                    a, b = (np.asarray(run["timeline"]["samples"][0]) for run in (coarse, fine))
+                else:
+                    a, b = (np.array([frame[index]["values"] for frame in run["channel"]["frames"]]) for run in (coarse, fine))
+                scale = np.ptp(b) if transient or index else np.abs(b).max()
+                if scale > 1e-12 * np.abs(b).max():
+                    error = max(error, float(100*np.max(np.abs(b[::2]-a))/scale))
+            if particles and not stochastic:
+                error = max(error, _path_change(coarse=coarse["channel"],fine=fine["channel"],project=candidate))
+            temporal.append(dict(steps=2*steps, change=error, value=dict(fine["observables"])[quantity]))
+            if error <= tolerance:
+                checked = True
+                break
+            # Keep the original spatial study intact. A finer time grid
+            # requires a fresh spatial check before claiming convergence.
+            coarse = fine
+            steps *= 2
+        if reason == "Target met" and (not checked or len(temporal)>1):
+            reason = "Increase time steps" if temporal else "Time check exceeds budget"
+    if stochastic and reason == "Target met":
+        reason = "Brownian paths need ensemble checks"
     if jumps is not None:
         data = accepted["data"]
         # Normalize only within the accepted mesh. Percent of peak is a
         # spatial diagnostic, never a percentage error in the observable.
         peak = jumps.max()
         relative = 100 * np.sqrt(jumps / peak) if peak else np.zeros_like(jumps)
-        field = dict(name="Flux jump indicator", unit="%", values=relative.tolist())
+        field = dict(name="Refinement indicator" if planar else "Flux jump indicator", unit="%", values=relative.tolist())
         if volume:
             cells = np.asarray(data["cells"])
             volumes = np.asarray(data["volumes"])
             field["cellValues"] = field["values"]
             field["values"] = (np.bincount(cells.ravel(), weights=np.repeat(relative * volumes, 4))
                                / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))).tolist()
-        data["fields"].append(field)
-    accepted["data"]["refinement"] = dict(quantity=quantity,tolerance=tolerance,history=history,reason=reason,
-        criterion="Maximum complex S11 or S21 change as % of incident amplitude" if wave else "Largest cross-section change relative to total power cross section, energy mismatch and residual (%)" if scattering else "Relative observable change (%)",
+        if not (flow and flow["steps"]):
+            data["fields"].append(field)
+    accepted["data"]["refinement"] = dict(quantity=quantity,tolerance=tolerance,history=history,reason=reason,temporal=temporal,
+        criterion="Maximum complex S11 or S21 change as % of incident amplitude" if wave else "Largest cross-section change relative to total power cross section, energy mismatch and residual (%)" if scattering else "Largest change in observable, speed, paths or crossing times (%)" if particles and not stochastic else "Maximum change in observable, mean and peak speed (%)" if flow else "Relative observable change (%)",
         versions=dict(engine=engine_version,studio=studio_version),passed=reason=="Target met")
     return accepted

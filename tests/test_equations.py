@@ -4,6 +4,7 @@ from copy import deepcopy
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 
 @pytest.fixture(params=[2, 3])
@@ -71,3 +72,12 @@ def test_transport(model):
     equation["regions"] = {"5": dict(diffusion=1, reaction=1, source=1)}
     with pytest.raises(ValueError, match="override"):
         calculate(project=model, solve=True)
+
+
+@pytest.mark.parametrize("model", [2], indirect=True)
+def test_adaptive_linear_equation(model):
+    """The linear slab mean stays at 0.5 K across refinements."""
+    run = refine_study(project=dict(model, adaptiveMesh=True), quantity="Mean u (K)", levels=3)
+    report = run["data"]["refinement"]
+    assert report["passed"]
+    np.testing.assert_allclose([row["value"] for row in report["history"]], 0.5)

@@ -1,4 +1,4 @@
-import { OrthographicCamera, Scene } from "three";
+import { Plane, Vector3, CatmullRomCurve3, TubeGeometry, OrthographicCamera, Scene } from "three";
 import { StudioCamera, bindOrbit } from "./camera";
 import { buildLayer, type Layer, type PackedLayer, type Vec } from "./layers";
 
@@ -60,7 +60,20 @@ export function mountViewport(host: HTMLElement, options: Options) {
       scene.add(object);
       return object;
     },
+    /** Clip native mesh and line materials in world coordinates. */
+    clip(normal?: Vec, offset=0) {
+      if(normal && (!Number.isFinite(Math.hypot(...normal)) || !Math.hypot(...normal) || !Number.isFinite(offset)))
+        throw RangeError("Invalid section plane");
+      const planes=normal?[new Plane(new Vector3(...normal).normalize(),-offset)]:[];
+      for(const object of objects){
+        if(object.userData.layer.type==="volume") continue;
+        object.material.clippingPlanes=planes;
+      }
+      gl.localClippingEnabled=!!normal;
+      draw();
+    },
     dispose() {
+      gl.localClippingEnabled=false;
       observer.disconnect();
       orbit.dispose();
       clear();
@@ -70,3 +83,11 @@ export function mountViewport(host: HTMLElement, options: Options) {
   };
 }
 export { fraction } from "./scale";
+
+/** Construct a tube with uniform arc-length rings for animation. */
+export function streamTube(points:Vec[], radius:number){
+  if(points.length<2 || !(radius>0) || !Number.isFinite(radius)) throw RangeError("Invalid stream tube");
+  const path=new CatmullRomCurve3(points.map(point=>new Vector3(...point)));
+  const geometry=new TubeGeometry(path,points.length-1,radius,6,false);
+  return {path,geometry};
+}

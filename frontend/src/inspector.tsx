@@ -1,3 +1,5 @@
+import { Activity } from "lucide-react";
+import { assessSolution } from "./quality";
 import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
@@ -91,12 +93,13 @@ export function Inspector({
   const blocked = warnings.some((item) => item.severity === "Error");
   const groups = new Map<string, Finding[]>();
   for (const warning of warnings) {
-    const target = [warning.mode, warning.item, warning.boundary].join("/");
+    const target = [warning.mode, warning.item, warning.boundary, warning.resolveGap].join("/");
     const group = groups.get(target);
     if (group) group.push(warning);
     else groups.set(target, [warning]);
   }
   const solvedField = data?.fields[field];
+  const assessment=data?.fields.length ? assessSolution(data,warnings.length) : null;
   return (
     <>
       <div className="workspace-actions">
@@ -106,13 +109,13 @@ export function Inspector({
         <button
           data-action="checks"
           aria-label="Checks"
-          data-help={blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No model checks flagged. Check convergence before relying on a result."}
+          data-help={assessment ? "Solution quality · "+assessment.status+". Open for measured checks and refinement." : blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No model checks flagged. Check convergence before relying on a result."}
           data-blocked={blocked}
           className={warnings.length ? "has-findings" : ""}
           onClick={() => open("Checks")}
         >
-          {warnings.length ? <TriangleAlert /> : <CircleCheck />}
-          <span>Checks</span>
+          {warnings.length || assessment?.status==="Review" ? <TriangleAlert /> : assessment && assessment.status!=="Passed" ? <Activity /> : <CircleCheck />}
+          <span>{assessment?.status??"Checks"}</span>
           {warnings.length > 0 && <b>{warnings.length}</b>}
         </button>
         {runs.length > 0 && (
@@ -173,6 +176,7 @@ export function Inspector({
                       <button
                         key={target}
                         className="issue"
+                        disabled={!!group[0].resolveGap && busy}
                         onClick={() => {
                           open(null);
                           locate(group[0]);
@@ -186,6 +190,7 @@ export function Inspector({
                                 {w.severity} · {w.boundary ? "Boundaries" : w.mode}
                               </strong>
                               {w.message}
+                              {w.resolveGap && <strong>{inspected === model || JSON.stringify(inspected) === JSON.stringify(model) ? "Resolve fine features →" : "Review current mesh →"}</strong>}
                             </span>
                           ))}
                         </span>
@@ -213,6 +218,7 @@ export function Inspector({
                       {data.fields.length>0 && <button data-help="Download inputs, model checks, mesh quality, observables, available balance checks and refinement history." onClick={async()=>{
                         try {
                           const report={
+                            assessment,
                             schema:"optifem-verification/1",
                             exported:new Date().toISOString(),
                             exportRuntime:await runtime(),
@@ -230,15 +236,17 @@ export function Inspector({
                           download(JSON.stringify(report,null,2),"verification.json");
                         } catch(reason){fail(String(reason))}
                       }}>Export verification</button>}
+                      {assessment && <section className="quality-summary" aria-label="Solution quality">
+                        <h4>Solution quality · {assessment.status}</h4>
+                        <table><tbody>{assessment.checks.map(check=><tr key={check.label}>
+                          <td>{check.label}</td><td>{check.value}</td><td>{check.pass?"Pass":"Review"}</td>
+                        </tr>)}</tbody></table>
+                        <p>{assessment.mesh}</p>
+                        <small>Only measured checks are listed. Mesh change is not an uncertainty bound.</small>
+                        <details><summary>Thresholds</summary>Residual ≤ 10⁻⁶ (scalar free-node maximum divided by total absolute reactions, or solver relative residual). Balance error ≤ 1%. Fixed values within 10⁻⁸ K or V. Refinement uses the selected target.</details>
+                      </section>}
                       {data.fields.length > 0 && <Verification model={inspected} data={data} disabled={busy}
                         complete={next=>{verified(next);open(null)}}/>}
-                      {data.currentImbalance !== undefined && <p>Current imbalance · {data.currentImbalance.toPrecision(3)}%</p>}
-                      {data.chargeImbalance !== undefined && <p>Charge imbalance · {data.chargeImbalance.toPrecision(3)}%</p>}
-                      {data.heatImbalance !== undefined && (
-                        <p>
-                          Heat imbalance · {data.heatImbalance.toPrecision(3)}%
-                        </p>
-                      )}
                       {"ports" in data && data.ports && model.format === 3 && (
                         <p>
                           1 − R − T ·{" "}

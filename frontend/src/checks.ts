@@ -3,7 +3,7 @@ import type { Volume, VolumeResult } from "./solid";
 import { validate, type Issue } from "./project3";
 import { checkEquations } from "./equations";
 
-export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean };
+export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; resolveGap?: boolean };
 export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
   const findings: Finding[] = [];
   if (model.format === 3) {
@@ -43,6 +43,34 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
       )
         findings.push({ mode: "Materials", item, message: "Check properties of " + s.name + ".", severity: "Error" });
     });
+  }
+  // Measure only opposing faces with overlap in every transverse axis.
+  // A Boolean operand or a rotated solid invalidates the box calculation.
+  const canSize = model.format === 2
+    ? !model.adaptiveMesh && (model.featureResolution ?? 1) === 1
+    : !model.featureSizing && !model.bisections && !["wave","scattering"].includes(model.physics) &&
+      !Object.values(model.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c);
+  if (canSize && model.items.every(item => item.op === "layer")) {
+    const boxes = model.format === 2
+      ? model.items.filter(s=>s.kind==="rectangle" && !s.refinement).map(s=>({name:s.name,center:[s.x,s.y],size:[s.w,s.h]}))
+      : model.items.filter(s=>s.kind==="box" && !s.angle && !s.meshSize);
+    let narrowest = Infinity;
+    let message = "";
+    boxes.forEach((a,i) => {
+      for (const b of boxes.slice(i+1)) {
+        const gaps = a.center.map((v,k) => Math.abs(v-b.center[k])-(a.size[k]+b.size[k])/2);
+        const axis = gaps.findIndex(g=>g>0);
+        if (axis<0 || gaps.some((gap,k)=>k!==axis && gap>=0)) continue;
+        const spacing = model.format===2 ? Math.max(model.w,model.h)/model.study.res : model.size[axis]/model.grid[axis];
+        const gap = gaps[axis];
+        if (gap > 1e-10*spacing && gap < spacing && gap < narrowest) {
+          narrowest = gap;
+          message = a.name + " and " + b.name + " have a face separation of " +
+            +(gap*1000).toPrecision(4) + " nm, below the base spacing along " + "XYZ"[axis] + ".";
+        }
+      }
+    });
+    if (message) findings.push({mode:"Mesh", severity:"Tip", message, resolveGap:true});
   }
   if (!model.equations) {
     const n = Math.max(model.bg.n, ...model.items.map((s) => s.mat.n));

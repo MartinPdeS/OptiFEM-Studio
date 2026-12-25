@@ -1,6 +1,7 @@
 """Studio project geometry, boundary data and shared-mesh field calculations."""
 
 from dataclasses import replace
+from inspect import signature
 from time import perf_counter
 import numpy as np
 import OptiFEM
@@ -132,7 +133,7 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     features = project.get("featureResolution", 1)
     if type(features) is not int or not 1 <= features <= 3:
         raise ValueError("Choose one to three subdivisions per feature.")
-    if project.get("adaptiveMesh") and not any(project.get(key) for key in ("flow", "equations", "transient")) and not project["physics"]["optical"]:
+    if project.get("adaptiveMesh"):
         features = max(features, 2)
     from ._resources import available_memory
 
@@ -170,6 +171,16 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         if any(type(factor) is not int or not 1 <= factor <= 4 for factor in refinement.values()):
             raise ValueError("Choose local refinement from 1 to 4.")
         sizing["region_refinement"] = refinement
+    if "adaptiveStrips" in project:
+        strips = project["adaptiveStrips"]
+        if not isinstance(strips, list) or len(strips) != 2 or any(not isinstance(axis, list) or len(axis) > 256 for axis in strips):
+            raise ValueError("Provide up to 256 adaptive strips per axis.")
+        if "refinement_seeds" not in signature(Waveguide.mesh).parameters:
+            raise ValueError("Update OptiFEM or reselect a mesh preset to rebuild the adaptive strips.")
+        for axis in strips:
+            for coordinate in axis:
+                _number(value=coordinate, low=-0.5, high=0.5)
+        sizing["refinement_seeds"] = tuple(np.asarray(axis, dtype=float) * length * 1e-6 for axis, length in zip(strips, size))
     sizing["max_triangles"] = triangle_limit
     while True:
         try:
@@ -293,6 +304,13 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
                 thermal.add_joule_heating(current=bias)
             temperature = thermal.solve()
     if bias is not None:
+        if hasattr(electrical, "boundary_error"):
+            mismatch = electrical.boundary_error(values=bias.values)
+            if mismatch is not None:
+                result.setdefault("boundaryError", {})["V"] = mismatch
+        reaction_scale = float(np.abs(bias.reactions).sum())
+        if reaction_scale > 0:
+            result.setdefault("scaledResidual", {})["Electric"] = float(bias.residual / reaction_scale)
         # Dirichlet reactions balance only in the absence of applied flux.
         if not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
             scale = np.abs(bias.reactions).sum() / 2
@@ -322,6 +340,13 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
             observables.append(("Stored energy (J/m)", energy))
             metrics.append(["Stored energy", f"{energy:.6g} J/m"])
     if temperature is not None:
+        if hasattr(thermal, "boundary_error"):
+            mismatch = thermal.boundary_error(values=temperature.values)
+            if mismatch is not None:
+                result.setdefault("boundaryError", {})["K"] = mismatch
+        reaction_scale = float(np.abs(temperature.reactions).sum())
+        if reaction_scale > 0:
+            result.setdefault("scaledResidual", {})["Thermal"] = float(temperature.residual / reaction_scale)
         metrics.append(["Thermal free-node residual", f"{temperature.residual:.3g}"])
         fields.append(dict(name="Heat flux", unit="W/m²", values=np.linalg.norm(temperature.flux, axis=1).tolist(), planar=temperature.flux.tolist()))
         if all(side["type"] in ("free", "fixed") for side in boundaries["heat"]):

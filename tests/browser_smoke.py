@@ -70,6 +70,14 @@ try:
             canvas = page.locator(".digital-lab [aria-busy=false] canvas")
             canvas.wait_for(timeout=30000)
             assert canvas.evaluate("node => node.getBoundingClientRect().bottom <= document.querySelector('.lab-scale').getBoundingClientRect().top")
+            if study["title"].startswith("Cylinder wake"):
+                page.get_by_label("Wake frame").fill("12")
+                page.get_by_text("Pin reference", exact=True).click()
+                assert page.locator(".lab-pair canvas").count() == 2
+                page.get_by_text("Clear reference", exact=True).click()
+                with page.expect_download() as image:
+                    page.get_by_text("Figure PNG", exact=True).click()
+                assert image.value.path().read_bytes().startswith(b"\x89PNG")
             if study["title"]=="3D sheath focusing":
                 page.get_by_label("Particle time",exact=True).fill("90")
                 with page.expect_download() as events:
@@ -137,6 +145,7 @@ try:
         assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
         quality.get_by_text("20,480", exact=True).wait_for()
         assert density.locator("svg").count() == 5
+        assert density.evaluate("el => [...el.children].every(button => button.scrollWidth <= button.clientWidth + 1)")
         density.get_by_text("Extra Fine", exact=True).click()
         page.wait_for_function("document.querySelector('.mesh-presets [aria-pressed=true]')?.textContent === 'Extra Fine'")
         assert page.get_by_label("Resolution", exact=True).input_value() == "256"
@@ -189,7 +198,11 @@ try:
         edges.get_by_role("button", name="All").click()
         assert page.locator(".face:visible").count() == 8
         page.locator(".work-modes [data-view=design]").click()
-        page.locator(".model2 .tree").get_by_text("Neck", exact=True).click()
+        page.keyboard.press("Control+k")
+        page.get_by_label("Search commands").fill("Neck select")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
         library = page.get_by_role("button", name="Material library", exact=True)
         manager = page.get_by_role("dialog")
         assert not library.count()
@@ -675,6 +688,17 @@ try:
                 for representation in ("Volume", "Isosurface", "Slice"):
                     page.get_by_role("button", name=representation, exact=True).click()
                     assert plot.evaluate("(node, original) => node === original", original_canvas)
+                    if representation == "Volume":
+                        plane = page.get_by_label("Oblique plane")
+                        settings = page.get_by_role("button", name="Plot settings", exact=True)
+                        settings.click()
+                        plane.check()
+                        page.get_by_label("Close plot settings").click()
+                        page.get_by_label("Plane position").press("ArrowRight")
+                        assert plot.evaluate("(node, original) => node === original", original_canvas)
+                        settings.click()
+                        plane.uncheck()
+                        page.get_by_label("Close plot settings").click()
                     if representation != "Slice":
                         page.get_by_role("slider", name="Threshold").press("ArrowRight")
                 with page.expect_download() as exported:
@@ -750,13 +774,16 @@ try:
             page.set_viewport_size({"width": 320, "height": 800})
             tabs = page.get_by_role("group", name="Workspace", exact=True)
             assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].every(button =>
+                button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
             assert tabs.locator("[data-view]").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"]
             page.set_viewport_size({"width": 1366, "height": 800})
             page.goto(url.split("?")[0])
         page.get_by_role("button", name="Resume 3D draft").click()
         page.locator(".tree3").wait_for()
         assert not equations.count()
-        comb = browser.new_page(viewport={"width": 1280, "height": 800})
+        # Keep the isometric canvas at the size used by the hit targets below.
+        comb = browser.new_page(viewport={"width": 1298, "height": 803})
         comb.on("pageerror", lambda error: errors.append(str(error)))
         comb.goto(url + "&example=Comb%20capacitor")
         viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
@@ -807,6 +834,7 @@ try:
         bridge.get_by_text("Refine and verify", exact=True).click()
         bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
         checks.click()
+        assert "Target met" in bridge.get_by_label("Solution quality").inner_text()
         history = bridge.locator(".verify-study").inner_text()
         assert "Target met" in history and "Local · Bridge" in history and "Global" in history
         bridge.keyboard.press("Escape")
@@ -839,7 +867,7 @@ try:
                     offline.close()
         bridge.goto(url + "&example=Self-heating%20microbridge")
         bridge.locator("[data-view=study]").click()
-        bridge.get_by_label("Study type", exact=True).select_option("time")
+        bridge.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Time dependent", exact=True).click()
         bridge.locator(".bar .primary").click()
         frames = bridge.get_by_label("Time frame", exact=True)
         frames.wait_for(timeout=60000)
@@ -1063,7 +1091,20 @@ try:
             page.get_by_role("button", name="Study", exact=True).click()
             page.get_by_label("Duration", exact=True).wait_for()
             page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
+            page.locator("[data-view=mesh]").click()
+            page.get_by_role("button", name="Adaptive", exact=True).click()
+            page.get_by_role("button", name="High", exact=True).click()
+            assert float(page.get_by_label("Change target", exact=True).input_value()) == 0.1
             page.locator("#solve").click()
+            page.get_by_label("Time frame", exact=True).wait_for(timeout=90000)
+            checks = page.get_by_role("button", name="Checks", exact=True)
+            checks.click()
+            assert "paths" in page.locator(".verify-study").inner_text()
+            page.get_by_label("Close dialog").click()
+            convergence = page.get_by_role("button", name="Convergence", exact=True)
+            convergence.click()
+            assert page.locator(".refinement-row").count() >= 2
+            convergence.click()
             frame=page.get_by_label("Time frame",exact=True)
             frame.wait_for()
             frame.fill("0")
@@ -1077,7 +1118,11 @@ try:
             page.get_by_role("button",name="Physics",exact=True).click()
             assert page.get_by_label("Particles",exact=True).input_value()=="13"
         page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
-        page.locator(".model2 .tree").get_by_text("Neck", exact=True).click()
+        page.keyboard.press("Control+k")
+        page.get_by_label("Search commands").fill("Neck select")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
         page.locator("[data-view=mesh]").click()
         page.get_by_text("20,480", exact=True).wait_for()
         page.get_by_label("More local refinement").click()
@@ -1102,18 +1147,35 @@ try:
                 page.locator("[data-view=study]").click()
                 assert page.locator("body").inner_text().count("Heat transfer") == 1
                 assert not page.locator(".v-tools").is_visible()
-                page.get_by_title("Focus viewport", exact=True).click()
-                page.get_by_title("Restore panels", exact=True).click()
+            visible_panel = page.locator(panel)
+            original = page.viewport_size
+            for width in (1340, 390):
+                page.set_viewport_size({"width": width, "height": 810})
+                minimize = page.get_by_role("button", name="Minimize panel", exact=True)
+                reopen = page.get_by_role("button", name="Show panel", exact=True)
+                minimize.click()
+                assert visible_panel.is_hidden()
+                assert reopen.get_attribute("aria-expanded") == "false"
+                page.locator(".work-modes [data-view=physics]").click()
+                assert visible_panel.is_hidden()
+                reopen.click()
+                assert visible_panel.is_visible()
+                assert minimize.get_attribute("aria-expanded") == "true"
+                page.keyboard.press("Shift+f")
+                reopen.wait_for()
+                page.keyboard.press("Shift+f")
+                minimize.wait_for()
+            page.set_viewport_size(original)
         page.goto(url + "&example=Comb%20capacitor")
         page.locator("[data-view=study]").click()
-        page.get_by_label("Study type", exact=True).select_option("optimization")
+        page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
         page.get_by_text("Include adjacent samples", exact=True).click()
         page.get_by_role("button", name="Run study", exact=True).click()
         page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
         assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
         page.goto(url + "&example=Comb%20capacitor")
         page.locator("[data-view=study]").click()
-        page.get_by_label("Study type", exact=True).select_option("optimization")
+        page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
         page.get_by_label("Second parameter", exact=True).select_option("size1")
         page.get_by_role("button", name="Run study", exact=True).click()
         page.locator('[aria-label="Objective map"]').wait_for(timeout=40000)

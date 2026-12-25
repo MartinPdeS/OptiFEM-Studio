@@ -1,3 +1,4 @@
+import { revealRow } from "../vendor/scientific-studio";
 import { MeshPresets, MeshQuality } from "./meshPanel";
 import { ContextHelp } from "./contextHelp";
 import { decimalInput } from "./decimal";
@@ -182,7 +183,7 @@ export function Check({
   return (
     <label className="check" data-help={help}>
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
-      {label}
+      <span>{label}</span>
     </label>
   );
 }
@@ -547,15 +548,20 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             active={resolutions.indexOf(study.res)}
             hints={resolutions.map((value) => "Set resolution to " + value + ".")}
             apply={(i) => edit((d) => {
+              delete d.adaptiveStrips;
               if (i===4) {
                 d.adaptiveMesh = true;
-                d.study.res = Math.min(96, Math.max(48, d.study.res));
+                d.study.res = Math.min(resolutions[1], Math.max(resolutions[0], d.study.res));
               } else {
                 delete d.adaptiveMesh;
                 d.study.res = resolutions[i];
               }
             })}
           />
+          {p.adaptiveMesh && adaptiveQuantity(p) && <div data-help="Compare successive meshes. Track modes by overlap, check deterministic paths and detector times, and test transient results on finer time steps.">
+            <small>{adaptiveQuantity(p)}</small>
+            <AccuracyTarget value={p.adaptiveTarget ?? 1} onChange={target => edit(d => { d.adaptiveTarget = target; })}/>
+          </div>}
           <NumberBox
             label="Resolution"
             help="Increase resolution for a finer mesh. Red cells have quality below 0.1."
@@ -563,17 +569,17 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             min={4}
             max={256}
             value={study.res}
-            onChange={(v) => edit((d) => { delete d.adaptiveMesh; d.study.res = v; })}
+            onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.adaptiveStrips; d.study.res = v; })}
           />
           <Choice
             label="Feature spacing"
             help={`Allow at least ${subdivisions} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
             value={String(subdivisions)}
             choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
-            onChange={(v) => edit((d) => { if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
+            onChange={(v) => edit((d) => { delete d.adaptiveStrips; if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
           />
         </section>
-        {result && <MeshQuality result={result} />}
+        {result && <MeshQuality model={p} result={result} />}
         {result?.refinement && <div className="metric" data-help={result.refinement.quantity + " · target " + result.refinement.tolerance + "% over two refinements"}>
           {result.refinement.history.length} meshes<b>{result.refinement.reason}</b>
         </div>}
@@ -681,10 +687,7 @@ export function ResultFields({
     const box = list.current;
     const active = box?.children[index] as HTMLElement | undefined;
     if (!box || !active) return;
-    const offset = active.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    if (offset < 0) box.scrollTop += offset;
-    else if (offset + active.offsetHeight > box.clientHeight)
-      box.scrollTop += offset + active.offsetHeight - box.clientHeight;
+    revealRow(box, active);
   }, [index, run]);
   return (
     <section className="result-fields">
@@ -804,4 +807,14 @@ export function LinkControl({ p, edit, link }: { p: Project; edit: Edit; link: "
         )}
     </section>
   );
+}
+
+export function AccuracyTarget({value,onChange}:{value:number;onChange:(target:number)=>void}) {
+  return <>
+    <div className="accuracy-target" role="group" aria-label="Accuracy presets">
+      {Object.entries({Preview:5,Standard:1,High:0.1,Research:0.01}).map(([name,target])=>
+        <button key={name} aria-pressed={target===value} data-help={"Target "+target+"% over two mesh changes. Edit Change target for a custom value."} onClick={()=>onChange(target)}>{name}</button>)}
+    </div>
+    <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit value={value} onChange={onChange}/>
+  </>;
 }

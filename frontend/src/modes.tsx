@@ -56,8 +56,8 @@ export function Modes({
               e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
             }}
           >
-            <Icon />
-            {name}
+            <Icon aria-hidden="true" />
+            <span>{name}</span>
           </button>
         );
       })}

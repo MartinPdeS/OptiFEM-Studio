@@ -11,6 +11,7 @@ export type Study = {
 type Scattering = {real:number[][]; imaginary:number[][]; beta:number[]; left:number};
 type Report = {
   channel?:FocusReport;
+  movie?:{frames:number[][][];times:number[]};
   scattering?:Scattering;
   polarization?:{wavelengths:number[];mueller:number[][][];optimum:number};
   warning?:string;
@@ -83,15 +84,14 @@ function PortMatrix({matrix}:{matrix:Scattering}) {
   </section>;
 }
 
-function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string;inputs:Inputs}) {
+function Field({report, layer, id, inputs, step, range, study}:{report:Report;layer:string;id:string;inputs:Inputs;step:number;range:number[];study:Study}) {
   const [frame,scrub]=useState(0);
   const ref = useRef<HTMLCanvasElement>(null);
   const [probe, setProbe] = useState("");
-  const data = report.maps[layer];
+  const data = report.movie?.frames[step]??report.maps[layer];
   const rows=data.length, cols=data[0].length;
   const [x,y]=report.axes;
-  const minimum=Math.min(...data.map(row=>Math.min(...row)));
-  const maximum=Math.max(...data.map(row=>Math.max(...row)));
+  const [minimum,maximum]=range;
   const magnitude=Math.max(Math.abs(minimum),Math.abs(maximum));
   // Keep zero at the neutral color for signed fields, ignoring numerical noise.
   const signed=minimum < -32*Number.EPSILON*magnitude && maximum > 32*Number.EPSILON*magnitude;
@@ -99,8 +99,12 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
   const high=signed ? magnitude : maximum;
   const colors=signed ? ["#41cfff","#112038","#ffaf49"] : ["#101530","#42318d","#186baa","#18bbaa","#ffda65","#fff6d5"];
   const scale=colors.join(",");
-  useEffect(()=>{
-    const canvas=ref.current!;
+  const aspect=["ring","trap","mirror","nanothermal"].includes(id)?1:id==="wake"?2:1.75;
+  const [saving,save]=useState(false);
+  const [failure,warn]=useState("");
+  const job=useRef<AbortController|null>(null);
+  useEffect(()=>()=>job.current?.abort(),[]);
+  function raster(canvas:HTMLCanvasElement,data:number[][]){
     const ctx=canvas.getContext("2d")!;
     const palette=document.createElement("canvas");
     palette.width=256; palette.height=1;
@@ -117,14 +121,90 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
       image.data.set(pixels.subarray(index,index+4),4*((rows-1-j)*cols+i));
     }));
     ctx.putImageData(image,0,0);
+  }
+  useEffect(()=>{
+    raster(ref.current!,data);
     setProbe("");
   },[data,rows,cols,scale,low,high]);
+  async function publish(movie:boolean){
+    const controller=new AbortController();
+    job.current=controller;
+    save(true);
+    warn("");
+    let recorder:MediaRecorder|undefined;
+    let stream:MediaStream|undefined;
+    try{
+      const paper=document.createElement("canvas");
+      paper.width=movie?1920:3200;
+      paper.height=movie?1080:1800;
+      const pen=paper.getContext("2d")!;
+      pen.scale(paper.width/1920,paper.height/1080);
+      const source=document.createElement("canvas");
+      source.width=cols;source.height=rows;
+      const chunks:Blob[]=[];
+      let finished:Promise<void>|undefined;
+      if(movie){
+        stream=paper.captureStream(12);
+        recorder=new MediaRecorder(stream,{videoBitsPerSecond:12000000});
+        recorder.ondataavailable=e=>chunks.push(e.data);
+        finished=new Promise(resolve=>recorder!.onstop=()=>resolve());
+        recorder.start();
+      }
+      const frames=movie?report.movie!.frames:[data];
+      for(const [index,sample] of frames.entries()){
+        if(controller.signal.aborted)return;
+        raster(source,sample);
+        pen.setLineDash([]);pen.fillStyle="#ffffff";pen.fillRect(0,0,1920,1080);
+        pen.fillStyle="#142139";pen.font="bold 38px system-ui";pen.textAlign="left";
+        pen.fillText(study.title,130,62,1040);
+        const t=report.movie?.times[movie?index:step];
+        pen.textAlign="right";pen.font="32px system-ui";
+        pen.fillText(layer+(t===undefined?"":"   t = "+format(t)+" s"),1790,62,620);
+        const width=724*aspect,left=960-width/2;
+        pen.drawImage(source,left,100,width,724);
+        if(id==="wake"){
+          pen.beginPath();pen.arc(left+width/4,462,724/12,0,Math.PI*2);
+          pen.fillStyle="#778396";pen.fill();pen.fillStyle="#142139";
+        }
+        if(id==="biosensor"){
+          const yScan=824-724*(inputs.index-1.33)/.05;
+          pen.strokeStyle="#152543";pen.lineWidth=2;pen.setLineDash([12,8]);
+          pen.beginPath();pen.moveTo(left,yScan);pen.lineTo(left+width,yScan);pen.stroke();
+        }
+        pen.font="28px system-ui";
+        pen.fillText(format(y[2]),left-14,123,98);pen.fillText(format(y[1]),left-14,824,98);
+        pen.fillText(format(x[2]),left+width,866);
+        pen.textAlign="left";pen.fillText(format(x[1]),left,866);
+        pen.textAlign="center";pen.fillText(x[0],960,866);
+        pen.save();pen.translate(left-78,462);pen.rotate(-Math.PI/2);pen.fillText(y[0],0,0);pen.restore();
+        const gradient=pen.createLinearGradient(380,0,1540,0);
+        colors.forEach((c,i)=>gradient.addColorStop(i/(colors.length-1),c));
+        pen.fillStyle=gradient;pen.fillRect(380,912,1160,34);
+        pen.fillStyle="#142139";pen.fillText(format(low),250,940);pen.fillText(format(high),1670,940);
+        pen.fillText(Object.entries(inputs).map(([key,v])=>study.controls[key][0]+" = "+format(v)+" "+study.controls[key][1]).join("     "),960,1020,1630);
+        if(movie)await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      if(recorder){recorder.stop();await finished;}
+      if(controller.signal.aborted)return;
+      const blob=recorder?new Blob(chunks,{type:recorder.mimeType}):await new Promise<Blob|null>(resolve=>paper.toBlob(resolve));
+      if(!blob?.size)throw Error("Empty recording");
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(blob);
+      link.download=id+(movie?(blob.type.includes("mp4")?".mp4":".webm"):".png");
+      link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    }catch{warn("Could not export this figure in your browser.")}
+    finally{
+      if(recorder?.state==="recording")recorder.stop();
+      stream?.getTracks().forEach(track=>track.stop());
+      save(false);
+    }
+  }
   return <div className="lab-field">
     <div className="lab-vertical">{format(y[1])} — {y[0]} — {format(y[2])}</div>
     <div>
       <div style={{position:"relative"}}>
         <canvas aria-label={layer} ref={ref} width={cols} height={rows}
-          style={{aspectRatio:["ring","trap","mirror"].includes(id)?"1":"1.75"}}
+          style={{aspectRatio:aspect}}
           onPointerLeave={()=>setProbe("")}
           onPointerMove={event=>{
             const box=event.currentTarget.getBoundingClientRect();
@@ -132,6 +212,8 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
             const j=rows-1-Math.min(rows-1,Math.max(0,Math.floor((event.clientY-box.top)*rows/box.height)));
             setProbe(Number((x[1]+(x[2]-x[1])*i/(cols-1)).toPrecision(id==="add_drop"||id==="circuit"?8:5)).toString()+" , "+format(y[1]+(y[2]-y[1])*j/(rows-1))+"  →  "+format(data[j][i]));
           }} />
+        {id==="wake" && <span style={{position:"absolute",left:"25%",top:"50%",width:"8.33333%",aspectRatio:"1",borderRadius:"50%",background:"#778396",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>}
+        {id==="biosensor" && <span className="lab-scan" style={{bottom:(inputs.index-1.33)*2000+"%"}}/>}
         {id==="ring" && <svg viewBox="0 0 400 400" className="lab-outline" aria-label="Ring and bus boundaries">
           <circle cx="200" cy="175" r="76"/><circle cx="200" cy="175" r="112"/>
           <path d="M0 305H400 M0 341H400"/>
@@ -145,6 +227,11 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
       <div className="lab-axis">{+x[1].toPrecision(8)} — {x[0]} — {+x[2].toPrecision(8)}</div>
       <div className="lab-scale">{format(low)} <i style={{background:"linear-gradient(90deg,"+scale+")"}}/> {format(high)}</div>
       <div className="lab-axis">{probe||layer}</div>
+      <div className="lab-toolbar">
+        <button disabled={saving} onClick={()=>publish(false)}>Figure PNG</button>
+        {report.movie && typeof MediaRecorder!=="undefined" && <button disabled={saving} onClick={()=>publish(true)}>{saving?"Exporting…":"Video HD"}</button>}
+        {failure && <span role="alert">{failure}</span>}
+      </div>
       {report.trajectory && <label>Release · {format(report.trajectory.time_ms[frame])} ms · x = {format(report.trajectory.x[frame])} µm
         <input aria-label="Time after release" type="range" min={0} max={120} value={frame} onChange={event=>scrub(+event.target.value)}/>
       </label>}
@@ -182,6 +269,26 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
   const busy=result?.inputs!==inputs;
   const layers=[...(report?.channel?["Particles"]:[]),...Object.keys(report?.maps??{})];
   const current=layers.includes(layer)?layer:layers[0];
+  const [baseline,pin]=useState<typeof result>();
+  const [step,seek]=useState(0);
+  const [playing,play]=useState(false);
+  const frames=report?.movie?.frames.length??1;
+  useEffect(()=>{
+    if(!playing || frames<2)return;
+    const timer=setInterval(()=>seek(i=>(i+1)%frames),100);
+    return ()=>clearInterval(timer);
+  },[frames,playing]);
+  const comparison=current!=="Particles" && baseline?.report.maps[current]?baseline:undefined;
+  const range=useMemo(()=>{
+    let min=Infinity,max=-Infinity;
+    for(const run of [report,comparison?.report]){
+      if(!run?.maps[current])continue;
+      for(const frame of run.movie?.frames??[run.maps[current]]) for(const row of frame){
+        min=Math.min(min,...row);max=Math.max(max,...row);
+      }
+    }
+    return [min,max];
+  },[report,comparison,current]);
   const values=report?.values??[];
   const last=values.length-1;
   const delta=Math.abs(values[last]-values[last-1]);
@@ -203,7 +310,22 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
       <div className="lab-body">
         <div>
           {layers.length>1 && <div className="lab-toolbar">{layers.map(name=><button key={name} aria-pressed={name===current} onClick={()=>select(name)}>{name}</button>)}</div>}
-          {report.channel && current==="Particles" ? <SheathView key={JSON.stringify(result.inputs)} channel={report.channel}/> : <Field report={report} id={id} layer={current} inputs={result.inputs}/>}
+          {report.channel && current==="Particles" ? <SheathView key={JSON.stringify(result.inputs)} channel={report.channel}/> : <>
+            <div className="lab-toolbar">
+              <button disabled={busy} aria-pressed={!!baseline} onClick={()=>pin(baseline?undefined:result)}>{baseline?"Clear reference":"Pin reference"}</button>
+              {report.movie && <>
+                <button aria-pressed={playing} onClick={()=>play(!playing)}>{playing?"Pause":"Play wake"}</button>
+                <input aria-label="Wake frame" type="range" min={0} max={frames-1} value={step} onChange={event=>{play(false);seek(+event.target.value)}}/>
+                <output>{format(report.movie.times[step])} s</output>
+              </>}
+            </div>
+            <div className={comparison?"lab-pair":""}>
+              {(comparison?[comparison,result]:[result]).map((run,i)=><div key={i}>
+                {comparison && <small>{i?"Current":"Reference"} · {Object.entries(run.inputs).filter(([key])=>comparison.inputs[key]!==result.inputs[key]).map(([key,v])=>format(v)+" "+study.controls[key][1]+" "+study.controls[key][0]).join(", ")}{run.report.movie?" · "+format(run.report.movie.times[step])+" s":""}</small>}
+                <Field report={run.report} id={id} layer={current} inputs={run.inputs} step={step} range={range} study={study}/>
+              </div>)}
+            </div>
+          </>}
           {report.spectrum && <FilterSpectrum circuit={!!report.front} data={report.spectrum}/>}
           {report.scattering && <PortMatrix matrix={report.scattering}/>}
         </div>
@@ -250,7 +372,7 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
           <strong>{id==="splitter" ? "Optimization" : "Convergence"}</strong>
           <small>{report.refinement}</small>
           <div className="lab-history">
-            {report.levels.map((level,i)=><div key={level}><span>{level}</span><i style={{width:100*values[i]/(Math.max(...values)||1)+"%"}}/><span>{format(values[i])}</span></div>)}
+            {report.levels.map((level,i)=><div key={level}><span>{level}</span><i style={{width:100*Math.abs(values[i])/(Math.max(...values.map(Math.abs))||1)+"%"}}/><span>{format(values[i])}</span></div>)}
           </div>
           {last>0 && <small>Change from previous · {values[last-1] ? format(100*delta/Math.abs(values[last-1]))+"%" : format(delta)+" absolute"}</small>}
           {report.warning && <p role="alert">{report.warning}</p>}

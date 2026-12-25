@@ -371,7 +371,7 @@ function App() {
               ["Bypass snapping", "Alt + drag"],
               ["Nudge selection", "Arrows · Shift ×10"],
               ["Fit view", "F"],
-              ["Focus canvas", "Shift + F"],
+              ["Toggle model panel", "Shift + F"],
               ["Duplicate", "⌘ / Ctrl + D"],
               ["Run study", "⌘ / Ctrl + Enter"],
               ["Undo / redo", "⌘ / Ctrl + Z / ⇧ Z"],
@@ -399,3 +399,5 @@ import "./materials/materials.css";
 import "./help.css";
 import "./studioBar.css";
 import "./home.css";
+import "./panels.css";
+import "./workspaceTabs.css";

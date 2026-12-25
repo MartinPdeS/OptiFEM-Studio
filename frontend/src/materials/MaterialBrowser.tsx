@@ -161,7 +161,7 @@ export function Library({
               <div className="material-catalog">
                 <div className="catalog-left">
                   <input
-                    type="search"
+                    autoFocus type="search"
                     aria-label="Search materials"
                     placeholder="Search name or formula"
                     value={query}
@@ -265,6 +265,7 @@ export function Library({
                           </details>
                         )
                       )}
+                      {item.alpha !== undefined && item.alpha !== 0 && <TemperatureCurve slope={item.alpha} property="Resistivity"/>}
                       {item.n !== undefined && (
                         <div>
                           Refractive index <b>{item.n}</b>
@@ -347,4 +348,26 @@ export function Library({
         )}
     </>
   );
+}
+
+
+export function TemperatureCurve({slope,property}:{slope:number;property:string}) {
+  const [fraction,inspect] = useState(0.5);
+  const span = Math.min(20,0.5/Math.abs(slope));
+  const delta = span*(2*fraction-1);
+  const rise = Math.sign(slope)*24;
+  return <figure className="temperature-curve" data-help="Linear material model near 293.15 K. Values are relative to the reference temperature. The preview does not establish a valid operating range.">
+    <figcaption>{property} · {(293.15+delta).toFixed(2)} K · {(100*(1+slope*delta)).toFixed(2)}%</figcaption>
+    <svg viewBox="0 0 280 90" role="img" aria-label={property+" relative to 293.15 K"}
+      onPointerLeave={()=>inspect(.5)} onPointerMove={event=>{
+        const bounds=event.currentTarget.getBoundingClientRect();
+        inspect(Math.max(0,Math.min(1,((event.clientX-bounds.left)*280/bounds.width-32)/216)));
+      }}>
+      <path d="M32 36H248M140 4V68" stroke="var(--line)"/>
+      <path d={`M32 ${36+rise} L248 ${36-rise}`} stroke="var(--accent)" strokeWidth="2"/>
+      <circle cx={32+216*fraction} cy={36-rise*(2*fraction-1)} r="4" fill="var(--accent)"/>
+      <text x="32" y="82">{(293.15-span).toFixed(2)} K</text>
+      <text x="248" y="82" textAnchor="end">{(293.15+span).toFixed(2)} K</text>
+    </svg>
+  </figure>;
 }

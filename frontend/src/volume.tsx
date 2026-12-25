@@ -1,5 +1,7 @@
+import { assignmentCommands, assignVolume } from "./materials/library";
+import { PanelDivider } from "./PanelDivider";
 import { sampledOptimum } from "./designStudy";
-import { AccuracyTarget } from "./Verification";
+import { AccuracyTarget } from "./controls";
 import { FarPattern } from "./results/FarPattern";
 import { useFieldPhase } from "./results/useFieldPhase";
 import { Assembly } from "./Assembly";
@@ -10,9 +12,10 @@ import { Trace } from "./insights";
 import { volumeAbove } from "./threshold";
 import {importLayout} from "./layoutImport";
 import { formatIntegral, formatQuantity } from "./quantities";
-import { AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
+import { solveTiming } from "./solver";
+import { ConvergenceHistory, AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
 import { locate } from "./tetra";
-import { checks } from "./checks";
+import { checks, type Finding } from "./checks";
 import { previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
 import {Vector3} from "three";
@@ -39,7 +42,6 @@ import { StudioBar } from "./StudioBar";
 import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
 import { Cad, Tool } from "./cad";
 import {
-  Issue,
   Run,
   contacts,
   contactNames,
@@ -92,8 +94,6 @@ import {
   Undo2,
   Grid3X3,
   Scan,
-  Maximize2,
-  Minimize2,
   Camera,
   Orbit,
   Waypoints,
@@ -234,7 +234,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [report, summary] = useState<string[]>(session?.report ?? []);
   const [meshView, setMeshView] = useState(session?.meshView ?? "Full mesh");
   const [quality, qualityMode] = useState(meshDisplay(session?.quality));
-  const [panelWidth, width] = useState(306);
+  const [panelWidth, width] = useState(324);
   const [manual, range] = useState(session?.manual ?? false),
     [low, lower] = useState(session?.low ?? 0),
     [high, upper] = useState(session?.high ?? 1);
@@ -407,12 +407,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const modelKind = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
   const boundaries = mode === "Physics" && !wave && !scattering && !p.equations && editingFaces;
   const canvas = useRef<HTMLDivElement>(null);
-  const [compact, resize] = useState(window.innerWidth <= 800);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width < 570));
-    observer.observe(canvas.current!);
-    return () => observer.disconnect();
-  }, []);
   // Keep the thumb responsive while React coalesces intermediate slice positions.
   const renderedPosition=useDeferredValue(position);
   const renderedLevel=useDeferredValue(level);
@@ -576,7 +570,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     second(-1);
     select(i);
     changeTool(i < 0 ? "select" : scale && mode === "Geometry" ? "scale" : "translate");
-    toggleLeft(true);
   }
   const previousResultView = useRef("Slice");
   function go(m: Mode) {
@@ -586,7 +579,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (checkingSize && m !== "Mesh") active.current?.abort();
     workspace(m);
     setEditingFaces(false);
-    toggleLeft(true);
     menu(null);
     changeTool(m === "Geometry" && selected >= 0 ? "translate" : "select");
     if (m === "Materials" && draft.items[selected]?.op !== "layer") select(-1);
@@ -677,7 +669,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
     });
   }
-  function jump(issue: Issue) {
+  function jump(issue: Finding) {
+    toggleLeft(true);
+    if (issue.resolveGap && !stale && !solving) {
+      if (mode === "Results" || !mesh) edit(d=>{ d.featureSizing = true; });
+      else resizeMesh(d=>{ d.featureSizing = true; });
+    }
     go(issue.mode);
     if (issue.mode === "Physics") setEditingFaces(true);
     if (issue.item !== undefined) choose(issue.item);
@@ -699,7 +696,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     );
     inspect(null);
     workspace("Results");
-    toggleLeft(true);
     range(false);
     logarithm(false);
     show(roundLayers(out.project).length && out.project.physics === "static" ? "Surface" : "Slice");
@@ -805,11 +801,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       // server also enforces a global two-worker limit across browser tabs.
       const parallel=inputs.every(m=>!m.transient && !m.equations && m.compute==="cpu" &&
         !["wave","scattering"].includes(m.physics) && m.grid[0]*m.grid[1]*m.grid[2]<=6000);
+      const started = performance.now();
       const outputs = inputs.length===1
         ? [await runJob<VolumeResult>(inputs[0],"solve",controller.signal,status)]
         : await sweepQueue.execute(sweepKey,inputs.length,parallel,controller.signal,
             (i,signal)=>runJob(inputs[i],"solve",signal,msg=>status((i+1)+"/"+inputs.length+" · "+msg)));
       if(controller.signal.aborted)return;
+      if (!batch && outputs.length===1) solveTiming(draft, outputs[0].cells.length, (performance.now()-started)/1000);
       const results:Run[]=outputs.map((data,i)=>({
         id:++serial.current,project:inputs[i],data,time:new Date().toLocaleTimeString()
       }));
@@ -904,6 +902,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     function key(e: KeyboardEvent) {
       if (library || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
+        if (!left && !placingProbe && !measuring && !presentation && !surfaceMenu && !context && !adding && !areaTool) toggleLeft(true);
+        if (mode === "Geometry" && !context && !adding && !measuring && !presentation && !surfaceMenu) choose(-1);
         setPlacingProbe(false);
         commands(false);
         measure(false);present(false);assignSurface(null);selectArea(false);outline(null);traceSegment([]);
@@ -911,13 +911,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         menu(null);
         changeTool("select");
       }
-      if ((e.target as HTMLElement)?.matches("input,textarea,select") || solving) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!solving) commands(true);
+        return;
+      }
+      if ((e.target as HTMLElement)?.matches("input,textarea,select")) return;
+      if (!e.ctrlKey && !e.metaKey && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (!e.repeat) toggleLeft(!left);
+        return;
+      }
+      if (solving) return;
       const control = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
-      if (control && k === "k") {
-        e.preventDefault();
-        commands(true);
-      }
       if (control && k === "z") {
         e.preventDefault();
         undo(e.shiftKey);
@@ -932,7 +939,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         calculate(true, { batch: mode === "Study" });
         return;
       }
-      if (e.shiftKey && k === "f") {e.preventDefault();toggleLeft(!left);return;}
       if (mode !== "Geometry") return;
       if (!control && k === "v") changeTool("select");
       if (control && k === "d") {
@@ -955,7 +961,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     return () => window.removeEventListener("keydown", key);
   });
 
-  const cutNormal = ["Slice", "Clip"].includes(view) ? options.normal : undefined;
+  const cutNormal = ["Slice", "Clip","Volume"].includes(view) ? options.normal : undefined;
   const sample = Math.round(position * 1000);
   const count = p.grid[0] * p.grid[1] * (p.grid[2] + (wave ? p.pml : 0));
   const multimode = wave && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
@@ -974,11 +980,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     choose(index);
   }
   const hasTools = mode === "Geometry" || mode === "Mesh" || mode === "Results" || boundaries || !webgl;
-  const focusButton = !compact && (
-    <button title={expanded ? "Restore panels" : "Focus viewport"} onClick={() => toggleLeft(expanded)}>
-      {expanded ? <Minimize2 /> : <Maximize2 />}
-    </button>
-  );
   const regions = (
     <div className="tree3">
       <button aria-pressed={selected < 0} onClick={() => selectRegion(-1)}>
@@ -1239,7 +1240,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         />
       </Modes>
       <section className="v-layout">
-        <aside className="v-left" key={mode}>
+        <aside className="v-left" id="volume-panel" key={mode}>
           {mode === "Geometry" && (
             <>
               <div className="title3">
@@ -1780,7 +1781,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
                 Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
               </div>}
-              {mesh && <MeshQuality result={mesh} />}
+              {mesh && <MeshQuality model={draft} result={mesh} />}
               {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
             </>
           )}
@@ -2093,9 +2094,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             </>
           )}
         </aside>
-        <div
-          className="splitter"
-          onPointerDown={(e) => {
+        <PanelDivider panel="volume-panel" mode={mode} collapsed={expanded} toggle={()=>toggleLeft(!left)}
+          resize={(e) => {
             const el = e.currentTarget;
             el.setPointerCapture(e.pointerId);
             el.onpointermove = (ev) =>
@@ -2197,7 +2197,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 <span>Plot settings</span>
               </button>
             )}
-            {hasTools && focusButton}
           </div>
           {mode==="Geometry"&&presentation&&<div className="display-tools">
             <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
@@ -2229,7 +2228,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </label>
                 )}
                 {view !== "Streamlines" && view !== "Deformation" && min < max && <label>Domain maximum
-                  <input type="checkbox" checked={!!options.showMax} onChange={e=>configure({...options,showMax:e.target.checked})}/>
+                  <input type="checkbox" checked={options.showMax??view==="Surface"} onChange={e=>configure({...options,showMax:e.target.checked})}/>
                 </label>}
                 {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
                     onChange={event=>{playPhase(false);setPhase(+event.target.value)}}/></label>}
@@ -2254,6 +2253,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </label>}
                 </>}
                 {view==="Isosurface" && <label data-help="Display two neighboring transparent surfaces around the measured level. Volume statistics use the center threshold.">Three levels<input type="checkbox" checked={!!options.nestedLevels} onChange={e=>configure({...options,nestedLevels:e.target.checked})}/></label>}
+                {["Slice","Streamlines","Isosurface"].includes(view) && options.ghost && p.items.length>0 && <label>Shell opacity
+                  <input aria-label="Shell opacity" type="range" min={0.01} max={0.95} step={0.01} value={options.shellOpacity??(view==="Streamlines" ? 0.18 : 0.16)} onChange={event=>configure({...options,shellOpacity:+event.target.value})}/>
+                </label>}
                 {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
                 {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
                   Seed at probes<input type="checkbox" checked={seeded} onChange={e=>configure({...options,probeSeeds:e.target.checked})}/>
@@ -2319,7 +2321,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     )}
                   </>
                 )}
-                {!boxed && ["Slice", "Clip"].includes(view) && (
+                {!boxed && ["Slice", "Clip","Volume"].includes(view) && (
                   <PlaneControl
                     normal={options.normal}
                     set={(normal) => configure({ ...options, normal, cross: false })}
@@ -2379,7 +2381,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             ref={canvas}
             className="v-canvas"
             onPointerDownCapture={e => {
-              if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !["Clip","Slice"].includes(view) || !(e.target as Element).closest(".plots3")) return;
+              if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !(["Clip","Slice"].includes(view) || view==="Volume" && (e.altKey || cutNormal)) || !(e.target as Element).closest(".plots3")) return;
               e.stopPropagation();
               const el = e.currentTarget;
               el.setPointerCapture(e.pointerId);
@@ -2401,7 +2403,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
               mode==="Physics"&&!wave&&!scattering&&!p.equations&&!boundaries?"Right-click a solid or a domain face to assign a boundary condition.":
               view !== "Solids"
-                ? placingProbe ? "Click to place a point or drag a line for a profile. Escape cancels." : !boxed && ["Slice","Clip"].includes(view) ? "Shift-drag to move the plane. Option-drag (Alt on Windows) to rotate it." : undefined
+                ? placingProbe ? "Click to place a point or drag a line for a profile. Escape cancels." : !boxed && ["Slice","Clip","Volume"].includes(view) ? "Shift-drag to move the plane. Option-drag (Alt on Windows) to rotate it." : undefined
                 : boundaries
                   ? faceMode === "triangles"
                     ? "Click a triangle. Shift-click to add or remove triangles."
@@ -2482,7 +2484,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         traceSegment([]);
                         if(Math.hypot(...a.map((v,k)=>v-b[k]))<Math.max(...p.size)*.002)inspect(b);
                         else {openDrawer("Profile");setPlacingProbe(false);setProbes(old=>[...old,a,b].slice(-12))}
-                        toggleLeft(true);
                       }:undefined,
                     }:undefined}
                     click={({ x, y, z, data }) => {
@@ -2506,13 +2507,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         data?.type !== "lines"
                       ) {
                         inspect([x, y, z]);
-                        toggleLeft(true);
                       }
                     }}
                   />
                 </div>}
                 {linked && <SectionMap domain={p.size} figure={figure} axis={axis} normal={options.normal}
-                  probes={probes} place={placingProbe ? point=>{inspect(point);toggleLeft(true);} : undefined}
+                  probes={probes} place={placingProbe ? inspect : undefined}
                   overlay={options.overlay} contours={isolines} log={useLog}/>}
                 {otherPlot && (
                   <div>
@@ -2523,7 +2523,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       click={({ x, y, z, data }) => {
                         if (placingProbe && typeof z === "number" && [x, y, z].every(Number.isFinite) && data?.type !== "lines") {
                           inspect([x, y, z]);
-                          toggleLeft(true);
                         }
                       }}
                     />
@@ -2583,7 +2582,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   ))}
                 </div>
                 <div className="view-actions">
-                  {(!hasTools||presentation) && focusButton}
                   {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
                     data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
                     onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
@@ -2705,9 +2703,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
               data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
               onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
-            {(!boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
+            {(view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
               <>
-                {axes.map((a, i) => (
+                {view!=="Volume" && axes.map((a, i) => (
                   <button
                     aria-pressed={!cutNormal && axis === i}
                     key={a}
@@ -2760,6 +2758,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
           {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
             panels={{
+              Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,
               Distribution:<Distribution data={run.data} field={field}/>,
               Polarization:run.data.ports && <Polarization data={run.data} probe={probes.at(-1)}/>,
               Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit="K"/>,
@@ -2871,6 +2870,21 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       {keymap&&<Commands close={()=>commands(false)} actions={{
         ...Object.fromEntries(modes.filter(m=>m!==mode&&(m!=="Results"||runs.length)).map(m=>[m,()=>go(m)])),
         ...Object.fromEntries(Object.keys(kinds).map(k=>["Add "+k,()=>create(k as Body["kind"])])),
+        "Parameters": () => inspector.current?.("Parameters"),
+        ...(mode==="Geometry" && selected>=0 ? assignmentCommands(draft,multi>=0?[selected,multi]:[selected],(reference,study)=>{
+          edit(d=>assignVolume(d,multi>=0?[selected,multi]:[selected],reference,study));
+        }) : {}),
+        "Checks": () => inspector.current?.("Checks"),
+        "Toggle model panel": () => toggleLeft(!left),
+        ...Object.fromEntries(draft.items.map((item,index) => ["Select · " + item.name + " · " + (index+1), () => {
+          go("Geometry"); toggleLeft(true); select(index); changeTool("translate");
+        }])),
+        ...Object.fromEntries((runs.find(r => r.id === runId) ?? runs[0])?.data.fields.map((field,index) => [
+          "Field · " + field.name + " · " + (index+1), () => {
+            go("Results"); pick(index); range(false); logarithm(false);
+            if (!field.vectors && (view === "Streamlines" || previousResultView.current === "Streamlines")) show("Slice");
+          }
+        ]) ?? []),
         "Reset isometric view":()=>rig.focus("iso"),
         "Measure distance, angle or area":()=>{go("Geometry");present(false);measure(true)},
         "Presentation view":()=>{go("Geometry");measure(false);present(true)},

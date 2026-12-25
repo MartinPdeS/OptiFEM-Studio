@@ -1,3 +1,4 @@
+import { revealRow } from "../../vendor/scientific-studio";
 import type { Equation } from "../equations";
 import { Check, Lock } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -8,22 +9,21 @@ export function MaterialRegions({
   editing = false,
   select,
 }: {
-  regions: { id: number; name: string; description: string; tint?: string; active: boolean; locked?: boolean }[];
+  regions: { id: number; name: string; description: string; material?: string; tint?: string; active: boolean; locked?: boolean }[];
   caption?: string;
   editing?: boolean;
   select: (id: number, append: boolean) => void;
 }) {
+  const preview = (row: HTMLElement, material?: string) => {
+    const ids = material === undefined ? [] : regions.filter(r => r.material === material).map(r => r.id);
+    row.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview", {detail: ids}));
+  };
   const list = useRef<HTMLDivElement>(null);
   const active = regions.find((region) => region.active)?.id;
   useEffect(() => {
     const root = list.current;
     const row = root?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (root && row) {
-      const delta = row.getBoundingClientRect().top - root.getBoundingClientRect().top;
-      if (delta < 0) root.scrollTop += delta;
-      else if (delta + row.offsetHeight > root.clientHeight)
-        root.scrollTop += delta + row.offsetHeight - root.clientHeight;
-    }
+    if (root && row) revealRow(root, row);
   }, [active, regions.length]);
   if (regions.length === 1) {
     return (
@@ -38,7 +38,9 @@ export function MaterialRegions({
         <h3>Region</h3>
         <div className="direct-options">
           {regions.map((region) => (
-            <button type="button" key={region.id} aria-pressed={region.active} onClick={(event) => select(region.id, event.shiftKey)}>
+            <button type="button" key={region.id} aria-pressed={region.active}
+              onPointerEnter={e=>preview(e.currentTarget,region.material)} onPointerLeave={e=>preview(e.currentTarget)}
+              onFocus={e=>preview(e.currentTarget,region.material)} onBlur={e=>preview(e.currentTarget)} onClick={(event) => select(region.id, event.shiftKey)}>
               {region.name}
             </button>
           ))}
@@ -57,6 +59,8 @@ export function MaterialRegions({
           <button
             type="button"
             key={region.id}
+            onPointerEnter={e=>preview(e.currentTarget,region.material)} onPointerLeave={e=>preview(e.currentTarget)}
+            onFocus={e=>preview(e.currentTarget,region.material)} onBlur={e=>preview(e.currentTarget)}
             aria-pressed={region.active}
             onClick={(event) => select(region.id, event.shiftKey)}
           >

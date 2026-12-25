@@ -49,6 +49,8 @@ export type Project = {
   bend?: { radius: number; absorber: number };
   coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
   adaptiveMesh?: boolean;
+  adaptiveTarget?: number;
+  adaptiveStrips?: [number[], number[]];
   featureResolution?: number;
   equations?: import("./equations").Equation[];
   w: number;
@@ -78,6 +80,8 @@ export type Result = {
   currentImbalance?: number;
   chargeImbalance?: number;
   heatImbalance?: number;
+  boundaryError?: Record<string,number>;
+  scaledResidual?: Record<string,number>;
   timeline?: { duration: number; samples: number[][][]; ranges: [number, number][] };
   diagnostics?: { unknowns: number; residuals: number[] };
   phasors?: number[][][];
@@ -223,7 +227,10 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, adaptiveMesh, featureResolution, transient, flow, ...base } = doc;
+  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  if (adaptiveTarget !== undefined && !(Number.isFinite(adaptiveTarget) && adaptiveTarget >= 0.001 && adaptiveTarget <= 25)) throw Error("Invalid adaptive target.");
+  if (adaptiveStrips !== undefined && (!Array.isArray(adaptiveStrips) || adaptiveStrips.length !== 2 ||
+      adaptiveStrips.some(axis => !Array.isArray(axis) || axis.length > 256 || axis.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)))) throw Error("Invalid adaptive strips.");
   if(adaptiveMesh !== undefined && typeof adaptiveMesh !== "boolean") throw Error("Invalid mesh mode.");
   if(flow!==undefined) {
     validate({...channelDefaults,...flow},channelDefaults);
@@ -409,7 +416,10 @@ export function referenceSamples(mesh: Result, reference: Result, values: number
 }
 
 export function adaptiveQuantity(p: Project) {
-  if (p.transient || p.flow || p.equations || p.physics.optical) return "";
+  if (p.equations?.length) return "Mean " + p.equations[0].name + " (" + p.equations[0].unit + ")";
+  if (p.flow) return "Pressure drop (Pa)";
+  if (p.transient) return "Final peak temperature (K)";
+  if (p.physics.optical) return "Mode 1 Re(neff)";
   if (p.physics.electric === "static") return "Stored energy (J/m)";
   if (p.physics.electric === "current") return "Joule power (W/m)";
   return p.physics.heat ? "Peak temperature (K)" : "";

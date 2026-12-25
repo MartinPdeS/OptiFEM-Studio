@@ -1,0 +1,97 @@
+/* The divider occupies a single track, even when its panel is hidden.
+   The button projects into the viewport, away from the scrolling form. */
+.workspace.work2 main > .panel-divider, .vol.work3 .v-layout > .panel-divider {
+  container:divider / inline-size;
+  display:block;
+  position:relative;
+  z-index:5;
+  --edge-turn:0deg;
+}
+.workspace.work2:not(.swapped) main > .panel-divider {--edge-turn:180deg}
+.panel-divider button {
+  position:absolute;
+  right:4px;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:50px;
+  padding:0;
+  color:var(--ink);
+  background:var(--raised);
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:0 2px 6px #0002;
+}
+.panel-divider button span {display:none}
+.work2:not(.swapped) .panel-divider button {right:auto;left:4px}
+.panel-divider button:hover,.panel-divider button:focus-visible {
+  border-color:var(--blue);
+  color:var(--blue);
+  background:var(--raised);
+}
+.panel-divider button svg {transform:rotate(var(--edge-turn))}
+.panel-divider button[aria-expanded=false] svg {transform:rotate(calc(var(--edge-turn) + 180deg))}
+.work2.left-off main > .model2,.work3.no-model .v-layout > .v-left {display:none}
+:is(.no-model,.left-off) .panel-divider {cursor:auto;background:transparent}
+:is(.no-model,.left-off) .panel-divider::after {display:none}
+@media(min-width:901px){
+  .workspace.work2.left-off main {display:grid;grid-template-columns:0 minmax(0,1fr)}
+  .workspace.work2.swapped.left-off main {grid-template-columns:minmax(0,1fr) 0}
+}
+@media(min-width:801px){
+  .vol.work3.no-model .v-layout {grid-template-columns:minmax(0,1fr) 0}
+}
+@media(max-width:900px){
+  .workspace.work2 main > .panel-divider::after {display:none}
+  .workspace.work2 main > .panel-divider {
+    order:1;
+    flex:none;
+    position:sticky;
+    top:0;
+    bottom:0;
+    touch-action:pan-y;
+  }
+  .workspace.work2.left-off main > .stage {flex:1 0 auto}
+}
+@media(max-width:800px){
+  .vol.work3 .v-layout > .panel-divider::after {display:none}
+  .vol.work3 .v-layout {grid-template-rows:auto auto auto}
+  .vol.work3 .v-layout > .panel-divider {
+    grid-row:2;
+    position:sticky;
+    top:0;
+    bottom:0;
+    touch-action:pan-y;
+  }
+  .vol.work3 .v-layout > .v-left {grid-row:3}
+  .vol.work3.no-model .v-layout {grid-template-rows:minmax(0,1fr) auto}
+  .vol.work3.no-model .v-center {height:auto;min-height:0}
+}
+/* Both layouts stack at different breakpoints. The divider becomes
+   a full-width strip when the controls sit below the canvas. */
+@container divider (width > 100px) {
+  .panel-divider button {
+    --edge-turn:90deg;
+    position:static;
+    transform:none;
+    width:100%;
+    height:38px;
+    gap:6px;
+    border-radius:0;
+    font-size:12px;
+    z-index:1;
+  }
+  .panel-divider button span {display:inline}
+}
+
+/* The field chooser moves into the toolbar while its panel is hidden. */
+.workspace.work2.left-off .stage .tools {
+  overflow-x:auto;
+  flex-wrap:nowrap;
+}
+.work2.left-off .stage .tools > * {flex-shrink:0}
+.work2.left-off .tools .direct-options {min-width:max-content}
+.work2.left-off .tools .direct-options > button[type="button"] {white-space:nowrap}

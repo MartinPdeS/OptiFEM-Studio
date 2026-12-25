@@ -1,10 +1,16 @@
+import { StudyModes } from "./StudyModes";
+import { assignmentCommands, applyReference } from "./materials/library";
+import { parseQuantity } from "./quantities";
+import { Commands } from "./ViewportTools";
+import { PanelDivider } from "./PanelDivider";
 import { adaptiveQuantity } from "./model";
 import { ChannelSettings } from "./ChannelSettings";
 import { channelDefaults } from "./model";
 import { saveSectionSnapshot } from "./results/sectionSnapshot";
 import { resizePanel } from "./panelResize";
 import { Distribution, Spectrum } from "./Measurements";
-import { AnalysisDrawer, Swipe } from "./ResultTools";
+import { solveTiming } from "./solver";
+import { ConvergenceHistory, AnalysisDrawer, Swipe } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
 import { checks, type Finding } from "./checks";
 import { ScaleRange } from "./ScaleRange";
@@ -74,7 +80,7 @@ import {
   download,
 } from "./model";
 import { Profile, PointReading, Results, cellAt, Reference, Palette, palettes } from "./analysis";
-import { Focus, ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
+import { ImageDown, Grid3x3, Tags, Camera, ScanLine } from "lucide-react";
 import { Properties, Check } from "./controls";
 import { Drawing } from "./drawing";
 import { SweepQueue, run, runJob, parameterList, Scan as SweepData } from "./solver";
@@ -229,14 +235,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     if (typeof node === "number" || node === "domain") setRegion(typeof node === "number" ? node : -1);
   }, [node]);
   function go(m: Mode) {
-    expand(false);
     assigning(m === "Materials");
     if (m === "Materials") {
-      let i = target;
-      if (typeof i === "number") {
-        while (i >= 0 && p.items[i]?.op !== "layer") i--;
-        choose(i >= 0 ? i : "domain");
-      } else choose("domain");
+      pick(ids.length ? ids : [target], false, true);
       return;
     }
     choose(
@@ -255,12 +256,13 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   : "domain",
     );
   }
+  const [dimension, setDimension] = useState<{index:number;key:"w"|"h";x:number;y:number} | null>(null);
+  const [context, setContext] = useState<[number,number] | null>(null);
   const [dialog, open] = useState(""),
     [extra, multi] = useState<number[]>([]),
     [edge, highlight] = useState(-1),
     [cell, inspect] = useState(-1);
-  const [tab, panel] = useState(""),
-    [query, search] = useState("");
+  const [tab, panel] = useState("");
   const [vectors, arrows] = useState(!initial.flow?.particles);
   const [measuring, measure] = useState(false),
     [distance, read] = useState("");
@@ -271,8 +273,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const ids =
     typeof node === "number" ? [...new Set([node, ...extra])].filter((i) => p.items[i]).sort((a, b) => a - b) : [];
   const locked = ids.some((i) => p.items[i].locked);
-  function pick(list: number[], append = false) {
-    if (mode !== "Materials") assigning(false);
+  function pick(list: number[], append = false, materials = mode === "Materials") {
+    if (!materials) assigning(false);
     else
       list = [
         ...new Set(
@@ -342,7 +344,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   }
   function library() {
     open("Commands");
-    search("");
   }
   const actions: Record<string, () => void> = {
     Parameters: () => open("Parameters"),
@@ -372,7 +373,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     Paste: paste,
     Undo: () => undo(),
     Redo: () => undo(true),
-    "Focus canvas": () => expand((v) => !v),
+    "Toggle model panel": () => expand((v) => !v),
     "Fit view": fitView,
     "Swap panels": () => {
       flip(!swap);
@@ -402,7 +403,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       : {}),
     ...(view === "result" ? { "Field explorer": () => open("Field explorer") } : {}),
   };
-  const filtered = Object.keys(actions).filter((k) => k.toLowerCase().includes(query.toLowerCase()));
   function invoke(k: string) {
     open("");
     actions[k]?.();
@@ -517,6 +517,12 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     if (worker.current) return;
     const candidate = structuredClone(p);
     fn(candidate);
+    if (candidate.adaptiveTarget !== p.adaptiveTarget) {
+      // A stopping tolerance does not change the preview mesh.
+      update(candidate, "mesh");
+      if (result && !result.fields.length) data(result);
+      return;
+    }
     const job = new AbortController();
     worker.current = job;
     message("");
@@ -532,6 +538,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       const requested = candidate.study.res;
       candidate.study.res = preview.resolution ?? requested;
       update(candidate, "mesh");
+      assigning(false);
+      show("mesh");
       data(preview);
       if (candidate.study.res !== requested)
         message("Using resolution " + candidate.study.res + " to stay within " + preview.triangleLimit?.toLocaleString("en-US") + " triangles.");
@@ -626,11 +634,13 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       };
       const quantity = p.adaptiveMesh && action === "solve" && adaptiveQuantity(p);
       const refined = quantity ? await runJob<{model:Project;data:Result}>(
-        {model:resolve(structuredClone(p)), quantity, tolerance:1}, "refine", job.signal, status) : null;
+        {model:resolve(structuredClone(p)), quantity, tolerance:p.adaptiveTarget ?? 1}, "refine", job.signal, status) : null;
+      const started = performance.now();
       const out = refined?.data ?? await run(p, action, job.signal, status);
       if (job.signal.aborted) return;
       const dest = action === "solve" ? "result" : "mesh";
       if (action === "solve") {
+        if (!refined) solveTiming(p, out.cells.length, (performance.now()-started)/1000);
         const completed = studies.record(refined?.model ?? p, out);
         if (singleSolve.current?.background) return;
         if (refined) { set(refined.model); change(refined.model); }
@@ -654,7 +664,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
       select(dest);
       show(dest);
       setTool("select");
-      expand(false);
       fitView();
     } catch (e) {
       if (!job.signal.aborted) {
@@ -687,7 +696,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     highlight(-1);
     message("");
     setTool("select");
-    expand(false);
     if (n === "result" && !result?.fields.length) {
       calculate("solve");
       return;
@@ -705,7 +713,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     if (!active) return;
     const key = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
-      if ((e.target as HTMLElement).matches("input,textarea,select")) return;
       const mod = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
       if (mod && k === "k") {
@@ -713,6 +720,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         library();
         return;
       }
+      if ((e.target as HTMLElement).matches("input,textarea,select")) return;
       if (mod && k === "c" && ids.length) {
         e.preventDefault();
         copySelection();
@@ -732,7 +740,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         setPlacingProbe(false);
       }
       if (!mod && k === "f") {
-        e.shiftKey ? expand((v) => !v) : fitView();
+        if (e.repeat) return;
+        if (e.shiftKey) expand(v => !v);
+        else fitView();
         return;
       }
       if (k === "escape" && focus && !busy) {
@@ -773,6 +783,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         e.preventDefault();
         runStudy();
       } else if (k === "escape" && busy) cancel();
+      else if (k === "escape" && mode === "Geometry" && tool !== "polygon") choose("domain");
       else if (!mod && tool !== "polygon" && ["delete", "backspace"].includes(k)) remove();
       else if (!mod && mode === "Geometry" && ["v", "r", "c", "e", "p", "h"].includes(k))
         setTool(
@@ -829,6 +840,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 ? "Drag to move · Command-drag a corner to resize (Ctrl on Windows or Linux) · Alt-drag to duplicate"
                 : "Choose a drawing tool to add a region";
   function locate(issue: Finding) {
+    expand(false);
+    if (issue.resolveGap) {
+      void sizeMesh(d=>{ d.featureResolution = 2; });
+      return;
+    }
     if (issue.boundary) {
       choose("boundary");
       return;
@@ -933,7 +949,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         </>, toolbar)}
       </div>
       <main>
-        <div className="model2 dock" key={mode}>
+        <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
           <nav>
             {mode === "Physics" &&
               !p.equations &&
@@ -1001,10 +1017,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             )}
             {mode === "Study" && !p.flow && (
               <div className="study-choice">
-                <Options label="Study type" value={node} onPick={(value) => choose(value === "sweep" ? "sweep" : "study")}>
-                  <option value="study">Single solve</option>
-                  <option value="sweep">Sweep</option>
-                </Options>
+                <StudyModes choices={{ single: "Single solve", sweep: "Sweep" }}
+                  value={node === "sweep" ? "sweep" : "single"}
+                  onChange={value => choose(value === "sweep" ? "sweep" : "study")} />
               </div>
             )}
             {reference && mode !== "Results" && (
@@ -1167,10 +1182,45 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             )}
           </aside>
         </div>
-        <div className="splitter" onPointerDown={(e) => resizePanel(e, "left", swap)} />
+        <PanelDivider panel="section-panel" mode={mode} collapsed={focus} toggle={()=>expand(!focus)}
+          resize={event=>resizePanel(event,"left",swap)} />
         <div className="stage">
+          {dimension && node === dimension.index && mode === "Geometry" && p.items[dimension.index] &&
+            <label className="dimension-editor" style={{left:Math.max(4,Math.min(innerWidth-162,dimension.x-72)),top:Math.max(4,Math.min(innerHeight-44,dimension.y-20))}}>
+              <input autoFocus aria-label="Edit dimension" defaultValue={p.items[dimension.index][dimension.key]}
+                onFocus={e=>e.target.select()} onBlur={()=>setDimension(null)}
+                onKeyDown={e=>{
+                  e.stopPropagation();
+                  if (e.key==="Escape") setDimension(null);
+                  if (e.key!=="Enter") return;
+                  const value=parseQuantity(e.currentTarget.value,"µm","µm");
+                  const shape=p.items[dimension.index];
+                  const horizontal = p.w-2*Math.abs(shape.x), vertical = p.h-2*Math.abs(shape.y);
+                  const limit = shape.kind==="circle" ? Math.min(horizontal,vertical) : dimension.key==="w" ? horizontal : vertical;
+                  if (!(value>=1e-6 && value<=limit)) {
+                    message("Enter a positive length inside the domain.");
+                    return;
+                  }
+                  edit(d=>{
+                    const item=d.items[dimension.index];
+                    item[dimension.key]=value;
+                    if(item.kind==="circle")item.h=value;
+                  });
+                  setDimension(null);
+                }}/>µm
+            </label>}
+          {context && mode === "Geometry" && ids.length > 0 && <div className="region-menu" role="group" aria-label="Region actions"
+            style={{left:context[0],top:context[1]}}
+            onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setContext(null)}}
+            onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setContext(null)}}}>
+            <button autoFocus onClick={()=>{setContext(null);go("Materials")}}>Assign material</button>
+            <button onClick={()=>{setContext(null);go("Mesh")}}>Local refinement</button>
+            <button onClick={()=>{setContext(null);duplicate()}}>Duplicate</button>
+            <button disabled={locked} onClick={()=>{setContext(null);open("Array")}}>Create array</button>
+            <button disabled={locked} onClick={()=>{setContext(null);remove()}}>Delete</button>
+          </div>}
           <div
-            className="tools"
+            className="tools" data-geometry={mode === "Geometry"}
             hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
             role="group"
             aria-label="Canvas tools"
@@ -1431,6 +1481,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   path={profile ? path : null}
                   drawPath={drawPath}
                   materialsOnly={mode === "Materials"}
+                  context={mode === "Geometry" ? (x,y) => setContext([Math.max(0, Math.min(innerWidth-190,x)),Math.max(0, Math.min(innerHeight-210,y))]) : undefined}
                   ids={ids}
                   pick={pick}
                   face={edge}
@@ -1442,19 +1493,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   inspect={(i) => {
                     inspect(i);
                     if (result && i >= 0) setRegion(result.labels[i] - 1);
-                    expand(false);
                   }}
                   measure={measuring}
                   distance={read}
-                  editDimension={(k) => {
-                    if (typeof node !== "number") return;
-                    const el = document.querySelector<HTMLInputElement>(
-                      '.workspace:not([hidden]) aside input[aria-label="' +
-                        (p.items[node].kind === "circle" ? "Diameter" : k === "w" ? "Width" : "Height") +
-                        '"]',
-                    );
-                    el?.focus();
-                    el?.select();
+                  editDimension={(key,x,y) => {
+                    if (typeof node === "number") setDimension({index:node,key,x,y});
                   }}
                   key={fit}
                   active={active}
@@ -1538,7 +1581,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               setPin={setPin}
             />,
             Probes:<PointReading data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
-            Distribution:<Distribution data={result} field={current}/>,
+            Convergence:result.refinement && <ConvergenceHistory study={result.refinement}/>,
+              Distribution:<Distribution data={result} field={current}/>,
             Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,
             "Time history":timeline?.samples[field] && readingCell>=0 && <Trace samples={timeline.samples[field]} index={readingCell} frame={index}
               duration={timeline.duration} unit={current.unit} seek={seek}/>,
@@ -1604,13 +1648,10 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             <button aria-label="Zoom in" onClick={() => zoomTo(Math.min(6, zoom * 1.25))}>
               <Plus />
             </button>
-            <button aria-label="Focus canvas (Shift + F)" aria-pressed={focus} onClick={() => expand(!focus)}>
-              <Focus />
-            </button>
           </div>
         </div>
       </main>
-      {!focus && tab && (
+      {tab && (
         <Dock
           tab={tab}
           open={panel}
@@ -1622,27 +1663,26 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           rewind={(i) => update(structuredClone(history.current[i]), "domain")}
         />
       )}
-      {dialog && (
+      {dialog === "Commands" ? <Commands close={()=>open("")} actions={{
+        ...actions,
+        Geometry: () => go("Geometry"),
+        ...(!locked && !busy ? assignmentCommands(p,ids,(reference,study)=>{
+          edit(d=>{ for(const index of ids) d.items[index].mat = applyReference(d.items[index].mat,reference,study); });
+          multi(extra);
+        }) : {}),
+        Checks: () => inspector.current?.("Checks"),
+        ...Object.fromEntries(p.items.map((item, index) => ["Select · " + item.name + " · " + (index+1), () => {
+          expand(false);
+          assigning(false);
+          choose(index);
+        }])),
+        ...Object.fromEntries((result?.fields ?? []).map((field,index) => ["Field · " + field.name + " · " + (index+1), () => {
+          go("Results");
+          setField(index);
+          limits(null);
+        }])),
+      }}/> : dialog && (
         <Modal heading={dialog} close={() => open("")}>
-          {dialog === "Commands" && (
-            <div className="commands">
-              <input
-                autoFocus
-                aria-label="Find command"
-                placeholder="Find a command…"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && filtered.length) invoke(filtered[0]);
-                }}
-              />
-              {filtered.map((k) => (
-                <button key={k} onClick={() => invoke(k)}>
-                  {k}
-                </button>
-              ))}
-            </div>
-          )}
           {dialog === "Shortcuts" && (
             <div className="commands">
               <p>Assign a single letter or digit to override a shortcut.</p>
@@ -1717,7 +1757,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 : hint
         }
       >
-        {!focus && !tab && (
+        {!tab && (
           <button className="activity-toggle" onClick={() => panel("Console")}
             data-help="Open the solver console, queue, diagnostics and undo history.">
             Activity{studies.jobs.length ? " · " + studies.jobs.length : ""}

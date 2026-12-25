@@ -1,3 +1,4 @@
+import type { Volume } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
@@ -9,6 +10,30 @@ export function run(
 ): Promise<Result> {
   project = resolve(structuredClone(project));
   return runJob<Result>(project, action, signal, progress);
+}
+
+// Keep measurements local to this tab. Never extrapolate past measured mesh sizes.
+const timings = new Map<string, Map<number, number>>();
+export function solveTiming(model: Project | Volume, cells: number, measured?: number) {
+  if (!cells || (model.format === 2 ? model.adaptiveMesh : model.adaptiveTarget || model.physics === "scattering")) return;
+  const key = model.format === 2
+    ? JSON.stringify({...model, study:{...model.study,res:undefined}, adaptiveStrips:undefined,featureResolution:undefined})
+    : JSON.stringify({...model,grid:undefined,featureSizing:undefined,bisections:undefined});
+  const samples = timings.get(key) ?? new Map<number,number>();
+  if (measured !== undefined && measured > 0 && Number.isFinite(measured)) {
+    samples.set(cells,measured);
+    timings.set(key,samples);
+    if (timings.size > 24) timings.delete(timings.keys().next().value!);
+    if (samples.size > 16) samples.delete(samples.keys().next().value!);
+  }
+  if (samples.has(cells)) return {seconds:samples.get(cells)!, measured:true};
+  const counts = [...samples.keys()];
+  const low = Math.max(...counts.filter(n=>n<cells));
+  const high = Math.min(...counts.filter(n=>n>cells));
+  if (low > 0 && high <= low*4) {
+    const fraction = Math.log(cells/low)/Math.log(high/low);
+    return {seconds:samples.get(low)!**(1-fraction)*samples.get(high)!**fraction, measured:false};
+  }
 }
 
 // Store serialized previews only. Each consumer receives independent arrays.

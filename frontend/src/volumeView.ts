@@ -88,6 +88,7 @@ export function volumeFigure(
     linked?: boolean;
     arrows: number;
     ghost?: boolean;
+    shellOpacity?: number;
     nestedLevels?: boolean;
     crop?: Crop;
     normal?: Vec;
@@ -139,7 +140,7 @@ export function volumeFigure(
     log: options.log,
   };
   const grid = p.grid;
-  const normal = view === "Slice" || view === "Clip" ? options.normal : undefined;
+  const normal = view === "Slice" || view === "Clip" || view === "Volume" ? options.normal : undefined;
   const plane =
     (normal ? normal.reduce((sum, n, i) => sum + Math.abs(n) * p.size[i], 0) : p.size[axis]) * (position - 0.5);
   const [base, ceiling] = options.thresholdRange ?? [low,high];
@@ -158,7 +159,7 @@ export function volumeFigure(
         type: "surface",
         points,
         ...skin,
-        opacity: 0.16,
+        opacity: options.shellOpacity??0.16,
       });
   }
   if (view === "Solids" || surfaceView || view === "Streamlines") {
@@ -205,7 +206,7 @@ export function volumeFigure(
                 ")"
               );
             }),
-            opacity: view === "Streamlines" ? 0.18 : 1,
+            opacity: view === "Streamlines" ? options.shellOpacity??0.18 : 1,
           };
       data.push({
         type: "surface",
@@ -517,7 +518,7 @@ export function volumeFigure(
         sampled = { values, dimensions, samples };
         lattices.set(r, sampled);
       }
-      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale });
+      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
     }
   }
   const layeredFlow = field?.name !== "Displacement" && field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
@@ -626,7 +627,7 @@ export function volumeFigure(
     });
   }
   const marks: {at:Vec;text:string;contour?:boolean}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
-  if (options.showMax && field && !geometry && high > low) {
+  if ((options.showMax ?? view === "Surface") && field && !geometry && high > low) {
     const peak = extremePoint(r, field, high);
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }

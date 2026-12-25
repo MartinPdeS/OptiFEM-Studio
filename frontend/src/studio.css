@@ -233,7 +233,7 @@ button.primary {
   .workspace:has(.paired) {
     --left: 0px;
   }
-  .workspace:has(.paired) nav {
+  .workspace:has(.paired) .model2 nav {
     visibility: hidden;
   }
   .workspace:has(.paired) .splitter:first-of-type {
@@ -1180,3 +1180,10 @@ button.primary {
 .circuit-front svg {width:100%;max-height:160px}
 .circuit-front circle {cursor:pointer}
 .circuit-front circle:is(:hover,:focus) {stroke:var(--ink);stroke-width:2}
+
+.study-lab > div:first-child > button:has(img) {display:flex;align-items:center;gap:8px;white-space:normal;height:auto;padding:6px;text-align:left}
+.lab-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lab-body:has(.lab-pair) {grid-template-columns:minmax(0,1fr)}
+.lab-field {max-width:540px}
+.lab-field .lab-toolbar {justify-content:center}
+@media(max-width:680px){.lab-pair {grid-template-columns:minmax(0,1fr)}}

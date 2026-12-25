@@ -88,6 +88,8 @@ export type VolumeResult = {
   currentImbalance?: number;
   chargeImbalance?: number;
   heatImbalance?: number;
+  boundaryError?: Record<string,number>;
+  scaledResidual?: Record<string,number>;
   linearSolve?: { method: string; iterations: number; warnings?: string[]; residualHistory?: number[] };
   sampleIds?: number[];
   localTargets?: number[];

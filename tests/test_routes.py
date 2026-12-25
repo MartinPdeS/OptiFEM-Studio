@@ -135,6 +135,11 @@ def test_transient_section(blank_project):
     for index, values in enumerate(result["timeline"]["samples"][0]):
         np.testing.assert_allclose(values, 300 + index * 2.5, atol=1e-8, rtol=0)
     assert result["fields"][0]["values"] == result["timeline"]["samples"][0][-1]
+    run = refine_study(project=dict(project, adaptiveMesh=True), quantity="Final peak temperature (K)", levels=3)
+    report = run["data"]["refinement"]
+    assert report["passed"] and report["temporal"][0]["steps"] == 8
+    assert report["temporal"][0]["change"] < 1e-5
+    assert run["model"]["transient"]["steps"] == 4
     project["transient"]["profile"] = "pulses"
     project["bg"]["q"] = 0
     result = calculate(project=project, solve=True)
@@ -335,3 +340,14 @@ def test_scalar_density_and_preview_limits(blank_project):
     assert len(preview["cells"]) <= preview["triangleLimit"] == 6500
     with pytest.raises(ValueError, match="triangles"):
         calculate(project=blank_project, solve=True)
+
+
+def test_adaptive_optics(blank_project):
+    """Preserve the fundamental branch on a homogeneous rectangular guide."""
+    blank_project["physics"].update(heat=False, electric="off")
+    run = refine_study(project=dict(blank_project, adaptiveMesh=True), quantity="Mode 1 Re(neff)", levels=3)
+    report = run["data"]["refinement"]
+    assert report["passed"]
+    assert report["history"][-1]["overlap"] > 0.9
+    assert report["history"][-1]["value"] == pytest.approx(np.sqrt(1.5**2 - (1.55 / 4)**2), rel=0.001)
+    assert calculate(project=run["model"], solve=False)["cells"] == run["data"]["cells"]

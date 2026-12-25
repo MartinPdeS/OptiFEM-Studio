@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import OptiFEM
 from optifem_studio.builder import calculate
+from optifem_studio.refinement import refine_study
 
 pytestmark = pytest.mark.skipif(not hasattr(OptiFEM, "flow_cell"), reason="Requires flow-cell engine")
 
@@ -106,6 +107,24 @@ def test_turbulent_mean_flow(channel):
     assert 1800 < metrics["Mean bulk speed (mm/s)"] < 2200
     assert len(data["channel"]["events"]) == 13
     assert max(data["fields"][2]["values"]) > 1
+    channel["study"]["res"] = 32
+    channel["flow"]["particles"] = 0
+    report = refine_study(project=channel, quantity="Pressure drop (Pa)", levels=3)["data"]["refinement"]
+    assert report["history"][1]["change"] > 0
+    assert report["history"][1]["value"] == pytest.approx(96.8)
     channel["flow"]["steps"] = 8
     with pytest.raises(ValueError, match="steady"):
         calculate(project=channel, solve=True)
+
+
+@pytest.mark.parametrize("steps", [0, 4])
+def test_adaptive_channel(channel, steps):
+    """Check particle sensitivity alongside pressure and separate startup errors."""
+    channel["flow"]["steps"] = steps
+    run = refine_study(project=dict(channel, adaptiveMesh=True), quantity="Pressure drop (Pa)", levels=3)
+    report = run["data"]["refinement"]
+    assert len(report["history"]) == 3
+    for row in report["history"][1:]:
+        assert 0 <= row["pathChange"] <= row["change"]
+    assert bool(report["temporal"]) == bool(steps)
+    assert report["history"][-1]["elements"] > report["history"][0]["elements"]

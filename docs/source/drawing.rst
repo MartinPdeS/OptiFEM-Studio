@@ -21,7 +21,11 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    to resize. On touchscreens, drag the corner directly.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
-   Press F to fit the view and Shift+F to hide or restore the model panel.
+   Press F to fit the view. Click the chevron on the panel divider
+   or press Shift+F to minimize or restore the panel. On narrow screens
+   use the strip below the canvas. The panel stays minimized when
+   changing tabs or solving. Click the active measurement tab to
+   collapse its drawer independently.
    **Duplicate** creates a copy and Ctrl/Cmd+Z undoes an edit.
 #. Each new layer replaces earlier materials where they overlap.
    To cut a hole, draw a circle after the layer and choose **Subtract**
@@ -87,10 +91,40 @@ on Fine and 81,920 on Extra Fine. The fitted geometry determines the actual
 count. Flow and optical presets use smaller grids. If the requested density
 exceeds the preview budget, Studio shows the reduced resolution before solving.
 
-Choose **Adaptive** for steady electrical or heat studies. During Solve,
-Studio ranks regions by flux jumps and also refines globally. Check the
-reported observable and refinement history. A stable peak temperature or
-total power does not establish accuracy everywhere.
+.. rubric:: Adaptive 2D meshes
+
+Open **Particle flow cell**, select **Mesh → Adaptive**, choose **Standard**
+and press **Solve**. Open **Checks → Adaptive refinement** to compare the
+element count, pressure drop and particle sensitivity. To return to a
+fixed grid, select Coarse, Medium, Fine or Extra Fine.
+
+Studio tries up to four meshes. Preview (5%), Standard (1%), High (0.1%)
+and Research (0.01%) set the allowed change over two successive refinements.
+Enter another percentage in **Change target** as needed. A smaller target
+can exhaust the mesh budget. These percentages measure sensitivity to
+discretization. They do not bound the error against a physical reference.
+
+* Steady electrical and thermal models use flux jumps to refine regions.
+* Optical models follow a mode by field overlap and monitor its real
+  effective index by default. A loss of tracking confidence stops the study.
+* Channels use velocity, shear, pressure and available transport fields.
+  The change includes mean and peak speed, even when pressure is prescribed.
+  Deterministic path differences are normalized by domain dimensions and
+  detector times by duration. A changed set of crossings counts as 100%.
+  Brownian paths require separate ensemble checks. For extruded channels
+  the depth discretization stays fixed.
+* Custom equations use changes in the first field's mean by default.
+  Other available observables can be selected in **Checks**.
+* Transient heat uses final peak temperature. For heat and startup flow,
+  Studio also tests smaller time steps on the last accepted mesh. The
+  original playback is preserved. If the time check fails, increase the
+  step count in **Study** and solve again.
+
+For optics, flow, transient heat and custom equations, Studio alternates
+local strip bisection and global refinement when the engine supports
+strip selection. Earlier engines use global refinement. The **Refinement
+indicator** shows relative field variation on the final mesh where
+available. Its maximum of 100% marks a refinement priority.
 
 The gallery uses offline reference solves. Its planar field images
 interpolate area-weighted cell samples within each material, keeping
@@ -194,7 +228,19 @@ model, except for **EME cavity**, which opens the guided studio.
 Choose **Mesh** to see how the geometry is discretized, then
 run the model. Use the comparisons below to explore the results.
 In the 2D editor, Ctrl/Cmd+K opens a searchable list of tools,
-including **Parameters** and **Export Python**.
+including **Parameters** and **Export Python**. Search by object name to
+select a shape. With editable regions selected, search for a compatible
+material to apply it to the selection. Hover over an assignment in
+**Materials** to locate matching regions on the canvas.
+
+Double-click a shape or dimension in **Geometry** to edit a measurement
+in place. For example, enter 250 nm for a width displayed in µm and
+press Enter to store 0.25 µm. Escape cancels the edit. Right-click a
+shape for material assignment, local refinement and geometry actions.
+
+After an adaptive solve, open **Convergence** in **Results** to compare
+the measured changes between meshes with the chosen target. Small
+changes alone cannot establish the absolute error of the solution.
 
 Five experiments to try
 """""""""""""""""""""""

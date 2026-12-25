@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Project, Result, download, numeric } from "./model";
 import { Reference } from "./analysis";
 import { run } from "./solver";
-import { X, Play, Square } from "lucide-react";
+import { X, Play, Square, ChevronDown } from "lucide-react";
 
 export function pythonScript(p: Project) {
   const literal = JSON.stringify(p, null, 4).replaceAll("'", "\\u0027");
@@ -124,9 +124,9 @@ export function Dock({
       )}
       <div className="row">
         {panels.map((k) => (
-          <button key={k} className={tab === k ? "active" : ""} onClick={() => open(tab === k ? "" : k)}>
+          <button key={k} aria-expanded={tab===k} data-help={tab===k?"Minimize "+k:"Show "+k} className={tab === k ? "active" : ""} onClick={() => open(tab === k ? "" : k)}>
             {k}
-            {k === "Queue" ? " " + jobs.length : ""}
+            {k === "Queue" ? " " + jobs.length : ""}{tab===k && <ChevronDown size={14} aria-hidden="true"/>}
           </button>
         ))}
         <small>{stage || progress}</small>

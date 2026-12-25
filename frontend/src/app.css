@@ -11,7 +11,7 @@
   --tint: #233c56;
   --grid: #1c2938;
   --area: #0e151f;
-  --left: 246px;
+  --left: 324px;
   --right: 296px;
   font:
     13px -apple-system,
@@ -211,7 +211,7 @@ main {
 .right-off {
   --right: 0px;
 }
-.left-off nav,
+.left-off .model2 nav,
 .right-off aside {
   visibility: hidden;
 }
@@ -993,7 +993,7 @@ dialog:has(.gallery) {
   .model strong {
     padding: 0 10px;
   }
-  .left-off nav,
+  .left-off .model2 nav,
   .right-off aside {
     visibility: visible;
   }

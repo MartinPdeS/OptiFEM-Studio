@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
+import { streamTube, bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
 import { meshFaces } from "./tetra";
 import { palettes, fraction } from "./fieldScale";
@@ -78,7 +78,7 @@ export function FlowScene({
           new T.MeshStandardMaterial({
             color: light ? 0x447296 : 0x9ecaee,
             transparent: true,
-            opacity: 0.18,
+            opacity: options.shellOpacity??0.18,
             depthWrite: false,
             side: T.DoubleSide,
           }),
@@ -94,10 +94,11 @@ export function FlowScene({
     const bead = new T.SphereGeometry(length * 0.007, 10, 8);
     const markerMaterial = new T.MeshBasicMaterial({ color: light ? 0x15273b : 0xffffff });
     const paint = new T.MeshBasicMaterial({ vertexColors: true });
+    const tubes:T.Mesh[]=[];
     for (const { points, values, seconds } of figure.trajectories) {
-      const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+      const {path,geometry:tube}=streamTube(points,length*0.0032);
       const segments = points.length - 1;
-      const tube = new T.TubeGeometry(path, segments, length * 0.0032, 6, false);
+
       const rgb: number[] = [];
       for (let i = 0; i <= segments; i++) {
         const f = T.MathUtils.clamp(fraction(values[i], figure.bottom, figure.top, log), 0, 1) * (ramp.length - 1);
@@ -106,7 +107,9 @@ export function FlowScene({
         for (let k = 0; k <= 6; k++) rgb.push(c.r, c.g, c.b);
       }
       tube.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-      scene.add(new T.Mesh(tube, paint));
+      const mesh=new T.Mesh(tube, paint);
+      tubes.push(mesh);
+      scene.add(mesh);
       if (options.animate || seconds) {
         const marker = new T.Mesh(bead, markerMaterial);
         tracks.push({ path, marker, seconds, offset: (tracks.length * 0.618) % 1 });
@@ -147,6 +150,37 @@ export function FlowScene({
       draw();
     });
     observer.observe(root);
+    const pointer=new T.Vector2(),ray=new T.Raycaster();
+    const label=document.createElement("output");
+    label.className="field-tip";
+    label.hidden=true;
+    root.appendChild(label);
+    let highlighted:T.Mesh|undefined;
+    const accent=new T.MeshBasicMaterial({color:light?0x101833:0xffffff});
+    const inspect=(event:PointerEvent)=>{
+      if(highlighted) highlighted.material=paint;
+      label.hidden=true;
+      highlighted=undefined;
+      if(event.type==="pointermove"&&!event.buttons){
+        const bounds=gl.domElement.getBoundingClientRect();
+        pointer.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
+        ray.setFromCamera(pointer,cam);
+        const hit=ray.intersectObjects(tubes,false)[0];
+        if(hit){
+          highlighted=hit.object as T.Mesh;
+          highlighted.material=accent;
+          const path=figure.trajectories[tubes.indexOf(highlighted)];
+          const index=Math.min(path.values.length-1,Math.floor((hit.faceIndex??0)/12));
+          label.textContent=formatQuantity(path.values[index],unit,4)+(path.seconds?" · "+formatQuantity(path.seconds[index],"s",4):"");
+          label.style.left=event.offsetX+12+"px";
+          label.style.top=event.offsetY+8+"px";
+          label.hidden=false;
+        }
+      }
+      if(!tracks.length) draw();
+    };
+    gl.domElement.addEventListener("pointermove",inspect);
+    gl.domElement.addEventListener("pointerleave",inspect);
     const duration=tracks.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
     if (tracks.length)
       gl.setAnimationLoop((time) => {
@@ -161,6 +195,10 @@ export function FlowScene({
       });
     return () => {
       gl.setAnimationLoop(null);
+      gl.domElement.removeEventListener("pointermove",inspect);
+      gl.domElement.removeEventListener("pointerleave",inspect);
+      label.remove();
+      accent.dispose();
       observer.disconnect();
       orbit.dispose();
       marks.forEach(({ tag }) => tag.remove());
@@ -174,7 +212,7 @@ export function FlowScene({
       markerMaterial.dispose();
       paint.dispose();
     };
-  }, [rig, figure, options, size, data, light, log, colors, probes]);
+  }, [rig, figure, options, size, data, light, log, colors, probes, unit]);
   return (
     <div
       ref={panel}

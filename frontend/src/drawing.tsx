@@ -35,13 +35,14 @@ type Props = {
   contourLabels: boolean;
   scaleBar: boolean;
   materialsOnly: boolean;
+  context?: (x:number,y:number)=>void;
   ids: number[];
   pick: (ids: number[], append: boolean) => void;
   edge: (index: number) => void;
   inspect: (index: number) => void;
   measure: boolean;
   distance: (s: string) => void;
-  editDimension: (key: "w" | "h") => void;
+  editDimension: (key: "w" | "h", x: number, y: number) => void;
   face: number;
   reference: boolean;
   paired: boolean;
@@ -494,6 +495,7 @@ export function Drawing(props: Props) {
         segment(px(point[0]), py(point[1]) - 8, px(point[0]), py(point[1]) + 8);
       }
     }
+    let highlighted: number[] = [];
     function draw() {
       const ratio = Math.max(window.devicePixelRatio || 1, Number(canvas.dataset.captureRatio)||0);
       width = canvas.clientWidth;
@@ -666,6 +668,16 @@ export function Drawing(props: Props) {
         ctx.lineWidth = 1;
         ctx.strokeStyle = ink("blue");
         for (const i of props.ids) if (p.items[i] && !p.items[i].hidden) ctx.stroke(path(p.items[i]));
+        if (highlighted.length) {
+          ctx.save();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = ink("ink");
+          for (const i of highlighted) {
+            if (i === -1) ctx.strokeRect(left, top, w, h);
+            else if (p.items[i] && !p.items[i].hidden) ctx.stroke(path(p.items[i]));
+          }
+          ctx.restore();
+        }
         ctx.setLineDash([4, 4]);
         for (const [x, y] of [...(p.guides ?? []), ...(align ? [align] : [])]) {
           if (Number.isFinite(x)) segment(px(x), top, px(x), top + h);
@@ -875,13 +887,18 @@ export function Drawing(props: Props) {
     canvas.oncontextmenu = (e) => {
       e.preventDefault();
       const i = hit(e);
-      if (view === "design" && i >= 0 && !props.ids.includes(i)) props.pick([i], false);
+      if (view === "design" && i >= 0 && !busy && props.context) {
+        if (!props.ids.includes(i)) props.pick([i], false);
+        props.context(e.clientX, e.clientY);
+      }
     };
     canvas.ondblclick = (e) => {
       if (props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
       const r = canvas.getBoundingClientRect(),
         s = shape()!;
-      props.editDimension(e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h");
+      const key = e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h";
+      if (s.bind?.[key]) return message("Edit the bound parameter to change this dimension.");
+      props.editDimension(key, e.clientX, e.clientY);
     };
     canvas.onpointerdown = (e) => {
       copyOnMove = false;
@@ -1246,6 +1263,11 @@ export function Drawing(props: Props) {
       dot.hidden=!point;
       if(point){dot.style.left=px(point[0])+"px";dot.style.top=py(point[1])+"px"}
     };
+    const previewMaterial = (event: Event) => {
+      highlighted = (event as CustomEvent<number[]>).detail;
+      draw();
+    };
+    if (props.materialsOnly) scope?.addEventListener("material-preview", previewMaterial);
     if(field)scope?.addEventListener("trace-point",highlight);
     const observer = new ResizeObserver(() => {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) draw();
@@ -1256,6 +1278,7 @@ export function Drawing(props: Props) {
     draw();
     return () => {
       scope?.removeEventListener("trace-point",highlight);
+      scope?.removeEventListener("material-preview",previewMaterial);
       if(pointer.current)pointer.current.hidden=true;
       observer.disconnect();
       canvas.removeEventListener("capture-resolution",draw);

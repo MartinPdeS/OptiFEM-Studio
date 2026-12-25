@@ -1,3 +1,4 @@
+import { bindCommands } from "../vendor/scientific-studio";
 import { useEffect, useRef, useState } from "react";
 import { Choice, Modal, NumberBox } from "./controls";
 import { pattern } from "./inspection";
@@ -108,38 +109,21 @@ export function PatternDialog({
 }
 
 export function Commands({ actions, close }: { actions: Record<string, () => void>; close: () => void }) {
-  const [query, search] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
-  const matches = Object.keys(actions).filter((key) => key.toLowerCase().includes(query.trim().toLowerCase()));
-  const run = (name: string) => {
-    close();
-    actions[name]();
-  };
+  const list = useRef<HTMLDivElement>(null);
+  const latest = useRef(actions);
+  latest.current = actions;
+  useEffect(() => {
+    const labels = Object.keys(latest.current);
+    return bindCommands(input.current!, list.current!, labels, index => {
+      close();
+      latest.current[labels[index]]?.();
+    });
+  }, []);
   return (
     <Modal heading="Commands" close={close}>
-      <input
-        className="command-search"
-        aria-label="Search commands"
-        placeholder="Search commands…"
-        ref={input}
-        value={query}
-        onChange={(e) => search(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && matches.length) {
-            e.preventDefault();
-            run(matches[0]);
-          }
-        }}
-      />
-      <div className="commands">
-        {matches.map((name) => (
-          <button key={name} onClick={() => run(name)}>
-            {name}
-          </button>
-        ))}
-        {!matches.length && <p>No matching commands</p>}
-      </div>
+      <input className="command-search" aria-label="Search commands" placeholder="Search actions, objects and fields…" ref={input} />
+      <div className="commands" id="workspace-commands" aria-label="Commands" ref={list} />
     </Modal>
   );
 }

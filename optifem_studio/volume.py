@@ -655,6 +655,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result["timeline"] = dict(duration=transient["duration"], samples=[history[:, keep].tolist()],
                                   ranges=[[float(history.min()), float(history.max())]])
         result["thermalResidual"] = residual
+        if hasattr(heat, "boundary_error"):
+            mismatch = heat.boundary_error(values=history[-1])
+            if mismatch is not None:
+                result.setdefault("boundaryError", {})["K"] = mismatch
         result["compute"] = "CPU · backward Euler"
         display(name="Temperature", unit="K", values=history[-1], nodal=True)
         if deposition is not None:
@@ -692,6 +696,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         scale = np.abs(bias.reactions).sum() / 2
         if scale > 0:
             result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
+        if hasattr(electric, "boundary_error"):
+            mismatch = electric.boundary_error(values=bias.values, scale=voltage if reuse_bias else 1.0)
+            if mismatch is not None:
+                result.setdefault("boundaryError", {})["V"] = mismatch
+        reaction_scale = float(np.abs(bias.reactions).sum())
+        if reaction_scale > 0:
+            result.setdefault("scaledResidual", {})["Electric"] = float(bias.residual / reaction_scale)
         result["electricResidual"] = bias.residual
         display(name="Potential", unit="V", values=bias.values, nodal=True)
         display(
@@ -732,6 +743,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
+        if hasattr(heat, "boundary_error"):
+            mismatch = heat.boundary_error(values=thermal.values)
+            if mismatch is not None:
+                result.setdefault("boundaryError", {})["K"] = mismatch
+        reaction_scale = float(np.abs(thermal.reactions).sum())
+        if reaction_scale > 0:
+            result.setdefault("scaledResidual", {})["Thermal"] = float(thermal.residual / reaction_scale)
         result["thermalResidual"] = thermal.residual
         display(
             name="Heat flux",

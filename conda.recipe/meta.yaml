@@ -19,7 +19,7 @@ requirements:
     - setuptools >=77
   run:
     - python >=3.12
-    - optifem >=0.23.0,<0.24
+    - optifem >=0.24.0,<0.25
     - numpy >=1.26
     - psutil >=5.9
     - fastapi >=0.115,<1

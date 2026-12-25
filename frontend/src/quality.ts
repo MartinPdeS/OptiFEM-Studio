@@ -1,0 +1,24 @@
+import type { Result } from "./model";
+import type { VolumeResult } from "./solid";
+
+export function assessSolution(data:Result|VolumeResult,findings=0){
+  const checks:{label:string;value:string;pass:boolean}[]=[];
+  const relative=data.metrics.find(([name])=>name==="Relative residual");
+  const residuals=Object.entries(data.scaledResidual??{});
+  if(relative) residuals.push(["Relative",Number(relative[1])]);
+  for(const [name,value] of residuals)
+    checks.push({label:name+" residual",value:value.toExponential(2),pass:Number.isFinite(value)&&value>=0&&value<=1e-6});
+  const flow="observables" in data?data.observables.find(([name])=>name==="Flux mismatch (%)")?.[1]:undefined;
+  const energy="volumes" in data?data.metrics.find(([name])=>name==="Energy mismatch (%)")?.[1]:undefined;
+  const balances=Object.entries({Energy:energy,Heat:data.heatImbalance,Current:data.currentImbalance,Charge:data.chargeImbalance,Flow:flow});
+  for(const [name,value] of balances) if(value!==undefined)
+    checks.push({label:name+" imbalance",value:Number(value.toPrecision(3))+"%",pass:value>=0&&value<=1});
+  const boundaries=Object.entries(data.boundaryError??{});
+  for(const [unit,value] of boundaries)
+    checks.push({label:unit==="K"?"Temperature boundary error":"Potential boundary error",value:Number(value.toPrecision(3))+" "+unit,pass:value>=0&&value<=1e-8});
+  const study=data.refinement, change=study?.history.at(-1)?.change;
+  const failed=findings>0||checks.some(c=>!c.pass);
+  const complete=residuals.length>0&&boundaries.length>0&&balances.some(([,v])=>v!==undefined);
+  const status=failed?"Review":study&&!study.passed?"Refine":!study?"Mesh unchecked":complete?"Passed":"Partial";
+  return {checks,status,findings,mesh:study?study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason):"No refinement study"};
+}

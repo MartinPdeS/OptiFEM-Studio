@@ -1,3 +1,4 @@
+import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
 import { MeshPresets } from "./meshPanel";
@@ -602,13 +603,7 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
   }
   return (
     <Group>
-      <Choice
-        label="Study type"
-        help={
-          study.kind === "pml"
-            ? "Compare 4, 8, 12 and 16 output layers."
-            : "Choose a single solve or compare solutions across parameter values or mesh sizes."
-        }
+      <StudyModes
         value={p.transient ? "time" : study.kind}
         choices={{
           single: "Single solve",

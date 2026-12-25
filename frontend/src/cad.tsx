@@ -658,6 +658,10 @@ export function Cad(props: Props) {
     canvas.addEventListener("pointerup", finishFace, true);
     canvas.addEventListener("pointercancel", finishFace, true);
     canvas.ondblclick = (e) => {
+      if (physics) {
+        openSurface(e);
+        return;
+      }
       if (!editing || !body || hit(e)?.item !== selected) return;
       const input = root
         .closest(".work3")
@@ -831,6 +835,9 @@ export function Cad(props: Props) {
           handlers.current.choose(h?.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
         return;
       }
+      // The first click can enter surface picking. Do not assign a face
+      // on the second click before the double-click menu opens.
+      if (e.detail > 1) return;
       if (h?.object.userData.contact && !handlers.current.mark) {
         handlers.current.editContacts(h.object.userData.contact);
         return;
@@ -862,7 +869,7 @@ export function Cad(props: Props) {
             );
       handlers.current.mark(coplanar, e.shiftKey);
     };
-    canvas.oncontextmenu = (e) => {
+    function openSurface(e: MouseEvent) {
       e.preventDefault();
       const h = hit(e);
       if (physics && !wave && !p.equations && contacts(p).length) {
@@ -896,7 +903,8 @@ export function Cad(props: Props) {
         handlers.current.assign(value, e.clientX, e.clientY);
       }
       if (editing && h) handlers.current.menu(h.item, e.clientX, e.clientY);
-    };
+    }
+    canvas.oncontextmenu = openSurface;
     canvas.onpointerleave = () => {
       tooltip.hidden = true;
       if (hover) hover.visible = false;
@@ -919,8 +927,25 @@ export function Cad(props: Props) {
       draw();
     };
     const orbit = bindOrbit(rig, cam, renderer, size, draw);
+    const workspace = root.closest(".work3");
+    const previewMaterial = (event: Event) => {
+      const ids = (event as CustomEvent<number[]>).detail;
+      for (const solid of objects) {
+        const index = solid.userData.item;
+        const emphasized = ids.length ? ids.includes(index) : selected === index;
+        const ghost = !emphasized && (ids.length > 0 || selected >= 0);
+        const material = solid.material as T.MeshStandardMaterial;
+        material.emissive.setHex(ids.length && emphasized ? 0x333333 : 0);
+        material.opacity = ghost ? 0.23 : 1;
+        material.transparent = ghost;
+        material.depthWrite = !ghost;
+      }
+      draw();
+    };
+    if (mode === "Materials") workspace?.addEventListener("material-preview",previewMaterial);
     refresh.current();
     return () => {
+      workspace?.removeEventListener("material-preview",previewMaterial);
       renderer.clippingPlanes = [];
       badge.remove();
       tooltip.remove();

@@ -50,9 +50,6 @@
   .work3:not(.no-model) .splitter {
     display: block;
   }
-  .work3.no-model .splitter {
-    display: none;
-  }
 }
 .work3 .cad {
   position: absolute;
@@ -463,17 +460,6 @@
   }
   .workspace.work2.swapped .model2 {
     order: 5;
-  }
-  .workspace.work2.left-off main {
-    display: block;
-    overflow: hidden;
-  }
-  .workspace.work2.left-off main .stage {
-    height: 100%;
-  }
-  .work2.left-off .model2,
-  .work2.left-off .splitter {
-    display: none;
   }
   .workspace.work2:has(.paired) .model2 nav {
     display: block;
@@ -1031,9 +1017,6 @@
 
 .work2 .study-choice {
   padding: 14px;
-}
-.work2 .study-choice .direct-options {
-  width: 100%;
 }
 .work2 .sweep-inputs {
   padding: 0;

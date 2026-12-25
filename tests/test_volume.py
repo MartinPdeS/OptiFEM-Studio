@@ -310,6 +310,9 @@ def test_refine_temperature(volume):
     assert data["refinement"]["reason"] == "Target met"
     assert len(history) >= 3 and all(row["change"] <= 1 for row in history[-2:])
     assert data["currentImbalance"] < 1e-7 and data["heatImbalance"] < 1e-7
+    if hasattr(fem.ThermalSolver, "boundary_error"):
+        assert max(data["boundaryError"].values()) < 1e-8
+        assert max(data["scaledResidual"].values()) < 1e-6
     assert volume["grid"] == [8, 6, 4]
     assert calculate(project=verified["model"], solve=False)["meshId"] == data["meshId"]
 

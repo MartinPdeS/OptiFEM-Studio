@@ -238,16 +238,16 @@
   }
 }
 
-.verify-study {
+:is(.verify-study,.quality-summary) {
   margin: 14px 0;
   padding: 12px 0;
   border-block: 1px solid var(--line);
   display: grid;
   gap: 8px;
 }
-.verify-study table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
-.verify-study :is(th,td) {text-align:right;padding:5px 2px}
-.verify-study :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+:is(.verify-study,.quality-summary) table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+:is(.verify-study,.quality-summary) :is(th,td) {text-align:right;padding:5px 2px}
+:is(.verify-study,.quality-summary) :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
 .inspector-panel .example-reference {
   margin: 10px 0;
   padding: 6px 12px;

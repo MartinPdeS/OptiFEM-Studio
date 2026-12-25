@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -13,10 +13,10 @@ const built = await build({
   write: false,
 });
 const {
-  spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  assessSolution, spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
   sampledOptimum, designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
-  cellAt, traceFlow, flowTexture, checks, previewRefinement, recoverVolume, saveDraft, runJob,
+  cellAt, traceFlow, flowTexture, checks, solveTiming, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
@@ -41,6 +41,7 @@ const {
   indexAt,
   resolve,
   project,
+  adaptiveQuantity,
   parse,
   catalog,
   captions,
@@ -419,6 +420,20 @@ assert.equal(resolvedVolume.size[0], 5);
 assert.equal(resolvedVolume.items[0].size[0], 1);
 assert.throws(() => prepare({ ...boundVolume, parameters: "pitch = -1 nm" }));
 
+const timed = project("Heated strip");
+assert.equal(solveTiming(timed,100),undefined);
+solveTiming(timed,100,1);
+solveTiming(timed,400,4);
+assert.deepEqual(solveTiming(timed,200),{measured:false,seconds:2});
+assert.equal(solveTiming(timed,500),undefined);
+assert.equal(solveTiming({...timed,adaptiveMesh:true},200),undefined);
+assert.equal(solveTiming({...timed,h:timed.h*2},200),undefined);
+const gapTest = project("Directional coupler");
+gapTest.items.forEach((s,i)=>{ s.x = (i?1:-1) * (s.w/2 + 0.001); });
+assert.ok(checks(gapTest,null).some(f=>f.resolveGap && f.message.includes("2 nm")));
+assert.ok(!checks({...gapTest,featureResolution:2},null).some(f=>f.resolveGap));
+gapTest.items[1].y += gapTest.h;
+assert.ok(!checks(gapTest,null).some(f=>f.resolveGap));
 const connected = project("Heated strip");
 connected.coupling = { joule: true, thermal: true, pockels: false };
 connected.feedback = 0.0039;
@@ -426,6 +441,14 @@ connected.featureResolution = 2;
 assert.deepEqual(parse(structuredClone(connected)), connected);
 assert.throws(() => parse({ ...connected, feedback: Infinity }));
 assert.throws(() => parse({ ...connected, featureResolution: 0 }));
+const adaptive = {...connected, adaptiveMesh:true, adaptiveTarget:0.1, adaptiveStrips:[[-0.2], [0.1,0.3]]};
+assert.deepEqual(parse(structuredClone(adaptive)), adaptive);
+assert.throws(() => parse({...adaptive, adaptiveTarget:0}));
+assert.throws(() => parse({...adaptive, adaptiveStrips:[[0.51], []]}));
+assert.equal(adaptiveQuantity(project("Directional coupler")), "Mode 1 Re(neff)");
+assert.equal(adaptiveQuantity({flow:{}}), "Pressure drop (Pa)");
+assert.equal(adaptiveQuantity({transient:{}}), "Final peak temperature (K)");
+assert.equal(adaptiveQuantity({equations:[{name:"u", unit:"K"}]}), "Mean u (K)");
 const bridge = preset("Perforated bridge");
 assert.equal(activePhysics(bridge), "joule");
 selectPhysics(bridge, "electrothermal");
@@ -933,3 +956,12 @@ assert.equal(sampledOptimum([10,1,6,5,7],true,false).best,0);
 assert.deepEqual(sampledOptimum([10,1,6,5,7],true,true),{best:3,scores:[null,1,1,5,null]});
 assert.equal(sampledOptimum([4,3,2,1],false,true).best,2);
 assert.throws(()=>sampledOptimum([0,NaN],true,false));
+
+const assessed={metrics:[],heatImbalance:0.1,boundaryError:{K:0},scaledResidual:{Thermal:1e-10}};
+assert.equal(assessSolution(assessed).status,"Mesh unchecked");
+const accurate={...assessed,refinement:{history:[{change:.01}],passed:true}};
+assert.equal(assessSolution(accurate).status,"Passed");
+assert.equal(assessSolution(accurate,1).status,"Review");
+assert.equal(assessSolution({...accurate,heatImbalance:2}).status,"Review");
+assert.equal(assessSolution({...accurate,boundaryError:{K:0.1}}).status,"Review");
+assert.equal(assessSolution({...accurate,scaledResidual:{}}).status,"Partial");

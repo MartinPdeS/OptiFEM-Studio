@@ -112,6 +112,7 @@ export function SceneView({
       ) {
         const material = objects[previous.data.indexOf(old)].material as T.ShaderMaterial;
         material.uniforms.threshold.value = volume.threshold;
+        material.uniforms.cutPlane.value.set(...(volume.plane??[0,0,0,1]));
         objects[previous.data.indexOf(old)].userData.layer = volume;
         previous = next;
         draw();
@@ -147,7 +148,8 @@ export function SceneView({
           const scalar=object.geometry.getAttribute("scalar");
           const prior=previous!.data[i];
           const moved=prior.type!=="surface" || prior.points!==layer.points || prior.triangles!==layer.triangles;
-          for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
+          const changed = moved || prior.type !== "surface" || prior.intensity !== layer.intensity || prior.perCell !== layer.perCell;
+          if (changed) for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
             const vertex=layer.triangles[t][j];
             if(moved)positions.setXYZ(3*t+j,...layer.points[vertex]);
             scalar.setX(3*t+j,layer.intensity[layer.perCell?t:vertex]);
@@ -156,7 +158,7 @@ export function SceneView({
             positions.needsUpdate=true;
             object.geometry.computeBoundingSphere();
           }
-          scalar.needsUpdate=true;
+          if (changed) scalar.needsUpdate=true;
           const uniforms=(object.material as T.ShaderMaterial).uniforms;
           uniforms.low.value=layer.scale.min;
           uniforms.high.value=layer.scale.max;
@@ -274,6 +276,7 @@ export function SceneView({
         const linear = gl.extensions.has("OES_texture_float_linear");
         for (let i = 0; i < 128; i++) {
           const point = hit.point.clone().addScaledVector(direction, (length * (i + 0.5)) / 128);
+          if(layer.plane && layer.plane[0]*point.x+layer.plane[1]*point.y+layer.plane[2]*point.z+layer.plane[3]<0)continue;
           const coords = point.toArray().map((p, k) => {
             const last = layer.dimensions[k] - 1;
             const t = Math.max(0, Math.min(last, last * (p / domain[k] + 0.5)));
@@ -290,7 +293,7 @@ export function SceneView({
             });
             value += weight * layer.samples[a + nx * (b + ny * c)];
           }
-          if (value >= layer.threshold)
+          if (value > layer.threshold)
             return {
               x: point.x,
               y: point.y,
@@ -372,8 +375,10 @@ export function SceneView({
       }
     };
     scope?.addEventListener("trace-point",highlight);
-    canvas.onpointermove = (e) => {
-      if (e.buttons) return;
+    // Raycasting a dense surface more than once per displayed frame wastes work.
+    let pending = 0;
+    const inspectPointer = (e: PointerEvent) => {
+      pending = 0;
       const hit = pick(e);
       if(actions.current || comparison){
         if(!hit)sampleAt(root);
@@ -395,8 +400,13 @@ export function SceneView({
         tooltip.style.top = Math.max(0, e.offsetY - 35) + "px";
       }
     };
-    canvas.onpointerleave = () => {tooltip.hidden=true;sampleAt(root)};
+    canvas.onpointermove = e => {
+      cancelAnimationFrame(pending);
+      if (!e.buttons) pending = requestAnimationFrame(()=>inspectPointer(e));
+    };
+    canvas.onpointerleave = () => {cancelAnimationFrame(pending);tooltip.hidden=true;sampleAt(root)};
     return () => {
+      cancelAnimationFrame(pending);
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
       cancelAnimationFrame(animation);

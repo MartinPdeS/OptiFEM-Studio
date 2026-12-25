@@ -1,5 +1,5 @@
 import { Library } from "./MaterialBrowser";
-import { applyReference, type Study } from "./library";
+import { applyReference, materialStudy } from "./library";
 import { SpectrumInput } from "./SpectrumInput";
 import { opticalSample } from "../spectra";
 import { useState } from "react";
@@ -59,6 +59,8 @@ export function SectionRegions({
         return {
           id: i,
           name: item?.name ?? "Background",
+          // Section assignments are copies. Heat generation belongs to the region.
+          material: p.equations ? undefined : JSON.stringify(Object.entries(mat).filter(([key]) => key !== "q").sort(([a],[b]) => a.localeCompare(b))),
           active: i < 0 ? !ids.length : ids.includes(i),
           description,
           tint: i < 0 ? undefined : color(i),
@@ -113,11 +115,7 @@ export function SectionAssignment({
       ),
     ),
   );
-  const study: Study = { fields: [], nm: p.study.wavelength };
-  if (p.physics.optical) study.fields.push("n");
-  if (p.physics.heat) study.fields.push("k");
-  if (p.physics.electric === "current") study.fields.push("sigma");
-  if (p.physics.electric === "static") study.fields.push("eps");
+  const study = materialStudy(p,targets);
   return (
     <>
       <Library

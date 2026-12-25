@@ -441,10 +441,6 @@
   }
 }
 @media (max-width: 800px) {
-  .vol .v-tools button[title$="viewport"],
-  .vol .v-tools button[title="Restore panels"] {
-    display: none;
-  }
   .vol .v-center {
     height: max(490px, 68dvh);
   }

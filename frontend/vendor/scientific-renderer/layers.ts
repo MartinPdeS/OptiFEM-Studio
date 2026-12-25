@@ -24,7 +24,7 @@ export type Layer =
       name?: string;
       meta?: number;
     }
-  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number };
+  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; extinction?: number; plane?: [number,number,number,number] };
 
 export function ramp(stops: Scale["stops"], t: number) {
   const i = stops.findIndex(([u]) => u >= t);
@@ -51,7 +51,8 @@ const rayShader = `
  precision highp sampler3D;
  uniform sampler3D field;
  uniform vec3 span;
- uniform float threshold;
+ uniform float threshold, extinction;
+ uniform vec4 cutPlane;
  varying vec3 local;
  void main(){
   vec3 direction=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
@@ -63,9 +64,14 @@ const rayShader = `
   vec4 sum=vec4(0.);
   for(int i=0;i<128;i++){
     vec3 p=start+stepDir*lengthInside*((float(i)+.5)/128.);
+    if(dot(cutPlane,vec4((p-.5)*span,1.))<0.)continue;
     float v=texture(field,(p*(dims-1.)+.5)/dims).r;
     if(v<threshold) continue;
-    float alpha=.012+.058*clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.);
+    // Physical mode consumes nonnegative concentrations and an extinction
+    // coefficient per concentration per world unit. Display mode uses a normalized transfer.
+    float density=extinction>=0. ? extinction*max(v,0.) :
+      8.*clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.)/max(span.x,max(span.y,span.z));
+    float alpha=1.-exp(-density*lengthInside/128.);
     sum+=(1.-sum.a)*vec4(shade(v)*alpha,alpha);
     if(sum.a>.995)break;
   }
@@ -75,6 +81,12 @@ const rayShader = `
  }`;
 
 export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat: boolean) {
+  if(layer.type==="volume"){
+    if(layer.dimensions.some(n=>!Number.isInteger(n)||n<1) || layer.samples.length!==layer.dimensions.reduce((a,b)=>a*b,1))
+      throw RangeError("Volume samples must match the grid");
+    if(layer.extinction!==undefined && (!Number.isFinite(layer.extinction)||layer.extinction<0))
+      throw RangeError("Expected finite nonnegative extinction");
+  }
   const geometry = layer.type === "volume" ? new T.BoxGeometry(...domain) : new T.BufferGeometry();
   if (layer.type === "segments" || layer.type === "indexed") {
     if (layer.positions.length % (layer.type === "segments" ? 6 : 3)) throw Error("Incomplete XYZ coordinates");
@@ -203,7 +215,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   const material = new T.ShaderMaterial({
     side: volume ? T.FrontSide : T.DoubleSide,
     transparent: volume || alpha < 1,
-    depthWrite: alpha === 1,
+    depthWrite: !volume && alpha === 1,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
@@ -216,6 +228,8 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       logarithmic: { value: log },
       span: { value: new T.Vector3(...domain) },
       field: { value: field },
+      cutPlane: { value: new T.Vector4(...(volume && layer.plane || [0,0,0,1])) },
+      extinction: { value: volume ? layer.extinction ?? -1 : -1 },
       threshold: { value: volume ? layer.threshold : 0 },
     },
     vertexShader: volume

@@ -1,17 +1,10 @@
+import { meshPresets } from "../vendor/scientific-studio";
+import { solveTiming } from "./solver";
+import type { Project } from "./model";
+import type { Volume } from "./solid";
 import { useMemo } from "react";
 import { numeric, type Result } from "./model";
 import type { VolumeResult } from "./solid";
-
-const presets = ["Coarse", "Medium", "Fine", "Extra Fine"].map((name, index) => {
-  const count = [2, 3, 5, 7][index];
-  const step = 30 / count;
-  let path = "M30 0V30H0";
-  for (let x = 0; x < count; x++) {
-    path += `M${x * step} 0v30M0 ${x * step}h30`;
-    for (let y = 0; y < count; y++) path += `M${x * step} ${y * step}l${step} ${step}`;
-  }
-  return { name, path };
-});
 
 export function MeshPresets({
   active,
@@ -26,9 +19,9 @@ export function MeshPresets({
 }) {
   return (
     <>
-      <h3 className="mesh-heading">Resolution{active < 0 && !adaptive && <span>Custom</span>}</h3>
+      <h3 className="mesh-heading">Mesh density{active < 0 && !adaptive && <span>Custom</span>}</h3>
       <div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
-        {presets.map(({ name, path }, i) => (
+        {meshPresets.map(({ name, path }, i) => (
           <button key={name} type="button" data-help={hints[i]} aria-pressed={!adaptive && i === active}
             onClick={() => { if (adaptive || i !== active) apply(i); }}>
             <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
@@ -37,7 +30,7 @@ export function MeshPresets({
             {name}
           </button>
         ))}
-        {adaptive !== undefined && <button type="button" aria-pressed={adaptive} data-help="Resolve curved surfaces and narrow gaps, then refine at flux jumps during Solve. Select a fixed preset to leave Adaptive." onClick={()=>{if(!adaptive)apply(4)}}>
+        {adaptive !== undefined && <button type="button" aria-pressed={adaptive} data-help="Resolve curved surfaces and narrow gaps, then refine where fields change rapidly during Solve. Select a fixed preset to leave Adaptive." onClick={()=>{if(!adaptive)apply(4)}}>
           <svg width="19" height="19" viewBox="-1 -1 32 32" aria-hidden="true"><path d="M0 0H30V30H0ZM0 0L30 30M0 30L30 0M0 15H30M15 0V30M0 15L15 0M0 7.5H7.5V0M0 7.5L7.5 0" fill="none" stroke="currentColor" strokeWidth="1.25"/></svg>
           Adaptive
         </button>}
@@ -46,7 +39,8 @@ export function MeshPresets({
   );
 }
 
-export function MeshQuality({ result }: { result: Result | VolumeResult }) {
+export function MeshQuality({ model, result }: { model: Project | Volume; result: Result | VolumeResult }) {
+  const timing = solveTiming(model,result.cells.length);
   const quality = useMemo(() => {
     if ("volumes" in result) return result.quality;
     const values = [...result.quality].sort((a, b) => a - b);
@@ -65,6 +59,9 @@ export function MeshQuality({ result }: { result: Result | VolumeResult }) {
   const type = "volumes" in result ? "tetrahedra" : "triangles";
   return (
     <section className="mesh-block mesh-quality" aria-label="Mesh quality">
+      {timing && <div className="metric timing-estimate" data-help="Wall time including transfer and queueing. Based on this session's single solves for the same model. Estimates interpolate between measured element counts.">
+        {timing.measured ? "Last solve at this size" : "Estimated solve time"}<b>{numeric(timing.seconds, 3)} s</b>
+      </div>}
       <h3>Mesh quality</h3>
       <div className="mesh-stats">
         <div>

@@ -1,0 +1,272 @@
+/* Keep the six workspace destinations distinct from Checks and run actions. */
+:is(.work2, .work3) .work-modes > button[data-view] {
+  align-self: center;
+  justify-content: center;
+  height: 34px;
+  min-height: 34px;
+  gap: 7px;
+  padding-inline: clamp(8px, 1.1vw, 18px);
+  border-radius: 7px;
+  font-weight: 500;
+  box-shadow: none;
+  outline-offset: -2px;
+}
+:is(.work2, .work3) .work-modes > button[data-view][aria-pressed=true] {
+  color: var(--accent);
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
+}
+:is(.work2, .work3) .work-modes > button[aria-pressed=true] svg {
+  stroke-width: 2;
+}
+:is(.work2, .work3) .work-modes > button[data-view]:disabled {
+  background: transparent;
+  cursor: default;
+}
+@media (min-width: 901px) {
+  .workspace.work2 .workflow {padding: 0}
+  .workspace.work2 .workflow .work-modes, .vol.work3 .work-modes {
+    padding: 0 12px;
+    gap: 4px;
+    min-height: 46px;
+  }
+}
+@media (max-width: 900px) {
+  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+}
+@media (max-width: 800px) {
+  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
+    flex-direction: column;
+    padding: 3px 1px;
+    height: 40px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 480px) {
+  .workspace.work2 .workflow .work-modes .workspace-actions {padding-right: 0}
+  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: clamp(9px, 2.7vw, 10px);
+  }
+}
+
+/* Shared hierarchy for both inspectors. */
+:is(.work2 .model2, .work3 .v-left) {
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: var(--line) transparent;
+}
+:is(.work2 .model2, .work3 .v-left) :is(.dock-title, .title3, .group > h3, .result-fields > h3, .mesh-block > h3, .mesh-heading) {
+  font: 600 13px/1.45 system-ui;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+}
+:is(.work2 .model2, .work3 .v-left) .mesh-heading::after {display:none}
+:is(.work2 .model2, .work3 .v-left) :is(.field-list, .material-list, .tree3) {
+  scrollbar-width: thin;
+}
+:is(.work2 .model2, .work3 .v-left) :is(.tree-row.active, .tree3 button[aria-pressed=true], .material-list button[aria-pressed=true], .field-list button[aria-pressed=true]) {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--tint);
+  border-radius: 5px;
+  color: var(--accent);
+}
+:is(.work2 .model2, .work3 .v-left) .physics-sections button[aria-pressed=true] {
+  box-shadow: none;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--raised);
+}
+.workspace.work2 .model2 .experiment-open {
+  margin-inline: 16px;
+  width: calc(100% - 32px);
+}
+.work3 .v-left > .physics-sections {margin: 0 0 12px}
+.work3 .v-left > .group:first-child {border-top: 0; padding-top: 0}
+:is(.work2 .model2, .work3 .v-left) label.check {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  cursor: pointer;
+}
+:is(.work2 .model2, .work3 .v-left) label.check > span {
+  width: auto;
+  text-align: left;
+}
+:is(.work2 .model2, .work3 .v-left) label.check input[type=checkbox] {
+  order: 0;
+  appearance: none;
+  width: 30px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 8px center, var(--mute) 5px, transparent 6px) var(--area);
+  cursor: pointer;
+}
+:is(.work2 .model2, .work3 .v-left) label.check input:checked {
+  background: radial-gradient(circle at calc(100% - 8px) center, var(--base) 5px, transparent 6px) var(--accent);
+  border-color: var(--accent);
+}
+/* Coupling controls also appear outside the inspectors in the guide. */
+:is(.work2 .model2, .work3 .v-left) .connection .check input::before {content: none}
+@media (forced-colors: active) {
+  :is(.work2 .model2, .work3 .v-left) label.check input[type=checkbox] {appearance: auto}
+}
+:is(.work2 .model2, .work3 .v-left) :is(.number > div, select):focus-within {
+  border-color: var(--accent);
+}
+:is(.work2 .model2, .work3 .v-left) :is(.browse-materials, .experiment-open) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 34px;
+  margin-block: 12px;
+  background: var(--tint);
+  color: var(--accent);
+  border: none;
+  border-radius: 6px;
+  font-weight: 550;
+}
+:is(.work2 .model2, .work3 .v-left) :is(.browse-materials, .experiment-open):hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* A resized inspector must still fit all five mesh choices. */
+.mesh-presets.with-adaptive {
+  container: density / inline-size;
+  grid-template-columns: 1fr 1.1fr .8fr 1.2fr 1.15fr;
+}
+:is(.work2, .work3) .mesh-presets.with-adaptive button {
+  white-space: normal;
+  line-height: 1.15;
+  font-size: 11px;
+  justify-content: flex-start;
+  padding-block: 8px;
+}
+@container density (width < 265px) {
+  :is(.work2, .work3) .mesh-presets.with-adaptive button {font-size: 10px}
+  .mesh-presets.with-adaptive button:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+  }
+  .mesh-presets.with-adaptive button:nth-child(4) {grid-column: 4 / -1}
+}
+:is(.work2 .model2, .work3 .v-left) :is(.domain-range, .mesh-stats) {
+  background: var(--area);
+  padding: 10px;
+  border-radius: 8px;
+  gap: 6px;
+}
+:is(.work2 .model2, .work3 .v-left) :is(.domain-range, .mesh-stats) strong {
+  font: 600 15px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+:is(.work2 .model2, .work3 .v-left) .result-fields h3 span {
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: var(--raised);
+  font-size: 11px;
+}
+
+#workspace-commands {padding: 8px 12px; max-height: 52vh; scrollbar-width: thin}
+#workspace-commands button {min-height: 34px; text-align: left; white-space: normal; overflow-wrap: anywhere}
+#workspace-commands [aria-selected=true] {background: var(--tint); color: var(--accent)}
+
+.work2 .region-menu {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  padding: 5px;
+  width: 184px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  box-shadow: 0 8px 26px #0004;
+}
+.work2 .region-menu button {justify-content: flex-start; height: 34px}
+.work2 .region-menu button:is(:hover,:focus-visible) {background: var(--tint); color: var(--accent)}
+
+.timing-estimate {margin-bottom: 12px}
+.convergence-history {font-size:12px; font-variant-numeric:tabular-nums; min-width: 470px}
+.convergence-history .spread {display:flex; justify-content:space-between; margin-bottom:6px}
+.refinement-row {display:grid; grid-template-columns:1.5fr 1fr 1fr 1.8fr .7fr; align-items:center; gap:10px; min-height:25px}
+.refinement-row > :last-child {text-align:right}
+.change-scale {position:relative; height:6px; border-radius:3px; background:var(--line)}
+.change-scale span {display:block; background:var(--accent); height:100%; border-radius:3px}
+.change-scale i {position:absolute; top:-3px; height:12px; border-left:1px solid var(--ink)}
+
+.work2 .dimension-editor {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  position:fixed;
+  z-index:41;
+  width:150px;
+  padding:4px 8px;
+  border:1px solid var(--accent);
+  border-radius:7px;
+  background:var(--area);
+  color:var(--mute);
+}
+.work2 .dimension-editor input:not([type=checkbox]) {width:100%; min-width:0; border:none; text-align:right}
+.temperature-curve {margin:10px 0; padding:10px; background:var(--area); color:var(--mute); border-radius:8px; font-size:12px}
+.temperature-curve svg {display:block; width:100%; height:auto; cursor:crosshair}
+.temperature-curve text {font:11px system-ui; fill:var(--mute)}
+@media(min-width:1100px){
+  .workspace.work2 .stage .tools[data-geometry=true]:not([hidden]),
+  .vol.work3 .v-center .v-tools:has(.cad-tools):not([hidden]) {
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    box-shadow:0 3px 12px #0001;
+    align-self:center;
+    max-width:calc(100% - 24px);
+    width:max-content;
+    padding:4px;
+    gap:2px;
+  }
+  .bar.studio-bar {grid-template-columns:auto minmax(0, min(30vw,420px)) auto minmax(max-content,1fr) auto auto}
+  .studio-bar .bar-settings {justify-self:end}
+  .studio-bar .file-actions {padding:2px 6px; border-radius:8px; background:var(--panel)}
+}
+
+.study-modes {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:4px;
+  width:100%;
+}
+:is(.work2 .model2, .work3 .v-left) .study-modes button {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px;
+  height:auto;
+  min-height:34px;
+  font-size:12px;
+  white-space:normal;
+  text-align:left;
+  justify-content:flex-start;
+  border:1px solid var(--line);
+  border-radius:6px;
+}
+.study-modes svg { flex:none }
+:is(.work2 .model2, .work3 .v-left) .study-modes button[aria-pressed=true] {
+  color:var(--accent);
+  background:var(--tint);
+  border-color:currentColor;
+  font-weight:500;
+}

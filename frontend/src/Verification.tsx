@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { NumberBox } from "./controls";
+import { AccuracyTarget } from "./controls";
 import { Options } from "./options";
+import { adaptiveQuantity } from "./model";
 import type { Project, Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
 import { runJob } from "./solver";
@@ -8,23 +9,14 @@ import { runJob } from "./solver";
 export type Refinement = {
   quantity: string;
   tolerance: number;
-  history: { elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
+  temporal?: {steps:number; change:number; value:number}[];
+  history: { meanSpeed?:number; pathChange?:number; overlap?:number; elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
   reason: string;
   criterion?:string;
   versions?:{engine:string;studio:string};
   passed?:boolean;
 };
 export type VerifiedRun = { model: Project; data: Result } | { model: Volume; data: VolumeResult };
-
-export function AccuracyTarget({value,onChange}:{value:number;onChange:(target:number)=>void}) {
-  return <>
-    <div className="accuracy-target" role="group" aria-label="Accuracy presets">
-      {Object.entries({Preview:5,Standard:1,High:0.1,Research:0.01}).map(([name,target])=>
-        <button key={name} aria-pressed={target===value} data-help={"Target "+target+"% over two mesh changes. Edit Change target for a custom value."} onClick={()=>onChange(target)}>{name}</button>)}
-    </div>
-    <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit value={value} onChange={onChange}/>
-  </>;
-}
 
 export function Verification({
   model,
@@ -37,21 +29,18 @@ export function Verification({
   complete: (run: VerifiedRun) => void;
   disabled: boolean;
 }) {
-  const [selected, select] = useState(data.refinement?.quantity ?? "");
-  const [target, setTarget] = useState(data.refinement?.tolerance ?? 1);
+  const [selected, select] = useState(data.refinement?.quantity ?? (model.format === 2 ? adaptiveQuantity(model) : ""));
+  const [target, setTarget] = useState(data.refinement?.tolerance ?? model.adaptiveTarget ?? 1);
   const [stage, show] = useState("");
   const [error, fail] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
-  if (
-    model.equations || model.transient ||
-    (model.format === 2 && model.physics.optical)
-  )
-    return null;
+  if (model.format === 3 && (model.equations || model.transient)) return null;
   const scattering=model.format===3 && model.physics==="scattering";
   const wave=model.format===3 && model.physics==="wave";
   const quantities = ("volumes" in data ? data.metrics : data.observables)
     .map(([name]) => name)
+    .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"].includes(name))
     .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
   if (!quantities.length) return null;
   const quantity = quantities.includes(selected)
@@ -81,9 +70,13 @@ export function Verification({
               </tr>
             </thead>
             <tbody>
-              {study.history.map((row) => (
-                <tr key={row.elements}>
-                  <td>{row.step}</td>
+              {study.history.map((row, index) => (
+                <tr key={index}>
+                  <td>{row.step}
+                    {row.meanSpeed !== undefined && <small> · mean {+row.meanSpeed.toPrecision(4)} mm/s</small>}
+                    {row.overlap !== undefined && <small> · overlap {+(100 * row.overlap).toPrecision(3)}%</small>}
+                    {row.pathChange !== undefined && <small> · paths {+row.pathChange.toPrecision(3)}%</small>}
+                  </td>
                   <td>{row.elements.toLocaleString()}</td>
                   <td>{+row.value.toPrecision(6)}</td>
                   <td>{row.change === null ? "—" : +row.change.toPrecision(3) + "%"}</td>
@@ -92,6 +85,7 @@ export function Verification({
               ))}
             </tbody>
           </table>
+          {study.temporal?.map(row => <div className="metric" key={row.steps}>Time check · {row.steps} steps<b>{+row.change.toPrecision(3)}%</b></div>)}
           <p>{study.criterion ?? "Relative change (%)"} · target {study.tolerance}% over two changes.</p>
 
         </>

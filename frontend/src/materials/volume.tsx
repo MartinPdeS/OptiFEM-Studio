@@ -1,5 +1,5 @@
-import { Library } from "./MaterialBrowser";
-import { assignVolume, type Study } from "./library";
+import { Library, TemperatureCurve } from "./MaterialBrowser";
+import { assignVolume, materialStudy } from "./library";
 import { SpectrumInput } from "./SpectrumInput";
 import { formatQuantity } from "../quantities";
 import { useState } from "react";
@@ -28,13 +28,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
   const optical = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
   const targets = [selected, ...extra.filter((i) => i !== selected && items.includes(i))];
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
-  const study:Study = {
-    fields: p.physics === "scattering" || p.physics === "wave"
-      ? p.physics === "scattering" && p.irradiance !== undefined ? ["n","k"] : ["n"]
-      : p.physics === "joule" ? ["sigma","k"] : [p.physics === "heat" ? "k" : p.physics === "static" ? "eps" : "sigma"],
-    nm: p.wavelength*1000,
-    lossless: targets.includes(-1),
-  };
+  const study = materialStudy(p,targets);
   const canAssign = p.media!.length > 1;
   const pair = items.length === 2 && p.media!.length === 2;
   const fields: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope">[] =
@@ -69,6 +63,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
             id: i,
             name: p.items[i]?.name ?? (items.length === 1 && !canAssign ? entry.name : "Domain"),
             description: material.name,
+            material: String(material.id),
             active: targets.includes(i),
             tint: i < 0 ? undefined : color(index),
           };
@@ -320,6 +315,7 @@ function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">
             <NumberBox label="Heat capacity" unit="J/m³ K" min={1} max={1e12} value={entry.mat.capacity ?? 2e6}
               help="Volumetric heat capacity for time-dependent studies."
               onChange={v=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.capacity=v})}/>
+            {!!entry.mat.thermalSlope && <TemperatureCurve property="Thermal conductivity" slope={entry.mat.thermalSlope}/>}
             <NumberBox label="Conductivity slope" unit="1/K" min={-1} max={1} value={entry.mat.thermalSlope ?? 0}
               help="Time-dependent heat transfer uses k(T) = k₀ [1 + β (T − 293.15 K)]. Enter the fractional slope β."
               onChange={v=>edit(d=>{d.media!.find(m=>m.id===entry.id)!.mat.thermalSlope=v})}/>

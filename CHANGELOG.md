@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add searchable workspace actions, direct dimension edits, material previews, narrow gap suggestions and a convergence drawer.
+
+- Extend 2D adaptive meshing to optical modes, channels, transient heat and custom equations with editable change targets and separate time checks.
+
+- Minimize the 2D and 3D model panels with the same edge control and keep the measurement and activity drawers independent.
+
+- Add a featured engineering gallery, synchronized wake playback, scientific figure export, oblique volume cuts and automatic solution checks.
+
 ## [0.17.0] - 2026-12-25
 
 - Substep particle tracking independently of playback. Add a straight turbulent channel example with wall shear, pressure and eddy viscosity.

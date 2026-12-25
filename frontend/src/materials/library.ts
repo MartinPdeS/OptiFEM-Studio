@@ -1,7 +1,7 @@
 import { indexAt, solids } from "../parameters";
 import { opticalSample, type Spectrum } from "../spectra";
 import { metals } from "./metals";
-import type { Material } from "../model";
+import type { Material, Project } from "../model";
 import type { Volume } from "../solid";
 import { assign, materialId } from "../project3";
 
@@ -176,6 +176,32 @@ export const propertyNames = {
   sigma: "Electrical conductivity",
   eps: "Relative permittivity",
 };
+export function materialStudy(p: Project | Volume, targets: number[]): Study {
+  if (p.format === 3) return {
+    fields: p.physics === "scattering" || p.physics === "wave"
+      ? p.physics === "scattering" && p.irradiance !== undefined ? ["n","k"] : ["n"]
+      : p.physics === "joule" ? ["sigma","k"] : [p.physics === "heat" ? "k" : p.physics === "static" ? "eps" : "sigma"],
+    nm: p.wavelength*1000,
+    lossless: targets.includes(-1),
+  };
+  const study: Study = { fields: [], nm: p.study.wavelength };
+  if (p.physics.optical) study.fields.push("n");
+  if (p.physics.heat) study.fields.push("k");
+  if (p.physics.electric === "current") study.fields.push("sigma");
+  if (p.physics.electric === "static") study.fields.push("eps");
+  return study;
+}
+
+export function assignmentCommands(p: Project | Volume, targets: number[], apply:(item:Reference,study:Study)=>void) {
+  if (p.equations || (p.format===2 && p.flow) || !targets.length ||
+      targets.some(index=>index<0 || p.items[index]?.op!=="layer")) return {};
+  const study = materialStudy(p,targets);
+  const target = targets.length===1 ? p.items[targets[0]].name : targets.length+" regions";
+  return Object.fromEntries(catalog.filter(item=>!unavailable(item,study)).map(item=>[
+    "Assign "+item.name+" → "+target, () => apply(item,study)
+  ]));
+}
+
 export function unavailable(item: Reference, study: Study) {
   if (!study.fields.length) return "Enable a physics model to assign properties.";
   for (const key of study.fields) {

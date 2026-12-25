@@ -64,6 +64,7 @@ export type VolumeState = {
     showMax?: boolean;
     arrows: number;
     ghost?: boolean;
+    shellOpacity?: number;
     nestedLevels?: boolean;
     grid: boolean;
     frame: boolean;
@@ -199,6 +200,7 @@ export async function openArchive(file: File): Promise<Payload> {
         s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
         s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+      (s.options.shellOpacity!==undefined && (!Number.isFinite(s.options.shellOpacity)||s.options.shellOpacity<0||s.options.shellOpacity>1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
       (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||

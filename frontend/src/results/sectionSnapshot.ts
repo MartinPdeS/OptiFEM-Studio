@@ -1,3 +1,4 @@
+import { downloadCanvas } from "../../vendor/scientific-studio";
 import { title, type View } from "../model";
 import type { Reference } from "../analysis";
 
@@ -33,8 +34,5 @@ export function saveSectionSnapshot(
     if(stream)ctx.drawImage(stream,x,header,canvas.width,canvas.height);
     x += canvas.width;
   });
-  const link = document.createElement("a");
-  link.download = name + "-" + view + ".png";
-  link.href = image.toDataURL();
-  link.click();
+  downloadCanvas(image, name + "-" + view + ".png");
 }
