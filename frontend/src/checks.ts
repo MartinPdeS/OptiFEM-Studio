@@ -82,7 +82,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
         : ["wave", "scattering"].includes(model.physics)
           ? model.wavelength / n / Math.max(...model.size.map((v, i) => v / model.grid[i]))
           : Infinity;
-    const solvedSteps = mesh && "volumes" in mesh && mesh.ports
+    const solvedSteps = mesh && "volumes" in mesh && (mesh.ports || mesh.modal)
       ? mesh.metrics.find(([name]) => name === "Min. steps / λ")?.[1] : undefined;
     if (solvedSteps !== undefined && solvedSteps < 8)
       findings.push({ mode: "Mesh", severity: "Warning",

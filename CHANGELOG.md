@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add guided mode studies, memory-aware solver selection and stable workspace navigation.
+
 ## [0.19.0] - 2026-12-25
 
 - Recheck saved mesh and time evidence, suggest tighter accuracy targets and align trajectory readings with field samples.

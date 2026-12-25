@@ -100,7 +100,7 @@ export function Verification({
       ) : (
         <>
           {scattering && <small>Track all three cross sections and energy balance at fixed absorber thickness.</small>}
-          {wave && <small>Track complex S11 and S21 relative to the incident wave.</small>}
+          {wave && <small>{model.guidedMode ? "Track total reflected and transmitted power." : model.twoPort ? "Track all four complex TEM coefficients." : "Track complex S11 and S21 relative to the incident wave."}</small>}
           <Options label="Monitor quantity" value={quantity} onPick={select}>
             {quantities.map((name) => (
               <option key={name}>{name}</option>

@@ -115,9 +115,6 @@
   align-items: center;
   justify-content: center;
 }
-.v-center [role="alert"] {
-  padding: 12px 18px;
-}
 .vol .chart {
   position: absolute;
   inset: 0;

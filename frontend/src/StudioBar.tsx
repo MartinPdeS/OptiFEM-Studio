@@ -1,6 +1,19 @@
-import type { ReactNode, Ref } from "react";
+import { useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
 import type { physicsMarks } from "./modes";
 import { FolderOpen, Keyboard, Library, Moon, Plus, Save, Sun } from "lucide-react";
+
+const desktop = matchMedia("(min-width: 901px)");
+function subscribeDesktop(notify: () => void) {
+  desktop.addEventListener("change", notify);
+  return () => desktop.removeEventListener("change", notify);
+}
+
+// Move the same controls between the header and canvas without duplicating actions.
+export function StudioTools({ target, children }: { target: HTMLElement | null; children: ReactNode }) {
+  const wide = useSyncExternalStore(subscribeDesktop, () => desktop.matches);
+  return wide && target ? createPortal(<div className="studio-tools">{children}</div>, target) : children;
+}
 
 type BarProps = {
   home?: boolean;
@@ -37,7 +50,7 @@ export function StudioBar({
   return (
     <header className="bar studio-bar" data-physics={physics}>
       <button className="studio-home" title="Workspace home" aria-label="Workspace home" onClick={onHome}>
-        {logo}
+        <img src="/assets/favicon.svg" alt="OptiFEM" />
       </button>
       <div className="project-title">
         <span className="dimension" data-dimension={dimension}>{dimension}</span>
@@ -47,7 +60,7 @@ export function StudioBar({
         <button title="Examples" aria-label="Examples" aria-haspopup="dialog" disabled={disableExamples} onClick={onExamples}>
           <Library /><span>Examples</span>
         </button>
-        {onNew && <button title="New project" aria-label="New project" onClick={onNew}><Plus /><span>New</span></button>}
+        {onNew && <button disabled={disableExamples} title="New project" aria-label="New project" onClick={onNew}><Plus /><span>New</span></button>}
         <button title={dimension === "3D" ? "Open 3D project or extrude drawing" : "Open project"} aria-label="Open" onClick={onOpen}>
           <FolderOpen /><span>Open</span>
         </button>

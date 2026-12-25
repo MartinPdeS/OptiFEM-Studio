@@ -1,3 +1,4 @@
+import { StudioTools } from "./StudioBar";
 import { StudyModes } from "./StudyModes";
 import { assignmentCommands, applyReference } from "./materials/library";
 import { parseQuantity } from "./quantities";
@@ -881,6 +882,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   );
   return (
     <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
+      <div className="studio-body">
       <div className="workflow">
         <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <Inspector
@@ -1219,6 +1221,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             <button disabled={locked} onClick={()=>{setContext(null);open("Array")}}>Create array</button>
             <button disabled={locked} onClick={()=>{setContext(null);remove()}}>Delete</button>
           </div>}
+          <StudioTools target={active && mode === "Geometry" ? toolbar : null}>
           <div
             className="tools" data-geometry={mode === "Geometry"}
             hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
@@ -1322,6 +1325,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               )
             )}
           </div>
+          </StudioTools>
           {active && view === "result" && current && (
             <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
               <div className="spread">
@@ -1377,85 +1381,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 {smoothMap && contours && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
                 <Check label="Scale bar" value={scaleBar} onChange={showBar} />
               </div>
-            </div>
-          )}
-          {mode === "Geometry" && ids.length > 0 && (
-            <div className="context-tools">
-              <small>{ids.length} selected</small>
-              <button aria-label="Copy" onClick={copySelection}>
-                <Copy />
-              </button>
-              <button aria-label="Paste" onClick={paste}>
-                <ClipboardPaste />
-              </button>
-              <button disabled={locked} onClick={() => open("Array")}>
-                Array
-              </button>
-              <button aria-label="Group or ungroup" disabled={locked} onClick={arrange}>
-                <Bundle />
-                Group
-              </button>
-              {ids.length > 1 && (
-                <select
-                  aria-label="Align selection"
-                  disabled={locked}
-                  value=""
-                  onChange={(event) => {
-                    const [axis, side] = event.target.value.split(":") as ["x" | "y", string];
-                    const size = axis === "x" ? "w" : "h";
-                    if (ids.some((i) => p.items[i].bind?.[axis]))
-                      return message("Clear the position binding before aligning.");
-                    if (side === "distribute") {
-                      const sorted = [...ids].sort((a, b) => p.items[a][axis] - p.items[b][axis]);
-                      const start = p.items[sorted[0]][axis],
-                        end = p.items[sorted.at(-1)!][axis];
-                      edit((d) =>
-                        sorted.forEach(
-                          (id, index) => (d.items[id][axis] = start + ((end - start) * index) / (sorted.length - 1)),
-                        ),
-                      );
-                      multi(extra);
-                      return;
-                    }
-                    const left = Math.min(...ids.map((i) => p.items[i][axis] - p.items[i][size] / 2));
-                    const right = Math.max(...ids.map((i) => p.items[i][axis] + p.items[i][size] / 2));
-                    edit((d) => {
-                      for (const i of ids) {
-                        const s = d.items[i];
-                        s[axis] =
-                          side === "min"
-                            ? left + s[size] / 2
-                            : side === "max"
-                              ? right - s[size] / 2
-                              : (left + right) / 2;
-                      }
-                    });
-                    multi(extra);
-                  }}
-                >
-                  <option value="" disabled>
-                    Align
-                  </option>
-                  <option value="x:min">Left</option>
-                  <option value="x:center">Center x</option>
-                  <option value="x:max">Right</option>
-                  <option value="y:min">Bottom</option>
-                  <option value="y:center">Center y</option>
-                  <option value="y:max">Top</option>
-                  <option disabled={ids.length < 3} value="x:distribute">
-                    Distribute centers X
-                  </option>
-                  <option disabled={ids.length < 3} value="y:distribute">
-                    Distribute centers Y
-                  </option>
-                </select>
-              )}
-              <button disabled={locked} aria-label="Raise layer" onClick={() => changeOrder(1)}>
-                <ArrowUp />
-              </button>
-              <button disabled={locked} aria-label="Lower layer" onClick={() => changeOrder(-1)}>
-                <ArrowDown />
-              </button>
             </div>
           )}
           <div className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
@@ -1639,6 +1564,86 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
               <span className="snapshot-label">Snapshot</span>
             </button>
             <div className="grow" />
+            {mode === "Geometry" && ids.length > 0 && (
+              <div className="context-tools" role="group" aria-label="Selection actions">
+                <small>{ids.length} selected</small>
+                <button aria-label="Copy" onClick={copySelection}>
+                  <Copy />
+                </button>
+                <button aria-label="Paste" onClick={paste}>
+                  <ClipboardPaste />
+                </button>
+                <button disabled={locked} onClick={() => open("Array")}>
+                  Array
+                </button>
+                <button aria-label="Group or ungroup" disabled={locked} onClick={arrange}>
+                  <Bundle />
+                  Group
+                </button>
+                {ids.length > 1 && (
+                  <select
+                    aria-label="Align selection"
+                    disabled={locked}
+                    value=""
+                    onChange={(event) => {
+                      const [axis, side] = event.target.value.split(":") as ["x" | "y", string];
+                      const size = axis === "x" ? "w" : "h";
+                      if (ids.some((i) => p.items[i].bind?.[axis]))
+                        return message("Clear the position binding before aligning.");
+                      if (side === "distribute") {
+                        const sorted = [...ids].sort((a, b) => p.items[a][axis] - p.items[b][axis]);
+                        const start = p.items[sorted[0]][axis],
+                          end = p.items[sorted.at(-1)!][axis];
+                        edit((d) =>
+                          sorted.forEach(
+                            (id, index) => (d.items[id][axis] = start + ((end - start) * index) / (sorted.length - 1)),
+                          ),
+                        );
+                        multi(extra);
+                        return;
+                      }
+                      const left = Math.min(...ids.map((i) => p.items[i][axis] - p.items[i][size] / 2));
+                      const right = Math.max(...ids.map((i) => p.items[i][axis] + p.items[i][size] / 2));
+                      edit((d) => {
+                        for (const i of ids) {
+                          const s = d.items[i];
+                          s[axis] =
+                            side === "min"
+                              ? left + s[size] / 2
+                              : side === "max"
+                                ? right - s[size] / 2
+                                : (left + right) / 2;
+                        }
+                      });
+                      multi(extra);
+                    }}
+                  >
+                    <option value="" disabled>
+                      Align
+                    </option>
+                    <option value="x:min">Left</option>
+                    <option value="x:center">Center x</option>
+                    <option value="x:max">Right</option>
+                    <option value="y:min">Bottom</option>
+                    <option value="y:center">Center y</option>
+                    <option value="y:max">Top</option>
+                    <option disabled={ids.length < 3} value="x:distribute">
+                      Distribute centers X
+                    </option>
+                    <option disabled={ids.length < 3} value="y:distribute">
+                      Distribute centers Y
+                    </option>
+                  </select>
+                )}
+                <button disabled={locked} aria-label="Raise layer" onClick={() => changeOrder(1)}>
+                  <ArrowUp />
+                </button>
+                <button disabled={locked} aria-label="Lower layer" onClick={() => changeOrder(-1)}>
+                  <ArrowDown />
+                </button>
+              </div>
+            )}
+            <div className="grow" />
             <button aria-label="Zoom out" onClick={() => zoomTo(Math.max(0.5, zoom / 1.25))}>
               <Minus />
             </button>
@@ -1651,6 +1656,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           </div>
         </div>
       </main>
+      </div>
       {tab && (
         <Dock
           tab={tab}
@@ -1727,12 +1733,9 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           )}
         </Modal>
       )}
-      {error && (
-        <button className="alert" role="alert" onClick={() => message("")}>
-          {error} ×
-        </button>
-      )}
       <StudioFooter
+        notice={error}
+        noticeAction={<button aria-label="Dismiss message" onClick={() => message("")}>×</button>}
         mode={mode}
         kind={modelKind}
         status={progress || (result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}

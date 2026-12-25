@@ -16,7 +16,7 @@ import { solveTiming } from "./solver";
 import { ConvergenceHistory, AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
 import { locate } from "./tetra";
 import { checks, type Finding } from "./checks";
-import { previewRefinement } from "./meshPreview";
+import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
 import {Vector3} from "three";
 import {Ruler,Grid2X2,ScanLine} from "lucide-react";
@@ -38,7 +38,7 @@ import type { Crop } from "./tetra";
 import { CropControl, PlaneControl } from "./plane";
 import { Inspector, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
-import { StudioBar } from "./StudioBar";
+import { StudioBar, StudioTools } from "./StudioBar";
 import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
 import { Cad, Tool } from "./cad";
 import {
@@ -139,6 +139,7 @@ function meshDisplay(saved?: string): keyof typeof meshDisplays {
 const axes = ["x", "y", "z"];
 const kinds = { box: "Box", cylinder: "Cylinder", sphere: "Sphere", extrusion: "Extrusion" };
 export function VolumeStudio({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
+  const [toolbar, mountToolbar] = useState<HTMLDivElement | null>(null);
   const session = initial?.state;
   const [draft, set] = useState<Volume>(
     () =>
@@ -261,7 +262,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const issues = findings.filter((item) => item.severity === "Error");
   const displayedFindings = useMemo(() => run ? checks(run.project, run.data) : findings, [run, findings]);
   const [checkingSize, setCheckingSize] = useState(false);
-  const [sizingNotice, setSizingNotice] = useState<{ region?: number; message: string; limited: boolean } | null>(null);
+  const [sizingNotice, setSizingNotice] = useState<{ region?: number; message: string; limited: boolean; limit?: string } | null>(null);
   const blocked = checkingSize || !!(issues.length || meshLimit(error));
   const warning = error || backgroundError || (mode !== "Results" && mode !== "Geometry" && !stage && mesh?.resources?.warning) || "";
 
@@ -378,7 +379,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     return min<0 && max>0 ? [-peak,peak] : [min,max];
   }, [manual, high, low, field, companion, amplitude,timeline]);
   const balance = result?.ports
-    ? Object.values(result.ports)
+    ? [result.ports.S11, result.ports.S21]
         .flat()
         .reduce((sum, v) => sum + v * v, 0)
     : 0;
@@ -744,7 +745,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           (candidate) => runJob<VolumeResult>(candidate, "mesh", controller.signal, () => {}));
         if (controller.signal.aborted) return;
         if (step.model) replace(step.model, region ?? selected, true, step.data);
-        if (step.message) setSizingNotice({ region, limited: step.limited, message: step.message });
+        if (step.message) setSizingNotice({ region, limit: step.limit, limited: step.limited, message: step.message });
         return;
       }
       if (fit) {
@@ -964,7 +965,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const cutNormal = ["Slice", "Clip","Volume"].includes(view) ? options.normal : undefined;
   const sample = Math.round(position * 1000);
   const count = p.grid[0] * p.grid[1] * (p.grid[2] + (wave ? p.pml : 0));
-  const multimode = wave && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
+  const multimode = wave && !p.guidedMode && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
   const powerNotice = multimode && (
     <p
       className="warn"
@@ -1039,6 +1040,31 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       {hidden.length > 0 && <button onClick={() => hide([])}>Show all</button>}
     </div>
   );
+  function budgetHelp(reason: string) {
+    const guide = budgetGuide(draft, reason);
+    if (!guide) return null;
+    const { setting, advice } = guide;
+    const destination = setting === "Linear solver" || setting === "Compute" ? "Physics"
+      : mode === "Study" ? "Study" : "Mesh";
+    return (
+      <>
+        {" "}{advice}
+        {setting && (
+          <button type="button" className="budget-link" onClick={() => {
+            toggleLeft(true);
+            if (mode !== destination) go(destination);
+            requestAnimationFrame(() => {
+              const field = document.querySelector<HTMLElement>(`#volume-panel [aria-label="${setting}"]`);
+              field?.focus({ preventScroll: true });
+              field?.scrollIntoView({ block: "center" });
+            });
+          }}>
+            {destination} → {setting}
+          </button>
+        )}
+      </>
+    );
+  }
   return (
     <div
       data-physics={modelKind}
@@ -1052,6 +1078,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     >
       <StudioBar
         dimension="3D"
+        mountActions={mountToolbar}
+        onNew={() => {
+          if (!window.confirm("Start a blank 3D project? This replaces the current volume and its results.")) return;
+          load(preset("Blank volume"));
+          orient(2);
+          move(0.5);
+        }}
         light={light}
         onHome={() => location.assign("/")}
         onExamples={() => browse(true)}
@@ -1191,6 +1224,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           }
         }}
       />
+      <div className="studio-body">
       <Modes solved={!!runs.length} mode={mode} go={go}>
         <Inspector
           locate={jump}
@@ -1635,12 +1669,40 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     </>
                   ) : (
                     <>
+                      <Choice label="Ports" value={p.guidedMode ? "guided" : p.twoPort ? "both" : "tem"}
+                        help="TEM uses electric and magnetic sidewalls. TE/TM uses conducting sidewalls and solves all propagating modes of each uniform end."
+                        choices={{tem:"TEM", both:"TEM · two-port matrix", guided:"TE/TM · conducting walls"}}
+                        onChange={choice => edit(d => {
+                          d.twoPort = choice === "both";
+                          if (choice !== "tem") d.pml = 0;
+                          if (choice === "guided") d.guidedMode = 1;
+                          else { delete d.guidedMode; delete d.modeMix; }
+                        })} />
+                      {p.guidedMode ? (
+                        <>
+                          <NumberBox label="Input mode" integer min={1} max={1200} value={p.guidedMode}
+                            help="One watt total. Modes are sorted by decreasing propagation constant at the lower Z end. Use straight, uniform leads."
+                            onChange={v => edit(d => { d.guidedMode = v; })} />
+                          <Check label="Mix a second mode" value={!!p.modeMix}
+                            onChange={enabled => edit(d => { d.modeMix = enabled ? {mode:d.guidedMode === 1 ? 2 : 1, amplitude:1, phase:0} : undefined; })} />
+                          {p.modeMix && <>
+                            <NumberBox label="Second mode" integer min={1} max={1200} value={p.modeMix.mode} onChange={v => edit(d => { d.modeMix!.mode=v; })} />
+                            <NumberBox label="Amplitude ratio" min={0} max={100} value={p.modeMix.amplitude} onChange={v => edit(d => { d.modeMix!.amplitude=v; })} />
+                            <NumberBox label="Relative phase" unit="°" min={-360} max={360} value={p.modeMix.phase} onChange={v => edit(d => { d.modeMix!.phase=v; })} />
+                          </>}
+                        </>
+                      ) : p.twoPort ? (
+                        <p>Matched ends · fields show the +Z launch. Both directions are solved.</p>
+                      ) : <>
                       <Choice
                         label="Output"
                         help="Matched uses the input wave’s impedance. A perfectly matched layer (PML) absorbs outgoing waves beyond the +Z end. The number sets its thickness in mesh cells."
                         value={String(p.pml)}
                         choices={{ 0: "Matched", 4: "PML · 4", 8: "PML · 8", 12: "PML · 12", 16: "PML · 16" }}
-                        onChange={(s) => edit((d) => (d.pml = Number(s)))}
+                        onChange={(s) => edit((d) => {
+                          d.pml = Number(s);
+                          if (d.pml) delete d.twoPort;
+                        })}
                       />
                       <p
                         tabIndex={0}
@@ -1648,6 +1710,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       >
                         The wave travels along +Z. The electric field points along Y (1 V/m).
                       </p>
+                      </>}
                       {powerNotice}
                     </>
                   )}
@@ -1693,7 +1756,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   ))}
                 </Group>
               )}
-              <Group name="Solver settings">
+              {!(wave && p.guidedMode) && <Group name="Solver settings">
                 {!wave && !scattering && (
                   <>
                     <Choice
@@ -1753,7 +1816,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
                   />
                 )}
-              </Group>
+              </Group>}
             </>
           )}
           {mode === "Mesh" && (
@@ -1763,7 +1826,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 p={p}
                 edit={resizeMesh}
                 checking={checkingSize || solving || (!mesh && !error)}
-                notice={sizingNotice}
+                notice={sizingNotice && { ...sizingNotice, message: <>{sizingNotice.message}{budgetHelp(sizingNotice.limit ?? "")}</> }}
                 selected={quality === "wire" ? selected : -1}
                 select={(i) => {
                   select(i);
@@ -1772,11 +1835,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 targets={mesh?.localTargets}
               />
               {adaptiveMetric && draft.adaptiveTarget && <Group help="Solve on up to four meshes, alternating local refinement and global checks. The target measures successive changes, not an absolute error bound.">
-                <small>{draft.physics==="wave"?"Complex S11 and S21 · incident amplitude":scattering?"Cross sections and energy balance":adaptiveMetric}</small>
+                <small>{draft.physics==="wave"?(draft.guidedMode ? "Reflected and transmitted power" : draft.twoPort ? "Full complex TEM matrix" : "Complex S11 and S21 · incident amplitude"):scattering?"Cross sections and energy balance":adaptiveMetric}</small>
                 <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
                 {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}
               </Group>}
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
+              {mesh?.solverPlan === "Matrix-free GMRES" && <div className="metric">Solver<b>{mesh.solverPlan}</b></div>}
               {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
               {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
                 Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
@@ -1872,7 +1936,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     <span>{run.data.refinement.history.length} meshes</span>
                     {run.data.refinement.history.at(-1)?.change!=null &&
                       <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
-                    <small>{(run.project.physics==="wave"?"S11 and S21":run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
+                    <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
                   </div>}
                   {field && (
                     <ResultFields
@@ -2025,6 +2089,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         {result.compute && <div>Compute · {result.compute}</div>}
                         </details>
                         {result.linearSolve?.warnings?.map(message=><p key={message} role="status">{message}</p>)}
+                        {result.modal && (
+                          <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
+                            {result.modal.outgoing.map(([re, im], i) => {
+                              const split = result.modal!.left;
+                              return <div key={i} className="metric">
+                                <span>{i < split ? "Reflected" : "Transmitted"} {i < split ? i+1 : i-split+1}</span>
+                                <b>{numeric(Math.hypot(re,im),5)} √W · {numeric(Math.atan2(im,re)*180/Math.PI,4)}°</b>
+                              </div>;
+                            })}
+                          </Group>
+                        )}
                         {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
                           const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
                           const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
@@ -2040,7 +2115,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                             </b>
                           </div>
                         )})}
-                        {wave && (
+                        {wave && result.ports && (
                           <>
                             <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
                               Reflected + transmitted<b>{numeric(balance, 6)}</b>
@@ -2104,6 +2179,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           }}
         />
         <section className="v-center">
+          <StudioTools target={mode === "Geometry" || mode === "Mesh" ? toolbar : null}>
           <div className="v-tools" hidden={!hasTools || (mode==="Geometry"&&presentation)}>
             {mode === "Geometry" && (
               <fieldset className="cad-tools" disabled={presentation}>
@@ -2113,6 +2189,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   return (
                     <button
                       key={t}
+                      aria-label={["Select", "Move", "Scale", "Rotate Z"][i]}
                       data-help={
                         [
                           "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
@@ -2198,6 +2275,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               </button>
             )}
           </div>
+          </StudioTools>
           {mode==="Geometry"&&presentation&&<div className="display-tools">
             <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
             {layers.length>1&&<label>Explode<input type="range" min={0} max={1} step={.01} value={spread} onChange={e=>separate(+e.target.value)}/></label>}
@@ -2356,25 +2434,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   </label>
                 )}
               </div>
-            </div>
-          )}
-          {warning && (
-            <div role="alert">
-              {warning}
-              {(error || !backgroundError) && meshLimit(warning) && (
-                <button
-                  className="fit-mesh"
-                  title="Try coarser spacing and intervals. Review the mesh before solving."
-                  onClick={() => calculate(false, { fit: true })}
-                >
-                  Fit mesh to budget
-                </button>
-              )}
-            </div>
-          )}
-          {!warning && !mesh?.resources?.warning && issues.length > 0 && mode !== "Geometry" && mode !== "Study" && mode !== "Results" && (
-            <div role="status" className="model-warning">
-              {issues[0].message}
             </div>
           )}
           <div
@@ -2832,6 +2891,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             }}/>}
         </section>
       </section>
+      </div>
       {assembly && <Assembly items={draft.items} history={history.current} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
       {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
@@ -2855,7 +2915,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       {library && (
         <Modal heading="3D examples" close={() => browse(false)}>
           <Gallery
-            catalog={volumeCatalog}
+            catalog={volumeCatalog.filter(([name]) => name !== "Blank volume")}
             additions={volumeAdditions}
             note="Replaces current model and results"
             open={(name) => {
@@ -2891,6 +2951,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         ...(current?.op==="layer"&&mode==="Geometry"&&p.items.length<24&&(!p.items[selected+1]||p.items[selected+1].op==="layer")?{"Create array":()=>openArray(true)}:{}),
       }}/>}
       <StudioFooter
+        notice={warning || (!mesh?.resources?.warning && mode !== "Geometry" && mode !== "Study" && mode !== "Results"
+          ? issues[0]?.message : undefined)}
+        noticeHelp={meshLimit(warning) && budgetHelp(warning)}
+        noticeAction={warning && (error || !backgroundError) && meshLimit(warning) && (
+          <button
+            title="Try coarser spacing and intervals. Review the mesh before solving."
+            onClick={() => calculate(false, { fit: true })}
+          >
+            Fit mesh to budget
+          </button>
+        )}
         mode={mode}
         kind={modelKind}
         status={stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}

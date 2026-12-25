@@ -16,7 +16,7 @@ const {
   assessSolution, spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
   sampledOptimum, designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
-  cellAt, traceFlow, flowTexture, checks, solveTiming, previewRefinement, recoverVolume, saveDraft, runJob,
+  cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
@@ -228,7 +228,8 @@ assert.equal(linked.items[0].mat.q, 0);
 assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(linked))), linked);
 assert.deepEqual(validate(linked), []);
 assert.deepEqual(validate({ ...linked, grid: [48, 48, 48] }), []);
-assert.equal(validate({ ...linked, grid: [56, 56, 56] })[0].mode, "Mesh");
+assert.deepEqual(validate({ ...linked, grid: [56, 56, 56] }), []);
+assert.equal(validate({ ...linked, compute: "direct", grid: [56, 56, 56] })[0].mode, "Mesh");
 assert.throws(() => parseVolume({ ...linked, contacts: { sink: { meshId: "x", faces: [[0, 1, -1]] } } }));
 const local = structuredClone(linked);
 assign(local, 1, "");
@@ -669,6 +670,13 @@ for (const source of ["1 V + 2", "2 K", "1 V / 0", "1 V / 2 V", "1 V * 2 V", "al
     if (candidate.grid[0] > 12) throw Error("Mesh preview exceeds 16,000 tetrahedra");
     return result;
   });
+  assert.equal(budgetGuide({...wave, linearSolver:"direct"}, step.limit).setting, "Linear solver");
+  assert.equal(budgetGuide(wave, step.limit).setting, undefined);
+  assert.equal(budgetGuide({...wave, linearSolver:"matrix_free"}, step.limit).setting, undefined);
+  const scatter = {...wave, physics:"scattering"};
+  assert.equal(budgetGuide(scatter, "RAM estimate").setting, "Available RAM share");
+  assert.equal(budgetGuide({...scatter, ramPercent:80}, "RAM estimate").setting, undefined);
+  assert.equal(budgetGuide(scatter, "Estimated solve 50 s exceeds the 0.5 min budget.").setting, "Time budget");
   assert.equal(step.model.grid[0], 12);
   assert.equal(step.data, result);
   assert.equal(coarse.grid[0], 8);
@@ -968,3 +976,5 @@ assert.equal(assessSolution(accurate,1).status,"Review");
 assert.equal(assessSolution({...accurate,heatImbalance:2}).status,"Review");
 assert.equal(assessSolution({...accurate,boundaryError:{K:0.1}}).status,"Review");
 assert.equal(assessSolution({...accurate,scaledResidual:{}}).status,"Partial");
+
+assert.equal(assessSolution({...assessed, volumes:[], networkCheck:{lossless:false, excess:0.1, reciprocity:0, reverseResidual:1e-10}}).status, "Review");

@@ -331,8 +331,9 @@ try:
             bar = page.locator("header.studio-bar")
             assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
             assert bar.get_by_role("button", name="Workspace home").count() == 1
-            for width in (320, 390, 800, 1366):
+            for width in (320, 390, 800, 901, 1024, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
+                bar.locator(".studio-tools").wait_for(state="visible" if width > 900 else "detached")
                 assert bar.evaluate("""header => {
                     const title = header.querySelector(".project-title input").getBoundingClientRect();
                     const solve = header.querySelector(".primary").getBoundingClientRect();
@@ -344,14 +345,42 @@ try:
                         title.right <= solve.left && Math.abs(title.top - solve.top) <= 3 &&
                         solve.right <= innerWidth && header.clientHeight < 85;
                 }"""), (example, width)
-                for action in ("Open", "Save", "Examples", "Switch theme"):
+                assert bar.evaluate("el => [...el.querySelectorAll('.studio-tools')].every(t => t.scrollWidth <= t.clientWidth + 1)")
+                for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
                     assert bar.get_by_role("button", name=action, exact=True).is_visible()
+            rail = page.get_by_role("group", name="Workspace", exact=True)
+            expanded_width = rail.bounding_box()["width"]
+            assert rail.bounding_box()["height"] > expanded_width
+            rail.get_by_role("button", name="Collapse navigation").click()
+            assert rail.bounding_box()["width"] < expanded_width
+            assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
+            assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
+            rail.get_by_role("button", name="Expand navigation").click()
+            assert rail.bounding_box()["width"] == expanded_width
             for destination in ("Geometry", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
                 assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
             assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
             assert page.locator("[data-view=result]").is_disabled()
             assert not equations.count()
             assert not page.locator("[data-view=settings], .edit-material").count()
+            if example == "Drifting plume":
+                drawing = page.locator(".plots canvas").first
+                geometry_tree = page.locator(".tree")
+                geometry_tree.get_by_text("Domain", exact=True).click()
+                bounds = drawing.bounding_box()
+                assert bounds and not page.locator(".context-tools").count()
+                geometry_tree.get_by_text("Injector", exact=True).click()
+                selection = page.get_by_role("group", name="Selection actions")
+                selection.wait_for()
+                assert drawing.bounding_box() == bounds
+                selection.get_by_role("button", name="Paste", exact=True).click()
+                notice = page.locator("footer [role=alert]")
+                assert "Copy a region first" in notice.inner_text()
+                assert drawing.bounding_box() == bounds
+                notice.get_by_role("button", name="Dismiss message").click()
+                assert not notice.count()
+                geometry_tree.get_by_text("Domain", exact=True).click()
+                assert drawing.bounding_box() == bounds
             if example == "Thermal vias":
                 solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
                 move_tool = page.get_by_role("button", name="Move", exact=True)
@@ -782,8 +811,8 @@ try:
         page.get_by_role("button", name="Resume 3D draft").click()
         page.locator(".tree3").wait_for()
         assert not equations.count()
-        # Keep the isometric canvas at the size used by the hit targets below.
-        comb = browser.new_page(viewport={"width": 1298, "height": 803})
+        # Keep a 973 × 605 geometry canvas for these isometric hit targets.
+        comb = browser.new_page(viewport={"width": 1386, "height": 718})
         comb.on("pageerror", lambda error: errors.append(str(error)))
         comb.goto(url + "&example=Comb%20capacitor")
         viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
@@ -923,6 +952,8 @@ try:
         post.goto(url.split("?")[0])
         post.get_by_label("Search examples").fill("Scattering post")
         post.locator(".home-grid .model").click()
+        post.locator("[data-view=physics]").click()
+        post.get_by_role("combobox", name="Linear solver").select_option("direct")
         post.locator("[data-view=mesh]").click()
         cylinder = post.get_by_role("group", name="Cylinder refinement")
         more = cylinder.get_by_role("button", name="More refinement for Cylinder")
@@ -936,14 +967,26 @@ try:
             spacing = cylinder.locator("output").inner_text()
             more.click()
             assert counts.is_visible()
-        cylinder.get_by_text("Mesh kept · limit of 16,000 tetrahedra").wait_for(timeout=10000)
+        cylinder.get_by_text("Mesh kept · limit of 16,000 tetrahedra", exact=False).wait_for(timeout=10000)
         assert counts.inner_text() == previous
         assert cylinder.locator("output").inner_text() == spacing
         assert more.is_disabled() and post.locator(".bar .primary").is_enabled()
         assert not post.get_by_text("Fit mesh to budget").count()
+        cylinder.get_by_role("button", name="Physics → Linear solver").click()
+        solver_choice = post.get_by_role("combobox", name="Linear solver")
+        solver_choice.wait_for()
+        assert solver_choice.evaluate("field => field === document.activeElement")
+        post.locator("[data-view=mesh]").click()
         cylinder.get_by_role("button", name="Less refinement for Cylinder").click()
         sizing.wait_for()
         assert more.is_enabled() and not cylinder.locator(".mesh-note").count()
+        post.locator("[data-view=physics]").click()
+        solver_choice.select_option("auto")
+        post.get_by_role("combobox", name="Ports", exact=True).select_option("both")
+        post.locator("[data-view=mesh]").click()
+        post.get_by_label("Nz", exact=True).fill("90")
+        post.get_by_label("Nz", exact=True).press("Tab")
+        post.get_by_text("Matrix-free GMRES", exact=True).wait_for(timeout=15000)
         post.close()
         page.goto(url + "&example=Thermal%20vias")
         page.locator("[data-view=mesh]").click()
@@ -1255,6 +1298,15 @@ try:
         page.locator('[aria-label="Sweep result"] circle').nth(1).wait_for(timeout=30000)
         study.get_by_role("button", name="Single solve").click()
         assert page.locator("#solve").inner_text() == "Solve"
+        page.goto(url + "&example=Two-mode%20interference")
+        page.locator("[data-view=physics]").click()
+        assert page.get_by_role("combobox", name="Ports", exact=True).input_value() == "guided"
+        page.get_by_label("Relative phase", exact=True).fill("45")
+        page.get_by_label("Relative phase", exact=True).press("Tab")
+        assert not page.get_by_role("combobox", name="Linear solver").count()
+        page.locator(".bar .primary").click()
+        page.get_by_text("Outgoing modes", exact=True).wait_for(timeout=30000)
+        page.get_by_text("Transmitted 2", exact=True).wait_for()
         page.goto(url + "&example=Empty%20TEM%20guide")
         presentation = page.get_by_role("button", name="Presentation view")
         presentation.click()

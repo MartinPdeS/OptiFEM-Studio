@@ -22,6 +22,14 @@ listed separately. After a successful study, **Improve accuracy**
 proposes half the previous tolerance with a minimum target of 0.001%.
 Check the monitored quantity before running it again.
 
+A two-port or guided-mode run adds reciprocity and coherent power
+checks. Studio compares the scattering matrix with its transpose and
+checks the squared singular values against one, with tolerance 0.001.
+For absorbing devices and incomplete TEM projections the power check
+only flags excess power. A deficit can include unobserved modes.
+**Export verification** includes the matrix and checks. A small
+reciprocity defect alone does not establish accuracy.
+
 Mesh sensitivity applies to the selected quantity. It does not bound
 error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated

@@ -24,14 +24,6 @@
   color: var(--ink);
   background: var(--tint);
 }
-.work2 > .alert {
-  position: static;
-  transform: none;
-  width: 100%;
-  flex: none;
-  border-radius: 0;
-  box-shadow: none;
-}
 .modal:has(> .dialog-content) {
   display: flex;
   flex-direction: column;
@@ -70,10 +62,10 @@
     height: 100dvh;
     overflow: hidden;
   }
-  .work2 > main {
+  .work2 .studio-body > main {
     overflow: auto;
   }
-  .work2 > main > :is(.stage, .model2) {
+  .work2 .studio-body > main > :is(.stage, .model2) {
     flex: none;
   }
 }
@@ -175,4 +167,33 @@
 }
 @media (max-width: 360px) {
   .studio-footer { --help-height: 86px; }
+}
+
+.studio-footer .footer-notice {
+  color: var(--ink);
+  background: color-mix(in srgb, #e79144 10%, transparent);
+  border-left: 3px solid #e79144;
+}
+.studio-footer .footer-notice svg {
+  color: #e79144;
+}
+.footer-notice button {
+  flex: none;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.work3 :is(.mesh-note, .footer-notice) button.budget-link {
+  display: inline;
+  width: auto;
+  height: auto;
+  padding: 1px 0;
+  margin-left: 5px;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: normal;
 }

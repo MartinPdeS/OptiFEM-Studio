@@ -596,3 +596,40 @@ def test_extended_cpu_grid(volume, monkeypatch):
     volume["grid"] = [64, 52, 48]
     with pytest.raises(ValueError, match="available RAM"):
         calculate(project=volume, solve=False)
+
+
+def test_automatic_wave_plan(volume, monkeypatch):
+    """Select matrix-free above the former direct and per-axis ceilings."""
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=0, grid=[7, 7, 60])
+    preview = calculate(project=volume, solve=False)
+    assert len(preview["cells"]) == 17640
+    assert preview["solverPlan"] == "Matrix-free GMRES"
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (256, False))
+    with pytest.raises(ValueError, match="memory allowance"):
+        calculate(project=volume, solve=False)
+
+
+def test_matched_network(volume):
+    """Check independent complex transmissions and reject a one-sided absorber."""
+    volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=0, grid=[4, 4, 16], twoPort=True)
+    data = calculate(project=volume, solve=True)
+    assert data["networkCheck"]["passed"]
+    assert complex(*data["ports"]["S12"]) == pytest.approx(complex(*data["ports"]["S21"]), abs=1e-8)
+    assert abs(complex(*data["ports"]["S22"])) < 0.01
+    with pytest.raises(ValueError, match="matched ends"):
+        calculate(project=volume | {"pml":4}, solve=False)
+
+
+def test_modal_network(volume):
+    """Compare two-mode power conservation and check cutoff handling."""
+    volume.update(physics="wave", size=[1.2, 0.4, 0.6], wavelength=1, pml=0, grid=[8, 3, 6], guidedMode=1,
+                  modeMix=dict(mode=2, amplitude=1, phase=90))
+    result = calculate(project=volume, solve=True)
+    assert result["modal"]["left"] == 2 and result["networkCheck"]["passed"]
+    assert np.allclose(result["modal"]["incident"][:2], np.eye(2) / np.sqrt(2))
+    metrics = dict(result["metrics"])
+    assert metrics["Reflection"] + metrics["Transmission"] == pytest.approx(1)
+    assert metrics["Relative residual"] < 1e-10
+    with pytest.raises(ValueError, match="Only 2"):
+        calculate(project=volume | {"guidedMode":3}, solve=True)

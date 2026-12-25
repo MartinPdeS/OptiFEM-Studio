@@ -253,11 +253,25 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         if volume:
             row.update(grid=list(model["grid"]),quality=result["quality"]["minimum"],total=result["quality"]["total"])
         if wave:
-            row.update(ports=result["ports"],pml=model["pml"],residual=metrics["Relative residual"],warnings=result["linearSolve"].get("warnings",[]))
-            if history:
+            row.update(ports=result.get("ports"),pml=model["pml"],residual=metrics["Relative residual"],warnings=result["linearSolve"].get("warnings",[]))
+            if result.get("networkCheck"):
+                row["networkCheck"] = result["networkCheck"]
+                if not result["networkCheck"]["passed"]:
+                    row["warnings"] = [*row["warnings"], "Check reciprocity and coherent power."]
+            if result.get("modal"):
+                modal = result["modal"]
+                row["channels"] = [modal["left"], len(modal["beta"]) - modal["left"]]
+                if history and row["channels"] != history[-1]["channels"]:
+                    reason = "Propagating mode count changed"
+                    break
+                # Modal phases can flip across meshes. Compare total powers.
+                row["reflection"] = metrics["Reflection"]
+                if history:
+                    row["change"] = 100 * max(abs(value-history[-1]["value"]), abs(row["reflection"]-history[-1]["reflection"]))
+            elif history:
                 # The incident amplitude is one. Absolute complex differences
                 # preserve phase and remain defined at a reflection zero.
-                row["change"]=100*max(abs(complex(*result["ports"][port])-complex(*history[-1]["ports"][port])) for port in ("S11","S21"))
+                row["change"]=100*max(abs(complex(*result["ports"][port])-complex(*history[-1]["ports"][port])) for port in result["ports"])
         if scattering:
             areas=[float(metrics[name+" (µm²)"]) for name in ("Scattering","Absorption","Extinction")]
             row.update(order=model.get("order",1),areas=areas, mismatch=metrics["Energy mismatch (%)"], residual=metrics["Relative residual"], shell=model.get("shell",2))
@@ -375,7 +389,9 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 continue
         step = "Global"
         if volume:
-            axis_limit = 72 if model.get("compute") == "cpu" and not (wave or scattering or model.get("structural") or model.get("transient") or model.get("equations") or model.get("feedback") is not None) else 48
+            dynamic = (wave and model.get("linearSolver", "auto") in ("auto", "matrix_free", "auxiliary")) or (
+                model.get("compute") in ("cpu", "auto") and not (wave or scattering or model.get("transient") or model.get("equations") or model.get("feedback") is not None))
+            axis_limit = 2**31 - 1 if dynamic or scattering else 48
             if any(n >= axis_limit for n in model["grid"]):
                 reason = "Axis limit reached"
                 break
@@ -388,7 +404,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 multiplier=(model["grid"][2]+stride-1)//stride
                 model["grid"][2]=stride*multiplier
                 model["pml"]=model["pml"]//divisor*multiplier
-                if model["pml"]>16 or model["grid"][2]>48:
+                if model["pml"]>16 or model["grid"][2]>axis_limit:
                     reason="Absorber resolution limit reached"
                     break
             for item in model["items"]:
@@ -461,6 +477,6 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         if not (flow and flow["steps"]):
             data["fields"].append(field)
     accepted["data"]["refinement"] = dict(quantity=quantity,tolerance=tolerance,history=history,reason=reason,temporal=temporal,
-        criterion="Maximum complex S11 or S21 change as % of incident amplitude" if wave else "Largest cross-section change relative to total power cross section, energy mismatch and residual (%)" if scattering else "Largest change in observable, speed, paths or crossing times (%)" if particles and not stochastic else "Maximum change in observable, mean and peak speed (%)" if flow else "Relative observable change (%)",
+        criterion="Maximum change in total reflected or transmitted power (% of incident power)" if wave and model.get("guidedMode") else "Maximum complex S-matrix change as % of incident amplitude" if wave and model.get("twoPort") else "Maximum complex S11 or S21 change as % of incident amplitude" if wave else "Largest cross-section change relative to total power cross section, energy mismatch and residual (%)" if scattering else "Largest change in observable, speed, paths or crossing times (%)" if particles and not stochastic else "Maximum change in observable, mean and peak speed (%)" if flow else "Relative observable change (%)",
         versions=dict(engine=engine_version,studio=studio_version),passed=reason=="Target met")
     return accepted

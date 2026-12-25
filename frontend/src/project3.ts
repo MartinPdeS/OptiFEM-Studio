@@ -111,8 +111,14 @@ export const meshLimit = (message: string) =>
   );
 
 export function largeScalarMesh(p: Volume) {
-  return p.compute === "cpu" && !p.structural && !p.transient && !p.equations &&
+  return ["cpu","auto"].includes(p.compute ?? "cpu") && !p.structural && !p.transient && !p.equations &&
     p.feedback === undefined && !["wave", "scattering"].includes(p.physics);
+}
+
+export function memorySized(p: Volume) {
+  if (p.physics === "scattering") return true;
+  if (p.physics === "wave") return !!p.guidedMode || ["auto", "matrix_free", "auxiliary"].includes(p.linearSolver ?? "auto");
+  return ["cpu", "auto"].includes(p.compute ?? "cpu") && !p.transient && !p.equations && p.feedback === undefined;
 }
 
 export function* meshCandidates(p: Volume) {
@@ -220,9 +226,9 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.physics === "wave" && p.bg.loss !== 0)
     issues.push({ mode: "Materials", message: "Ports need a lossless background.", item: -1 });
   if (
-    p.physics !== "scattering" &&
-    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? (["matrix_free","auxiliary"].includes(p.linearSolver ?? "") ? 16000 : 2000) :
-      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? (largeScalarMesh(p) ? 166666 : p.compute==="cpu" ? 90000 : 24000) : 12000)
+    !memorySized(p) &&
+    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 :
+      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda"].includes(p.compute??"") ? 24000 : 12000)
   )
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {

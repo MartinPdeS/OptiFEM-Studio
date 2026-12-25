@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  Play, Square, Waves,
+  Play, Square, Waves, PanelLeftClose, PanelLeftOpen,
   Zap,
   Flame,
   Cable,
@@ -31,13 +32,18 @@ export function Modes({
   busy?: boolean;
   solved: boolean;
 }) {
+  const [compact, setCompact] = useState(() => localStorage.getItem("studio-rail") === "compact");
+  const Toggle = compact ? PanelLeftOpen : PanelLeftClose;
+  const toggleLabel = compact ? "Expand navigation" : "Collapse navigation";
   return (
-    <div className="work-modes" role="group" aria-label="Workspace">
+    <div data-compact={compact} className="work-modes" role="group" aria-label="Workspace">
       {modes.map((name, i) => {
         const Icon = icons[i];
         return (
           <button
             key={name}
+            aria-label={name}
+            title={name}
             data-view={name === "Geometry" ? "design" : name === "Results" ? "result" : name.toLowerCase()}
             disabled={busy || (name === "Results" && !solved)}
             data-help={
@@ -62,6 +68,13 @@ export function Modes({
         );
       })}
       {children}
+      <button className="rail-toggle" title={toggleLabel} aria-label={toggleLabel} aria-expanded={!compact}
+        onClick={() => {
+          localStorage.setItem("studio-rail", compact ? "expanded" : "compact");
+          setCompact(!compact);
+        }}>
+        <Toggle />
+      </button>
     </div>
   );
 }
@@ -104,7 +117,7 @@ export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physic
 }
 
 export function StudioFooter({
-  mode, kind, status, busy, issue, detail, mesh, elements, idle, children,
+  mode, kind, status, busy, issue, detail, mesh, elements, idle, notice, noticeHelp, noticeAction, children,
 }: {
   mode: Mode;
   kind: keyof typeof physicsMarks;
@@ -115,6 +128,9 @@ export function StudioFooter({
   mesh?: { points: { length: number }; cells: { length: number } } | null;
   elements: "triangles" | "tetrahedra";
   idle?: string;
+  notice?: string;
+  noticeHelp?: React.ReactNode;
+  noticeAction?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -125,7 +141,7 @@ export function StudioFooter({
       </span>
       <span className="node-count">{mesh?.points.length.toLocaleString("en-US") ?? "—"} nodes</span>
       <span className="element-count">{mesh?.cells.length.toLocaleString("en-US") ?? "—"} {elements}</span>
-      <ContextHelp key={mode} idle={idle} />
+      <ContextHelp key={mode} idle={idle} notice={notice} noticeHelp={noticeHelp} noticeAction={noticeAction} />
       {children}
       <PhysicsMark kind={kind} label />
     </footer>

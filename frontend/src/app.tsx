@@ -401,3 +401,4 @@ import "./studioBar.css";
 import "./home.css";
 import "./panels.css";
 import "./workspaceTabs.css";
+import "./navigation.css";

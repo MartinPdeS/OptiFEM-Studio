@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { Info } from "lucide-react";
+import { Info, TriangleAlert } from "lucide-react";
 
-export function ContextHelp({ idle }: { idle?: string }) {
+export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?: string; notice?: string; noticeHelp?: React.ReactNode; noticeAction?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [message, show] = useState("");
   useEffect(() => {
-    const scope = box.current!.closest<HTMLElement>("dialog, .work2, .work3")!;
+    if (notice) show("");
+  }, [notice]);
+  useEffect(() => {
+    // 2D project tabs share a header outside their individual workspaces.
+    const workspace = box.current!.closest<HTMLElement>("dialog, .work2, .work3")!;
+    const scope = workspace.matches(".work2") ? workspace.parentElement! : workspace;
     let timer: number | undefined;
     function helpFor(target: EventTarget | null) {
       if (
         !(target instanceof Element) ||
         !scope.contains(target) ||
+        box.current?.contains(target) ||
         target.closest("dialog") !== scope.closest("dialog")
       )
         return "";
@@ -36,21 +42,29 @@ export function ContextHelp({ idle }: { idle?: string }) {
       }
     }
     const sample=(event:Event)=>show((event as CustomEvent).detail.text);
-    scope.addEventListener("field-sample",sample);
+    workspace.addEventListener("field-sample",sample);
     const events = ["pointerover", "pointerout", "pointerdown", "focusin", "focusout"];
     for (const name of events) scope.addEventListener(name, update, true);
     return () => {
       window.clearTimeout(timer);
-      scope.removeEventListener("field-sample",sample);
+      workspace.removeEventListener("field-sample",sample);
       for (const name of events) scope.removeEventListener(name, update, true);
     };
   }, []);
   return (
     <div className="context-help" ref={box} data-active={!!message}>
-      <div role="status" aria-label="Context help">
-        <Info aria-hidden="true" />
-        <span>{message || idle || "Hover or focus a control for help"}</span>
-      </div>
+      {notice && !message ? (
+        <div className="footer-notice" role="alert">
+          <TriangleAlert aria-hidden="true" />
+          <span>{notice}{noticeHelp}</span>
+          {noticeAction}
+        </div>
+      ) : (
+        <div role="status" aria-label="Context help">
+          <Info aria-hidden="true" />
+          <span>{message || idle || "Hover or focus a control for help"}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -54,8 +54,20 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     ):
         raise ValueError("Choose a supported 3D study.")
     size = triple(values=project["size"], low=0.001)
-    extended_cpu = mode in ("heat", "current", "static", "joule") and project.get("compute") == "cpu" and not project.get("structural") and not project.get("transient") and not project.get("equations") and project.get("feedback") is None
-    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" else 72 if extended_cpu else 48))
+    scalable = mode in ("heat", "current", "static", "joule") and not transient and not project.get("equations") and project.get("feedback") is None
+    backend = project.get("compute", "direct")
+    cpu_plan = scalable and backend in ("cpu", "auto")
+    solver = project.get("linearSolver", "auto")
+    guided = mode == "wave" and project.get("guidedMode") is not None
+    if guided:
+        if type(project["guidedMode"]) is not int or project["guidedMode"] < 1 or project["pml"] or project.get("twoPort"):
+            raise ValueError("Choose a positive TE/TM mode number with matched ends.")
+        solver = "direct"
+    guide_plan = mode == "wave" and solver in ("auto", "matrix_free", "auxiliary")
+    network = mode == "wave" and project.get("twoPort", False)
+    if type(network) is not bool or (network and project["pml"]):
+        raise ValueError("Two-port analysis requires matched ends.")
+    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan else 48))
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
     grid = divisions.astype(int)
@@ -75,38 +87,34 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     else:
         extended[2] += layers
     bricks = prod(map(int, extended))
-    scalable = mode in ("heat", "current", "static", "joule") and not transient and not project.get("equations") and project.get("feedback") is None
-    large_guide = mode == "wave" and project.get("linearSolver") in ("matrix_free", "auxiliary")
     if scattering:
         resources = ScatteringBudget.from_project(project=project, order=order)
         budget = resources.mesh_capacity
         if bricks * 6 > budget:
             raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
+    elif guide_plan or cpu_plan or guided:
+        available, _ = available_memory()
+        allowance = 32768 if guide_plan else 6144 if project.get("structural") is not None else 4096
+        # Reserve space for the retained forward response during reverse excitation.
+        if guided:
+            # Port eigensystems and sparse direct fill require extra headroom.
+            allowance = 131072
+        if network:
+            allowance += 128
+        # The mesh kernel uses signed 32-bit indices. Never pass zero (unbounded).
+        budget = min((2**31 - 1) // 16, max(0, available // 3 - 128) * 1048576 // allowance)
+        if bricks * 6 > budget:
+            raise ValueError(f"Mesh preview exceeds the current memory allowance of {budget:,} tetrahedra (one third of available RAM).")
     else:
-        large = scalable and project.get("compute") in ("cpu", "metal", "cuda")
         if mode == "wave":
-            brick_limit, budget = (16000, 96000) if large_guide else (2000, 16000)
-        elif extended_cpu:
-            brick_limit, budget = 166666, 1000000
-        elif large:
-            brick_limit, budget = (90000, 540000) if project["compute"] == "cpu" else (24000, 200000)
+            brick_limit, budget = 2000, 16000
+        elif scalable and backend in ("metal", "cuda"):
+            brick_limit, budget = 24000, 200000
         else:
             brick_limit, budget = 12000, 100000
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
-    if large_guide:
-        # Keep a third of available RAM as the ceiling for this job, including
-        # retained mesh, complex Krylov basis and optional nodal factorizations.
-        available, _ = available_memory()
-        budget = min(budget, max(0, (available // 3 - 128) * 32))
-        if bricks * 6 > budget:
-            raise ValueError(f"Guide preview exceeds the current memory allowance of {budget:,} tetrahedra.")
-    if scalable and project.get("compute") == "cpu":
-        available, _ = available_memory()
-        allowance = 6144 if project.get("structural") is not None else 4096
-        budget = min(budget, max(0, available // 3 - 128) * 1048576 // allowance)
-        if 128 + (bricks * 6 * allowance + 1048575) // 1048576 > available // 3:
-            raise ValueError("Mesh preview exceeds one third of available RAM. Reduce intervals.")
+    large = cpu_plan or (scalable and backend in ("metal", "cuda"))
     solids = project["items"]
     if not isinstance(solids, list) or len(solids) > 24:
         raise ValueError("Use up to 24 solids.")
@@ -185,8 +193,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         """Map one material property to tetrahedral order."""
         return np.array([_number(value=m[key], low=low, high=high) for m in media])[labels]
 
+    if mode == "wave" and solver == "auto" and (len(labels) > 16000 or bricks > 2000):
+        solver = "matrix_free"
     if scattering or (solve and mode == "wave"):
-        solver = project.get("linearSolver", "auto")
         if solver == "auxiliary":
             from importlib.util import find_spec
 
@@ -273,7 +282,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if mode == "wave":
         # Conservative storage allowance per tetrahedron for the complex
         # edge operator and direct factorization. Fill depends on topology.
-        result["planningMiB"] = 128 + (len(labels)*32768 + 1048575)//1048576
+        result["planningMiB"] = 128 + (len(labels)*(131072 if guided else 32768 + 128 * network) + 1048575)//1048576
+        result["solverPlan"] = "Matrix-free GMRES" if solver == "matrix_free" else solver
     if mode in ("heat", "current", "static", "joule"):
         # Planning allowance for native working arrays, JSON and the browser.
         # Direct sparse fill varies with topology, so this is not a bound.
@@ -488,32 +498,83 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if progress:
             progress(stage="3D Maxwell · edge assembly and sparse solve")
         port = project["bg"]["n"]
-        wave = solve_maxwell_3d(
-            mesh=mesh,
-            wavelength=wavelength * 1e-6,
-            permittivity=(index + 1j * loss) ** 2,
-            port_index=port,
-            solver=solver,
-            workers=4,
-            pml_depth=layers * spacing[2] * 1e-6,
-        )
-        result["linearSolve"] = dict(method=wave.solver, iterations=wave.iterations, warnings=list(getattr(wave, "warnings", ())), residualHistory=list(wave.residual_history))
+        settings = dict(mesh=mesh, wavelength=wavelength * 1e-6, permittivity=(index + 1j * loss) ** 2, port_index=port, solver=solver, workers=4)
+        if guided:
+            try:
+                from OptiFEM import MaxwellVolume, verify_network
+            except ImportError as error:
+                raise ValueError("Update OptiFEM for TE/TM ports.") from error
+            device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
+            if not hasattr(device, "magnetic"):
+                raise ValueError("Update OptiFEM to use TE/TM port fields.")
+            channels = device.ports(wavelength=settings["wavelength"])
+            launch = project["guidedMode"] - 1
+            if launch >= channels.left_count:
+                raise ValueError(f"Only {channels.left_count} input modes propagate. Choose a lower mode in Physics.")
+            amplitudes = np.zeros(len(channels.beta), complex)
+            amplitudes[launch] = 1
+            mix = project.get("modeMix")
+            if mix is not None:
+                if not isinstance(mix, dict) or type(mix.get("mode")) is not int or not 1 <= mix["mode"] <= channels.left_count or mix["mode"] == launch+1:
+                    raise ValueError(f"Choose another input mode from 1 to {channels.left_count}.")
+                ratio = _number(value=mix["amplitude"], low=0, high=100)
+                phase = _number(value=mix["phase"], low=-360, high=360)
+                amplitudes[mix["mode"]-1] = ratio * np.exp(1j*np.deg2rad(phase))
+                amplitudes /= np.linalg.norm(amplitudes)
+            outgoing, edges = channels.excite(amplitudes=amplitudes)
+            electric = device.electric(values=edges)
+            magnetic = device.magnetic(values=edges, wavelength=settings["wavelength"])
+            matrix = channels.scattering
+            audit = verify_network(scattering=matrix, lossless=not np.any(loss))
+            result["modal"] = dict(left=channels.left_count, beta=channels.beta.tolist(),
+                                   incident=np.column_stack((amplitudes.real, amplitudes.imag)).tolist(),
+                                   outgoing=np.column_stack((outgoing.real, outgoing.imag)).tolist(),
+                                   matrix=np.stack((matrix.real, matrix.imag), axis=2).tolist())
+            result["networkCheck"] = dict(**audit, lossless=not np.any(loss))
+            result["linearSolve"] = dict(method="direct", iterations=1, warnings=[], residualHistory=[])
+            metrics.extend([["Reflection", float(sum(abs(outgoing[:channels.left_count])**2))],
+                            ["Transmission", float(sum(abs(outgoing[channels.left_count:])**2))],
+                            ["Free edges", device.size], ["Relative residual", float(max(channels.residuals))],
+                            ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))]])
+        else:
+            if network:
+                try:
+                    from OptiFEM import solve_tem_network, verify_network
+                except ImportError as error:
+                    raise ValueError("Update OptiFEM for two-port analysis.") from error
+                pair = solve_tem_network(**settings)
+                wave = pair.forward
+                matrix = pair.scattering
+                complete = not np.any(loss) and wavelength > 2 * port * max(size[:2])
+                audit = verify_network(scattering=matrix, lossless=bool(complete))
+                result["networkCheck"] = dict(**audit, lossless=bool(complete), reverseResidual=pair.reverse.residual)
+                metrics.extend([["Reverse transmission", abs(pair.reverse.s21)**2], ["Reverse reflection", abs(pair.reverse.s11)**2],
+                                ["S12 phase (°)", float(np.angle(pair.reverse.s21, deg=True))], ["S22 phase (°)", float(np.angle(pair.reverse.s11, deg=True))],
+                                ["Reciprocity defect", audit["reciprocity"]], ["Reverse residual", pair.reverse.residual]])
+            else:
+                wave = solve_maxwell_3d(**settings, pml_depth=layers * spacing[2] * 1e-6)
+            result["linearSolve"] = dict(method=wave.solver, iterations=wave.iterations, warnings=list(getattr(wave, "warnings", ())), residualHistory=list(wave.residual_history))
+            electric, magnetic = wave.electric, wave.magnetic
         for symbol, unit, vector in [
-            ("E", "V/m", wave.electric),
-            ("H", "A/m", wave.magnetic),
+            ("E", "V/m", electric),
+            ("H", "A/m", magnetic),
         ]:
             display(name=f"|{symbol}|", unit=unit, values=np.linalg.norm(vector, axis=1), vectors=vector.real)
             for axis, component in zip("xyz", vector.T):
                 display(name=f"Re {symbol}{axis}", unit=unit, values=component.real)
                 display(name=f"Im {symbol}{axis}", unit=unit, values=component.imag)
-        power = 0.5 * np.cross(wave.electric, wave.magnetic.conj()).real
+        power = 0.5 * np.cross(electric, magnetic.conj()).real
         display(
             name="Power flow",
             unit="W/m²",
             values=np.linalg.norm(power, axis=1),
             vectors=power,
         )
+        if guided:
+            return result
         result["ports"] = {key: [value.real, value.imag] for key, value in (("S11", wave.s11), ("S21", wave.s21))}
+        if network:
+            result["ports"].update(S12=[pair.reverse.s21.real, pair.reverse.s21.imag], S22=[pair.reverse.s11.real, pair.reverse.s11.imag])
         metrics.extend(
             [
                 ["Reflection", abs(wave.s11) ** 2],
@@ -570,7 +631,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError("Select exterior or material interface triangles.")
         solver.set_fixed_nodes(nodes=np.unique(triangles), value=value)
 
-    backend = project.get("compute", "direct")
+    if cpu_plan and backend == "auto" and len(cells) > 100000:
+        backend = "cpu"
     workers = project.get("workers", 1)
     compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
     bias = None

@@ -6,6 +6,13 @@ export function assessSolution(data:Result|VolumeResult,findings=0){
   const relative=data.metrics.find(([name])=>name==="Relative residual");
   const residuals=Object.entries(data.scaledResidual??{});
   if(relative) residuals.push(["Relative",Number(relative[1])]);
+  if ("volumes" in data && data.networkCheck) {
+    const network = data.networkCheck;
+    if (network.reverseResidual !== undefined) residuals.push(["Reverse", network.reverseResidual]);
+    checks.push({label:"Port reciprocity",value:network.reciprocity.toExponential(2),pass:network.reciprocity<=1e-3});
+    const defect = network.lossless ? network.defect : network.excess;
+    checks.push({label:network.lossless?"Coherent power defect":"Excess outgoing power",value:(100*defect).toPrecision(3)+"%",pass:defect<=1e-3});
+  }
   for(const [name,value] of residuals)
     checks.push({label:name+" residual",value:value.toExponential(2),pass:Number.isFinite(value)&&value>=0&&value<=1e-6});
   const flow="observables" in data?data.observables.find(([name])=>name==="Flux mismatch (%)")?.[1]:undefined;

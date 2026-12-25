@@ -529,14 +529,6 @@
     height: max(540px, calc(100dvh - 282px));
   }
 }
-.vol .model-warning {
-  color: #eba955;
-  background: var(--panel);
-  height: auto;
-  padding: 10px;
-  justify-content: center;
-  white-space: normal;
-}
 .work2 .model2 nav:has(.tree:empty) .tree {
   display: none;
 }
@@ -561,11 +553,6 @@
 }
 .config3 small {
   color: var(--mute);
-}
-
-.vol .fit-mesh {
-  display: inline-flex;
-  margin-left: 12px;
 }
 
 .work3 .convergence3 {

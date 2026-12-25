@@ -99,7 +99,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--flagships", action="store_true", help="Refresh only paired field and mesh studies")
     parser.add_argument("--volumes", action="store_true", help="Refresh the paired solid and field thumbnails")
-    parser.add_argument("--example", help="Refresh one planar example")
+    parser.add_argument("--example", help="Refresh one example")
     options = parser.parse_args()
     images, captions = {}, {}
     if options.flagships or options.volumes or options.example:
@@ -239,8 +239,10 @@ if __name__ == "__main__":
             text=True,
         )
     )
-    for model in ([] if options.example else volumes):
+    for model in volumes:
         name = model["name"]
+        if options.example and name != options.example:
+            continue
         if options.volumes and name not in VOLUME_SECTIONS:
             continue
         if options.flagships and name not in VIEWS:

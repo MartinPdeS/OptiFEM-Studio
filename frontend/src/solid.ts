@@ -64,6 +64,9 @@ export type Volume = {
   sink: string;
   temperature: number;
   pml: number;
+  twoPort?: boolean;
+  guidedMode?: number;
+  modeMix?: {mode:number; amplitude:number; phase:number};
   wavelength: number;
 };
 export type Scalar = {
@@ -106,6 +109,9 @@ export type VolumeResult = {
     elapsedSeconds?: number;
   };
   planningMiB?: number;
+  solverPlan?: string;
+  modal?: {left:number; beta:number[]; incident:number[][]; outgoing:number[][]; matrix:number[][][]};
+  networkCheck?: {reciprocity:number; excess:number; defect:number; lossless:boolean; reverseResidual?:number; passed:boolean};
   reusedThermalSystem?: boolean;
   peakBytes?: number;
   ratios: number[];
@@ -165,6 +171,7 @@ export const volumeCatalog = [
   ["Perforated bridge", "Coupled", "Inspect current crowding and Joule heating around a bore."],
   ["Dielectric sphere", "Electrical", "Find where the electric field peaks around a dielectric inclusion."],
   ["Conducting via", "Electrical", "Follow current through a vertical conducting channel."],
+  ["Two-mode interference", "Maxwell", "Vary the relative phase between two guided modes in a conducting waveguide."],
   ["Empty TEM guide", "Maxwell", "Check transmission through a uniform guide before adding a scatterer."],
   ["Dielectric slab", "Maxwell", "Vary the slab thickness and compare reflection and transmission."],
   ["Scattering post", "Maxwell", "Guided TEM wave along an off-center cylinder’s axis."],
@@ -663,6 +670,13 @@ export function preset(name: string): Volume {
       p.items = [particle];
       break;
     }
+    case "Two-mode interference":
+      p.physics = "wave";
+      p.size = [1.2, 0.4, 2.4];
+      p.grid = [12, 4, 28];
+      p.guidedMode = 1;
+      p.modeMix = {mode:2, amplitude:1, phase:90};
+      break;
     case "Empty TEM guide":
     case "Dielectric slab":
     case "Scattering post":
@@ -829,6 +843,11 @@ export function parseVolume(input: unknown): Volume {
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
     (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
     (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
+    (p.guidedMode !== undefined && (!Number.isSafeInteger(p.guidedMode) || p.guidedMode < 1 || p.twoPort || p.pml)) ||
+    (p.modeMix !== undefined && (!p.modeMix || !p.guidedMode || !Number.isSafeInteger(p.modeMix.mode) || p.modeMix.mode < 1 ||
+      !Number.isFinite(p.modeMix.amplitude) || p.modeMix.amplitude < 0 || p.modeMix.amplitude > 100 ||
+      !Number.isFinite(p.modeMix.phase) || Math.abs(p.modeMix.phase) > 360)) ||
+    (p.twoPort !== undefined && typeof p.twoPort !== "boolean") ||
     (p.linearSolver !== undefined && !["auto", "direct", "iterative", "fgmres", "matrix_free", "auxiliary"].includes(p.linearSolver)) ||
     (p.ramPercent !== undefined && (!Number.isFinite(p.ramPercent) || p.ramPercent < 5 || p.ramPercent > 80)) ||
     (p.maxMinutes !== undefined && (!Number.isFinite(p.maxMinutes) || p.maxMinutes < 0 || p.maxMinutes > 1440)) ||

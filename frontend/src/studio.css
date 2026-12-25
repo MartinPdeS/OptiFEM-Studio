@@ -512,12 +512,20 @@ button.primary {
 .layer-row button:not(.child) svg {
   width: 13px;
 }
+.work2 .under:not(:has(.time-strip)) {
+  flex: 0 0 44px;
+  min-height: 44px;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
 .context-tools {
-  padding: 3px 10px;
-  background: var(--raised);
-  border-bottom: 1px solid var(--line);
-  overflow: auto;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  padding-inline: 8px;
+  border-inline: 1px solid var(--line);
+  white-space: nowrap;
+}
+.context-tools small {
+  margin-right: 4px;
 }
 .context-tools select {
   width: 105px;
@@ -927,9 +935,6 @@ button.primary {
   }
   .workspace .under {
     overflow: auto;
-  }
-  .context-tools {
-    min-height: 40px;
   }
 }
 

@@ -67,10 +67,10 @@ export async function previewRefinement(
         continue;
       }
       if (target.adaptiveTarget && !draft.adaptiveTarget && model!==target) return {
-        model,data,limited:true,message:"Adaptive solve · kept base grid within budget"
+        model,data,limit,limited:true,message:"Adaptive solve · kept base grid within budget."
       };
       if (model !== target && data.meshId === mesh.meshId) continue;
-      return { model, data, limited, message: model === target ? "" : "Smaller step applied · refinement limit reached" };
+      return { model, data, limit, limited, message: model === target ? "" : "Smaller step applied · refinement limit reached." };
     } catch (reason) {
       const message = (reason as Error).message;
       if (!meshLimit(message)) throw reason;
@@ -78,5 +78,31 @@ export async function previewRefinement(
     }
   }
   const cap = limit.match(/(?:within|exceeds) ([\d,]+) tetrahedra/i)?.[1];
-  return { limited, message: cap ? "Mesh kept · limit of " + cap + " tetrahedra" : "Mesh kept · next step exceeds budget" };
+  return { limit, limited, message: cap ? "Mesh kept · limit of " + cap + " tetrahedra." : "Mesh kept · next step exceeds budget." };
+}
+
+export function budgetGuide(p: Volume, reason: string) {
+  if (!reason) return;
+  if (p.physics === "scattering") {
+    if (/Estimated solve .*budget/i.test(reason)) {
+      return (p.maxMinutes ?? 0) >= 1440
+        ? { advice: "Set zero to disable the time check.", setting: "Time budget" }
+        : { advice: "Increase the time allowance.", setting: "Time budget" };
+    }
+    if ((p.ramPercent ?? 40) >= 80) return { advice: "RAM share is already at its maximum of 80%." };
+    return { advice: "Allow more RAM (up to 80%).", setting: "Available RAM share" };
+  }
+  if (p.structural && /thermal expansion|120,000 tetrahedra/.test(reason))
+    return { advice: "Thermal expansion is limited to 120,000 tetrahedra." };
+  if (/one third of available RAM|current memory allowance/i.test(reason))
+    return { advice: "This memory limit is automatic. Free RAM or coarsen the mesh." };
+  if (p.physics === "wave" && p.guidedMode) return { advice: "TE/TM ports use a direct solve. Free RAM or coarsen the mesh." };
+  if (p.physics === "wave" && !["auto", "matrix_free", "auxiliary"].includes(p.linearSolver ?? "auto"))
+    return { advice: "Choose Automatic to switch solvers as the mesh grows.", setting: "Linear solver" };
+  if (["heat", "current", "static", "joule"].includes(p.physics) && !p.transient && !p.equations &&
+      p.feedback == null && !["cpu","auto"].includes(p.compute ?? "cpu"))
+    return { advice: "Choose CPU · CG for a larger mesh.", setting: "Compute" };
+  if ((p.physics === "wave" || ["cpu","auto"].includes(p.compute ?? "cpu")) && !p.transient && !p.equations && p.feedback == null)
+    return { advice: "Free RAM or coarsen the mesh. Studio reserves two thirds of available RAM." };
+  return { advice: "This mesh limit cannot be raised in Studio." };
 }

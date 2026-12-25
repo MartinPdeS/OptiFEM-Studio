@@ -231,7 +231,7 @@ export function Inspector({
                             balancesPercent:{current:data.currentImbalance??null,charge:data.chargeImbalance??null,heat:data.heatImbalance??null},
                             refinement:data.refinement??null,
                             optimization:"volumes" in data?data.optimization??null:null,
-                            solver:"volumes" in data?{linear:data.linearSolve,thermalResidual:data.thermalResidual,electricResidual:data.electricResidual,ports:data.ports}:undefined
+                            solver:"volumes" in data?{linear:data.linearSolve,thermalResidual:data.thermalResidual,electricResidual:data.electricResidual,ports:data.ports,modal:data.modal,networkCheck:data.networkCheck}:undefined
                           };
                           download(JSON.stringify(report,null,2),"verification.json");
                         } catch(reason){fail(String(reason))}

@@ -368,25 +368,6 @@ h2 {
   pointer-events: auto;
   height: 34px;
 }
-.alert {
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  padding: 10px 15px;
-  border-radius: 6px;
-  bottom: 24px;
-  box-shadow: 0 6px 22px #0003;
-}
-.alert {
-  position: fixed;
-  bottom: 52px;
-  white-space: normal;
-  height: auto;
-  color: var(--ink);
-  border-color: #e68757;
-  z-index: 5;
-}
 .under,
 footer {
   border-top: 1px solid var(--line);
@@ -602,9 +583,6 @@ dialog::backdrop {
   footer {
     position: sticky;
     bottom: 0;
-  }
-  .alert {
-    width: 90vw;
   }
 }
 .bar {

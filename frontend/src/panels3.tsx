@@ -18,7 +18,7 @@ import {
   Scalar,
 } from "./solid";
 import {
-  largeScalarMesh,
+  largeScalarMesh, memorySized,
   prepare,
   exterior,
   boundary,
@@ -222,10 +222,10 @@ export function Sizing({
   adaptiveMetric?: string;
   targets?: number[];
   checking: boolean;
-  notice: { region?: number; message: string; limited: boolean } | null;
+  notice: { region?: number; message: React.ReactNode; limited: boolean } | null;
 }) {
   const scalable = largeScalarMesh(p);
-  const maxIntervals = p.physics === "scattering" ? 2147483647 : scalable ? 72 : 48;
+  const maxIntervals = memorySized(p) ? 2147483647 : 48;
   const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
   const grids: Vec[] =
     p.physics === "scattering"
