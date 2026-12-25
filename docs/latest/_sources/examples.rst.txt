@@ -20,7 +20,7 @@ Their paths converge through the narrow section and spread out again.
 
 
 Drag the time slider to zero and press **Play**. The dots disappear at
-the outlet. **Paths CSV** records each particle ID, time in milliseconds,
+the outlet. **Publish → Paths CSV** records each particle ID, time in milliseconds,
 position in micrometres and final status. The step at which a path hits an
 edge is truncated to the intersection.
 
@@ -79,7 +79,7 @@ This is a sampling heuristic. Check the effect of spatial refinement,
 especially near small gaps. The interactive worker allows up to 32,000
 steps and one million particle steps per run. A larger request reports
 a suggested duration under **Study**. The exported paths use playback
-frames. Use **Detector CSV** for interpolated arrivals.
+frames. Use **Publish → Detector CSV** for interpolated arrivals.
 
 .. _turbulent-flow-study:
 
@@ -328,7 +328,7 @@ Open **Particle flow cell** and select **Physics**. Enable **Finite depth**
 to include the upper and lower walls. Obstacles span the depth. Compare
 layer counts at fixed depth before changing the drawing resolution.
 Studio displays midplane fields and projects the three-dimensional
-tracks onto the drawing. Use **Detector CSV** for crossing coordinates
+tracks onto the drawing. Use **Publish → Detector CSV** for crossing coordinates
 including depth. Select **Stokes drag** for dilute small particles.
 Particles do not interact or modify the fluid. Check the effect of
 time resolution before interpreting arrival times.

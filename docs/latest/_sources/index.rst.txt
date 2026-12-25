@@ -40,4 +40,5 @@ and cannot open COMSOL files.
    Optical feedback <optical_feedback>
    Studies <studies>
    Verification and design <engineering>
+   Capability matrix <capabilities>
    Optical presets <presets>

@@ -1,6 +1,96 @@
 Verification and design
 =======================
 
+Explore a design before solving
+-------------------------------
+
+Open **Current bottleneck**, select **Neck** and turn on **Live preview**
+in Geometry. Increase its height from 0.25 to 0.30 µm. Compare the original
+and current peak temperatures. Changing the width can open a gap at the
+contacts. Studio uses a bounding-box check to flag possible contact loss
+and skips those tests. Curved shapes can trigger conservative warnings.
+
+Pause during a drag to request a coarse solve. The original design is the
+one present when preview starts. After an edit settles, Studio reduces each
+free primitive dimension separately by 5% and ranks the absolute changes
+in the displayed quantity. The numbers are signed differences in its units.
+They include mesh effects. Bound dimensions and custom profiles are omitted
+from ranking. Turn preview off and on to reset the baseline.
+
+The preview uses at most 24 base intervals in 2D and six per axis in 3D.
+Local features can still add cells. It reuses up to 24 exact matching
+estimates in the current editor. Changing a shape recomputes the estimate.
+Moving to another panel ends the preview. Choose **Solve** for a full result and **Keep as reference**
+to retain it across solves. Transient models, wake flow, depth-resolved flow, custom equations,
+3D waves, scattering, imported deposition, structural studies and selected
+mesh faces require a full solve.
+
+Read a coupled result
+---------------------
+
+Solve **Current bottleneck**, then select **Coupling** in Results.
+Follow potential, Joule heating and temperature. Each stage selects a
+computed field in the viewport. For a photothermal run, inspect absorbed
+power density before temperature and any computed displacement or index
+shift. A return arrow marks feedback. The diagram shows the solved fields
+from the run, without storing every nonlinear iteration.
+
+.. figure:: _static/pillar-path.png
+   :width: 287px
+   :alt: Five stages of the expanding photonic pillar with temperature selected
+
+   **Expanding photonic pillar** reaches a displayed peak of 311.74 K
+   with the default inputs. Select **Index shift** to inspect the field
+   fed back to the optical calculation. See :doc:`optical_feedback` for
+   the assumptions behind the mechanical model.
+
+The hotspot gives coordinates in µm for one maximum of the displayed
+temperature. In 2D it uses a triangle center and in 3D a mesh vertex.
+Open **Probes** and select **Probe maximum** to place a probe. Check the nodal peak separately
+when smoothing or spatial averaging matters.
+
+Interpret periodic signals
+--------------------------
+
+* **Cylinder wake** estimates shedding frequency from rising crossings
+  of the mean transverse speed up to four diameters downstream. Strouhal
+  uses the cylinder diameter and peak inlet speed. The estimate needs two
+  complete cycles, at least five samples per cycle and cycle lengths
+  within 20% of their mean. Weak signals below 1% of inlet speed are
+  rejected. Repeat with a different recording duration to check aliasing.
+* For a 3D wave or scattering study, choose **Parameter sweep** and
+  **wavelength**. Studio looks for a transmission peak or dip, or a
+  scattering peak. It estimates apparent Q as the sampled center wavelength
+  divided by the interpolated width at half the excursion from the average
+  endpoint level. Use an isolated, narrow line and repeat with finer
+  wavelength spacing. Overlapping modes, sloping baselines or undersampling
+  can bias this estimate. A sweep without a resolved feature gives guidance
+  instead of a Q value.
+
+Try **Photonic crystal cavity** with the default mesh. Sweep wavelength
+from 0.9 to 1.1 µm and change only **Samples**. These local runs illustrate
+how the sampling interval affects the reading.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Samples
+     - Peak wavelength
+     - Width
+     - Apparent Q
+   * - 17
+     - 1000 nm
+     - 89.2 nm
+     - 11.2
+   * - 31
+     - 1006.7 nm
+     - 89.02 nm
+     - 11.3
+
+The sampled maximum shifted by 6.7 nm even though Q changed by less
+than 1%. Repeat with a finer mesh and check the endpoints before using
+the value in a design. This comparison tests wavelength sampling only.
+
 Check a result before using it
 ------------------------------
 

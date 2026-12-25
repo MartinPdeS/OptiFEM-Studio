@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.21.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.22.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/documentation_options.js?v=25b4b00c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.21.0" />
+  <meta name="docsearch:version" content="0.22.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -262,6 +262,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="engineering.html">
     Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
+    Capability matrix
   </a>
 </li>
 
@@ -499,6 +506,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="capabilities.html">
+    Capability matrix
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="presets.html">
     Optical presets
   </a>
@@ -626,6 +640,7 @@
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
 </div>
@@ -825,13 +840,21 @@ appears beside regions with a manual spacing.</p>
 <p><strong>Mesh quality</strong> shows the element and node counts, the distribution
 of mean ratios and how many elements fall below 0.1. Hover over a
 histogram bin to read its count in the status bar.</p>
+<p>Red outlines mark triangles below 0.1. <strong>Refine highlighted</strong> bisects
+their longest edges and splits neighbours that share those edges. This
+keeps the mesh conforming without extending grid strips across the domain.
+Each pass rechecks the mesh when you solve. Selecting a density preset
+resets these passes. Check the minimum before and after each pass and
+use <strong>Undo</strong> if shapes get worse. Finer cells can still be slender.</p>
 <p>Select a triangle in <strong>Mesh</strong> for its area, quality and node numbers.
 In 3D, choose <strong>Quality</strong> and move a <strong>Section</strong> through the mesh to
 check the shape of interior tetrahedra. Mesh warnings are preliminary
 and cannot establish convergence.</p>
 <p>In both editors, <strong>Results</strong> lists the available fields and their units.
 The minimum and maximum describe the selected field across the domain.
-They stay unchanged when you adjust the plot’s color limits. Scroll
+To sample either location, open <strong>Probes</strong> and choose <strong>Probe minimum</strong>
+or <strong>Probe maximum</strong>. The values in Fields stay unchanged when you
+adjust the plot’s color limits. Scroll
 past the measurements to review solution metrics and equations.</p>
 <p>In both editors, drag either handle on the colorbar to adjust contrast.
 Click a number to enter an exact limit in the displayed unit. Double-click
@@ -858,7 +881,7 @@ SVG and PNG support transparent backgrounds. Use <strong>Print / PDF</strong> to
 save a PDF through the browser.</p>
 <p>Open <strong>Profile</strong> below the plot. Move across the graph to locate the
 sample on the field. Hover over the field to track the nearest position
-along the cut. Choose <strong>Place probe</strong> and click once to move a straight cut.
+along the cut. Choose <strong>Probes → Place probe</strong> and click once to move a straight cut.
 For transient studies, <strong>Time history</strong> plots the probe across frames.
 Click the trace to jump to a frame. The peak slope is the largest change
 in maximum cell temperature between saved frames divided by the time step.
@@ -872,10 +895,13 @@ contours and color limits. Changing the domain size clears the path.</p>
 </section>
 <section id="compare-two-runs">
 <h2>Compare two runs<a class="headerlink" href="#compare-two-runs" title="Link to this heading">#</a></h2>
+<p>Editing the model or solving again replaces the temporary result.
+Choose <strong>Keep as reference</strong> first to retain one baseline. Samples
+from a sweep or queue stay together for the current study.</p>
 <ol class="arabic simple">
 <li><p>Open <strong>Directional coupler</strong>, run the study and choose <strong>Keep as reference</strong>. In <strong>Geometry</strong>, set <strong>Rail 1</strong> center x to −0.55 µm.</p></li>
 <li><p>Run again. Both maps share a color range, zoom and probe. Choose
-<strong>Place probe</strong> and click either map or enter x and y to compare values at the same physical position.
+<strong>Probes → Place probe</strong> and click either map or enter x and y to compare values at the same physical position.
 Each mesh supplies its own cell value. At a shared edge, either adjacent
 cell may be selected. The <strong>Probes</strong> drawer shows current minus reference.
 Choose <strong>Swipe</strong> to drag a divider between aligned maps. <strong>Δ field</strong>
@@ -1096,23 +1122,29 @@ from Studio to refresh the resolved dimensions and dispersive indices.</p>
 </section>
 <section id="inspect-and-export-fields">
 <h2>Inspect and export fields<a class="headerlink" href="#inspect-and-export-fields" title="Link to this heading">#</a></h2>
-<p>After solving, select a field and choose <strong>Explore</strong>.</p>
+<p>Select a field in <strong>Results</strong>. The first buttons above the viewport
+switch views in place. Press Escape to return to <strong>Map</strong>.</p>
 <ul class="simple">
-<li><p>The map samples triangles on a grid with 224 points along the longer
-axis. <strong>Interpolate</strong> uses area-weighted nodal averages and can blur
-interface jumps. Use raw cell values for quantitative checks.</p></li>
-<li><p>Turn on contours or choose <strong>Line cut</strong> and click two endpoints.
-<strong>3D surface</strong> plots a scalar over the same cross section and requires
-WebGL 2. The underlying simulation remains two-dimensional.</p></li>
-<li><p>For optical modes, <strong>Phase &amp; vectors</strong> shows transverse E or H arrows
-from the complex mode samples. Animate the phase or adjust it manually.
-Arrow lengths are scaled for display and the overall phase is arbitrary.</p></li>
-<li><p>With a compatible reference, <strong>Difference</strong> shows current minus reference.
-<strong>Relative (%)</strong> divides that difference by the absolute reference and
-multiplies by 100. Samples at or below one billionth of the peak absolute
-reference are masked.</p></li>
-<li><p>Choose <strong>SVG</strong> for an editable figure. Raster maps and WebGL surfaces
-can appear as embedded images. <strong>PDF</strong> opens the browser print dialog.
+<li><p>On <strong>Map</strong>, select <strong>Probes → Place probe</strong> to sample one point. Toggle <strong>Arrows</strong>,
+<strong>Streamlines</strong> or <strong>Mesh</strong> to overlay the available layers. Use the
+sliders icon for color and contour settings. For a line cut, open
+<strong>Profile → Draw path</strong> and pick two or more points.</p></li>
+<li><p><strong>Surface</strong> plots a scalar as height over the cross section using WebGL 2.
+Rotate it by dragging. The surface samples triangles on a grid with 224
+points along the longer axis. <strong>Interpolate</strong> uses area-weighted nodal
+averages and can blur jumps at interfaces.</p></li>
+<li><p>For optical modes, <strong>Phase</strong> shows transverse E or H arrows. Play the
+phase or adjust it manually. Arrow lengths are scaled for display and
+the overall phase is arbitrary.</p></li>
+<li><p>With two compatible fields in comparison, <strong>Δ field</strong> subtracts the
+reference. <strong>Δ / peak (%)</strong> normalizes by its peak absolute value.
+<strong>Δ / local (%)</strong> uses the local absolute reference on a common grid,
+masking samples at or below one billionth of the peak.</p></li>
+<li><p>Find particle paths and detector crossings in <strong>Publish</strong>.</p></li>
+<li><p>In <strong>Surface</strong>, <strong>Phase</strong> or <strong>Δ / local (%)</strong>, open <strong>Export</strong> to save
+the viewport as <strong>SVG</strong>. Raster maps and WebGL surfaces can appear as
+embedded images. <strong>Phase</strong> also offers <strong>Animated SVG</strong>.
+<strong>Print / PDF</strong> opens the browser print dialog.
 Choose landscape and enable background graphics for a dark theme.</p></li>
 </ul>
 </section>
@@ -1160,7 +1192,7 @@ The optical solver limits the triangle count times the squared order to
 </section>
 <section id="refine-and-compare-a-region">
 <h2>Refine and compare a region<a class="headerlink" href="#refine-and-compare-a-region" title="Link to this heading">#</a></h2>
-<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and switch to <strong>Mesh</strong>.
+<p>Open <strong>Current bottleneck</strong>, solve, choose <strong>Keep as reference</strong>, select <strong>Neck</strong> in <strong>Geometry</strong> and switch to <strong>Mesh</strong>.
 Use <strong>+</strong> to double the subdivisions across the neck. The structured
 grid extends these lines across the domain, so nearby regions also gain
 triangles. Overlapping refinements use the largest factor. If a change
@@ -1170,7 +1202,7 @@ subtracts the reference value sampled at each current triangle’s centroid.
 The percentage view divides the difference by the largest absolute
 reference value across the entire field. It is undefined for an all-zero
 reference. Differences between meshes include sampling effects.</p>
-<p>In <strong>Heat pulses</strong>, click <strong>Maximum</strong> to probe the hottest cell in
+<p>In <strong>Heat pulses</strong>, open <strong>Probes</strong> and click <strong>Probe maximum</strong> to probe the hottest cell in
 the displayed frame. Play the study to track that fixed location through
 time. Video export requires a browser with canvas recording support.</p>
 </section>

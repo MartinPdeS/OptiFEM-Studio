@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.21.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.22.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/documentation_options.js?v=25b4b00c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.21.0" />
+  <meta name="docsearch:version" content="0.22.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -262,6 +262,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="engineering.html">
     Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
+    Capability matrix
   </a>
 </li>
 
@@ -499,6 +506,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="capabilities.html">
+    Capability matrix
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="presets.html">
     Optical presets
   </a>
@@ -626,6 +640,7 @@
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
 </div>
@@ -706,7 +721,7 @@ location when comparing two speeds.</span><a class="headerlink" href="#id1" titl
 </figcaption>
 </figure>
 <p>Drag the time slider to zero and press <strong>Play</strong>. The dots disappear at
-the outlet. <strong>Paths CSV</strong> records each particle ID, time in milliseconds,
+the outlet. <strong>Publish → Paths CSV</strong> records each particle ID, time in milliseconds,
 position in micrometres and final status. The step at which a path hits an
 edge is truncated to the intersection.</p>
 <ul class="simple">
@@ -772,7 +787,7 @@ This is a sampling heuristic. Check the effect of spatial refinement,
 especially near small gaps. The interactive worker allows up to 32,000
 steps and one million particle steps per run. A larger request reports
 a suggested duration under <strong>Study</strong>. The exported paths use playback
-frames. Use <strong>Detector CSV</strong> for interpolated arrivals.</p>
+frames. Use <strong>Publish → Detector CSV</strong> for interpolated arrivals.</p>
 </section>
 <section id="turbulent-channel">
 <span id="turbulent-flow-study"></span><h2>Turbulent channel<a class="headerlink" href="#turbulent-channel" title="Link to this heading">#</a></h2>
@@ -1018,7 +1033,7 @@ comparison isolates the change in thermal conductivity.</p></li>
 to include the upper and lower walls. Obstacles span the depth. Compare
 layer counts at fixed depth before changing the drawing resolution.
 Studio displays midplane fields and projects the three-dimensional
-tracks onto the drawing. Use <strong>Detector CSV</strong> for crossing coordinates
+tracks onto the drawing. Use <strong>Publish → Detector CSV</strong> for crossing coordinates
 including depth. Select <strong>Stokes drag</strong> for dilute small particles.
 Particles do not interact or modify the fluid. Check the effect of
 time resolution before interpreting arrival times.</p>

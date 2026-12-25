@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.21.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.22.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/documentation_options.js?v=25b4b00c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -57,12 +57,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Preset studio" href="presets.html" />
+    <link rel="next" title="Capability matrix" href="capabilities.html" />
     <link rel="prev" title="Design and convergence" href="studies.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.21.0" />
+  <meta name="docsearch:version" content="0.22.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -262,6 +262,13 @@
 <li class=" current active">
   <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
     Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
+    Capability matrix
   </a>
 </li>
 
@@ -499,6 +506,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="capabilities.html">
+    Capability matrix
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="presets.html">
     Optical presets
   </a>
@@ -626,6 +640,7 @@
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
 </div>
@@ -690,6 +705,97 @@
   
   <section id="verification-and-design">
 <h1>Verification and design<a class="headerlink" href="#verification-and-design" title="Link to this heading">#</a></h1>
+<section id="explore-a-design-before-solving">
+<h2>Explore a design before solving<a class="headerlink" href="#explore-a-design-before-solving" title="Link to this heading">#</a></h2>
+<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and turn on <strong>Live preview</strong>
+in Geometry. Increase its height from 0.25 to 0.30 µm. Compare the original
+and current peak temperatures. Changing the width can open a gap at the
+contacts. Studio uses a bounding-box check to flag possible contact loss
+and skips those tests. Curved shapes can trigger conservative warnings.</p>
+<p>Pause during a drag to request a coarse solve. The original design is the
+one present when preview starts. After an edit settles, Studio reduces each
+free primitive dimension separately by 5% and ranks the absolute changes
+in the displayed quantity. The numbers are signed differences in its units.
+They include mesh effects. Bound dimensions and custom profiles are omitted
+from ranking. Turn preview off and on to reset the baseline.</p>
+<p>The preview uses at most 24 base intervals in 2D and six per axis in 3D.
+Local features can still add cells. It reuses up to 24 exact matching
+estimates in the current editor. Changing a shape recomputes the estimate.
+Moving to another panel ends the preview. Choose <strong>Solve</strong> for a full result and <strong>Keep as reference</strong>
+to retain it across solves. Transient models, wake flow, depth-resolved flow, custom equations,
+3D waves, scattering, imported deposition, structural studies and selected
+mesh faces require a full solve.</p>
+</section>
+<section id="read-a-coupled-result">
+<h2>Read a coupled result<a class="headerlink" href="#read-a-coupled-result" title="Link to this heading">#</a></h2>
+<p>Solve <strong>Current bottleneck</strong>, then select <strong>Coupling</strong> in Results.
+Follow potential, Joule heating and temperature. Each stage selects a
+computed field in the viewport. For a photothermal run, inspect absorbed
+power density before temperature and any computed displacement or index
+shift. A return arrow marks feedback. The diagram shows the solved fields
+from the run, without storing every nonlinear iteration.</p>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="_images/pillar-path.png"><img alt="Five stages of the expanding photonic pillar with temperature selected" src="_images/pillar-path.png" style="width: 287px;" />
+</a>
+<figcaption>
+<p><span class="caption-text"><strong>Expanding photonic pillar</strong> reaches a displayed peak of 311.74 K
+with the default inputs. Select <strong>Index shift</strong> to inspect the field
+fed back to the optical calculation. See <a class="reference internal" href="optical_feedback.html"><span class="doc">Optical heating and feedback</span></a> for
+the assumptions behind the mechanical model.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The hotspot gives coordinates in µm for one maximum of the displayed
+temperature. In 2D it uses a triangle center and in 3D a mesh vertex.
+Open <strong>Probes</strong> and select <strong>Probe maximum</strong> to place a probe. Check the nodal peak separately
+when smoothing or spatial averaging matters.</p>
+</section>
+<section id="interpret-periodic-signals">
+<h2>Interpret periodic signals<a class="headerlink" href="#interpret-periodic-signals" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Cylinder wake</strong> estimates shedding frequency from rising crossings
+of the mean transverse speed up to four diameters downstream. Strouhal
+uses the cylinder diameter and peak inlet speed. The estimate needs two
+complete cycles, at least five samples per cycle and cycle lengths
+within 20% of their mean. Weak signals below 1% of inlet speed are
+rejected. Repeat with a different recording duration to check aliasing.</p></li>
+<li><p>For a 3D wave or scattering study, choose <strong>Parameter sweep</strong> and
+<strong>wavelength</strong>. Studio looks for a transmission peak or dip, or a
+scattering peak. It estimates apparent Q as the sampled center wavelength
+divided by the interpolated width at half the excursion from the average
+endpoint level. Use an isolated, narrow line and repeat with finer
+wavelength spacing. Overlapping modes, sloping baselines or undersampling
+can bias this estimate. A sweep without a resolved feature gives guidance
+instead of a Q value.</p></li>
+</ul>
+<p>Try <strong>Photonic crystal cavity</strong> with the default mesh. Sweep wavelength
+from 0.9 to 1.1 µm and change only <strong>Samples</strong>. These local runs illustrate
+how the sampling interval affects the reading.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Samples</p></th>
+<th class="head"><p>Peak wavelength</p></th>
+<th class="head"><p>Width</p></th>
+<th class="head"><p>Apparent Q</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>17</p></td>
+<td><p>1000 nm</p></td>
+<td><p>89.2 nm</p></td>
+<td><p>11.2</p></td>
+</tr>
+<tr class="row-odd"><td><p>31</p></td>
+<td><p>1006.7 nm</p></td>
+<td><p>89.02 nm</p></td>
+<td><p>11.3</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The sampled maximum shifted by 6.7 nm even though Q changed by less
+than 1%. Repeat with a finer mesh and check the endpoints before using
+the value in a design. This comparison tests wavelength sampling only.</p>
+</section>
 <section id="check-a-result-before-using-it">
 <h2>Check a result before using it<a class="headerlink" href="#check-a-result-before-using-it" title="Link to this heading">#</a></h2>
 <p>After a solve the <strong>Checks</strong> control displays a short assessment. Open
@@ -758,11 +864,11 @@ the following results.</p>
 with quality below 0.1. Repeat with peak temperature selected if that
 is the quantity that matters for your design.</p></li>
 </ol>
-<figure class="align-default" id="id1">
+<figure class="align-default" id="id2">
 <img alt="Perforated bridge results with residuals, conservation and boundary checks" src="_images/solution-quality.png" />
 <figcaption>
 <p><span class="caption-text">The change in Joule power meets the selected target. A remaining
-mesh-quality warning keeps the overall assessment at <strong>Review</strong>.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+mesh-quality warning keeps the overall assessment at <strong>Review</strong>.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>For a new 3D study, select <strong>Mesh → Adaptive</strong> before pressing
@@ -986,11 +1092,11 @@ connectivity and field values.</p>
       </div>
     </a>
     <a class="right-next"
-       href="presets.html"
+       href="capabilities.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Preset studio</p>
+        <p class="prev-next-title">Capability matrix</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1013,6 +1119,9 @@ connectivity and field values.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#explore-a-design-before-solving">Explore a design before solving</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#read-a-coupled-result">Read a coupled result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interpret-periodic-signals">Interpret periodic signals</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-a-result-before-using-it">Check a result before using it</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#analytical-benchmarks">Analytical benchmarks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-feasible-designs">Compare feasible designs</a></li>

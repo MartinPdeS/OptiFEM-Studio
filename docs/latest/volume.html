@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.21.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.22.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/documentation_options.js?v=25b4b00c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.21.0" />
+  <meta name="docsearch:version" content="0.22.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -262,6 +262,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="engineering.html">
     Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
+    Capability matrix
   </a>
 </li>
 
@@ -499,6 +506,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="capabilities.html">
+    Capability matrix
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="presets.html">
     Optical presets
   </a>
@@ -626,6 +640,7 @@
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
 </div>
@@ -692,7 +707,7 @@
 <h1>Solve a three-dimensional volume<a class="headerlink" href="#solve-a-three-dimensional-volume" title="Link to this heading">#</a></h1>
 <p>Choose <strong>New 3D model</strong> on the home screen or go directly to
 <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:8050/?volume</span></code>. The three spatial coordinates are
-independent. The separate <strong>3D surface</strong> option in the cross-section
+independent. The separate <strong>Surface</strong> option in the cross-section
 editor uses height to display a scalar.</p>
 <p><strong>Geometry</strong> shows the original solids and their Boolean operations.
 In <strong>Comb capacitor</strong>, click the <strong>Drive</strong> bar and then click any
@@ -920,7 +935,14 @@ the integrated material volume and the quantity of interest.
 <strong>Mesh quality</strong> bins the physical tetrahedra by mean ratio, from
 zero (degenerate) to one (regular). The aspect ratio is the longest
 edge divided by the shortest altitude, scaled to one for a regular
-tetrahedron. Inspect low-quality cells when changing spacing.
+tetrahedron. In <strong>Elements → Full mesh</strong>, red marks tetrahedra
+below 0.1, including those inside solids. <strong>Refine highlighted</strong>
+targets up to 1,500 of the worst highlighted cells per pass. Use
+<strong>Section</strong> to target only the cells intersected by the plane, or
+<strong>Solids</strong> to exclude the background. Matching edges can split neighbours.
+Check the minimum after refinement. <strong>Undo</strong> restores the previous mesh.
+Wave and scattering studies use region sizing. Replace mesh-bound
+triangle contacts with named boundaries before splitting cells.
 <strong>Solids</strong> shows the design radii of isolated spheres and cylinders.
 Intersecting solids and Boolean groups retain their meshed boundaries.</p></li>
 <li><p>Select <strong>Solve</strong>. Rotate the scene by dragging. <strong>Slice</strong> samples
@@ -977,9 +999,10 @@ nonzero bias and power, resistance is the squared terminal voltage
 divided by dissipated power. The temperature rise uses the prescribed
 sink temperature. Transmission and reflection in the port model cover
 the TEM mode only. Missing power can include other modes.</p>
-<p><strong>Results</strong> retains completed runs in memory. Save an archive before
-opening a different project or reloading the browser. Editing a
-model preserves its solved snapshots. <strong>Restore</strong> copies a snapshot’s
+<p>Choose <strong>Keep as reference</strong> in <strong>Results</strong> before editing or solving
+again to retain one baseline. Otherwise the next solve replaces the
+previous result. A multi-run study keeps its samples together.
+Save an archive to reopen the current study and its reference. <strong>Restore</strong> copies a snapshot’s
 inputs back to the editor. Choose <strong>Compare with</strong> for side-by-side
 plots of matching quantities on equal domains. With <strong>Swipe</strong>, drag the
 divider to compare the same view at a shared scale. Use <strong>Subtract</strong> for
@@ -1034,7 +1057,7 @@ half of the z extent. Wide devices can excite modes beyond the TEM model.</p>
 enable <strong>Linked section</strong> and <strong>Isolines</strong>. The second view draws the same
 cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt-drag on Windows or Linux) to rotate the cut, or use
 <strong>Oblique plane</strong> to enter a normal. <strong>Mesh overlay</strong> outlines the
-intersections of the actual tetrahedra on both views. Choose <strong>Place probe</strong>
+intersections of the actual tetrahedra on both views. Choose <strong>Probes → Place probe</strong>
 and click the flat map to read a value at the corresponding 3D position.
 Moving the section leaves that probe fixed. The <strong>Domain maximum</strong> marker
 can lie outside the current slice.</p>
@@ -1090,7 +1113,7 @@ time because recording speed depends on rendering performance.</p></li>
 <h2>Inspect a dielectric sphere<a class="headerlink" href="#inspect-a-dielectric-sphere" title="Link to this heading">#</a></h2>
 <p>Choose <strong>Dielectric sphere</strong> and click <strong>Solve</strong>. <strong>Surface</strong> shows the
 interpolated voltage on the sphere and electric field lines through
-the surrounding volume. Choose <strong>Place probe</strong> and click a field point to inspect its coordinates
+the surrounding volume. Choose <strong>Probes → Place probe</strong> and click a field point to inspect its coordinates
 and value. Switch from potential to electric field to examine the poles.
 For potential, probes and slices interpolate nodal values inside the containing tetrahedron.
 <strong>Isosurface</strong> finds the selected value along the edges of each tetrahedron.
@@ -1104,7 +1127,7 @@ coefficient. The threshold hides lower values. In <strong>Plot settings</strong>
 <strong>Oblique plane</strong>. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
-Adjust <strong>Shell opacity</strong> when transparent solids obscure the field. With <strong>Place probe</strong> active,
+Adjust <strong>Shell opacity</strong> when transparent solids obscure the field. With <strong>Probes → Place probe</strong> active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
@@ -1459,8 +1482,8 @@ while dragging a face to resize it. On an axis-aligned box,
 hold <strong>Shift</strong> and drag a rectangle on a face to add a raised pad.
 Use the same resize shortcut on the outer face of the pad to set the height. To copy a
 solid, hold <strong>Alt</strong> while dragging its translation handle.</p>
-<p>In <strong>Results</strong>, select a field minimum or maximum to move the probe
-there. For a constant cell value the probe sits at the tetrahedron
+<p>In <strong>Results</strong>, open <strong>Probes</strong> and choose <strong>Probe minimum</strong> or
+<strong>Probe maximum</strong>. For a constant cell value the probe sits at the tetrahedron
 centroid. For discontinuous corner values the probe sits just inside
 the chosen element so the adjacent material does not supply the reading.</p>
 </section>

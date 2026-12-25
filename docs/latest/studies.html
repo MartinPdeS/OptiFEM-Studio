@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.21.0 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.22.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/documentation_options.js?v=25b4b00c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.21.0" />
+  <meta name="docsearch:version" content="0.22.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -262,6 +262,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="engineering.html">
     Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
+    Capability matrix
   </a>
 </li>
 
@@ -499,6 +506,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="capabilities.html">
+    Capability matrix
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="presets.html">
     Optical presets
   </a>
@@ -626,6 +640,7 @@
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
 </div>
@@ -762,8 +777,8 @@ The maximum and CSV use all 101 × 9 points.</p>
 <section id="publishing-a-study">
 <h2>Publishing a study<a class="headerlink" href="#publishing-a-study" title="Link to this heading">#</a></h2>
 <p>Under <strong>Results → Publish</strong>, choose <strong>Mesh and field</strong> or <strong>Mesh overlay</strong>
-for a 2D report, SVG or PNG. In <strong>Explore → Phase &amp; vectors</strong>, select E
-or H and download <strong>Animated SVG</strong>. Open the file in an SVG animation
+for a 2D report, SVG or PNG. In <strong>Results → Phase</strong>, select E
+or H and choose <strong>Export → Animated SVG</strong>. Open the file in an SVG animation
 viewer. The animation reconstructs the transverse phasor over one period.
 Its playback speed is illustrative. For a 3D slice, turn on <strong>Transparent
 solids</strong> in plot settings to see where the cut crosses the model.</p>
@@ -777,7 +792,7 @@ temperature of 293.15 K. The sink is fixed from the initial frame.</p></li>
 <li><p>Click <strong>Solve</strong>. Select <strong>Temperature</strong> and scrub the time bar.
 With the example defaults, the peak reaches about 308 K after
 1 µs. Open <strong>Time history</strong> to inspect the domain center.
-Use <strong>Place probe</strong> for another location. <strong>Export trace</strong> saves
+Use <strong>Probes → Place probe</strong> for another location. <strong>Export trace</strong> saves
 the most recent probe’s interpolated temperature in K against ns.</p></li>
 <li><p>Select <strong>Isosurface</strong>. The level remains fixed during playback.
 Studio clips each tetrahedron at the threshold and integrates the
