@@ -9,12 +9,12 @@
   "license": "mit",
   "upload_type": "software",
   "access_right": "open",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "keywords": [
     "finite element method",
     "photonics",
     "electrothermal simulation",
     "scientific visualization"
   ],
-  "publication_date": "2026-12-24"
+  "publication_date": "2026-12-25"
 }
