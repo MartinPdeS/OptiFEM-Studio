@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Eight engineering studies &#8212; OptiFEM Studio 0.21.0 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'flagships';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Digital laboratory" href="laboratory.html" />
+    <link rel="prev" title="Run Studio locally" href="getting_started.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Start
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="workspace.html">
+    Workspace
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="materials.html">
+    Material library
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
+    2D models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="microring.html">
+    Heated microring
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="volume.html">
+    3D models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
+    Optical feedback
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="studies.html">
+    Studies
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
+    Verification and design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="presets.html">
+    Optical presets
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Start
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    Flagship studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="laboratory.html">
+    Digital laboratory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="workspace.html">
+    Workspace
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="materials.html">
+    Material library
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="drawing.html">
+    2D models
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="microring.html">
+    Heated microring
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="volume.html">
+    3D models
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="optical_feedback.html">
+    Optical feedback
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="studies.html">
+    Studies
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="engineering.html">
+    Verification and design
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="presets.html">
+    Optical presets
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+  
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="index.html">Documentation</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Flagship studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
+</ul>
+</div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Eight engineering studies</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="eight-engineering-studies">
+<h1>Eight engineering studies<a class="headerlink" href="#eight-engineering-studies" title="Link to this heading">#</a></h1>
+<p>Search <strong>flagship</strong> on the home screen. Open a model and choose
+<strong>Experiments</strong>. Select a setting under the plot, predict the response,
+then click <strong>Run experiment</strong>. The filled points are rounded reference
+calculations. Rings mark your own solves while the dialog stays open.
+Choose another setting to compare, or <strong>Open in Results</strong> to load the
+latest solved inputs into the editor. Close the dialog to keep your draft.
+Experiments always start from the original example.</p>
+<p>For a separate mesh comparison, solve the example and open
+<strong>Checks → Original example</strong>. The numbers there describe the supplied preset.
+They stay fixed when you edit the model, so you can compare a design change
+with the original run.</p>
+<p>Each figure pairs a solved field with the corresponding mesh at the same
+scale. The 3D views cut through tetrahedra. Outlines mark geometry, and
+the mesh counts exclude absorbing layers. A smaller change between meshes
+measures sensitivity to that particular refinement. It cannot establish
+the accuracy of a material law, boundary treatment or geometry approximation.</p>
+<section id="gold-nanorods-which-polarization-drives-the-gap">
+<h2>Gold nanorods · which polarization drives the gap?<a class="headerlink" href="#gold-nanorods-which-polarization-drives-the-gap" title="Link to this heading">#</a></h2>
+<p>Open <strong>Plasmonic nanorod dimer → Experiments</strong>. Try these five tests.</p>
+<ul class="simple">
+<li><p><strong>Narrow the gap</strong> from 40 to 20 nm. The interpolated total electric
+amplitude at the center rises from about 9.63 to 10.64 V/m, even as
+scattering falls from 0.270 to 0.202 µm². This is a nodal sample.
+The 30 nm local target needs further refinement for gap accuracy.</p></li>
+<li><p><strong>Rotate polarization</strong> to compare transverse and longitudinal drive.</p></li>
+<li><p><strong>Find the resonance</strong> at five wavelengths from 700 to 900 nm. The
+largest sampled scattering area occurs at 850 nm. Use a denser sweep
+around it before estimating a resonance wavelength.</p></li>
+<li><p><strong>Change metal</strong> to apply the Johnson and Christy silver table to both
+rods. At 800 nm the scattering area is about 0.307 µm².</p></li>
+<li><p><strong>Refine the rods</strong> and compare the last two meshes below.</p></li>
+</ul>
+<p>Two rectangular gold rods, each
+60 × 60 × 140 nm, face each other across 40 nm of air. At 800 nm,
+the wave travels along x and the electric field points along z. Choose
+<strong>|E total|</strong> and cut at y = 0. Opposite charges on the facing ends
+concentrate the field in the gap.</p>
+<figure class="align-default" id="id1">
+<img alt="Total field concentrated between two gold rods and a section of the locally refined mesh." src="_images/plasmonic-nanorod-dimer.png" />
+<figcaption>
+<p><span class="caption-text">The 30 nm local target produces 8,752 physical tetrahedra.
+The color scale uses a power of 0.6 to show the weaker outer lobes.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Rotate polarization from 90° to 0° while keeping the propagation
+direction fixed. Scattering falls from <strong>0.26963 to 0.00357 µm²</strong>.
+This compares two orientations at one wavelength. Locate the resonance
+with a wavelength sweep using the Johnson and Christy gold table in
+the <a class="reference internal" href="materials.html"><span class="doc">material library</span></a>.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Local target on each rod</p></th>
+<th class="head"><p>Tetrahedra</p></th>
+<th class="head"><p>Scattering (µm²)</p></th>
+<th class="head"><p>Absorption (µm²)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>70 nm</p></td>
+<td><p>3,962</p></td>
+<td><p>0.15222</p></td>
+<td><p>0.01699</p></td>
+</tr>
+<tr class="row-odd"><td><p>45 nm</p></td>
+<td><p>5,928</p></td>
+<td><p>0.22026</p></td>
+<td><p>0.02553</p></td>
+</tr>
+<tr class="row-even"><td><p>30 nm</p></td>
+<td><p>8,752</p></td>
+<td><p>0.26963</p></td>
+<td><p>0.03264</p></td>
+</tr>
+<tr class="row-odd"><td><p>20 nm</p></td>
+<td><p>16,264</p></td>
+<td><p>0.26274</p></td>
+<td><p>0.03217</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Keep the 6 × 6 × 6 base grid and two absorbing layers fixed. The last
+change is 2.6% relative to the finer result and reverses direction.
+The 30 nm energy mismatch is only 0.89%, despite much larger changes on
+coarser meshes. Use direct LU for this example. Check the gap field,
+background clearance and absorbing layers independently before using
+a local enhancement factor.</p>
+</section>
+<section id="chip-cooling-is-the-spreader-worth-adding">
+<h2>Chip cooling · is the spreader worth adding?<a class="headerlink" href="#chip-cooling-is-the-spreader-worth-adding" title="Link to this heading">#</a></h2>
+<p>Open <strong>Microchip cooling</strong>. Four 2 × 1 × 0.5 µm sources generate 200 µW
+in the upper left core and 80 µW in each neighbor. The base is held at
+293.15 K. A 250 nm spreader with thermal conductivity 130 W/(m K)
+distributes the load over a larger area of the base.</p>
+<figure class="align-default" id="id2">
+<img alt="Four powered cores above a spreader with a hot upper left core and matching mesh." src="_images/microchip-cooling.png" />
+<figcaption>
+<p><span class="caption-text">Temperature rise at z = 0.5 µm. The full-volume maximum can differ
+from the maximum on this plane.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Change the spreader conductivity to the host value of 1.4 W/(m K)
+to retain identical geometry. The peak rise increases from <strong>8.19 to
+18.01 K</strong>. Refining the spreader model from 9,216 to 37,050 and 64,800
+tetrahedra gives 8.193, 8.291 and 8.304 K. The last change is 0.15%.
+This idealized chip assumes perfect thermal contact at every interface.</p>
+</section>
+<section id="photonic-crystal-can-a-defect-transmit-through-two-mirrors">
+<h2>Photonic crystal · can a defect transmit through two mirrors?<a class="headerlink" href="#photonic-crystal-can-a-defect-transmit-through-two-mirrors" title="Link to this heading">#</a></h2>
+<p>Open <strong>Photonic crystal cavity</strong>. The 1D crystal consists of two
+periodic mirrors around a half-wave air defect. Each mirror has two
+index-1.5 films of thickness 1/6 µm separated by 0.25 µm of air.
+At a vacuum wavelength of 1 µm each film and mirror gap is a quarter
+optical wavelength. The symmetric lossless stack has unit transmission
+at the defect resonance by cancellation of the reflected waves.</p>
+<figure class="align-default" id="id3">
+<img alt="Driven cavity field with a central maximum between dielectric stacks and the longitudinal grid." src="_images/photonic-crystal-cavity.png" />
+<figcaption>
+<p><span class="caption-text">A TEM wave excites the central defect. The calculation measures
+driven transmission in a finite guide.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>At 24, 36 and 48 z intervals with 4 × 4 transverse intervals the
+transmissions are 99.94%, 99.74% and <strong>99.62%</strong>. All three are within
+one percentage point of the ideal reference. The absolute error grows
+slightly, so refine the transverse grid and test the ports before
+extracting a linewidth. Detune to 1.1 µm to reduce the preset
+transmission to 38.5%.</p>
+</section>
+<section id="graded-index-fiber-how-strongly-is-the-mode-confined">
+<h2>Graded-index fiber · how strongly is the mode confined?<a class="headerlink" href="#graded-index-fiber-how-strongly-is-the-mode-confined" title="Link to this heading">#</a></h2>
+<p>Open <strong>Graded-index fiber</strong>. Six concentric shells sample a parabolic
+index profile at their radial midpoints. The radius is 6 µm, the
+cladding index is 1.444 and the center extrapolates to 1.465.
+At 1550 nm the fundamental mode concentrates near the high-index center.</p>
+<figure class="align-default" id="id4">
+<img alt="Normalized fundamental mode centered on six concentric index shells with fitted grid." src="_images/graded-index-fiber.png" />
+<figcaption>
+<p><span class="caption-text">The central 16 × 14 µm window shows the raw triangular samples
+of normalized intensity.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The preset gives <strong>1.45797022</strong> for the real effective index and
+38.15 µm² for the effective area. The two polarizations differ in
+index by less than 0.000001 on this mesh. At resolutions 24, 36 and 48
+the first index is 1.45796973, 1.45797022 and 1.45797024. The final change
+is below 0.00000003. The six-shell approximation remains fixed. Vary
+the shell count and outer boundary separately to assess the continuous fiber.</p>
+</section>
+<section id="transient-microheater-how-fast-does-the-film-warm-up">
+<h2>Transient microheater · how fast does the film warm up?<a class="headerlink" href="#transient-microheater-how-fast-does-the-film-warm-up" title="Link to this heading">#</a></h2>
+<p>Open <strong>Transient microheater</strong>. Apply 1.5 V across a 4 µm film with
+a 0.5 × 0.2 µm cross section and electrical conductivity 1,600 S/m.
+Play the 100 ns history. Fixed electrical properties couple DC heating
+into transient conduction in one direction. Heat spreading slows the
+rise even though the input power stays constant.</p>
+<figure class="align-default" id="id5">
+<img alt="Transverse temperature rise after 100 nanoseconds and grid across the resistive film." src="_images/transient-microheater.png" />
+<figcaption>
+<p><span class="caption-text">The central cut shows the film above a fixed-temperature base.
+The temperature starts at 293.15 K.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The film alone dissipates σAV²/L = <strong>90 µW</strong>. Adding the weakly conducting
+host predicts 90.00033 µW, matching the finite-element power. With
+12,672 tetrahedra, 24, 48 and 96 backward Euler steps yield final peak
+rises of 2.1638, 2.1717 and 2.1756 K. At 24 steps, increasing the mesh
+to 38,304 and 59,136 tetrahedra gives 2.2193 and 2.2568 K. Spatial
+resolution dominates the observed change. Refine both scales for a
+temperature prediction.</p>
+</section>
+<section id="interdigitated-capacitor-how-much-do-the-fingers-store">
+<h2>Interdigitated capacitor · how much do the fingers store?<a class="headerlink" href="#interdigitated-capacitor-how-much-do-the-fingers-store" title="Link to this heading">#</a></h2>
+<p>Open <strong>Comb capacitor</strong>. The six fingers alternate between 1 V and
+ground. Examine the electric field in the 125 nm gaps and follow the
+fringing field beyond the tips. Recover capacitance from the integrated
+energy U using C = 2U/V².</p>
+<figure class="align-default" id="id6">
+<img alt="Electric field in five narrow gaps between electrodes with a section of the tetrahedral mesh." src="_images/comb-capacitor.png" />
+<figcaption>
+<p><span class="caption-text">The field is strongest across neighboring fingers. Sharp corners
+make a pointwise peak particularly sensitive to the mesh.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The preset stores <strong>3.6753 × 10⁻¹⁶ J</strong>. Halving the voltage quarters
+the energy, as required by linear electrostatics. For 10,800, 50,400
+and 67,500 tetrahedra the capacitances are 0.7351, 0.6478 and 0.6374 fF.
+The last change is 1.6%, but the preset is 15% above the finest value.
+Use the refined sequence for design comparisons.</p>
+</section>
+<section id="thermally-tuned-waveguide-how-much-phase-shift-is-available">
+<h2>Thermally tuned waveguide · how much phase shift is available?<a class="headerlink" href="#thermally-tuned-waveguide-how-much-phase-shift-is-available" title="Link to this heading">#</a></h2>
+<p>Open <strong>Ring-heated guide</strong>. An annular source of 6 × 10¹³ W/m³
+heats a 720 nm core with a positive thermo-optic coefficient of
+0.00015/K. Solve once, set the ring source to zero and solve again.
+Subtract cold from hot on the same grid.</p>
+<figure class="align-default" id="id7">
+<img alt="Temperature gradient across the heater, spacer and optical core with a fitted triangular mesh." src="_images/ring-heated-guide.png" />
+<figcaption>
+<p><span class="caption-text">The heater surrounds the core. The bottom boundary removes heat,
+breaking the thermal symmetry.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>At 1550 nm the preset effective index moves from 1.80775991 to
+1.81005107. This gives an estimated <strong>338 µm</strong> for a π phase shift
+using λ/(2Δn) for a uniform heated length. At resolutions 18, 24 and
+36 the shifts are 0.0022876, 0.0022912 and 0.0022948. The last change
+is 0.16%. Track the same mode in each pair. The estimate neglects
+longitudinal temperature gradients and transitions at the ends.</p>
+</section>
+<section id="nanoparticle-scattering-how-close-is-the-mie-reference">
+<h2>Nanoparticle scattering · how close is the Mie reference?<a class="headerlink" href="#nanoparticle-scattering-how-close-is-the-mie-reference" title="Link to this heading">#</a></h2>
+<p>Open <strong>Mie sphere</strong>. A 200 nm radius sphere of index 1.2 + 0.01i
+is illuminated along x at 1 µm in vacuum. The scattered field forms
+two bright lobes in the central plane.</p>
+<figure class="align-default" id="id8">
+<img alt="Near field scattered by a dielectric sphere and the corresponding mesh with a fitted boundary." src="_images/mie-sphere.png" />
+<figcaption>
+<p><span class="caption-text">The scattered field excludes the incident plane wave. The absorbing
+shell lies outside the illustrated physical domain.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The independent 13-order Mie calculation in
+<code class="docutils literal notranslate"><span class="pre">tests/test_scattering.py</span></code> gives scattering, absorption and extinction
+areas of <strong>0.00882163, 0.00456512 and 0.01338674 µm²</strong>. The preset gives
+0.00885720, 0.00460107 and 0.01370110 µm². Scattering at 5, 6 and 8
+intervals per axis is 0.00843908, 0.00883806 and 0.00885720 µm².
+The corresponding absolute relative errors are 4.34%, 0.19% and 0.40%.
+The two-cell absorbing shell changes physical thickness with refinement.
+Test it separately before attributing the difference to the sphere mesh.</p>
+</section>
+<section id="reproduce-the-studies">
+<h2>Reproduce the studies<a class="headerlink" href="#reproduce-the-studies" title="Link to this heading">#</a></h2>
+<p>From the checkout, install the testing and preview extras and run
+<code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">ci</span> <span class="pre">--prefix</span> <span class="pre">frontend</span></code>. Use <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">flagships</span></code> for the numerical
+checks and refinement tables. Run <code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">frontend</span></code> followed by
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">previews.py</span> <span class="pre">--flagships</span></code> to regenerate the paired figures
+and gallery thumbnails. Return to the repository root and run
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">frontend</span></code> to bundle them.</p>
+<p>The script uses the editor presets. For the refined film, chip and comb
+models the two additional base grids are 24 × 18 × 12 and 28 × 21 × 14.
+Fitted interfaces add planes. The values above are rounded regression
+references from one local run. Controls such as voltage scaling test
+physical consistency independently of mesh stability.</p>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="getting_started.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Run Studio locally</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="laboratory.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Digital laboratory</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gold-nanorods-which-polarization-drives-the-gap">Gold nanorods · which polarization drives the gap?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#chip-cooling-is-the-spreader-worth-adding">Chip cooling · is the spreader worth adding?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#photonic-crystal-can-a-defect-transmit-through-two-mirrors">Photonic crystal · can a defect transmit through two mirrors?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#graded-index-fiber-how-strongly-is-the-mode-confined">Graded-index fiber · how strongly is the mode confined?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#transient-microheater-how-fast-does-the-film-warm-up">Transient microheater · how fast does the film warm up?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interdigitated-capacitor-how-much-do-the-fingers-store">Interdigitated capacitor · how much do the fingers store?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thermally-tuned-waveguide-how-much-phase-shift-is-available">Thermally tuned waveguide · how much phase shift is available?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nanoparticle-scattering-how-close-is-the-mie-reference">Nanoparticle scattering · how close is the Mie reference?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reproduce-the-studies">Reproduce the studies</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -4,7 +4,7 @@ Draw a project from scratch
 Select **New 2D drawing** on the workspace home screen or bookmark
 ``http://127.0.0.1:8050/?editor`` to open a blank 4 µm by 3 µm domain. The optical model
 is enabled and the first solve waits for **Solve**. For a first
-calculation, click **Add rectangle**, then **Solve**.
+calculation, select **Rectangle**, click the canvas to place it, then choose **Solve**.
 
 **Geometry** draws the shapes and cuts from your project. The grid and
 region labels start hidden. Use **Toggle grid** and **Toggle region
@@ -15,8 +15,17 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
 #. Choose **Rectangle**, **Circle** or **Ellipse** and drag on the canvas.
    Click once for a default size. For **Polygon**, click 3–16 vertices
    in perimeter order and click the first again to close. Polygons must
-   be convex. Escape cancels a drawing. Hold Alt to bypass grid snapping.
-#. Select an object on the canvas or in the tree. Drag it to move.
+   be convex. With **Snap** on, an amber ring marks the next vertex.
+   Hover over an edge to reveal its endpoints and midpoint. Curves show
+   their center and four axis points. Dashed amber guides align vertices
+   horizontally or vertically. The first point turns green when clicking
+   will close the polygon. Hold Alt for free placement, press Backspace
+   to remove the last vertex or Escape to cancel.
+#. Select an object on the canvas or in the tree.
+   Drag inside a shape to move it. Hold Shift after starting the drag to
+   constrain movement to one axis. Drag a midpoint handle to resize the
+   selection while keeping the opposite edge fixed. A circle keeps its
+   aspect ratio. Zoom in if the selection is too small to show handles.
    Hold Command on macOS or Ctrl on Windows or Linux and drag a corner
    to resize. On touchscreens, drag the corner directly.
    Center, reflect or rotate the selection with the buttons below its

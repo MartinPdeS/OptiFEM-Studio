@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.20.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.21.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ec2b1084"></script>
+    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.20.0" />
+  <meta name="docsearch:version" content="0.21.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -698,17 +698,58 @@ missing references and sampling warnings help identify input problems.
 The six-interval wavelength and half-wavelength absorber checks are
 heuristics. They do not measure numerical error. Resource estimates depend
 on the study. A worker peak is a measurement from a completed run.</p>
+<p>Hover over a control or focus it with the keyboard to see what it changes
+in the bottom bar. If a 2D solve fails, <strong>Diagnostics</strong> opens with the
+problem and the next step. For a short wake recording, select <strong>Study →
+Duration</strong> to focus the input. Enter the suggested time with its unit
+and solve again. Expand <strong>Numerical details</strong> to inspect the failed limits.</p>
 <p>In a decimal input, enter an expression such as <code class="docutils literal notranslate"><span class="pre">(2</span> <span class="pre">+</span> <span class="pre">3)</span> <span class="pre">/</span> <span class="pre">4</span></code> to calculate
 in the displayed unit. You can also combine compatible units. For example,
 <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">V</span> <span class="pre">+</span> <span class="pre">50</span> <span class="pre">mV</span></code> gives 1.05 V. Press Enter to apply or Escape to cancel.
 Studio stores the calculated number unless you use a named dimension.</p>
-<p>In 3D open <strong>Geometry → Parameters</strong>. Enter
-<code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">=</span> <span class="pre">500</span> <span class="pre">nm</span></code>, select the domain and bind the X size to
-<code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">*</span> <span class="pre">10</span></code>. Select a solid and set its X size to <code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">*</span> <span class="pre">2</span></code>.
-Choose <strong>Apply parameters</strong> to resolve both lengths in µm.
-You can also type <code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">/</span> <span class="pre">2</span></code> directly into an unbound 3D size or
-a 2D shape position or size. Changing the parameter updates the dimension.
-Clear the expression in <strong>Parameters</strong> to edit that size directly.</p>
+<section id="drive-geometry-with-parameters">
+<h2>Drive geometry with parameters<a class="headerlink" href="#drive-geometry-with-parameters" title="Link to this heading">#</a></h2>
+<p>Open <strong>Geometry → Parameters</strong> in either editor. Select the domain or a
+part in the preview or the target list. In 3D, switch between XY, XZ
+and YZ to see the relevant dimensions. The preview shows individual
+primitives before Boolean operations. It does not show the fitted mesh.</p>
+<p>Enter one definition per line under <strong>Named values</strong>. For example:</p>
+<div class="highlight-python3 notranslate"><div class="highlight"><pre><span></span><span class="n">width</span> <span class="o">=</span> <span class="mi">500</span> <span class="n">nm</span>
+<span class="n">gap</span> <span class="o">=</span> <span class="mi">150</span> <span class="n">nm</span>
+<span class="n">pitch</span> <span class="o">=</span> <span class="n">width</span> <span class="o">+</span> <span class="n">gap</span>
+</pre></div>
+</div>
+<p>Use a name or expression such as <code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">/</span> <span class="pre">2</span></code> in a dimension field.
+Sliders vary literal lengths, and the preview updates before you apply
+the edit. Derived values follow the formulas. You can also enter a
+named expression when you double-click an unbound dimension in the
+viewport. In 3D, choose <strong>Scale</strong> to see those dimensions.</p>
+<section id="try-a-mirrored-pair">
+<h3>Try a mirrored pair<a class="headerlink" href="#try-a-mirrored-pair" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p>Open <strong>Thermal vias</strong>. Select <strong>Via 1</strong>, open <strong>Parameters</strong> and
+choose <strong>XZ</strong>. Under <strong>Link to another part</strong>, choose <strong>Via 3</strong>.</p></li>
+<li><p>Choose <strong>Mirror center</strong> and <strong>X</strong>, then <strong>Add constraint</strong>.
+Move the new center slider to see the outer vias move in opposite
+directions. The middle via stays at the origin.</p></li>
+<li><p>Choose <strong>Apply parameters</strong> to save the complete change as one
+undo step. Escape discards the preview.</p></li>
+</ol>
+<p><strong>Equal size</strong> shares a length along the chosen axis. <strong>Align centers</strong>
+shares a coordinate. <strong>Mirror center</strong> negates that coordinate about
+the domain origin. <strong>Gap</strong> sets the separation of the two bounding
+intervals on the chosen axis for unrotated layers. The selected part
+stays on its original side of the reference. This is an axial spacing,
+not the shortest distance between arbitrary surfaces.</p>
+<p>Constraints create formulas with shared named inputs. Change those
+inputs to keep the parts linked. Replacing a formula on one part does
+not rewrite other formulas. Clear a dimension expression to release
+it. Extruding a 2D project carries its named values and in-plane
+expressions into 3D.</p>
+</section>
+</section>
+<section id="runs-and-archives">
+<h2>Runs and archives<a class="headerlink" href="#runs-and-archives" title="Link to this heading">#</a></h2>
 <p>During a single solve you can switch workspace tabs or keep editing.
 Studio solves the original inputs and leaves the new view in place.
 Open <strong>Runs</strong> to inspect the result. <strong>Earlier inputs</strong> marks a run that
@@ -736,6 +777,7 @@ In a fresh tab, it restores the last edited volume saved in this browser
 at the same server address. The browser keeps one such backup across tabs.
 Clearing site data removes it. Save an archive to keep results.
 Large series consume memory. Remove unneeded runs in <strong>Runs</strong>.</p>
+</section>
 <section id="build-a-coupled-study">
 <h2>Build a coupled study<a class="headerlink" href="#build-a-coupled-study" title="Link to this heading">#</a></h2>
 <p>Start a blank cross section or a blank volume. Open <strong>Physics →
@@ -785,6 +827,10 @@ finer mesh and verify physical balance.</p>
 <strong>Play runs</strong> to move through a sweep. A section restore also restores
 its drawing. The volume editor retains the current draft. Compare two
 volume solutions side by side and rotate either view to link cameras.</p></li>
+<li><p>When both results have a time history, <strong>Play</strong>, <strong>Pause</strong> and the
+time slider control both views. The current run sets the clock. Studio
+interpolates the reference at the same elapsed time and holds its last
+frame if it ends earlier. A stationary reference stays fixed.</p></li>
 <li><p>For <strong>Slice</strong> or <strong>Clip</strong>, open <strong>Plot settings → Oblique plane</strong>.
 Enter a nonzero normal such as (1, 1, 1). The position slider sets the
 signed distance from the center. Choose X, Y or Z to reset.</p></li>
@@ -852,6 +898,11 @@ rasterized WebGL plot. Image width and title size are configurable.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#drive-geometry-with-parameters">Drive geometry with parameters</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-mirrored-pair">Try a mirrored pair</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runs-and-archives">Runs and archives</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-a-coupled-study">Build a coupled study</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-and-publish">Compare and publish</a></li>
 </ul>

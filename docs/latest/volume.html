@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.20.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.21.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ec2b1084"></script>
+    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.20.0" />
+  <meta name="docsearch:version" content="0.21.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -809,6 +809,11 @@ search for a model or field. Escape closes the gallery without
 changing the model. Selecting a card replaces the current project
 and clears its saved results. Choose <strong>Buried heat source</strong> and select the heater
 in the viewport or tree. Drag a <strong>Move</strong> arrow to reposition it.
+On an independent, unrotated box, click a highlighted face and drag
+it to change the size while keeping the opposite face fixed. The same
+gesture works on the end caps of cylinders and polygon extrusions.
+When looking straight at the face, drag up to extend it. A bound size
+or centre prevents this edit along the corresponding axis.
 Command-click a solid (Ctrl-click on Windows or Linux) to show <strong>Scale</strong>
 handles. You can also choose <strong>Scale</strong> or <strong>Rotate Z</strong> in the toolbar. Rotation applies to boxes and polygon extrusions. Enter
 lengths in µm, or type an expression such as 850 nm or 1 µm / 2.
@@ -1111,14 +1116,14 @@ sits below the viewport. The active measurement tab collapses its
 drawer independently.</p>
 <p>The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
 right-drag to pan. Moving a slice or changing a threshold preserves the
-view. The view cube animates to the selected axis unless reduced motion
+view. The camera animates to the selected axis unless reduced motion
 is enabled on your device.</p>
 <p><strong>Plot settings → Surface range</strong> fits the colors to the sampled boundary of an isolated
 curved solid. Turn it off to compare with the full domain. The inspector
 always shows domain extrema. <strong>Slice</strong> overlays the circular intersection
 of the design sphere and the selected plane. <strong>Mesh</strong> shows the actual
 element boundaries used by the solver.</p>
-<p>Use X, Y or Z to view along an axis. The orbit button restores the
+<p>Use X, Y or Z in the lower-right viewport controls to view along an axis. The orbit button restores the
 isometric view. The camera button exports a PNG with the current
 view, quantity and units. Toggle the model panel or use the expand button to focus on the scene.</p>
 </section>

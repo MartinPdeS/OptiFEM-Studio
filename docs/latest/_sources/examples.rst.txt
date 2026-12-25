@@ -113,6 +113,50 @@ then appears under **Physics**. The turbulent model cannot predict
 transition, three-dimensional eddies, recirculation behind obstacles
 or turbulent mixing. See the `engine reference and DNS checks <https://martinpdes.github.io/OptiFEM/docs/latest/device_design.html#turbulent-mean-flow-between-parallel-walls>`__.
 
+Cylinder wake
+-------------
+
+Open **Cylinder wake**, choose **Solve** and press **Play** in Results.
+Red indicates counterclockwise rotation and blue clockwise rotation.
+The alternating patches downstream form a von Kármán vortex street.
+Switch to **Speed** to follow the two streams passing around the cylinder.
+The detector counts first crossings by the injected particles.
+
+.. figure:: _static/cylinder-wake.gif
+   :alt: Alternating vortices bend particle paths downstream of a circular obstacle in a planar channel.
+
+   The loop shows 210 ms of simulated flow in slow motion. The circles
+   mark particles and the dashed orange line marks the detector.
+   The vorticity scale stays fixed throughout playback.
+
+The 32 mm by 10 mm channel has a 2 mm cylinder, a parabolic inlet with
+150 mm/s peak speed and water-like kinematic viscosity of 1 mm²/s.
+The Reynolds number based on peak speed and diameter is 300. The height-based
+value in Results is 1,500. After two nominal transit times the solver records
+25 velocity, pressure and vorticity snapshots over 210 ms. The timeline
+interpolates these snapshots. Particles follow the changing velocity.
+
+* Move the cylinder or replace it with a rectangle in **Geometry**.
+  Leave the inlet, outlet and a continuous fluid passage open.
+  Hiding an obstacle only changes its drawing visibility.
+* In **Physics**, vary the inlet speed. Use **Study → Duration** to
+  change the recording window. For a new case choose **Wake** on a
+  steady planar channel with scalar transport off.
+* Compare mesh resolutions 96 and 120. At the channel center the transverse
+  velocity reverses repeatedly on both grids. Interpolating upward zero
+  crossings over two cycles gives mean periods of about 72 and 69 ms.
+  The final instantaneous pressure drops differ substantially (4.5 and
+  8.5 Pa). For pressure studies compare cycle averages over a longer window
+  and refine further before drawing conclusions.
+
+The engine uses a D2Q9 lattice Boltzmann model with Smagorinsky eddy
+viscosity, no-slip bounce-back walls and an extrapolated outlet with weak
+pressure relaxation. Global mesh resolution sets the uniform lattice spacing.
+The triangular mesh samples the results and supports particle tracking.
+Resolve narrow gaps on both grids. This is a planar wake study. It cannot
+predict the full three-dimensional turbulence spectrum or unresolved
+turbulent particle dispersion.
+
 Other flow experiments
 ----------------------
 

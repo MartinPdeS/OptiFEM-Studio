@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.20.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.21.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ec2b1084"></script>
+    <script src="_static/documentation_options.js?v=88e4c0c0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.21.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.20.0" />
+  <meta name="docsearch:version" content="0.21.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -804,6 +804,49 @@ then appears under <strong>Physics</strong>. The turbulent model cannot predict
 transition, three-dimensional eddies, recirculation behind obstacles
 or turbulent mixing. See the <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/device_design.html#turbulent-mean-flow-between-parallel-walls">engine reference and DNS checks</a>.</p>
 </section>
+<section id="cylinder-wake">
+<h2>Cylinder wake<a class="headerlink" href="#cylinder-wake" title="Link to this heading">#</a></h2>
+<p>Open <strong>Cylinder wake</strong>, choose <strong>Solve</strong> and press <strong>Play</strong> in Results.
+Red indicates counterclockwise rotation and blue clockwise rotation.
+The alternating patches downstream form a von Kármán vortex street.
+Switch to <strong>Speed</strong> to follow the two streams passing around the cylinder.
+The detector counts first crossings by the injected particles.</p>
+<figure class="align-default" id="id3">
+<img alt="Alternating vortices bend particle paths downstream of a circular obstacle in a planar channel." src="_images/cylinder-wake.gif" />
+<figcaption>
+<p><span class="caption-text">The loop shows 210 ms of simulated flow in slow motion. The circles
+mark particles and the dashed orange line marks the detector.
+The vorticity scale stays fixed throughout playback.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>The 32 mm by 10 mm channel has a 2 mm cylinder, a parabolic inlet with
+150 mm/s peak speed and water-like kinematic viscosity of 1 mm²/s.
+The Reynolds number based on peak speed and diameter is 300. The height-based
+value in Results is 1,500. After two nominal transit times the solver records
+25 velocity, pressure and vorticity snapshots over 210 ms. The timeline
+interpolates these snapshots. Particles follow the changing velocity.</p>
+<ul class="simple">
+<li><p>Move the cylinder or replace it with a rectangle in <strong>Geometry</strong>.
+Leave the inlet, outlet and a continuous fluid passage open.
+Hiding an obstacle only changes its drawing visibility.</p></li>
+<li><p>In <strong>Physics</strong>, vary the inlet speed. Use <strong>Study → Duration</strong> to
+change the recording window. For a new case choose <strong>Wake</strong> on a
+steady planar channel with scalar transport off.</p></li>
+<li><p>Compare mesh resolutions 96 and 120. At the channel center the transverse
+velocity reverses repeatedly on both grids. Interpolating upward zero
+crossings over two cycles gives mean periods of about 72 and 69 ms.
+The final instantaneous pressure drops differ substantially (4.5 and
+8.5 Pa). For pressure studies compare cycle averages over a longer window
+and refine further before drawing conclusions.</p></li>
+</ul>
+<p>The engine uses a D2Q9 lattice Boltzmann model with Smagorinsky eddy
+viscosity, no-slip bounce-back walls and an extrapolated outlet with weak
+pressure relaxation. Global mesh resolution sets the uniform lattice spacing.
+The triangular mesh samples the results and supports particle tracking.
+Resolve narrow gaps on both grids. This is a planar wake study. It cannot
+predict the full three-dimensional turbulence spectrum or unresolved
+turbulent particle dispersion.</p>
+</section>
 <section id="other-flow-experiments">
 <h2>Other flow experiments<a class="headerlink" href="#other-flow-experiments" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -881,10 +924,10 @@ areas and spatial profiles because each intensity map has its own scale.</p>
 1 µm long, 0.5 µm wide and 0.4 µm thick. The entire conductor has a
 reference conductivity of 250 S/m. The domain spans 4 × 3 × 2 µm.
 A 3 V bias drives the current and the lower face stays at 293.15 K.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id4">
 <img alt="Mesh through the two pads and narrow rectangular neck" src="_images/bridge-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -900,11 +943,11 @@ abrupt corners. Heat spreads into the surrounding material, so the two
 maxima need not coincide. Refine the neck and track total power as
 well as peak temperature.</p></li>
 </ol>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id5">
 <img alt="Surface temperature of a bridge with a hot neck" src="_images/bridge.png" />
 <figcaption>
 <p><span class="caption-text">The surface map shows the temperature in kelvin. The arrows in the
-Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -913,10 +956,10 @@ Physics panel describe the coupling between conduction and heating.</span><a cla
 <p><strong>How strongly does a narrow gap concentrate the field?</strong> Two 1 µm
 diameter spheres have centers at x = ±0.68 µm. Their complete surfaces
 are held at 1 V and 0 V. The outer domain carries zero normal electric flux.</p>
-<figure class="align-default" id="id5">
+<figure class="align-default" id="id6">
 <img alt="Tetrahedra in and around two spheres separated by 360 nm" src="_images/capacitor-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -931,11 +974,11 @@ by the gap gives 2.78 MV/m for parallel plates.</p></li>
 0.60 µm. The gap is now 200 nm. Refine both spheres before comparing
 the center field. The surface peak is sensitive to facet resolution.</p></li>
 </ol>
-<figure class="align-default" id="id6">
+<figure class="align-default" id="id7">
 <img alt="Electric field on a central slice with the maximum between the beads" src="_images/capacitor.png" />
 <figcaption>
 <p><span class="caption-text">The potential is constant inside each electrode. The strongest field
-lies between the facing surfaces.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
+lies between the facing surfaces.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -945,11 +988,11 @@ lies between the facing surfaces.</span><a class="headerlink" href="#id6" title=
 generates 2 × 10¹⁴ W/m³. Its conductivity is 12 W/(m K). A shell extends
 to radius 0.75 µm with conductivity 0.25 W/(m K). The lower boundary is
 held at 293.15 K. The remaining domain faces are insulated.</p>
-<figure class="align-default" id="id7">
+<figure class="align-default" id="id8">
 <img alt="Fitted mesh of a heater surrounded by a spherical shell" src="_images/heater-mesh.png" />
 <figcaption>
 <p><span class="caption-text">The core and shell share a center. Both curved interfaces affect
-how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
+how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -962,10 +1005,10 @@ Its conductivity rises to 1.4 W/(m K). Keep the core heating fixed.</p></li>
 the background material keeps the shell geometry in the mesh, so the
 comparison isolates the change in thermal conductivity.</p></li>
 </ol>
-<figure class="align-default" id="id8">
+<figure class="align-default" id="id9">
 <img alt="Cutaway temperature field showing a hot core and cooler surroundings" src="_images/heater.png" />
 <figcaption>
-<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
+<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id9" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -1033,6 +1076,7 @@ time resolution before interpreting arrival times.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#particle-flow-cell">Particle flow cell</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbulent-channel">Turbulent channel</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cylinder-wake">Cylinder wake</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#other-flow-experiments">Other flow experiments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#heat-capacity-race">Heat capacity race</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comb-capacitor">Comb capacitor</a></li>
