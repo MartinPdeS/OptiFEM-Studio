@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 - Add searchable workspace actions, direct dimension edits, material previews, narrow gap suggestions and a convergence drawer.
 
 - Extend 2D adaptive meshing to optical modes, channels, transient heat and custom equations with editable change targets and separate time checks.
@@ -189,7 +191,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.18.0
 [0.17.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.17.0
 [0.16.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.2
 [0.16.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.1
