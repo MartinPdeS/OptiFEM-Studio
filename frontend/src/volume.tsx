@@ -1,3 +1,6 @@
+import { useRunList } from "./studies";
+import { LiveDesign, type DraftListener } from "./LiveDesign";
+import { resonance } from "./engineering";
 import { frameAtTime, sampleSeries } from "./results/playback";
 import { ParameterDialog } from "./bindings";
 import { EditHistory, bindDimension } from "./geometry";
@@ -22,7 +25,7 @@ import { checks, type Finding } from "./checks";
 import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
 import {Vector3} from "three";
-import {Ruler,Grid2X2,ScanLine} from "lucide-react";
+import {Ruler,Grid2X2,ScanLine,Layers,Wind,Blend,SquareDashed,StretchHorizontal} from "lucide-react";
 import {PatternDialog,Commands} from "./ViewportTools";
 import {regionStats, sliceIntegral, probeTriangle} from "./inspection";
 import { captureVolume } from "./publication";
@@ -107,7 +110,7 @@ import {
 } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { Gallery } from "./gallery";
-import { ProbeTool, ResistivitySlope, Check, NumberBox, Choice, Group, ResultFields, Modal } from "./controls";
+import { ResistivitySlope, Check, NumberBox, Choice, Group, ProbeActions, ResultFields, Modal } from "./controls";
 import { color, download, numeric, parse } from "./model";
 import {
   Vec,
@@ -132,6 +135,15 @@ import { views, volumeFigure } from "./volumeView";
 import { SweepQueue, runJob } from "./solver";
 import "./volume.css";
 
+const fieldViews:Record<string,[typeof Box,string]> = {
+  Surface:[Box,"Inspect the outer faces of the solids."],
+  Slice:[Layers,"Read the field on a plane through the model."],
+  Clip:[SquareDashed,"Remove part of the model to reveal its interior."],
+  Isosurface:[Blend,"Show surfaces of equal field value."],
+  Volume:[Grid3X3,"Look through the field using a transparent volume."],
+  Streamlines:[Wind,"Trace paths through the vector field."],
+  Deformation:[StretchHorizontal,"Inspect motion from the mechanical solution."],
+};
 const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
 
 function meshDisplay(saved?: string): keyof typeof meshDisplays {
@@ -142,6 +154,7 @@ function meshDisplay(saved?: string): keyof typeof meshDisplays {
 const axes = ["x", "y", "z"];
 const kinds = { box: "Box", cylinder: "Cylinder", sphere: "Sphere", extrusion: "Extrusion" };
 export function VolumeStudio({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
+  const designListener=useRef<DraftListener>(null);
   const [toolbar, mountToolbar] = useState<HTMLDivElement | null>(null);
   const session = initial?.state;
   const [draft, set] = useState<Volume>(
@@ -197,6 +210,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [rectangle,outline]=useState<[Vec,Vec]|null>(null);
   const [segment,traceSegment]=useState<Vec[]>([]);
   const [placingProbe, setPlacingProbe] = useState(false);
+  useEffect(() => {
+    if (drawer !== "Probes") setPlacingProbe(false);
+  }, [drawer]);
   function inspect(point: Vec | null) {
     if(point)openDrawer("Probes");
     setPlacingProbe(false);
@@ -228,8 +244,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [configs, saveConfigs] = useState<{ name: string; project: Volume; study: Series }[]>(session?.configs ?? []);
   const [configName, titleConfig] = useState("");
   const [picking, setPicking] = useState<{ scope: number; method: FaceMode | null } | null>(null);
-  const [runs, store] = useState<Run[]>(session?.runs ?? []),
-    [runId, setRunId] = useState(session?.runId ?? 0),
+  const {runs, set: store, keptId, publish, pin, reset} = useRunList<Run>(session?.runs ?? [], session?.keptId);
+  const [runId, setRunId] = useState(session?.runId ?? 0),
     [refId, compareTo] = useState(session?.refId ?? 0);
   const inspector = useRef<(page: InspectorPage) => void>(null);
   const serial = useRef(Math.max(0, ...runs.map((r) => r.id)));
@@ -543,9 +559,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (record) edits.record(draft);
     if (solving) background.current = true;
     else active.current?.abort();
-    const saved = runs.find((r) => JSON.stringify(r.project) === snapshot);
+    if (!fitted?.fields.length) {
+      publish([]);
+      compareTo(0);
+    }
+    const saved = runs.find(r => r.id === keptId && JSON.stringify(r.project) === snapshot);
     setResult(fitted ?? saved?.data ?? null);
-    if (saved) setRunId(saved.id);
+    setRunId(saved?.id ?? 0);
     inspect(null);
     second(-1);
     set(ready);
@@ -611,7 +631,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
     titleConfig("");
-    store([]);
+    reset([]);
     summary([]);
     compareTo(0);
     hide([]);
@@ -732,8 +752,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     change(candidate);
     void calculate(false, { sizing: { model: prepare(candidate), region } });
   }
-  const adaptiveMetric = !draft.transient && !draft.equations &&
-    !Object.values(draft.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c)
+  const meshBoundContacts = Object.values(draft.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c);
+  const adaptiveMetric = !draft.transient && !draft.equations && !meshBoundContacts
     ? ({heat: "Peak above sink (K)", joule: "Joule power (W)", static: "Stored energy (J)",
         current: "Joule power (W)", wave: "Transmission", scattering: "Scattering (µm²)"})[draft.physics] : "";
   async function calculate(
@@ -792,7 +812,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           {model: draft, quantity: adaptiveMetric, tolerance: draft.adaptiveTarget}, "refine", controller.signal, status);
         if (controller.signal.aborted) return;
         const entry = {id: ++serial.current, project: model, data, time: new Date().toLocaleTimeString()};
-        store(old => [entry, ...old]);
+        publish([entry]);
         if (!background.current) {
           replace(model, selected, true, data);
           summary([]);
@@ -825,6 +845,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       const results:Run[]=outputs.map((data,i)=>({
         id:++serial.current,project:inputs[i],data,time:new Date().toLocaleTimeString()
       }));
+      if (batch && study.kind==="sweep" && study.key==="wavelength") {
+        const dip = draft.physics==="wave";
+        const metric = dip ? "Transmission" : "Scattering (µm²)";
+        const samples = results.map(({project,data}):[number,number] =>
+          [project.wavelength*1000,data.metrics.find(([name])=>name===metric)?.[1] ?? NaN]);
+        if (samples.every(row=>Number.isFinite(row[1]))) {
+          const estimate = resonance(samples,dip ? undefined : false);
+          for (const entry of results) entry.data = {...entry.data,spectrumReading:{metric,estimate}};
+        }
+      }
       if (batch && study.kind==="optimization") {
         const objective=study.objective!;
         const values=results.map(r=>r.data.metrics.find(([name])=>name===objective)?.[1]??NaN);
@@ -835,11 +865,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         const second=other?{parameter:other.key.startsWith("size")?draft.items[+other.key.slice(4)].name+" · size X":other.key,unit:parameters(draft)[other.key][1],values:results.map(r=>parameters(r.project)[other.key][0]),columns:study.count}:undefined;
         const optimization={second,objective,parameter,unit:parameters(draft)[study.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:study.goal??"max",robust:!!study.robust};
         for(const entry of results) entry.data={...entry.data,optimization};
-        store(prev=>[...results.slice().reverse(),...prev]);
+        publish(results.slice().reverse());
         if(!background.current){summary([]);displayRun(results[best]);}
         return;
       }
-      store(prev=>[...results.slice().reverse(),...prev]);
+      publish(results.slice().reverse());
       if(inputs[0]===draft && !background.current)setResult(outputs[0]);
       if (background.current) return;
       const first = results[0],
@@ -865,7 +895,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       if (batch && study.kind === "convergence") setResult(last.data);
       summary(report);
       displayRun(last);
-      const baseline = reference ?? runs[0];
+      const baseline = runs.find(r => r.id === keptId);
       if (
         inputs.length === 1 &&
         baseline &&
@@ -1111,7 +1141,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               state: {
                 runs,
                 runId: run?.id ?? 0,
-                refId,
+                refId, keptId,
                 selected,
                 fieldIndex,
                 timeIndex:timeline?frame:undefined,
@@ -1167,7 +1197,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           onBlur={(e) => {
             const name = e.target.value.trim() || draft.name;
             e.target.value = name;
-            if (name !== draft.name) replace({ ...draft, name });
+            if (name !== draft.name) {
+              edits.record(draft);
+              set({ ...draft, name });
+            }
           }}
         />
       </StudioBar>
@@ -1197,7 +1230,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             edits.future = [];
             const state = archive.state;
             serial.current = Math.max(0, ...state.runs.map((r) => r.id));
-            store(state.runs);
+            reset(state.runs, state.keptId);
             setRunId(state.runId);
             select(state.selected ?? -1);
             compareTo(state.refId);
@@ -1249,7 +1282,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           verified={({model,data})=>{
             if(model.format!==3 || !("volumes" in data))return;
             const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
-            store(old=>[entry,...old]);
+            publish([entry]);
             if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
             summary([]);
             displayRun(entry);
@@ -1278,6 +1311,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           restore={(i) => displayRun(runs[i])}
           remove={(i) => {
             store((old) => old.filter((_, j) => i !== j));
+            if (runs[i].id === keptId) pin(0, 0);
             if (runs[i].id === refId) compareTo(0);
           }}
         />
@@ -1317,6 +1351,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 </div>
               </div>
               {draft.items.length > 0 && regions}
+              <LiveDesign model={draft} selected={selected} listener={designListener} busy={solving}/>
               {multi >= 0 && (
                 <Group name={"Combine with " + p.items[multi].name}>
                   <div className="segments3">
@@ -1849,7 +1884,22 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
                 Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
               </div>}
-              {mesh && <MeshQuality model={draft} result={mesh} />}
+              {mesh && <MeshQuality model={draft} result={mesh} busy={checkingSize || solving || renderedPosition !== position}
+                highlighted={figure?.flaggedCells.length}
+                unavailable={wave || scattering ? "Use region sizing for wave and scattering meshes."
+                  : quality !== "wire" ? "Choose Elements to see and refine poor cells."
+                  : !figure?.flaggedCells.length ? "Choose Full mesh to see poor cells outside this view."
+                  : meshBoundContacts ? "Replace triangle contacts with named boundaries before refining."
+                  : (draft.bisections?.length ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again."
+                  : undefined}
+                refine={() => {
+                  if (!figure?.flaggedCells.length) return;
+                  const cells = figure.flaggedCells.slice();
+                  if (cells.length > 1500) cells.sort((a, b) => mesh.ratios[a] - mesh.ratios[b]);
+                  const model = structuredClone(draft);
+                  (model.bisections ??= []).push({mesh: mesh.meshId, cells: cells.slice(0, 1500)});
+                  void calculate(false, {sizing: {model}});
+                }} />}
               {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
             </>
           )}
@@ -1943,7 +1993,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
                   </div>}
                   {field && (
-                    <ResultFields
+                    <ResultFields model={run.project} points={run.data.points} cells={run.data.cells}
                       label="3D field"
                       fields={run.data.fields}
                       run={run.id}
@@ -1957,18 +2007,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       field={field}
                       min={min}
                       max={max}
-                      locate={value => {
-                        const at = extremePoint(run.data, field, value);
-                        if (!at) return;
-                        inspect(at);
-                        if (boxed) setBounds(undefined);
-                        if (view === "Slice" || view === "Clip") {
-                          const n = options.normal;
-                          const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
-                            n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
-                          move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
-                        }
-                      }}
                     />
                   )}
                 {view === "Clip" && <Group>
@@ -1977,7 +2015,30 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     onChange={enabled=>setBounds(enabled ? [[-.35,-.35,-.35],[.35,.35,.35]] : undefined)}/>
                   {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
                 </Group>}
+                  {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
+                    <small>{run.data.spectrumReading.metric} · sweep</small><br/>
+                    {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
+                      <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {numeric(run.data.spectrumReading.estimate.center)} nm · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
+                      <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
+                  </div>}
                   {field && <MeasurementSummary data={run.data} field={field}/>}
+                  <section className="capture">
+                    {keptId ? <>
+                      <div className="spread">
+                        <span>Reference · Run {keptId}</span>
+                        <button title="Clear reference" onClick={() => {
+                          pin(0, run.id);
+                          if (refId === keptId) compareTo(0);
+                        }}><Trash2 /></button>
+                      </div>
+                      {keptId !== run.id && <button className="replace" onClick={() => {
+                        pin(run.id, run.id);
+                        compareTo(0);
+                      }}>Replace with run {run.id}</button>}
+                    </> : <button className="outline" onClick={() => pin(run.id, run.id)}>
+                      <Camera /> Keep as reference
+                    </button>}
+                  </section>
                   {stale && (
                     <div className="stale3">
                       Viewing saved inputs{" "}
@@ -2184,7 +2245,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         />
         <section className="v-center">
           <StudioTools target={mode === "Geometry" || mode === "Mesh" ? toolbar : null}>
-          <div className="v-tools" hidden={!hasTools || (mode==="Geometry"&&presentation)}>
+          <div className="v-tools" data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
             {mode === "Geometry" && (
               <fieldset className="cad-tools" disabled={presentation}>
                 {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
@@ -2232,19 +2293,15 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   {meshDisplays[key]}
                 </button>
               ))}
-            {mode === "Results" && viewing && view !== "Streamlines" && view !== "Deformation" && (
-              <><ProbeTool help="Click to place a probe or drag a profile between two points. Drag a numbered pin to move it. Add three points for a triangle in Integrals." active={placingProbe} toggle={() => {setPlacingProbe(!placingProbe);selectArea(false);outline(null);traceSegment([])}} />
-              {view==="Slice"&&!options.cross&&<button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-                aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}</>
-            )}
             {mode === "Results" &&
-              field &&
-              views
+              field && <div className="result-group view-choices" role="group" aria-label="Field view">{views
                 .slice(2)
                 .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !reference)))
-                .map((v) => (
+                .map((v) => {
+                  const [Icon,help] = fieldViews[v];
+                  return (
                   <button
-                    key={v}
+                    key={v} aria-label={v} data-help={help}
                     aria-pressed={view === v}
                     onClick={() => {
                       if (v==="Deformation") {
@@ -2263,19 +2320,21 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       show(v);
                     }}
                   >
-                    {v}
+                    <Icon/><span>{v}</span>
                   </button>
-                ))}
+                  );
+                })}</div>}
+              {mode==="Results" && viewing && view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
+                aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
             <span className="grow" />
             {viewing && (
               <button
                 className="plot-trigger"
                 popoverTarget="plot-settings"
                 aria-label="Plot settings"
-                title="Plot settings"
+                data-help="Adjust the color scale and options for this view."
               >
                 <SlidersHorizontal />
-                <span>Plot settings</span>
               </button>
             )}
           </div>
@@ -2490,6 +2549,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               <p>Enable WebGL 2 for 3D rendering. Solves and exports remain available.</p>
             ) : cad ? (
               <Cad
+                preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
                 p={draft}
                 r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
                 mode={mode}
@@ -2833,6 +2893,27 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit="K" seek={seek}/>
               </section>,
               Probes:<section className="measure3">
+                    {field && <ProbeActions min={min} max={max} active={placingProbe}
+                      help="Click to place a point or drag a line for a profile. Escape cancels."
+                      toggle={view === "Streamlines" || view === "Deformation" ? undefined : () => {
+                        setPlacingProbe(!placingProbe);
+                        selectArea(false);
+                        outline(null);
+                        traceSegment([]);
+                      }}
+                      locate={value => {
+                        const at = extremePoint(run.data, field, value);
+                        if (!at) return;
+                        inspect(at);
+                        if (boxed) setBounds(undefined);
+                        if (view === "Slice" || view === "Clip") {
+                          const n = options.normal;
+                          const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
+                            n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
+                          move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
+                        }
+                      }}
+                    />}
                         {field && <ProbeInput key={"probe-"+run.id} size={p.size} add={inspect} />}
                         {field &&
                           probes.map((probe, i) => (

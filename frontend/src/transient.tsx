@@ -36,8 +36,8 @@ export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project)
   );
 }
 
-export function Timeline({ duration, last, index, seek, unit="ns", volume=false, light=false, title="" }: {
-  unit?: string; volume?:boolean; light?:boolean; title?:string;
+export function Timeline({ allowExport=true, duration, last, index, seek, unit="ns", volume=false, light=false, title="" }: {
+  allowExport?: boolean; unit?: string; volume?:boolean; light?:boolean; title?:string;
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
   const [playing, play] = useState(false);
@@ -168,7 +168,7 @@ export function Timeline({ duration, last, index, seek, unit="ns", volume=false,
         aria-valuetext={numeric(duration * index / last) + " "+unit}
         onChange={e => {play(false); seek(+e.target.value)}} />
       <output>{numeric(duration * index / last)} / {numeric(duration)} {unit}</output>
-      {failure || (supported && <button aria-label={recording ? "Stop recording" : "Export animation"}
+      {failure || (supported && (allowExport || recording) && <button aria-label={recording ? "Stop recording" : "Export animation"}
         data-help="Record one playback of the active field and save it as a video."
         onClick={()=>{
           play(false);

@@ -71,6 +71,7 @@ type Props = {
   active: boolean;
   busy: boolean;
   light: boolean;
+  preview: (draft?:Project)=>void;
   commit: (p: Project, index: number) => void;
   select: (key: Selection) => void;
   placingProbe: boolean;
@@ -368,11 +369,7 @@ export function Drawing(props: Props) {
         const id = modelData.labels[i];
         ctx.fillStyle = field
           ? shade(normalize(field.values[i]))
-          : modelData.quality[i] < 0.1
-            ? "#ff504b"
-            : id
-              ? color(id - 1)
-              : "#283b50";
+          : id ? color(id - 1) : "#283b50";
         ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : "rgba(181,212,237,.6)";
         ctx.beginPath();
         ctx.moveTo(...points[a]);
@@ -382,6 +379,22 @@ export function Drawing(props: Props) {
         if (!corners) ctx.fill();
         ctx.stroke();
       });
+      if (view === "mesh") {
+        // Draw last so the wireframe cannot cover subpixel slivers.
+        ctx.beginPath();
+        modelData.quality.forEach((value, i) => {
+          if (value >= 0.1) return;
+          const [a, b, c] = modelData.cells[i];
+          ctx.moveTo(...points[a]);
+          ctx.lineTo(...points[b]);
+          ctx.lineTo(...points[c]);
+          ctx.closePath();
+        });
+        ctx.fillStyle = ctx.strokeStyle = "#ff4056";
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+      }
       if (view === "mesh" && modelData.cells[props.selectedCell]) {
         const [a, b, c] = modelData.cells[props.selectedCell];
         ctx.beginPath();
@@ -1290,6 +1303,7 @@ export function Drawing(props: Props) {
         }
       }
       draw();
+      if (drag.original && !copyOnMove) props.preview(p);
       if (drag.edge) canvas.style.cursor = drag.edge.axis === "x" ? "ew-resize" : "ns-resize";
       else if (moving.length && drag.original) canvas.style.cursor = "grabbing";
     };
@@ -1326,6 +1340,7 @@ export function Drawing(props: Props) {
       rotation = false;
       align = null;
       if (!drag) return;
+      props.preview();
       const movement = drag;
       drag = null;
       if (movement.pan) {
@@ -1361,6 +1376,7 @@ export function Drawing(props: Props) {
       }
     };
     canvas.onpointercancel = () => {
+      props.preview();
       p.items = copy(props.project.items);
       rotation = false;
       align = null;

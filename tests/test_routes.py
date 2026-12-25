@@ -55,6 +55,27 @@ def test_builder_routes(blank_project):
     assert client.post("/api/section/mesh", json=blank_project).status_code == 400
 
 
+def test_quality_pass(blank_project):
+    """Refine interface slivers locally and preserve a uniform electric field."""
+    blank_project["physics"] = dict(optical=False, electric="static", heat=False)
+    blank_project["items"] = [dict(kind="circle", w=0.45, h=0.45, x=0, y=0, op="layer", mat=blank_project["bg"])]
+    original = calculate(project=blank_project, solve=False)
+    assert min(original["quality"]) < 0.1
+    blank_project["qualityPasses"] = 1
+    refined = calculate(project=blank_project, solve=False)
+    assert min(refined["quality"]) > min(original["quality"])
+    assert len(original["cells"]) < len(refined["cells"]) < 2 * len(original["cells"])
+    retained = set(map(tuple, refined["cells"]))
+    assert all(tuple(cell) not in retained for cell, quality in zip(original["cells"], original["quality"]) if quality < 0.1)
+    assert set(refined["labels"]) == {0, 1}
+    solved = calculate(project=blank_project, solve=True)
+    assert solved["cells"] == refined["cells"]
+    np.testing.assert_allclose(solved["fields"][1]["values"], 1e6, rtol=1e-8)
+    for invalid in (-1, 9, True, 0.5):
+        with pytest.raises(ValueError, match="quality passes"):
+            calculate(project=dict(blank_project, qualityPasses=invalid), solve=False)
+
+
 def test_editor_voltage_scaling(blank_project):
     """Doubling bias quadruples Joule power and raises the optical index."""
     mesh = calculate(project=blank_project, solve=False)

@@ -74,8 +74,8 @@ Publishing a study
 ------------------
 
 Under **Results → Publish**, choose **Mesh and field** or **Mesh overlay**
-for a 2D report, SVG or PNG. In **Explore → Phase & vectors**, select E
-or H and download **Animated SVG**. Open the file in an SVG animation
+for a 2D report, SVG or PNG. In **Results → Phase**, select E
+or H and choose **Export → Animated SVG**. Open the file in an SVG animation
 viewer. The animation reconstructs the transverse phasor over one period.
 Its playback speed is illustrative. For a 3D slice, turn on **Transparent
 solids** in plot settings to see where the cut crosses the model.
@@ -90,7 +90,7 @@ Time-dependent 3D heating
 #. Click **Solve**. Select **Temperature** and scrub the time bar.
    With the example defaults, the peak reaches about 308 K after
    1 µs. Open **Time history** to inspect the domain center.
-   Use **Place probe** for another location. **Export trace** saves
+   Use **Probes → Place probe** for another location. **Export trace** saves
    the most recent probe's interpolated temperature in K against ns.
 #. Select **Isosurface**. The level remains fixed during playback.
    Studio clips each tetrahedron at the threshold and integrates the

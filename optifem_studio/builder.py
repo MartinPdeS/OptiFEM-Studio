@@ -202,14 +202,29 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         points = space.points.copy()
         points[:, 1] = 0.5 * size[1] * 1e-6 * np.sin(np.pi * points[:, 1] / (size[1] * 1e-6))
         space = OptiFEM.FunctionSpace(points=points, cells=space.cells)
+    passes = project.get("qualityPasses", 0)
+    if type(passes) is not int or not 0 <= passes <= 8:
+        raise ValueError("Choose zero to eight mesh quality passes.")
+    labels = section.labels
+    for level in range(passes + 1):
+        triangles = space.points[space.cells]
+        sides = np.roll(triangles, -1, axis=1) - triangles
+        twice_area = np.abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
+        quality = 2 * np.sqrt(3) * twice_area / np.sum(sides**2, axis=(1, 2))
+        if level == passes or quality.min() >= 0.1:
+            break
+        # The engine also splits neighbours sharing a bisected edge.
+        space = space.refine(marked=quality < 0.1)
+        if len(space.cells) > triangle_limit:
+            raise ValueError(f"Local refinement exceeds the limit of {triangle_limit:,} triangles. Reduce the base resolution.")
+        labels = labels[space.parent_cells]
+    if passes:
+        section = replace(section, space=space, labels=labels)
     fields = []
     metrics = []
     observables = []
-    result = dict(resolution=resolution, triangleLimit=triangle_limit, engine=OptiFEM.__version__,points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
-    triangles = space.points[space.cells]
-    sides = np.roll(triangles, -1, axis=1) - triangles
-    twice_area = np.abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
-    result["quality"] = (2 * np.sqrt(3) * twice_area / np.sum(sides**2, axis=(1, 2))).tolist()
+    result = dict(resolution=resolution, triangleLimit=triangle_limit, engine=OptiFEM.__version__, points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=labels.tolist(), fields=fields, metrics=metrics, observables=observables)
+    result["quality"] = quality.tolist()
     result["seconds"] = perf_counter() - start
     if not solve:
         return result

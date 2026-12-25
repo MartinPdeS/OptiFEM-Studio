@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export * from "./src/polygonSnap"; export * from "./src/results/playback"; export * from "./src/geometry"; export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/engineering"; export * from "./src/polygonSnap"; export * from "./src/results/playback"; export * from "./src/geometry"; export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -13,7 +13,7 @@ const built = await build({
   write: false,
 });
 const {
-  assessSolution, spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
+  resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
   sampledOptimum, designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, recoverVolume, saveDraft, runJob,
@@ -637,6 +637,21 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  assert.ok(Math.abs(face.integral/face.area-patch.map(scalar).reduce((a,b)=>a+b)/3)<1e-12);
  assert.ok(Math.abs(probeTriangle(mesh,traceField,[...patch].reverse()).flux+.24)<1e-12);
  assert.equal(probeTriangle(mesh,field,[patch[0],patch[0],patch[2]]),undefined);
+ const flagged={...mesh,labels:mesh.cells.map(()=>0),ratios:mesh.cells.map((_,i)=>i ? .1 : .05),quality:{minimum:.05}};
+ const preview={size:[1,1,1],grid:[2,2,2],items:[]};
+ for (const meshView of ["Full mesh","Solids","Full mesh"]) {
+   const figure=volumeFigure(preview,flagged,"Mesh",undefined,2,.5,.5,false,-1,{quality:"wire",meshView},[]);
+   assert.deepEqual(figure.flaggedCells,meshView==="Solids" ? [] : [0]);
+   const hot=figure.data.find(layer=>layer.name==="Low quality");
+   if(meshView==="Solids") assert.equal(hot,undefined);
+   else {
+     assert.equal(hot.triangles.length,4);
+     assert.ok(hot.triangles.every(face=>face[4]===0));
+   }
+ }
+ const sliced=volumeFigure(preview,{...flagged,ratios:mesh.cells.map(()=>.05)},"Mesh",undefined,2,.25,.5,false,-1,{quality:"wire",meshView:"Section"},[]);
+ assert.deepEqual(sliced.flaggedCells,[...new Set(sliced.cut.owners)]);
+ assert.ok(sliced.flaggedCells.length>0);
  const electric={...field,name:"Electric field",unit:"V/m",vectors:mesh.cells.map(()=>[100,0,0])};
  const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
    "Streamlines",electric,0,.5,.5,false,-1,{probeSeeds:true,mobility:1e-4},[[0,0,0]]).trajectories[0];
@@ -1060,3 +1075,31 @@ for (const sign of [-1, 1]) {
     assert.ok(Math.abs(resized.center - sign * resized.size / 2 - (0.25 - sign / 2)) < 1e-12);
   }
 }
+// A 15 Hz crossflow past a 2 mm post at 150 mm/s gives St = 0.2.
+const wakeModel=project("Cylinder wake");
+const downstream={cells:[[0,1,2]],points:[[-510,0],[-490,0],[-500,10]]};
+const recording={duration:200,frames:Array.from({length:25},(_,i)=>[{planar:[[0,60*Math.sin(i*Math.PI/4-.4)]]}])};
+const measuredWake=wakeReading(wakeModel,recording,downstream);
+assert.ok(Math.abs(measuredWake.hz-15)<1e-10);
+assert.ok(Math.abs(measuredWake.strouhal-.2)<1e-10);
+assert.match(wakeReading(wakeModel,{...recording,frames:recording.frames.slice(0,9)},downstream).warning,/cycles/);
+assert.match(wakeReading(wakeModel,{...recording,frames:recording.frames.map(()=>recording.frames[0])},downstream).warning,/Weak/);
+const line=Array.from({length:41},(_,i)=>[1550+(i-20)*.25,1/(1+((i-20)*.25)**2)]);
+for(const values of [line,line.map(([x,y])=>[x,1-y]).reverse()]){
+  const estimate=resonance(values);
+  assert.equal(estimate.center,1550);
+  assert.ok(Math.abs(estimate.q/775-1)<.05);
+}
+assert.match(resonance(line.filter((_,i)=>!(i%5))),/samples/);
+assert.match(resonance([[1,0],[2,1],[3,0],[4,1],[5,0]]),/Isolate/);
+assert.match(resonance([[1,1],[2,1],[3,1],[4,1],[5,1]]),/interior/);
+const bridgeModel=project("Current bottleneck");
+const pathFields=["Temperature","Joule heating","Potential"].map(name=>({name}));
+assert.deepEqual(stages(bridgeModel,pathFields).map(s=>s.index),[2,1,0]);
+assert.deepEqual(stages({...bridgeModel,coupling:{joule:false}},pathFields),[]);
+const loopFields=["Temperature","|E total|","Index shift","Absorbed power density","Displacement"].map(name=>({name}));
+const feedbackPath=stages({format:3,physics:"scattering",irradiance:1,opticalFeedback:{}},loopFields);
+assert.deepEqual(feedbackPath.map(s=>s.index),[1,3,0,4,2]);
+assert.equal(feedbackPath.at(-1).loop,true);
+assert.match(assessSolution({...accurate,heatImbalance:2}).guidance[0],/sinks/);
+assert.deepEqual(assessSolution(accurate).guidance,[]);

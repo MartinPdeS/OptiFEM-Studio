@@ -80,6 +80,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  spectrumReading?: {metric:string; estimate:string | {center:number; width:number; q:number; minimum:boolean}};
   optimization?:{second?:{parameter:string;unit:string;values:number[];columns:number};objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];

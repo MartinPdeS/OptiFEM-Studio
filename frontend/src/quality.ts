@@ -40,5 +40,15 @@ export function assessSolution(data:Result|VolumeResult,findings=0){
     !boundaries.length && "boundary values",
     !balances.some(([,v])=>v!==undefined) && "balance",
   ].filter((value): value is string => !!value);
-  return {checks,status,findings,mesh,missing};
+  const guidance = new Set<string>();
+  for (const check of checks) {
+    if (check.pass) continue;
+    if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
+    else if (check.label.endsWith("boundary error")) guidance.add("Inspect prescribed values on shared edges and verify the units of fixed conditions.");
+    else if (check.label==="Flow imbalance") guidance.add("Check inlet and outlet clearance. Refine the smallest open gap and compare the fluxes again.");
+    else if (check.label==="Heat imbalance") guidance.add("Compare integrated heating with the heat removed at sinks. Check the source units and refine near the heat source.");
+    else if (check.label==="Current imbalance" || check.label==="Charge imbalance") guidance.add("Check the two electrodes for unintended contact and refine the gap between them.");
+    else guidance.add("Check port or exterior spacing. Vary the mesh and the absorbing layer thickness separately.");
+  }
+  return {checks,status,findings,mesh,missing,guidance:[...guidance]};
 }

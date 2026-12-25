@@ -1,11 +1,11 @@
 import { fieldRange, peakMagnitude } from "./fieldScale";
 import { Options } from "./options";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
 import { palettes, Reference, Palette } from "./analysis";
 import { FieldMap } from "./FieldPlots";
-import { Check, NumberBox } from "./controls";
-import { Download, Printer, Play, Pause } from "lucide-react";
+
+import { ChevronDown, Download, FileImage, Film, Printer, Play, Pause } from "lucide-react";
 
 // Rasterize the triangles on an equal-spacing physical grid. No nearest-centroid lookup across interfaces.
 function raster(p: Project, data: Result, values: number[], smooth: boolean) {
@@ -56,18 +56,21 @@ export function Lab({
   data,
   field,
   refRun,
-  other,
-  light,
+  other = -1,
+  style,
+  limits,
   map,
 }: {
   p: Project;
   data: Result;
   field: number;
-  refRun: Reference | null;
-  other: number;
-  light: boolean;
+  refRun?: Reference;
+  other?: number;
+  limits?: [number,number] | null;
+  style: "Surface"|"Phase"|"Relative";
   map: Palette;
 }) {
+  const exportId = useId();
   const lab = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const preparePrint = () => {
@@ -84,28 +87,20 @@ export function Lab({
     window.addEventListener("beforeprint", preparePrint);
     return () => window.removeEventListener("beforeprint", preparePrint);
   }, []);
-  const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
-  const [style, display] = useState("Map"),
-    [smooth, interpolate] = useState(false),
-    [lines, contour] = useState(false),
-    [limits, bounds] = useState<[number, number] | null>(null);
+  const [smooth, interpolate] = useState(false);
+  const [lines, contour] = useState(false);
   const [phase, rotate] = useState(0),
     [animate, play] = useState(false),
     [component, vector] = useState("E"),
     [freq, speed] = useState(1);
-  const [start, mark] = useState<Point>([-p.w * 0.4, 0]),
-    [end, finish] = useState<Point>([p.w * 0.4, 0]),
-    [first, begin] = useState(true);
-  const [count, levels] = useState(10),
-    surface = style === "3D surface",
-    cut = style === "Line cut",
-    vectors = style === "Phase & vectors";
+  const surface = style==="Surface", vectors = style==="Phase", delta = style==="Relative";
   const f = data.fields[field],
     mode = Math.max(0, Number(f.name.match(/Mode (\d+)/)?.[1] ?? 1) - 1),
     phasors = data.phasors?.[mode];
-  const delta = style === "Difference" || style === "Relative (%)";
+
   const [low, high] = useMemo(() => fieldRange(f.values), [f]);
   const grid = useMemo(() => {
+    if(vectors)return {x:[],y:[],z:[]};
     const g = raster(p, data, f.values, smooth);
     if (delta && refRun && other >= 0) {
       const ref = raster(p, refRun.data, refRun.data.fields[other].values, smooth);
@@ -113,59 +108,37 @@ export function Lab({
       g.z = g.z.map((row, i) =>
         row.map((v, j) => {
           const a = ref.z[i][j];
-          return style === "Difference" ? v - a : Math.abs(a) > max * 1e-9 ? (100 * (v - a)) / Math.abs(a) : NaN;
+          return Math.abs(a) > max * 1e-9 ? (100 * (v - a)) / Math.abs(a) : NaN;
         }),
       );
     }
     return g;
-  }, [data, p, f, smooth, refRun, other, style, delta]);
-  const unit = style === "Relative (%)" ? "%" : f.unit;
+  }, [data, p, f, smooth, refRun, other, vectors, delta]);
+  const unit = delta ? "%" : f.unit;
   const fig = useMemo(() => {
     const max = delta ? Math.max(1e-30, ...grid.z.flat().filter(Number.isFinite).map(Math.abs)) : 0;
-    const [min, upper] = limits ?? (delta ? [-max, max] : [low, high]);
+    const [min, upper] = delta ? [-max, max] : limits ?? [low, high];
     const colors = delta ? ["#215baa", "#eef2f6", "#be3837"] : palettes[map];
-    return {...grid,unit,limits:[min,upper],colors,surface,contours:lines?count:0,segment:cut?[start,end]:undefined,
+    return {...grid,unit,limits:[min,upper],colors,surface,contours:lines?10:0,
       bounds:[[-p.w/2,-p.h/2],[p.w/2,p.h/2]] as [Point,Point]};
-  }, [grid, limits, low, high, style, lines, surface, start, end, cut, count, light, map, delta, unit]);
+  }, [grid, limits, low, high, lines, surface, map, delta, unit, p.w, p.h]);
   const frame = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (!animate || !vectors) return;
     const t = setInterval(() => rotate((v) => (v + 12 * freq) % 360), 60);
     return () => clearInterval(t);
   }, [animate, vectors, freq]);
+  useEffect(()=>{ if(!vectors) play(false); },[vectors]);
   const offset = component === "E" ? 0 : 6;
   const scale = useMemo(
     () =>
       Math.max(
         1e-30,
-        ...(phasors ?? []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),
+        ...(vectors && phasors ? phasors : []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),
       ),
-    [phasors, offset],
+    [phasors, offset, vectors],
   );
   const angle = (phase * Math.PI) / 180;
-  const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
-  const samples = useMemo(() => {
-    if (!cut || !length) return [];
-    const segments: number[][] = [];
-    data.cells.forEach((cell, i) => {
-      const hits: number[] = [];
-      cell.forEach((j, k) => {
-        const [x, y] = data.points[j],
-          [a, b] = data.points[cell[(k + 1) % 3]];
-        const dx = end[0] - start[0],
-          dy = end[1] - start[1],
-          cross = (x - start[0]) * dy - (y - start[1]) * dx,
-          cross2 = (a - start[0]) * dy - (b - start[1]) * dx;
-        if (cross > 0 === cross2 > 0) return;
-        const t = cross / (cross - cross2);
-        hits.push(((x + t * (a - x) - start[0]) * dx + (y + t * (b - y) - start[1]) * dy) / length);
-      });
-      const a = Math.max(0, Math.min(...hits)),
-        b = Math.min(length, Math.max(...hits));
-      if (b - a > 1e-12 * length) segments.push([a, b, f.values[i]]);
-    });
-    return segments.sort(([a], [b]) => a - b);
-  }, [cut, start, end, f, length, data]);
   function animation() {
     if (!frame.current || !phasors) return;
     const image = frame.current.cloneNode(true) as SVGSVGElement;
@@ -237,41 +210,22 @@ export function Lab({
   return (
     <div ref={lab} className="field-lab">
       <div className="lab-tools">
-        <Options
-          label="View type"
-          value={style}
-          onPick={(nextValue) => {
-            display(nextValue);
-            bounds(null);
-          }}
-        >
-          {[
-            "Map",
-            ...(webgl ? ["3D surface"] : []),
-            "Line cut",
-            ...(phasors ? ["Phase & vectors"] : []),
-            ...(other >= 0 ? ["Difference", "Relative (%)"] : []),
-          ].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </Options>
         {vectors ? (
           <>
             <Options label="Vector field" value={component} onPick={(nextValue) => vector(nextValue)}>
               <option>E</option>
               <option>H</option>
             </Options>
-            <button onClick={animation}>Animated SVG</button>
-            <button onClick={() => play(!animate)}>{animate ? <Pause /> : <Play />}Phase</button>
+            <button aria-label={animate?"Pause phase":"Play phase"} onClick={() => play(!animate)}>{animate ? <Pause /> : <Play />}</button>
             <input
               type="range"
               min={0}
               max={359}
               aria-label="Phase"
               value={phase}
-              onChange={(e) => rotate(+e.target.value)}
+              onChange={(e) => {play(false);rotate(+e.target.value)}}
             />
-            {Math.round(phase)}°
+            <output>{Math.round(phase)}°</output>
             <select aria-label="Speed" value={freq} onChange={(e) => speed(+e.target.value)}>
               <option value=".5">½×</option>
               <option value="1">1×</option>
@@ -280,72 +234,26 @@ export function Lab({
           </>
         ) : (
           <>
-            <Check label="Interpolate" value={smooth} onChange={interpolate} />
-            <Check label="Contours" value={lines} onChange={contour} />
-            {lines && !surface && (
-              <input
-                title="Contour count"
-                type="range"
-                min="2"
-                max="30"
-                value={count}
-                onChange={(e) => levels(+e.target.value)}
-              />
-            )}
-            {!delta && (
-              <>
-                <NumberBox
-                  label="Min"
-                  fixedUnit unit={unit}
-                  value={limits?.[0] ?? low}
-                  max={limits?.[1] ?? high}
-                  onChange={(v) => bounds([v, limits?.[1] ?? high])}
-                />
-                <NumberBox
-                  label="Max"
-                  fixedUnit unit={unit}
-                  min={limits?.[0] ?? low}
-                  value={limits?.[1] ?? high}
-                  onChange={(v) => bounds([limits?.[0] ?? low, v])}
-                />
-                <button onClick={() => bounds(null)}>Auto</button>
-              </>
-            )}
+            <button aria-pressed={smooth} onClick={()=>interpolate(!smooth)} data-help="Average adjacent cells at each node. This can soften jumps at interfaces.">Interpolate</button>
+            <button aria-pressed={lines} onClick={()=>contour(!lines)} data-help="Draw lines of equal field value.">Contours</button>
           </>
         )}
-        <button onClick={save}>
-          <Download />
-          SVG
+        <div className="grow"/>
+        <button className="export-trigger" aria-label="Export" popoverTarget={exportId} data-help="Export the current viewport as a figure or print it.">
+          <Download /><span>Export</span><ChevronDown />
         </button>
-        <button onClick={() => window.print()}>
-          <Printer />
-          PDF
-        </button>
+        <div key={style} id={exportId} className="view-exports" popover="auto" role="group" aria-label="Export viewport"
+          onClickCapture={event => {
+            if ((event.target as Element).closest("button")) event.currentTarget.hidePopover();
+          }}>
+          <button onClick={save} data-help="Download the current view as an SVG figure."><FileImage /> SVG</button>
+          {vectors && phasors && <button onClick={animation} data-help="Download one repeating cycle at the selected playback speed."><Film /> Animated SVG</button>}
+          <button onClick={() => window.print()} data-help="Choose Save as PDF in the browser print dialog."><Printer /> Print / PDF</button>
+        </div>
       </div>
-      <p>
-        {!webgl && "3D requires WebGL 2 · "}
-        {vectors
-          ? "Mode " +
-            (mode + 1) +
-            " · Re(" +
-            component +
-            "⊥ exp(−iωt)) · longest arrow scale " +
-            numeric(scale) +
-            " " +
-            (component === "E" ? "V/m" : "A/m")
-          : f.name +
-            " · " +
-            unit +
-            " · " +
-            (smooth ? "Area-weighted nodal interpolation" : "Sampled cells") +
-            (cut
-              ? " · Click " + (first ? "start" : "end") + " point. Profile uses raw cells."
-              : delta
-                ? style === "Difference"
-                  ? " · Current − reference"
-                  : " · 100 × (current − reference) / |reference| · masked below 10⁻⁹ of peak"
-                : "")}
-      </p>
+      <small className="field-caption">{vectors
+        ? "Mode "+(mode+1)+" · "+component+"⊥ · arrow scale "+numeric(scale)+(component==="E"?" V/m":" A/m")
+        : delta ? "100 × (current − reference) / |reference| · masked below 10⁻⁹ of peak" : f.name+" · "+unit}</small>
       {vectors && phasors ? (
         <svg
           className="vector-view"
@@ -392,47 +300,7 @@ export function Lab({
           })}
         </svg>
       ) : (
-        <FieldMap
-          field={fig}
-          click={
-            cut
-              ? ({ x, y }) => {
-                  (first ? mark : finish)([x, y]);
-                  begin(!first);
-                }
-              : undefined
-          }
-        />
-      )}
-      {cut && (
-        <>
-          <div className="row">
-            {length.toFixed(5)} µm
-            <button
-              onClick={() =>
-                download(
-                  ["start_um,end_um,value_" + unit, ...samples.map((row) => row.join(","))].join("\n"),
-                  "line.csv",
-                )
-              }
-            >
-              Export cut
-            </button>
-          </div>
-          <svg viewBox="0 0 1000 90" preserveAspectRatio="none" className="cut">
-            {samples.map(([a, b, v], i) => (
-              <line
-                key={i}
-                x1={(a / length) * 1000}
-                x2={(b / length) * 1000}
-                y1={86 - ((v - low) / (high - low || 1)) * 82}
-                y2={86 - ((v - low) / (high - low || 1)) * 82}
-                stroke="var(--blue)"
-                strokeWidth="2"
-              />
-            ))}
-          </svg>
-        </>
+        <FieldMap field={fig} />
       )}
     </div>
   );

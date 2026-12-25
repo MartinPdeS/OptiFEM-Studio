@@ -48,6 +48,7 @@ export type Project = {
   transient?: { duration: number; steps: number; initial: number; profile: "uniform" | "pulses" };
   bend?: { radius: number; absorber: number };
   coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
+  qualityPasses?: number;
   adaptiveMesh?: boolean;
   adaptiveTarget?: number;
   adaptiveStrips?: [number[], number[]];
@@ -227,7 +228,9 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  if (qualityPasses !== undefined && (!Number.isInteger(qualityPasses) || qualityPasses < 0 || qualityPasses > 8))
+    throw Error("Invalid mesh quality pass count.");
   if (adaptiveTarget !== undefined && !(Number.isFinite(adaptiveTarget) && adaptiveTarget >= 0.001 && adaptiveTarget <= 25)) throw Error("Invalid adaptive target.");
   if (adaptiveStrips !== undefined && (!Array.isArray(adaptiveStrips) || adaptiveStrips.length !== 2 ||
       adaptiveStrips.some(axis => !Array.isArray(axis) || axis.length > 256 || axis.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)))) throw Error("Invalid adaptive strips.");

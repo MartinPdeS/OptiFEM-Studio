@@ -44,6 +44,7 @@ export type VolumeState = {
   runs: Run[];
   runId: number;
   refId: number;
+  keptId?: number;
   fieldIndex: number;
   view: string;
   axis: number;

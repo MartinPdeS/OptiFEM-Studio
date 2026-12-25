@@ -420,6 +420,14 @@
 .mesh-stats .warn {
   color: var(--warn, #e6984e);
 }
+.mesh-quality .refine-poor {
+  width:100%;
+  margin:8px 0;
+  background:var(--tint);
+  color:var(--ink);
+  gap:8px;
+}
+.refine-poor span {width:9px;height:9px;border-radius:2px;background:#ff4056}
 .mesh-quality .quality-bars {
   height: 52px;
   background: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 18px);

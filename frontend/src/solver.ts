@@ -30,7 +30,7 @@ const timings = new Map<string, Map<number, number>>();
 export function solveTiming(model: Project | Volume, cells: number, measured?: number) {
   if (!cells || (model.format === 2 ? model.adaptiveMesh : model.adaptiveTarget || model.physics === "scattering")) return;
   const key = model.format === 2
-    ? JSON.stringify({...model, study:{...model.study,res:undefined}, adaptiveStrips:undefined,featureResolution:undefined})
+    ? JSON.stringify({...model, study:{...model.study,res:undefined}, adaptiveStrips:undefined,qualityPasses:undefined,featureResolution:undefined})
     : JSON.stringify({...model,grid:undefined,featureSizing:undefined,bisections:undefined});
   const samples = timings.get(key) ?? new Map<number,number>();
   if (measured !== undefined && measured > 0 && Number.isFinite(measured)) {

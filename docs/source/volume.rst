@@ -3,7 +3,7 @@ Solve a three-dimensional volume
 
 Choose **New 3D model** on the home screen or go directly to
 ``http://127.0.0.1:8050/?volume``. The three spatial coordinates are
-independent. The separate **3D surface** option in the cross-section
+independent. The separate **Surface** option in the cross-section
 editor uses height to display a scalar.
 
 **Geometry** shows the original solids and their Boolean operations.
@@ -248,7 +248,14 @@ and field palettes keep their own scales.
    **Mesh quality** bins the physical tetrahedra by mean ratio, from
    zero (degenerate) to one (regular). The aspect ratio is the longest
    edge divided by the shortest altitude, scaled to one for a regular
-   tetrahedron. Inspect low-quality cells when changing spacing.
+   tetrahedron. In **Elements → Full mesh**, red marks tetrahedra
+   below 0.1, including those inside solids. **Refine highlighted**
+   targets up to 1,500 of the worst highlighted cells per pass. Use
+   **Section** to target only the cells intersected by the plane, or
+   **Solids** to exclude the background. Matching edges can split neighbours.
+   Check the minimum after refinement. **Undo** restores the previous mesh.
+   Wave and scattering studies use region sizing. Replace mesh-bound
+   triangle contacts with named boundaries before splitting cells.
    **Solids** shows the design radii of isolated spheres and cylinders.
    Intersecting solids and Boolean groups retain their meshed boundaries.
 #. Select **Solve**. Rotate the scene by dragging. **Slice** samples
@@ -308,9 +315,10 @@ divided by dissipated power. The temperature rise uses the prescribed
 sink temperature. Transmission and reflection in the port model cover
 the TEM mode only. Missing power can include other modes.
 
-**Results** retains completed runs in memory. Save an archive before
-opening a different project or reloading the browser. Editing a
-model preserves its solved snapshots. **Restore** copies a snapshot's
+Choose **Keep as reference** in **Results** before editing or solving
+again to retain one baseline. Otherwise the next solve replaces the
+previous result. A multi-run study keeps its samples together.
+Save an archive to reopen the current study and its reference. **Restore** copies a snapshot's
 inputs back to the editor. Choose **Compare with** for side-by-side
 plots of matching quantities on equal domains. With **Swipe**, drag the
 divider to compare the same view at a shared scale. Use **Subtract** for
@@ -372,7 +380,7 @@ Open **Thermal vias**, solve and select **Slice**. Under **Plot settings**
 enable **Linked section** and **Isolines**. The second view draws the same
 cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt-drag on Windows or Linux) to rotate the cut, or use
 **Oblique plane** to enter a normal. **Mesh overlay** outlines the
-intersections of the actual tetrahedra on both views. Choose **Place probe**
+intersections of the actual tetrahedra on both views. Choose **Probes → Place probe**
 and click the flat map to read a value at the corresponding 3D position.
 Moving the section leaves that probe fixed. The **Domain maximum** marker
 can lie outside the current slice.
@@ -431,7 +439,7 @@ Inspect a dielectric sphere
 
 Choose **Dielectric sphere** and click **Solve**. **Surface** shows the
 interpolated voltage on the sphere and electric field lines through
-the surrounding volume. Choose **Place probe** and click a field point to inspect its coordinates
+the surrounding volume. Choose **Probes → Place probe** and click a field point to inspect its coordinates
 and value. Switch from potential to electric field to examine the poles.
 For potential, probes and slices interpolate nodal values inside the containing tetrahedron.
 **Isosurface** finds the selected value along the edges of each tetrahedron.
@@ -446,7 +454,7 @@ coefficient. The threshold hides lower values. In **Plot settings**, enable
 **Oblique plane**. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
-Adjust **Shell opacity** when transparent solids obscure the field. With **Place probe** active,
+Adjust **Shell opacity** when transparent solids obscure the field. With **Probes → Place probe** active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
@@ -828,8 +836,8 @@ hold **Shift** and drag a rectangle on a face to add a raised pad.
 Use the same resize shortcut on the outer face of the pad to set the height. To copy a
 solid, hold **Alt** while dragging its translation handle.
 
-In **Results**, select a field minimum or maximum to move the probe
-there. For a constant cell value the probe sits at the tetrahedron
+In **Results**, open **Probes** and choose **Probe minimum** or
+**Probe maximum**. For a constant cell value the probe sits at the tetrahedron
 centroid. For discontinuous corner values the probe sits just inside
 the chosen element so the adjacent material does not supply the reading.
 

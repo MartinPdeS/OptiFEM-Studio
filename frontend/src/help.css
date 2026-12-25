@@ -225,3 +225,26 @@
 .diagnostic-issue details {margin-top: 8px; color: var(--mute)}
 .diagnostic-issue summary {cursor: pointer}
 .console .diagnostic-issue button {color: var(--blue); background: var(--tint); margin-top: 4px}
+
+.path-choice {display:flex; gap:4px}
+.path-choice button, .physics-path button, .live-design button {
+  background:transparent; color:var(--mute); border-radius:5px; font-size:12px; padding:5px 8px;
+}
+.path-choice button[aria-pressed=true], .physics-path button[aria-pressed=true], .live-design button[aria-pressed=true] {
+  background:var(--tint); color:var(--blue);
+}
+.physics-path {display:grid; gap:2px; margin:6px 0}
+.physics-path button {border:1px solid transparent; text-align:left; height:auto; display:flex; gap:10px; align-items:center; justify-content:flex-start}
+.physics-path button:hover, .live-design button:hover {background:var(--tint)}
+.physics-path button span:first-child {color:var(--blue); width:14px; text-align:center}
+.physics-path small, .live-design small {display:block; color:var(--mute); font-size:11px; line-height:1.55}
+.reading {display:block; font-size:12px; padding:6px 9px; border-left:2px solid var(--blue); margin:7px 0; line-height:1.55; overflow-wrap:anywhere}
+.live-design {padding:6px 0; font-size:12px; font-variant-numeric:tabular-nums}
+.live-design button, .design-rank div {width:100%; display:flex; justify-content:space-between}
+.live-design>div {padding:8px; line-height:1.65; overflow-wrap:anywhere}
+.design-row {display:grid; grid-template-columns:52px 1fr auto; align-items:center; gap:7px}
+.design-track {background:var(--tint); border-radius:2px; overflow:hidden}
+.design-row b {display:block; height:5px; background:var(--mute)}
+.design-row + .design-row b {background:var(--blue)}
+.design-rank {margin-top:7px}
+.design-rank div:first-of-type {color:var(--blue)}

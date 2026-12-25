@@ -147,6 +147,13 @@ appears beside regions with a manual spacing.
 of mean ratios and how many elements fall below 0.1. Hover over a
 histogram bin to read its count in the status bar.
 
+Red outlines mark triangles below 0.1. **Refine highlighted** bisects
+their longest edges and splits neighbours that share those edges. This
+keeps the mesh conforming without extending grid strips across the domain.
+Each pass rechecks the mesh when you solve. Selecting a density preset
+resets these passes. Check the minimum before and after each pass and
+use **Undo** if shapes get worse. Finer cells can still be slender.
+
 Select a triangle in **Mesh** for its area, quality and node numbers.
 In 3D, choose **Quality** and move a **Section** through the mesh to
 check the shape of interior tetrahedra. Mesh warnings are preliminary
@@ -154,7 +161,9 @@ and cannot establish convergence.
 
 In both editors, **Results** lists the available fields and their units.
 The minimum and maximum describe the selected field across the domain.
-They stay unchanged when you adjust the plot's color limits. Scroll
+To sample either location, open **Probes** and choose **Probe minimum**
+or **Probe maximum**. The values in Fields stay unchanged when you
+adjust the plot's color limits. Scroll
 past the measurements to review solution metrics and equations.
 
 In both editors, drag either handle on the colorbar to adjust contrast.
@@ -186,7 +195,7 @@ save a PDF through the browser.
 
 Open **Profile** below the plot. Move across the graph to locate the
 sample on the field. Hover over the field to track the nearest position
-along the cut. Choose **Place probe** and click once to move a straight cut.
+along the cut. Choose **Probes → Place probe** and click once to move a straight cut.
 For transient studies, **Time history** plots the probe across frames.
 Click the trace to jump to a frame. The peak slope is the largest change
 in maximum cell temperature between saved frames divided by the time step.
@@ -201,9 +210,13 @@ contours and color limits. Changing the domain size clears the path.
 Compare two runs
 ^^^^^^^^^^^^^^^^
 
+Editing the model or solving again replaces the temporary result.
+Choose **Keep as reference** first to retain one baseline. Samples
+from a sweep or queue stay together for the current study.
+
 #. Open **Directional coupler**, run the study and choose **Keep as reference**. In **Geometry**, set **Rail 1** center x to −0.55 µm.
 #. Run again. Both maps share a color range, zoom and probe. Choose
-   **Place probe** and click either map or enter x and y to compare values at the same physical position.
+   **Probes → Place probe** and click either map or enter x and y to compare values at the same physical position.
    Each mesh supplies its own cell value. At a shared edge, either adjacent
    cell may be selected. The **Probes** drawer shows current minus reference.
    Choose **Swipe** to drag a divider between aligned maps. **Δ field**
@@ -438,23 +451,29 @@ from Studio to refresh the resolved dimensions and dispersive indices.
 Inspect and export fields
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-After solving, select a field and choose **Explore**.
+Select a field in **Results**. The first buttons above the viewport
+switch views in place. Press Escape to return to **Map**.
 
-* The map samples triangles on a grid with 224 points along the longer
-  axis. **Interpolate** uses area-weighted nodal averages and can blur
-  interface jumps. Use raw cell values for quantitative checks.
-* Turn on contours or choose **Line cut** and click two endpoints.
-  **3D surface** plots a scalar over the same cross section and requires
-  WebGL 2. The underlying simulation remains two-dimensional.
-* For optical modes, **Phase & vectors** shows transverse E or H arrows
-  from the complex mode samples. Animate the phase or adjust it manually.
-  Arrow lengths are scaled for display and the overall phase is arbitrary.
-* With a compatible reference, **Difference** shows current minus reference.
-  **Relative (%)** divides that difference by the absolute reference and
-  multiplies by 100. Samples at or below one billionth of the peak absolute
-  reference are masked.
-* Choose **SVG** for an editable figure. Raster maps and WebGL surfaces
-  can appear as embedded images. **PDF** opens the browser print dialog.
+* On **Map**, select **Probes → Place probe** to sample one point. Toggle **Arrows**,
+  **Streamlines** or **Mesh** to overlay the available layers. Use the
+  sliders icon for color and contour settings. For a line cut, open
+  **Profile → Draw path** and pick two or more points.
+* **Surface** plots a scalar as height over the cross section using WebGL 2.
+  Rotate it by dragging. The surface samples triangles on a grid with 224
+  points along the longer axis. **Interpolate** uses area-weighted nodal
+  averages and can blur jumps at interfaces.
+* For optical modes, **Phase** shows transverse E or H arrows. Play the
+  phase or adjust it manually. Arrow lengths are scaled for display and
+  the overall phase is arbitrary.
+* With two compatible fields in comparison, **Δ field** subtracts the
+  reference. **Δ / peak (%)** normalizes by its peak absolute value.
+  **Δ / local (%)** uses the local absolute reference on a common grid,
+  masking samples at or below one billionth of the peak.
+* Find particle paths and detector crossings in **Publish**.
+* In **Surface**, **Phase** or **Δ / local (%)**, open **Export** to save
+  the viewport as **SVG**. Raster maps and WebGL surfaces can appear as
+  embedded images. **Phase** also offers **Animated SVG**.
+  **Print / PDF** opens the browser print dialog.
   Choose landscape and enable background graphics for a dark theme.
 
 Time-dependent heat transfer
@@ -507,7 +526,7 @@ The optical solver limits the triangle count times the squared order to
 Refine and compare a region
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Open **Current bottleneck**, select **Neck** and switch to **Mesh**.
+Open **Current bottleneck**, solve, choose **Keep as reference**, select **Neck** in **Geometry** and switch to **Mesh**.
 Use **+** to double the subdivisions across the neck. The structured
 grid extends these lines across the domain, so nearby regions also gain
 triangles. Overlapping refinements use the largest factor. If a change
@@ -519,6 +538,6 @@ The percentage view divides the difference by the largest absolute
 reference value across the entire field. It is undefined for an all-zero
 reference. Differences between meshes include sampling effects.
 
-In **Heat pulses**, click **Maximum** to probe the hottest cell in
+In **Heat pulses**, open **Probes** and click **Probe maximum** to probe the hottest cell in
 the displayed frame. Play the study to track that fixed location through
 time. Video export requires a browser with canvas recording support.

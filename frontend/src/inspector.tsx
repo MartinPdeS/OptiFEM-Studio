@@ -94,6 +94,7 @@ export function Inspector({
     else groups.set(target, [warning]);
   }
   const solvedField = data?.fields[field];
+  const channel = data && 'channel' in data ? data.channel : undefined;
   const assessment=data?.fields.length ? assessSolution(data,warnings.length) : null;
   return (
     <>
@@ -125,7 +126,7 @@ export function Inspector({
           </button>
         )}
         {canPublish && solvedField && (
-          <button aria-label="Publish" title="Publish" data-action="publish" onClick={() => open("Publish")}>
+          <button aria-label="Publish" title="Publish" data-help={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Export figures, data, code and reports."} data-action="publish" onClick={() => open("Publish")}>
             <FileOutput />
             <span>Publish</span>
           </button>
@@ -226,6 +227,7 @@ export function Inspector({
                         <table><tbody>{assessment.checks.map(check=><tr key={check.label}>
                           <td>{check.label}</td><td>{check.value}</td><td>{check.pass?"Pass":"Review"}</td>
                         </tr>)}</tbody></table>
+                        {assessment.guidance.map(text=><p key={text}>{text}</p>)}
                         <p>{assessment.mesh}</p>
                         {assessment.missing.length > 0 && <small>Unreported checks · {assessment.missing.join(", ")}</small>}
                         <small>Mesh change measures sensitivity. It does not bound the error.</small>
@@ -359,6 +361,21 @@ export function Inspector({
                       <h4>
                         {solvedField.name} · {solvedField.unit}
                       </h4>
+                      {(channel?.positions || channel?.events) && <div className="particle-exports" role="group" aria-label="Particle data">
+                        {channel?.positions && <button data-help="Export one row per particle and time sample through its last position." onClick={()=>{
+                          const rows=[channel.z?"particle,time_ms,x_um,y_um,z_um,status":"particle,time_ms,x_um,y_um,status"];
+                          channel.positions!.forEach((frame,k)=>frame.forEach(([x,y],i)=>{
+                            if(k<(channel.release?.[i]??0))return;
+                            const time=k*channel.duration/channel.last;
+                            const stop=channel.stops?.[i]??channel.exits?.[i];
+                            if(stop!=null && k>0 && (k-1)*channel.duration/channel.last>=stop)return;
+                            const stopped=stop!=null && time>=stop;
+                            rows.push([i+1,stopped?stop:time,x,y,...(channel.z?[channel.z[k][i]]:[]),stopped?channel.exits?.[i]!=null?"exit":"wall":"moving"].join(","));
+                          }));
+                          download(rows.join("\n"),"particle-paths.csv");
+                        }}>Paths CSV ↓</button>}
+                        {channel?.events && <button data-help="Export first downstream crossing times, positions and segment velocities." onClick={()=>download([channel.z?"particle,time_ms,x_um,y_um,z_um,vx_mm_s,vy_mm_s,vz_mm_s":"particle,time_ms,x_um,y_um,vx_mm_s,vy_mm_s",...channel.events!.map(row=>row.join(","))].join("\n"),"detector.csv")}>Detector CSV ↓</button>}
+                      </div>}
                       {model.format === 2 && (
                         <label>
                           Figure layout

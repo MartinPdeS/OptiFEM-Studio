@@ -1,3 +1,4 @@
+import { LiveDesign, type DraftListener } from "./LiveDesign";
 import { frameAtTime, sectionFrame } from "./results/playback";
 import { StudioTools, useDesktop } from "./StudioBar";
 import { StudyModes } from "./StudyModes";
@@ -23,7 +24,7 @@ import { SectionAssignment, SectionRegions } from "./materials/section";
 import { Options } from "./options";
 import { HeatStudy, Timeline } from "./transient";
 import { supportsTime, referenceSamples, triangleArea } from "./model";
-import { ProbeTool, LinkControl, Modal, NumberBox } from "./controls";
+import { LinkControl, Modal, NumberBox } from "./controls";
 import { ExperimentControls } from "./bench";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
@@ -42,7 +43,7 @@ import {
   Lock,
   Unlock,
   Ruler,
-  FlaskConical,
+  Wind, MoveUpRight, Map as MapIcon, Mountain, Waves, Grid2X2,
   Copy,
   ClipboardPaste,
   Group as Bundle,
@@ -105,7 +106,15 @@ type Props = {
   change: (p: Project) => void;
   save: (p: Project) => void;
 };
+// Probe once across project tabs. Release the temporary WebGL context immediately.
+const surfaceSupport = (() => {
+  const context = document.createElement("canvas").getContext("webgl2");
+  context?.getExtension("WEBGL_lose_context")?.loseContext();
+  return !!context;
+})();
+
 export function Workspace({ actions: toolbar, initial, active, light, change, save, session, register }: Props) {
+  const designListener=useRef<DraftListener>(null);
   const [p, set] = useState(initial),
     [node, select] = useState<Selection>(
       session?.view === "result" ? "result" : session?.view === "mesh" ? "mesh" : session && initial.items[session.selected ?? -1] ? session.selected! : "domain",
@@ -150,7 +159,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
     [error, message] = useState(""),
     [failure, setFailure] = useState<Diagnostic & {operation: "mesh" | "solve"}>(),
     [scan, setScan] = useState<SweepData | null>(session?.scan ?? null);
-  const [storedReference, keep] = useState<Reference | null>(session?.reference ?? null),
+  const [storedReference, setReference] = useState<Reference | null>(session?.reference ?? null),
     [runId, numberRun] = useState(session?.runId ?? 0),
     [paired, pair] = useState(session?.paired ?? true);
   const [palette, recolor] = useState<Palette | "Auto">(session?.palette ?? "Auto"),
@@ -160,6 +169,10 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
     designGrid = useState(false), otherGrid = useState(true),
     [focus, expand] = useState(false);
   const studies = useStudies(session);
+  function keep(entry: Reference | null) {
+    studies.pin(entry?.run ?? 0, solution?.fields.length ? runId : 0);
+    setReference(entry);
+  }
   useEffect(() => {
     register(() => ({
       path,
@@ -310,7 +323,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
     );
   }
   function restore(entry: Reference) {
-    update(structuredClone(entry.project), "domain");
+    update(structuredClone(entry.project), "domain", true, true);
     data(entry.data);
     numberRun(entry.run);
     select("result");
@@ -380,7 +393,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
           "Group or ungroup": arrange,
         }
       : {}),
-    ...(view === "result" ? { "Field explorer": () => open("Field explorer") } : {}),
+
   };
   function invoke(k: string) {
     open("");
@@ -433,8 +446,16 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
   const limit = Math.max(Math.abs(minimum), Math.abs(maximum), wakeLimit);
   const range = current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
   const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
+  const [representation, display] = useState<"Map"|"Surface"|"Phase">("Map");
+
+  const opticalMode = Number(current?.name.match(/^Mode (\d+) ·/)?.[1])-1;
+  const phaseAvailable = !!result?.phasors?.[opticalMode];
+  const alternate = view==="result" && !compare && (representation==="Surface" || (representation==="Phase" && phaseAvailable));
+  useEffect(()=>{
+    if (compare || view!=="result" || (representation==="Phase" && !phaseAvailable)) display("Map");
+  },[compare,view,representation,phaseAvailable]);
   const [placingProbe, setPlacingProbe] = useState(false);
-  useEffect(() => setPlacingProbe(false), [active, view, field, runId, path, point]);
+  useEffect(() => setPlacingProbe(false), [active, view, field, runId, path, point, alternate, drawer]);
   const displayKey = useRef({ field, runId, w: p.w, h: p.h });
   useEffect(() => {
     const previous = displayKey.current;
@@ -480,7 +501,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
     },
     [],
   );
-  function update(next: Project, selection: Selection = node, record = true) {
+  function update(next: Project, selection: Selection = node, record = true, restoring = false) {
     try {
       resolve(next);
     } catch (e) {
@@ -494,12 +515,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
     inspect(-1);
     multi([]);
     measure(false);
-    if (result?.fields.length && !reference && runId && p.w === next.w && p.h === next.h)
-      keep({ data: result, project: p, run: runId, timeNs });
+    if (!restoring) studies.publish([]);
     const snapshot = JSON.stringify(next);
-    const saved = studies.runs.find((r) => JSON.stringify(r.project) === snapshot);
+    const saved = studies.runs.find(r => r.run === storedReference?.run && JSON.stringify(r.project) === snapshot);
     data(saved?.data ?? null);
-    if (saved) numberRun(saved.run);
+    numberRun(saved?.run ?? 0);
     setScan(null);
     if (!reference || next.w !== p.w || next.h !== p.h) probe(null);
     setField(0);
@@ -613,7 +633,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
         });
         const record = (out: import("./model").Result) => {
           const {v,copy} = models[series.rows.length];
-          studies.record(copy, out);
+          studies.record(copy, out, series.rows.length > 0);
           if (!out.observables.length) throw Error("No numeric observables for this model.");
           if (out.tracking) (series.tracking ??= []).push(out.tracking);
           series.labels = out.observables.map(([k]) => k);
@@ -740,6 +760,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
         invoke(keys[k]);
         return;
       }
+      if (k === "escape" && document.querySelector(".view-exports:popover-open")) return;
+      if (k === "escape" && alternate) { display("Map"); return; }
       if (k === "escape" && tab) {
         panel("");
         return;
@@ -835,7 +857,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
   }
   const hint =
     view === "result"
-      ? placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Choose Place probe to measure a point."
+      ? alternate ? representation==="Surface" ? "Drag to rotate. Scroll to zoom. Height represents the field value." : "Choose E or H and play the phase or drag the slider." : placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Open Probes to measure a point."
       : view === "mesh"
         ? "Click a triangle to inspect it and refine its region"
         : tool === "polygon"
@@ -973,16 +995,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
             archive={() => download(JSON.stringify(studies.runs), "optifem-runs.json")}
             onRun={(i) => (
               <>
-                {studies.runs[i].run !== runId && (
-                  <button
-                    onClick={() => {
-                      keep(studies.runs[i]);
-                      pair(true);
-                    }}
-                  >
-                    Reference
-                  </button>
-                )}
                 <button onClick={() => studies.queue((old) => [...old, studies.runs[i].project])}>Queue</button>
               </>
             )}
@@ -1003,7 +1015,11 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
             runs={runTitles}
             current={studies.runs.findIndex((r) => r.run === runId)}
             restore={(i) => restore(studies.runs[i])}
-            remove={(i) => studies.set((old) => old.filter((_, j) => i !== j))}
+            remove={(i) => {
+              const id = studies.runs[i].run;
+              if (id === storedReference?.run) keep(null);
+              studies.set(old => old.filter(r => r.run !== id));
+            }}
           />
         </Modes>
         {toolbar && active && createPortal(<>
@@ -1085,6 +1101,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                   </button>
                 </div>
                 {p.items.length > 0 && <div className="tree">{regions}</div>}
+                {active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
               </>
             )}
             {mode === "Study" && !p.flow && (
@@ -1156,6 +1173,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                       limits(null);
                     } catch(e) {message((e as Error).message);}
                   }}
+                  localDifference={()=>open("Local difference")}
                   swipe={swipe} split={split}
                   current={{ project: p, data: result, run: runId, timeNs }}
                   reference={reference}
@@ -1168,7 +1186,6 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                   field={field}
                   select={setField}
                   other={other}
-                  probe={v=>{probe(v);openDrawer(timeline?.samples[field]?"Time history":"Probes")}}
                 />
                 <ModelEquations model={p}/>
               </>
@@ -1301,7 +1318,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
           </div>}
           <StudioTools target={active && mode === "Geometry" ? toolbar : null}>
           <div
-            className="tools" data-geometry={mode === "Geometry"}
+            className="tools" data-results={view==="result" || undefined} data-geometry={mode === "Geometry"}
             hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
             role="group"
             aria-label="Canvas tools"
@@ -1368,37 +1385,30 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                       ))}
                     </Options>
                   )}
-                  <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
-                  {channel?.positions && <button data-help="Export one row per particle and time sample through its last position." onClick={()=>{
-                    const rows=[channel.z?"particle,time_ms,x_um,y_um,z_um,status":"particle,time_ms,x_um,y_um,status"];
-                    channel.positions!.forEach((frame,k)=>frame.forEach(([x,y],i)=>{
-                      if(k<(channel.release?.[i]??0))return;
-                      const time=k*channel.duration/channel.last;
-                      const stop=channel.stops?.[i]??channel.exits?.[i];
-                      if(stop!=null && k>0 && (k-1)*channel.duration/channel.last>=stop)return;
-                      const stopped=stop!=null && time>=stop;
-                      rows.push([i+1,stopped?stop:time,x,y,...(channel.z?[channel.z[k][i]]:[]),stopped?channel.exits?.[i]!=null?"exit":"wall":"moving"].join(","));
-                    }));
-                    download(rows.join("\n"),"particle-paths.csv");
-                  }}>Paths CSV</button>}
-                  {channel?.events && <button data-help="Export first downstream crossing times, positions and segment velocities." onClick={()=>download([channel.z?"particle,time_ms,x_um,y_um,z_um,vx_mm_s,vy_mm_s,vz_mm_s":"particle,time_ms,x_um,y_um,vx_mm_s,vy_mm_s",...channel.events!.map(row=>row.join(","))].join("\n"),"detector.csv")}>Detector CSV</button>}
-                  {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
-                  {vector && <span data-help={texture?"Texture follows field orientation. Arrows indicate direction.":"Trace the planar field. Motion indicates direction only, not physical speed."}><Check label={texture?"Flow texture":"Streamlines"} value={flowLines} onChange={showFlow}/></span>}
-                  <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
-                  <div className="grow" />
-                  <button
-                    className="plot-trigger"
-                    popoverTarget={active ? "plot-settings" : undefined}
-                    aria-label="Plot settings"
-                    data-help="Adjust the color limits or show cell contours."
-                  >
-                    <SlidersHorizontal />
-                    <span>Plot settings</span>
-                  </button>
-                  <button className="active" onClick={() => open("Field explorer")}>
-                    <FlaskConical />
-                    Explore
-                  </button>
+                  {!compare && (surfaceSupport || phaseAvailable) && <div className="result-group view-choices" role="group" aria-label="Field view">
+                    <button aria-label="Map" aria-pressed={!alternate} data-help="Inspect the solved cells and place probes on the cross section." onClick={()=>display("Map")}><MapIcon/><span>Map</span></button>
+                    {surfaceSupport && <button aria-label="Surface" aria-pressed={representation==="Surface"} data-help="Plot field values as height. Drag to rotate the surface." onClick={()=>display("Surface")}><Mountain/><span>Surface</span></button>}
+                    {phaseAvailable && <button aria-label="Phase" aria-pressed={representation==="Phase"} data-help="Animate the selected mode’s transverse electric or magnetic field." onClick={()=>display("Phase")}><Waves/><span>Phase</span></button>}
+                  </div>}
+                  {!alternate && <>
+                    <div className="result-group overlays" role="group" aria-label="Field overlays">
+                      {vector && <>
+                        <button aria-label={current?.planar?"Arrows":vector.name+" arrows"} aria-pressed={vectors}
+                          data-help={"Show "+vector.name.toLowerCase()+" direction and relative strength."} onClick={()=>arrows(!vectors)}>
+                          <MoveUpRight/><span>Arrows</span>
+                        </button>
+                        <button aria-label={texture?"Flow texture":"Streamlines"} aria-pressed={flowLines}
+                          data-help={texture?"Show field orientation as a texture.":"Trace the vector field. Motion indicates direction only."} onClick={()=>showFlow(!flowLines)}>
+                          <Wind/><span>{texture?"Texture":"Streamlines"}</span>
+                        </button>
+                      </>}
+                      <button aria-label="Mesh overlay" data-help="Show triangle edges over the field." aria-pressed={overlay} onClick={()=>setOverlay(!overlay)}>
+                        <Grid2X2/><span>Mesh</span>
+                      </button>
+                    </div>
+                    <button className="plot-trigger" popoverTarget={active ? "plot-settings" : undefined} aria-label="Plot settings"
+                      data-help="Set the color scale, interpolation, contours and display style."><SlidersHorizontal /></button>
+                  </>}
                 </>
               )
             )}
@@ -1461,7 +1471,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
               </div>
             </div>
           )}
-          <div className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
+          {alternate && active && current && result && <Lab style={representation==="Phase"?"Phase":"Surface"} limits={bounds} p={p} data={result} field={field} map={map} />}
+          <div hidden={alternate} className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
             {compare && swipe && <Swipe key={runId}/>}
             {(compare ? [false, true] : [false]).map((ref) => (
               <div key={String(ref)} className="viewport">
@@ -1474,6 +1485,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                   </div>
                 )}
                 <Drawing
+                  preview={candidate=>designListener.current?.(candidate)}
                   channelFrame={ref ? referenceFrame : index}
                   selectedCell={cell}
                   smoothMap={smoothMap}
@@ -1504,7 +1516,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
                     if (typeof node === "number") setDimension({index:node,key,x,y});
                   }}
                   key={fit}
-                  active={active}
+                  active={active && !alternate}
                   project={ref ? reference!.project : p}
                   selected={node}
                   view={view}
@@ -1546,7 +1558,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
             {view==="result" && current && <ScaleRange key={field} values={current.values} reference={previous?.values}
               low={low} high={high} log={useLog} palette={map} unit={current.unit} set={limits} manual={!!bounds} reset={()=>limits(null)}/>}
           </div>
-          {view === "result" && result && current && (
+          {!alternate && view === "result" && result && current && (
             <AnalysisDrawer tools={inlineTools && viewportTools} active={drawer} select={openDrawer}
               panels={{
               Profile:<Profile
@@ -1564,7 +1576,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
               pin={pin}
               setPin={setPin}
             />,
-            Probes:<PointReading data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
+            Probes:<PointReading placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
             Convergence:result.refinement && <ConvergenceHistory study={result.refinement}/>,
               Distribution:<Distribution data={result} field={current}/>,
             Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,
@@ -1573,10 +1585,10 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
             Integrals:<RegionSummary data={result} project={p} region={measurement.run===runId?measurement.label:-1} field={field} select={label=>setMeasurement({run:runId,label})}/>
           }}/>
           )}
-          <div className="under" hidden={!!inlineTools}>
-            {active && view==="result" && channel && <Timeline key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
+          <div className="under" hidden={!!inlineTools || (alternate && !timeline?.samples[field] && !channel)}>
+            {active && view==="result" && channel && <Timeline allowExport={!alternate} key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
             {active && view === "result" && timeline?.samples[field] && (
-              <Timeline key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
+              <Timeline allowExport={!alternate} key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
             )}
             {view === "design" && (
               <>
@@ -1689,7 +1701,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
               </div>
             )}
             <div className="grow" />
-            {!inlineTools && viewportTools}
+            {!alternate && !inlineTools && viewportTools}
           </div>
         </div>
         {docked && activity}
@@ -1748,8 +1760,8 @@ export function Workspace({ actions: toolbar, initial, active, light, change, sa
               }}
             />
           )}
-          {dialog === "Field explorer" && result && current && (
-            <Lab p={p} data={result} field={field} refRun={reference} other={other} light={light} map={map} />
+          {dialog === "Local difference" && result && current && reference && other>=0 && (
+            <Lab style="Relative" p={p} data={result} field={field} refRun={reference} other={other} map={map} />
           )}
         </Modal>
       )}

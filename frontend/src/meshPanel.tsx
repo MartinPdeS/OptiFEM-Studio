@@ -2,7 +2,7 @@ import { meshPresets } from "../vendor/scientific-studio";
 import { solveTiming } from "./solver";
 import type { Project } from "./model";
 import type { Volume } from "./solid";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { numeric, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
@@ -39,7 +39,14 @@ export function MeshPresets({
   );
 }
 
-export function MeshQuality({ model, result }: { model: Project | Volume; result: Result | VolumeResult }) {
+export function MeshQuality({ model, result, refine, unavailable, busy, highlighted }: {
+  model: Project | Volume;
+  result: Result | VolumeResult;
+  refine: () => void;
+  unavailable?: string;
+  busy?: boolean;
+  highlighted?: number;
+}) {
   const timing = solveTiming(model,result.cells.length);
   const quality = useMemo(() => {
     if ("volumes" in result) return result.quality;
@@ -56,6 +63,9 @@ export function MeshQuality({ model, result }: { model: Project | Volume; result
   }, [result]);
   const peak = Math.max(1, ...quality.histogram);
   const poor = quality.histogram[0];
+  const passes = model.format === 2 ? model.qualityPasses ?? 0 : model.bisections?.length ?? 0;
+  const [before, remember] = useState<{pass: number; minimum: number}>();
+
   const type = "volumes" in result ? "tetrahedra" : "triangles";
   return (
     <section className="mesh-block mesh-quality" aria-label="Mesh quality">
@@ -74,6 +84,16 @@ export function MeshQuality({ model, result }: { model: Project | Volume; result
           Poor<strong className={poor ? "warn" : "good"}>{poor.toLocaleString("en-US")}</strong>
         </div>
       </div>
+      {poor > 0 && (unavailable ? <p className="warn">{unavailable}</p> :
+        <button className="refine-poor" disabled={busy} onClick={() => {
+          remember({pass: passes + 1, minimum: quality.minimum});
+          refine();
+        }}
+          data-help="Split the longest edges of red cells below 0.1 and match neighbouring faces. Check quality again after refinement. Undo restores the previous mesh.">
+          <span aria-hidden="true" />
+          {highlighted && highlighted > 1500 ? "Refine worst 1,500" : "Refine highlighted"}
+          {highlighted && highlighted < poor && highlighted <= 1500 ? " (" + highlighted + ")" : null}
+        </button>)}
       {result.cells.length > 0 && (
         <>
           <div
@@ -104,13 +124,19 @@ export function MeshQuality({ model, result }: { model: Project | Volume; result
               {numeric(quality.minimum, 3)} / {numeric(quality.median, 3)}
             </b>
           </div>
+          {before?.pass === passes && <div role="status" className="quality-row"
+            data-help="Lower values mean worse element shapes. Undo the pass if needed. Shape quality does not measure solution accuracy.">
+            Minimum change
+            <b className={quality.minimum < before.minimum ? "warn" : ""}>
+              {numeric(before.minimum, 4)} → {numeric(quality.minimum, 4)}
+            </b>
+          </div>}
           {quality.aspect !== undefined && (
             <div className="quality-row">
               <span>Max. aspect ratio</span>
               <b>{numeric(quality.aspect, 3)}</b>
             </div>
           )}
-          {poor > 0 && <p className="warn">Check refinement around low-quality {type}.</p>}
         </>
       )}
     </section>

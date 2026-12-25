@@ -15,7 +15,7 @@ const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: stri
 // The result is immutable. Reuse connectivity across selections, and keep
 // at most one full mesh representation per result in the run history.
 const displayedMesh = new WeakMap<VolumeResult, {
-  kind: string; faces: number[][]; solid: number[][]; wire: Vec[]; background: Vec[];
+  poor: number[][]; flaggedCells: number[]; kind: string; faces: number[][]; solid: number[][]; wire: Vec[]; background: Vec[];
 }>();
 const shells = new WeakMap<VolumeResult, number[][]>();
 const lattices = new WeakMap<VolumeResult, { values: number[]; dimensions: Vec; samples: Float32Array }>();
@@ -218,15 +218,25 @@ export function volumeFigure(
       });
     });
   }
+  let flaggedCells: number[] = [];
   let shell: number[][] = [];
   const whole = view === "Mesh" && options.meshView !== "Section";
   const elements = options.quality === "wire";
-  const kind = elements ? "parts" : options.meshView === "Solids" ? "solid" : "domain";
+  const kind = elements ? options.meshView === "Solids" ? "parts-only" : "parts" : options.meshView === "Solids" ? "solid" : "domain";
   let topology = whole ? displayedMesh.get(r) : undefined;
   if (whole && topology?.kind !== kind) {
     const faces = meshFaces(r, c => elements ? labels[c] : kind === "solid" && !labels[c] ? -1 : 1);
     const solid = elements ? faces.filter(f => f[3] !== 0) : faces;
-    topology = {kind, faces, solid, wire:meshEdges(points,solid),
+    // Expose interior slivers through the surrounding solids. Only build the
+    // exterior of the flagged cells, and reuse it while rotating the mesh.
+    const poor = elements && r.quality.minimum < 0.1
+      ? meshFaces(r, i => {
+          if (r.ratios[i] >= 0.1 || (options.meshView === "Solids" && !labels[i])) return -1;
+          flaggedCells.push(i);
+          return 1;
+        })
+      : [];
+    topology = {kind, faces, solid, poor, flaggedCells, wire:meshEdges(points,solid),
       background:elements ? meshEdges(points,faces.filter(f => !f[3])) : []};
     displayedMesh.set(r,topology);
   }
@@ -291,7 +301,7 @@ export function volumeFigure(
           points: nodes.map((n) => points[n]),
           triangles: part.map((f) => f.slice(0, 3).map((n) => indices.get(n)!)),
           color: item === selected ? "#f6b95e" : color((part[0][3] - 1) * 2),
-          opacity: whole ? 1 : 0.28,
+          opacity: whole && !topology?.poor.length ? 1 : 0.28,
         });
       }
     } else if (surface.length)
@@ -316,6 +326,14 @@ export function volumeFigure(
           ? boxSection(r, values, options.crop, field?.corner)
           : section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
+      if (elements && r.quality.minimum < 0.1) {
+        // A section can intersect a tetrahedron in two triangles.
+        flaggedCells = topology ? topology.flaggedCells : [...new Set(owners.filter(i => r.ratios[i] < 0.1))];
+        const flagged = topology ? topology.poor : triangles.filter((_, i) => r.ratios[owners[i]] < 0.1);
+        if (flagged.length) data.push({
+          type: "surface", points: vertices, triangles: flagged, color: "#ff4056", name: "Low quality",
+        });
+      }
       if (topology && elements && options.meshView !== "Solids") {
         const domain = topology.background;
         if (domain.length)
@@ -632,5 +650,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { data, marks, domain: p.size, grid: options.grid, ink, cut, trajectories, palette, bottom, top, plane };
+  return { data, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, palette, bottom, top, plane };
 }

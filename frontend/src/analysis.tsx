@@ -1,10 +1,11 @@
+import { wakeReading } from "./engineering";
 import { cellAt } from "./planarIndex";
 import { fieldRange, palettes, type Palette } from "./fieldScale";
 import { MeasurementSummary } from "./ResultTools";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Camera, Columns2, Trash2, Download, Pin, LocateFixed } from "lucide-react";
 import { Result, Point, Project, Curve, pathSample, onPath, sample, numeric, download } from "./model";
-import { NumberBox, Group, ResultFields } from "./controls";
+import { NumberBox, Group, ProbeActions, ResultFields } from "./controls";
 
 export type Reference = { timeNs?: number; project: Project; data: Result; run: number };
 export { palettes, type Palette };
@@ -12,6 +13,7 @@ export { cellAt };
 export function Results({
   swipe,
   split,
+  localDifference,
   difference,
   current,
   reference,
@@ -21,10 +23,10 @@ export function Results({
   field,
   select,
   other,
-  probe,
 }: {
   swipe: boolean;
   split: (v: boolean) => void;
+  localDifference: ()=>void;
   difference: (relative: boolean) => void;
   current: Reference;
   reference: Reference | null;
@@ -34,27 +36,26 @@ export function Results({
   field: number;
   select: (next: number) => void;
   other: number;
-  probe: (v: Point | null) => void;
 }) {
   const { data, project, run } = current;
   const f = data.fields[field];
+  const wake = useMemo(()=>wakeReading(project,data.channel,data),[project,data.channel,data.points,data.cells]);
   const [low, high] = fieldRange(f.values);
   return (
     <>
-      <ResultFields
+      <ResultFields model={project} points={data.points} cells={data.cells}
         fields={data.fields}
         label="Field"
         run={run}
         index={field}
         select={select}
         field={f}
-        locate={(value) => {
-          const nodes = data.cells[f.values.indexOf(value)];
-          if (nodes) probe([0, 1].map((k) => nodes.reduce((sum, id) => sum + data.points[id][k] / 3, 0)) as Point);
-        }}
         min={low}
         max={high}
       />
+      {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
+        {wake.warning ?? <>Shedding ≈ {numeric(wake.hz!,4)} Hz · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
+      </div>}
       <MeasurementSummary data={data} field={f} />
       <section className="capture">
         {!reference ? (
@@ -101,6 +102,7 @@ export function Results({
                 >
                   Δ / peak (%)
                 </button>
+                <button onClick={localDifference} data-help="Divide the difference by the local absolute reference. Values near zero are masked.">Δ / local (%)</button>
               </div>
             )}
             {other < 0 ? (
@@ -151,6 +153,8 @@ export function PointReading({
   reference,
   other,
   point,
+  placing,
+  togglePlacement,
   probe,
 }: {
   data: Result;
@@ -159,9 +163,12 @@ export function PointReading({
   reference: Reference | null;
   other: number;
   point: Point | null;
+  placing: boolean;
+  togglePlacement: () => void;
   probe: (v: Point) => void;
 }) {
   const f = data.fields[field];
+  const [low, high] = useMemo(() => fieldRange(f.values), [f.values]);
   const pos = point ?? [0, 0];
   const i = cellAt(data, pos),
     j = reference ? cellAt(reference.data, pos) : -1;
@@ -169,6 +176,12 @@ export function PointReading({
     b = reference?.data.fields[other]?.values[j];
   return (
     <Group name="Point probe" help="Choose Place probe and click the field, or enter coordinates here.">
+      <ProbeActions min={low} max={high} active={placing} toggle={togglePlacement}
+        locate={(value) => {
+          const nodes = data.cells[f.values.indexOf(value)];
+          if (nodes) probe([0, 1].map((k) => nodes.reduce((sum, id) => sum + data.points[id][k] / 3, 0)) as Point);
+        }}
+      />
       <div className="probe-location">
         {(["x", "y"] as const).map((axis, k) => {
           const half = (k ? project.h : project.w) / 2;

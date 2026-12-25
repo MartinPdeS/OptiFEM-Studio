@@ -320,10 +320,10 @@ try:
         fields.get_by_role("button", name="Temperature").click()
         assert "Auto · Inferno" in page.locator(".palette option:checked").text_content()
         canvas = page.locator("#canvas")
-        arrows = page.get_by_label("Heat flux arrows", exact=True)
-        assert arrows.is_checked()
+        arrows = page.get_by_role("button", name="Heat flux arrows", exact=True)
+        assert arrows.get_attribute("aria-pressed") == "true"
         # Check rendering work directly, independent of CI machine speed.
-        assert arrows.evaluate("""async checkbox => {
+        assert arrows.evaluate("""async toggle => {
             const canvas = document.querySelector("#canvas");
             const context = canvas.getContext("2d");
             const original = canvas.toDataURL();
@@ -333,10 +333,10 @@ try:
                 return CanvasRenderingContext2D.prototype.fill.apply(this, args);
             };
             try {
-                checkbox.click();
+                toggle.click();
                 await new Promise(requestAnimationFrame);
                 const hidden = canvas.toDataURL();
-                checkbox.click();
+                toggle.click();
                 await new Promise(requestAnimationFrame);
                 return hidden !== original && canvas.toDataURL() === original && fills === 0;
             } finally {
@@ -348,7 +348,13 @@ try:
         assert "Temperature" in page.locator(".context-help").inner_text()
         page.get_by_role("button", name="Probes", exact=True).click()
         bounds = canvas.bounding_box()
-        probe_tool = page.get_by_role("button", name="Place probe", exact=True)
+        probe_tool = page.locator(".drawer-body").get_by_role("button", name="Place probe", exact=True)
+        assert not page.locator("[data-results]").get_by_role("button", name="Place probe").count()
+        probe_tool.click()
+        page.get_by_role("button", name="Probes", exact=True).click()
+        assert not probe_tool.count()
+        page.get_by_role("button", name="Probes", exact=True).click()
+        assert probe_tool.get_attribute("aria-pressed") == "false"
         coordinate = page.locator(".probe-location input").first
         initial_x = coordinate.input_value()
         target = {"x": bounds["width"] * 0.62, "y": bounds["height"] * 0.5}
@@ -377,6 +383,7 @@ try:
             page.locator("input[type=file]").first.set_input_files(destination)
             page.locator(".profile .graph").wait_for()
             assert page.locator(".profile header small").first.inner_text() == path_label
+        page.get_by_role("button", name="Keep as reference").click()
         page.locator(".work-modes [data-view=study]").click()
         assert "Study setup" not in page.locator(".model2").inner_text()
         assert "Study settings" not in page.locator(".model2").inner_text()
@@ -386,6 +393,9 @@ try:
         page.get_by_text("Apply and solve", exact=True).click()
         page.locator(".plots.paired").wait_for(timeout=30000)
         assert page.locator(".plots.paired canvas").count() == 2
+        page.get_by_role("button", name="Δ / local (%)").click()
+        page.locator("dialog .field-map svg").wait_for()
+        page.get_by_label("Close dialog").click()
         page.goto(url.split("?")[0])
         for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
             search.fill(example)
@@ -828,6 +838,11 @@ try:
                 page.get_by_role("button", name="Clear region").click()
                 page.get_by_role("button", name="Integrals", exact=True).click()
                 assert not page.locator(".drawer-body").count()
+                assert not page.get_by_role("button", name="Place probe", exact=True).count()
+                page.get_by_role("button", name="Probes", exact=True).click()
+                box = plot.bounding_box()
+                center_x = box["x"] + box["width"] / 2
+                center_y = box["y"] + box["height"] / 2
                 probe_tool.click()
                 page.mouse.move(center_x-40, center_y)
                 page.mouse.down()
@@ -1156,6 +1171,15 @@ try:
                 page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
                 field = page.get_by_role("group", name="Field" if dimension == 2 else "3D field", exact=True)
                 assert field.is_visible() and field.get_by_role("button").count() == 0
+                assert not page.locator(".domain-range button").count()
+                page.locator(".domain-range").get_by_text("Maximum", exact=True).click()
+                assert not page.locator(".drawer-body .probe-location, .v-probe").count()
+                solve = page.locator("#solve" if dimension == 2 else ".bar .primary")
+                solve.click()
+                page.locator(".result-fields h3").get_by_text("Run 2", exact=True).wait_for(timeout=30000)
+                page.get_by_role("button", name="Keep as reference").click()
+                solve.click()
+                page.locator(".result-fields h3").get_by_text("Run 3", exact=True).wait_for(timeout=30000)
                 page.get_by_role("button", name="Runs", exact=True).click()
                 pane.get_by_text("Add field", exact=True).click()
                 with page.expect_download() as save:
@@ -1163,7 +1187,9 @@ try:
                 destination = Path(folder) / f"test{dimension}.ofem"
                 save.value.save_as(destination)
                 archive = json.loads(gzip.decompress(destination.read_bytes()))
-                result = archive["state"]["runs"][0]["data"]
+                runs = archive["state"]["runs"]
+                assert [entry["run" if dimension == 2 else "id"] for entry in runs] == [3, 2]
+                result = runs[0]["data"]
                 assert abs(float(result["metrics"][0][1]) - 0.5) < 1e-8
                 assert len(result["fields"]) == 2
                 page.goto(url.split("?")[0])
@@ -1198,7 +1224,9 @@ try:
         page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber > 0")
         page.get_by_role("button", name="Pause", exact=True).click()
         timeline.press("Home")
-        page.locator(".domain-range").get_by_text("Maximum", exact=True).click()
+        page.get_by_role("button", name="Probes", exact=True).click()
+        page.get_by_role("button", name="Probe maximum", exact=True).click()
+        page.get_by_text("Time history", exact=True).click()
         page.get_by_role("img", name="Point probe over time").wait_for()
         with TemporaryDirectory() as folder:
             with page.expect_download() as save:
@@ -1209,6 +1237,7 @@ try:
             page.locator("input[type=file]").first.set_input_files(destination)
             timeline.wait_for()
             assert timeline.input_value() == "0"
+        page.get_by_role("button", name="Keep as reference").click()
         page.locator(".work-modes [data-view=study]").click()
         page.get_by_role("button", name="More time steps").click()
         page.get_by_text("Stationary", exact=True).click()
@@ -1225,6 +1254,63 @@ try:
         assert len(midpoint) == 2 and midpoint[0] == midpoint[1] and midpoint[0] != "0 ns"
         timeline.press("Home")
         assert all(label.endswith(" · 0 ns") for label in time_labels.all_inner_texts())
+        page.goto(url.split("?")[0] + "?example=Elliptical%20fiber")
+        page.locator("#solve").click()
+        views = page.get_by_role("group", name="Field view")
+        views.wait_for(timeout=60000)
+        map_button = views.get_by_role("button", name="Map", exact=True)
+        initial_position = map_button.bounding_box()
+        views.get_by_role("button", name="Surface", exact=True).click()
+        page.locator(".field-lab .scene-view canvas").wait_for()
+        export_view = page.locator(".lab-tools").get_by_role("button", name="Export", exact=True)
+        formats = page.get_by_role("group", name="Export viewport")
+        export_view.click()
+        assert formats.is_visible() and not formats.get_by_text("Animated SVG").count()
+        page.keyboard.press("Escape")
+        assert not formats.is_visible()
+        assert views.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
+        assert map_button.bounding_box() == initial_position
+        views.get_by_role("button", name="Phase", exact=True).click()
+        page.locator(".vector-view").wait_for()
+        export_view.click()
+        with page.expect_download() as image:
+            formats.get_by_text("SVG", exact=True).click()
+        assert "<svg" in image.value.path().read_text()
+        assert not formats.is_visible()
+        export_view.click()
+        with page.expect_download() as animation:
+            formats.get_by_text("Animated SVG", exact=True).click()
+        assert "<animate" in animation.value.path().read_text()
+        assert not formats.is_visible()
+        page.get_by_role("button", name="Play phase").click()
+        page.wait_for_function("document.querySelector('.lab-tools input[type=range]').valueAsNumber > 0")
+        page.get_by_role("button", name="Pause phase").click()
+        page.keyboard.press("Escape")
+        page.locator("#canvas").wait_for()
+        assert map_button.get_attribute("aria-pressed") == "true"
+        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+        page.locator(".tree").get_by_text("Neck", exact=True).click()
+        preview = page.locator(".live-design")
+        preview.get_by_role("button").click()
+        preview.locator(".design-rank").wait_for(timeout=30000)
+        assert "Possible contact loss" in preview.inner_text()
+        height = page.get_by_label("Height", exact=True)
+        height.fill("0.3 µm")
+        height.press("Tab")
+        preview.get_by_text("Height 0.25 → 0.3 µm", exact=True).wait_for()
+        page.wait_for_function(
+            """() => {
+                const rows = document.querySelectorAll('.live-design .design-row');
+                return rows.length === 2 && rows[0].lastChild.textContent !== rows[1].lastChild.textContent;
+            }""", timeout=30000,
+        )
+        page.locator("#solve").click()
+        page.locator(".path-choice").get_by_text("Coupling").click(timeout=30000)
+        path = page.get_by_role("group", name="Coupled fields")
+        path.get_by_role("button", name="Joule heating").click()
+        assert path.locator("[aria-pressed=true]").inner_text().endswith("Joule heating")
+        path.get_by_role("button", name="Temperature").click()
+        page.get_by_text("Hotspot ·", exact=False).first.wait_for()
         if capabilities.get("wake"):
             page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
             page.get_by_role("button", name="Study", exact=True).click()
@@ -1246,6 +1332,7 @@ try:
             page.locator("#solve").click()
             frame = page.get_by_label("Time frame", exact=True)
             frame.wait_for(timeout=90000)
+            assert "St ≈" in page.locator(".reading").first.inner_text()
             page.get_by_text("Vorticity", exact=True).first.wait_for()
             initial_frame = frame.input_value()
             page.get_by_role("button", name="Play", exact=True).click()
@@ -1279,9 +1366,21 @@ try:
             page.get_by_role("button",name="Play",exact=True).click()
             page.wait_for_function("""() => +document.querySelector('[aria-label="Time frame"]').value > 1""")
             page.get_by_role("button",name="Pause",exact=True).click()
+            assert not page.locator(".tools").get_by_text("Explore").count()
+            for overlay in ("Streamlines", "Mesh overlay"):
+                toggle = page.locator(".tools").get_by_role("button", name=overlay, exact=True)
+                state = toggle.get_attribute("aria-pressed")
+                toggle.click()
+                assert toggle.get_attribute("aria-pressed") != state
+                toggle.click()
+            page.get_by_role("button",name="Publish",exact=True).click()
             with page.expect_download() as paths:
                 page.get_by_role("button",name="Paths CSV").click()
             assert ",exit" in paths.value.path().read_text()
+            with page.expect_download() as detector_file:
+                page.get_by_role("button",name="Detector CSV").click()
+            assert detector_file.value.path().read_text().startswith("particle,time_ms")
+            page.get_by_label("Close dialog").click()
             page.get_by_role("button",name="Physics",exact=True).click()
             assert page.get_by_label("Particles",exact=True).input_value()=="13"
         page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
@@ -1500,6 +1599,7 @@ try:
             page.get_by_role("button", name="Solve", exact=True).click()
             page.locator(".work-modes [data-view=physics]").click()
             if "volume" in address:
+                page.locator("[data-action=runs]").wait_for(timeout=30000)
                 name = page.get_by_label("Volume name")
                 name.fill("Revised vias")
                 name.press("Enter")

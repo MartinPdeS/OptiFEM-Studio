@@ -42,6 +42,19 @@ def test_invalid_backend(volume):
         calculate(project=dict(volume, compute="unknown"), solve=True)
 
 
+def test_refine_poor_tetrahedra(volume):
+    """Preserve domain volume and Ohmic power after a targeted split."""
+    volume["size"][2] = 0.048
+    original = calculate(project=volume, solve=False)
+    marked = np.flatnonzero(np.asarray(original["ratios"]) < 0.1)
+    assert 0 < len(marked) == original["quality"]["histogram"][0] <= 1500
+    volume["bisections"] = [dict(mesh=original["meshId"], cells=marked.tolist())]
+    refined = calculate(project=volume, solve=True)
+    assert len(refined["cells"]) > len(original["cells"])
+    assert sum(refined["volumes"]) == pytest.approx(4 * 3 * 0.048)
+    assert dict(refined["metrics"])["Joule power (W)"] == pytest.approx(12e-6 * 0.048 / 2, rel=1e-7)
+
+
 def test_joule_volume(volume):
     """Check uniform Ohmic power and one-dimensional temperature rise."""
     data = calculate(project=volume, solve=True)

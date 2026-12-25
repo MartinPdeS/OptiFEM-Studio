@@ -1,3 +1,5 @@
+import { stages } from "./engineering";
+import type { Model } from "./geometry";
 import { revealRow } from "../vendor/scientific-studio";
 import { MeshPresets, MeshQuality } from "./meshPanel";
 import { ContextHelp } from "./contextHelp";
@@ -7,7 +9,7 @@ import { Options } from "./options";
 import { Promote } from "./bench";
 import { bindDimension } from "./geometry";
 import { expressions, solids } from "./parameters";
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   Crosshair,
   Copy,
@@ -20,19 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { adaptiveQuantity, supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
-
-export function ProbeTool({ active, toggle, help }: { active: boolean; toggle: () => void; help?:string }) {
-  return (
-    <button
-      aria-pressed={active}
-      className={active ? "active" : ""}
-      data-help={help??"Pick one point on the field. Press Escape to cancel."}
-      onClick={toggle}
-    >
-      <Crosshair /> Place probe
-    </button>
-  );
-}
 
 export function MaterialSlope({fallback,value,set}:{fallback:number;value?:number;set:(v?:number)=>void}) {
   return <>
@@ -550,7 +539,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             active={resolutions.indexOf(study.res)}
             hints={resolutions.map((value) => "Set resolution to " + value + ".")}
             apply={(i) => edit((d) => {
-              delete d.adaptiveStrips;
+              delete d.qualityPasses; delete d.adaptiveStrips;
               if (i===4) {
                 d.adaptiveMesh = true;
                 d.study.res = Math.min(resolutions[1], Math.max(resolutions[0], d.study.res));
@@ -571,17 +560,19 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             min={4}
             max={256}
             value={study.res}
-            onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.adaptiveStrips; d.study.res = v; })}
+            onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.qualityPasses; delete d.adaptiveStrips; d.study.res = v; })}
           />
           <Choice
             label="Feature spacing"
             help={`Allow at least ${subdivisions} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
             value={String(subdivisions)}
             choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
-            onChange={(v) => edit((d) => { delete d.adaptiveStrips; if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
+            onChange={(v) => edit((d) => { delete d.qualityPasses; delete d.adaptiveStrips; if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
           />
         </section>
-        {result && <MeshQuality model={p} result={result} />}
+        {result && <MeshQuality model={p} result={result}
+          unavailable={(p.qualityPasses ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again." : undefined}
+          refine={() => edit(d => { d.qualityPasses = (d.qualityPasses ?? 0) + 1; })} />}
         {result?.refinement && <div className="metric" data-help={result.refinement.quantity + " · target " + result.refinement.tolerance + "% over two refinements"}>
           {result.refinement.history.length} meshes<b>{result.refinement.reason}</b>
         </div>}
@@ -663,7 +654,29 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
 }
 
 type Quantity = { name: string; unit: string };
+export function ProbeActions({min, max, locate, active, toggle, help}: {
+  min: number;
+  max: number;
+  locate: (value: number) => void;
+  active: boolean;
+  toggle?: () => void;
+  help?: string;
+}) {
+  return <div className="probe-actions">
+    {toggle && <button aria-pressed={active} onClick={toggle}
+      data-help={help ?? "Pick one point on the field. Press Escape to cancel."}>
+      <Crosshair /> Place probe
+    </button>}
+    {[min, max].map((value, i) => (
+      <button key={i} onClick={() => locate(value)} data-help="Place a probe at this extreme of the displayed field across the full domain.">
+        {i ? "Probe maximum" : "Probe minimum"}
+      </button>
+    ))}
+  </div>;
+}
+
 export function ResultFields({
+  model, points, cells,
   fields,
   label,
   run,
@@ -672,32 +685,49 @@ export function ResultFields({
   field,
   min,
   max,
-  locate,
 }: {
-  locate: (value: number) => void;
+  model: Model;
+  points: number[][];
+  cells: number[][];
   fields: Quantity[];
   label: string;
   run: number;
   index: number;
   select: (next: number) => void;
-  field: Quantity;
+  field: Quantity & {values:number[]};
   min: number;
   max: number;
 }) {
+  const [diagram, toggle] = useState(false);
+  const links = stages(model,fields);
+  const workflow = diagram && links.length>0;
+  const temperature = field.name==="Temperature" && field.unit==="K";
+  const hottest = temperature && min!==max ? field.values.indexOf(max) : -1;
+  const position = hottest<0 ? undefined : model.format===3 ? points[hottest] :
+    cells[hottest]?.reduce((sum,id)=>[sum[0]+points[id][0]/3,sum[1]+points[id][1]/3],[0,0]);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = list.current;
     const active = box?.children[index] as HTMLElement | undefined;
     if (!box || !active) return;
     revealRow(box, active);
-  }, [index, run]);
+  }, [index, run, workflow]);
   return (
     <section className="result-fields">
       <h3>
-        {fields.length === 1 ? "Field" : "Fields"}
+        {links.length ? <span className="path-choice">
+          <button aria-pressed={!workflow} onClick={()=>toggle(false)}>Fields</button>
+          <button aria-pressed={workflow} onClick={()=>toggle(true)} data-help="Inspect the fields passed between physics models in this run.">Coupling</button>
+        </span> : fields.length === 1 ? "Field" : "Fields"}
         <span>Run {run}</span>
       </h3>
-      <div ref={list} className="field-list" role="group" aria-label={label}>
+      {workflow ? <div className="physics-path" role="group" aria-label="Coupled fields">
+        {links.map(({index:i,from,loop},step)=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}
+          data-help={from+" · Show "+fields[i].name+" in the viewport."}>
+          <span aria-hidden="true">{loop?"↺":step===0?"●":from==="Electro-optic input" || from==="External source"?"＋":"↓"}</span>
+          <span><small>{from}</small>{fields[i].name}</span>
+        </button>)}
+      </div> : <div ref={list} className="field-list" role="group" aria-label={label}>
         {fields.map((quantity, i) => {
           const content = (
             <>
@@ -720,7 +750,8 @@ export function ResultFields({
             </button>
           );
         })}
-      </div>
+      </div>}
+      {workflow && !links.some(link=>link.index===index) && <strong>{field.name}</strong>}
       {field.name !== fields[index]?.name && (
         <strong className="difference-name">
           {field.name} · {field.unit}
@@ -731,18 +762,18 @@ export function ResultFields({
         data-help="Extremes across the current field. Adjusting the plot color limits leaves these values unchanged."
       >
         {[min, max].map((value, i) => (
-          <button
-            key={i}
-            onClick={() => locate(value)}
-            data-help={"Move the probe to the " + (i ? "maximum" : "minimum") + " across the full domain."}
-          >
+          <div key={i}>
             <span>{i ? "Maximum" : "Minimum"}</span>
             <strong data-help={String(value) + " " + field.unit}>
               {formatQuantity(value,field.unit,5)}
             </strong>
-          </button>
+          </div>
         ))}
       </div>
+      {position && <small className="reading" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
+        Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
+      </small>}
+      {temperature && min<0 && <p className="reading" role="alert">Below absolute zero. Check temperature units, sources and boundary conditions.</p>}
     </section>
   );
 }

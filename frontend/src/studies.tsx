@@ -32,9 +32,27 @@ print(output.resolve())
     p.name + ".py",
   );
 }
+export function useRunList<T extends Reference | {id: number}>(initial: T[], pinned = 0) {
+  const [{runs, keptId}, update] = useState({runs: initial, keptId: pinned});
+  const id = (entry: T) => "run" in entry ? entry.run : entry.id;
+  return {
+    runs, keptId,
+    set: (change: (previous: T[]) => T[]) => update(state => ({...state, runs: change(state.runs)})),
+    reset: (runs: T[], keptId = 0) => update({runs, keptId}),
+    // Keep only the explicit reference when replacing a solve or starting a new batch.
+    publish: (entries: T[], append = false) => update(state => ({
+      ...state, runs: [...entries, ...state.runs.filter(entry => append || id(entry) === state.keptId)],
+    })),
+    pin: (keptId: number, current: number) => update(state => ({
+      keptId, runs: state.runs.filter(entry => id(entry) !== state.keptId || id(entry) === current || id(entry) === keptId),
+    })),
+  };
+}
+
 export function useStudies(session?: import("./archive").SectionState) {
-  const [runs, set] = useState<Reference[]>(session?.runs ?? []),
-    [jobs, queue] = useState<Project[]>(session?.jobs ?? []),
+  const list = useRunList<Reference>(session?.runs ?? [], session?.reference?.run);
+  const {runs} = list;
+  const [jobs, queue] = useState<Project[]>(session?.jobs ?? []),
     [stage, status] = useState(""),
     [logs, write] = useState<string[]>(session?.logs ?? []);
   const seq = useRef(Math.max(0, ...runs.map((r) => r.run))),
@@ -42,9 +60,9 @@ export function useStudies(session?: import("./archive").SectionState) {
   function log(msg: string) {
     write((prev) => [new Date().toLocaleTimeString() + "  " + msg, ...prev].slice(0, 200));
   }
-  function record(project: Project, data: Result) {
+  function record(project: Project, data: Result, append = false) {
     const entry = { project, data, run: ++seq.current };
-    set((prev) => [entry, ...prev]);
+    list.publish([entry], append);
     log("Run " + entry.run + " · " + project.name + " · " + data.seconds.toFixed(3) + " s");
     return entry.run;
   }
@@ -60,6 +78,7 @@ export function useStudies(session?: import("./archive").SectionState) {
     const batch = jobs.slice();
     const controller = new AbortController();
     working.current = controller;
+    let completed = 0;
     for (const [i, p] of batch.entries()) {
       if (controller.signal.aborted) break;
       queue((items) => items.slice(1));
@@ -70,7 +89,7 @@ export function useStudies(session?: import("./archive").SectionState) {
       report("Starting");
       try {
         const data = await run(p, "solve", controller.signal, report);
-        if (!controller.signal.aborted) record(p, data);
+        if (!controller.signal.aborted) record(p, data, completed++ > 0);
       } catch (e) {
         log((e as Error).message);
       }
@@ -78,7 +97,7 @@ export function useStudies(session?: import("./archive").SectionState) {
     working.current = null;
     status("");
   }
-  return { runs, set, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
+  return { ...list, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
 }
 const panels = [
   {name: "Console", icon: Terminal, help: "Follow solver progress and review previous runs."},

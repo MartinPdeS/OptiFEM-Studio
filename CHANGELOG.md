@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Highlight low-quality triangles and tetrahedra, refine selected areas and compare minimum quality before and after each pass.
+- Preview geometry changes with coarse solves and inspect coupling paths, hotspots, wake frequencies and wavelength sweeps.
+- Keep a comparison baseline only when you choose Keep as reference. Move point placement and field extrema to Probes.
+- Group viewport exports in one menu and document the verification scope of each workflow.
+
 ## [0.21.0] - 2026-12-25
 
 - Explore the cylinder wake with animated vorticity, particle paths and synchronized playback in comparison views.

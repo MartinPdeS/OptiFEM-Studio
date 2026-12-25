@@ -1005,7 +1005,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.workspace .domain-range button, .vol .domain-range button {
+.domain-range > div {
   display:block;
   text-align:left;
   height:auto;
@@ -1014,8 +1014,9 @@
   font-size:12px;
   background:transparent;
 }
-.domain-range button:hover strong, .domain-range button:focus-visible strong { color:var(--blue); }
-.domain-range button:hover { border-color:var(--blue); }
+.probe-actions {display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.probe-actions button[aria-pressed=true] {background:var(--blue);color:var(--panel)}
+.probe-actions button {background:var(--tint);color:var(--blue);font-size:12px;padding:0 10px;height:30px}
 .region-summary, .history-trace { margin: 10px 0; color: var(--mute); font-size:12px; }
 .region-summary { padding: 10px 4px; border-bottom: 1px solid var(--line); }
 .region-summary summary { cursor:pointer; color:var(--ink); }
@@ -1214,7 +1215,7 @@ label.number > div > input:not([type="checkbox"]) {
 .split-line input:focus-visible {outline:none!important;box-shadow:none}
 .split-line:focus-within {border-color:var(--blue)}
 
-.domain-range button strong {font-size:14px;line-height:1.55}
+.domain-range strong {font-size:14px;line-height:1.55}
 .work3 .field-summary,.work2 .field-summary {padding-inline:10px}
 .work2 .swiping .run-label {top:2px;max-width:33%}
 .work3 .time-strip, .work3 .time-final {
@@ -1226,7 +1227,7 @@ label.number > div > input:not([type="checkbox"]) {
 .work3 .time-strip output,.work3 .v-controls output { white-space:nowrap; font-size:12px; }
 .work3 .time-final {color:var(--mute);flex-basis:26px}
 
-.domain-range button strong { white-space: normal; }
+.domain-range strong { white-space: normal; }
 .metric-delta { display:block; text-align:right; color:var(--blue); font-variant-numeric:tabular-nums; }
 
 .measure-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:22px; max-width:860px; margin:auto; font-size:12px; }
@@ -1279,4 +1280,122 @@ label.number > div > input:not([type="checkbox"]) {
 :is(.work2 .stage,.work3 .v-canvas) .viewport-tools button:is(:hover:enabled,[aria-pressed=true]) {
   color:var(--accent,var(--blue));
   background:var(--tint);
+}
+
+/* Result tools respond to the canvas width as the inspector moves. */
+:is(.workspace.work2 .stage .tools,.vol.work3 .v-tools)[data-results] {
+  container: result-tools / inline-size;
+  flex: none;
+  flex-wrap: nowrap;
+  min-height: 38px;
+  padding: 4px 8px;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+[data-results] .result-group {
+  display:flex;
+  align-items:center;
+  gap:2px;
+  flex:none;
+}
+[data-results] .view-choices {
+  background:var(--area);
+  padding:2px;
+  border-radius:7px;
+}
+:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:not([type=button]) {
+  flex:none;
+  border:0;
+  background:transparent;
+  color:var(--mute);
+  box-shadow:none;
+  min-width:28px;
+  height:28px;
+  min-height:28px;
+  padding:0 7px;
+  margin:0;
+  gap:5px;
+  justify-content:center;
+  align-items:center;
+  font-size:12px;
+  white-space:nowrap;
+  border-radius:5px;
+}
+:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:hover {color:var(--ink);background:var(--raised)}
+:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button[aria-pressed=true],
+:is(.work2 .stage,.work3 .v-center):has(#plot-settings:popover-open) [data-results] button.plot-trigger {
+  background:var(--tint);
+  color:var(--accent);
+}
+:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button.plot-trigger {
+  margin-left:auto;
+  position:static;
+  padding:0 6px;
+}
+[data-results] button svg {width:15px;height:15px;flex:none}
+[data-results] .overlays {padding-left:6px;border-left:1px solid var(--line)}
+[data-results] .result-group button span {display:inline}
+.work2 .plots[hidden] {display:none}
+.work2 .stage > .field-lab {flex:1; min-height:0; height:auto; min-width:0; background:var(--area)}
+.field-lab .lab-tools {order:3; border-top:1px solid var(--line); padding:4px 8px; background:var(--panel); gap:5px}
+.field-lab .lab-tools button {border:none}
+.field-lab .lab-tools button[aria-pressed=true] {background:var(--tint);color:var(--accent)}
+.field-lab .lab-tools {container-type:inline-size}
+.lab-tools .export-trigger {gap:6px;margin-left:auto}
+@container (max-width: 430px) {
+  .lab-tools .export-trigger span, .lab-tools .grow {display:none}
+  .lab-tools input[type="range"] {width:clamp(44px, 100cqi - 280px, 90px);margin:0}
+}
+.lab-tools .export-trigger svg:last-child {width:13px}
+.lab-tools:has(.view-exports:popover-open) .export-trigger {color:var(--accent);background:var(--tint)}
+.view-exports {
+  position:fixed;
+  inset:auto 12px 64px auto;
+  margin:0;
+  padding:4px;
+  min-width:160px;
+  max-height:calc(100dvh - 76px);
+  overflow:auto;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:0 6px 24px #0004;
+}
+@supports (position-area: top span-left) {
+  .view-exports {
+    position-area:top span-left;
+    inset:auto;
+    justify-self:end;
+    margin-bottom:6px;
+    max-height:calc(100% - 12px);
+  }
+}
+.lab-tools .view-exports button {width:100%;height:32px;justify-content:flex-start;gap:9px;padding:0 10px}
+.lab-tools .view-exports button:is(:hover,:focus-visible) {background:var(--tint);color:var(--accent)}
+.field-lab .lab-tools output {min-width:36px;font-variant-numeric:tabular-nums}
+.field-lab .field-caption {padding:6px 12px;color:var(--mute)}
+.particle-exports {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.work2 .compare-fields {flex-wrap:wrap}
+@container result-tools (max-width: 805px) {
+  .v-tools[data-results] .view-choices button svg {display:none}
+}
+@container result-tools (max-width: 660px) {
+  .tools[data-results] .overlays button svg {display:none}
+}
+@container result-tools (max-width: 540px) {
+  .v-tools[data-results] .view-choices button svg {display:block}
+  .v-tools[data-results] .view-choices button span {display:none}
+}
+@container result-tools (max-width: 510px) {
+  .tools[data-results] .overlays button svg {display:block}
+  .tools[data-results] .overlays button span {display:none}
+}
+@container result-tools (max-width: 390px) {
+  .tools[data-results] .view-choices button span {display:none}
+  :is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:not([type=button]) {padding:0 4px}
+}
+@media print {
+  .work2 .stage > .field-lab {position:fixed;inset:0;width:var(--plot-width);height:var(--plot-height)}
 }

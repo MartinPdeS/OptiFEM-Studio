@@ -33,6 +33,7 @@ type Props = {
   choose: (i: number, append: boolean, scale: boolean) => void;
   insert: (body: Body) => void;
   editContacts: (key: Contact) => void;
+  preview: (i:number,body?:Body)=>void;
   commit: (i: number, s: Body) => void;
   mark?: (value: BoundaryTarget | Vec[], append: boolean) => void;
   menu: (i: number, x: number, y: number) => void;
@@ -389,6 +390,7 @@ export function Cad(props: Props) {
             badge.textContent =
               s.size.map((v, k) => numeric(Math.abs(v * solid.scale.getComponent(k)), 5)).join(" × ") + " µm";
           }
+          if (!copyOnMove) handlers.current.preview(i,transformedBody());
           // Operands keep their world positions when editing the base primitive.
           if (tools.length && !solid.scale.toArray().includes(0)) {
             const preview = designSolid(transformedBody(), tools);
@@ -402,6 +404,7 @@ export function Cad(props: Props) {
           orbit.enabled = !dragging;
           // A handle can cover another part. A press without motion is still a pick.
           if (dragging || !edited) return;
+          handlers.current.preview(i);
           badge.hidden = true;
           const next = transformedBody();
           if (copyOnMove) {
@@ -723,6 +726,7 @@ export function Cad(props: Props) {
     };
     const finishFace = (e: PointerEvent) => {
       if (!pull || pull.pointer !== e.pointerId) return;
+      handlers.current.preview(selected);
       const { object, next, sketch, preview } = pull;
       pull = undefined;
       if (preview) {
@@ -826,6 +830,7 @@ export function Cad(props: Props) {
         tooltip.hidden = true;
         badge.textContent = pull.sketch ? next.size.map((n) => numeric(n, 5)).join(" × ") + " µm"
           : (sign > 0 ? "+" : "−") + "XYZ"[axis] + " · " + numeric(next.size[axis], 5) + " µm";
+        if(!pull.sketch)handlers.current.preview(selected,next);
         pull.next = next;
         draw();
         return;
