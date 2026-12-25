@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Coverage for optifem_studio/_resources.py: 81.25%</title>
+    <title>Coverage for optifem_studio/_resources.py: 83.75%</title>
     <link rel="icon" sizes="32x32" href="favicon_32_cb_c827f16f.png">
     <link rel="stylesheet" href="style_cb_4667309f.css" type="text/css">
     <script src="coverage_html_cb_54cfdca1.js" defer></script>
@@ -12,7 +12,7 @@
     <div class="content">
         <h1>
             <span class="text">Coverage for </span><b>optifem_studio<span class="sep">/</span>_resources.py</b>:
-            <span class="pc_cov">81.25%</span>
+            <span class="pc_cov">83.75%</span>
         </h1>
         <aside id="help_panel_wrapper">
             <input id="help_panel_state" type="checkbox">
@@ -56,10 +56,10 @@
         </aside>
         <h2>
             <span class="text">60 statements &nbsp;</span>
-            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">51<span class="text"> run</span></button>
-            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">9<span class="text"> missing</span></button>
+            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">52<span class="text"> run</span></button>
+            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">8<span class="text"> missing</span></button>
             <button type="button" class="exc show_exc button_toggle_exc" value="exc" data-shortcut="x" title="Toggle lines excluded">0<span class="text"> excluded</span></button>
-            <button type="button" class="par run show_par button_toggle_par" value="par" data-shortcut="p" title="Toggle lines partially run">4<span class="text"> partial</span></button>
+            <button type="button" class="par run show_par button_toggle_par" value="par" data-shortcut="p" title="Toggle lines partially run">3<span class="text"> partial</span></button>
         </h2>
         <p class="text">
             <a id="prevFileLink" class="nav" href="z_791ca9835efbfd1c___main___py.html">&#xab; prev</a> &nbsp; &nbsp;
@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_791ca9835efbfd1c_assembly_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-24 21:58 +0000
+            created at 2026-12-25 10:32 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -201,8 +201,8 @@
     <p class="mis show_mis"><span class="n"><a id="t117" href="#t117">117</a></span><span class="t">            <span class="key">if</span> <span class="nam">self</span><span class="op">.</span><span class="nam">order</span> <span class="op">!=</span> <span class="num">1</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="mis show_mis"><span class="n"><a id="t118" href="#t118">118</a></span><span class="t">                <span class="key">raise</span> <span class="nam">ValueError</span><span class="op">(</span><span class="str">&quot;Choose linear elements for auxiliary GMRES.&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="mis show_mis"><span class="n"><a id="t119" href="#t119">119</a></span><span class="t">            <span class="nam">krylov</span> <span class="op">+=</span> <span class="nam">unknowns</span> <span class="op">*</span> <span class="num">6</span> <span class="op">/</span> <span class="num">1024</span>&nbsp;</span><span class="r"></span></p>
-    <p class="par run show_par"><span class="n"><a id="t120" href="#t120">120</a></span><span class="t">        <span class="key">if</span> <span class="nam">solver</span> <span class="op">==</span> <span class="str">&quot;fgmres&quot;</span><span class="op">:</span>&nbsp;</span><span class="r"><span class="annotate short">120&#x202F;&#x219B;&#x202F;121</span><span class="annotate long">line 120 didn't jump to line 121 because the condition on line 120 was never true</span></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t121" href="#t121">121</a></span><span class="t">            <span class="nam">krylov</span> <span class="op">+=</span> <span class="nam">unknowns</span> <span class="op">*</span> <span class="num">140</span> <span class="op">*</span> <span class="num">16</span> <span class="op">/</span> <span class="nam">_MIB</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t120" href="#t120">120</a></span><span class="t">        <span class="key">if</span> <span class="nam">solver</span> <span class="op">==</span> <span class="str">&quot;fgmres&quot;</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t121" href="#t121">121</a></span><span class="t">            <span class="nam">krylov</span> <span class="op">+=</span> <span class="nam">unknowns</span> <span class="op">*</span> <span class="num">140</span> <span class="op">*</span> <span class="num">16</span> <span class="op">/</span> <span class="nam">_MIB</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t122" href="#t122">122</a></span><span class="t">        <span class="nam">factor</span> <span class="op">=</span> <span class="num">240</span> <span class="op">*</span> <span class="op">(</span><span class="nam">unknowns</span> <span class="op">/</span> <span class="num">10000</span><span class="op">)</span> <span class="op">**</span> <span class="num">1.55</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t123" href="#t123">123</a></span><span class="t">        <span class="nam">work</span> <span class="op">=</span> <span class="nam">krylov</span> <span class="key">if</span> <span class="nam">iterative</span> <span class="key">else</span> <span class="nam">factor</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t124" href="#t124">124</a></span><span class="t">        <span class="key">if</span> <span class="nam">solver</span> <span class="op">==</span> <span class="str">&quot;auto&quot;</span> <span class="key">and</span> <span class="num">10000</span> <span class="op">&lt;=</span> <span class="nam">unknowns</span> <span class="op">&lt;</span> <span class="num">16000</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
@@ -229,7 +229,7 @@
             <a class="nav" href="z_791ca9835efbfd1c_assembly_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-24 21:58 +0000
+            created at 2026-12-25 10:32 +0000
         </p>
     </div>
 </footer>
