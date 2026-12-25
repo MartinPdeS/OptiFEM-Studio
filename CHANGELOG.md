@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-25
+
 - Explore the cylinder wake with animated vorticity, particle paths and synchronized playback in comparison views.
 - Highlight snap points and edges while drawing polygons and simplify project navigation.
 - Keep hover help available during solver failures. Open Diagnostics to inspect wake limits and jump to the relevant setting.
@@ -204,7 +206,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.21.0
 [0.20.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.20.0
 [0.19.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.19.0
 [0.18.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.18.0
