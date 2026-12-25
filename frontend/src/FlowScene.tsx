@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { streamTube, bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
+import { streamTube, tubeValue, bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
 import { meshFaces } from "./tetra";
 import { palettes, fraction } from "./fieldScale";
@@ -96,7 +96,7 @@ export function FlowScene({
     const paint = new T.MeshBasicMaterial({ vertexColors: true });
     const tubes:T.Mesh[]=[];
     for (const { points, values, seconds } of figure.trajectories) {
-      const {path,geometry:tube}=streamTube(points,length*0.0032);
+      const {path,geometry:tube}=streamTube(points,length*0.0032,"samples");
       const segments = points.length - 1;
 
       const rgb: number[] = [];
@@ -170,8 +170,8 @@ export function FlowScene({
           highlighted=hit.object as T.Mesh;
           highlighted.material=accent;
           const path=figure.trajectories[tubes.indexOf(highlighted)];
-          const index=Math.min(path.values.length-1,Math.floor((hit.faceIndex??0)/12));
-          label.textContent=formatQuantity(path.values[index],unit,4)+(path.seconds?" · "+formatQuantity(path.seconds[index],"s",4):"");
+          const coordinate=hit.uv?.x ?? 0;
+          label.textContent=formatQuantity(tubeValue(path.values,coordinate),unit,4)+(path.seconds?" · "+formatQuantity(tubeValue(path.seconds,coordinate),"s",4):"");
           label.style.left=event.offsetX+12+"px";
           label.style.top=event.offsetY+8+"px";
           label.hidden=false;
@@ -189,7 +189,7 @@ export function FlowScene({
           if(!seconds){path.getPointAt((time/2800+offset)%1,marker.position);continue;}
           const k=seconds.findIndex(t=>t>elapsed);
           marker.visible=k>0;
-          if(k>0)marker.position.lerpVectors(path.points[k-1],path.points[k],(elapsed-seconds[k-1])/(seconds[k]-seconds[k-1]));
+          if(k>0)path.getPoint((k-1+(elapsed-seconds[k-1])/(seconds[k]-seconds[k-1]))/(seconds.length-1),marker.position);
         }
         draw();
       });

@@ -30,7 +30,10 @@ export function Verification({
   disabled: boolean;
 }) {
   const [selected, select] = useState(data.refinement?.quantity ?? (model.format === 2 ? adaptiveQuantity(model) : ""));
-  const [target, setTarget] = useState(data.refinement?.tolerance ?? model.adaptiveTarget ?? 1);
+  const [target, setTarget] = useState(() => {
+    const study = data.refinement;
+    return study?.passed ? Math.max(0.001, study.tolerance / 2) : (study?.tolerance ?? model.adaptiveTarget ?? 1);
+  });
   const [stage, show] = useState("");
   const [error, fail] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -129,7 +132,7 @@ export function Verification({
               }
             }}
           >
-            Refine and verify
+            Improve accuracy
           </button>
         </>
       )}

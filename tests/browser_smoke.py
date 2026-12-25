@@ -831,10 +831,11 @@ try:
         bridge.locator("[data-view=result][aria-pressed=true]").wait_for()
         checks = bridge.get_by_role("button", name="Checks", exact=True)
         checks.click()
-        bridge.get_by_text("Refine and verify", exact=True).click()
+        bridge.get_by_text("Improve accuracy", exact=True).click()
         bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
         checks.click()
         assert "Target met" in bridge.get_by_label("Solution quality").inner_text()
+        assert float(bridge.get_by_label("Change target", exact=True).input_value()) == 0.5
         history = bridge.locator(".verify-study").inner_text()
         assert "Target met" in history and "Local · Bridge" in history and "Global" in history
         bridge.keyboard.press("Escape")

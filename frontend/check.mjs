@@ -959,7 +959,10 @@ assert.throws(()=>sampledOptimum([0,NaN],true,false));
 
 const assessed={metrics:[],heatImbalance:0.1,boundaryError:{K:0},scaledResidual:{Thermal:1e-10}};
 assert.equal(assessSolution(assessed).status,"Mesh unchecked");
-const accurate={...assessed,refinement:{history:[{change:.01}],passed:true}};
+const historyRows=[null,.03,.01].map((change,i)=>({elements:100*2**i,value:1,change}));
+const accurate={...assessed,refinement:{history:historyRows,passed:true,tolerance:.1}};
+for (const override of [{history:historyRows.slice(1)}, {tolerance:.02}, {temporal:[{change:.2}]}, {history:[...historyRows,{value:NaN,elements:1,change:0}]}])
+  assert.equal(assessSolution({...accurate,refinement:{...accurate.refinement,...override}}).status,"Refine");
 assert.equal(assessSolution(accurate).status,"Passed");
 assert.equal(assessSolution(accurate,1).status,"Review");
 assert.equal(assessSolution({...accurate,heatImbalance:2}).status,"Review");

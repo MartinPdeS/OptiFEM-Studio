@@ -17,8 +17,21 @@ export function assessSolution(data:Result|VolumeResult,findings=0){
   for(const [unit,value] of boundaries)
     checks.push({label:unit==="K"?"Temperature boundary error":"Potential boundary error",value:Number(value.toPrecision(3))+" "+unit,pass:value>=0&&value<=1e-8});
   const study=data.refinement, change=study?.history.at(-1)?.change;
+  const last = study?.history.slice(-2) ?? [];
+  const time = study?.temporal?.at(-1);
+  const supported = !!study && study.history.length >= 3 && Number.isFinite(study.tolerance) && study.tolerance > 0
+    && study.history.every(row => Number.isFinite(row.value) && Number.isSafeInteger(row.elements) && row.elements > 0)
+    && last.every(row => row.change != null && row.change >= 0 && row.change <= study.tolerance)
+    && (!time || (time.change >= 0 && time.change <= study.tolerance));
   const failed=findings>0||checks.some(c=>!c.pass);
   const complete=residuals.length>0&&boundaries.length>0&&balances.some(([,v])=>v!==undefined);
-  const status=failed?"Review":study&&!study.passed?"Refine":!study?"Mesh unchecked":complete?"Passed":"Partial";
-  return {checks,status,findings,mesh:study?study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason):"No refinement study"};
+  const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":complete?"Passed":"Partial";
+  const mesh = !study ? "No refinement study" : study.passed && !supported ? "Insufficient evidence for the saved mesh target"
+    : study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason);
+  const missing = [
+    !residuals.length && "solver residual",
+    !boundaries.length && "boundary values",
+    !balances.some(([,v])=>v!==undefined) && "balance",
+  ].filter((value): value is string => !!value);
+  return {checks,status,findings,mesh,missing};
 }

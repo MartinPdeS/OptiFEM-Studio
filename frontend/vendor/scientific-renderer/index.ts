@@ -84,10 +84,25 @@ export function mountViewport(host: HTMLElement, options: Options) {
 }
 export { fraction } from "./scale";
 
-/** Construct a tube with uniform arc-length rings for animation. */
-export function streamTube(points:Vec[], radius:number){
-  if(points.length<2 || !(radius>0) || !Number.isFinite(radius)) throw RangeError("Invalid stream tube");
-  const path=new CatmullRomCurve3(points.map(point=>new Vector3(...point)));
+/** Match tube rings to simulation samples even at nonuniform spatial intervals. */
+class SampleCurve extends CatmullRomCurve3 {
+  override getPointAt(u:number, target?:Vector3) { return this.getPoint(u,target); }
+  override getTangentAt(u:number, target?:Vector3) { return this.getTangent(u,target); }
+}
+
+/** Use uniform arc-length rings for geometry or one ring per field sample. */
+export function streamTube(points:Vec[], radius:number, sampling:"length"|"samples"="length"){
+  if(points.length<2 || !(radius>0) || !Number.isFinite(radius) || points.some(point=>!point.every(Number.isFinite))) throw RangeError("Invalid stream tube");
+  const Curve = sampling==="samples" ? SampleCurve : CatmullRomCurve3;
+  const path=new Curve(points.map(point=>new Vector3(...point)));
   const geometry=new TubeGeometry(path,points.length-1,radius,6,false);
   return {path,geometry};
+}
+
+/** Linearly interpolate samples using the longitudinal UV reported by a tube hit. */
+export function tubeValue(samples:readonly number[], u:number){
+  if(!samples.length || !Number.isFinite(u)) throw RangeError("Invalid tube sample");
+  const pos=Math.max(0,Math.min(1,u))*(samples.length-1);
+  const index=Math.floor(pos);
+  return samples[index]+(samples[Math.ceil(pos)]-samples[index])*(pos-index);
 }

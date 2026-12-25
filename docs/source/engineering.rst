@@ -16,7 +16,11 @@ when available. Solver relative residuals use the solver's own scaling.
 The screening thresholds are 1e-6 for these ratios, 1% for available
 balance defects and 1e-8 K or V for prescribed-node errors.
 **Passed** requires residual, balance and boundary evidence as well
-as a successful mesh study. Check model warnings separately.
+as a successful mesh study. Studio checks the last two changes and any
+final time comparison against the saved target. Missing checks are
+listed separately. After a successful study, **Improve accuracy**
+proposes half the previous tolerance with a minimum target of 0.001%.
+Check the monitored quantity before running it again.
 
 Mesh sensitivity applies to the selected quantity. It does not bound
 error in all fields or quantify uncertainty in the physical model.
@@ -25,7 +29,7 @@ estimator.
 
 #. Open **Perforated bridge** in 3D and solve. Open **Review** and select
    **Joule power (W)** under **Adaptive refinement**. Leave the change
-   target at 1% and click **Refine and verify**.
+   target at 1% and click **Improve accuracy**.
 #. Reopen the quality panel on the resulting run. Read the value and element
    count at each step. The updated bridge example gave
    the following results.

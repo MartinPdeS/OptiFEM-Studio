@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Recheck saved mesh and time evidence, suggest tighter accuracy targets and align trajectory readings with field samples.
+
 ## [0.18.0] - 2026-12-25
 
 - Add searchable workspace actions, direct dimension edits, material previews, narrow gap suggestions and a convergence drawer.

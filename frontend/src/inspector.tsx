@@ -242,10 +242,11 @@ export function Inspector({
                           <td>{check.label}</td><td>{check.value}</td><td>{check.pass?"Pass":"Review"}</td>
                         </tr>)}</tbody></table>
                         <p>{assessment.mesh}</p>
-                        <small>Only measured checks are listed. Mesh change is not an uncertainty bound.</small>
+                        {assessment.missing.length > 0 && <small>Unreported checks · {assessment.missing.join(", ")}</small>}
+                        <small>Mesh change measures sensitivity. It does not bound the error.</small>
                         <details><summary>Thresholds</summary>Residual ≤ 10⁻⁶ (scalar free-node maximum divided by total absolute reactions, or solver relative residual). Balance error ≤ 1%. Fixed values within 10⁻⁸ K or V. Refinement uses the selected target.</details>
                       </section>}
-                      {data.fields.length > 0 && <Verification model={inspected} data={data} disabled={busy}
+                      {data.fields.length > 0 && <Verification key={current} model={inspected} data={data} disabled={busy || blocked}
                         complete={next=>{verified(next);open(null)}}/>}
                       {"ports" in data && data.ports && model.format === 3 && (
                         <p>
