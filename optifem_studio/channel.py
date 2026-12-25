@@ -11,6 +11,7 @@ def solve_channel(*, space, labels, config, result, progress):
         raise ValueError("Update OptiFEM for fluid flow.")
     if not isinstance(config, dict):
         raise ValueError("Check channel settings.")
+    wake = config.get("wake", False)
     turbulent = config.get("turbulent", False)
     if type(turbulent) is not bool:
         raise ValueError("Select laminar or turbulent flow in Physics.")
@@ -57,7 +58,12 @@ def solve_channel(*, space, labels, config, result, progress):
             options["mixing"] = True
     if progress:
         progress(stage="Solving channel flow")
-    if turbulent:
+    if wake:
+        if not hasattr(fem, "channel_wake"):
+            raise ValueError("Update OptiFEM to use time-resolved wake flow.")
+        solved = fem.channel_wake(mesh=mesh, speed=speed, viscosity=viscosity, density=density, duration=duration, resolution=result["resolution"], progress=(lambda done, total: progress(stage=f"Computing wake · {100 * done // total}%")) if progress else None)
+        steps = len(solved["times"]) - 1
+    elif turbulent:
         if depth or steps or transport != "none" or not fluid.all():
             raise ValueError("Turbulent mean flow requires a clear planar channel, steady flow and no scalar transport.")
         if not hasattr(fem, "turbulent_channel"):
@@ -72,6 +78,8 @@ def solve_channel(*, space, labels, config, result, progress):
     frames = []
     for i, vector in enumerate(velocity):
         fields = [dict(name="Speed", unit="mm/s", values=np.linalg.norm(vector, axis=1).tolist(), planar=vector[:, :2].tolist()), dict(name="Pressure", unit="Pa", values=pressures[i].tolist())]
+        if wake:
+            fields.append(dict(name="Vorticity", unit="1/s", values=solved["vorticity"][i, mid].mean(1).tolist()))
         if turbulent:
             fields.append(dict(name="Eddy viscosity ratio", unit="", values=solved["eddy_ratio"][mid].mean(1).tolist()))
         if transport != "none":
@@ -80,6 +88,9 @@ def solve_channel(*, space, labels, config, result, progress):
     # Remove solid triangles from probes and statistics as well as the plot.
     result.update(points=(mesh.points * 1e6).tolist(), cells=mesh.cells.tolist(), labels=labels[fluid].tolist(), quality=np.asarray(result["quality"])[fluid].tolist(), fields=frames[-1])
     metrics = [["Pressure drop (Pa)", solved["drop"]], ["Peak speed (mm/s)", np.linalg.norm(velocity[-1], axis=1).max()], ["Reynolds number", speed * height * density / viscosity], ["Flux mismatch (%)", 100 * solved["imbalance"]]]
+    if wake:
+        metrics[2][0] = "Peak inlet Reynolds number (height)"
+        metrics.extend([["Lattice spacing (µm)", solved["spacing"] * 1e6], ["Warm-up (ms)", solved["warmup"] * 1e3]])
     if turbulent:
         metrics[2][0] = "Bulk Reynolds number"
         metrics.extend([["Friction Reynolds number", friction], ["Mean bulk speed (mm/s)", speed * 1e3], ["Wall shear (Pa)", solved["shear"]]])

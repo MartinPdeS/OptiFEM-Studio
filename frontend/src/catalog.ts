@@ -1,7 +1,8 @@
 import { channelDefaults, blank, example, item, Project, Kind, Material, Point } from "./model";
 import { resolve } from "./parameters";
 export const additions = [
-  ["Turbulent channel", "Fluid flow", "Compare wall shear and mean particle transit in a smooth plane channel."],
+  ["Cylinder wake", "Fluid flow", "Watch a von Kármán vortex street form behind a post and follow particles in the time-resolved flow."],
+  ["Turbulent channel", "Fluid flow", "Explore time-averaged flow, wall shear and eddy viscosity in a clear channel."],
   ["Particle flow cell", "Fluid flow", "Track a sample band through a narrow interrogation region."],
   ["Flow past a cylinder", "Fluid flow", "Follow a laminar stream as it divides around a post."],
   ["Heated microchannel", "Fluid flow", "Compare thermal development along a hot wall at different speeds."],
@@ -59,6 +60,7 @@ export const catalog = [
 export type ExampleName = (typeof catalog)[number][0];
 export function project(name: Exclude<ExampleName, "EME cavity">): Project {
   switch (name) {
+    case "Cylinder wake":
     case "Turbulent channel":
     case "Particle flow cell":
     case "Flow past a cylinder":
@@ -73,7 +75,13 @@ export function project(name: Exclude<ExampleName, "EME cavity">): Project {
       p.physics={heat:false,optical:false,electric:"off"};
       p.flow={...channelDefaults};
       p.study.res=name==="Channel startup"?32:48;
-      if(name==="Turbulent channel"){
+      if(name==="Cylinder wake"){
+        p.w=32000;
+        p.h=10000;
+        p.study.res=120;
+        p.items.push({...item(p,"circle",-8500,0,2000,2000),name:"Cylinder"});
+        Object.assign(p.flow,{wake:true,speed:150,duration:210,particles:25,spread:78,release:30});
+      } else if(name==="Turbulent channel"){
         p.w=40000;
         p.h=10000;
         p.study.res=160;

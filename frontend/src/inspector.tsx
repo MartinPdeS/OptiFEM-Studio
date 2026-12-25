@@ -3,7 +3,6 @@ import { assessSolution } from "./quality";
 import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
-import { Bindings } from "./bindings";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
 import { FlaskConical, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
@@ -16,7 +15,7 @@ import { derive } from "./derived";
 import { publish } from "./publication";
 import "./inspector.css";
 
-export type InspectorPage = "Experiments" | "Checks" | "Equations" | "Runs" | "Publish" | "Parameters";
+export type InspectorPage = "Experiments" | "Checks" | "Equations" | "Runs" | "Publish";
 type Props = {
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
@@ -38,8 +37,6 @@ type Props = {
   current: number;
   restore: (i: number) => void;
   remove: (i: number) => void;
-  bindingTarget?: number;
-  bind?: (draft: Volume) => void;
 };
 
 export function Inspector({
@@ -63,8 +60,6 @@ export function Inspector({
   current,
   restore,
   remove,
-  bindingTarget,
-  bind,
 }: Props) {
   const [page, show] = useState<InspectorPage | null>(null),
     [playing, play] = useState(false);
@@ -147,16 +142,6 @@ export function Inspector({
             <fieldset disabled={busy}>
               {page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
                 open={entry=>{verified(entry);open(null)}}/>}
-              {page === "Parameters" && model.format === 3 && bind && (
-                <Bindings
-                  initial={bindingTarget}
-                  model={model}
-                  apply={(next) => {
-                    bind(next);
-                    open(null);
-                  }}
-                />
-              )}
               {page === "Equations" && (
                 <Equations
                   initial={model.equations}

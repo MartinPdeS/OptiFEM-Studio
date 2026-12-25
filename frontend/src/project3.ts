@@ -1,7 +1,8 @@
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
 import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
-import { indexAt, solids, expressions } from "./parameters";
+import { resolveGeometry } from "./geometry";
+import { indexAt, solids } from "./parameters";
 import type { Mode } from "./modes";
 import { interpolate } from "./tetra";
 export type Run = { id: number; project: Volume; data: VolumeResult; time: string };
@@ -41,36 +42,7 @@ export function wavelengthGrid(p: Volume, steps: number): Vec {
 }
 export function prepare(input: Volume): Volume {
   const p = structuredClone(input);
-  if (p.parameters !== undefined && (typeof p.parameters !== "string" || p.parameters.length > 4096))
-    throw Error("Invalid parameter definitions.");
-  const { length } = expressions(p.parameters ?? "");
-  for (const body of [p, ...p.items]) {
-    if ("center" in body && body.centerBindings !== undefined) {
-      const links = body.centerBindings;
-      if (!Array.isArray(links) || links.length !== 3 || !links.every(v => typeof v === "string"))
-        throw Error("Invalid center bindings.");
-      links.forEach((source, axis) => {
-        if (source.trim()) body.center[axis] = length(source);
-      });
-    }
-    if (!body.bindings) continue;
-    if (
-      !Array.isArray(body.bindings) ||
-      body.bindings.length !== 3 ||
-      !body.bindings.every((v) => typeof v === "string")
-    )
-      throw Error("Invalid dimension bindings.");
-    body.bindings.forEach((source, axis) => {
-      if (!source.trim()) return;
-      const value = length(source);
-      if (value < 0.001 || value > 1e4) throw Error("Enter a size from 0.001 to 10000 µm.");
-      body.size[axis] = value;
-    });
-    if ("kind" in body && (body.kind === "sphere" || body.kind === "cylinder")) {
-      body.size[1] = body.size[0];
-      if (body.kind === "sphere") body.size[2] = body.size[0];
-    }
-  }
+  resolveGeometry(p);
   p.compute ??= "cpu";
   p.workers ??= 6;
   p.media ??= [];
@@ -253,8 +225,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({ mode: "Physics", message: "Biased and grounded planes share an edge." });
   return issues;
 }
-export function difference(current: Run, reference: Run, f: Scalar, relative = false): Scalar | undefined {
-  const other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit);
+export function difference(current: Run, reference: Run, f: Scalar, relative = false, other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit)): Scalar | undefined {
   if (!other || current.project.size.some((s, k) => s !== reference.project.size[k])) return;
   const same = !!current.data.meshId && current.data.meshId === reference.data.meshId && f.values.length===other.values.length;
   const values = current.data.points.map((pt, i) => f.values[i] - (same ? other.values[i] : interpolate(reference.data, other.values, pt)));

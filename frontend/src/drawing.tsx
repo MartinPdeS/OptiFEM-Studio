@@ -1,3 +1,5 @@
+import { polygonTarget, type PolygonTarget } from "./polygonSnap";
+import { stretchFace } from "./geometry";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { FieldRaster } from "./fieldRaster";
@@ -76,7 +78,9 @@ type Props = {
   message: (text: string) => void;
   cancel: () => void;
 };
+type Edge = {axis: "x" | "y"; sign: number; x: number; y: number};
 type Drag = {
+  edge?: Edge;
   dimension?: "w" | "h";
   x: number;
   y: number;
@@ -229,9 +233,18 @@ export function Drawing(props: Props) {
     }
     const px = (x: number) => cx + x * scale,
       py = (y: number) => cy - y * scale;
+    let target: PolygonTarget | undefined;
+    let pointerPosition: Point | undefined;
+    function previewVertex(pos: Point, alt: boolean) {
+      pointerPosition = pos;
+      target = polygonTarget(p, vertices, pos, scale, snap && !alt ? gridStep()/5 : 0);
+      coords.current!.textContent = target.point.map(v => v.toFixed(3)).join(", ") + " µm";
+      return target.point;
+    }
     function position(e: PointerEvent): Point {
       const bounds = canvas.getBoundingClientRect();
       const pos: Point = [(e.clientX - bounds.left - cx) / scale, (cy - e.clientY + bounds.top) / scale];
+      if (tool === "polygon" && view === "design" && !drag) return previewVertex(pos, e.altKey);
       if (!snap || e.altKey || view !== "design" || (!drag && tool === "select")) return pos;
       const spacing = gridStep() / 5;
       return pos.map((x) => Math.round(x / spacing) * spacing) as Point;
@@ -261,6 +274,29 @@ export function Drawing(props: Props) {
         [1, 1],
         [-1, 1],
       ].map(([a, b]) => [s.x + (a * s.w) / 2, s.y + (b * s.h) / 2]);
+    }
+    let hoveredEdge: Edge | undefined;
+    function handles(s: Shape) {
+      const edges: Edge[] = [];
+      if (tool !== "select" || !props.context || props.measure || props.ids.length > 1 || s.locked || s.hidden) return edges;
+      for (const sign of [-1, 1]) {
+        const fixedDiameter = s.kind === "circle" && (s.bind?.w || s.bind?.h);
+        if (!fixedDiameter && !s.bind?.w && !s.bind?.x && s.w * scale > 22)
+          edges.push({ axis: "x", sign, x: s.x + sign * s.w / 2, y: s.y });
+        if (!fixedDiameter && !s.bind?.h && !s.bind?.y && s.h * scale > 22)
+          edges.push({ axis: "y", sign, x: s.x, y: s.y + sign * s.h / 2 });
+      }
+      return edges;
+    }
+    function edgeAt([x, y]: Point) {
+      const s = shape();
+      if (!s) return;
+      return handles(s).find(edge => {
+        const dx = Math.abs(x - edge.x) * scale, dy = Math.abs(y - edge.y) * scale;
+        if (Math.hypot(dx, dy) <= 7) return true;
+        if (s.kind !== "rectangle") return false;
+        return edge.axis === "x" ? dx < 4 && dy < s.h * scale / 2 - 9 : dy < 4 && dx < s.w * scale / 2 - 9;
+      });
     }
     function segment(x: number, y: number, u: number, v: number) {
       ctx.beginPath();
@@ -622,13 +658,19 @@ export function Drawing(props: Props) {
           segment(px(detector),top,px(detector),top+h);
           ctx.setLineDash([]);
         }
-        for(const [i,[x,y]] of positions[index].entries()){
+        const left = Math.floor(index);
+        const ratio = index - left;
+        for(const [i,position] of positions[left].entries()){
+          const next = positions[Math.ceil(index)][i];
+          const x = position[0] + ratio * (next[0] - position[0]);
+          const y = position[1] + ratio * (next[1] - position[1]);
           if(index<(modelData?.channel?.release?.[i]??0))continue;
           ctx.beginPath();
           for(let t=0;t<=index;t++){
             const [u,v]=positions[t][i];
             ctx.lineTo(px(u),py(v));
           }
+          if (ratio) ctx.lineTo(px(x),py(y));
           ctx.lineWidth=1.2;
           ctx.strokeStyle="rgba(255,255,255,.62)";
           ctx.stroke();
@@ -705,7 +747,7 @@ export function Drawing(props: Props) {
           else segment(left, top + (3 - f) * h, left + w, top + (3 - f) * h);
         }
       }
-      if (!props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
+      if (tool !== "polygon" && !props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
         const s = shape()!;
         ctx.strokeStyle = ink("blue");
         ctx.lineWidth = 1.5;
@@ -722,6 +764,23 @@ export function Drawing(props: Props) {
           ctx.strokeStyle = ink("blue");
           ctx.stroke();
         }
+        const activeEdge = drag?.edge ?? hoveredEdge;
+        for (const edge of handles(s)) {
+          const active = edge.axis === activeEdge?.axis && edge.sign === activeEdge.sign;
+          const horizontal = edge.axis === "x";
+          const x = px(edge.x), y = py(edge.y);
+          ctx.lineWidth = active ? 3 : 1.5;
+          if (active && s.kind === "rectangle") {
+            if (horizontal) segment(x, py(s.y - s.h / 2), x, py(s.y + s.h / 2));
+            else segment(px(s.x - s.w / 2), y, px(s.x + s.w / 2), y);
+          }
+          ctx.fillStyle = ink(active ? "blue" : "panel");
+          ctx.beginPath();
+          ctx.roundRect(x - (horizontal ? 3 : 6), y - (horizontal ? 6 : 3), horizontal ? 6 : 12, horizontal ? 12 : 6, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.lineWidth = 1;
         for (const [x, y] of corners(s)) {
           ctx.fillStyle = ink("panel");
           ctx.fillRect(px(x) - 4, py(y) - 4, 8, 8);
@@ -734,15 +793,62 @@ export function Drawing(props: Props) {
         ctx.strokeStyle = ink("blue");
         ctx.stroke(path(drag.draft));
       }
-      if (vertices.length) {
-        ctx.strokeStyle = ink("blue");
+      if (tool === "polygon" && view === "design") {
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ctx.fillStyle = ink("blue");
         ctx.beginPath();
-        for (const [x, y] of vertices) ctx.lineTo(px(x), py(y));
+        for (const [x,y] of vertices) ctx.lineTo(px(x),py(y));
         ctx.stroke();
-        for (const [x, y] of vertices) {
-          ctx.fillStyle = ink("blue");
-          ctx.fillRect(px(x) - 4, py(y) - 4, 8, 8);
+        for (const [x,y] of vertices) ctx.fillRect(px(x)-3, py(y)-3, 6, 6);
+        if (vertices.length >= 3) {
+          ctx.beginPath();
+          ctx.arc(px(vertices[0][0]), py(vertices[0][1]), 7, 0, 2*Math.PI);
+          ctx.stroke();
         }
+        if (target && inDomain(target.point)) {
+          const x = px(target.point[0]), y = py(target.point[1]);
+          const last = vertices.at(-1);
+          if (last) {
+            ctx.setLineDash([5,4]);
+            segment(px(last[0]),py(last[1]),x,y);
+            ctx.setLineDash([]);
+          }
+          const accent = target.kind === "close" ? "#32d7a0" : "#ffb14e";
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = target.kind === "guide" ? 1.5 : 3;
+          if (target.kind === "guide") ctx.setLineDash([5,4]);
+          for (const [a,b] of target.lines ?? []) segment(px(a[0]),py(a[1]),px(b[0]),py(b[1]));
+          if (target.rim) ctx.stroke(path(target.rim));
+          ctx.setLineDash([]);
+          if (target.kind === "edge") {
+            const markers: Point[] = [];
+            for (const [a,b] of target.lines ?? []) markers.push(a, [(a[0]+b[0])/2,(a[1]+b[1])/2], b);
+            if (target.rim) {
+              const {x,y,w,h} = target.rim;
+              markers.push([x,y], [x-w/2,y], [x+w/2,y], [x,y-h/2], [x,y+h/2]);
+            }
+            ctx.lineWidth = 1.5;
+            ctx.fillStyle = ink("area");
+            for (const [a,b] of markers) {
+              ctx.fillRect(px(a)-3,py(b)-3,6,6);
+              ctx.strokeRect(px(a)-3,py(b)-3,6,6);
+            }
+          }
+          const precise = target.kind !== "grid" && target.kind !== "free";
+          ctx.beginPath();
+          ctx.arc(x,y,precise ? 7 : 4,0,2*Math.PI);
+          ctx.fillStyle = ink("area");
+          ctx.fill();
+          ctx.strokeStyle = precise ? accent : ink("blue");
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          if (precise) {
+            ctx.fillStyle = accent;
+            ctx.fillRect(x-2,y-2,4,4);
+          }
+        }
+        ctx.restore();
       }
       if (results && modelData) {
         const field = modelData.fields[fieldIndex],
@@ -825,7 +931,7 @@ export function Drawing(props: Props) {
           );
         });
       }
-      if (!props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
+      if (tool !== "polygon" && !props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
         const obj = (drag?.draft ?? shape())!;
         const y = py(obj.y + obj.h / 2) - 14;
         const x = px(obj.x),
@@ -893,7 +999,7 @@ export function Drawing(props: Props) {
       }
     };
     canvas.ondblclick = (e) => {
-      if (props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
+      if (tool !== "select" || props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
       const r = canvas.getBoundingClientRect(),
         s = shape()!;
       const key = e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h";
@@ -935,6 +1041,13 @@ export function Drawing(props: Props) {
         return;
       }
       if (tool === "select") {
+        const edge = edgeAt([x, y]);
+        if (edge && !e.shiftKey && !e.altKey) {
+          canvas.setPointerCapture(e.pointerId);
+          moving = [];
+          drag = { edge, x, y, original: copy(shape()!) };
+          return;
+        }
         const d = [Math.abs(x + p.w / 2), Math.abs(x - p.w / 2), Math.abs(y + p.h / 2), Math.abs(y - p.h / 2)];
         if (
           !props.measure &&
@@ -954,9 +1067,10 @@ export function Drawing(props: Props) {
       if (selected === "physics" || selected === "boundary") return;
       if (tool === "polygon") {
         if (!inDomain([x, y])) return;
-        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12)
-          return finishPolygon();
+        if (target?.kind === "close") return finishPolygon();
+        if (vertices.some(([u,v]) => u === round(x) && v === round(y))) return;
         vertices.push([round(x), round(y)]);
+        target = undefined;
         if (vertices.length === 16) finishPolygon();
         draw();
         return;
@@ -1032,8 +1146,16 @@ export function Drawing(props: Props) {
       if (kind === "circle") w = h = Math.min(w, h);
       return { x: a + (Math.sign(x - a) * w) / 2, y: b + (Math.sign(y - b) * h) / 2, w, h };
     }
+    let previewFrame = 0;
     canvas.onpointermove = (e) => {
       const location = position(e);
+      if (tool === "polygon" && !drag && view === "design") {
+        if (!previewFrame) previewFrame = requestAnimationFrame(() => {
+          previewFrame = 0;
+          draw();
+        });
+        return;
+      }
       if (boxStart) {
         end = location;
         draw();
@@ -1046,10 +1168,16 @@ export function Drawing(props: Props) {
         canvas.title = s
           ? s.name + " · " + s.w + " × " + s.h + " µm · " + (s.mat.tensor ? "tensor" : "n " + numeric(s.mat.n))
           : "";
-        if (i !== hover) {
+        const edge = e.shiftKey || e.altKey ? undefined : edgeAt(location);
+        if (i !== hover || edge?.axis !== hoveredEdge?.axis || edge?.sign !== hoveredEdge?.sign) {
+          hoveredEdge = edge;
           hover = i;
           draw();
           canvas.style.cursor = s ? (s.locked ? "not-allowed" : "move") : "default";
+        }
+        if (edge) {
+          canvas.style.cursor = edge.axis === "x" ? "ew-resize" : "ns-resize";
+          canvas.title = "Drag this edge to resize. The opposite edge stays fixed.";
         }
       }
       coords.current!.textContent = location.map((v) => v.toFixed(3)).join(", ") + " µm";
@@ -1077,7 +1205,17 @@ export function Drawing(props: Props) {
         drag.draft = { ...item(p, drag.kind, 0, 0, 1, 1), ...box(drag.x, drag.y, x, y, drag.kind) };
       } else {
         const s = drag.original!;
-        if (drag.dimension) {
+        if (drag.edge) {
+          const { axis, sign } = drag.edge;
+          const length = axis === "x" ? "w" : "h";
+          const perpendicular = axis === "x" ? p.h - 2 * Math.abs(s.y) : p.w - 2 * Math.abs(s.x);
+          const travel = sign * ((axis === "x" ? x : y) - drag.edge[axis]);
+          const next = stretchFace(s[axis], s[length], sign, travel, p[length], 4 / scale,
+            s.kind === "circle" ? perpendicular : Infinity);
+          shape()![length] = round(next.size);
+          shape()![axis] = round(next.center);
+          if (s.kind === "circle") shape()!.w = shape()!.h = round(next.size);
+        } else if (drag.dimension) {
           const key = drag.dimension;
           const horizontal = key === "w";
           const limitX = p.w - 2 * Math.abs(s.x),
@@ -1118,6 +1256,7 @@ export function Drawing(props: Props) {
           if (Math.min(dimensions.w, dimensions.h) * scale >= 4) Object.assign(shape()!, dimensions);
         } else {
           const shift: Point = [x - drag.x, y - drag.y];
+          const fixedAxis = e.shiftKey ? (Math.abs(shift[0]) >= Math.abs(shift[1]) ? 1 : 0) : -1;
           align = [NaN, NaN];
           for (const [k, axis] of (["x", "y"] as const).entries()) {
             const len = k ? "h" : "w";
@@ -1127,7 +1266,8 @@ export function Drawing(props: Props) {
               ...rest.flatMap((r) => [r[axis], r[axis] - r[len] / 2, r[axis] + r[len] / 2]),
               ...(p.guides ?? []).map((g) => g[k]),
             ];
-            if (snap && !e.altKey) {
+            if (fixedAxis === k || moving.some(i => props.project.items[i].bind?.[axis])) shift[k] = 0;
+            else if (snap && !e.altKey) {
               let limit = 5 / scale,
                 delta = 0;
               for (const target of targets)
@@ -1150,6 +1290,8 @@ export function Drawing(props: Props) {
         }
       }
       draw();
+      if (drag.edge) canvas.style.cursor = drag.edge.axis === "x" ? "ew-resize" : "ns-resize";
+      else if (moving.length && drag.original) canvas.style.cursor = "grabbing";
     };
     canvas.onpointerup = (e) => {
       if (boxStart) {
@@ -1226,9 +1368,17 @@ export function Drawing(props: Props) {
       drag = null;
       draw();
     };
+    const toggleSnap = (e: KeyboardEvent) => {
+      if (e.key === "Alt" && pointerPosition && !e.repeat) {
+        previewVertex(pointerPosition, e.altKey);
+        draw();
+      }
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.matches("input,textarea,select")) return;
+      toggleSnap(e);
       if (e.key === "Escape") {
+        target = undefined;
         vertices.length = 0;
         props.cancel();
         draw();
@@ -1241,6 +1391,7 @@ export function Drawing(props: Props) {
         if (e.key === "Backspace") {
           e.preventDefault();
           vertices.pop();
+          if (pointerPosition) previewVertex(pointerPosition,e.altKey);
           draw();
         }
       }
@@ -1252,6 +1403,13 @@ export function Drawing(props: Props) {
     };
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.onpointerleave = () => {
+      if (!drag && (hover >= 0 || hoveredEdge || pointerPosition)) {
+        pointerPosition = undefined;
+        target = undefined;
+        hoveredEdge = undefined;
+        hover = -1;
+        draw();
+      }
       if(field)sampleAt(canvas);
       if (coords.current) coords.current.textContent = "";
     };
@@ -1275,11 +1433,13 @@ export function Drawing(props: Props) {
     observer.observe(canvas);
     canvas.addEventListener("capture-resolution",draw);
     window.addEventListener("keydown", key);
+    window.addEventListener("keyup", toggleSnap);
     draw();
     return () => {
       scope?.removeEventListener("trace-point",highlight);
       scope?.removeEventListener("material-preview",previewMaterial);
       if(pointer.current)pointer.current.hidden=true;
+      cancelAnimationFrame(previewFrame);
       observer.disconnect();
       canvas.removeEventListener("capture-resolution",draw);
       canvas.removeEventListener("wheel", wheel);
@@ -1287,6 +1447,7 @@ export function Drawing(props: Props) {
       canvas.oncontextmenu = null;
       canvas.ondblclick = null;
       window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", toggleSnap);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
     };
   }, [props]);

@@ -109,7 +109,7 @@ export function equationRows(model: Project | Volume) {
 export function ModelEquations({ model, editor }: { model: Project | Volume; editor?: Editor }) {
   const [choosing, choose] = useState(false);
   if(model.format===2 && model.flow)return <section className="governing active-fields" aria-label="Governing equations"><div>
-    <PhysicsMark kind="flow"/>{model.flow.turbulent ? <span><small>Turbulent mean flow · Cess</small>∂ᵧ[(μ + μₜ) ∂ᵧU] = ∂ₓp</span> : <span><small>{model.flow.depth?"3D flow · Midplane":"Fluid flow"}</small>∇ · u = 0<br/>{!!model.flow.steps && "ρ ∂u/∂t + "}ρ(u · ∇)u = −∇p + μ∇²u</span>}
+    <PhysicsMark kind="flow"/>{model.flow.wake ? <span><small>Unsteady wake · Smagorinsky</small>νₜ = (Cₛ Δ)² |S|</span> : model.flow.turbulent ? <span><small>Turbulent mean flow · Cess</small>∂ᵧ[(μ + μₜ) ∂ᵧU] = ∂ₓp</span> : <span><small>{model.flow.depth?"3D flow · Midplane":"Fluid flow"}</small>∇ · u = 0<br/>{!!model.flow.steps && "ρ ∂u/∂t + "}ρ(u · ∇)u = −∇p + μ∇²u</span>}
     {editor?.dimension===2 && <button aria-label="Remove fluid flow" onClick={()=>editor.toggle("flow")}><X/></button>}
   </div></section>;
   const rows = equationRows(model);

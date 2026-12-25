@@ -145,13 +145,19 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     triangle_limit = min(180000, max(0, available // 3 - 96) * 256)
     if project.get("flow"):
         flow = project["flow"]
+        if type(flow.get("wake", False)) is not bool:
+            raise ValueError("Choose a valid flow model.")
+        if flow.get("wake") and (flow.get("turbulent") or flow.get("depth") or flow.get("steps") or flow.get("transport") != "none"):
+            raise ValueError("Wake flow requires a planar channel without scalar transport or startup steps.")
         if flow.get("turbulent"):
             if project["items"] or flow.get("depth"):
-                raise ValueError("Turbulent mean flow requires a straight, empty planar channel. Remove obstacles or choose Laminar in Physics.")
+                raise ValueError("Turbulent mean flow requires a straight, empty planar channel. Delete obstacles in Geometry or choose Wake or Laminar in Physics. Hidden shapes still count.")
             if flow.get("steps") or flow.get("transport") != "none":
                 raise ValueError("Turbulent mean flow requires steady flow and no scalar transport.")
         flow_steps = _number(value=flow.get("steps", 0), low=0, high=40)
         triangle_limit = min(triangle_limit, 6000 if flow_steps else 16000, int(100000 / (flow_steps + 1)))
+        if flow.get("wake"):
+            triangle_limit = min(triangle_limit, 12000)
         if flow.get("depth"):
             layers = _number(value=flow.get("layers", 4), low=2, high=8)
             triangle_limit = min(triangle_limit, int(min(24000, 120000 / max(1, flow_steps)) / (3 * layers)))

@@ -22,7 +22,10 @@ export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?:
         return "";
       const source = target.closest<HTMLElement>("[data-help],button[aria-label],button[title]");
       if (!source) return "";
-      return source.dataset.help || source.getAttribute("title") || source.getAttribute("aria-label") || "";
+      if (source.dataset.help) return source.dataset.help;
+      const hint = source.getAttribute("title") || source.getAttribute("aria-label");
+      if (hint && hint.trim() !== source.textContent?.trim()) return hint;
+      return source.parentElement?.closest<HTMLElement>("[data-help]")?.dataset.help ?? "";
     }
     function update(event: Event) {
       const touch = event instanceof PointerEvent && event.pointerType === "touch";

@@ -1,3 +1,6 @@
+import { frameAtTime, sampleSeries } from "./results/playback";
+import { ParameterDialog } from "./bindings";
+import { EditHistory, bindDimension } from "./geometry";
 import { assignmentCommands, assignVolume } from "./materials/library";
 import { PanelDivider } from "./PanelDivider";
 import { sampledOptimum } from "./designStudy";
@@ -202,6 +205,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [mode, workspace] = useState<Mode>(session?.runId ? "Results" : session?.view === "Mesh" ? "Mesh" : "Geometry");
   const [presentation, present] = useState(false);
   const [measuring,measure]=useState(false);
+  const [parameterDialog, showParameters] = useState(false);
   const [assembly,showAssembly]=useState(false);
   const [arrayOpen,openArray]=useState(false);
   const [displayStyle,setDisplayStyle]=useState("Presentation");
@@ -245,9 +249,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const reference = runs.find((r) => r.id === refId);
   const p = run?.project ?? draft;
   const [timeIndex,seek] = useState(session?.timeIndex ?? Infinity);
-  const timeline = !fieldIndex && !reference && view !== "Streamlines" ? run?.data.timeline : undefined;
+  const timeline = !fieldIndex && view !== "Streamlines" ? run?.data.timeline : undefined;
   const lastFrame = (timeline?.samples[0].length ?? 1)-1;
   const frame = Math.min(timeIndex,lastFrame);
+  const refTimeline = reference?.data.timeline;
+  const refTime = timeline && refTimeline ? Math.min(timeline.duration * frame / lastFrame, refTimeline.duration) : undefined;
   // Keep the mesh identity stable so slice playback reuses surface and spatial indices.
   const result = run?.data ?? mesh;
   const earlierFrame = !!timeline && frame !== lastFrame;
@@ -297,7 +303,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const stale = run && runLabels[runs.indexOf(run)].stale;
   const [savedRegion, changeSavedRegion] = useState({run:0, region:0});
   const region=savedRegion.run===runId?savedRegion.region:-1;
-  const future = useRef<Volume[]>([]);
+  const [edits] = useState(() => new EditHistory<Volume>(60));
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
       ghost: true,
@@ -322,8 +328,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const background = useRef(false);
   const [solving, setSolving] = useState(false);
   const preview = useRef<number | undefined>(undefined);
-  const history = useRef<Volume[]>([]),
-    active = useRef<AbortController | null>(null),
+  const active = useRef<AbortController | null>(null),
     input = useRef<HTMLInputElement>(null);
   const sourceField = useMemo(()=>{
     const selected = run?.data.fields[fieldIndex];
@@ -344,9 +349,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
     useFieldPhase(sourceField, imaginary, runId, fieldIndex, view, refId, mode);
   const [relative, percent] = useState(session?.relative ?? false);
+  const referenceField = useMemo(() => {
+    if (!run || !reference || !rawField || run.project.size.some((size,i) => size !== reference.project.size[i])) return;
+    const other = reference.data.fields.find(f => f.name === rawField.name && f.unit === rawField.unit);
+    if (!other || other !== reference.data.fields[0] || !refTimeline || refTime === undefined) return other;
+    const series = refTimeline.samples[0];
+    const values = sampleSeries(series, frameAtTime(refTime, refTimeline.duration, series.length - 1));
+    return { ...other, values };
+  }, [run, reference, rawField, refTimeline, refTime]);
   const delta = useMemo(
-    () => (run && reference && rawField ? difference(run, reference, rawField, relative && !pair) : undefined),
-    [run, reference, rawField, relative, pair],
+    () => (!pair && run && reference && rawField && referenceField ? difference(run, reference, rawField, relative, referenceField) : undefined),
+    [run, reference, rawField, referenceField, relative, pair],
   );
   const [bounds, setBounds] = useState<Crop | undefined>(session?.crop);
   const boxed = view === "Clip" && !!bounds;
@@ -364,20 +377,22 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     () => (run && source ? displayField(run.data, source, method) : undefined),
     [run, source, method],
   );
-  const companion = useMemo(() => {
-    if (!pair || !reference || !delta) return;
-    const other = reference.data.fields.find((f) => f.name === field?.name && f.unit === field?.unit);
-    return other ? displayField(reference.data, other, method) : undefined;
-  }, [pair, reference, delta, field, method]);
-  const extent = useMemo(() => {
+  const companion = useMemo(() => pair && reference && referenceField
+    ? displayField(reference.data, referenceField, method) : undefined, [pair, reference, referenceField, method]);
+  const extent = useMemo<[number,number] | undefined>(() => {
     if (manual && high > low) return [low, high];
-    if(timeline && timeline.ranges[0][1]>timeline.ranges[0][0])return timeline.ranges[0];
+    if (timeline && (!delta || pair)) {
+      const [min, max] = timeline.ranges[0];
+      const other = refTimeline?.ranges[0] ?? companion?.limits;
+      if (companion && other) return [Math.min(min, other[0]), Math.max(max, other[1])];
+      if (max > min) return timeline.ranges[0];
+    }
     if(amplitude) return [-amplitude,amplitude];
     if (!companion || !field) return;
     const min=Math.min(field.limits[0],companion.limits[0]), max=Math.max(field.limits[1],companion.limits[1]);
     const peak=Math.max(Math.abs(min),Math.abs(max));
     return min<0 && max>0 ? [-peak,peak] : [min,max];
-  }, [manual, high, low, field, companion, amplitude,timeline]);
+  }, [manual, high, low, field, companion, amplitude,timeline,refTimeline,delta,pair]);
   const balance = result?.ports
     ? [result.ports.S11, result.ports.S21]
         .flat()
@@ -394,7 +409,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const flow = field?.name==="Von Mises stress" || field?.name==="Displacement" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
-  const [levelMin,levelMax] = timeline?.ranges[0] ?? [min,max];
+  const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[0]) : undefined;
+  const [levelMin,levelMax] = thresholdRange ?? [min,max];
   const above = useMemo(()=>view==="Isosurface" && result && field ?
     volumeAbove(result,field,levelMin+level*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,level]);
   const [designGrid, setDesignGrid] = useState(false);
@@ -430,7 +446,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               meshView,
               quality,
               range: extent,
-              thresholdRange: timeline?.ranges[0],
+              thresholdRange,
               sliceFlow: !earlierFrame && options.sliceFlow && (!delta || pair),
               paths: !earlierFrame && options.paths && (!delta || pair),
               log: useLog,
@@ -453,6 +469,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       probes,
       quality,
       meshView,
+      thresholdRange,
+      earlierFrame,
       extent,
       delta,
       pair,
@@ -501,11 +519,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             renderedLevel,
             light,
             -1,
-            { ...options, crop, grid:gridVisible,isolines,quality, range: extent, log: useLog },
+            { ...options, crop, grid:gridVisible,isolines,quality, range: extent, thresholdRange, sliceFlow: !earlierFrame && options.sliceFlow, paths: !earlierFrame && options.paths, log: useLog },
             probes,
           )
         : null,
-    [companion, reference, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
+    [companion, reference, thresholdRange, earlierFrame, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
   );
   useEffect(() => {
     document.documentElement.classList.toggle("light", light);
@@ -522,11 +540,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       fail("Too many faces. Select a smaller patch or use a domain plane.");
       return;
     }
-    if (record) {
-      future.current = [];
-      history.current.push(draft);
-      if (history.current.length > 60) history.current.shift();
-    }
+    if (record) edits.record(draft);
     if (solving) background.current = true;
     else active.current?.abort();
     const saved = runs.find((r) => JSON.stringify(r.project) === snapshot);
@@ -606,10 +620,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     configure({ ...options, camera: "iso", pose: undefined, normal: undefined, revision: options.revision + 1 });
   }
   function undo(redo: boolean) {
-    const next = (redo ? future : history).current.pop();
+    const next = edits.step(draft, redo);
     if (next) {
-      (redo ? history : future).current.push(draft);
-      replace(next, -1, false);
+      replace(structuredClone(next), -1, false);
       go("Geometry");
     }
   }
@@ -884,7 +897,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     }
   }
   useEffect(() => {
-    if (saveDraft(draft, history.current.length > 0 || future.current.length > 0).length)
+    if (saveDraft(draft, edits.past.length > 0 || edits.future.length > 0).length)
       fail("Browser recovery incomplete. Save your project to a file.");
   }, [draft]);
   useEffect(() => () => active.current?.abort(), []);
@@ -1023,16 +1036,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
         );
       })}
-      {mode==="Geometry" && (history.current.length>0 || future.current.length>0) && <details>
+      {mode==="Geometry" && (edits.past.length>0 || edits.future.length>0) && <details>
         <summary style={{padding:"10px",cursor:"pointer"}}>Edit history</summary>
-        {[...history.current,draft,...future.current.slice().reverse()].map((snapshot,i,states)=>{
+        {[...edits.past,draft,...edits.future.slice().reverse()].map((snapshot,i,states)=>{
           const before=states[i-1];
           const changed=snapshot.items.find((item,k)=>JSON.stringify(item)!==JSON.stringify(before?.items[k]));
           const label=!before?"Initial state":snapshot.items.length<before.items.length?"Remove solid":changed?(snapshot.items.length>before.items.length?"Add ":"Edit ")+changed.name:"Model settings";
-          return <button key={i} disabled={i===history.current.length} data-help="Restore this model and its inputs. Later edits stay available until the next change." onClick={()=>{
-            history.current=states.slice(0,i);
-            future.current=states.slice(i+1).reverse();
-            replace(structuredClone(snapshot),-1,false);
+          return <button key={i} disabled={i===edits.past.length} data-help="Restore this model and its inputs. Later edits stay available until the next change." onClick={()=>{
+            replace(structuredClone(edits.seek(states, i)), -1, false);
             hide([]);
           }}>{i+1} · {label}</button>;
         })}
@@ -1132,10 +1143,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         }}
         actions={<>
           <div className="bar-history">
-            <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo(false)}>
+            <button aria-label="Undo" disabled={!edits.past.length} onClick={() => undo(false)}>
               <Undo2 />
             </button>
-            <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}>
+            <button aria-label="Redo" disabled={!edits.future.length} onClick={() => undo(true)}>
               <Redo2 />
             </button>
           </div>
@@ -1182,8 +1193,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               return;
             }
             load(archive.model);
-            history.current = [];
-            future.current = [];
+            edits.past = [];
+            edits.future = [];
             const state = archive.state;
             serial.current = Math.max(0, ...state.runs.map((r) => r.id));
             store(state.runs);
@@ -1245,8 +1256,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           }}
           canPublish={!!run}
           busy={solving}
-          bindingTarget={selected}
-          bind={(next) => replace(next)}
           equations={(rows) => {
             edit((d) => {
               if (rows) d.equations = rows;
@@ -1283,7 +1292,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   <button
                     className="parameter-link"
                     data-help="Define named lengths and use expressions to drive dimensions."
-                    onClick={() => inspector.current?.("Parameters")}
+                    onClick={() => showParameters(true)}
                   >
                     Parameters
                   </button>
@@ -1409,21 +1418,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     )}
                     <fieldset className="geometry-vector">
                       <legend>Center</legend>
-                      {axes.map((a, i) => (
+                      {axes.map((a, i) => current.centerBindings?.[i] ? (
+                        <div className="metric" key={a}>
+                          <span>{a.toUpperCase()} · {current.centerBindings[i]}</span>
+                          <b>{current.center[i]} µm</b>
+                        </div>
+                      ) : (
                         <NumberBox
                           key={a}
                           shortLabel={a.toUpperCase()}
                           label={"Center " + a}
                           unit="µm"
                           value={current.center[i]}
-                          binding={{parameters:p.parameters ?? "", set:source => edit(d => {
-                            (d.items[selected].centerBindings ??= ["", "", ""])[i] = source;
-                          })}}
-                          onChange={(v) => edit((d) => {
-                            const body = d.items[selected];
-                            if (body.centerBindings) body.centerBindings[i] = "";
-                            body.center[i] = v;
-                          })}
+                          binding={{parameters:p.parameters ?? "", set:source => edit(d => bindDimension(d, selected, "center", i, source))}}
+                          onChange={value => edit(d => { d.items[selected].center[i] = value; })}
                         />
                       ))}
                     </fieldset>
@@ -1454,11 +1462,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                         value={(current ?? p).size[i]}
                         binding={{
                           parameters: p.parameters ?? "",
-                          set: (source) => edit((d) => {
-                            const target = d.items[selected] ?? d;
-                            target.bindings ??= ["", "", ""];
-                            target.bindings[i] = source;
-                          }),
+                          set: source => edit(d => bindDimension(d, selected, "size", i, source)),
                         }}
                         max={10000}
                         min={0.001}
@@ -2005,7 +2009,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       }}
                     />
                   )}
-                  {reference && (delta || relative) && (
+                  {reference && (companion || delta || relative) && (
                     <Choice
                       label="Comparison"
                       value={pair ? swipe?"swipe":"pair" : relative ? "percent" : "diff"}
@@ -2018,7 +2022,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       }}
                     />
                   )}
-                  {reference && !delta && (
+                  {reference && !companion && !delta && (
                     <p className="warn">
                       Use matching fields and domains, with a nonzero reference for percentages. Showing original.
                     </p>
@@ -2193,7 +2197,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       data-help={
                         [
                           "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
-                          "Drag an arrow to move. Alt-drag to copy. Command-click for Scale handles (Ctrl on Windows or Linux).",
+                          "Drag an arrow to move. Alt-drag to copy. Click a highlighted face, then drag it to resize.",
                           "Drag a handle or double-click a dimension to type its size.",
                           "Rotate a box or extrusion around the z axis.",
                         ][i]
@@ -2237,7 +2241,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               field &&
               views
                 .slice(2)
-                .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !delta)))
+                .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !reference)))
                 .map((v) => (
                   <button
                     key={v}
@@ -2476,9 +2480,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     : mode === "Geometry"
                       ? current
                         ? current.kind === "box" && !current.angle
-                          ? "Drag an arrow to move. Command-drag a face to resize (Ctrl on Windows or Linux). Shift-drag a face to add a pad."
+                          ? "Drag an arrow to move. Click a face, then drag it to resize. Shift-drag a face to add a pad."
                           : "Drag an arrow to move. Command-click for Scale handles (Ctrl on Windows or Linux)."
-                        : "Shift-click two layers to combine them. Drag to orbit and scroll to zoom."
+                        : "Click a highlighted face, then drag it to resize. Drag empty space to orbit."
                       : undefined
             }
           >
@@ -2522,7 +2526,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                 {view==="Streamlines" && result && field && !otherPlot
                   ? <FlowScene rig={rig} figure={figure} data={result} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
                   : <div>
-                  {otherPlot && <strong>#{runId}</strong>}
+                  {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
                   <SceneView
                     fig={figure}
                     deformation={view==="Deformation" && motion ? {vectors:motion,factor:trueScale?1:amplification,playing:cycling}:undefined}
@@ -2575,7 +2579,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   overlay={options.overlay} contours={isolines} log={useLog}/>}
                 {otherPlot && (
                   <div>
-                    <strong>#{refId}</strong>
+                    <strong>#{refId}{refTime !== undefined && " · " + numeric(refTime) + " ns"}</strong>
                     <SceneView comparison
                       fig={otherPlot}
                       rig={rig}
@@ -2629,18 +2633,18 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                     </span>
                   </div>
                 )}
-                <div className="view-cameras">
+                <div className="viewport-tools" role="group" aria-label="Viewport controls">
                   {cameraButtons.map((key) => (
                     <button
                       key={key}
+                      data-axis={key}
                       aria-label={key === "iso" ? "Reset isometric view" : "Look along " + key}
                       onClick={() => rig.focus(key)}
                     >
                       {key === "iso" ? <Orbit /> : key.toUpperCase()}
                     </button>
                   ))}
-                </div>
-                <div className="view-actions">
+                <span className="view-separator"/>
                   {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
                     data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
                     onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
@@ -2722,7 +2726,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           {viewing && run?.data.timeline && (timeline ?
             <Timeline key={run.id} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
             <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
-          <div className="v-controls" hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
+          <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
             {expanded && viewing && (
               <Options
                 label="3D field"
@@ -2763,7 +2767,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
               onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
             {(view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
-              <>
+              <div className="plane-controls">
                 {view!=="Volume" && axes.map((a, i) => (
                   <button
                     aria-pressed={!cutNormal && axis === i}
@@ -2792,7 +2796,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   )}{" "}
                   µm
                 </span>
-              </>
+              </div>
             )}
             {["Isosurface", "Volume"].includes(view) && field && (
               <>
@@ -2892,7 +2896,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         </section>
       </section>
       </div>
-      {assembly && <Assembly items={draft.items} history={history.current} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
+      {parameterDialog && <ParameterDialog model={draft} initial={selected} busy={solving}
+        close={() => showParameters(false)} apply={next => replace(next)}/>}
+      {assembly && <Assembly items={draft.items} history={edits.past} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
       {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
         onPointerDown={e=>e.stopPropagation()}>
@@ -2930,7 +2936,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       {keymap&&<Commands close={()=>commands(false)} actions={{
         ...Object.fromEntries(modes.filter(m=>m!==mode&&(m!=="Results"||runs.length)).map(m=>[m,()=>go(m)])),
         ...Object.fromEntries(Object.keys(kinds).map(k=>["Add "+k,()=>create(k as Body["kind"])])),
-        "Parameters": () => inspector.current?.("Parameters"),
+        "Parameters": () => showParameters(true),
         ...(mode==="Geometry" && selected>=0 ? assignmentCommands(draft,multi>=0?[selected,multi]:[selected],(reference,study)=>{
           edit(d=>assignVolume(d,multi>=0?[selected,multi]:[selected],reference,study));
         }) : {}),
@@ -2967,9 +2973,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         status={stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
         busy={!!stage}
         issue={!!warning}
-        detail={stage || warning || (stale ? "This saved result uses a different model. Counts describe the displayed run." : undefined)}
-        mesh={result}
-        elements="tetrahedra"
+        detail={stage || (stale ? "This saved result uses a different model." : undefined)}
         idle={
           mode === "Materials"
             ? "Colors show material assignments. Edit properties in the material library."

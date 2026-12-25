@@ -328,7 +328,6 @@ canvas {
   outline: none !important;
 }
 .coords,
-.welcome,
 .placeholder {
   position: absolute;
   pointer-events: none;
@@ -341,7 +340,6 @@ canvas {
     monospace;
   background: var(--area);
 }
-.welcome,
 .placeholder {
   left: 50%;
   top: 48%;
@@ -349,24 +347,12 @@ canvas {
   text-align: center;
   white-space: nowrap;
 }
-.welcome {
-  background: var(--area);
-  box-shadow: 0 0 36px 22px var(--area);
-}
 h1,
 h2 {
   font-size: 19px;
   font-weight: 560;
   letter-spacing: -0.4px;
   margin: 0;
-}
-.welcome p {
-  font-size: 13px;
-  margin: 7px 0 19px;
-}
-.welcome button {
-  pointer-events: auto;
-  height: 34px;
 }
 .under,
 footer {
@@ -724,25 +710,6 @@ dialog::backdrop {
 .tools .select {
   margin-right: 5px;
 }
-.welcome {
-  width: min(440px, 81%);
-  top: 49%;
-  white-space: normal;
-}
-.welcome h1 {
-  font-size: 23px;
-}
-.welcome .row {
-  justify-content: center;
-  gap: 10px;
-}
-.featured {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
-}
-.featured button,
 .model {
   display: flex;
   flex-direction: column;
@@ -760,20 +727,12 @@ dialog::backdrop {
     border-color 0.15s,
     background 0.15s;
 }
-.featured button {
-  font-size: 12px;
-  font-weight: 500;
-  text-align: center;
-  padding-bottom: 9px;
-}
-.featured img,
 .model img {
   display: block;
   width: 100%;
   aspect-ratio: 2.4;
   object-fit: cover;
 }
-.featured button:hover:not(:disabled),
 .model:hover:not(:disabled) {
   border-color: var(--blue);
   background: var(--raised);
@@ -895,20 +854,6 @@ dialog:has(.gallery) {
 .viewport {
   container-type: size;
 }
-@container (max-width:500px) or (max-height:420px) {
-  .featured {
-    display: none;
-  }
-  .welcome h1 {
-    font-size: 18px;
-  }
-  .welcome .row {
-    flex-wrap: wrap;
-  }
-  .welcome p {
-    font-size: 12px;
-  }
-}
 @media (max-width: 1000px) {
   .bar button {
     padding: 0 6px;
@@ -998,9 +943,6 @@ dialog:has(.gallery) {
   }
   .tree {
     display: flex;
-  }
-  .welcome {
-    width: 90%;
   }
 }
 @media (max-width: 370px) {

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Explore the cylinder wake with animated vorticity, particle paths and synchronized playback in comparison views.
+- Highlight snap points and edges while drawing polygons and simplify project navigation.
+- Keep hover help available during solver failures. Open Diagnostics to inspect wake limits and jump to the relevant setting.
+- Require OptiFEM 0.27 for the wake solver and structured diagnostics.
+
 ## [0.20.0] - 2026-12-25
 
 - Add guided mode studies, memory-aware solver selection and stable workspace navigation.

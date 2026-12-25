@@ -1,0 +1,175 @@
+import type { Project } from "./model";
+import type { Volume } from "./solid";
+import { expressions, parseQuantity } from "../vendor/scientific-studio";
+
+export type Model = Project | Volume;
+export type Relation = "Equal size" | "Align centers" | "Mirror center" | "Gap";
+export const axes = ["x", "y", "z"] as const;
+type Property = "size" | "center";
+const lengths = ["w", "h"] as const;
+const positions = ["x", "y"] as const;
+
+// Geometry is stored in µm in both archive formats. Keep their layouts at this boundary.
+export function geometry(model: Model, index: number) {
+  const part = model.items[index];
+  const round = part?.kind === "circle" || part?.kind === "sphere" || part?.kind === "cylinder";
+  const available = model.format === 2 ? [0, 1] : [0, 1, 2];
+  const sizeAxes = round ? (part.kind === "cylinder" ? [0, 2] : [0]) : available;
+  const size = model.format === 2 ? [(model.items[index] ?? model).w, (model.items[index] ?? model).h]
+    : (model.items[index] ?? model).size;
+  const center = model.format === 2 ? index < 0 ? [0, 0] : [model.items[index].x, model.items[index].y]
+    : model.items[index]?.center ?? [0, 0, 0];
+  const fields = (["size", "center"] as const).flatMap(property =>
+    (property === "size" ? sizeAxes : part ? available : []).map(axis => {
+      const label = property === "center" ? "Center " + axes[axis] : round && axis === 0 ? "Diameter" :
+        model.format === 2 ? ["Width", "Height"][axis] : "Size " + axes[axis];
+      let source;
+      if (model.format === 2) {
+        const key = property === "size" ? lengths[axis] : positions[axis];
+        source = index < 0 ? model.domainBindings?.[lengths[axis]] : model.items[index].bind?.[key];
+      } else {
+        source = property === "size" ? (model.items[index] ?? model).bindings?.[axis] : model.items[index].centerBindings?.[axis];
+      }
+      return {property, axis, label, value: (property === "size" ? size : center)[axis], source: source ?? ""};
+    }));
+  return { fields, size, center };
+}
+
+// Called on a private model draft by both solvers, the preview and the editors.
+export function resolveGeometry(model: Model) {
+  if (model.parameters !== undefined && (typeof model.parameters !== "string" || model.parameters.length > 4096))
+    throw Error("Invalid parameter definitions.");
+  const {length} = expressions(model.parameters ?? "");
+  for (let index = -1; index < model.items.length; index++) {
+    const item = model.items[index];
+    if (model.format === 3) {
+      const body = model.items[index];
+      const bindings = (body ?? model).bindings;
+      const centers = body?.centerBindings;
+      for (const links of [bindings, centers]) {
+        if (links !== undefined && (!Array.isArray(links) || links.length !== 3 || !links.every(s => typeof s === "string")))
+          throw Error("Invalid geometry bindings.");
+      }
+      if (!bindings && !centers) continue;
+    } else if (!(index < 0 ? model.domainBindings : model.items[index].bind)) {
+      if (item?.kind === "circle") item.h = item.w;
+      continue;
+    }
+    for (const {property, axis, source} of geometry(model, index).fields) {
+      if (!source.trim()) continue;
+      const value = length(source);
+      if (model.format === 3) {
+        if (property === "size" && (value < 0.001 || value > 1e4)) throw Error("Enter a size from 0.001 to 10000 µm.");
+        const part = model.items[index];
+        const vector = property === "size" ? (part ?? model).size : part.center;
+        vector[axis] = value;
+      } else if (index < 0) {
+        if (value < 0.001 || value > 1e5) throw Error("Domain dimensions must be 0.001–100000 µm.");
+        model[lengths[axis]] = value;
+      } else {
+        if (property === "size" && value <= 0) throw Error("Lengths must be positive");
+        model.items[index][property === "size" ? lengths[axis] : positions[axis]] = value;
+      }
+    }
+    if (item?.kind === "circle") item.h = item.w;
+    if (item?.kind === "cylinder" || item?.kind === "sphere") {
+      item.size[1] = item.size[0];
+      if (item.kind === "sphere") item.size[2] = item.size[0];
+    }
+  }
+}
+
+export function stretchFace(center: number, size: number, sign: number, travel: number, domain: number, minimum: number, limit = Infinity) {
+  const anchor = center - sign * size / 2;
+  const maximum = Math.min(domain / 2 - sign * anchor, limit);
+  if (maximum <= 0) return {size, center};
+  const extent = Math.min(maximum, Math.max(minimum, size + travel));
+  return {size: extent, center: anchor + sign * extent / 2};
+}
+
+export function bindDimension(model: Model, index: number, property: Property, axis: number, source: string) {
+  if (!Number.isInteger(axis) || axis < 0 || axis >= model.format ||
+      (index !== -1 && !model.items[index]) || (index === -1 && property === "center"))
+    throw Error("Choose a valid geometry dimension.");
+  if (model.format === 2) {
+    if (index < 0) (model.domainBindings ??= {})[lengths[axis]] = source;
+    else (model.items[index].bind ??= {})[property === "size" ? lengths[axis] : positions[axis]] = source;
+  } else if (property === "size") {
+    ((model.items[index] ?? model).bindings ??= ["", "", ""])[axis] = source;
+  } else (model.items[index].centerBindings ??= ["", "", ""])[axis] = source;
+}
+
+export function dimensionInput(text: string, parameters = "") {
+  const source = text.trim();
+  const literal = parseQuantity(source, "µm", "µm");
+  if (Number.isFinite(literal)) return {value: literal, source: ""};
+  return {value: expressions(parameters).length(source), source};
+}
+
+// Compile relationships to ordinary named dimensions so sweeps, extrusion and saved
+// projects all use the same expressions, without references to mutable item indices.
+export function constrain<T extends Model>(model: T, target: number, reference: number, axis: number, relation: Relation, gap = "") {
+  const next = structuredClone(model);
+  resolveGeometry(next);
+  const part = next.items[target], other = next.items[reference];
+  if (!part || !other || target === reference || !Number.isInteger(axis) || axis < 0 || axis >= model.format)
+    throw Error("Choose two different parts and an available axis.");
+  if (("locked" in part && part.locked) || ("locked" in other && other.locked)) throw Error("Unlock the parts first.");
+  if (relation === "Gap" && [part, other].some(item => ("angle" in item && item.angle) || item.op !== "layer"))
+    throw Error("Gap needs unrotated layers.");
+  const vars = expressions(next.parameters ?? "");
+  const used = new Set(vars.vars.keys());
+  function link(index: number, property: Property) {
+    const fields = geometry(next, index).fields;
+    const field = fields.find(f => f.property === property && f.axis === axis) ?? fields[0];
+    if (field.source.trim()) return "(" + field.source + ")";
+    const base = property + "XYZ"[field.axis] + "_" + (index + 1);
+    let name = base;
+    for (let n = 2; used.has(name); n++) name = base + "_" + n;
+    used.add(name);
+    next.parameters = ((next.parameters ?? "").trim() + "\n" + name + " = " + field.value + " µm").trim();
+    bindDimension(next, index, property, field.axis, name);
+    return name;
+  }
+  const property = relation === "Equal size" ? "size" : "center";
+  const fields = geometry(next, target).fields;
+  const field = fields.find(f => f.property === property && f.axis === axis) ?? fields[0];
+  if (field.source.trim()) throw Error("Clear the existing " + field.label + " expression first.");
+  let source = link(reference, property);
+  if (relation === "Mirror center") source = "-" + source;
+  if (relation === "Gap") {
+    const distance = dimensionInput(gap, next.parameters);
+    if (distance.value < 0) throw Error("Enter a nonnegative gap.");
+    const offset = distance.source || distance.value + " µm";
+    const side = geometry(next, target).center[axis] < geometry(next, reference).center[axis] ? "-" : "+";
+    source += " " + side + " ((" + link(reference, "size") + " + " + link(target, "size") + ") / 2 + (" + offset + "))";
+  }
+  if (source.length > 180 || (next.parameters?.length ?? 0) > 4096) throw Error("Shorten the expressions before linking.");
+  bindDimension(next, target, property, field.axis, source);
+  return next;
+}
+
+export class EditHistory<T> {
+  past: T[] = [];
+  future: T[] = [];
+
+  constructor(private limit: number) {}
+
+  record(model: T) {
+    this.past.push(model);
+    if (this.past.length > this.limit) this.past.shift();
+    this.future = [];
+  }
+
+  step(current: T, redo: boolean) {
+    const next = (redo ? this.future : this.past).pop();
+    if (next !== undefined) (redo ? this.past : this.future).push(current);
+    return next;
+  }
+
+  seek(states: T[], index: number) {
+    this.past = states.slice(0, index);
+    this.future = states.slice(index + 1).reverse();
+    return states[index];
+  }
+}

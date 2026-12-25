@@ -1,10 +1,12 @@
 """Flow-cell checks through the Studio project boundary."""
 
+import json
 import numpy as np
 import pytest
 import OptiFEM
 from optifem_studio.builder import calculate
 from optifem_studio.refinement import refine_study
+from optifem_studio.worker import execute
 
 pytestmark = pytest.mark.skipif(not hasattr(OptiFEM, "flow_cell"), reason="Requires flow-cell engine")
 
@@ -99,6 +101,9 @@ def test_turbulent_mean_flow(channel):
     channel["flow"].update(turbulent=True, frictionRe=550, duration=25)
     with pytest.raises(ValueError, match="straight"):
         calculate(project=channel, solve=False)
+    channel["items"][0]["hidden"] = True
+    with pytest.raises(ValueError, match="Hidden shapes"):
+        calculate(project=channel, solve=False)
     channel.update(items=[], w=40000, h=10000, study=dict(res=160))
     data = calculate(project=channel, solve=True)
     metrics = dict(data["observables"])
@@ -128,3 +133,50 @@ def test_adaptive_channel(channel, steps):
         assert 0 <= row["pathChange"] <= row["change"]
     assert bool(report["temporal"]) == bool(steps)
     assert report["history"][-1]["elements"] > report["history"][0]["elements"]
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "channel_wake"), reason="Requires wake engine")
+def test_cylinder_wake(channel):
+    """Check alternating crossflow on two grids, signed curl and one-way tracer transport."""
+    channel.update(w=32000, h=10000)
+    channel["items"][0].update(x=-8500, w=2000, h=2000)
+    channel["flow"].update(wake=True, speed=150, duration=210, particles=25, spread=78, release=30)
+    periods = []
+    for resolution in (96, 120):
+        channel["study"]["res"] = resolution
+        data = calculate(project=channel, solve=True)
+        playback = data["channel"]
+        centers = np.asarray(data["points"])[np.asarray(data["cells"])].mean(axis=1)
+        downstream = np.argmin(np.linalg.norm(centers, axis=1))
+        crossflow = np.array([frame[0]["planar"][downstream][1] for frame in playback["frames"]])
+        assert crossflow.min() < -40 and crossflow.max() > 40
+        rising = np.flatnonzero((crossflow[1:] > 0) & (crossflow[:-1] <= 0))
+        assert rising.size >= 2
+        times = (rising - crossflow[rising] / np.diff(crossflow)[rising]) * playback["duration"] / (len(crossflow) - 1)
+        periods.append(np.diff(times).mean())
+        curl = np.array(playback["frames"][-1][2]["values"])
+        assert curl.min() < -100 and curl.max() > 100
+        assert dict(data["observables"])["Flux mismatch (%)"] < 5
+        assert playback["events"]
+        assert np.linalg.norm(np.asarray(playback["positions"]) - [-8500, 0], axis=2).min() > 900
+    assert 60 < periods[1] < 80
+    assert periods[1] == pytest.approx(periods[0], rel=0.1)
+    channel["flow"].update(wake=True, turbulent=True)
+    with pytest.raises(ValueError, match="Wake flow"):
+        calculate(project=channel, solve=False)
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "channel_wake"), reason="Requires wake engine")
+def test_wake_diagnostic(channel, capsys):
+    """Preserve the editable setting and measured limits across the worker boundary."""
+    channel.update(w=32000, h=10000)
+    channel["study"]["res"] = 120
+    channel["items"][0].update(x=-8500, w=2000, h=2000)
+    channel["flow"].update(wake=True, speed=150, duration=0.01, particles=0)
+    execute(request={"action": "solve", "project": channel}, cache={})
+    response = json.loads(capsys.readouterr().out.splitlines()[-1])
+    diagnostic = response["diagnostic"]
+    assert diagnostic["parameter"] == "duration"
+    assert "cells per step" in diagnostic["detail"]
+    assert "10 µs" in diagnostic["advice"]
+    assert diagnostic["title"] in response["error"]

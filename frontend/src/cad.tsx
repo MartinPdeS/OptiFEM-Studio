@@ -1,6 +1,6 @@
 import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
-import { parseQuantity } from "./quantities";
+import { dimensionInput, stretchFace } from "./geometry";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
@@ -50,6 +50,7 @@ export function Cad(props: Props) {
     };
   }, [props.rig]);
   const refresh = useRef<() => void>(() => {});
+  const selectedFace = useRef<{ item: number; axis: number; sign: number } | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
   const { p, r, mode, selected, hidden, tool, snap, light, rig, grid, frame, contact, scope, method } = props;
@@ -268,6 +269,7 @@ export function Cad(props: Props) {
               const input = document.createElement("input");
               input.setAttribute("aria-label", "Edit " + prefix + " dimension");
               input.value = String(s.size[k]);
+              input.oninput = () => input.setCustomValidity("");
               const original = el.textContent;
               el.replaceChildren(input, " µm");
               input.focus();
@@ -278,13 +280,25 @@ export function Cad(props: Props) {
                   input.onblur = null;
                   el.textContent = original;
                 }
-                if (e.key === "Enter") input.blur();
+                if (e.key === "Enter") {
+                  try {
+                    const { value } = dimensionInput(input.value, p.parameters);
+                    if (value < 0.001 || value > 1e4) throw Error("Enter a size from 0.001 to 10000 µm.");
+                    input.blur();
+                  } catch (error) {
+                    input.setCustomValidity((error as Error).message);
+                    input.reportValidity();
+                  }
+                }
               };
               input.onblur = () => {
                 el.textContent = original;
-                const value = parseQuantity(input.value, "µm", "µm");
-                if (!Number.isFinite(value) || value < 0.001 || value === s.size[k]) return;
+                let parsed;
+                try { parsed = dimensionInput(input.value, p.parameters); } catch { return; }
+                const { value, source } = parsed;
+                if (value < 0.001 || value > 1e4 || (!source && value === s.size[k])) return;
                 const next = structuredClone(s);
+                if (source) (next.bindings ??= ["", "", ""])[k] = source;
                 next.size[k] = value;
                 if (round && k === 0) {
                   next.size[1] = value;
@@ -305,7 +319,7 @@ export function Cad(props: Props) {
       if (manipulating) {
         transform.setMode(tool);
         transform.setSpace(tool === "translate" ? "world" : "local");
-        transform.setSize(0.78);
+        transform.setSize(0.68);
         transform.showX = transform.showY = tool !== "rotate";
         transform.showZ = true;
         const extent = dimensions(s);
@@ -365,6 +379,11 @@ export function Cad(props: Props) {
             if (k === 0 && s.kind === "sphere") solid.scale.setScalar(1);
             if (k === 0 && s.kind === "cylinder") solid.scale.y = 1;
           });
+          if (tool === "translate") {
+            badge.hidden = false;
+            badge.textContent = solid.position.toArray().map((value, k) =>
+              "XYZ"[k] + " " + numeric(value - s.center[k], 4)).join("   ") + " µm";
+          }
           if (tool === "scale") {
             badge.hidden = false;
             badge.textContent =
@@ -571,6 +590,74 @@ export function Cad(props: Props) {
       scene.add(hover);
     }
     let down = [0, 0];
+    // Only offer one-sided edits where moving the plane preserves the primitive.
+    const faceEditing = editing && (tool === "select" || tool === "translate");
+    function editableFace(hitInfo: ReturnType<typeof hit>) {
+      if (!faceEditing || !hitInfo?.face || hitInfo.item !== hitInfo.object.userData.item) return null;
+      const item = hitInfo.item;
+      const part = p.items[item];
+      const normal = hitInfo.face.normal.toArray();
+      const axis = normal.findIndex(value => Math.abs(value) > 0.99999);
+      if (axis < 0 || part.angle || part.op !== "layer" || part.kind === "sphere" ||
+          (part.kind !== "box" && axis !== 2) || part.bindings?.[axis] || part.centerBindings?.[axis] ||
+          (p.items[item + 1] && p.items[item + 1].op !== "layer")) return null;
+      return { item, axis, sign: Math.sign(normal[axis]) };
+    }
+    type Face = typeof selectedFace.current;
+    if (!faceEditing || selectedFace.current?.item !== selected || hidden.includes(selected)) selectedFace.current = null;
+    // Reuse the actual cap triangles, including the outline of non-rectangular extrusions.
+    function faceOverlay(color: number) {
+      let previous: Face = null;
+      const fill = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({
+        color, transparent: true, opacity: 0.33, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+      }));
+      const outline = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color }));
+      fill.add(outline);
+      fill.visible = false;
+      scene.add(fill);
+      return (face: Face) => {
+        fill.visible = !!face;
+        if (!face || (previous?.item === face.item && previous.axis === face.axis && previous.sign === face.sign)) return;
+        const solid = objects.find(object => object.userData.item === face.item);
+        if (!solid) { fill.visible = false; return; }
+        previous = face;
+        const geometry = solid.geometry;
+        const vertices = geometry.getAttribute("position");
+        const plane = face.sign * p.items[face.item].size[face.axis] / 2;
+        const coordinates: number[] = [];
+        const point = new T.Vector3();
+        for (let i = 0; i < (geometry.index?.count ?? vertices.count); i += 3) {
+          const start = coordinates.length;
+          for (let j = i; j < i + 3; j++) {
+            point.fromBufferAttribute(vertices, geometry.index?.getX(j) ?? j);
+            if (Math.abs(point.getComponent(face.axis) - plane) > Math.abs(plane) * 1e-5) {
+              coordinates.length = start;
+              break;
+            }
+            coordinates.push(point.x, point.y, point.z);
+          }
+        }
+        fill.geometry.dispose();
+        outline.geometry.dispose();
+        fill.geometry = new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(coordinates, 3));
+        outline.geometry = new T.EdgesGeometry(fill.geometry);
+        outline.position.setScalar(0).setComponent(face.axis, face.sign * size * 0.00002);
+        solid.add(fill);
+      };
+    }
+    const previewFace = faceOverlay(0x56e5ff);
+    const pinFace = faceOverlay(0x24f5cd);
+    pinFace(selectedFace.current);
+    const sameFace = (face: Face) => face && selectedFace.current?.item === face.item &&
+      selectedFace.current.axis === face.axis && selectedFace.current.sign === face.sign;
+    function projectedDirection(axis: number, sign: number) {
+      const normal = new T.Vector3().setComponent(axis, sign).transformDirection(cam.matrixWorldInverse);
+      const pixels = (cam.zoom * canvas.clientHeight) / (cam.top - cam.bottom);
+      // A face seen head-on has no projected normal. Drag up to extend it.
+      if (Math.hypot(normal.x, normal.y) < 0.1) return [0, -pixels];
+      return [normal.x * pixels, -normal.y * pixels];
+    }
     // Work in the projection of the face normal so the opposite face stays fixed.
     let pull:
       | {
@@ -590,7 +677,8 @@ export function Cad(props: Props) {
       | undefined;
     const startFace = (e: PointerEvent) => {
       copyOnMove = e.altKey && tool === "translate" && p.items.length < 24;
-      if (!e.shiftKey && !e.metaKey && !e.ctrlKey) return;
+      const direct = !e.shiftKey && !e.metaKey && !e.ctrlKey;
+      if (direct && (!selectedFace.current || transform.axis || e.altKey)) return;
       if (
         !editing ||
         !body ||
@@ -607,18 +695,15 @@ export function Cad(props: Props) {
       const normal = h.face.normal.toArray(),
         axis = normal.findIndex((v) => Math.abs(v) > 0.99999);
       const sketch = e.shiftKey && body.kind === "box" && p.items.length < 24;
-      if (!sketch && !e.metaKey && !e.ctrlKey) return;
+      if (direct && !sameFace(editableFace(h))) return;
       if (
         axis < 0 ||
-        (!sketch && (body.bindings?.[axis] || (body.kind !== "box" && (axis !== 2 || body.kind === "sphere"))))
+        (!sketch && (body.centerBindings?.[axis] || body.bindings?.[axis] || (body.kind !== "box" && (axis !== 2 || body.kind === "sphere"))))
       )
         return;
       const sign = Math.sign(normal[axis]);
-      const origin = h.point.clone().project(cam);
-      const step = h.point.clone().add(h.face.normal).project(cam);
-      const dx = ((step.x - origin.x) * canvas.clientWidth) / 2,
-        dy = ((origin.y - step.y) * canvas.clientHeight) / 2;
-      if (!sketch && Math.hypot(dx, dy) * size < 12) return;
+      const [dx, dy] = projectedDirection(axis, sign);
+      previewFace(null);
       e.stopImmediatePropagation();
       canvas.setPointerCapture(e.pointerId);
       down = [e.clientX, e.clientY];
@@ -728,13 +813,10 @@ export function Cad(props: Props) {
             return;
           }
         } else {
-          const amount = T.MathUtils.clamp(
-            quantize(((e.clientX - x) * dx + (e.clientY - y) * dy) / (dx * dx + dy * dy)),
-            0.001 - body.size[axis],
-            available,
-          );
-          next.size[axis] = Math.max(0.001, body.size[axis] + amount);
-          next.center[axis] += (sign * amount) / 2;
+          const travel = quantize(((e.clientX - x) * dx + (e.clientY - y) * dy) / (dx * dx + dy * dy));
+          const stretched = stretchFace(body.center[axis], body.size[axis], sign, travel, p.size[axis], 0.001);
+          next.size[axis] = stretched.size;
+          next.center[axis] = stretched.center;
           object.scale.setComponent(axis, next.size[axis] / body.size[axis]);
           object.position.set(...next.center);
         }
@@ -742,23 +824,29 @@ export function Cad(props: Props) {
         next.center = next.center.map((v) => +v.toPrecision(12)) as Vec;
         badge.hidden = false;
         tooltip.hidden = true;
-        badge.textContent = next.size.map((n) => numeric(n, 5)).join(" × ") + " µm";
+        badge.textContent = pull.sketch ? next.size.map((n) => numeric(n, 5)).join(" × ") + " µm"
+          : (sign > 0 ? "+" : "−") + "XYZ"[axis] + " · " + numeric(next.size[axis], 5) + " µm";
         pull.next = next;
         draw();
         return;
       }
       if (dragging || e.buttons) {
+        previewFace(null);
         tooltip.hidden = true;
         return;
       }
       const intersection = hit(e);
       const obj = intersection?.object;
+      const face = editableFace(intersection);
+      const direct = sameFace(face) && !transform.axis;
+      previewFace(sameFace(face) ? null : face);
       const item = intersection && p.items[intersection.item];
       tooltip.hidden = !item;
       if (item) {
         const rect = canvas.getBoundingClientRect();
         tooltip.textContent =
           item.name +
+          (direct && face ? " · " + (face.sign > 0 ? "+" : "−") + "XYZ"[face.axis] + " · " + numeric(item.size[face.axis]) + " µm" : "") +
           (mode === "Materials" ? " · " + (p.media?.find((m) => m.id === item.medium)?.name ?? "Custom") : "");
         tooltip.style.left = Math.max(0, Math.min(rect.width - tooltip.offsetWidth, e.clientX - rect.left + 14)) + "px";
         tooltip.style.top = Math.max(0, e.clientY - rect.top - 34) + "px";
@@ -773,7 +861,11 @@ export function Cad(props: Props) {
           hover.geometry.computeBoundingSphere();
         }
       }
-      canvas.style.cursor = obj ? "pointer" : props.mark && scope >= 0 && !r ? "progress" : "grab";
+      if (direct && face) {
+        const [dx, dy] = projectedDirection(face.axis, face.sign);
+        const angle = Math.round(Math.atan2(dy, dx) * 4 / Math.PI);
+        canvas.style.cursor = ["ew", "nwse", "ns", "nesw"][(angle + 4) % 4] + "-resize";
+      } else canvas.style.cursor = obj ? "pointer" : props.mark && scope >= 0 && !r ? "progress" : "grab";
       for (const o of targets)
         if (o.userData.name) (o.material as T.MeshBasicMaterial).opacity = o === obj ? 0.5 : o.userData.alpha;
       for (const o of objects) (o.material as T.MeshStandardMaterial).emissive.setHex(o === obj ? 0x182737 : 0);
@@ -831,6 +923,12 @@ export function Cad(props: Props) {
         return;
       }
       if (!physics) {
+        if (editing) {
+          selectedFace.current = e.shiftKey || e.ctrlKey || e.metaKey ? null : editableFace(h);
+          previewFace(null);
+          pinFace(selectedFace.current);
+          draw();
+        }
         if (editing || mode === "Materials")
           handlers.current.choose(h?.item ?? -1, e.shiftKey, e.metaKey || e.ctrlKey);
         return;
@@ -906,6 +1004,7 @@ export function Cad(props: Props) {
     }
     canvas.oncontextmenu = openSurface;
     canvas.onpointerleave = () => {
+      previewFace(null);
       tooltip.hidden = true;
       if (hover) hover.visible = false;
       for (const o of objects) (o.material as T.MeshStandardMaterial).emissive.setHex(0);

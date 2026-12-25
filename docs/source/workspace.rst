@@ -9,18 +9,63 @@ The six-interval wavelength and half-wavelength absorber checks are
 heuristics. They do not measure numerical error. Resource estimates depend
 on the study. A worker peak is a measurement from a completed run.
 
+Hover over a control or focus it with the keyboard to see what it changes
+in the bottom bar. If a 2D solve fails, **Diagnostics** opens with the
+problem and the next step. For a short wake recording, select **Study →
+Duration** to focus the input. Enter the suggested time with its unit
+and solve again. Expand **Numerical details** to inspect the failed limits.
+
 In a decimal input, enter an expression such as ``(2 + 3) / 4`` to calculate
 in the displayed unit. You can also combine compatible units. For example,
 ``1 V + 50 mV`` gives 1.05 V. Press Enter to apply or Escape to cancel.
 Studio stores the calculated number unless you use a named dimension.
 
-In 3D open **Geometry → Parameters**. Enter
-``pitch = 500 nm``, select the domain and bind the X size to
-``pitch * 10``. Select a solid and set its X size to ``pitch * 2``.
-Choose **Apply parameters** to resolve both lengths in µm.
-You can also type ``pitch / 2`` directly into an unbound 3D size or
-a 2D shape position or size. Changing the parameter updates the dimension.
-Clear the expression in **Parameters** to edit that size directly.
+Drive geometry with parameters
+------------------------------
+
+Open **Geometry → Parameters** in either editor. Select the domain or a
+part in the preview or the target list. In 3D, switch between XY, XZ
+and YZ to see the relevant dimensions. The preview shows individual
+primitives before Boolean operations. It does not show the fitted mesh.
+
+Enter one definition per line under **Named values**. For example::
+
+   width = 500 nm
+   gap = 150 nm
+   pitch = width + gap
+
+Use a name or expression such as ``pitch / 2`` in a dimension field.
+Sliders vary literal lengths, and the preview updates before you apply
+the edit. Derived values follow the formulas. You can also enter a
+named expression when you double-click an unbound dimension in the
+viewport. In 3D, choose **Scale** to see those dimensions.
+
+Try a mirrored pair
+^^^^^^^^^^^^^^^^^^^
+
+#. Open **Thermal vias**. Select **Via 1**, open **Parameters** and
+   choose **XZ**. Under **Link to another part**, choose **Via 3**.
+#. Choose **Mirror center** and **X**, then **Add constraint**.
+   Move the new center slider to see the outer vias move in opposite
+   directions. The middle via stays at the origin.
+#. Choose **Apply parameters** to save the complete change as one
+   undo step. Escape discards the preview.
+
+**Equal size** shares a length along the chosen axis. **Align centers**
+shares a coordinate. **Mirror center** negates that coordinate about
+the domain origin. **Gap** sets the separation of the two bounding
+intervals on the chosen axis for unrotated layers. The selected part
+stays on its original side of the reference. This is an axial spacing,
+not the shortest distance between arbitrary surfaces.
+
+Constraints create formulas with shared named inputs. Change those
+inputs to keep the parts linked. Replacing a formula on one part does
+not rewrite other formulas. Clear a dimension expression to release
+it. Extruding a 2D project carries its named values and in-plane
+expressions into 3D.
+
+Runs and archives
+-----------------
 
 During a single solve you can switch workspace tabs or keep editing.
 Studio solves the original inputs and leaves the new view in place.
@@ -106,6 +151,10 @@ Compare and publish
   **Play runs** to move through a sweep. A section restore also restores
   its drawing. The volume editor retains the current draft. Compare two
   volume solutions side by side and rotate either view to link cameras.
+* When both results have a time history, **Play**, **Pause** and the
+  time slider control both views. The current run sets the clock. Studio
+  interpolates the reference at the same elapsed time and holds its last
+  frame if it ends earlier. A stationary reference stays fixed.
 * For **Slice** or **Clip**, open **Plot settings → Oblique plane**.
   Enter a nonzero normal such as (1, 1, 1). The position slider sets the
   signed distance from the center. Choose X, Y or Z to reset.

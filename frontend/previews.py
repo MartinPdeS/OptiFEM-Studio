@@ -153,7 +153,7 @@ if __name__ == "__main__":
                 continue
             physics = model["physics"]
             if "flow" in model:
-                quantity={"none":"Speed","heat":"Temperature","dye":"Dye fraction"}[model["flow"]["transport"]]
+                quantity="Vorticity" if model["flow"].get("wake") else {"none":"Speed","heat":"Temperature","dye":"Dye fraction"}[model["flow"]["transport"]]
             elif name == "Diffusion relay":
                 quantity = "Signal"
             elif name in ("Drifting plume", "Reactive screen"):
@@ -201,6 +201,9 @@ if __name__ == "__main__":
                     "inferno" if field["name"] == "Temperature" else "magma"
                 ]
             relative = (values - values.min()) / np.ptp(values)
+            if quantity == "Vorticity":
+                palette = matplotlib.colormaps["RdBu_r"]
+                relative = 0.5 + 0.5 * values / np.abs(values).max()
             corners = material_corners(data=data, values=relative)
             # Evaluate the linear interpolant on a supersampled image grid.
             x, y = np.meshgrid(np.linspace(-0.499, 0.499, 960) * width, np.linspace(0.207, -0.207, 400) * width)

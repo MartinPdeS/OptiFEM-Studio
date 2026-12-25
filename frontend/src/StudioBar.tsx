@@ -9,9 +9,13 @@ function subscribeDesktop(notify: () => void) {
   return () => desktop.removeEventListener("change", notify);
 }
 
+export function useDesktop() {
+  return useSyncExternalStore(subscribeDesktop, () => desktop.matches);
+}
+
 // Move the same controls between the header and canvas without duplicating actions.
 export function StudioTools({ target, children }: { target: HTMLElement | null; children: ReactNode }) {
-  const wide = useSyncExternalStore(subscribeDesktop, () => desktop.matches);
+  const wide = useDesktop();
   return wide && target ? createPortal(<div className="studio-tools">{children}</div>, target) : children;
 }
 
@@ -50,7 +54,10 @@ export function StudioBar({
   return (
     <header className="bar studio-bar" data-physics={physics}>
       <button className="studio-home" title="Workspace home" aria-label="Workspace home" onClick={onHome}>
-        <img src="/assets/favicon.svg" alt="OptiFEM" />
+        <picture>
+          <source media="(min-width: 1151px)" srcSet={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} />
+          <img src="/assets/favicon.svg" alt="OptiFEM" />
+        </picture>
       </button>
       <div className="project-title">
         <span className="dimension" data-dimension={dimension}>{dimension}</span>

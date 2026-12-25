@@ -338,9 +338,7 @@
 .vol .v-canvas {
   background: radial-gradient(ellipse at 48% 42%, var(--glow), var(--stage) 77%);
 }
-.view-corner,
-.view-actions,
-.view-cameras {
+.view-corner {
   position: absolute;
   display: flex;
   z-index: 2;
@@ -364,40 +362,6 @@
 .view-corner span {
   font-size: 12px;
   color: var(--mute);
-}
-.view-actions,
-.view-cameras {
-  background: var(--glass);
-  border-radius: 8px;
-  box-shadow: 0 2px 10px #0001;
-  border: 1px solid var(--line);
-  gap: 2px;
-  padding: 3px;
-  right: 16px;
-}
-.view-cameras {
-  top: 16px;
-}
-.view-actions {
-  bottom: 16px;
-}
-.view-actions button,
-.view-cameras button {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--mute);
-  width: 30px;
-  height: 28px;
-  padding: 0;
-}
-.view-cameras button:nth-child(2) {
-  color: #ec737c;
-}
-.view-cameras button:nth-child(3) {
-  color: #4eba89;
-}
-.view-cameras button:nth-child(4) {
-  color: #509aee;
 }
 .vol .v-controls {
   gap: 6px;
@@ -454,16 +418,6 @@
   }
   .view-corner span {
     font-size: 10px;
-  }
-  .view-actions,
-  .view-cameras {
-    right: 8px;
-  }
-  .view-actions {
-    bottom: 8px;
-  }
-  .view-cameras {
-    top: 7px;
   }
   .vol .v-add button {
     justify-content: center;
@@ -592,13 +546,6 @@
 .cad .cad-contact { transform:translate(-50%, -50%);border-color:currentColor; }
 
 .vol .plots3 .colorbar { cursor: pointer; pointer-events: all; }
-.vol .view-cameras { width:82px;height:64px; background:none;border:0;box-shadow:none;padding:0; }
-.vol .view-cameras button { position:absolute; width:27px;height:27px;background:var(--panel);border:1px solid var(--axis);border-radius:3px; }
-.vol .view-cameras button:first-child { left:-12px; top:0; border:0; background:var(--glass); }
-.vol .view-cameras button:nth-child(2) { left:48px;top:24px;transform:skewY(-28deg); }
-.vol .view-cameras button:nth-child(3) { left:21px;top:24px;transform:skewY(28deg); }
-.vol .view-cameras button:nth-child(4) { left:35px;top:4px;transform:matrix(1,.53,-1,.53,0,0); }
-.vol .view-cameras button:hover { background:var(--tint);border-color:var(--blue); }
 
 .vol .v-tools[hidden] { display: none; }
 

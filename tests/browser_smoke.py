@@ -30,6 +30,29 @@ try:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url.split("?")[0])
         page.set_viewport_size({"width": 1920, "height": 900})
+        new_drawing = page.get_by_role("button", name="New 2D drawing")
+        new_drawing.click()
+        page.locator("#canvas").wait_for()
+        assert not page.get_by_text("Start a cross section", exact=True).count()
+        close_project = page.get_by_title("Close project", exact=True)
+        close_project.click()
+        new_drawing.wait_for()
+        assert not page.get_by_role("button", name="Return to editor").count()
+        new_drawing.click()
+        assert close_project.count() == 1
+        project_name = page.get_by_label("Project name", exact=True)
+        project_name.fill("Keep this drawing")
+        page.get_by_role("button", name="New project", exact=True).click()
+        assert close_project.count() == 2
+        close_project.last.click()
+        assert project_name.input_value() == "Keep this drawing"
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        close_project.click()
+        assert project_name.input_value() == "Keep this drawing"
+        page.once("dialog", lambda dialog: dialog.accept())
+        close_project.click()
+        new_drawing.wait_for()
+        assert not page.get_by_role("button", name="Return to editor").count()
         layout = page.locator(".home-layout")
         assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
         assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
@@ -137,8 +160,39 @@ try:
         page.get_by_role("button", name="Clear filters").click()
         search.fill("Current bottleneck")
         page.locator(".home-grid .model").click()
-        assert page.locator("footer .node-count").inner_text() == "— nodes"
-        assert page.locator("footer .element-count").inner_text() == "— triangles"
+        assert not page.locator("footer .node-count, footer .element-count").count()
+        view_controls = page.get_by_role("group", name="Viewport controls")
+        assert view_controls.get_by_role("button", name="Snapshot").count() == 1
+        view_controls.get_by_role("button", name="Zoom in").click()
+        assert view_controls.get_by_role("button", name="Fit view").inner_text() == "125%"
+        view_controls.get_by_role("button", name="Fit view").click()
+        section = page.locator("#canvas")
+        section.click()
+        page.locator('.model2 input[aria-label="Object name"]').wait_for()
+        assert page.get_by_label("Object name", exact=True).input_value() == "Neck"
+        bounds = section.bounding_box()
+        scale = min((bounds["width"] - 86) / 3.2, (bounds["height"] - 82) / 2)
+        x = bounds["x"] + bounds["width"] / 2 + 6 + scale * 0.4
+        y = bounds["y"] + bounds["height"] / 2
+        page.mouse.move(x, y, steps=6)
+        assert section.evaluate("el => el.style.cursor") == "ew-resize", (bounds, section.get_attribute("title"))
+        page.mouse.down()
+        page.mouse.move(x - scale * 0.2, y, steps=6)
+        page.mouse.up()
+        assert float(page.get_by_label("Width", exact=True).input_value()) < 0.8
+        page.keyboard.press("Control+z")
+        section.click()
+        assert float(page.get_by_label("Width", exact=True).input_value()) == 0.8
+        activity = page.locator("footer .activity-tabs")
+        assert "Undo history" not in activity.inner_text()
+        viewport = page.locator(".stage")
+        original = viewport.bounding_box()
+        for name in ("Console", "Queue", "Diagnostics"):
+            activity.get_by_role("button", name=name).click()
+            page.locator(".console").get_by_role("region", name=name).wait_for()
+            assert viewport.bounding_box() == original
+        page.keyboard.press("Escape")
+        assert not page.locator(".console").count()
         page.locator("[data-view=mesh]").click()
         density = page.get_by_role("group", name="Mesh density")
         quality = page.get_by_role("region", name="Mesh quality")
@@ -166,6 +220,15 @@ try:
         dialog = page.locator("dialog[open]")
         dialog.locator("textarea").focus()
         assert "one value per line" in dialog.get_by_role("status", name="Context help").inner_text()
+        dialog.locator("textarea").fill("neck = 700 nm")
+        dialog.get_by_label("Binding target").select_option("2")
+        dialog.get_by_label("Size expression x").fill("neck")
+        neck = dialog.locator(".cad-preview [data-selected=true] rect")
+        initial_width = neck.bounding_box()["width"]
+        dialog.get_by_label("Vary neck").press("ArrowLeft")
+        assert neck.bounding_box()["width"] < initial_width
+        dialog.get_by_label("Size expression x").fill("neck * neck")
+        assert dialog.get_by_role("button", name="Apply parameters").is_disabled()
         page.keyboard.press("Escape")
         page.locator(".work-modes [data-view=physics]").click()
         assert not page.get_by_role("group", name="Canvas tools").count()
@@ -369,6 +432,8 @@ try:
                 geometry_tree.get_by_text("Domain", exact=True).click()
                 bounds = drawing.bounding_box()
                 assert bounds and not page.locator(".context-tools").count()
+                geometry_tree.get_by_role("button", name="Hide Injector in drawing").click()
+                geometry_tree.get_by_role("button", name="Show Injector in drawing").click()
                 geometry_tree.get_by_text("Injector", exact=True).click()
                 selection = page.get_by_role("group", name="Selection actions")
                 selection.wait_for()
@@ -382,12 +447,38 @@ try:
                 geometry_tree.get_by_text("Domain", exact=True).click()
                 assert drawing.bounding_box() == bounds
             if example == "Thermal vias":
+                rail.get_by_role("button", name="Mesh", exact=True).click()
+                toolbar = page.locator(".v-controls[data-mesh]")
+                modes = [toolbar.get_by_role("button", name=name, exact=True) for name in ("Full mesh", "Solids", "Section")]
+                positions = [mode.bounding_box() for mode in modes]
+                for mode in (modes[1], modes[2], modes[0]):
+                    mode.click()
+                    assert mode.get_attribute("aria-pressed") == "true"
+                    assert [button.bounding_box() for button in modes] == positions
+                    assert toolbar.get_by_label("Plane position").is_visible() == (mode is modes[2])
+                rail.get_by_role("button", name="Geometry", exact=True).click()
                 solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
                 move_tool = page.get_by_role("button", name="Move", exact=True)
-                assert page.locator("footer .node-count").inner_text() == "— nodes"
+                assert not page.locator("footer .node-count, footer .element-count").count()
                 solid_canvas.click()
                 assert move_tool.get_attribute("aria-pressed") == "true"
                 assert not page.locator(".cad-size:visible").count()
+                # Pick the heater's upper face away from the translation arrows.
+                bounds = solid_canvas.bounding_box()
+                x = bounds["x"] + bounds["width"] / 2 - 70
+                y = bounds["y"] + bounds["height"] / 2 - 93
+                page.mouse.click(x, y)
+                page.mouse.move(x + 2, y)
+                assert "+Z" in page.locator(".cad-hint").inner_text()
+                page.mouse.down()
+                page.mouse.move(x + 2, y - 22, steps=6)
+                page.mouse.up()
+                depth = float(page.get_by_label("Depth", exact=True).input_value())
+                center = float(page.get_by_label("Center z", exact=True).input_value())
+                assert depth > 0.2 and abs(center - depth / 2 - 0.4) < 1e-5
+                page.keyboard.press("Control+z")
+                page.mouse.click(x, y)
+                assert float(page.get_by_label("Depth", exact=True).input_value()) == 0.2
                 solid_canvas.click(modifiers=["Meta"])
                 assert page.get_by_role("button", name="Scale", exact=True).get_attribute("aria-pressed") == "true"
                 assert page.locator(".cad-dimension").count() == 3
@@ -650,13 +741,9 @@ try:
             page.locator(button).click(timeout=30000)
             page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
             footer = page.locator("footer.studio-footer:visible")
-            slots = footer.locator(".studio-status, .node-count, .element-count, .context-help, .physics-mark")
-            assert slots.count() == 5
-            assert footer.locator(".node-count").inner_text().endswith(" nodes")
-            assert footer.locator(".element-count").inner_text().endswith(
-                " tetrahedra" if example == "Thermal vias" else " triangles"
-            )
-            assert "—" not in footer.locator(".node-count").inner_text()
+            slots = footer.locator(".studio-status, .context-help, .physics-mark")
+            assert slots.count() == 3
+            assert not footer.locator(".node-count, .element-count").count()
             assert footer.locator(".physics-mark").inner_text()
             for width in (390, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
@@ -667,7 +754,7 @@ try:
                         const {x, y, width, height} = el.getBoundingClientRect();
                         return [x, y, width, height, el.matches('.context-help') ? null : el.innerText];
                     })""")
-                    assert len(layout) == 5 and all(slot[2] > 0 and slot[3] > 0 for slot in layout)
+                    assert len(layout) == 3 and all(slot[2] > 0 and slot[3] > 0 for slot in layout)
                     if baseline is None:
                         baseline = layout
                     assert layout == baseline, (example, width, destination)
@@ -812,10 +899,12 @@ try:
         page.locator(".tree3").wait_for()
         assert not equations.count()
         # Keep a 973 × 605 geometry canvas for these isometric hit targets.
-        comb = browser.new_page(viewport={"width": 1386, "height": 718})
+        comb = browser.new_page(viewport={"width": 1386, "height": 706})
         comb.on("pageerror", lambda error: errors.append(str(error)))
         comb.goto(url + "&example=Comb%20capacitor")
         viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+        bounds = viewport.bounding_box()
+        assert (bounds["width"], bounds["height"]) == (973, 605)
         # Top faces in the default isometric view. The first finger's move
         # handle overlaps the second finger at this point.
         for x, y, part in (
@@ -1128,6 +1217,40 @@ try:
         page.locator("#solve").click()
         timeline.wait_for()
         assert timeline.input_value() == "50"
+        # The reference was captured at zero on a different time grid.
+        time_labels = page.locator(".plots.paired .run-label")
+        time_labels.nth(1).wait_for()
+        timeline.fill("25")
+        midpoint = [label.split(" · ")[-1] for label in time_labels.all_inner_texts()]
+        assert len(midpoint) == 2 and midpoint[0] == midpoint[1] and midpoint[0] != "0 ns"
+        timeline.press("Home")
+        assert all(label.endswith(" · 0 ns") for label in time_labels.all_inner_texts())
+        if capabilities.get("wake"):
+            page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
+            page.get_by_role("button", name="Study", exact=True).click()
+            duration = page.get_by_label("Duration", exact=True)
+            duration.fill("10 µs")
+            duration.press("Tab")
+            page.locator("#solve").click()
+            report = page.get_by_role("region", name="Diagnostics")
+            report.get_by_text("Recording window too short").wait_for()
+            assert "10 µs" in report.inner_text()
+            report.get_by_text("Numerical details").click()
+            assert "cells per step" in report.inner_text()
+            assert "Recording window" not in page.locator("footer").inner_text()
+            assert "cells per step" not in page.locator("footer").inner_text()
+            report.get_by_role("button", name="Study → Duration").click()
+            page.locator('input[aria-label="Duration"]:focus').wait_for()
+            duration.fill("210 ms")
+            duration.press("Tab")
+            page.locator("#solve").click()
+            frame = page.get_by_label("Time frame", exact=True)
+            frame.wait_for(timeout=90000)
+            page.get_by_text("Vorticity", exact=True).first.wait_for()
+            initial_frame = frame.input_value()
+            page.get_by_role("button", name="Play", exact=True).click()
+            page.wait_for_function("previous => document.querySelector('.time-strip input').value !== previous", arg=initial_frame)
+            page.get_by_role("button", name="Pause", exact=True).click()
         if capabilities.get("flow"):
             page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
             page.locator("#solve").click()
@@ -1338,6 +1461,19 @@ try:
         page.goto(url + "&example=Thermal%20vias")
         assert not page.get_by_role("button", name="Move", exact=True).count()
         page.get_by_role("button", name="Parameters", exact=True).click()
+        dialog = page.locator("dialog[open]")
+        dialog.get_by_role("button", name="XZ", exact=True).click()
+        assert dialog.locator(".cad-preview svg").bounding_box()["width"] > 200
+        dialog.get_by_label("Binding target").select_option("1")
+        dialog.get_by_label("Reference part").select_option("3")
+        dialog.get_by_label("Constraint", exact=True).select_option("Mirror center")
+        dialog.get_by_role("button", name="Add constraint").click()
+        assert dialog.get_by_label("Center expression x").input_value().startswith("-")
+        dialog.get_by_label("Vary centerX_4").press("ArrowLeft")
+        dialog.get_by_role("button", name="Apply parameters").click()
+        page.get_by_role("button", name="Undo", exact=True).click()
+        page.get_by_role("button", name="Parameters", exact=True).click()
+        assert not page.get_by_label("Volume parameters").input_value()
         page.get_by_label("Volume parameters").fill("pitch = 500 nm")
         page.get_by_role("button", name="Apply parameters").click()
         size_x = page.get_by_label("Size x", exact=True)

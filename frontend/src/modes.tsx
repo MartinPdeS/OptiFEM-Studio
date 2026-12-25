@@ -117,7 +117,7 @@ export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physic
 }
 
 export function StudioFooter({
-  mode, kind, status, busy, issue, detail, mesh, elements, idle, notice, noticeHelp, noticeAction, children,
+  mode, kind, status, busy, issue, detail, idle, notice, noticeHelp, noticeAction, children,
 }: {
   mode: Mode;
   kind: keyof typeof physicsMarks;
@@ -125,8 +125,6 @@ export function StudioFooter({
   busy: boolean;
   issue?: boolean;
   detail?: string;
-  mesh?: { points: { length: number }; cells: { length: number } } | null;
-  elements: "triangles" | "tetrahedra";
   idle?: string;
   notice?: string;
   noticeHelp?: React.ReactNode;
@@ -139,8 +137,6 @@ export function StudioFooter({
         data-help={detail || (busy ? status : undefined)} aria-live="polite">
         <span>{status}</span>
       </span>
-      <span className="node-count">{mesh?.points.length.toLocaleString("en-US") ?? "—"} nodes</span>
-      <span className="element-count">{mesh?.cells.length.toLocaleString("en-US") ?? "—"} {elements}</span>
       <ContextHelp key={mode} idle={idle} notice={notice} noticeHelp={noticeHelp} noticeAction={noticeAction} />
       {children}
       <PhysicsMark kind={kind} label />

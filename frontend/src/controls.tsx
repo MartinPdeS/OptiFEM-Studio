@@ -5,6 +5,7 @@ import { decimalInput } from "./decimal";
 import { displayQuantity, formatQuantity, parseQuantity } from "./quantities";
 import { Options } from "./options";
 import { Promote } from "./bench";
+import { bindDimension } from "./geometry";
 import { expressions, solids } from "./parameters";
 import { ReactNode, useEffect, useRef } from "react";
 import {
@@ -302,7 +303,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             min={0.001}
             max={1e5}
             value={p[k]}
-            binding={{parameters:p.parameters ?? "", set:source => edit(d => { (d.domainBindings ??= {})[k] = source; })}}
+            binding={{parameters:p.parameters ?? "", set:source => edit(d => bindDimension(d, -1, "size", k === "w" ? 0 : 1, source))}}
             onChange={(v) => edit((d) => {
               if (d.domainBindings) delete d.domainBindings[k];
               d[k] = v;
@@ -315,6 +316,9 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     const s = p.items[node];
     if (!s) return null;
     const keys = s.kind === "circle" ? (["x", "y", "w"] as const) : (["x", "y", "w", "h"] as const);
+    const labels = { x: "Center x", y: "Center y", w: s.kind === "circle" ? "Diameter" : "Width", h: "Height" };
+    const bind = (draft: Project, key: typeof keys[number], source: string) =>
+      bindDimension(draft, node, key === "x" || key === "y" ? "center" : "size", key === "x" || key === "w" ? 0 : 1, source);
     return (
       <>
         <Group name={title(s.kind)}>
@@ -379,19 +383,17 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           {keys.map((k) =>
             s.bind?.[k] ? (
               <div key={k} className="metric">
-                {k} = {s.bind[k]}
-                <b>{s[k]} µm</b>
+                <span>{labels[k]} · {s.bind[k]}</span>
+                <b>{formatQuantity(s[k], "µm")}</b>
               </div>
             ) : (
               <NumberBox
                 key={k}
-                label={{ x: "Center x", y: "Center y", w: s.kind === "circle" ? "Diameter" : "Width", h: "Height" }[k]}
+                label={labels[k]}
                 value={s[k]}
                 binding={{
                   parameters: p.parameters ?? "",
-                  set: (source) => edit((d) => {
-                    d.items[node].bind = { ...s.bind, [k]: source };
-                  }),
+                  set: source => edit(d => bind(d, k, source)),
                 }}
                 unit="µm"
                 min={k === "w" || k === "h" ? 0.000001 : -1e5}
@@ -417,7 +419,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             apply={(text, name, index) =>
               edit((d) => {
                 d.parameters = text;
-                (d.items[node].bind ??= {})[keys[index]] = name;
+                bind(d, keys[index], name);
               })
             }
           />
@@ -564,7 +566,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           </div>}
           <NumberBox
             label="Resolution"
-            help="Increase resolution for a finer mesh. Red cells have quality below 0.1."
+            help={p.flow?.wake ? "Sets the number of intervals along the channel. A finer grid resolves smaller gaps and requires more time steps." : "Increase resolution for a finer mesh. Red cells have quality below 0.1."}
             integer
             min={4}
             max={256}

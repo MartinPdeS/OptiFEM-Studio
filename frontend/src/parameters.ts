@@ -1,4 +1,4 @@
-import { expressions } from "../vendor/scientific-studio";
+import { resolveGeometry } from "./geometry";
 export { expressions, evaluate } from "../vendor/scientific-studio";
 import { opticalSample } from "./spectra";
 import type { Project } from "./model";
@@ -79,22 +79,7 @@ export function indexAt(key: string, nm: number) {
   return Math.sqrt(1 + base + terms.reduce((v, [b, l]) => v + (b * x) / (x - l * l), 0));
 }
 export function resolve(p: Project) {
-  const { length } = expressions(p.parameters ?? "");
-  for (const key of ["w", "h"] as const) {
-    const source = p.domainBindings?.[key];
-    if (!source?.trim()) continue;
-    const value = length(source);
-    if (value < 0.001 || value > 1e5) throw Error("Domain dimensions must be 0.001–100000 µm.");
-    p[key] = value;
-  }
-  for (const s of p.items) {
-    for (const k of ["x", "y", "w", "h"] as const)
-      if (s.bind?.[k]) {
-        s[k] = length(s.bind[k]!);
-        if ((k === "w" || k === "h") && s[k] <= 0) throw Error("Lengths must be positive");
-      }
-    if (s.kind === "circle") s.h = s.w;
-  }
+  resolveGeometry(p);
   for (const m of [p.bg, ...p.items.map((s) => s.mat)]) {
     if(m.spectrum) Object.assign(m,opticalSample(m.spectrum,p.study.wavelength));
     else if(m.model) m.n = indexAt(m.model, p.study.wavelength);

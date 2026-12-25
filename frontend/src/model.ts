@@ -36,7 +36,7 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
-export const channelDefaults = {turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const channelDefaults = {wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export type Project = {
   flow?: typeof channelDefaults;
   name: string;

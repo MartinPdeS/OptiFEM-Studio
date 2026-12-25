@@ -1,0 +1,52 @@
+dialog:has(.cad-parameters) {max-width:96vw}
+dialog .modal:has(.cad-parameters) {
+  width:min(820px,94vw);
+  white-space:normal;
+}
+.cad-parameters {border:0;min-width:0;margin:0;padding:0;font:13px/1.5 system-ui; color:var(--ink); text-align:left}
+.cad-columns {display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.cad-columns > div {min-width:0}
+.cad-parameters .cad-line, .cad-parameters .cad-slider, .cad-parameters .cad-expression {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:32px;
+  justify-content:space-between;
+  overflow-wrap:anywhere;
+}
+.cad-parameters .cad-line [role=group] {display:flex;gap:3px}
+.cad-parameters h4 {margin:14px 0 7px;font:600 13px system-ui}
+.cad-columns > div > h4:first-child {margin:0 0 9px}
+.cad-parameters output {color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px}
+.cad-parameters .cad-expression {display:grid;grid-template-columns:72px minmax(0,1fr) auto;margin:6px 0}
+.cad-parameters .cad-expression input:not([type=checkbox]), .cad-parameters textarea, .cad-parameters select {
+  display:block; min-width:0; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--base); color:var(--ink);
+}
+.cad-parameters textarea {resize:vertical;font:12px/1.6 ui-monospace,monospace}
+.cad-parameters .cad-slider input[type=range] {flex:1; min-width:45px; accent-color:var(--blue)}
+.cad-preview {border:1px solid var(--line);border-radius:8px;background:var(--base);padding:6px 10px}
+.cad-preview svg {display:block;width:100%;height:auto}
+.cad-preview .preview-domain {fill:var(--panel);stroke:var(--axis,var(--mute));stroke-dasharray:4 3;cursor:pointer}
+.cad-preview g {fill:var(--blue);stroke:var(--blue);fill-opacity:.16;cursor:pointer}
+.cad-preview g:hover {fill-opacity:.42}
+.cad-preview g[data-selected=true] {fill:#efa947;stroke:#efa947;fill-opacity:.52;stroke-width:1.75}
+.cad-relations {border-top:1px solid var(--line);margin-top:16px}
+.cad-relations > .cad-line {margin:8px 0}
+.cad-relations > button {border:1px solid var(--line);background:var(--raised)}
+.modal:has(.cad-parameters) .dialog-content {display:flex;flex-direction:column;overflow:hidden}
+.cad-parameters {display:flex;flex-direction:column;min-height:0}
+.cad-columns {overflow:auto;min-height:0;padding:2px 6px 4px 2px}
+.cad-apply {display:flex;align-items:center;gap:12px;padding:10px 0 0;flex:none}
+.cad-apply button.primary {margin-left:auto;display:flex;flex:none}
+.cad-apply p {margin:0}
+.cad-parameters [role=alert] {color:#eb9846;overflow-wrap:anywhere}
+@media(max-width:720px) {
+  .cad-columns {grid-template-columns:minmax(0,1fr);gap:16px}
+  .cad-preview svg {max-height:160px}
+}
+
+.cad-parameters [role=group] button {min-width:29px; justify-content:center; padding:0 6px}
+.cad-parameters [role=group] button[aria-pressed=true] {background:var(--tint);color:var(--accent,var(--blue))}
+.cad-parameters .option-row {flex-wrap:wrap}
+.cad-parameters .cad-line > input {width:60%;min-width:0}
+.cad-parameters .cad-line select {flex:1}

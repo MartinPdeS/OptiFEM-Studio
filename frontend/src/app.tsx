@@ -16,6 +16,7 @@ import { Preset, Study, type GuidedState } from "./presets";
 import { Home, LocalCopy } from "./home";
 import "./app.css";
 import "./studio.css";
+import "./bindings.css";
 type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
 const requested = new URLSearchParams(location.search).get("example");
@@ -32,12 +33,11 @@ function App() {
   const snapshots = useRef(new Map<number, () => SectionState>());
   const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
 
-  const [tabs, update] = useState<Tab[]>([
-      { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
-    ]),
-    [id, focus] = useState(1);
   const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
-  const visited = useRef(!home);
+  const [tabs, update] = useState<Tab[]>(() => home ? [] : [
+    { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
+  ]);
+  const [id, focus] = useState(1);
   const [copies, remember] = useState<LocalCopy[]>(() => {
     try {
       return JSON.parse(localStorage.getItem("studio-copies") || "[]").filter((copy: LocalCopy) => parse(copy.model));
@@ -87,14 +87,13 @@ function App() {
     }
   }
   function keep() {
-    if (!("format" in active.doc)) return;
+    if (!active || !("format" in active.doc)) return;
     const copy = { id: active.local ?? crypto.randomUUID(), date: Date.now(), model: active.doc };
     if (!library([copy, ...copies.filter((c) => c.id !== copy.id)])) return;
     update((ts) => ts.map((t) => (t.id === id ? { ...t, local: copy.id, dirty: false } : t)));
     mark(active.doc);
   }
   function enter() {
-    visited.current = true;
     goHome(false);
   }
   const seq = useRef(1),
@@ -102,7 +101,7 @@ function App() {
   const [modal, show] = useState(""),
     [light, theme] = useState(readLightTheme("theme"));
   document.documentElement.classList.toggle("light", light);
-  const active = tabs.find((t) => t.id === id)!;
+  const active = tabs.find((t) => t.id === id);
   useEffect(() => {
     const list = document.querySelector(".studio-bar .tabs");
     const current = list?.querySelector(".active");
@@ -115,7 +114,6 @@ function App() {
     add(name === "EME cavity" ? study : project(name));
   }
   function add(doc: Doc, local?: string, state?: SectionState, guided?: GuidedState) {
-    const fresh = !visited.current;
     enter();
     if (local) {
       const existing = tabs.find((t) => t.local === local);
@@ -123,18 +121,6 @@ function App() {
         focus(existing.id);
         return;
       }
-    }
-    if (
-      fresh &&
-      tabs.length === 1 &&
-      !active.dirty &&
-      !active.local &&
-      JSON.stringify(active.doc) === JSON.stringify(blank())
-    ) {
-      update([{ id: ++seq.current, doc, local, state, guided, dirty: false }]);
-      focus(seq.current);
-      show("");
-      return;
     }
     const id = ++seq.current;
     update((ts) => [...ts, { id, doc, local, state, guided, dirty: false }]);
@@ -148,8 +134,10 @@ function App() {
     if (t.dirty && !confirm("Discard changes to " + label(t.doc) + "?")) return;
     const next = tabs.filter((x) => x !== t);
     update(next);
-    if (!next.length) add(blank());
-    else if (id === t.id) focus(next.at(-1)!.id);
+    if (!next.length) {
+      goHome(true);
+      history.replaceState(null, "", "/");
+    } else if (id === t.id) focus(next.at(-1)!.id);
   }
   async function save(doc: Doc) {
     try {
@@ -184,7 +172,7 @@ function App() {
       const archive = await openArchive(file);
       if (archive.kind === "volume") {
         if (
-          visited.current &&
+          tabs.length &&
           !confirm("Open the volume and close all section tabs? Save any runs you want to keep first.")
         )
           return;
@@ -212,16 +200,16 @@ function App() {
     <>
       <StudioBar
         home={home}
-        physics={"format" in active.doc ? physicsKind(active.doc) : undefined}
-        dimension={"format" in active.doc ? "2D" : "Guided"}
+        physics={active && "format" in active.doc ? physicsKind(active.doc) : undefined}
+        dimension={active && "settings" in active.doc ? "Guided" : "2D"}
         light={light}
         onHome={() => goHome(true)}
         onNew={() => add(blank())}
         onOpen={() => input.current?.click()}
         onExamples={() => show("Examples")}
-        onSave={() => save(active.doc)}
-        disableSave={"settings" in active.doc && !active.doc.settings.order}
-        localCopy={"format" in active.doc && (
+        onSave={() => active && save(active.doc)}
+        disableSave={!active || "settings" in active.doc && !active.doc.settings.order}
+        localCopy={active && "format" in active.doc && (
           <button title="Keep locally" aria-label="Keep locally" aria-pressed={saved === active.doc} onClick={keep}>
             {saved === active.doc ? <Check /> : <HardDrive />}
           </button>
@@ -273,8 +261,7 @@ function App() {
           <button
             onClick={() => {
               const restored = recover.map((doc) => ({ id: ++seq.current, doc, dirty: true }));
-              const append = visited.current;
-              update((ts) => (append ? [...ts, ...restored] : restored));
+              update((ts) => [...ts, ...restored]);
               focus(restored[0].id);
               recovered([]);
               enter();
@@ -307,7 +294,7 @@ function App() {
           }}
           launch={launch}
           open={() => input.current?.click()}
-          resume={visited.current ? enter : undefined}
+          resume={tabs.length ? enter : undefined}
           drop={open}
           copies={copies}
           load={(copy) => add(copy.model, copy.id)}
@@ -337,7 +324,6 @@ function App() {
             light={light}
             save={save}
             change={(p) => edit(key, p)}
-            launch={launch}
           />
         ) : (
           <Preset

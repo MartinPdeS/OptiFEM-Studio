@@ -1,0 +1,94 @@
+import type { Point, Project, Shape } from "./model";
+
+export type PolygonTarget = {
+  point: Point;
+  kind: "free" | "grid" | "point" | "edge" | "guide" | "close";
+  lines?: [Point, Point][];
+  rim?: Shape;
+};
+
+// Resolve in model units with a constant screen-space pick radius at any zoom.
+export function polygonTarget(p: Project, vertices: Point[], cursor: Point, scale: number, grid: number): PolygonTarget {
+  const [x,y] = cursor;
+  const distance = ([a,b]: Point) => Math.hypot(x-a,y-b)*scale;
+  if (vertices.length >= 3 && distance(vertices[0]) < 12) return {kind:"close", point:vertices[0]};
+  if (!grid) return {kind:"free", point:cursor};
+
+  const points: Point[] = [[0,0], ...(p.guides ?? [])];
+  const segments: [Point, Point][] = [];
+  const rims: Shape[] = [];
+  const outline = (corners: Point[]) => {
+    corners.forEach((a,i) => {
+      const b = corners[(i+1)%corners.length];
+      points.push(a, [(a[0]+b[0])/2,(a[1]+b[1])/2]);
+      segments.push([a,b]);
+    });
+  };
+  const w = p.w/2, h = p.h/2;
+  outline([[-w,-h],[w,-h],[w,h],[-w,h]]);
+  let hidden = false;
+  for (const shape of p.items) {
+    if (shape.op === "layer") hidden = !!shape.hidden;
+    if (hidden || shape.hidden) continue;
+    const {x:a,y:b} = shape;
+    const rx = shape.w/2, ry = shape.h/2;
+    points.push([a,b]);
+    if (shape.kind === "rectangle") outline([[a-rx,b-ry],[a+rx,b-ry],[a+rx,b+ry],[a-rx,b+ry]]);
+    else if (shape.kind === "polygon") outline(shape.points.map(([u,v]) => [a+u*shape.w,b+v*shape.h]));
+    else {
+      points.push([a-rx,b],[a+rx,b],[a,b-ry],[a,b+ry]);
+      rims.push(shape);
+    }
+  }
+
+  let best: PolygonTarget | undefined;
+  let radius = 9;
+  for (const point of points) {
+    const d = distance(point);
+    if (d < radius) {
+      best = {kind:"point", point};
+      radius = d;
+    }
+  }
+  if (best) return best;
+  radius = 7;
+  for (const [a,b] of segments) {
+    const dx = b[0]-a[0], dy = b[1]-a[1];
+    const t = ((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy);
+    if (!(t > 0 && t < 1)) continue;
+    const point: Point = [a[0]+dx*t,a[1]+dy*t];
+    const d = distance(point);
+    if (d < radius) {
+      radius = d;
+      best = {kind:"edge", point, lines:[[a,b]]};
+    }
+  }
+  for (const rim of rims) {
+    const dx = x-rim.x, dy = y-rim.y;
+    const length = Math.hypot(2*dx/rim.w,2*dy/rim.h);
+    if (!length) continue;
+    const point: Point = [rim.x+dx/length,rim.y+dy/length];
+    const d = distance(point);
+    if (d < radius) {
+      radius = d;
+      best = {kind:"edge", point, rim};
+    }
+  }
+  if (best) return best;
+
+  const point: Point = [Math.round(x/grid)*grid,Math.round(y/grid)*grid];
+  const lines: [Point,Point][] = [];
+  const anchors: Point[] = [[0,0], ...(p.guides ?? []), ...vertices];
+  for (const axis of [0,1] as const) {
+    let gap = 6;
+    for (const anchor of anchors) {
+      const d = Math.abs(anchor[axis]-cursor[axis])*scale;
+      if (d < gap) {
+        gap = d;
+        point[axis] = anchor[axis];
+      }
+    }
+    if (gap < 6) lines.push(axis ? [[-w,point[1]],[w,point[1]]] : [[point[0],-h],[point[0],h]]);
+  }
+  return {kind:lines.length ? "guide" : "grid", point, lines};
+}

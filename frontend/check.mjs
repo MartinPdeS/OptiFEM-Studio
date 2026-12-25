@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const built = await build({
   stdin: {
     contents:
-      'export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+      'export * from "./src/polygonSnap"; export * from "./src/results/playback"; export * from "./src/geometry"; export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/layoutImport"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export * from "./src/solver"; export * from "./src/inspection"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/previews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -18,13 +18,13 @@ const {
   designSolid, body: designBody,
   cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, recoverVolume, saveDraft, runJob,
   pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
-  referenceSamples,
+  polygonTarget, blank, item, frameAtTime, sampleSeries, sectionFrame, referenceSamples,
   extremePoint,
   pathSample,
   onPath,
   triangleArea,
   derive,
-  parameterInputs, expressions,
+  parameterInputs, expressions, geometry, bindDimension, constrain, dimensionInput, EditHistory, stretchFace,
   prepare,
   scatteringCheck,
   wavelengthGrid,
@@ -59,6 +59,41 @@ const {
   curvedSurface,
   roundLayers,
 } = await import("data:text/javascript;base64," + Buffer.from(built.outputFiles[0].contents).toString("base64"));
+// Different solver grids share physical time, even when a run was pinned mid-playback.
+const thermalFrames = [[0, 10], [10, 20], [20, 30]];
+assert.deepEqual(sampleSeries(thermalFrames, frameAtTime(3, 4, 2)), [15, 25]);
+assert.deepEqual(sampleSeries(thermalFrames, frameAtTime(9, 4, 2)), [20, 30]);
+const referenceHeat = { fields: [{values:[10, 20]}], timeline: {samples:[thermalFrames]} };
+assert.deepEqual(sectionFrame(referenceHeat, 2).fields[0].values, [20, 30]);
+const flowFrame = speed => [{values:[speed],planar:[[speed,0]]},{values:[speed*2]}];
+const referenceWake = { metrics:[], fields:[...flowFrame(2),{values:[42]}],
+  channel:{duration:10,last:20,frames:[flowFrame(0),flowFrame(4)]} };
+const synced = sectionFrame(referenceWake, frameAtTime(2.5, 10, 20));
+assert.deepEqual(synced.fields.map(f=>f.values), [[1],[2],[42]]);
+assert.deepEqual(synced.fields[0].planar, [[1,0]]);
+assert.deepEqual(sectionFrame(referenceWake,20).fields[0].values,[4]);
+assert.deepEqual(referenceWake.fields[0].values,[2]);
+const snapDrawing = blank();
+const block = item(snapDrawing, "rectangle", 0.1, 0.2, 1, 0.8);
+snapDrawing.items.push(block);
+assert.deepEqual(polygonTarget(snapDrawing, [], [0.64,-0.23], 100, 0.2).point, [0.6,-0.2]);
+const midpointSnap = polygonTarget(snapDrawing, [], [0.62,0.22], 100, 0.2);
+assert.equal(midpointSnap.kind, "point");
+assert.ok(Math.abs(midpointSnap.point[1]-0.2)<1e-12 && midpointSnap.point[0]===0.6);
+const edgeSnap = polygonTarget(snapDrawing, [], [0.64,0.04], 100, 0.2);
+assert.equal(edgeSnap.kind, "edge");
+assert.ok(Math.abs(edgeSnap.point[1]-0.04)<1e-12 && edgeSnap.point[0]===0.6);
+assert.equal(polygonTarget(snapDrawing, [], [0.64,0.04], 300, 0.2).kind, "grid");
+assert.equal(polygonTarget(snapDrawing, [], [0.64,0.04], 100, 0).kind, "free");
+block.hidden = true;
+assert.equal(polygonTarget(snapDrawing, [], [0.64,0.12], 100, 0.2).kind, "grid");
+assert.equal(polygonTarget(snapDrawing, [], [1.97,0.43], 100, 0.2).kind, "edge");
+assert.deepEqual(polygonTarget(snapDrawing, [[0.31,0.41]], [0.28,1.01], 100, 0.2).point,[0.31,1]);
+assert.equal(polygonTarget(snapDrawing, [[0,0],[1,0],[1,1]], [0.08,0], 100, 0.2).kind,"close");
+snapDrawing.items.push(item(snapDrawing, "circle", 0, 0, 1, 1));
+const rimSnap = polygonTarget(snapDrawing, [], [0.32,0.42], 100, 0.2);
+assert.equal(rimSnap.kind, "edge");
+assert.ok(Math.abs(Math.hypot(...rimSnap.point)-0.5)<1e-12);
 const expr = expressions("width = 500 nm\ngap = 0.15 µm\npitch = width + gap");
 assert.equal(expr.length("-pitch/2"), -0.325);
 assert.throws(() => expr.length("width + 1"));
@@ -978,3 +1013,50 @@ assert.equal(assessSolution({...accurate,boundaryError:{K:0.1}}).status,"Review"
 assert.equal(assessSolution({...accurate,scaledResidual:{}}).status,"Partial");
 
 assert.equal(assessSolution({...assessed, volumes:[], networkCheck:{lossless:false, excess:0.1, reciprocity:0, reverseResidual:1e-10}}).status, "Review");
+
+{
+  const section = project("Directional coupler");
+  section.parameters = "pitch = 500 nm\ngap = 120 nm";
+  section.items[0].bind = {x:"-pitch", w:"pitch / 2"};
+  section.items[1].bind = {};
+  const equal = constrain(resolve(section), 1, 0, 0, "Equal size");
+  const mirrored = resolve(constrain(equal, 1, 0, 0, "Mirror center"));
+  assert.equal(mirrored.items[1].x, 0.5);
+  assert.equal(mirrored.items[1].w, 0.25);
+  assert.deepEqual(section.items[1].bind, {});
+  assert.throws(() => constrain(mirrored, 1, 0, 0, "Align centers"), /Clear/);
+  assert.throws(() => constrain(equal, 1, 0, 0, "Gap", "-1 nm"), /nonnegative/);
+  const spaced = resolve(constrain(equal, 1, 0, 0, "Gap", "gap"));
+  const assembly = extrude(spaced);
+  assert.equal(geometry(assembly, 1).center[0], -0.13);
+  parameterInputs(assembly)[1].set(assembly, 200);
+  assert.equal(prepare(assembly).items[1].center[0], -0.05);
+  const aligned = prepare(constrain(assembly, 1, 0, 2, "Align centers"));
+  assert.equal(aligned.items[1].center[2], aligned.items[0].center[2]);
+  assert.ok(aligned.items[0].centerBindings[2]);
+  assert.equal(dimensionInput("pitch / 4", section.parameters).value, 0.125);
+  assert.equal(dimensionInput("350 nm").value, 0.35);
+  assert.throws(() => dimensionInput("pitch * pitch", section.parameters), /length/);
+  bindDimension(aligned, 1, "center", 2, "");
+  assert.equal(geometry(aligned, 1).fields.at(-1).source, "");
+  const edits = new EditHistory(2);
+  edits.record(section);
+  edits.record(equal);
+  assert.equal(edits.step(spaced, false), equal);
+  assert.equal(edits.step(equal, true), spaced);
+  edits.step(spaced, false);
+  edits.record(mirrored);
+  assert.equal(edits.future.length, 0);
+  assert.equal(edits.seek([section, equal, spaced], 0), section);
+  assert.equal(edits.step(section, true), equal);
+}
+
+
+for (const sign of [-1, 1]) {
+  for (const distance of [-10, -0.25, 0.5, 10]) {
+    const resized = stretchFace(0.25, 1, sign, distance, 4, 0.01);
+    assert.ok(resized.size >= 0.01);
+    assert.ok(Math.abs(resized.center) + resized.size / 2 <= 2);
+    assert.ok(Math.abs(resized.center - sign * resized.size / 2 - (0.25 - sign / 2)) < 1e-12);
+  }
+}

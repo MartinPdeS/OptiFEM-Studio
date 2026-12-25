@@ -72,7 +72,10 @@ def execute(*, request, cache):
         RecursionError,
     ) as error:
         cache.clear()
-        print(json.dumps({"error": str(error) or "Invalid solver request."}), flush=True)
+        response = {"error": str(error).strip() or "Invalid solver request."}
+        if getattr(error, "diagnostic", None):
+            response["diagnostic"] = error.diagnostic
+        print(json.dumps(response), flush=True)
 
 
 if __name__ == "__main__":

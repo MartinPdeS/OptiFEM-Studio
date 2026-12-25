@@ -138,6 +138,11 @@ and field palettes keep their own scales.
    changing the model. Selecting a card replaces the current project
    and clears its saved results. Choose **Buried heat source** and select the heater
    in the viewport or tree. Drag a **Move** arrow to reposition it.
+   On an independent, unrotated box, click a highlighted face and drag
+   it to change the size while keeping the opposite face fixed. The same
+   gesture works on the end caps of cylinders and polygon extrusions.
+   When looking straight at the face, drag up to extend it. A bound size
+   or centre prevents this edit along the corresponding axis.
    Command-click a solid (Ctrl-click on Windows or Linux) to show **Scale**
    handles. You can also choose **Scale** or **Rotate Z** in the toolbar. Rotation applies to boxes and polygon extrusions. Enter
    lengths in µm, or type an expression such as 850 nm or 1 µm / 2.
@@ -455,7 +460,7 @@ drawer independently.
 
 The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
 right-drag to pan. Moving a slice or changing a threshold preserves the
-view. The view cube animates to the selected axis unless reduced motion
+view. The camera animates to the selected axis unless reduced motion
 is enabled on your device.
 
 **Plot settings → Surface range** fits the colors to the sampled boundary of an isolated
@@ -464,7 +469,7 @@ always shows domain extrema. **Slice** overlays the circular intersection
 of the design sphere and the selected plane. **Mesh** shows the actual
 element boundaries used by the solver.
 
-Use X, Y or Z to view along an axis. The orbit button restores the
+Use X, Y or Z in the lower-right viewport controls to view along an axis. The orbit button restores the
 isometric view. The camera button exports a PNG with the current
 view, quantity and units. Toggle the model panel or use the expand button to focus on the scene.
 

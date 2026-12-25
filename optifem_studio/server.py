@@ -76,7 +76,7 @@ def application():
     @app.get("/api/devices")
     async def devices():
         """Expose optional studies supported by the installed engine."""
-        return {"flow": hasattr(OptiFEM,"flow_cell"), "bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
+        return {"wake": hasattr(OptiFEM, "channel_wake"), "flow": hasattr(OptiFEM,"flow_cell"), "bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
 
     @app.get("/api/examples")
     async def presets():

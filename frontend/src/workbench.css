@@ -335,6 +335,39 @@
   color: var(--mute);
   min-height: 40px;
 }
+.plane-controls { display: contents; }
+.work3 .v-controls[data-mesh] {
+  container: mesh-toolbar / inline-size;
+  position: relative;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+.work3 .v-controls[data-mesh] .plane-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.vol .v-controls[data-mesh] input[type="range"] {
+  margin: 0;
+  height: 30px;
+  min-width: 0;
+}
+@container mesh-toolbar (max-width: 560px) {
+  .work3 .v-controls[data-mesh] .plane-controls {
+    position: absolute;
+    /* Keep the camera controls at the foot of the canvas accessible. */
+    bottom: calc(100% + 56px);
+    inset-inline: 0;
+    z-index: 4;
+    justify-content: center;
+    background: var(--panel);
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+  }
+}
 .work3 .v-left .row {
   display: flex;
   gap: 5px;
@@ -994,12 +1027,10 @@
   background: var(--accent);
 }
 .workspace.work2 .workflow .work-modes {width:100%; max-width:100%;}
-.work2 footer .activity-toggle { color:var(--mute); height:24px; font-size:12px; }
 .work2 .under:has(.time-strip) {overflow-x:auto;}
 .work2 .under .time-strip { display:flex; align-items:center; flex:1 0 230px; padding:0; border-top:none; gap:8px; }
 .work2 .under:has(.time-strip) .grow {display:none;}
 @media(max-width:1100px){
-  .work2 .under .snapshot-label {display:none;}
 }
 
 .work2 .study-choice {
@@ -1071,9 +1102,6 @@ label.number > div > input:not([type="checkbox"]) {
 .flow-scale i {width:clamp(54px,15vw,230px);height:8px;border-radius:3px}
 .flow-empty,.flow-pin {top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:6px 12px;border-radius:5px}
 .flow-pin {color:#182234;background:#ffcb63;padding:3px 6px}
-@media (max-width: 800px) {
-  .vol .plots3.twin ~ .view-cameras { right: 56px; }
-}
 .cad-tools {display:contents;}
 
 /* A changing sign, exponent or unit must never move a slider under the pointer. */
@@ -1165,7 +1193,6 @@ label.number > div > input:not([type="checkbox"]) {
  .results-drawer nav button {padding:0 6px}
 }
 
-.work3 .v-canvas:has(.live-scale) .view-actions {bottom:50px}
 .work3 .v-canvas:has(.live-scale) .plots3 strong {bottom:50px}
 .work3 .v-canvas:has(.live-scale) .plots3.swiping strong {bottom:auto}
 .work3 .v-canvas:has(.live-scale) .plots3 {bottom:40px}
@@ -1210,3 +1237,46 @@ label.number > div > input:not([type="checkbox"]) {
 .measure-bars span { width:95%; background:var(--blue); opacity:.62; }
 .measure-bars button:hover span, .measure-bars button[aria-pressed=true] span { opacity:1; background:#e89839; }
 @media(max-width:600px) { .measure-grid { grid-template-columns:minmax(0,1fr); gap:8px; } }
+
+/* Camera and display options share one compact strip in each viewport. */
+.viewport-tools {
+  display:flex;
+  flex:none;
+  align-items:center;
+  gap:2px;
+  padding:2px;
+  background:var(--base);
+  border:1px solid var(--line);
+  border-radius:9px;
+  font-variant-numeric:tabular-nums;
+}
+.work3 .v-canvas > .viewport-tools {
+  position:absolute;
+  right:12px;
+  bottom:12px;
+  z-index:3;
+  box-shadow:0 2px 8px #0002;
+}
+.work3 .v-canvas:has(.live-scale) > .viewport-tools {bottom:50px}
+:is(.work2 .stage,.work3 .v-canvas) .viewport-tools button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:28px;
+  height:27px;
+  padding:0 6px;
+  font:600 11px system-ui;
+  color:var(--mute);
+  border:0;
+  background:transparent;
+  border-radius:6px;
+}
+.viewport-tools svg {width:15px;height:15px}
+.viewport-tools .view-separator {height:16px; width:1px; background:var(--line); margin:0 3px}
+.work3 .v-canvas .viewport-tools button[data-axis=x] {color:#eb737d}
+.work3 .v-canvas .viewport-tools button[data-axis=y] {color:#39b785}
+.work3 .v-canvas .viewport-tools button[data-axis=z] {color:#639ef6}
+:is(.work2 .stage,.work3 .v-canvas) .viewport-tools button:is(:hover:enabled,[aria-pressed=true]) {
+  color:var(--accent,var(--blue));
+  background:var(--tint);
+}

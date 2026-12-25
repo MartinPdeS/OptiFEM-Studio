@@ -2,6 +2,19 @@ import type { Volume } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
+export type Diagnostic = {
+  title: string;
+  detail: string;
+  advice?: string;
+  parameter?: "duration" | "resolution" | "model";
+};
+
+export class SolverError extends Error {
+  constructor(message: string, readonly diagnostic?: Diagnostic) {
+    super(message.trim());
+  }
+}
+
 export function run(
   project: Project,
   action: "solve" | "mesh",
@@ -77,7 +90,7 @@ export function runJob<T>(
         try { sample(msg.sample); } catch(error) { reject(error); socket.close(); }
       }
       if (msg.stage) progress(msg.stage);
-      if (msg.error) reject(new Error(msg.error));
+      if (msg.error) reject(new SolverError(msg.error, msg.diagnostic));
       if (msg.result) {
         if (action === "mesh" && !msg.result.resources && event.data.length + request.length <= maxCharacters) {
           previews.set(request, event.data);

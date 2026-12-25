@@ -136,3 +136,8 @@
   .bar.studio-bar .studio-tools :is(.v-tools, .tools) { gap: 2px; }
   .bar.studio-bar .studio-tools button:not(.primary, .stop, .studio-home) { padding-inline: 5px; }
 }
+
+@media (min-width:1151px) {
+  .bar.studio-bar .studio-home {width:112px}
+  .bar.studio-bar .studio-home img {width:110px}
+}

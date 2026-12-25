@@ -73,6 +73,15 @@ takes extra steps automatically while keeping playback compact.
 
    Change the inlet speed and compare detector arrival times.
 
+Open **Cylinder wake**, choose **Solve** and press **Play** in Results.
+Watch vortices peel away from alternating sides of the cylinder.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/cylinder-wake.gif
+   :alt: Red and blue vortices alternate behind a cylinder as particles pass a dashed detector line.
+
+   The loop shows 210 ms of simulated flow in slow motion. Red marks
+   counterclockwise rotation and blue marks clockwise rotation.
+
 Open **Turbulent channel** for a fully developed mean-flow study.
 Explore wall shear, pressure loss and eddy viscosity between smooth
 parallel walls. The model omits instantaneous turbulent fluctuations.

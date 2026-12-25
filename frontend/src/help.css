@@ -81,13 +81,12 @@
 
 /* Reserve the same slots while the mesh builds, tools change and help wraps. */
 .studio-footer {
-  --activity: 0px;
-  --help-height: 48px;
+  --help-height: 36px;
   display: grid;
-  grid-template-areas: "status nodes cells help activity model";
-  grid-template-columns: 126px 96px 130px minmax(0, 1fr) var(--activity) 168px;
+  grid-template-areas: "status help model activity";
+  grid-template-columns: 118px minmax(0, 1fr) auto auto;
   align-items: center;
-  position: static;
+  position: relative;
   flex: none;
   gap: 0;
   padding: 4px 12px;
@@ -95,9 +94,7 @@
   font-variant-numeric: tabular-nums;
   background: var(--base);
 }
-.work2 .studio-footer {
-  --activity: 92px;
-}
+
 .studio-status {
   grid-area: status;
   display: flex;
@@ -121,9 +118,33 @@
 }
 .studio-status.busy::before { background: #6bbcf9; }
 .studio-status.issue::before { background: #ee9651; }
-.node-count { grid-area: nodes; }
-.element-count { grid-area: cells; }
-.studio-footer .activity-toggle { grid-area: activity; }
+.activity-tabs {
+  grid-area: activity;
+  display: flex;
+  gap: 2px;
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.studio-footer .activity-tabs button {
+  height: 30px;
+  padding: 0 8px;
+  gap: 5px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.activity-tabs button[aria-expanded=true] {color:var(--blue); background:var(--tint)}
+.activity-tabs b {color:var(--blue); font-size:11px}
+.issue-dot {width:6px; height:6px; border-radius:50%; background:#ee9651}
+.studio-footer > .console {
+  position:absolute;
+  right:0;
+  bottom:100%;
+  width:min(360px,100%);
+  z-index:12;
+  border-left:1px solid var(--line);
+  box-shadow:0 -4px 24px #0002;
+}
 .studio-footer .physics-mark {
   grid-area: model;
   justify-self: end;
@@ -141,34 +162,28 @@
   max-height: 100%;
   overflow-y: auto;
 }
-@media (max-width: 1199px) {
+@media (max-width: 1050px) {
   .studio-footer {
-    grid-template-areas: "status nodes cells . activity model" "help help help help help help";
-    --help-height: 54px;
-    grid-template-rows: 24px auto;
+    grid-template-areas: "status . model activity" "help help help help";
+    --help-height: 44px;
     font-size: 11px;
   }
   .studio-footer .context-help { font: 12px/16px system-ui; }
 }
-@media (max-width: 660px) {
+@media (max-width: 690px) {
   .studio-footer {
-    grid-template-areas: "status model model" "nodes cells activity" "help help help";
-    grid-template-columns: 1fr 1.35fr var(--activity);
-    grid-template-rows: 20px 24px auto;
-    --help-height: 70px;
+    grid-template-areas: "status model" "help help";
+    grid-template-columns: minmax(0,1fr) auto;
+    --help-height: 56px;
     padding: 3px 8px;
-    font-size: 11px;
   }
-  .work2 .studio-footer { --activity: 78px; }
-  .studio-footer .physics-mark { grid-column: 1 / -1; }
-  .studio-status { max-width: 124px; }
-  .studio-footer .element-count { white-space: nowrap; }
-  .studio-footer .activity-toggle { padding: 0 2px; }
+  .work2 .studio-footer {grid-template-areas:"status model" "help help" "activity activity"}
+  .activity-tabs {margin:0; padding:0; border:0; justify-content:space-between}
+  .studio-footer .activity-tabs button {font-size:11px; padding:0 4px}
 }
-@media (max-width: 360px) {
-  .studio-footer { --help-height: 86px; }
+@media (max-width: 380px) {
+  .activity-tabs button svg {display:none}
 }
-
 .studio-footer .footer-notice {
   color: var(--ink);
   background: color-mix(in srgb, #e79144 10%, transparent);
@@ -197,3 +212,16 @@
   text-underline-offset: 2px;
   white-space: normal;
 }
+
+.console .diagnostic-issue {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-left: 3px solid #e79144;
+  background: color-mix(in srgb, #e79144 7%, var(--panel));
+  line-height: 1.5;
+}
+.diagnostic-issue strong {color: var(--ink); font-size: 13px}
+.diagnostic-issue p {margin: 5px 0}
+.diagnostic-issue details {margin-top: 8px; color: var(--mute)}
+.diagnostic-issue summary {cursor: pointer}
+.console .diagnostic-issue button {color: var(--blue); background: var(--tint); margin-top: 4px}

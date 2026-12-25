@@ -43,6 +43,7 @@ const featured = [
   "Fuse link",
   "Absorbing window",
   "Particle flow cell",
+  "Cylinder wake",
   "Turbulent channel",
   "Heat capacity race",
   "Reactive screen",
