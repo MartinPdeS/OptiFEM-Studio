@@ -461,8 +461,14 @@ base spacing. Two mesh optimization passes improve element quality.
 **Wall layers** adds 1–12 layers at a domain face, growing inward by
 a factor of 1.4. This disables smoothing to preserve the wall spacing.
 
-The explicit CPU backend allows up to 90,000 base cells and 540,000
-fitted tetrahedra and uses matrix-free products above 200,000 elements.
+For steady scalar CPU studies, the presets request 16 × 12 × 10,
+24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
+request starts at 958,464 tetrahedra before fitting. The ceiling is
+166,666 base cells and 1,000,000 fitted tetrahedra, with at most 72
+intervals per axis. The CPU solver uses matrix-free products above
+200,000 elements. The memory check can reduce the usable limit considerably.
+These ceilings are safeguards, not benchmark results. Select **Adaptive**
+to prioritize geometry and flux jumps over a uniform grid.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using
@@ -885,3 +891,18 @@ Scattering controls
   electromagnetic response on displaced interior vertices. The geometry
   editor, thermal mesh and absorber boundary stay in their reference
   positions. This approximation is intended for small deformations.
+
+
+Benchmark the scalar presets
+----------------------------
+
+From the Studio checkout, run ``python tools/mesh_benchmark.py`` to
+compare 2D and 3D heat transfer. Add ``--extra-fine-3d`` for the largest
+request. The memory check can skip cases. The slab is 2 µm thick,
+heated uniformly at 3 TW/m³ with conductivity 2 W/(m K). Only the lower
+face is held at 300 K. The exact mean temperature rise is 2 K.
+The benchmark checks a 1% tolerance, reports the cold solve and the
+median and range of three warm solves per grid. Each fresh process
+includes meshing, solving and building the result arrays. Peak RSS on
+macOS and Linux includes imports and excludes the browser. Timings
+exclude network transfer, startup and rendering.

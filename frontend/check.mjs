@@ -17,7 +17,7 @@ const {
   sampledOptimum, designCases, scoreDesign, validProfile, extendEnd, nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout,
   designSolid, body: designBody,
   cellAt, traceFlow, flowTexture, checks, previewRefinement, recoverVolume, saveDraft, runJob,
-  pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, recoverCorners, fraction, crossing, levels, automaticPalette,
+  pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
   referenceSamples,
   extremePoint,
   pathSample,
@@ -77,6 +77,10 @@ for (const [name] of catalog) {
     assert.equal(model.items.length, 0);
     assert.equal(model.transient.steps, 40);
     assert.throws(() => parse({...model, transient: {...model.transient, steps: 0}}));
+  } else if (name==="Heated microchannel" || name==="Channel startup" || name==="Turbulent channel") {
+    assert.equal(model.items.length,0);
+    assert.ok(model.flow.speed>0);
+    assert.throws(()=>parse({...model,flow:{...model.flow,transport:"invalid"}}));
   } else assert.ok(model.items.length > 0 && model.items.length <= 24);
   for (const shape of model.items) {
     assert.ok(2 * Math.abs(shape.x) + shape.w <= model.w + 1e-10, name);
@@ -222,7 +226,8 @@ assert.equal(linked.items[1].mat.q, previousHeat);
 assert.equal(linked.items[0].mat.q, 0);
 assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(linked))), linked);
 assert.deepEqual(validate(linked), []);
-assert.equal(validate({ ...linked, grid: [48, 48, 48] })[0].mode, "Mesh");
+assert.deepEqual(validate({ ...linked, grid: [48, 48, 48] }), []);
+assert.equal(validate({ ...linked, grid: [56, 56, 56] })[0].mode, "Mesh");
 assert.throws(() => parseVolume({ ...linked, contacts: { sink: { meshId: "x", faces: [[0, 1, -1]] } } }));
 const local = structuredClone(linked);
 assign(local, 1, "");
@@ -297,7 +302,7 @@ for (const field of [separated, raw]) {
     tri.forEach((n) => assert.equal(clipped.intensity[n], current.cellValues[clipped.owners[i]])),
   );
 }
-const model = prepare(preset("Perforated bridge"));
+const model = prepare({...preset("Perforated bridge"), grid:[16,12,10]});
 model.items[1].meshSize = 0.15;
 const coarse = structuredClone(model);
 rescaleGrid(coarse, [8, 6, 5]);
@@ -517,6 +522,11 @@ const recoveryMesh = {
   labels: [1,1,2],
 };
 const original = [1,4,50];
+const denseSamples = new Float64Array(1_000_000);
+denseSamples[200_000] = -7;
+denseSamples[denseSamples.length-1] = 4;
+assert.deepEqual(fieldRange(denseSamples), [-7,4]);
+assert.equal(peakMagnitude(denseSamples), 7);
 assert.deepEqual(recoverCorners(recoveryMesh, original), [[3,3,1],[3,4,3],[50,50,50]]);
 assert.deepEqual(original,[1,4,50]);
 assert.deepEqual(crossing([[0,0],[2,0],[0,2]],[0,2,2],1),[[1,0],[0,1]]);

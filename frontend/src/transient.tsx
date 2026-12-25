@@ -36,8 +36,8 @@ export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project)
   );
 }
 
-export function Timeline({ duration, last, index, seek, volume=false, light=false, title="" }: {
-  volume?:boolean; light?:boolean; title?:string;
+export function Timeline({ duration, last, index, seek, unit="ns", volume=false, light=false, title="" }: {
+  unit?: string; volume?:boolean; light?:boolean; title?:string;
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
   const [playing, play] = useState(false);
@@ -92,7 +92,7 @@ export function Timeline({ duration, last, index, seek, volume=false, light=fals
         if (!chunks.length) return warn("Recording unavailable");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob(chunks,{type:current.mimeType}));
-        a.download = "OptiFEM-"+duration+"ns."+(current.mimeType.includes("mp4") ? "mp4" : "webm");
+        a.download = "OptiFEM-"+duration+unit+"."+(current.mimeType.includes("mp4") ? "mp4" : "webm");
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href),10000);
       };
@@ -104,7 +104,7 @@ export function Timeline({ duration, last, index, seek, volume=false, light=fals
       setRecording(false);
       warn("Recording unavailable");
     }
-  }, [recording,index,duration,volume]);
+  }, [recording,index,duration,volume,unit]);
   useEffect(()=>{
     if(!recording || !volume || !video.current)return;
     const frame=video.current;
@@ -117,7 +117,7 @@ export function Timeline({ duration, last, index, seek, volume=false, light=fals
       pen.font="600 32px system-ui";
       pen.fillText(title,36,48,1500);
       pen.textAlign="right";
-      pen.fillText(numeric(duration*index/last,6)+" ns",1884,48);
+      pen.fillText(numeric(duration*index/last,6)+" "+unit,1884,48);
       pen.textAlign="left";
     } catch {
       play(false);
@@ -127,7 +127,7 @@ export function Timeline({ duration, last, index, seek, volume=false, light=fals
         recorder.current.stop();
       }
     }
-  },[recording,volume,index,light,title,duration,last]);
+  },[recording,volume,index,light,title,duration,last,unit]);
   useEffect(()=>{
     if(!recording)return;
     return ()=>{
@@ -165,9 +165,9 @@ export function Timeline({ duration, last, index, seek, volume=false, light=fals
       <button disabled={recording} aria-label="Playback speed" data-help="Cycle between 1×, 2× and half speed."
         onClick={()=>setSpeed(speed === 2 ? 0.5 : speed*2)}>{speed}×</button>
       <input disabled={recording} aria-label="Time frame" type="range" min={0} max={last} value={index}
-        aria-valuetext={numeric(duration * index / last) + " ns"}
+        aria-valuetext={numeric(duration * index / last) + " "+unit}
         onChange={e => {play(false); seek(+e.target.value)}} />
-      <output>{numeric(duration * index / last)} / {numeric(duration)} ns</output>
+      <output>{numeric(duration * index / last)} / {numeric(duration)} {unit}</output>
       {failure || (supported && <button aria-label={recording ? "Stop recording" : "Export animation"}
         data-help="Record one playback of the active field and save it as a video."
         onClick={()=>{

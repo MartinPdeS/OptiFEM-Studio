@@ -110,6 +110,11 @@ export const meshLimit = (message: string) =>
     message,
   );
 
+export function largeScalarMesh(p: Volume) {
+  return p.compute === "cpu" && !p.structural && !p.transient && !p.equations &&
+    p.feedback === undefined && !["wave", "scattering"].includes(p.physics);
+}
+
 export function* meshCandidates(p: Volume) {
   // Probe real meshes because interface planes and local refinements change the final element count.
   const wave = p.physics === "wave";
@@ -217,7 +222,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (
     p.physics !== "scattering" &&
     p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? (["matrix_free","auxiliary"].includes(p.linearSolver ?? "") ? 16000 : 2000) :
-      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? (p.compute==="cpu" ? 90000 : 24000) : 12000)
+      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda","cpu"].includes(p.compute??"") ? (largeScalarMesh(p) ? 166666 : p.compute==="cpu" ? 90000 : 24000) : 12000)
   )
     issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {

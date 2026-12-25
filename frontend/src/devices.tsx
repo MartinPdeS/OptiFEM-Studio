@@ -106,7 +106,19 @@ export function Devices({ bend }: { bend: () => void }) {
   const [bands, enableBands] = useState(false);
   const [ring, enableRing] = useState(false);
   useEffect(() => {
-    fetch("/api/devices").then(response => response.json()).then(data => { enableBands(data.bands === true); enableRing(data.ring === true); populate(data.laboratory ?? {}); choose(Object.keys(data.laboratory ?? {})[0]); }).catch(() => enableRing(false));
+    const requested = new URLSearchParams(location.search).get("experiment");
+    fetch("/api/devices").then(response => response.json()).then(data => {
+      enableBands(data.bands === true);
+      enableRing(data.ring === true);
+      const catalog = data.laboratory ?? {};
+      populate(catalog);
+      if (requested && Object.prototype.hasOwnProperty.call(catalog, requested)) {
+        choose(requested);
+        show(true);
+      } else {
+        choose(Object.keys(catalog)[0]);
+      }
+    }).catch(() => enableRing(false));
   }, []);
   const [open, show] = useState(false),
     [index, select] = useState(0);

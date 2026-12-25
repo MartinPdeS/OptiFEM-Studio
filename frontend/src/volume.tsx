@@ -21,7 +21,7 @@ import {PatternDialog,Commands} from "./ViewportTools";
 import {regionStats, sliceIntegral, probeTriangle} from "./inspection";
 import { captureVolume } from "./publication";
 import { ScaleRange } from "./ScaleRange";
-import { palettes, companionVector } from "./fieldScale";
+import { fieldRange, palettes, companionVector } from "./fieldScale";
 import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { StudioCamera,captureScene } from "../vendor/scientific-renderer";
@@ -44,6 +44,7 @@ import {
   contacts,
   contactNames,
   boundary,
+  largeScalarMesh,
   prepare,
   validate,
   difference,
@@ -831,7 +832,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       if (background.current) return;
       const first = results[0],
         last = results.at(-1)!;
-      const metric = (run: Run) => run.data.metrics[0]?.[1] ?? Math.max(...run.data.fields[0].values);
+      const metric = (run: Run) => run.data.metrics[0]?.[1] ?? fieldRange(run.data.fields[0].values)[1];
       const report =
         inputs.length > 1 && study.kind !== "convergence"
           ? [
@@ -1777,7 +1778,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
               {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
               {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
-                Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : 16*12*10)),3)}×</b>
+                Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
               </div>}
               {mesh && <MeshQuality result={mesh} />}
               {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
@@ -2904,7 +2905,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
 function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeResult["optimization"]>;selected:number;available:number[];open:(id:number)=>void}) {
   const {settings,unit,values,scores,ids,best,robust,parameter,objective}=data;
   const other=data.second;
-  const minimum=Math.min(...values), span=Math.max(...values)-minimum;
+  const [minimum, maximum] = fieldRange(values), span = maximum - minimum;
   const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
   return <Group name="Optimization">
     <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>

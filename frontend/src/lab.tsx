@@ -1,3 +1,4 @@
+import { fieldRange, peakMagnitude } from "./fieldScale";
 import { Options } from "./options";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
@@ -103,12 +104,12 @@ export function Lab({
     mode = Math.max(0, Number(f.name.match(/Mode (\d+)/)?.[1] ?? 1) - 1),
     phasors = data.phasors?.[mode];
   const delta = style === "Difference" || style === "Relative (%)";
-  const [low, high] = useMemo(() => [Math.min(...f.values), Math.max(...f.values)], [f]);
+  const [low, high] = useMemo(() => fieldRange(f.values), [f]);
   const grid = useMemo(() => {
     const g = raster(p, data, f.values, smooth);
     if (delta && refRun && other >= 0) {
       const ref = raster(p, refRun.data, refRun.data.fields[other].values, smooth);
-      const max = Math.max(...refRun.data.fields[other].values.map(Math.abs));
+      const max = peakMagnitude(refRun.data.fields[other].values);
       g.z = g.z.map((row, i) =>
         row.map((v, j) => {
           const a = ref.z[i][j];

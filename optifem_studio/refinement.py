@@ -253,11 +253,12 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 continue
         step = "Global"
         if volume:
-            if any(n >= 48 for n in model["grid"]):
+            axis_limit = 72 if model.get("compute") == "cpu" and not (wave or scattering or model.get("structural") or model.get("transient") or model.get("equations") or model.get("feedback") is not None) else 48
+            if any(n >= axis_limit for n in model["grid"]):
                 reason = "Axis limit reached"
                 break
             previous_z=model["grid"][2]
-            model["grid"] = [min(48, int(np.ceil(n * 1.25))) for n in model["grid"]]
+            model["grid"] = [min(axis_limit, int(np.ceil(n * 1.25))) for n in model["grid"]]
             if wave and model["pml"]:
                 # Preserve the physical absorber depth exactly on integer grids.
                 divisor=gcd(previous_z,model["pml"])
@@ -273,10 +274,10 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     item["meshSize"] *= 0.8
         else:
             resolution = model["study"]["res"]
-            if resolution >= 64:
+            if resolution >= 256:
                 reason = "Resolution limit reached"
                 break
-            model["study"]["res"] = min(64, int(np.ceil(resolution * 1.4)))
+            model["study"]["res"] = min(256, int(np.ceil(resolution * 1.4)))
     if jumps is not None:
         data = accepted["data"]
         # Normalize only within the accepted mesh. Percent of peak is a

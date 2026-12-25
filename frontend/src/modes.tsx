@@ -76,14 +76,16 @@ export const physicsMarks = {
   electrothermal: [RefreshCw, "Electrothermal feedback"],
   coupled: [Layers, "Multiphysics"],
   equations: [Orbit, "Custom equations"],
+  flow: [Waves, "Fluid flow"],
   off: [Orbit, "No active physics"],
 } as const;
 export function physicsKind({
-  physics: { optical, heat, electric },
+  physics: { optical, heat, electric }, flow,
   coupling,
   feedback,
   equations,
 }: Project): keyof typeof physicsMarks {
+  if(flow) return "flow";
   if (equations) return "equations";
   if (optical) return heat || electric !== "off" ? "coupled" : "wave";
   if (heat && electric === "current" && coupling?.joule !== false)

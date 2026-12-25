@@ -5,6 +5,133 @@ Search the home screen by model name and choose **Solve** or **Solve
 equations**. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.
 
+Particle flow cell
+------------------
+
+Open **Particle flow cell** from the **Fluid flow** category and click
+**Solve**. The white dots mark one simultaneous release of 13 tracers.
+Their paths converge through the narrow section and spread out again.
+
+.. figure:: _static/particle-flow-cell.png
+   :alt: Particle tracks and speed contours in the tapered observation region
+
+   Compare arrival times across the inlet band. Use the same detector
+   location when comparing two speeds.
+
+
+Drag the time slider to zero and press **Play**. The dots disappear at
+the outlet. **Paths CSV** records each particle ID, time in milliseconds,
+position in micrometres and final status. The step at which a path hits an
+edge is truncated to the intersection.
+
+* In **Geometry**, the background is fluid. Shapes are no-slip obstacles.
+  Keep both ends fully open. The left edge imposes a parabolic velocity
+  and the right edge has a natural zero-traction condition.
+* In **Physics**, set peak inlet speed, release count, band width and offset.
+  A width of 72% covers 72 µm of this 100 µm inlet. To use your own
+  drawing, choose **Fluid flow** in the 2D physics selector. This replaces
+  the existing physics. Use Undo to restore it.
+* In **Materials**, edit viscosity and density. For heat or dye, enter
+  the corresponding diffusivity in mm²/s.
+* In **Study**, select **Steady** for a frozen velocity field, or
+  **Startup** for an inlet ramp from rest over half the observation time.
+  The first output frame represents rest. Intermediate playback frames
+  interpolate the solved fields. Change **Study → Duration** to set
+  the observation time. For example, enter **8000 ms** and solve again.
+  The default flow cell now takes 1,600 tracking steps while retaining
+  160 playback intervals. The detector uses every internal step.
+  **Time steps** controls the startup fluid solve separately.
+* In **Results**, select **Pressure**, **Speed** or a transported field.
+  The exit-time mean includes only particles that have left so far.
+
+At 2 mm/s, 11 of the 13 tracers leave in 320 ms at each of the four
+mesh settings below. This tests an ideal planar liquid flow. A finite
+depth, particle size, optical trapping, collisions and Brownian motion
+could all change the measured trajectories in a real device.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Mesh
+     - Fluid triangles
+     - Pressure drop (Pa)
+     - Mean exit time (ms)
+   * - Coarse
+     - 298
+     - 2.8300
+     - 202.91
+   * - Medium
+     - 1110
+     - 2.8694
+     - 188.14
+   * - Fine
+     - 4138
+     - 2.8753
+     - 185.70
+   * - Extra Fine
+     - 10806
+     - 2.8757
+     - 185.19
+
+Tracking uses the peak nodal fluid speed to limit advective travel to
+one quarter of the smaller channel dimension per integration step.
+This is a sampling heuristic. Check the effect of spatial refinement,
+especially near small gaps. The interactive worker allows up to 32,000
+steps and one million particle steps per run. A larger request reports
+a suggested duration under **Study**. The exported paths use playback
+frames. Use **Detector CSV** for interpolated arrivals.
+
+.. _turbulent-flow-study:
+
+Turbulent channel
+-----------------
+
+Search **Examples** for **Turbulent channel**, open it and choose **Solve**.
+The smooth walls are 10 mm apart and the modeled segment is 40 mm long.
+The flow is already developed at the entrance. The friction Reynolds
+number uses the half-height and friction speed.
+
+.. figure:: _static/turbulent-channel.png
+   :alt: Mean streamwise speed and particle trajectories in a plane turbulent channel
+
+   The broad core moves faster than the fluid near the walls. The
+   trajectories follow the mean velocity and exclude turbulent dispersion.
+
+#. In **Physics**, set **Friction Re** to 550. For density 1,000 kg/m³
+   and viscosity 1 mPa s, expect 2.018 m/s bulk speed, 96.8 Pa pressure
+   drop and 12.1 Pa wall shear. The bulk speed integrates the profile.
+   The plotted field uses mesh samples, so its displayed mean can differ.
+#. In **Results**, switch to **Eddy viscosity ratio** and inspect the
+   near-wall decrease. Use **Mesh** to inspect the wall spacing.
+#. Double **Friction Re** to 1,100. Pressure drop and wall shear should
+   both quadruple. Scrub back to the start to compare transit times.
+
+The Cess closure assumes steady flow between smooth parallel walls.
+To switch an existing laminar case, use an empty planar channel with
+**Steady** flow and **Scalar** set to **None**. The **Flow model** choice
+then appears under **Physics**. The turbulent model cannot predict
+transition, three-dimensional eddies, recirculation behind obstacles
+or turbulent mixing. See the `engine reference and DNS checks <https://martinpdes.github.io/OptiFEM/docs/latest/device_design.html#turbulent-mean-flow-between-parallel-walls>`__.
+
+Other flow experiments
+----------------------
+
+* **Flow past a cylinder** splits the incoming sample around a post.
+  This low-speed example shows steady flow. It does not predict vortex
+  shedding.
+* **Tesla valve bypass** illustrates the division of flow around a
+  deflector. At low Reynolds number the example makes no claim of
+  rectification. Exit counts change from 13 to 16 out of 19 from
+  Medium to Fine, so refine further before comparing residence times.
+* **Heated microchannel** advects heat past a fixed-temperature wall.
+  Select **Temperature** and increase the inlet speed. Heat does not
+  change viscosity or drive buoyancy in this study.
+* **Two-stream mixer** transports dye entering the upper half past
+  staggered baffles. Inspect **Dye fraction** and compare diffusivities.
+  Refine the mesh to separate numerical spreading from diffusion.
+* **Channel startup** shows the transient velocity field and tracer
+  motion. Compare **Time steps** at fixed duration.
+
 Heat capacity race
 ------------------
 
@@ -76,7 +203,8 @@ A 3 V bias drives the current and the lower face stays at 293.15 K.
    Inspect the transition from each pad to the neck.
 
 #. Solve with **Electrothermal feedback**. Select **Temperature → Surface**.
-   The 11,520 tetrahedra give a peak near 313.75 K.
+   The default 49,248 tetrahedra give a peak near 313.57 K. The original
+   16 × 12 × 10 grid gives 313.75 K on 11,520 tetrahedra.
 #. Record **Joule power** under the solution metrics. Switch to
    **Physics → Model → Change physics → Joule heating** and solve again.
    Keep the same bias and mesh. Positive resistivity slope reduces the
@@ -107,7 +235,8 @@ are held at 1 V and 0 V. The outer domain carries zero normal electric flux.
 #. In **Physics → Boundaries**, select each electrode in turn. Its
    entire surface should light up.
 #. Solve and select **Electric field → Slice** at z = 0. With the default
-   per-material averaging, the maximum is about 3.12 MV/m. Raw cell
+   per-material averaging, the maximum is about 3.37 MV/m on the default
+   74,274 tetrahedra. The coarser 16 × 12 × 10 grid gives about 3.11 MV/m. Raw cell
    values and nodal averages across interfaces give different peaks. For scale, dividing the applied voltage
    by the gap gives 2.78 MV/m for parallel plates.
 #. Probe the center at (0, 0, 0). Reduce both absolute x coordinates to
@@ -135,7 +264,8 @@ held at 293.15 K. The remaining domain faces are insulated.
    how accurately the mesh represents the heated volume.
 
 #. Solve and open **Temperature → Clip** at z = 0. Check the peak near
-   316.66 K, about 23.5 K above the sink.
+   317.13 K, about 24 K above the sink on the default grid. For
+   comparison, the 16 × 12 × 10 grid gives 316.68 K.
 #. In **Materials**, assign the background material to **Insulation**.
    Its conductivity rises to 1.4 W/(m K). Keep the core heating fixed.
 #. Solve again and compare the temperature rise above the sink. Using
@@ -146,3 +276,15 @@ held at 293.15 K. The remaining domain faces are insulated.
    :alt: Cutaway temperature field showing a hot core and cooler surroundings
 
    The steep temperature drop across the shell shows its thermal resistance.
+
+Finite-depth channels
+---------------------
+
+Open **Particle flow cell** and select **Physics**. Enable **Finite depth**
+to include the upper and lower walls. Obstacles span the depth. Compare
+layer counts at fixed depth before changing the drawing resolution.
+Studio displays midplane fields and projects the three-dimensional
+tracks onto the drawing. Use **Detector CSV** for crossing coordinates
+including depth. Select **Stokes drag** for dilute small particles.
+Particles do not interact or modify the fluid. Check the effect of
+time resolution before interpreting arrival times.

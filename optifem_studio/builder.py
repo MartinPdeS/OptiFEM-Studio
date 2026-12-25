@@ -95,8 +95,8 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         raise ValueError("Choose an OptiFEM project with at most 24 shapes.")
     study = project["study"]
     resolution = study["res"]
-    if type(resolution) is not int or not 4 <= resolution <= 64:
-        raise ValueError("Choose a mesh resolution from 4 to 64.")
+    if type(resolution) is not int or not 4 <= resolution <= 256:
+        raise ValueError("Choose a mesh resolution from 4 to 256.")
     size = np.array([_number(value=project[key], low=0.001, high=1e5) for key in ("w", "h")])
     guide = Waveguide(size=size * 1e-6, background=_medium(data=project["bg"]), resolution=resolution)
     operations = []
@@ -132,26 +132,63 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     features = project.get("featureResolution", 1)
     if type(features) is not int or not 1 <= features <= 3:
         raise ValueError("Choose one to three subdivisions per feature.")
-    if features > 1:
-        # Bound the tensor grid before allocating it, including projected polygon anchors.
-        anchors = sum(7 if item["kind"] in ("ellipse", "circle") else len(item["points"]) + 1 if item["kind"] == "polygon" else 2 for item in project["items"])
-        if resolution + (anchors + 1) * features > 195:
-            raise ValueError("Too many feature anchors. Reduce subdivisions or simplify the geometry.")
+    if project.get("adaptiveMesh") and not any(project.get(key) for key in ("flow", "equations", "transient")) and not project["physics"]["optical"]:
+        features = max(features, 2)
+    from ._resources import available_memory
+
+    time = project.get("transient")
+    if time is not None and (not isinstance(time, dict) or "equations" in project or project["physics"] != dict(heat=True, optical=False, electric="off")):
+        raise ValueError("Time-dependent studies require heat transfer alone.")
+    available, _ = available_memory()
+    # Reserve two thirds for the browser, other processes and solver overhead.
+    triangle_limit = min(180000, max(0, available // 3 - 96) * 256)
+    if project.get("flow"):
+        flow = project["flow"]
+        if flow.get("turbulent"):
+            if project["items"] or flow.get("depth"):
+                raise ValueError("Turbulent mean flow requires a straight, empty planar channel. Remove obstacles or choose Laminar in Physics.")
+            if flow.get("steps") or flow.get("transport") != "none":
+                raise ValueError("Turbulent mean flow requires steady flow and no scalar transport.")
+        flow_steps = _number(value=flow.get("steps", 0), low=0, high=40)
+        triangle_limit = min(triangle_limit, 6000 if flow_steps else 16000, int(100000 / (flow_steps + 1)))
+        if flow.get("depth"):
+            layers = _number(value=flow.get("layers", 4), low=2, high=8)
+            triangle_limit = min(triangle_limit, int(min(24000, 120000 / max(1, flow_steps)) / (3 * layers)))
+    elif time is not None:
+        steps = time["steps"]
+        if type(steps) is not int or not 1 <= steps <= 200:
+            raise ValueError("Choose 1 to 200 time steps.")
+        triangle_limit = min(triangle_limit, int(1500000 / (steps + 1)))
+    elif not project.get("equations") and project["physics"]["optical"]:
+        order = _number(value=study["order"], low=1, high=2)
+        triangle_limit = min(triangle_limit, int(26000 / order**2))
+    if not triangle_limit:
+        raise ValueError("Insufficient memory budget for a mesh.")
     refinement = {f"region{i}": item["refinement"] for i, item in enumerate(project["items"], 1) if "refinement" in item}
     sizing = {"feature_resolution": features} if features > 1 else {}
     if refinement:
         if any(type(factor) is not int or not 1 <= factor <= 4 for factor in refinement.values()):
             raise ValueError("Choose local refinement from 1 to 4.")
         sizing["region_refinement"] = refinement
-        sizing["max_triangles"] = 80000
-    section = guide.mesh(region_operations=operations, fit_interfaces=True, **sizing)
-    if len(section.space.cells) > 80000:
-        raise ValueError("Simplify the geometry or reduce the resolution for interactive viewing.")
+    sizing["max_triangles"] = triangle_limit
+    while True:
+        try:
+            section = guide.mesh(resolution=resolution, region_operations=operations, fit_interfaces=True, **sizing)
+            break
+        except ValueError as error:
+            if solve or project.get("fitDensity") is not True or resolution <= 4 or "triangles" not in str(error):
+                raise
+            resolution = max(4, int(resolution * 0.88))
     space = section.space
+    if project.get("flow", {}).get("turbulent"):
+        # Sample near both walls without adding nodes or changing connectivity.
+        points = space.points.copy()
+        points[:, 1] = 0.5 * size[1] * 1e-6 * np.sin(np.pi * points[:, 1] / (size[1] * 1e-6))
+        space = OptiFEM.FunctionSpace(points=points, cells=space.cells)
     fields = []
     metrics = []
     observables = []
-    result = dict(engine=OptiFEM.__version__,points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
+    result = dict(resolution=resolution, triangleLimit=triangle_limit, engine=OptiFEM.__version__,points=(space.points * 1e6).tolist(), cells=space.cells.tolist(), labels=section.labels.tolist(), fields=fields, metrics=metrics, observables=observables)
     triangles = space.points[space.cells]
     sides = np.roll(triangles, -1, axis=1) - triangles
     twice_area = np.abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
@@ -159,9 +196,13 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     result["seconds"] = perf_counter() - start
     if not solve:
         return result
-    time = project.get("transient")
-    if time is not None and (not isinstance(time, dict) or "equations" in project or project["physics"] != dict(heat=True, optical=False, electric="off")):
-        raise ValueError("Time-dependent studies require heat transfer alone.")
+    if "flow" in project:
+        from .channel import solve_channel
+        if "transient" in project or "equations" in project or project["physics"]!=dict(optical=False,electric="off",heat=False):
+            raise ValueError("Choose channel flow separately from other fields.")
+        solve_channel(space=space,labels=section.labels,config=project["flow"],result=result,progress=progress)
+        result["seconds"]=perf_counter()-start
+        return result
     if "equations" in project:
         from .equations import solve_equations
 
@@ -203,8 +244,6 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
                 raise ValueError("This study requires an OptiFEM engine with transient heat support.")
             duration = _number(value=time["duration"], low=1e-6, high=1e12)
             steps = time["steps"]
-            if type(steps) is not int or not 1 <= steps <= 200:
-                raise ValueError("Choose 1 to 200 time steps.")
             if len(space.cells) * (steps + 1) > 1500000:
                 raise ValueError("Reduce the number of time steps or mesh resolution to store this history.")
             capacity = np.array([_number(value=data.get("capacity", 2e6), low=1) for data in sources])[section.labels]

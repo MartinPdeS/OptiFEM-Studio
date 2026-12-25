@@ -1,0 +1,161 @@
+import {NumberBox} from "./controls";
+import { useEffect, useRef, useState } from "react";
+import * as T from "three";
+import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
+import {download,numeric} from "./model";
+
+export type FocusReport={
+  points:[number,number,number][][];
+  time:number[];
+  stops:(number|null)[];
+  signal:number[];
+  crossings:number[];
+  positions:number[][];
+  ids:number[];
+  widths:(number|null)[];
+};
+
+export function SheathView({channel}:{channel:FocusReport}){
+  const mount=useRef<HTMLDivElement>(null);
+  const last=channel.time.length-1;
+  const [frame,seek]=useState(()=>channel.signal.indexOf(Math.max(...channel.signal)));
+  const [playing,play]=useState(false);
+  const paint=useRef<(frame:number)=>void>(()=>{});
+  useEffect(()=>{
+    const host=mount.current!;
+    const gl=new T.WebGLRenderer({antialias:true});
+    gl.setPixelRatio(Math.min(2,window.devicePixelRatio));
+    gl.setClearColor(0x0b1628);
+    gl.domElement.setAttribute("aria-label","Rotate the flow cell");
+    gl.domElement.style.cssText="position:static;display:block;width:100%;height:100%;border-radius:8px;touch-action:none";
+    host.appendChild(gl.domElement);
+    const scene=new T.Scene();
+    const camera=new T.OrthographicCamera(-180,180,90,-90,1,1600);
+    camera.position.set(260,-290,520);
+    camera.up.set(0,0,1);
+    const controls=new OrbitControls(camera,gl.domElement);
+    controls.target.set(150,50,30);
+    controls.enablePan=false;
+    controls.minZoom=.65;
+    controls.maxZoom=6;
+    controls.update();
+    const render=()=>gl.render(scene,camera);
+    controls.addEventListener("change",render);
+    const observer=new ResizeObserver(()=>{
+      const {clientWidth:w,clientHeight:h}=host;
+      if(!w||!h)return;
+      gl.setSize(w,h,false);
+      camera.right=Math.max(186,102*w/h);
+      camera.left=-camera.right;
+      camera.top=camera.right*h/w;
+      camera.bottom=-camera.top;
+      camera.updateProjectionMatrix();
+      render();
+    });
+    observer.observe(host);
+    const box=new T.BoxGeometry(300,100,60);
+    const outline=new T.LineSegments(new T.EdgesGeometry(box),new T.LineBasicMaterial({color:0x527a9d}));
+    box.dispose();
+    outline.position.copy(controls.target);
+    scene.add(outline);
+    for(const [x,y,w,h,color] of [[225,50,100,60,0xfab852],[75,0,75,60,0x24e4d7],[75,100,75,60,0x24e4d7]]){
+      const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color,transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false}));
+      plane.rotation.order="ZXY";
+      plane.rotation.x=Math.PI/2;
+      if(x===225)plane.rotation.z=Math.PI/2;
+      plane.position.set(x,y,30);
+      scene.add(plane);
+    }
+    const dots=new T.InstancedMesh(new T.SphereGeometry(2.1,12,8),new T.MeshBasicMaterial({color:0xffe6aa}),channel.stops.length);
+    dots.frustumCulled=false;
+    scene.add(dots);
+    const matrix=new T.Matrix4();
+    const traces=channel.points[0].map((seed,i)=>{
+      const vertices=channel.points.map(row=>new T.Vector3(...row[i]));
+      const line=new T.Line(new T.BufferGeometry().setFromPoints(vertices),new T.LineBasicMaterial({color:seed[2]<25?0x46dfce:seed[2]>35?0xc292ff:0x54b8ff,transparent:true,opacity:.72}));
+      scene.add(line);
+      return line;
+    });
+    paint.current=index=>{
+      dots.count=0;
+      traces.forEach((line,i)=>{
+        line.geometry.setDrawRange(0,index+1);
+        if((channel.stops[i]??Infinity)>channel.time[index])dots.setMatrixAt(dots.count++,matrix.makeTranslation(...channel.points[index][i]));
+      });
+      dots.instanceMatrix.needsUpdate=true;
+      render();
+    };
+    return ()=>{
+      observer.disconnect();
+      controls.dispose();
+      for(const item of scene.children){
+        if(item instanceof T.Mesh || item instanceof T.Line){item.geometry.dispose();item.material.dispose();}
+      }
+      dots.dispose();
+      gl.dispose();
+      gl.domElement.remove();
+    };
+  },[channel]);
+  useEffect(()=>paint.current(frame),[frame,channel]);
+  useEffect(()=>{
+    if(!playing)return;
+    const timer=setInterval(()=>seek(i=>(i+1)%(last+1)),45);
+    return ()=>clearInterval(timer);
+  },[playing,last]);
+  const peak=Math.max(...channel.signal,1e-12);
+  return <>
+    <div style={{height:220}} ref={mount}/>
+    <div className="lab-scale" style={{display:"flex",gap:12,marginTop:6,justifyContent:"center"}}>
+      <small>Teal · sheath ports</small><small>Gold · detector at 225 µm</small>
+    </div>
+    <div className="lab-toolbar">
+      <button onClick={()=>play(!playing)}>{playing?"Pause":"Play"}</button>
+      <input aria-label="Particle time" style={{width:"42%"}} type="range" min={0} max={last} value={frame} onChange={event=>{play(false);seek(+event.target.value)}}/>
+      <output>{numeric(channel.time[frame])} ms · {channel.crossings.filter(t=>t<=channel.time[frame]).length} detected</output>
+    </div>
+    <svg viewBox="0 0 400 66" style={{width:"100%",display:"block"}} role="img" aria-label="Gaussian overlap versus time">
+      <path d="M0 64H400" stroke="var(--line)"/>
+      <polyline fill="none" stroke="#eba241" strokeWidth="2" points={channel.signal.map((s,i)=>[400*i/last,64-60*s/peak].join(",")).join(" ")}/>
+      <path stroke="var(--ink)" d={"M"+400*frame/last+" 0v64"}/>
+    </svg>
+    <div className="lab-toolbar">
+      <small>Overlap · {numeric(channel.signal[frame],4)} a.u.</small>
+      <button onClick={()=>download(["particle,time_ms,x_um,y_um,z_um",...channel.ids.map((id,i)=>[id+1,channel.crossings[i],...channel.positions[i]].join(","))].join("\n"),"crossings.csv")}>Crossings CSV</button>
+    </div>
+  </>;
+}
+
+export function FocusDesign({sample,apply}:{sample:number;apply:(lower:number,upper:number)=>void}){
+  const [limit,change]=useState(2);
+  const [target,aim]=useState(50);
+  const [status,notify]=useState("");
+  const [busy,wait]=useState(false);
+  const [pair,offer]=useState<number[]>();
+  async function optimize(){
+    offer(undefined);
+    wait(true);
+    notify("Comparing nine flow pairs…");
+    try {
+      const response=await fetch("/api/section/focus",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sample,limit,target})});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error);
+      if(data.best===null){notify("No complete detection within budget.");return;}
+      const winner=data.scores[data.best];
+      offer(winner.rates.map((rate:number)=>Math.round(rate*1e12)));
+      notify("Predicted radius "+numeric(winner.radius*1e6,4)+" µm at "+numeric(winner.drop,4)+" Pa. Check the fine mesh after applying.");
+    } catch(error){notify(String(error));}
+    finally{wait(false);}
+  }
+  return <details>
+    <summary style={{cursor:"pointer"}}>Optimize sheath flow</summary>
+    <fieldset disabled={busy}>
+      <NumberBox label="Max drop" value={limit} unit="Pa" min={.1} max={10} onChange={v=>{offer(undefined);notify("");change(v)}}/>
+      <NumberBox label="Target y" value={target} unit="µm" min={0} max={100} onChange={v=>{offer(undefined);notify("");aim(v)}}/>
+      <div className="lab-toolbar">
+        <button onClick={optimize}>Find rates</button>
+        {pair && <button onClick={()=>apply(pair[0],pair[1])}>Apply {pair.join(" / ")} nL/s</button>}
+      </div>
+      <small role="status">{status}</small>
+    </fieldset>
+  </details>;
+}

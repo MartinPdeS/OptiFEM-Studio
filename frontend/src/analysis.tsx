@@ -1,5 +1,5 @@
 import { cellAt } from "./planarIndex";
-import { palettes, type Palette } from "./fieldScale";
+import { fieldRange, palettes, type Palette } from "./fieldScale";
 import { MeasurementSummary } from "./ResultTools";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Camera, Columns2, Trash2, Download, Pin, LocateFixed } from "lucide-react";
@@ -38,6 +38,7 @@ export function Results({
 }) {
   const { data, project, run } = current;
   const f = data.fields[field];
+  const [low, high] = fieldRange(f.values);
   return (
     <>
       <ResultFields
@@ -51,8 +52,8 @@ export function Results({
           const nodes = data.cells[f.values.indexOf(value)];
           if (nodes) probe([0, 1].map((k) => nodes.reduce((sum, id) => sum + data.points[id][k] / 3, 0)) as Point);
         }}
-        min={Math.min(...f.values)}
-        max={Math.max(...f.values)}
+        min={low}
+        max={high}
       />
       <MeasurementSummary data={data} field={f} />
       <section className="capture">

@@ -14,7 +14,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
   } else {
     const { heat, optical, electric } = model.physics;
     if (!model.equations) {
-      if (!heat && !optical && electric === "off")
+      if (!model.flow && !heat && !optical && electric === "off")
         findings.push({ mode: "Physics", message: "Add at least one field.", severity: "Error" });
       if (heat && !model.transient && !model.bc.heat.some((c) => c.type === "fixed" || (c.type === "film" && c.value > 0)))
         findings.push({

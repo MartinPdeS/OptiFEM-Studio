@@ -17,7 +17,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
+import { adaptiveQuantity, supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
 
 export function ProbeTool({ active, toggle, help }: { active: boolean; toggle: () => void; help?:string }) {
   return (
@@ -535,33 +535,48 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   if (node === "mesh") {
-    const resolutions = [12, 24, 48, 64];
+    const subdivisions = p.adaptiveMesh && adaptiveQuantity(p) ? Math.max(2, p.featureResolution ?? 1) : p.featureResolution ?? 1;
+    const resolutions = p.physics.optical && !p.equations
+      ? study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
+      : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
     return (
       <>
         <section className="mesh-block group">
           <MeshPresets
+            adaptive={adaptiveQuantity(p) ? !!p.adaptiveMesh : undefined}
             active={resolutions.indexOf(study.res)}
             hints={resolutions.map((value) => "Set resolution to " + value + ".")}
-            apply={(i) => edit((d) => (d.study.res = resolutions[i]))}
+            apply={(i) => edit((d) => {
+              if (i===4) {
+                d.adaptiveMesh = true;
+                d.study.res = Math.min(96, Math.max(48, d.study.res));
+              } else {
+                delete d.adaptiveMesh;
+                d.study.res = resolutions[i];
+              }
+            })}
           />
           <NumberBox
             label="Resolution"
             help="Increase resolution for a finer mesh. Red cells have quality below 0.1."
             integer
             min={4}
-            max={64}
+            max={256}
             value={study.res}
-            onChange={(v) => edit((d) => (d.study.res = v))}
+            onChange={(v) => edit((d) => { delete d.adaptiveMesh; d.study.res = v; })}
           />
           <Choice
             label="Feature spacing"
-            help={`Allow at least ${p.featureResolution ?? 1} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
-            value={String(p.featureResolution ?? 1)}
+            help={`Allow at least ${subdivisions} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
+            value={String(subdivisions)}
             choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
-            onChange={(v) => edit((d) => (d.featureResolution = +v))}
+            onChange={(v) => edit((d) => { if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
           />
         </section>
         {result && <MeshQuality result={result} />}
+        {result?.refinement && <div className="metric" data-help={result.refinement.quantity + " · target " + result.refinement.tolerance + "% over two refinements"}>
+          {result.refinement.history.length} meshes<b>{result.refinement.reason}</b>
+        </div>}
       </>
     );
   }

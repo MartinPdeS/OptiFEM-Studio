@@ -1,3 +1,4 @@
+import { fieldRange } from "./fieldScale";
 import { formatQuantity } from "./quantities";
 import { useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
 import { numeric, triangleArea, type Result } from "./model";
@@ -97,7 +98,8 @@ export function MeasurementSummary({
     }
     const rows = [["Mean", formatQuantity(sum / weight, field.unit, 5)]];
     if (field.name === "Temperature" || field.name === "Potential") {
-      const span = Math.max(...field.values) - Math.min(...field.values);
+      const [low, high] = fieldRange(field.values);
+      const span = high - low;
       rows.push([
         field.name === "Temperature" ? "Temperature span" : "Potential span",
         formatQuantity(span, field.unit, 5),

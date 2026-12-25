@@ -42,6 +42,8 @@ const featured = [
   "Concentric capacitor",
   "Fuse link",
   "Absorbing window",
+  "Particle flow cell",
+  "Turbulent channel",
   "Heat capacity race",
   "Reactive screen",
   "Fabry-Perot cavity",

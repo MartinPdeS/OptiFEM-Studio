@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, NumberBox } from "./controls";
 import { download, numeric, type Project, type Result } from "./model";
 import type { Volume, VolumeResult, Vec } from "./solid";
-import { prepare, rescaleGrid, validate } from "./project3";
+import { largeScalarMesh, prepare, rescaleGrid, validate } from "./project3";
 import { parameters, variants } from "./panels3";
 import { parameterList, runJob } from "./solver";
 import { resolve } from "./parameters";
@@ -16,13 +16,13 @@ export function changePercent(a: number, b: number) {
 }
 export function refined(base: Model, step: number) {
   const model = structuredClone(base);
-  if (model.format === 2) model.study.res = Math.min(64, Math.max(4, Math.round(model.study.res * step)));
+  if (model.format === 2) model.study.res = Math.min(256, Math.max(4, Math.round(model.study.res * step)));
   else {
     delete model.bisections;
     rescaleGrid(
       model,
       model.grid.map((n, i) =>
-        i === 2 && model.physics === "wave" && model.pml ? n : Math.min(48, Math.max(2, Math.round(n * step))),
+        i === 2 && model.physics === "wave" && model.pml ? n : Math.min(largeScalarMesh(model) ? 72 : 48, Math.max(2, Math.round(n * step))),
       ) as Vec,
     );
   }

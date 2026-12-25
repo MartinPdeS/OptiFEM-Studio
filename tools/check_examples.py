@@ -1,5 +1,6 @@
 """Solve the illustrated Studio presets and check the guide's physical claims."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -20,7 +21,11 @@ const sections = ["Reactive screen", "Heat capacity race", "Serpentine heater", 
 console.log(JSON.stringify({ additions, models: [...volumes.map(preset), ...sections.map(project)] }));
 """
 cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
-for model in cases["models"]:
+# Keep the original coarse-grid regressions alongside the refined gallery defaults.
+reference_cases = {"Twin bead capacitor", "Insulated microheater", "Self-heating microbridge"}
+coarse = [dict(deepcopy(model), grid=[16, 12, 10]) for model in cases["models"] if model["name"] in reference_cases]
+for model in [*coarse, *cases["models"]]:
+    baseline = model["name"] in reference_cases and model["grid"] == [16,12,10]
     result = calculate(project=model, solve=True)
     fields = {field["name"]: np.asarray(field["values"]) for field in result["fields"]}
     name = model["name"]
@@ -93,15 +98,15 @@ for model in cases["models"]:
         volumes = np.bincount(ids.ravel(), weights)
         sums = np.bincount(ids.ravel(), weights * np.repeat(field["cellValues"], 4))
         occupied = volumes > 0
-        np.testing.assert_allclose((sums[occupied] / volumes[occupied]).max(), 3.12e6, rtol=0.01)
+        np.testing.assert_allclose((sums[occupied] / volumes[occupied]).max(), 3.12e6 if baseline else 3.37e6, rtol=0.01)
     elif model["physics"] == "heat":
         peak = fields["Temperature"].max()
-        np.testing.assert_allclose(peak, 316.66, atol=0.1)
+        np.testing.assert_allclose(peak, 316.66 if baseline else 317.13, atol=0.1)
         model["items"][0]["mat"]["k"] = model["bg"]["k"]
         bare = calculate(project=model, solve=True)
         assert peak > max(bare["fields"][0]["values"])
     else:
-        np.testing.assert_allclose(fields["Temperature"].max(), 313.75, atol=0.1)
+        np.testing.assert_allclose(fields["Temperature"].max(), 313.75 if baseline else 313.57, atol=0.1)
         del model["feedback"]
         fixed = calculate(project=model, solve=True)
         assert dict(result["metrics"])["Joule power (W)"] < dict(fixed["metrics"])["Joule power (W)"]

@@ -1,3 +1,6 @@
+import { adaptiveQuantity } from "./model";
+import { ChannelSettings } from "./ChannelSettings";
+import { channelDefaults } from "./model";
 import { saveSectionSnapshot } from "./results/sectionSnapshot";
 import { resizePanel } from "./panelResize";
 import { Distribution, Spectrum } from "./Measurements";
@@ -5,7 +8,7 @@ import { AnalysisDrawer, Swipe } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
 import { checks, type Finding } from "./checks";
 import { ScaleRange } from "./ScaleRange";
-import { automaticPalette, companionVector } from "./fieldScale";
+import { automaticPalette, companionVector, fieldRange, peakMagnitude } from "./fieldScale";
 import { createPortal } from "react-dom";
 import { RegionCoefficients } from "./materials/regions";
 import { SectionAssignment, SectionRegions } from "./materials/section";
@@ -112,15 +115,36 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     [pin, setPin] = useState<Curve | null>(session?.pin ?? null);
   const [frame, seek] = useState(session?.frame ?? Number.MAX_SAFE_INTEGER);
   const timeline = solution?.timeline;
-  const last = timeline ? timeline.samples[0].length - 1 : 0;
+  const channel=solution?.channel;
+  const last = timeline ? timeline.samples[0].length - 1 : channel?.last??0;
   const index = Math.min(frame, last);
-  const result = useMemo(()=>solution && timeline && index !== last ? {
+  const result = useMemo(()=>{
+    if(solution && channel && index!==last){
+      const time=channel.duration*index/last;
+      const exits=channel.exits?.filter((t):t is number=>t!==null && t<=time)??[];
+      const metrics=solution.metrics.map(([name,value]):[string,string]=>{
+        if(name==="Detector count")return [name,String(channel.events?.filter(row=>row[1]<=time).length??0)];
+        if(name==="Exited particles")return [name,String(exits.length)];
+        if(name==="Mean exit time (ms)")return [name,exits.length?numeric(exits.reduce((a,b)=>a+b,0)/exits.length):"—"];
+        return [name,value];
+      });
+      const frame=index*(channel.frames.length-1)/last;
+      const left=Math.floor(frame);
+      const ratio=frame-left;
+      const fields=channel.frames.length ? channel.frames[left].map((field,i)=>{
+        const right=channel.frames[left+1][i];
+        const planar=field.planar?.map(([x,y],j):Point=>[x+ratio*(right.planar![j][0]-x),y+ratio*(right.planar![j][1]-y)]);
+        return {...field,planar,values:planar&&!channel.z?planar.map(([x,y])=>Math.hypot(x,y)):field.values.map((v,j)=>v+ratio*(right.values[j]-v))};
+      }):solution.fields;
+      return {...solution,fields,metrics};
+    }
+    return solution && timeline && index !== last ? {
     ...solution,
     fields: solution.fields.map((f, i) => timeline.samples[i] ? { ...f, values: timeline.samples[i][index] } : f),
-  } : solution,[solution,timeline,index,last]);
+  } : solution;},[solution,timeline,index,last,channel]);
   function data(next: Result | null) {
     setSolution(next);
-    seek(Number.MAX_SAFE_INTEGER);
+    seek(next?.channel?.positions ? Math.round(next.channel.last*.43) : Number.MAX_SAFE_INTEGER);
   }
   const [path, drawPath] = useState<Point[] | null>(session?.path ?? null),
     [contours, contour] = useState(session?.contours ?? false);
@@ -237,7 +261,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     [cell, inspect] = useState(-1);
   const [tab, panel] = useState(""),
     [query, search] = useState("");
-  const [vectors, arrows] = useState(true);
+  const [vectors, arrows] = useState(!initial.flow?.particles);
   const [measuring, measure] = useState(false),
     [distance, read] = useState("");
   const [swap, flip] = useState(localStorage.getItem("layout") !== "left");
@@ -397,12 +421,13 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const compare = view === "result" && paired && other >= 0 && reference?.run !== runId;
   const readingCell=useMemo(()=>result && timeline ? cellAt(result,point??[0,0]):-1,[result,timeline,point]);
   const previous = compare ? reference!.data.fields[other] : null;
-  const minimum = current
-    ? Math.min(Math.min(...current.values), previous ? Math.min(...previous.values) : Infinity)
-    : 0;
-  const maximum = current
-    ? Math.max(Math.max(...current.values), previous ? Math.max(...previous.values) : -Infinity)
-    : 1;
+  const [minimum, maximum] = useMemo(() => {
+    if (!current) return [0, 1];
+    const [low, high] = fieldRange(current.values);
+    if (!previous) return [low, high];
+    const [otherLow, otherHigh] = fieldRange(previous.values);
+    return [Math.min(low, otherLow), Math.max(high, otherHigh)];
+  }, [current?.values, previous?.values]);
   const limit = Math.max(Math.abs(minimum), Math.abs(maximum));
   const range = current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
   const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
@@ -433,7 +458,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   const runTitles = useMemo(() => {
     const snapshot = JSON.stringify(p);
     return studies.runs.map((r) =>
-      "#" + r.run + " · " + r.project.name + " · " + r.data.cells.length + " triangles · " +
+      "#" + r.run + " · " + r.project.name + " · " + (r.data.volumeCounts ? r.data.volumeCounts.tetrahedra + " tetrahedra" : r.data.cells.length + " triangles") + " · " +
       numeric(r.data.seconds, 4) + " s" +
       (r.project !== p && JSON.stringify(r.project) !== snapshot ? " · Earlier inputs" : ""));
   }, [studies.runs, p]);
@@ -497,14 +522,19 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
     message("");
     setProgress("Checking mesh");
     try {
-      const preview = await run(candidate, "mesh", job.signal, setProgress);
+      const fitDensity = candidate.study.res !== p.study.res || (candidate.adaptiveMesh && !p.adaptiveMesh);
+      const preview = await runJob<Result>({...resolve(structuredClone(candidate)), fitDensity}, "mesh", job.signal, setProgress);
       if (job.signal.aborted) return;
       if (candidate.transient && preview.cells.length * (candidate.transient.steps + 1) > 1500000)
         throw Error("Reduce the time steps before refining this mesh.");
       if (candidate.physics.optical && !candidate.equations && preview.cells.length * candidate.study.order ** 2 > 26000)
         throw Error("Reduce the field order or resolution before refining this mesh.");
+      const requested = candidate.study.res;
+      candidate.study.res = preview.resolution ?? requested;
       update(candidate, "mesh");
       data(preview);
+      if (candidate.study.res !== requested)
+        message("Using resolution " + candidate.study.res + " to stay within " + preview.triangleLimit?.toLocaleString("en-US") + " triangles.");
     } catch (e) {
       if (!job.signal.aborted) message((e as Error).message);
     } finally {
@@ -514,6 +544,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
   function edit(fn: (draft: Project) => void) {
     const next = structuredClone(p);
     fn(next);
+    if(next.equations)delete next.flow;
     if (!supportsTime(next)) delete next.transient;
     update(next);
   }
@@ -589,15 +620,20 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         }
         return;
       }
-      const out = await run(p, action, job.signal, (stage) => {
+      const status = (stage: string) => {
         setProgress(stage);
         studies.log(stage);
-      });
+      };
+      const quantity = p.adaptiveMesh && action === "solve" && adaptiveQuantity(p);
+      const refined = quantity ? await runJob<{model:Project;data:Result}>(
+        {model:resolve(structuredClone(p)), quantity, tolerance:1}, "refine", job.signal, status) : null;
+      const out = refined?.data ?? await run(p, action, job.signal, status);
       if (job.signal.aborted) return;
       const dest = action === "solve" ? "result" : "mesh";
       if (action === "solve") {
-        const completed = studies.record(p, out);
+        const completed = studies.record(refined?.model ?? p, out);
         if (singleSolve.current?.background) return;
+        if (refined) { set(refined.model); change(refined.model); }
         numberRun(completed);
         pair(true);
       }
@@ -928,7 +964,16 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                         custom: () => inspector.current?.("Equations"),
                         toggle: (kind) =>
                           edit((d) => {
-                            if (kind === "wave") d.physics.optical = !d.physics.optical;
+                            if (kind==="flow") {
+                              if(d.flow)delete d.flow;
+                              else {
+                                d.flow={...channelDefaults,duration:d.w*.8};
+                                d.physics={optical:false,electric:"off",heat:false};
+                                delete d.feedback;
+                                delete d.coupling;
+                                delete d.bend;
+                              }
+                            } else if (kind === "wave") d.physics.optical = !d.physics.optical;
                             else if (kind === "heat") d.physics.heat = !d.physics.heat;
                             else d.physics.electric = d.physics.electric === kind ? "off" : kind;
                           }),
@@ -936,7 +981,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 }
               />
             )}
-            {mode === "Materials" && (
+            {mode === "Materials" && !p.flow && (
               <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
             )}
             {mode === "Geometry" && (
@@ -954,7 +999,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 {p.items.length > 0 && <div className="tree">{regions}</div>}
               </>
             )}
-            {mode === "Study" && (
+            {mode === "Study" && !p.flow && (
               <div className="study-choice">
                 <Options label="Study type" value={node} onPick={(value) => choose(value === "sweep" ? "sweep" : "study")}>
                   <option value="study">Single solve</option>
@@ -973,7 +1018,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
             )}
           </nav>
           <aside>
-            {mode === "Materials" && (
+            {mode === "Materials" && !p.flow && (
               <div className="region-editor">
                 {ids.length > 1 && <strong>{ids.length} regions</strong>}
                 {locked ? (
@@ -1002,7 +1047,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   difference={relative => {
                     if (!previous || !solution || !reference) return;
                     try {
-                      const peak = Math.max(...previous.values.map(Math.abs));
+                      const peak = peakMagnitude(previous.values);
                       if (relative && !peak) return message("The reference peak is zero.");
                       const baseline = referenceSamples(result, reference.data, previous.values);
                       const values = current.values.map((v,i)=>(v-baseline[i])*(relative ? 100/peak : 1));
@@ -1072,8 +1117,10 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 {node === "mesh" && !result && error && !busy && (
                   <button onClick={() => calculate("mesh")}>Retry mesh</button>
                 )}
-                <fieldset disabled={locked} className="inspector">
-                  {mode === "Materials" && ids.length > 1 ? (
+                <fieldset disabled={locked || (mode === "Mesh" && busy)} className="inspector">
+                  {p.flow && (mode==="Physics" || mode==="Study" || mode==="Materials") ? (
+                    <ChannelSettings project={p} panel={mode} edit={edit}/>
+                  ) : mode === "Materials" && ids.length > 1 ? (
                     <p>Select one region to inspect its properties.</p>
                   ) : mode === "Materials" && p.equations ? (
                     <RegionCoefficients
@@ -1100,7 +1147,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 </fieldset>
               </>
             )}
-            {mode === "Study" && node === "study" && (
+            {mode === "Study" && !p.flow && node === "study" && (
               <ExperimentControls
                 busy={busy}
                 ready={!blocked}
@@ -1110,7 +1157,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                 ]}
               />
             )}
-            {mode === "Study" && (
+            {mode === "Study" && !p.flow && (
               <Experiment
                 base={p}
                 apply={(m) => {
@@ -1191,6 +1238,19 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                     </Options>
                   )}
                   <ProbeTool active={placingProbe} toggle={() => setPlacingProbe(!placingProbe)} />
+                  {channel?.positions && <button data-help="Export one row per particle and time sample through its last position." onClick={()=>{
+                    const rows=[channel.z?"particle,time_ms,x_um,y_um,z_um,status":"particle,time_ms,x_um,y_um,status"];
+                    channel.positions!.forEach((frame,k)=>frame.forEach(([x,y],i)=>{
+                      if(k<(channel.release?.[i]??0))return;
+                      const time=k*channel.duration/channel.last;
+                      const stop=channel.stops?.[i]??channel.exits?.[i];
+                      if(stop!=null && k>0 && (k-1)*channel.duration/channel.last>=stop)return;
+                      const stopped=stop!=null && time>=stop;
+                      rows.push([i+1,stopped?stop:time,x,y,...(channel.z?[channel.z[k][i]]:[]),stopped?channel.exits?.[i]!=null?"exit":"wall":"moving"].join(","));
+                    }));
+                    download(rows.join("\n"),"particle-paths.csv");
+                  }}>Paths CSV</button>}
+                  {channel?.events && <button data-help="Export first downstream crossing times, positions and segment velocities." onClick={()=>download([channel.z?"particle,time_ms,x_um,y_um,z_um,vx_mm_s,vy_mm_s,vz_mm_s":"particle,time_ms,x_um,y_um,vx_mm_s,vy_mm_s",...channel.events!.map(row=>row.join(","))].join("\n"),"detector.csv")}>Detector CSV</button>}
                   {vector && <Check label={current?.planar ? "Arrows" : vector.name+" arrows"} value={vectors} onChange={arrows} />}
                   {vector && <span data-help={texture?"Texture follows field orientation. Arrows indicate direction.":"Trace the planar field. Motion indicates direction only, not physical speed."}><Check label={texture?"Flow texture":"Streamlines"} value={flowLines} onChange={showFlow}/></span>}
                   <Check label="Mesh overlay" value={overlay} onChange={setOverlay} />
@@ -1360,6 +1420,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
                   </div>
                 )}
                 <Drawing
+                  channelFrame={ref ? reference?.data.channel?.last : index}
                   selectedCell={cell}
                   smoothMap={smoothMap}
                   contourLabels={contourLabels}
@@ -1485,6 +1546,7 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
           }}/>
           )}
           <div className="under">
+            {active && view==="result" && channel && <Timeline key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
             {active && view === "result" && timeline?.samples[field] && (
               <Timeline key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
             )}
@@ -1636,10 +1698,13 @@ export function Workspace({ actions: toolbar, initial, active, light, change, la
         status={progress || (result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
         busy={busy}
         detail={progress || (result?.seconds ? "Solve time " + result.seconds.toFixed(2) + " s" : undefined)}
-        mesh={result}
-        elements="triangles"
+        mesh={result?.volumeCounts ? {points:{length:result.volumeCounts.nodes}, cells:{length:result.volumeCounts.tetrahedra}} : result}
+        elements={result?.volumeCounts ? "tetrahedra" : "triangles"}
         idle={
-          mode === "Materials"
+          p.flow && mode==="Materials" ? "Fluid properties apply to the entire open channel."
+          : p.flow && mode==="Study" ? "Set the observation time for the inlet release."
+          : p.flow && mode==="Geometry" ? "Draw solid obstacles in the fluid. Leave both ends open."
+          : mode === "Materials"
             ? p.items.length
               ? "Shift-click to assign several regions."
               : "Define templates in the material library."

@@ -14,7 +14,7 @@ OptiFEM-Studio
 |mps-conda| |mps-conda-downloads| |mps-conda-release|
 
 OptiFEM Studio is a local, open-source simulation workspace for optics,
-heat transfer and electromagnetics. Its goal is to offer an open-source
+heat transfer, fluid flow and electromagnetics. Its goal is to offer an open-source
 equivalent of COMSOL Multiphysics for these problems. Build a model in
 the browser and solve it locally with the
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__.
@@ -46,6 +46,37 @@ Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
 
 Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
 ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
+
+Can two side streams focus a sample?
+------------------------------------
+
+Open **Device experiments → 3D sheath focusing**. Keep the sample at
+2 nL/s and select **Double both sheath flows**. The simulated stream
+narrows from 20.42 to 13.22 µm at the detector. The pressure drop
+rises from 1.18 to 1.80 Pa. Rotate the channel, replay the 27 paths
+and export the crossing times.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/sheath-focusing.png
+   :alt: Three-dimensional sheath focusing with a detector plane and signal trace
+
+   Follow the particles to the detector and check the pressure cost of tighter focusing.
+
+Explore flow from a microchannel to a turbulent duct
+----------------------------------------------------
+
+Search **Examples** for **Particle flow cell** and click **Solve**.
+Choose **Study → Duration** for a longer observation. The integrator
+takes extra steps automatically while keeping playback compact.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/particle-flow-cell.png
+   :alt: Particle tracks passing through a constriction in the velocity field
+
+   Change the inlet speed and compare detector arrival times.
+
+Open **Turbulent channel** for a fully developed mean-flow study.
+Explore wall shear, pressure loss and eddy viscosity between smooth
+parallel walls. The model omits instantaneous turbulent fluctuations.
+See the `illustrated flow studies <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html#turbulent-channel>`__.
 
 How does laser heating change a particle’s refractive index?
 ------------------------------------------------------------

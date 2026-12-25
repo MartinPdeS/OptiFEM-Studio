@@ -82,3 +82,18 @@ export function companionVector<T extends { name: string }>(fields: T[], name: s
           : name;
   return fields.find((f) => f.name === preferred);
 }
+
+// Spreading a large field into Math.min/max can exceed the JS argument limit.
+export function fieldRange(values: ArrayLike<number>): [number, number] {
+  let low = Infinity, high = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    low = Math.min(low, values[i]);
+    high = Math.max(high, values[i]);
+  }
+  return [low, high];
+}
+
+export function peakMagnitude(values: ArrayLike<number>) {
+  const [low, high] = fieldRange(values);
+  return Math.max(Math.abs(low), Math.abs(high));
+}

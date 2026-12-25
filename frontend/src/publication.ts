@@ -6,7 +6,7 @@ import {captureScene} from "../vendor/scientific-renderer";
 import { runtime, downloadBlob } from "./archive";
 import { download, type Project, type Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
-import { palettes, fraction, type Palette } from "./fieldScale";
+import { fieldRange, palettes, fraction, type Palette } from "./fieldScale";
 
 export type FigureScale = {limits: [number,number]; log:boolean; palette:Palette};
 
@@ -184,11 +184,10 @@ export async function publish(
   } else {
     const { values } = selected;
     const limits = display?.limits, log = display?.log ?? false;
-    const min = limits?.[0] ?? Math.min(...values),
-      max = limits?.[1] ?? Math.max(...values);
+    const [min, max] = limits ?? fieldRange(values);
     const bounds = [0, 1].map((axis) => {
       const x = data.points.map((p) => p[axis]);
-      return [Math.min(...x), Math.max(...x)];
+      return fieldRange(x);
     });
     const [dx, dy] = bounds.map(([a, b]) => b - a);
     const scale = Math.min((width - 12 * font) / dx, (height - 6 * font) / dy);
@@ -332,7 +331,7 @@ export async function publish(
   const findings = checks(model,data);
   const rows = (items:unknown[][])=>items.map(row=>"<tr>"+row.map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
   const verification:unknown[][] = [
-    ["Lowest element quality","volumes" in data ? data.quality.minimum : Math.min(...data.quality)],
+    ["Lowest element quality","volumes" in data ? data.quality.minimum : fieldRange(data.quality)[0]],
     ...[["Heat",data.heatImbalance],["Charge",data.chargeImbalance],["Current",data.currentImbalance]].flatMap(([key,value])=>
       typeof value==="number"?[[key+" imbalance",value.toPrecision(4)+"%"]]:[]),
     ...findings.map(f=>[f.severity+" · "+f.mode,f.message]),

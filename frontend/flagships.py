@@ -28,6 +28,33 @@ VIEWS = {
 }
 
 
+def material_corners(*, data, values):
+    """Project cell samples to area-weighted vertices within each region.
+
+    Parameters
+    ----------
+    data : dict
+        Section points (µm), triangle indices and material labels.
+    values : array_like
+        One scalar per triangle, in display units.
+
+    Returns
+    -------
+    numpy.ndarray
+        Three display samples per triangle. No averaging across interfaces.
+    """
+    points = np.asarray(data["points"])
+    cells = np.asarray(data["cells"])
+    first, second, third = points[cells].transpose(1, 0, 2)
+    a, b = second - first, third - first
+    areas = np.abs(a[:, 0]*b[:, 1] - a[:, 1]*b[:, 0])
+    keys = cells + len(points) * np.asarray(data["labels"])[:, None]
+    _, ids = np.unique(keys.ravel(), return_inverse=True)
+    total = np.bincount(ids, weights=np.repeat(areas, 3))
+    summed = np.bincount(ids, weights=np.repeat(areas * values, 3))
+    return (summed / total)[ids].reshape(-1, 3)
+
+
 def illustrate(*, model, data, slicer):
     """Render the physical field and grid and return a WebP thumbnail and caption.
 
@@ -96,7 +123,11 @@ def illustrate(*, model, data, slicer):
             if grid:
                 panel.triplot(x, y, triangles, color="#78b8db", linewidth=0.32, alpha=0.82)
             else:
-                artist = panel.tripcolor(x, y, triangles, values, shading="flat" if axis is None else "gouraud", norm=norm, cmap=palette)
+                if axis is None:
+                    corners = material_corners(data=data, values=values)
+                    artist = panel.tripcolor(x[triangles].ravel(), y[triangles].ravel(), np.arange(corners.size).reshape(-1, 3), corners.ravel(), shading="gouraud", norm=norm, cmap=palette)
+                else:
+                    artist = panel.tripcolor(x, y, triangles, values, shading="gouraud", norm=norm, cmap=palette)
             for item in model["items"]:
                 if axis is None:
                     shape = Circle((item["x"], item["y"]), item["w"] / 2)

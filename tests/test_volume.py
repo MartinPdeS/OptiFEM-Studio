@@ -581,3 +581,15 @@ def test_rotated_cap(volume, kind):
         nodes = np.unique(data["selections"]["sink"])
         assert len(nodes) > 2
         np.testing.assert_allclose(np.asarray(data["points"])[nodes,2], thickness/2)
+
+
+def test_extended_cpu_grid(volume, monkeypatch):
+    """Match the current in a uniform bar and reject oversized previews before assembly."""
+    volume.update(physics="current", compute="cpu", grid=[60, 6, 4])
+    result = calculate(project=volume, solve=True)
+    assert len(result["cells"]) == 60 * 6 * 4 * 6
+    assert dict(result["metrics"])["Joule power (W)"] == pytest.approx(2 * 2**2 * 3e-6 * 2e-6 / 4e-6, rel=1e-7)
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (2048, False))
+    volume["grid"] = [64, 52, 48]
+    with pytest.raises(ValueError, match="available RAM"):
+        calculate(project=volume, solve=False)

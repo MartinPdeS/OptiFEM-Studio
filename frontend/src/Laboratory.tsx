@@ -1,3 +1,4 @@
+import {SheathView,FocusDesign,type FocusReport} from "./SheathView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NumberBox } from "./controls";
 import { download } from "./model";
@@ -9,6 +10,7 @@ export type Study = {
 };
 type Scattering = {real:number[][]; imaginary:number[][]; beta:number[]; left:number};
 type Report = {
+  channel?:FocusReport;
   scattering?:Scattering;
   polarization?:{wavelengths:number[];mueller:number[][][];optimum:number};
   warning?:string;
@@ -178,7 +180,7 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
   };
   const [barMin,barMax]=extent("bar"),[crossMin,crossMax]=extent("cross");
   const busy=result?.inputs!==inputs;
-  const layers=Object.keys(report?.maps??{});
+  const layers=[...(report?.channel?["Particles"]:[]),...Object.keys(report?.maps??{})];
   const current=layers.includes(layer)?layer:layers[0];
   const values=report?.values??[];
   const last=values.length-1;
@@ -201,11 +203,12 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
       <div className="lab-body">
         <div>
           {layers.length>1 && <div className="lab-toolbar">{layers.map(name=><button key={name} aria-pressed={name===current} onClick={()=>select(name)}>{name}</button>)}</div>}
-          <Field report={report} id={id} layer={current} inputs={result.inputs}/>
+          {report.channel && current==="Particles" ? <SheathView key={JSON.stringify(result.inputs)} channel={report.channel}/> : <Field report={report} id={id} layer={current} inputs={result.inputs}/>}
           {report.spectrum && <FilterSpectrum circuit={!!report.front} data={report.spectrum}/>}
           {report.scattering && <PortMatrix matrix={report.scattering}/>}
         </div>
         <div>
+          {report.channel && !busy && <FocusDesign key={inputs.sample} sample={inputs.sample} apply={(lower,upper)=>setInputs({...inputs,lower,upper})}/>}
           {report.polarization && <section className="lab-ports">
             <div className="lab-toolbar">
               <strong>Mueller · 1550 nm</strong>

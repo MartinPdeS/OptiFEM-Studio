@@ -173,12 +173,12 @@ export function Dock({
                       ? (data.peakBytes / 1048576).toFixed(1) + " MiB peak worker RSS"
                       : "Peak worker RSS unavailable"}
                   </p>
-                  {Math.min(...data.quality) < 0.05 && (
+                  {data.quality.reduce((a,b)=>Math.min(a,b), Infinity) < 0.05 && (
                     <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
                   )}
                 </section>
                 <section>
-                  Triangle quality · minimum {numeric(Math.min(...data.quality), 4)}
+                  Triangle quality · minimum {numeric(data.quality.reduce((a,b)=>Math.min(a,b), Infinity), 4)}
                   <div className="bins">
                     {bins.map((n, i) => (
                       <span

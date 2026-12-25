@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Substep particle tracking independently of playback. Add a straight turbulent channel example with wall shear, pressure and eddy viscosity.
+
+- Raise scalar mesh densities with memory-aware preview limits, add adaptive planar solves and interpolate gallery fields within material boundaries.
+
+- Add a 3D sheath focusing experiment with playback, crossing exports and rate search. Solve editable channels with finite depth, drag and diffusion.
+
+- Add 2D fluid flow, six channel studies, particle playback and trajectory CSV export with a matching OptiFEM engine.
+
 - Add two-parameter objective maps, session edit history, adaptive scattering order, particle forces and optical mesh motion with a matching engine.
 
 - Add sampled optimization, scattering convergence checks, flow textures, cap selection after edits, Mueller spectra and reproducible notebook exports.

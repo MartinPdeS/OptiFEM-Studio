@@ -1,6 +1,13 @@
-import { blank, example, item, Project, Kind, Material, Point } from "./model";
+import { channelDefaults, blank, example, item, Project, Kind, Material, Point } from "./model";
 import { resolve } from "./parameters";
 export const additions = [
+  ["Turbulent channel", "Fluid flow", "Compare wall shear and mean particle transit in a smooth plane channel."],
+  ["Particle flow cell", "Fluid flow", "Track a sample band through a narrow interrogation region."],
+  ["Flow past a cylinder", "Fluid flow", "Follow a laminar stream as it divides around a post."],
+  ["Heated microchannel", "Fluid flow", "Compare thermal development along a hot wall at different speeds."],
+  ["Two-stream mixer", "Fluid flow", "Explore diffusion across two streams between staggered baffles."],
+  ["Tesla valve bypass", "Fluid flow", "Inspect the split around a tapered deflector and its curved return passage."],
+  ["Channel startup", "Fluid flow", "Watch a parabolic inlet ramp up from rest."],
   ["Serpentine heater", "Coupled", "Compare Joule heating at the bends with the temperature peak near the lead."],
   ["Heat capacity race", "Thermal", "Play the first 80 ns of two identical heaters with different heat capacities."],
   ["Reactive screen", "Transport", "Trace two plumes through gaps in an absorbing screen."],
@@ -52,11 +59,53 @@ export const catalog = [
 export type ExampleName = (typeof catalog)[number][0];
 export function project(name: Exclude<ExampleName, "EME cavity">): Project {
   switch (name) {
+    case "Turbulent channel":
+    case "Particle flow cell":
+    case "Flow past a cylinder":
+    case "Heated microchannel":
+    case "Two-stream mixer":
+    case "Tesla valve bypass":
+    case "Channel startup": {
+      const p=blank();
+      p.name=name;
+      p.w=400;
+      p.h=100;
+      p.physics={heat:false,optical:false,electric:"off"};
+      p.flow={...channelDefaults};
+      p.study.res=name==="Channel startup"?32:48;
+      if(name==="Turbulent channel"){
+        p.w=40000;
+        p.h=10000;
+        p.study.res=160;
+        Object.assign(p.flow,{turbulent:true,duration:25,spread:95,particles:25,release:25});
+      } else if(name==="Particle flow cell"){
+        for(const sign of [-1,1]){
+          const shape=item(p,"polygon",0,sign*36,220,28,[[-.5,sign*.5],[-.2,-sign*.5],[.2,-sign*.5],[.5,sign*.5]]);
+          shape.name=sign>0?"Upper taper":"Lower taper";
+          p.items.push(shape);
+        }
+      } else if(name==="Tesla valve bypass"){
+        p.items.push({...item(p,"polygon",0,10,170,42,[[-.5,-.5],[.5,-.5],[.29,.17],[.12,.5],[-.12,.5],[-.38,.2]]),name:"Flow divider"});
+        p.items.push({...item(p,"polygon",0,-39,300,22,[[-.5,-.5],[.5,-.5],[.36,.5],[-.36,.5]]),name:"Lower wall"});
+        p.items.push({...item(p,"polygon",-112,31,104,38,[[-.5,.5],[.5,.5],[.23,-.5],[-.16,-.32]]),name:"Return lip"});
+        p.items.push({...item(p,"polygon",115,31,90,38,[[-.5,.5],[.5,.5],[.28,-.35],[-.05,-.5]]),name:"Bypass entrance"});
+        p.flow.spread=90;
+        p.flow.particles=19;
+      } else if(name==="Flow past a cylinder"){
+        p.items.push({...item(p,"circle",-35,0,32,32),name:"Post"});
+      } else if(name==="Heated microchannel"){
+        Object.assign(p.flow,{transport:"heat",speed:12,duration:50,particles:0});
+      } else if(name==="Two-stream mixer"){
+        Object.assign(p.flow,{transport:"dye",diffusivity:.012,particles:0});
+        for(const sign of [-1,1])p.items.push({...item(p,"rectangle",sign*60,sign*30,24,40),name:sign>0?"Upper baffle":"Lower baffle"});
+      } else p.flow.steps=12;
+      return p;
+    }
     case "Heat pulses": {
       const p = blank();
       p.name = name;
       p.w = 6;
-      p.study.res = 48;
+      p.study.res = 64;
       p.bg.k = 10;
       p.bg.capacity = 2e6;
       p.physics = { heat: true, optical: false, electric: "off" };
@@ -96,7 +145,7 @@ export function project(name: Exclude<ExampleName, "EME cavity">): Project {
       p.name = name;
       p.physics = { optical: false, electric: "off", heat: true };
       p.w = 6;
-      p.study.res = 48;
+      p.study.res = 128;
       p.items = (name === "Twin heaters" ? [-1.45, 1.45] : [0]).map((x, i) => {
         const heater = item(p, "rectangle", x, 0.68, 0.8, 0.28);
         heater.name = "Heater " + (i + 1);
@@ -114,7 +163,7 @@ export function project(name: Exclude<ExampleName, "EME cavity">): Project {
       rod.name = "Dielectric";
       rod.mat.eps = 9;
       p.items = [rod];
-      p.study.res = 48;
+      p.study.res = 128;
       return p;
     }
     case "Directional coupler":
@@ -172,7 +221,7 @@ function experiment(name: ExampleName): Project {
       electric: category === "Electrical" ? "static" : "off",
       heat: category === "Thermal",
     };
-    p.study.res = 48;
+    p.study.res = 128;
     p.bg.eps = 1;
   } else {
     p.w = 3.2;
@@ -390,7 +439,7 @@ function experiment(name: ExampleName): Project {
     case "Current bottleneck":
     case "Resistive plug":
       p.physics = { optical: false, electric: "current", heat: true };
-      p.study.res = 48;
+      p.study.res = 128;
       p.bg.sigma = 0.01;
       for (const x of [-1, 1]) rect(x < 0 ? "Left contact" : "Right contact", x, 0, 1.2, 1.2, { sigma: 150 });
       rect(name === "Resistive plug" ? "Plug" : "Neck", 0, 0, 0.8, name === "Resistive plug" ? 1.2 : 0.25, {

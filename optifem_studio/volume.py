@@ -54,7 +54,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     ):
         raise ValueError("Choose a supported 3D study.")
     size = triple(values=project["size"], low=0.001)
-    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" else 48))
+    extended_cpu = mode in ("heat", "current", "static", "joule") and project.get("compute") == "cpu" and not project.get("structural") and not project.get("transient") and not project.get("equations") and project.get("feedback") is None
+    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" else 72 if extended_cpu else 48))
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
     grid = divisions.astype(int)
@@ -83,10 +84,16 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
     else:
         large = scalable and project.get("compute") in ("cpu", "metal", "cuda")
-        brick_limit = 16000 if large_guide else 2000 if mode == "wave" else 90000 if large and project.get("compute") == "cpu" else 24000 if large else 12000
+        if mode == "wave":
+            brick_limit, budget = (16000, 96000) if large_guide else (2000, 16000)
+        elif extended_cpu:
+            brick_limit, budget = 166666, 1000000
+        elif large:
+            brick_limit, budget = (90000, 540000) if project["compute"] == "cpu" else (24000, 200000)
+        else:
+            brick_limit, budget = 12000, 100000
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
-        budget = 96000 if large_guide else 16000 if mode == "wave" else 540000 if large and project.get("compute") == "cpu" else 200000 if large else 100000
     if large_guide:
         # Keep a third of available RAM as the ceiling for this job, including
         # retained mesh, complex Krylov basis and optional nodal factorizations.
@@ -94,9 +101,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         budget = min(budget, max(0, (available // 3 - 128) * 32))
         if bricks * 6 > budget:
             raise ValueError(f"Guide preview exceeds the current memory allowance of {budget:,} tetrahedra.")
-    if scalable and bricks > 24000 and project.get("compute") == "cpu":
+    if scalable and project.get("compute") == "cpu":
         available, _ = available_memory()
         allowance = 6144 if project.get("structural") is not None else 4096
+        budget = min(budget, max(0, available // 3 - 128) * 1048576 // allowance)
         if 128 + (bricks * 6 * allowance + 1048575) // 1048576 > available // 3:
             raise ValueError("Mesh preview exceeds one third of available RAM. Reduce intervals.")
     solids = project["items"]

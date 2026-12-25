@@ -36,7 +36,9 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
+export const channelDefaults = {turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export type Project = {
+  flow?: typeof channelDefaults;
   name: string;
   parameters?: string;
   domainBindings?: Partial<Record<"w" | "h", string>>;
@@ -46,6 +48,7 @@ export type Project = {
   transient?: { duration: number; steps: number; initial: number; profile: "uniform" | "pulses" };
   bend?: { radius: number; absorber: number };
   coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
+  adaptiveMesh?: boolean;
   featureResolution?: number;
   equations?: import("./equations").Equation[];
   w: number;
@@ -57,6 +60,10 @@ export type Project = {
   study: { wavelength: number; target: number; res: number; order: number; count: number };
 };
 export type Result = {
+  resolution?: number;
+  triangleLimit?: number;
+  volumeCounts?: {nodes:number; tetrahedra:number};
+  channel?: {z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};
   engine?: string;
   cells: [number, number, number][];
@@ -216,7 +223,13 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, featureResolution, transient, ...base } = doc;
+  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, adaptiveMesh, featureResolution, transient, flow, ...base } = doc;
+  if(adaptiveMesh !== undefined && typeof adaptiveMesh !== "boolean") throw Error("Invalid mesh mode.");
+  if(flow!==undefined) {
+    validate({...channelDefaults,...flow},channelDefaults);
+    if(equations || transient || doc.physics.optical || doc.physics.heat || doc.physics.electric!=="off" || !["none","dye","heat"].includes(flow.transport))
+      throw Error("Invalid channel configuration.");
+  }
   if (transient !== undefined) {
     validate(transient, { duration: 0, steps: 0, initial: 0, profile: "" });
     if (!supportsTime(doc) || !["uniform", "pulses"].includes(transient.profile) || transient.initial < 0 ||
@@ -393,4 +406,11 @@ export function referenceSamples(mesh: Result, reference: Result, values: number
     if (i===undefined) throw Error("The reference mesh does not cover this domain.");
     return values[i];
   });
+}
+
+export function adaptiveQuantity(p: Project) {
+  if (p.transient || p.flow || p.equations || p.physics.optical) return "";
+  if (p.physics.electric === "static") return "Stored energy (J/m)";
+  if (p.physics.electric === "current") return "Joule power (W/m)";
+  return p.physics.heat ? "Peak temperature (K)" : "";
 }

@@ -53,6 +53,11 @@ try:
         dimensions.get_by_role("button", name="All", exact=True).click()
         page.get_by_text("Device experiments").click()
         capabilities = page.request.get(url.split("?")[0] + "api/devices").json()
+        if "sheath" in capabilities.get("laboratory", {}):
+            linked = page.context.new_page()
+            linked.goto(url.split("?")[0] + "?experiment=sheath")
+            linked.get_by_label("Particle time", exact=True).wait_for()
+            linked.close()
         if capabilities.get("bands"):
             page.get_by_role("button", name="3D photonic bands").click()
             page.locator(".band-mode[aria-busy=false]").wait_for()
@@ -65,6 +70,14 @@ try:
             canvas = page.locator(".digital-lab [aria-busy=false] canvas")
             canvas.wait_for(timeout=30000)
             assert canvas.evaluate("node => node.getBoundingClientRect().bottom <= document.querySelector('.lab-scale').getBoundingClientRect().top")
+            if study["title"]=="3D sheath focusing":
+                page.get_by_label("Particle time",exact=True).fill("90")
+                with page.expect_download() as events:
+                    page.get_by_text("Crossings CSV").click()
+                assert len(events.value.path().read_text().splitlines())==28
+                page.get_by_text("Optimize sheath flow").click()
+                page.get_by_text("Find rates").click()
+                page.get_by_text("Predicted radius",exact=False).wait_for(timeout=30000)
             if study["title"] == "Broadband polarization rotator":
                 page.get_by_role("button", name="Apply optimum").click()
                 canvas.wait_for(timeout=30000)
@@ -122,19 +135,19 @@ try:
         density = page.get_by_role("group", name="Mesh density")
         quality = page.get_by_role("region", name="Mesh quality")
         assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
-        quality.get_by_text("3,072", exact=True).wait_for()
-        assert density.locator("svg").count() == 4
+        quality.get_by_text("20,480", exact=True).wait_for()
+        assert density.locator("svg").count() == 5
         density.get_by_text("Extra Fine", exact=True).click()
         page.wait_for_function("document.querySelector('.mesh-presets [aria-pressed=true]')?.textContent === 'Extra Fine'")
-        assert page.get_by_label("Resolution", exact=True).input_value() == "64"
+        assert page.get_by_label("Resolution", exact=True).input_value() == "256"
         density.get_by_text("Medium", exact=True).click()
-        quality.get_by_text("768", exact=True).wait_for()
-        assert page.get_by_label("Resolution", exact=True).input_value() == "24"
+        quality.get_by_text("5,248", exact=True).wait_for()
+        assert page.get_by_label("Resolution", exact=True).input_value() == "64"
         assert quality.locator(".quality-bars span").count() == 10
         assert "Triangles" in quality.inner_text()
         assert not page.get_by_role("button", name="Generate mesh").count()
         density.get_by_text("Fine", exact=True).click()
-        quality.get_by_text("3,072", exact=True).wait_for()
+        quality.get_by_text("20,480", exact=True).wait_for()
         page.locator("[data-view=design]").click()
         help_box = page.locator("footer").get_by_role("status", name="Context help")
         page.locator(".work-modes [data-view=physics]").hover()
@@ -441,7 +454,7 @@ try:
                 sections.get_by_role("button", name="Model").click()
                 assert not sink.count()
                 page.locator("[data-view=mesh]").click()
-                assert density.locator("[aria-pressed=true]").inner_text() == "Medium"
+                assert density.locator("[aria-pressed=true]").inner_text() == "Coarse"
                 quality.get_by_text("11,520", exact=True).wait_for()
                 assert "Tetrahedra" in quality.inner_text()
                 assert not page.get_by_role("button", name="Rebuild mesh").count()
@@ -1043,10 +1056,30 @@ try:
         page.locator("#solve").click()
         timeline.wait_for()
         assert timeline.input_value() == "50"
+        if capabilities.get("flow"):
+            page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
+            page.locator("#solve").click()
+            page.get_by_text("Eddy viscosity ratio", exact=True).first.wait_for()
+            page.get_by_role("button", name="Study", exact=True).click()
+            page.get_by_label("Duration", exact=True).wait_for()
+            page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
+            page.locator("#solve").click()
+            frame=page.get_by_label("Time frame",exact=True)
+            frame.wait_for()
+            frame.fill("0")
+            assert frame.get_attribute("aria-valuetext")=="0 ms"
+            page.get_by_role("button",name="Play",exact=True).click()
+            page.wait_for_function("""() => +document.querySelector('[aria-label="Time frame"]').value > 1""")
+            page.get_by_role("button",name="Pause",exact=True).click()
+            with page.expect_download() as paths:
+                page.get_by_role("button",name="Paths CSV").click()
+            assert ",exit" in paths.value.path().read_text()
+            page.get_by_role("button",name="Physics",exact=True).click()
+            assert page.get_by_label("Particles",exact=True).input_value()=="13"
         page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
         page.locator(".model2 .tree").get_by_text("Neck", exact=True).click()
         page.locator("[data-view=mesh]").click()
-        page.get_by_text("3,072", exact=True).wait_for()
+        page.get_by_text("20,480", exact=True).wait_for()
         page.get_by_label("More local refinement").click()
         page.get_by_text("2×", exact=True).wait_for()
         page.locator("[data-view=materials]").click()

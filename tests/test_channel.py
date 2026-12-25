@@ -1,0 +1,111 @@
+"""Flow-cell checks through the Studio project boundary."""
+
+import numpy as np
+import pytest
+import OptiFEM
+from optifem_studio.builder import calculate
+
+pytestmark = pytest.mark.skipif(not hasattr(OptiFEM, "flow_cell"), reason="Requires flow-cell engine")
+
+
+@pytest.fixture
+def channel():
+    """A 400 by 100 µm channel with a one-third-width post."""
+    material = dict(n=1.33, k=0.6, eps=1, sigma=1, dn=0, r=0, q=0)
+    options = dict(speed=2, viscosity=1, density=1000, steps=0, duration=320, particles=13, spread=70, offset=0, transport="none", inlet=295, wall=315, diffusivity=0.14)
+    items = [dict(kind="circle", op="layer", x=0, y=0, w=30, h=30, mat=material)]
+    return dict(format=2, physics=dict(optical=False, heat=False, electric="off"), flow=options, w=400, h=100, bg=material, items=items, study=dict(res=32))
+
+
+def test_channel_paths(channel):
+    """Tracers must go around the post and reach the outlet on both sides."""
+    result = calculate(project=channel, solve=True)
+    playback = result["channel"]
+    positions = np.array(playback["positions"])
+    assert positions.shape == (161, 13, 2)
+    assert np.linalg.norm(positions, axis=2).min() > 13
+    assert np.min(np.abs(positions[0, :, 0] + 200)) < 1e-10
+    exited = np.array([time is not None for time in playback["exits"]])
+    assert exited[:6].any() and exited[7:].any()
+    assert dict(result["observables"])["Flux mismatch (%)"] < 1e-5
+    assert len(result["cells"]) == len(result["fields"][0]["planar"])
+    assert not any(result["labels"])
+
+
+def test_heated_startup(channel):
+    """The scalar solution starts at inlet temperature and develops with time."""
+    channel["items"] = []
+    channel["flow"].update(transport="heat", steps=6, particles=0)
+    result = calculate(project=channel, solve=True)
+    frames = result["channel"]["frames"]
+    assert len(frames) == 7
+    assert np.max(frames[0][0]["values"]) == 0
+    assert frames[-1] == result["fields"]
+    assert np.min(frames[0][2]["values"]) == pytest.approx(295)
+    assert 307 < np.mean(frames[-1][2]["values"]) < 315
+
+
+def test_bad_injection(channel):
+    """Reject a sample band extending outside the channel."""
+    channel["flow"]["offset"] = 45
+    with pytest.raises(ValueError, match="band"):
+        calculate(project=channel, solve=True)
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "crossing_events"), reason="Requires particle instruments")
+def test_detector(channel):
+    """Match release and detection times on both sides of the post."""
+    channel["flow"].update(diameter=1, particleDensity=1050, brownian=True, release=20, detector=75)
+    data = calculate(project=channel, solve=True)["channel"]
+    assert data["release"][-1] == 32
+    assert data["detector"] == pytest.approx(100.0)
+    assert len(data["events"]) >= 5
+    for particle, time, x, _, vx, _ in data["events"]:
+        assert time >= 2 * data["release"][int(particle) - 1]
+        assert x == pytest.approx(100.0) and vx > 0
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "extrude_channel"), reason="Requires finite depth")
+def test_finite_depth(channel):
+    """Retain full depth trajectories while plotting midplane triangles."""
+    channel["study"]["res"] = 18
+    channel["flow"].update(depth=60, layers=4)
+    result = calculate(project=channel, solve=True)
+    playback = result["channel"]
+    assert np.shape(playback["z"]) == (161, 13)
+    assert np.max(np.abs(playback["z"])) <= 30.00001
+    assert len(playback["events"][0]) == 8
+    assert dict(result["observables"])["Tetrahedra"] == 12 * len(result["cells"])
+    assert result["volumeCounts"] == dict(nodes=5 * len(result["points"]), tetrahedra=12 * len(result["cells"]))
+
+
+def test_tracking_substeps(channel):
+    """Preserve playback, detector timing and staggered release on a long run."""
+    channel["items"] = []
+    channel["study"]["res"] = 96
+    channel["flow"].update(particles=3, duration=8000, release=25, detector=75)
+    data = calculate(project=channel, solve=True)["channel"]
+    assert data["integrationSteps"] > data["last"] == 160
+    assert len(data["positions"]) == 161
+    assert data["release"] == [0, 20, 40]
+    center = next(event for event in data["events"] if event[0] == 2)
+    assert center[1] == pytest.approx(1150, abs=3)
+    assert data["exits"][1] == pytest.approx(1200, abs=3)
+
+
+def test_turbulent_mean_flow(channel):
+    """Verify wall stress, pressure balance, duration and geometry restrictions."""
+    channel["flow"].update(turbulent=True, frictionRe=550, duration=25)
+    with pytest.raises(ValueError, match="straight"):
+        calculate(project=channel, solve=False)
+    channel.update(items=[], w=40000, h=10000, study=dict(res=160))
+    data = calculate(project=channel, solve=True)
+    metrics = dict(data["observables"])
+    assert metrics["Pressure drop (Pa)"] == pytest.approx(96.8)
+    assert metrics["Wall shear (Pa)"] == pytest.approx(12.1)
+    assert 1800 < metrics["Mean bulk speed (mm/s)"] < 2200
+    assert len(data["channel"]["events"]) == 13
+    assert max(data["fields"][2]["values"]) > 1
+    channel["flow"]["steps"] = 8
+    with pytest.raises(ValueError, match="steady"):
+        calculate(project=channel, solve=True)

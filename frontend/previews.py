@@ -1,4 +1,4 @@
-"""Generate offline example thumbnails from the same models the editor loads."""
+"""Generate offline thumbnails with refined grids on Studio example geometries."""
 
 import argparse
 import base64
@@ -13,7 +13,7 @@ from matplotlib.figure import Figure
 from matplotlib.collections import PolyCollection
 import numpy as np
 from PIL import Image, ImageDraw
-from flagships import VIEWS, illustrate
+from flagships import VIEWS, illustrate, material_corners
 from optifem_studio.builder import calculate
 from optifem_studio.studio import _simulate
 
@@ -99,13 +99,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--flagships", action="store_true", help="Refresh only paired field and mesh studies")
     parser.add_argument("--volumes", action="store_true", help="Refresh the paired solid and field thumbnails")
+    parser.add_argument("--example", help="Refresh one planar example")
     options = parser.parse_args()
     images, captions = {}, {}
-    if options.flagships or options.volumes:
+    if options.flagships or options.volumes or options.example:
         original = Path("src/previews.ts").read_text()
         images, captions = [json.JSONDecoder().raw_decode(part)[0] for part in original.split(" = ")[1:]]
 
     for model in ([] if options.volumes else models):
+        if options.example and (not model or model["name"] != options.example):
+            continue
         if options.flagships and (not model or model["name"] not in VIEWS):
             continue
         if model is None:
@@ -137,13 +140,21 @@ if __name__ == "__main__":
                 )
         else:
             name = model["name"]
+            # Offline grids leave the editable starting project unchanged.
+            if not model["physics"]["optical"] and not any(k in model for k in ("equations", "transient")):
+                model["study"]["res"] = max(model["study"]["res"], 64 if "flow" in model else 128)
+            elif model["physics"]["optical"]:
+                model["study"]["res"] = max(model["study"]["res"], 36 if model["study"]["order"] == 2 else 52)
+            model["study"]["res"] = calculate(project=dict(model, fitDensity=True), solve=False)["resolution"]
             data = calculate(project=model, solve=True)
             if name in VIEWS:
                 images[name], captions[name] = illustrate(model=model, data=data, slicer=slicer)
                 print(name, captions[name], flush=True)
                 continue
             physics = model["physics"]
-            if name == "Diffusion relay":
+            if "flow" in model:
+                quantity={"none":"Speed","heat":"Temperature","dye":"Dye fraction"}[model["flow"]["transport"]]
+            elif name == "Diffusion relay":
                 quantity = "Signal"
             elif name in ("Drifting plume", "Reactive screen"):
                 quantity = "Tracer"
@@ -181,12 +192,6 @@ if __name__ == "__main__":
                 "Directional coupler": 2.4,
                 "Defect lattice": 2.5,
             }.get(name, model["w"])
-            cells = mesh.get_trifinder()(
-                *np.meshgrid(
-                    np.linspace(-0.499, 0.499, 960) * width,
-                    np.linspace(0.207, -0.207, 400) * width,
-                )
-            )
             palette = matplotlib.colors.LinearSegmentedColormap.from_list(
                 "intensity",
                 ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
@@ -196,12 +201,22 @@ if __name__ == "__main__":
                     "inferno" if field["name"] == "Temperature" else "magma"
                 ]
             relative = (values - values.min()) / np.ptp(values)
-            pixels = palette(relative[cells], bytes=True)[:, :, :3].copy()
+            corners = material_corners(data=data, values=relative)
+            # Evaluate the linear interpolant on a supersampled image grid.
+            x, y = np.meshgrid(np.linspace(-0.499, 0.499, 960) * width, np.linspace(0.207, -0.207, 400) * width)
+            cells = mesh.get_trifinder()(x, y)
+            vertices = np.asarray(data["points"])[mesh.triangles]
+            origin = vertices[:, 0]
+            differences = corners[:, 1:] - corners[:, :1]
+            gradients = np.linalg.solve(vertices[:, 1:] - origin[:, None], differences[..., None])[..., 0]
+            offset = corners[:, 0] - (gradients * origin).sum(axis=1)
+            intensity = offset[cells] + x * gradients[cells, 0] + y * gradients[cells, 1]
+            pixels = palette(intensity, bytes=True)[:, :, :3].copy()
             pixels[cells < 0] = [15, 24, 39]
             image = Image.fromarray(pixels)
         buffer = io.BytesIO()
         image.resize((480, 200), Image.Resampling.LANCZOS).save(
-            buffer, format="WEBP", quality=90
+            buffer, format="WEBP", quality=95
         )
         images[name] = (
             "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
@@ -224,12 +239,23 @@ if __name__ == "__main__":
             text=True,
         )
     )
-    for model in volumes:
+    for model in ([] if options.example else volumes):
         name = model["name"]
         if options.volumes and name not in VOLUME_SECTIONS:
             continue
         if options.flagships and name not in VIEWS:
             continue
+        if model["physics"] in ("static", "current", "heat", "joule") and not model.get("transient") and not model.get("structural") and name != "Blank volume" and name not in VIEWS:
+            for factor in (1.15, 1.0):
+                candidate = dict(model, compute="cpu", grid=[round(n * factor) for n in model["grid"]])
+                try:
+                    calculate(project=candidate, solve=False)
+                except ValueError as error:
+                    if not any(term in str(error) for term in ("tetrahedra", "bricks", "RAM")):
+                        raise
+                else:
+                    model = candidate
+                    break
         if name in VIEWS:
             images[name], captions[name] = illustrate(model=model, data=calculate(project=model, solve=True), slicer=slicer)
             print(name, captions[name], flush=True)
@@ -292,7 +318,7 @@ if __name__ == "__main__":
         image = Image.fromarray(np.asarray(canvas.buffer_rgba())[:, :, :3])
         buffer = io.BytesIO()
         image.resize((480, 200), Image.Resampling.LANCZOS).save(
-            buffer, format="WEBP", quality=90
+            buffer, format="WEBP", quality=95
         )
         images[name] = (
             "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()

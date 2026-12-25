@@ -7,7 +7,7 @@ import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume
 type Field = Exclude<Volume["physics"], "joule" | "scattering">;
 type EquationKind = Field | "joule" | "equations" | "scattering";
 type Editor = { custom: () => void } & (
-  | { dimension: 2; link: (key: "joule" | "thermal" | "pockels") => React.ReactNode; toggle: (kind: Field) => void }
+  | { dimension: 2; link: (key: "joule" | "thermal" | "pockels") => React.ReactNode; toggle: (kind: Field | "flow") => void }
   | { dimension: 3; select: (kind: PhysicsChoice) => void }
 );
 const quantities = {
@@ -108,6 +108,10 @@ export function equationRows(model: Project | Volume) {
 
 export function ModelEquations({ model, editor }: { model: Project | Volume; editor?: Editor }) {
   const [choosing, choose] = useState(false);
+  if(model.format===2 && model.flow)return <section className="governing active-fields" aria-label="Governing equations"><div>
+    <PhysicsMark kind="flow"/>{model.flow.turbulent ? <span><small>Turbulent mean flow · Cess</small>∂ᵧ[(μ + μₜ) ∂ᵧU] = ∂ₓp</span> : <span><small>{model.flow.depth?"3D flow · Midplane":"Fluid flow"}</small>∇ · u = 0<br/>{!!model.flow.steps && "ρ ∂u/∂t + "}ρ(u · ∇)u = −∇p + μ∇²u</span>}
+    {editor?.dimension===2 && <button aria-label="Remove fluid flow" onClick={()=>editor.toggle("flow")}><X/></button>}
+  </div></section>;
   const rows = equationRows(model);
   if (!editor && !rows.length) return null;
   const singleField = rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
@@ -193,6 +197,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
           {(choosing || editor.dimension === 2) && !model.equations && (
             <div role="group" aria-label="Available physics">
               {editor.dimension === 2 && additions.length > 0 && <h3>Add physics</h3>}
+              {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>editor.toggle("flow")}><PhysicsMark kind="flow"/><span>Fluid flow</span></button>}
               {additions.map((kind) => {
                 const label = model.format === 2 && kind === "wave" ? "Optical modes" : physicsChoices[kind];
                 return (

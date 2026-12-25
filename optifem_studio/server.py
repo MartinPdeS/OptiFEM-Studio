@@ -76,7 +76,7 @@ def application():
     @app.get("/api/devices")
     async def devices():
         """Expose optional studies supported by the installed engine."""
-        return {"bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
+        return {"flow": hasattr(OptiFEM,"flow_cell"), "bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
 
     @app.get("/api/examples")
     async def presets():
@@ -87,7 +87,7 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "bands", "assembly", "step") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
@@ -105,6 +105,14 @@ def application():
                         result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
                     if action=="step":
                         return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
+                elif action == "focus":
+                    if not hasattr(OptiFEM,"design_focus") or not isinstance(project,dict):
+                        raise ValueError("Choose a matching engine for flow design.")
+                    for key,low,high in (("sample",2,4),("limit",.1,10),("target",0,100)):
+                        if type(project[key]) not in (int,float) or not low<=project[key]<=high:
+                            raise ValueError("Invalid focusing parameters.")
+                    pairs=[(a*1e-12,b*1e-12) for a in (1,2,3) for b in (1,2,3)]
+                    result=await run_in_threadpool(OptiFEM.design_focus,sample_rate=project["sample"]*1e-12,candidates=pairs,target=project["target"]*1e-6,max_drop=project["limit"],level=1)
                 elif action == "bands":
                     result = await run_in_threadpool(study_bands, project=project)
                 elif action == "laboratory":

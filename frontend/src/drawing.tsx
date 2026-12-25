@@ -22,6 +22,7 @@ import {
 } from "./model";
 
 type Props = {
+  channelFrame?:number;
   streamlines:boolean;
   texture?:boolean;
   selectRegion:(index:number)=>void;
@@ -607,6 +608,39 @@ export function Drawing(props: Props) {
       }
       resultLayer.current = layer;
       if (field) paintAnnotations(layer);
+      const positions=modelData?.channel?.positions;
+      if(field && positions){
+        const index=Math.min(props.channelFrame??positions.length-1,positions.length-1);
+        ctx.save();
+        const detector=modelData?.channel?.detector;
+        if(detector!==undefined){
+          ctx.strokeStyle="#ffbd58";
+          ctx.setLineDash([5,4]);
+          ctx.lineWidth=1.5;
+          segment(px(detector),top,px(detector),top+h);
+          ctx.setLineDash([]);
+        }
+        for(const [i,[x,y]] of positions[index].entries()){
+          if(index<(modelData?.channel?.release?.[i]??0))continue;
+          ctx.beginPath();
+          for(let t=0;t<=index;t++){
+            const [u,v]=positions[t][i];
+            ctx.lineTo(px(u),py(v));
+          }
+          ctx.lineWidth=1.2;
+          ctx.strokeStyle="rgba(255,255,255,.62)";
+          ctx.stroke();
+          if(Math.abs(x-p.w/2)<p.w*1e-8)continue;
+          ctx.beginPath();
+          ctx.arc(px(x),py(y),3.7,0,Math.PI*2);
+          ctx.fillStyle="#fff";
+          ctx.fill();
+          ctx.lineWidth=1.5;
+          ctx.strokeStyle="#091728";
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.restore();
       ctx.strokeStyle = ink("axis");
       ctx.lineWidth = 1;

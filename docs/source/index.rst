@@ -12,6 +12,7 @@ Choose a starting point
 * **First time here?** :doc:`Install Studio and solve a model <getting_started>`.
 * **Looking for a worked problem?** :doc:`Explore eight engineering studies <flagships>`.
 * **Want to experiment?** :doc:`Run the digital laboratory <laboratory>`.
+* **Following particles?** :ref:`Study a turbulent channel <turbulent-flow-study>` or :doc:`explore 3D focusing <laboratory>`.
 * **Modeling optical heating?** :doc:`Compare three feedback studies <optical_feedback>`.
 * **Designing a waveguide?** :doc:`Draw a cross section <drawing>` and :doc:`compare designs <studies>`.
 * **Working with electrodes or heat sinks?** :doc:`Assign surfaces in 3D <volume>`.

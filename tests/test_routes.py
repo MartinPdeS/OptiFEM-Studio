@@ -177,7 +177,7 @@ def test_verify_section(blank_project):
     assert len(result["fields"][-1]["values"]) == len(result["cells"])
     assert result["refinement"]["reason"] == "Target met"
     assert [row["value"] for row in result["refinement"]["history"]] == pytest.approx([8, 8, 8])
-    blank_project["study"]["res"] = 64
+    blank_project["study"]["res"] = 256
     blank_project["physics"] = dict(heat=False, electric="static", optical=False)
     data = refine_study(project=blank_project, quantity="Stored energy (J/m)")["data"]
     assert data["chargeImbalance"] < 1e-6
@@ -318,3 +318,20 @@ def test_add_drop_spectrum():
         spectrum = report["spectrum"]
         assert len(spectrum["wavelength_nm"]) == 8001
         assert max(spectrum["drop_percent"]) == pytest.approx(report["metrics"]["Peak drop (%)"])
+
+
+def test_scalar_density_and_preview_limits(blank_project):
+    """Check Joule power against sigma * voltage² * height / width."""
+    blank_project["physics"] = dict(heat=False, electric="current", optical=False)
+    for resolution in (64, 128, 256):
+        blank_project["study"]["res"] = resolution
+        data = calculate(project=blank_project, solve=True)
+        assert len(data["cells"]) == resolution**2
+        assert dict(data["observables"])["Joule power (W/m)"] == pytest.approx(8.0, rel=1e-8)
+    blank_project["physics"]["optical"] = True
+    blank_project["fitDensity"] = True
+    preview = calculate(project=blank_project, solve=False)
+    assert 4 < preview["resolution"] < 256
+    assert len(preview["cells"]) <= preview["triangleLimit"] == 6500
+    with pytest.raises(ValueError, match="triangles"):
+        calculate(project=blank_project, solve=True)

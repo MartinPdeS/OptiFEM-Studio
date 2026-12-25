@@ -673,6 +673,11 @@ export function preset(name: string): Volume {
         p.items[0].center[0] = 0.03;
       }
   }
+  if (["heat","current","static","joule"].includes(p.physics) && !p.transient && !p.structural &&
+      !["Blank volume","Thermal vias","Comb capacitor","Microchip cooling"].includes(name)) {
+    p.grid = [24,18,16];
+    p.compute = "cpu";
+  }
   return p;
 }
 export function extrude(section: Project): Volume {

@@ -1,7 +1,7 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The nineteen device studies use
+Open **Device experiments** on the home page. The twenty device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -216,3 +216,28 @@ Field experiments
 * **Opposed magnetic windings** uses sinusoidal current lobes. Compare
   the potential with a linear core and with air at fixed current.
   Saturation is excluded.
+
+3D sheath focusing
+------------------
+
+Open **3D sheath focusing**. Rotate the channel and scrub the particle
+time to inspect the 27 paths crossing the detector at 225 µm. Switch to
+speed or pressure to see the midplane. Export **Crossings CSV** for
+individual particle IDs, arrival times and three-dimensional positions.
+
+.. figure:: _static/sheath-focusing.png
+   :alt: Three-dimensional particle trajectories passing two side ports and a downstream detector
+
+   Compare the sample width with the pressure drop on each grid.
+
+Keep the sample at 2 nL/s and increase both sheath rates from 1.5 to
+3 nL/s. The simulated transverse span falls from 20.42 to 13.22 µm on
+the finest grid while pressure drop rises from 1.18 to 1.80 Pa. Increase
+just one side to steer the stream. Check the refinement curve and the
+arrival count before interpreting a narrow span. The pulse shows Gaussian
+overlap in arbitrary units and has no optical calibration.
+
+**Optimize sheath flow** compares nine pairs on the intermediate grid.
+Choose a target position and pressure limit, then select **Find rates**.
+Apply a feasible pair and verify the pressure again on the finest grid.
+The search covers discrete settings and gives no guarantee between them.

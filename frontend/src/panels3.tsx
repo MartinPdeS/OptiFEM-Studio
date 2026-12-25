@@ -17,6 +17,7 @@ import {
   Scalar,
 } from "./solid";
 import {
+  largeScalarMesh,
   prepare,
   exterior,
   boundary,
@@ -222,7 +223,8 @@ export function Sizing({
   checking: boolean;
   notice: { region?: number; message: string; limited: boolean } | null;
 }) {
-  const maxIntervals = p.physics === "scattering" ? 2147483647 : 48;
+  const scalable = largeScalarMesh(p);
+  const maxIntervals = p.physics === "scattering" ? 2147483647 : scalable ? 72 : 48;
   const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
   const grids: Vec[] =
     p.physics === "scattering"
@@ -234,11 +236,16 @@ export function Sizing({
             [6, 6, 28],
             [7, 7, 32],
           ]
-        : [
+        : scalable ? [
+            [16, 12, 10],
+            [24, 18, 16],
+            [40, 32, 26],
+            [64, 52, 48],
+          ] : [
             [8, 6, 6],
             [16, 12, 10],
             [24, 18, 14],
-            [32, 24, 18],
+            [28, 22, 18],
           ];
   const spacing = Math.max(...p.size.map((v, i) => v / p.grid[i]));
   const overrides = p.items.filter((s) => s.meshSize).length;
