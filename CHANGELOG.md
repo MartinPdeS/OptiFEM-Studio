@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
 - Add guided mode studies, memory-aware solver selection and stable workspace navigation.
 
 ## [0.19.0] - 2026-12-25
@@ -197,7 +199,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.20.0
 [0.19.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.19.0
 [0.18.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.18.0
 [0.17.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.17.0
