@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.19.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.20.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=8a079089"></script>
+    <script src="_static/documentation_options.js?v=ec2b1084"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.19.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.20.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.19.0" />
+  <meta name="docsearch:version" content="0.20.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1139,14 +1139,13 @@ base spacing. Two mesh optimization passes improve element quality.
 a factor of 1.4. This disables smoothing to preserve the wall spacing.</p>
 <p>For steady scalar CPU studies, the presets request 16 × 12 × 10,
 24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
-request starts at 958,464 tetrahedra before fitting. The ceiling is
-166,666 base cells and 1,000,000 fitted tetrahedra, with at most 72
-intervals per axis. The CPU solver uses matrix-free products above
-200,000 elements. The memory check can reduce the usable limit considerably.
-These ceilings are safeguards, not benchmark results. Select <strong>Adaptive</strong>
-to prioritize geometry and flux jumps over a uniform grid.
-Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
-automatic solves, feedback and transient studies keep the 12,000 and
+request starts at 958,464 tetrahedra before fitting. For eligible steady
+CPU and automatic studies, Studio measures available RAM and reserves
+two thirds for other work. It checks the remaining allowance before
+meshing and during fitting. CPU solves use matrix-free products above
+200,000 elements. Select <strong>Adaptive</strong> to prioritize geometry and flux jumps.
+Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra.
+Direct scalar solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using
 the tetrahedron count before the solve. This ratio excludes factorization
 and iteration costs. The scalar working memory estimate includes a
@@ -1287,7 +1286,33 @@ The frequency-domain solver uses lowest-order
 on linear tetrahedra. It solves for electric edge integrals and recovers
 the magnetic field from the curl. Studio uses µm for the vacuum
 wavelength in this workspace. The Python solver takes meters.</p>
-<p>The rectangular fixture has electric walls at the y limits and magnetic
+<p>Choose the port model in <strong>Physics → Ports</strong>.</p>
+<ul class="simple">
+<li><p><strong>TEM</strong> uses one forward launch. The output may be matched or absorbing.</p></li>
+<li><p><strong>TEM · two-port matrix</strong> solves each matched end independently.
+Results show the forward field and both directions’ powers and phases.
+Check reciprocity with the complex amplitudes, including their phase.</p></li>
+<li><p><strong>TE/TM · conducting walls</strong> changes the sidewalls to perfect electric
+conductors and solves numerical modes on the two end planes. This
+requires straight, simply connected, uniform, isotropic lossless leads.
+It uses a direct solve and supports up to 1,200 interior edges per
+end plane. The operating wavelength determines how many modes propagate.</p></li>
+</ul>
+<p>Open <strong>Two-mode interference</strong> for a 1.2 × 0.4 × 2.4 µm empty guide at
+a vacuum wavelength of 1 µm. In <strong>Physics</strong>, vary <strong>Relative phase</strong>
+from 90° to 0°. Compare the electric field on a Y slice. The two
+propagation constants differ, so changing the input phase shifts the
+interference pattern. The input has 1 W total. Set the amplitude ratio
+to zero to isolate the first channel. <strong>Outgoing modes</strong> gives complex
+amplitudes as magnitude in √W and phase in degrees. Sum squared magnitudes
+to recover outgoing power in watts. A lossless empty guide should transmit
+nearly 1 W. Compare successively finer meshes before interpreting a small
+reflection. Modes are sorted by decreasing propagation constant at each
+end. Near degeneracies the numerical basis can rotate. The refinement
+study checks total powers and stops if the channel count changes.
+Export the result JSON for the complete complex matrix, outgoing rows
+and incoming columns, lower end first, encoded as real and imaginary pairs.</p>
+<p>For the TEM choices, the rectangular fixture has electric walls at the y limits and magnetic
 walls at the x limits. The incident TEM wave travels along +z with a
 peak y-directed electric field of 1 V/m and time convention exp(−iωt).
 Use isotropic nonmagnetic media and a real background index. The input
@@ -1305,10 +1330,12 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. Automatic and direct solves allow 2,000 base cells and
-16,000 fitted tetrahedra including the absorber. Explicit <strong>Matrix-free
-GMRES</strong> and <strong>Auxiliary GMRES</strong> allow up to 16,000 base cells and 96,000
-tetrahedra, subject to a planning allowance of one third of available RAM.
+transmission to exceed unity. <strong>Automatic</strong> switches to matrix-free GMRES above
+2,000 base cells or 16,000 fitted tetrahedra including the absorber.
+Explicit direct and assembled iterative choices retain these limits.
+Automatic, matrix-free and auxiliary plans check a third of available RAM
+with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
+guarantee convergence or prevent an allocation failure.
 Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.</p>
 <p>For a reproducible empty-guide check, run the following with the GUI
 or SciPy extra installed.</p>

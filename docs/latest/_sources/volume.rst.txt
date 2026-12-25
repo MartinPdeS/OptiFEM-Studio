@@ -487,14 +487,13 @@ a factor of 1.4. This disables smoothing to preserve the wall spacing.
 
 For steady scalar CPU studies, the presets request 16 × 12 × 10,
 24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
-request starts at 958,464 tetrahedra before fitting. The ceiling is
-166,666 base cells and 1,000,000 fitted tetrahedra, with at most 72
-intervals per axis. The CPU solver uses matrix-free products above
-200,000 elements. The memory check can reduce the usable limit considerably.
-These ceilings are safeguards, not benchmark results. Select **Adaptive**
-to prioritize geometry and flux jumps over a uniform grid.
-Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
-automatic solves, feedback and transient studies keep the 12,000 and
+request starts at 958,464 tetrahedra before fitting. For eligible steady
+CPU and automatic studies, Studio measures available RAM and reserves
+two thirds for other work. It checks the remaining allowance before
+meshing and during fitting. CPU solves use matrix-free products above
+200,000 elements. Select **Adaptive** to prioritize geometry and flux jumps.
+Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra.
+Direct scalar solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using
 the tetrahedron count before the solve. This ratio excludes factorization
 and iteration costs. The scalar working memory estimate includes a
@@ -651,7 +650,34 @@ on linear tetrahedra. It solves for electric edge integrals and recovers
 the magnetic field from the curl. Studio uses µm for the vacuum
 wavelength in this workspace. The Python solver takes meters.
 
-The rectangular fixture has electric walls at the y limits and magnetic
+Choose the port model in **Physics → Ports**.
+
+* **TEM** uses one forward launch. The output may be matched or absorbing.
+* **TEM · two-port matrix** solves each matched end independently.
+  Results show the forward field and both directions' powers and phases.
+  Check reciprocity with the complex amplitudes, including their phase.
+* **TE/TM · conducting walls** changes the sidewalls to perfect electric
+  conductors and solves numerical modes on the two end planes. This
+  requires straight, simply connected, uniform, isotropic lossless leads.
+  It uses a direct solve and supports up to 1,200 interior edges per
+  end plane. The operating wavelength determines how many modes propagate.
+
+Open **Two-mode interference** for a 1.2 × 0.4 × 2.4 µm empty guide at
+a vacuum wavelength of 1 µm. In **Physics**, vary **Relative phase**
+from 90° to 0°. Compare the electric field on a Y slice. The two
+propagation constants differ, so changing the input phase shifts the
+interference pattern. The input has 1 W total. Set the amplitude ratio
+to zero to isolate the first channel. **Outgoing modes** gives complex
+amplitudes as magnitude in √W and phase in degrees. Sum squared magnitudes
+to recover outgoing power in watts. A lossless empty guide should transmit
+nearly 1 W. Compare successively finer meshes before interpreting a small
+reflection. Modes are sorted by decreasing propagation constant at each
+end. Near degeneracies the numerical basis can rotate. The refinement
+study checks total powers and stops if the channel count changes.
+Export the result JSON for the complete complex matrix, outgoing rows
+and incoming columns, lower end first, encoded as real and imaginary pairs.
+
+For the TEM choices, the rectangular fixture has electric walls at the y limits and magnetic
 walls at the x limits. The incident TEM wave travels along +z with a
 peak y-directed electric field of 1 V/m and time convention exp(−iωt).
 Use isotropic nonmagnetic media and a real background index. The input
@@ -670,10 +696,12 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. Automatic and direct solves allow 2,000 base cells and
-16,000 fitted tetrahedra including the absorber. Explicit **Matrix-free
-GMRES** and **Auxiliary GMRES** allow up to 16,000 base cells and 96,000
-tetrahedra, subject to a planning allowance of one third of available RAM.
+transmission to exceed unity. **Automatic** switches to matrix-free GMRES above
+2,000 base cells or 16,000 fitted tetrahedra including the absorber.
+Explicit direct and assembled iterative choices retain these limits.
+Automatic, matrix-free and auxiliary plans check a third of available RAM
+with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
+guarantee convergence or prevent an allocation failure.
 Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.
 
 For a reproducible empty-guide check, run the following with the GUI
