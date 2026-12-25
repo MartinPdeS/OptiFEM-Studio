@@ -1,5 +1,7 @@
 """Independent optical and geometric controls for plane-wave scattering."""
 
+from inspect import signature
+import OptiFEM as fem
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -84,6 +86,12 @@ def test_expansion_feedback():
     assert result["couplingDefects"][-1] < 1e-7
     assert result["heatImbalance"] < 1e-4
     assert {"Temperature", "Index shift", "Displacement"} <= {field["name"] for field in result["fields"]}
+    if "moving_mesh" in signature(fem.solve_photothermal).parameters:
+        project["opticalFeedback"]["moving"]=True
+        moved=calculate(project=project,solve=True)
+        assert dict(moved["metrics"])["Peak mesh motion (nm)"]>0
+        assert moved["heatImbalance"]<1e-4
+
 
 
 def test_scattering_refinement():
@@ -98,3 +106,20 @@ def test_scattering_refinement():
         assert row["shell"]*2==row["grid"][0]
         scatter,absorb,extinct=row["areas"]
         assert row["mismatch"]==pytest.approx(100*abs(extinct-scatter-absorb)/max(extinct,scatter+absorb))
+
+    adaptive=refine_study(project=dict(project,hp=True),quantity="Scattering (µm²)",tolerance=0.001,levels=3)
+    history=adaptive["data"]["refinement"]["history"]
+    assert [row["order"] for row in history]==[1,2,2]
+    assert history[0]["grid"]==history[1]["grid"]
+    assert not adaptive["data"]["refinement"]["passed"]
+
+
+def test_separated_forces():
+    """Each disjoint material group has three force components."""
+    if "particles" not in signature(fem.solve_scattering_3d).parameters:
+        pytest.skip("Requires particle integration")
+    items=[dict(name=name,kind="box",op="layer",center=[x,0,0],size=[.25,.5,.5],mat=dict(n=1.2,loss=.02)) for x,name in [(-.375,"Left"),(.375,"Right")]]
+    project=dict(format=3,physics="scattering",grid=[8]*3,size=[2]*3,wavelength=1.5,bg=dict(n=1,loss=0),items=items,particleForces=True,linearSolver="fgmres")
+    metrics=dict(calculate(project=project,solve=True)["metrics"])
+    for item in items:
+        assert all(np.isfinite(metrics[f"{item['name']} · {axis} force (pN per W/m²)"]) for axis in "xyz")

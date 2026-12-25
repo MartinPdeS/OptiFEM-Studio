@@ -856,3 +856,32 @@ compare measurements and write a new project. Run the notebook with
 OptiFEM and Studio installed. Each execution chooses an unused filename.
 The export records runtime versions and the selected inputs. It does
 not repeat the optimization or adaptive search.
+
+
+Revisit a design
+----------------
+
+In **Geometry**, open **Edit history** after an edit. Selecting a state
+restores the whole model. Later states stay available until you make
+another change. These snapshots belong to the editing session.
+
+Open **Comb capacitor**, choose **Study**, **Optimization**, and set
+**Second parameter** to the first drive finger's x dimension. Run the
+study. Each cell in **Results** opens one solved pair. The star marks
+the best sampled pair. The search accepts up to 32 pairs and cannot
+rule out a better value between samples.
+
+Scattering controls
+-------------------
+
+* With an adaptive target, choose **Adaptive h/p** in the Nédélec control.
+  A large energy mismatch triggers local second order before further
+  mesh refinement. Only successive grids at the same order establish
+  convergence.
+* For separate particles, select **Forces by particle**. Leave a layer
+  of background mesh between the bodies and around them. Multiply the
+  reported components by irradiance in W/m² to obtain pN.
+* With expansion feedback, choose **Move optical mesh** to recompute the
+  electromagnetic response on displaced interior vertices. The geometry
+  editor, thermal mesh and absorber boundary stay in their reference
+  positions. This approximation is intended for small deformations.

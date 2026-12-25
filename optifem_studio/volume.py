@@ -321,6 +321,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 reconstruct=order == 2,
                 max_iterations=max(4800, min(12000, unknowns // 14)),
             )
+            if project.get("particleForces"):
+                if "particles" not in signature(solve_scattering_3d).parameters:
+                    raise ValueError("Update OptiFEM to compute particle forces.")
+                options["particles"]=labels
             coupled = None
             coupling = project.get("opticalFeedback")
             if coupling is None:
@@ -339,6 +343,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                                      strain_optic=bodies*_number(value=coupling["strain"],low=-100,high=100),
                                      young=_number(value=coupling["young"],low=1e-6,high=1e5)*1e9,
                                      poisson=_number(value=coupling["poisson"],low=-.99,high=.499))
+                if coupling.get("moving"):
+                    if "moving_mesh" not in signature(solve_photothermal).parameters:
+                        raise ValueError("Update OptiFEM to move the optical mesh.")
+                    mechanics["moving_mesh"]=True
                 coupled = solve_photothermal(**options, **mechanics, index=index+1j*loss,
                     conductivity=coefficient(key="k"), irradiance=_number(value=project["irradiance"],low=0,high=1e16),
                     bath=_number(value=project["temperature"],low=1e-6),
@@ -349,6 +357,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 solution = coupled.optical
                 result["couplingDefects"] = list(coupled.defects)
                 metrics.extend([["Feedback iterations", len(coupled.defects)], ["Final index change", coupled.defects[-1]]])
+            if project.get("particleForces"):
+                names=[body.get("name",str(i)) for i,body in enumerate(solids) if body["op"]=="layer"]
+                for number,force in solution.particle_forces.items():
+                    metrics.extend([[f"{names[number-1]} · {axis} force (pN per W/m²)",float(value*1e12)] for axis,value in zip("xyz",force)])
+            if coupling and coupling.get("moving"):
+                moved=coupled.optical_mesh.points
+                centers=moved[mesh.cells].mean(axis=1)*1e6
+                metrics.append(["Peak mesh motion (nm)",float(np.max(np.linalg.norm(moved-mesh.points,axis=1))*1e9)])
             for label, vector in (("scattered", solution.scattered), ("total", solution.scattered + solution.incident), ("incident", solution.incident)):
                 display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
                 display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
@@ -367,7 +383,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             keys = (labels[physical, None] * node_count + endpoints[:, :, 0]) * node_count + endpoints[:, :, 1]
             unique, inverse = np.unique(keys.ravel(), return_inverse=True)
             inverse = inverse.ravel()
-            physical_points = points[keep]
+            physical_points = moved[keep]*1e6 if coupling and coupling.get("moving") else points[keep]
             left = (unique // node_count) % node_count
             right = unique % node_count
             sites = (physical_points[right] + physical_points[left]) / 2

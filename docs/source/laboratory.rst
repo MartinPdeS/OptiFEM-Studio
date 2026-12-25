@@ -1,7 +1,7 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The fourteen device studies use
+Open **Device experiments** on the home page. The nineteen device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -40,7 +40,7 @@ How to read the checks
 
 **Convergence** reports a sequence of calculations at the current settings.
 The last change is the absolute difference between the last two values
-divided by the magnitude of the final one. At zero the difference is
+divided by the magnitude of the previous one. If it was zero, the change is
 absolute. A small change only tests the quantity and refinement shown.
 For example, the peak temperature can stabilize while the optical field
 still changes. A conservation check can pass even on an inadequate mesh.
@@ -196,3 +196,23 @@ thickness. **Export Mueller spectrum** saves all sixteen entries per
 wavelength. Rotate the fast axis to 25° to see why thickness alone cannot
 restore perfect conversion. The model assumes a lossless retarder with
 constant birefringence at normal incidence.
+
+
+Field experiments
+-----------------
+
+* **Broadband pulse propagation** shows an electric pulse splitting and
+  returning through periodic boundaries. Narrow the pulse and compare
+  the signed error on the space-time map.
+* **Laminar microchannel** imposes a parabolic velocity profile at both
+  ends. Double the peak speed and inspect transverse velocity, which
+  vanishes in the fully developed reference solution.
+* **Acoustic standing wave** drives one end of a rigidly terminated tube.
+  Raise the frequency toward the quarter-wave resonance.
+* **Acoustic cavity resonance** finds a free pressure mode. Shorten the
+  cavity and compare the sixth resonance with three times sound speed
+  divided by length. The 1698 Hz measurement applies to the original
+  610 mm tube only.
+* **Opposed magnetic windings** uses sinusoidal current lobes. Compare
+  the potential with a linear core and with air at fixed current.
+  Saturation is excluded.

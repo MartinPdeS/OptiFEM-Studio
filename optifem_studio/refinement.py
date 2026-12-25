@@ -140,7 +140,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         count = len(result["cells"])
         change = None
         if history:
-            if count <= history[-1]["elements"]:
+            if count <= history[-1]["elements"] and not (scattering and model.get("order",1)>history[-1]["order"]):
                 reason = "No additional elements"
                 break
             previous = history[-1]["value"]
@@ -159,7 +159,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 row["change"]=100*max(abs(complex(*result["ports"][port])-complex(*history[-1]["ports"][port])) for port in ("S11","S21"))
         if scattering:
             areas=[float(metrics[name+" (µm²)"]) for name in ("Scattering","Absorption","Extinction")]
-            row.update(areas=areas, mismatch=metrics["Energy mismatch (%)"], residual=metrics["Relative residual"], shell=model.get("shell",2))
+            row.update(order=model.get("order",1),areas=areas, mismatch=metrics["Energy mismatch (%)"], residual=metrics["Relative residual"], shell=model.get("shell",2))
             if history:
                 scale=max(abs(areas[2]),areas[0]+areas[1])
                 row["change"]=100*max(abs(a-b) for a,b in zip(areas,history[-1]["areas"]))/scale if scale>0 else None
@@ -178,7 +178,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             # Keep a global floor so smooth dual regions still receive marks.
             indicators = indicators * (0.05 + 0.95 * weights)
             history[-1]["marking"] = "Peak temperature adjoint"
-        if len(history) >= 3 and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:]):
+        if len(history) >= 3 and (not scattering or history[-3]["order"]==row["order"]) and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:]):
             if scattering and any(level_row["mismatch"]>tolerance or 100*level_row["residual"]>tolerance for level_row in history[-2:]):
                 if level==levels-1:
                     reason="Optical balance or residual above target"
@@ -190,6 +190,10 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             break
         model = deepcopy(model)
         if scattering:
+            if model.get("hp") and row["order"]==1 and row["mismatch"]>tolerance:
+                model["order"]=2
+                step="Local second order"
+                continue
             # Increase resolution in proportion to the shell count so the
             # absorbing boundary stays at the same physical distance.
             shell=model.get("shell",2)

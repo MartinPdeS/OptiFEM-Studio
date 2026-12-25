@@ -517,6 +517,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
     if (next.transient || next.equations || !["joule","heat"].includes(next.physics)) delete next.structural;
+    if (next.items.filter(item=>item.op==="layer").length<2) delete next.particleForces;
     const ready = prepare(next);
     reportFailure("");
     setSizingNotice(null);
@@ -548,9 +549,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (
       next.physics !== draft.physics ||
       next.items.length !== draft.items.length ||
-      !Object.hasOwn(parameters(ready), study.key)
+      (study.second && !Object.hasOwn(parameters(ready),study.second.key)) || !Object.hasOwn(parameters(ready), study.key)
     )
-      setStudy({ ...study, kind: "single", key: "" });
+      setStudy({ ...study, second:undefined, kind: "single", key: "" });
     select(id);
     pick(0);
     show(view === "Mesh" ? "Mesh" : "Solids");
@@ -599,7 +600,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     replace(next, -1);
     setMeshView("Full mesh");
     go("Geometry");
-    setStudy({ ...study, kind: "single", key: "" });
+    setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
     titleConfig("");
     store([]);
@@ -817,7 +818,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         const {scores,best}=sampledOptimum(values,study.goal!=="min",!!study.robust);
         const settings=results.map(r=>parameters(r.project)[study.key][0]);
         const parameter=study.key.startsWith("size") ? draft.items[+study.key.slice(4)].name+" · size X" : study.key;
-        const optimization={objective,parameter,unit:parameters(draft)[study.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:study.goal??"max",robust:!!study.robust};
+        const other=study.second;
+        const second=other?{parameter:other.key.startsWith("size")?draft.items[+other.key.slice(4)].name+" · size X":other.key,unit:parameters(draft)[other.key][1],values:results.map(r=>parameters(r.project)[other.key][0]),columns:study.count}:undefined;
+        const optimization={second,objective,parameter,unit:parameters(draft)[study.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:study.goal??"max",robust:!!study.robust};
         for(const entry of results) entry.data={...entry.data,optimization};
         store(prev=>[...results.slice().reverse(),...prev]);
         if(!background.current){summary([]);displayRun(results[best]);}
@@ -1017,6 +1020,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
         );
       })}
+      {mode==="Geometry" && (history.current.length>0 || future.current.length>0) && <details>
+        <summary style={{padding:"10px",cursor:"pointer"}}>Edit history</summary>
+        {[...history.current,draft,...future.current.slice().reverse()].map((snapshot,i,states)=>{
+          const before=states[i-1];
+          const changed=snapshot.items.find((item,k)=>JSON.stringify(item)!==JSON.stringify(before?.items[k]));
+          const label=!before?"Initial state":snapshot.items.length<before.items.length?"Remove solid":changed?(snapshot.items.length>before.items.length?"Add ":"Edit ")+changed.name:"Model settings";
+          return <button key={i} disabled={i===history.current.length} data-help="Restore this model and its inputs. Later edits stay available until the next change." onClick={()=>{
+            history.current=states.slice(0,i);
+            future.current=states.slice(i+1).reverse();
+            replace(structuredClone(snapshot),-1,false);
+            hide([]);
+          }}>{i+1} · {label}</button>;
+        })}
+      </details>}
       {hidden.length > 0 && <button onClick={() => hide([])}>Show all</button>}
     </div>
   );
@@ -1199,7 +1216,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               if (rows) d.equations = rows;
               else delete d.equations;
             });
-            setStudy({ ...study, kind: "single", key: "" });
+            setStudy({ ...study, second:undefined, kind: "single", key: "" });
             go("Study");
           }}
           append={(f) => {
@@ -1523,6 +1540,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   />
                   {scattering ? (
                     <>
+                      {p.items.filter(item=>item.op==="layer").length>1 && <Check label="Forces by particle" value={!!p.particleForces} help="Maxwell stress per unit irradiance. Use isolated bodies with a full host layer and check mesh convergence." onChange={v=>edit(d=>{d.particleForces=v})}/>}
                       <Choice label="Optical coupling"
                         help="Heating transfers absorbed power once. Feedback repeats Maxwell and heat solves until the refractive index settles."
                         value={p.irradiance === undefined ? "off" : !p.opticalFeedback ? "heat" : p.opticalFeedback.expansion === undefined ? "index" : "strain"}
@@ -1538,7 +1556,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       {p.opticalFeedback && <>
                         <NumberBox label="dn/dT" unit="10⁻⁶/K" help="Index slope of every inclusion relative to the wall temperature. The background index stays fixed." min={-1e5} max={1e5} value={p.opticalFeedback.slope} onChange={v => edit(d => d.opticalFeedback!.slope = v)}/>
                         {p.opticalFeedback.expansion !== undefined && <>
-                          <NumberBox label="Expansion" unit="10⁻⁶/K" help="The whole physical domain is a solid clamped at −Z. Geometry stays fixed during the optical solve." min={-1e4} max={1e4} value={p.opticalFeedback.expansion} onChange={v => edit(d => d.opticalFeedback!.expansion = v)}/>
+                          <Check label="Move optical mesh" value={!!p.opticalFeedback.moving} help="Update the optical field on displaced interior vertices. Absorber boundaries stay fixed." onChange={v=>edit(d=>{d.opticalFeedback!.moving=v})}/>
+                          <NumberBox label="Expansion" unit="10⁻⁶/K" help="The physical domain is a solid clamped at −Z." min={-1e4} max={1e4} value={p.opticalFeedback.expansion} onChange={v => edit(d => d.opticalFeedback!.expansion = v)}/>
                           <NumberBox label="Index / strain" help="Change of inclusion index per unit volumetric strain." min={-100} max={100} value={p.opticalFeedback.strain!} onChange={v => edit(d => d.opticalFeedback!.strain = v)}/>
                           <NumberBox label="Young modulus" unit="GPa" min={1e-6} max={1e5} value={p.opticalFeedback.young!} onChange={v => edit(d => d.opticalFeedback!.young = v)}/>
                           <NumberBox label="Poisson ratio" min={-0.99} max={0.499} value={p.opticalFeedback.poisson!} onChange={v => edit(d => d.opticalFeedback!.poisson = v)}/>
@@ -1600,12 +1619,13 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                       <Choice
                         label="Nédélec"
                         help="Local second order adds detail on scatterer edges and faces. The mesh allowance depends on available memory."
-                        value={String(p.order ?? 1)}
-                        choices={{ 1: "First order", 2: "Local second order" }}
+                        value={p.hp && draft.adaptiveTarget ? "hp" : String(p.order ?? 1)}
+                        choices={{ 1: "First order", 2: "Local second order", ...(draft.adaptiveTarget ? {hp:"Adaptive h/p"} : {}) }}
                         onChange={(v) =>
                           edit((d) => {
-                            d.order = Number(v);
-                            if (d.order === 2 && d.linearSolver === "auxiliary") d.linearSolver = "auto";
+                            d.hp = v === "hp";
+                            d.order = d.hp ? 1 : Number(v);
+                            if ((d.hp || d.order === 2) && d.linearSolver === "auxiliary") d.linearSolver = "auto";
                             if (d.waveSteps) d.waveSteps = d.order === 2 ? 4 : 6.5;
                           })
                         }
@@ -2883,11 +2903,23 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
 
 function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeResult["optimization"]>;selected:number;available:number[];open:(id:number)=>void}) {
   const {settings,unit,values,scores,ids,best,robust,parameter,objective}=data;
+  const other=data.second;
   const minimum=Math.min(...values), span=Math.max(...values)-minimum;
   const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
   return <Group name="Optimization">
     <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>
     <p>{parameter} · {numeric(settings[best],6)} {unit}</p>
+    {other ? <>
+      <p>{other.parameter} · {numeric(other.values[best],6)} {other.unit}</p>
+      <strong>{numeric(values[best],6)}</strong>
+      <div role="group" aria-label="Objective map" style={{display:"grid",gap:2,gridTemplateColumns:"repeat("+other.columns+",1fr)"}}>
+        {values.map((v,i)=>{
+          const label=numeric(settings[i],5)+" "+unit+" × "+numeric(other.values[i],5)+" "+other.unit+" → "+numeric(v,6);
+          return <button key={i} style={{padding:0,minWidth:0,height:28,background:"hsl("+(220-180*(span?(v-minimum)/span:0))+" 65% 40%)",outline:ids[i]===selected?"2px solid currentColor":"none"}} aria-label={label} data-help={label} disabled={!available.includes(ids[i])} onClick={()=>open(ids[i])}>{i===best?"★":""}</button>;
+        })}
+      </div>
+      <p>{parameter} → · {other.parameter} ↓</p>
+    </> : <>
     <svg role="img" aria-label="Sampled objective" viewBox="0 0 260 90" style={{width:"100%"}}>
       <polyline points={points.map(p=>p.join(",")).join(" ")} fill="none" stroke="var(--blue)" strokeWidth="1.5"/>
       {points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i===best?5:3} fill={i===best?"#ffbb51":"var(--blue)"} stroke={ids[i]===selected?"currentColor":"none"}/>)}
@@ -2897,5 +2929,6 @@ function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeRe
       <button key={i} disabled={!available.includes(ids[i])} aria-pressed={selected===ids[i]} style={{width:"100%",justifyContent:"space-between"}} onClick={()=>open(ids[i])}>
         <span>{i===best?"★ ":""}{numeric(settings[i],5)} {unit}</span><span>{numeric(v,6)}</span>
       </button>)}</div>
+    </>}
   </Group>;
 }

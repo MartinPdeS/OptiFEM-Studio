@@ -88,9 +88,13 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
   const data = report.maps[layer];
   const rows=data.length, cols=data[0].length;
   const [x,y]=report.axes;
-  const low=Math.min(...data.map(row=>Math.min(...row)));
-  const high=Math.max(...data.map(row=>Math.max(...row)));
-  const signed=low<0;
+  const minimum=Math.min(...data.map(row=>Math.min(...row)));
+  const maximum=Math.max(...data.map(row=>Math.max(...row)));
+  const magnitude=Math.max(Math.abs(minimum),Math.abs(maximum));
+  // Keep zero at the neutral color for signed fields, ignoring numerical noise.
+  const signed=minimum < -32*Number.EPSILON*magnitude && maximum > 32*Number.EPSILON*magnitude;
+  const low=signed ? -magnitude : minimum < 0 && minimum >= -32*Number.EPSILON*magnitude ? 0 : minimum;
+  const high=signed ? magnitude : maximum;
   const colors=signed ? ["#41cfff","#112038","#ffaf49"] : ["#101530","#42318d","#186baa","#18bbaa","#ffda65","#fff6d5"];
   const scale=colors.join(",");
   useEffect(()=>{
@@ -107,14 +111,14 @@ function Field({report, layer, id, inputs}:{report:Report;layer:string;id:string
     const pixels=paint.getImageData(0,0,256,1).data;
     const image=ctx.createImageData(cols,rows);
     data.forEach((line,j)=>line.forEach((value,i)=>{
-      const index=4*Math.round(255*(value-low)/(high-low||1));
+      const index=4*Math.min(255,Math.max(0,Math.round(255*(value-low)/(high-low||1))));
       image.data.set(pixels.subarray(index,index+4),4*((rows-1-j)*cols+i));
     }));
     ctx.putImageData(image,0,0);
     setProbe("");
   },[data,rows,cols,scale,low,high]);
   return <div className="lab-field">
-    <div className="lab-vertical">{y[1]} — {y[0]} — {y[2]}</div>
+    <div className="lab-vertical">{format(y[1])} — {y[0]} — {format(y[2])}</div>
     <div>
       <div style={{position:"relative"}}>
         <canvas aria-label={layer} ref={ref} width={cols} height={rows}
@@ -245,7 +249,7 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
           <div className="lab-history">
             {report.levels.map((level,i)=><div key={level}><span>{level}</span><i style={{width:100*values[i]/(Math.max(...values)||1)+"%"}}/><span>{format(values[i])}</span></div>)}
           </div>
-          {last>0 && <small>Last change · {values[last] ? format(100*delta/Math.abs(values[last]))+"%" : format(delta)+" absolute"}</small>}
+          {last>0 && <small>Change from previous · {values[last-1] ? format(100*delta/Math.abs(values[last-1]))+"%" : format(delta)+" absolute"}</small>}
           {report.warning && <p role="alert">{report.warning}</p>}
           <strong>Reference</strong>
           <p>{report.reference}</p>

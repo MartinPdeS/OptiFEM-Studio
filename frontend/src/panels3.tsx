@@ -437,7 +437,7 @@ export function Sizing({
   );
 }
 export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml" | "optimization";
-export type Series = { kind: StudyKind; objective?:string; goal?:"min"|"max"; robust?:boolean; key: string; start: number; end: number; count: number };
+export type Series = { kind: StudyKind; second?:{key:string;start:number;end:number;count:number}; objective?:string; goal?:"min"|"max"; robust?:boolean; key: string; start: number; end: number; count: number };
 export function parameters(p: Volume) {
   const values: Record<string, [number, string]> = {};
   p.equations?.forEach((row, i) => {
@@ -454,9 +454,16 @@ export function parameters(p: Volume) {
   for (const input of parameterInputs(p)) values[input.key] = [input.value,input.unit];
   return values;
 }
-export function variants(p: Volume, study: Series) {
+export function variants(p: Volume, study: Series):Volume[] {
   const { kind, key, count, start, end } = study;
   if (kind === "single") return [p];
+  if(kind==="optimization" && study.second){
+    const other=study.second;
+    if(!Number.isInteger(count) || count<2 || start===end || ![start,end,other.start,other.end].every(Number.isFinite) || other.key===key || !Object.hasOwn(parameters(p),other.key) || !Number.isInteger(other.count) || other.count<2 || count*other.count>32 || other.start===other.end || study.robust)
+      throw Error("Choose two distinct parameters with nonzero ranges and at most 32 combinations.");
+    const rows=variants(p,{...other,kind:"sweep"});
+    return rows.flatMap(row=>variants(row,{...study,second:undefined}));
+  }
   const list =
     kind === "pml"
       ? [4, 8, 12, 16]
@@ -584,7 +591,7 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
   function update(k: string, kind: StudyKind) {
     const [v] = params[k];
     const delta = Math.abs(v) * (kind === "sensitivity" ? 0.01 : 0.1) || 0.01;
-    setStudy({ ...study, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
+    setStudy({ ...study, second:undefined, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
   }
   return (
     <Group>
@@ -628,7 +635,7 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
       {study.kind==="optimization" && <>
         <Choice label="Objective" value={study.objective??objectives[0]} choices={Object.fromEntries(objectives.map(label=>[label,label]))} onChange={objective=>setStudy({...study,objective})}/>
         <Choice label="Goal" value={study.goal??"max"} choices={{min:"Minimize",max:"Maximize"}} onChange={goal=>setStudy({...study,goal:goal as "min"|"max"})}/>
-        <Check label="Include adjacent samples" value={!!study.robust} help="Rank each interior setting by its worst result across itself and both neighbors. Endpoints only provide tolerance samples." onChange={robust=>setStudy({...study,robust,count:Math.max(4,study.count)})}/>
+        {!study.second && <Check label="Include adjacent samples" value={!!study.robust} help="Rank each interior setting by its worst result across itself and both neighbors. Endpoints only provide tolerance samples." onChange={robust=>setStudy({...study,robust,count:Math.max(4,study.count)})}/>}
       </>}
       {["sweep", "sensitivity","optimization"].includes(study.kind) && (
         <>
@@ -664,13 +671,27 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
               label="Samples"
               integer
               min={study.kind==="optimization" && study.robust?4:2}
-              max={32}
+              max={study.second?Math.floor(32/study.second.count):32}
               value={study.count}
               onChange={(v) => setStudy({ ...study, count: v })}
             />
           )}
         </>
       )}
+      {study.kind==="optimization" && Object.keys(params).length>1 && <>
+        <Choice label="Second parameter" value={study.second?.key??""} choices={Object.fromEntries([["","None"],...Object.keys(params).filter(k=>k!==key).map(k=>[k,k.startsWith("size")?p.items[+k.slice(4)].name+" · size X":k])])}
+          onChange={k=>{
+            if(!k)return setStudy({...study,second:undefined});
+            const base=params[k][0],delta=Math.abs(base)*.05||.01;
+            setStudy({...study,robust:false,count:Math.min(8,study.count),second:{key:k,start:base-delta,end:base+delta,count:3}});
+          }}/>
+        {study.second && <>
+          <NumberBox label="Second start" unit={params[study.second.key][1]} value={study.second.start} onChange={start=>setStudy({...study,second:{...study.second!,start}})}/>
+          <NumberBox label="Second end" unit={params[study.second.key][1]} value={study.second.end} onChange={end=>setStudy({...study,second:{...study.second!,end}})}/>
+          <NumberBox label="Rows" integer min={2} max={Math.floor(32/study.count)} value={study.second.count} onChange={count=>setStudy({...study,second:{...study.second!,count}})}/>
+          <small>{study.count*study.second.count} combinations</small>
+        </>}
+      </>}
       {study.kind === "convergence" && (
         <p>
           Compare 60%, 80% and 100% of the current intervals with scaled local spacing.

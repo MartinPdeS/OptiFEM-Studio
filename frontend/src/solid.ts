@@ -28,13 +28,15 @@ export type Volume = {
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
   adaptiveTarget?: number;
+  hp?: boolean;
   deposition?:{shape:Vec;samples:number[];watts:number};
   bisections?: {mesh:string; cells:number[] | "all"}[];
   structural?: {young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
-  opticalFeedback?: {slope:number; expansion?:number; strain?:number; young?:number; poisson?:number};
+  particleForces?:boolean;
+  opticalFeedback?: {moving?:boolean;slope:number; expansion?:number; strain?:number; young?:number; poisson?:number};
   parameters?: string;
   bindings?: [string, string, string];
   equations?: import("./equations").Equation[];
@@ -75,7 +77,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
-  optimization?:{objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
+  optimization?:{second?:{parameter:string;unit:string;values:number[];columns:number};objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;

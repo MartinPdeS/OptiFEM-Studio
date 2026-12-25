@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add two-parameter objective maps, session edit history, adaptive scattering order, particle forces and optical mesh motion with a matching engine.
+
 - Add sampled optimization, scattering convergence checks, flow textures, cap selection after edits, Mueller spectra and reproducible notebook exports.
 - Add mirrored copies, profile edge editing, accuracy presets, verification exports, imported heating, nested isosurfaces and a ring-assisted interferometer study.
 

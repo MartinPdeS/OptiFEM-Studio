@@ -1078,6 +1078,13 @@ try:
         page.get_by_role("button", name="Run study", exact=True).click()
         page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
         assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
+        page.goto(url + "&example=Comb%20capacitor")
+        page.locator("[data-view=study]").click()
+        page.get_by_label("Study type", exact=True).select_option("optimization")
+        page.get_by_label("Second parameter", exact=True).select_option("size1")
+        page.get_by_role("button", name="Run study", exact=True).click()
+        page.locator('[aria-label="Objective map"]').wait_for(timeout=40000)
+        assert page.locator('[aria-label="Objective map"] button').count()==15
         page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
         page.locator("#solve").click()
         page.get_by_role("button", name="Plot settings", exact=True).click()
@@ -1171,6 +1178,15 @@ try:
         page.locator(".field-map image").wait_for(timeout=45000)
         assert page.locator(".profile-plot").get_by_text("Reflection", exact=True).is_visible()
         assert page.locator(".profile-plot").get_by_text("Transmission", exact=True).is_visible()
+        page.goto(url + "&example=Thermal%20vias")
+        size = page.get_by_label("Size y",exact=True)
+        size.fill("5.5")
+        size.press("Enter")
+        page.get_by_text("Edit history",exact=True).click()
+        page.get_by_text("1 · Initial state",exact=True).click()
+        assert size.input_value()=="3"
+        page.get_by_role("button", name="Redo",exact=True).click()
+        assert size.input_value()=="5.5"
         page.goto(url + "&example=Thermal%20vias")
         assert not page.get_by_role("button", name="Move", exact=True).count()
         page.get_by_role("button", name="Parameters", exact=True).click()
