@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-25
+
 - Keep slider tracks steady as level, section, time and CAD parameter readings change width.
 - Update isosurface volume statistics with the rendered surface to keep dragging responsive.
 
@@ -216,7 +218,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.1
 [0.22.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.0
 [0.21.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.21.0
 [0.20.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.20.0
