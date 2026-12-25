@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
 - Recheck saved mesh and time evidence, suggest tighter accuracy targets and align trajectory readings with field samples.
 
 ## [0.18.0] - 2026-12-25
@@ -193,7 +195,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.19.0
 [0.18.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.18.0
 [0.17.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.17.0
 [0.16.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.2
