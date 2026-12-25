@@ -461,8 +461,14 @@ base spacing. Two mesh optimization passes improve element quality.
 **Wall layers** adds 1–12 layers at a domain face, growing inward by
 a factor of 1.4. This disables smoothing to preserve the wall spacing.
 
-The explicit CPU backend allows up to 90,000 base cells and 540,000
-fitted tetrahedra and uses matrix-free products above 200,000 elements.
+For steady scalar CPU studies, the presets request 16 × 12 × 10,
+24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
+request starts at 958,464 tetrahedra before fitting. The ceiling is
+166,666 base cells and 1,000,000 fitted tetrahedra, with at most 72
+intervals per axis. The CPU solver uses matrix-free products above
+200,000 elements. The memory check can reduce the usable limit considerably.
+These ceilings are safeguards, not benchmark results. Select **Adaptive**
+to prioritize geometry and flux jumps over a uniform grid.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using
@@ -809,3 +815,94 @@ provides these operations in an isolated local process.
 **Model history** lists recent changes to solids held in the undo stack.
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.
+
+Editing and verifying a model
+-----------------------------
+
+Select a body and choose **Create array** then **Mirror**. Set the plane
+and offset, inspect the preview and add the copy. In a profile, select
+an edge to edit its length or align it horizontally or vertically.
+
+Choose **Adaptive** in **Mesh** to set a change target. For a guided
+sweep, refinement tracks the largest complex change in reflection or
+transmission relative to unit excitation. Inspect the stopping reason.
+A stable port reading alone cannot establish local field accuracy.
+
+After solving, open **Checks** and choose **Export verification** to save
+a JSON record of the inputs, mesh and available diagnostics. For an
+imported heating project, check the deposited watts in **Solver details**.
+The source is interpolated over the domain and normalized to preserve
+its integral on remeshing. In **Results**, choose **Isosurface**, open
+**Plot settings** and enable **Three levels**. Statistics refer to the
+middle threshold.
+
+Optimization and verification
+-------------------------------
+
+Open **Comb capacitor**, choose **Study**, **Optimization**, voltage and
+maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
+**Include adjacent samples** to score each interior voltage by the worst
+of three neighboring values. The maximum moves from 1.1 to 1.05 V because
+the endpoints serve as tolerance samples. Select a row in Results to
+inspect that field. The star identifies the best sampled setting.
+
+For scattering, **Adaptive** preserves physical absorber depth by increasing
+the grid and layer count together. Studio compares changes in all three
+cross sections against the larger of extinction and total radiated plus
+absorbed area. It checks energy mismatch and residual before accepting
+the result. The six-layer cap can stop a study early. The engine's
+``verify_scattering`` also checks independent domain and absorber changes.
+
+For planar results with a vector field, choose **Plot settings** then
+**Flow style** and **Texture**. Line integral convolution follows the
+local vector orientation. Use arrows to distinguish opposite directions.
+
+Select **Publish** then **Jupyter notebook** to rerun a resolved model,
+compare measurements and write a new project. Run the notebook with
+OptiFEM and Studio installed. Each execution chooses an unused filename.
+The export records runtime versions and the selected inputs. It does
+not repeat the optimization or adaptive search.
+
+
+Revisit a design
+----------------
+
+In **Geometry**, open **Edit history** after an edit. Selecting a state
+restores the whole model. Later states stay available until you make
+another change. These snapshots belong to the editing session.
+
+Open **Comb capacitor**, choose **Study**, **Optimization**, and set
+**Second parameter** to the first drive finger's x dimension. Run the
+study. Each cell in **Results** opens one solved pair. The star marks
+the best sampled pair. The search accepts up to 32 pairs and cannot
+rule out a better value between samples.
+
+Scattering controls
+-------------------
+
+* With an adaptive target, choose **Adaptive h/p** in the Nédélec control.
+  A large energy mismatch triggers local second order before further
+  mesh refinement. Only successive grids at the same order establish
+  convergence.
+* For separate particles, select **Forces by particle**. Leave a layer
+  of background mesh between the bodies and around them. Multiply the
+  reported components by irradiance in W/m² to obtain pN.
+* With expansion feedback, choose **Move optical mesh** to recompute the
+  electromagnetic response on displaced interior vertices. The geometry
+  editor, thermal mesh and absorber boundary stay in their reference
+  positions. This approximation is intended for small deformations.
+
+
+Benchmark the scalar presets
+----------------------------
+
+From the Studio checkout, run ``python tools/mesh_benchmark.py`` to
+compare 2D and 3D heat transfer. Add ``--extra-fine-3d`` for the largest
+request. The memory check can skip cases. The slab is 2 µm thick,
+heated uniformly at 3 TW/m³ with conductivity 2 W/(m K). Only the lower
+face is held at 300 K. The exact mean temperature rise is 2 K.
+The benchmark checks a 1% tolerance, reports the cold solve and the
+median and range of three warm solves per grid. Each fresh process
+includes meshing, solving and building the result arrays. Peak RSS on
+macOS and Linux includes imports and excludes the browser. Timings
+exclude network transfer, startup and rendering.

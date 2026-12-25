@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.16.1 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.17.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=56c55dd0"></script>
+    <script src="_static/documentation_options.js?v=9b4af9f2"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.17.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.16.1" />
+  <meta name="docsearch:version" content="0.17.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1116,8 +1116,14 @@ narrow sphere gaps with the updated engine and sets a curved surface chord targe
 base spacing. Two mesh optimization passes improve element quality.
 <strong>Wall layers</strong> adds 1–12 layers at a domain face, growing inward by
 a factor of 1.4. This disables smoothing to preserve the wall spacing.</p>
-<p>The explicit CPU backend allows up to 90,000 base cells and 540,000
-fitted tetrahedra and uses matrix-free products above 200,000 elements.
+<p>For steady scalar CPU studies, the presets request 16 × 12 × 10,
+24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
+request starts at 958,464 tetrahedra before fitting. The ceiling is
+166,666 base cells and 1,000,000 fitted tetrahedra, with at most 72
+intervals per axis. The CPU solver uses matrix-free products above
+200,000 elements. The memory check can reduce the usable limit considerably.
+These ceilings are safeguards, not benchmark results. Select <strong>Adaptive</strong>
+to prioritize geometry and flux jumps over a uniform grid.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra. Direct and
 automatic solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using
@@ -1438,6 +1444,86 @@ provides these operations in an isolated local process.</p>
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.</p>
 </section>
+<section id="editing-and-verifying-a-model">
+<h3>Editing and verifying a model<a class="headerlink" href="#editing-and-verifying-a-model" title="Link to this heading">#</a></h3>
+<p>Select a body and choose <strong>Create array</strong> then <strong>Mirror</strong>. Set the plane
+and offset, inspect the preview and add the copy. In a profile, select
+an edge to edit its length or align it horizontally or vertically.</p>
+<p>Choose <strong>Adaptive</strong> in <strong>Mesh</strong> to set a change target. For a guided
+sweep, refinement tracks the largest complex change in reflection or
+transmission relative to unit excitation. Inspect the stopping reason.
+A stable port reading alone cannot establish local field accuracy.</p>
+<p>After solving, open <strong>Checks</strong> and choose <strong>Export verification</strong> to save
+a JSON record of the inputs, mesh and available diagnostics. For an
+imported heating project, check the deposited watts in <strong>Solver details</strong>.
+The source is interpolated over the domain and normalized to preserve
+its integral on remeshing. In <strong>Results</strong>, choose <strong>Isosurface</strong>, open
+<strong>Plot settings</strong> and enable <strong>Three levels</strong>. Statistics refer to the
+middle threshold.</p>
+</section>
+<section id="optimization-and-verification">
+<h3>Optimization and verification<a class="headerlink" href="#optimization-and-verification" title="Link to this heading">#</a></h3>
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Study</strong>, <strong>Optimization</strong>, voltage and
+maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
+<strong>Include adjacent samples</strong> to score each interior voltage by the worst
+of three neighboring values. The maximum moves from 1.1 to 1.05 V because
+the endpoints serve as tolerance samples. Select a row in Results to
+inspect that field. The star identifies the best sampled setting.</p>
+<p>For scattering, <strong>Adaptive</strong> preserves physical absorber depth by increasing
+the grid and layer count together. Studio compares changes in all three
+cross sections against the larger of extinction and total radiated plus
+absorbed area. It checks energy mismatch and residual before accepting
+the result. The six-layer cap can stop a study early. The engine’s
+<code class="docutils literal notranslate"><span class="pre">verify_scattering</span></code> also checks independent domain and absorber changes.</p>
+<p>For planar results with a vector field, choose <strong>Plot settings</strong> then
+<strong>Flow style</strong> and <strong>Texture</strong>. Line integral convolution follows the
+local vector orientation. Use arrows to distinguish opposite directions.</p>
+<p>Select <strong>Publish</strong> then <strong>Jupyter notebook</strong> to rerun a resolved model,
+compare measurements and write a new project. Run the notebook with
+OptiFEM and Studio installed. Each execution chooses an unused filename.
+The export records runtime versions and the selected inputs. It does
+not repeat the optimization or adaptive search.</p>
+</section>
+<section id="revisit-a-design">
+<h3>Revisit a design<a class="headerlink" href="#revisit-a-design" title="Link to this heading">#</a></h3>
+<p>In <strong>Geometry</strong>, open <strong>Edit history</strong> after an edit. Selecting a state
+restores the whole model. Later states stay available until you make
+another change. These snapshots belong to the editing session.</p>
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Study</strong>, <strong>Optimization</strong>, and set
+<strong>Second parameter</strong> to the first drive finger’s x dimension. Run the
+study. Each cell in <strong>Results</strong> opens one solved pair. The star marks
+the best sampled pair. The search accepts up to 32 pairs and cannot
+rule out a better value between samples.</p>
+</section>
+<section id="scattering-controls">
+<h3>Scattering controls<a class="headerlink" href="#scattering-controls" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>With an adaptive target, choose <strong>Adaptive h/p</strong> in the Nédélec control.
+A large energy mismatch triggers local second order before further
+mesh refinement. Only successive grids at the same order establish
+convergence.</p></li>
+<li><p>For separate particles, select <strong>Forces by particle</strong>. Leave a layer
+of background mesh between the bodies and around them. Multiply the
+reported components by irradiance in W/m² to obtain pN.</p></li>
+<li><p>With expansion feedback, choose <strong>Move optical mesh</strong> to recompute the
+electromagnetic response on displaced interior vertices. The geometry
+editor, thermal mesh and absorber boundary stay in their reference
+positions. This approximation is intended for small deformations.</p></li>
+</ul>
+</section>
+<section id="benchmark-the-scalar-presets">
+<h3>Benchmark the scalar presets<a class="headerlink" href="#benchmark-the-scalar-presets" title="Link to this heading">#</a></h3>
+<p>From the Studio checkout, run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">tools/mesh_benchmark.py</span></code> to
+compare 2D and 3D heat transfer. Add <code class="docutils literal notranslate"><span class="pre">--extra-fine-3d</span></code> for the largest
+request. The memory check can skip cases. The slab is 2 µm thick,
+heated uniformly at 3 TW/m³ with conductivity 2 W/(m K). Only the lower
+face is held at 300 K. The exact mean temperature rise is 2 K.
+The benchmark checks a 1% tolerance, reports the cold solve and the
+median and range of three warm solves per grid. Each fresh process
+includes meshing, solving and building the result arrays. Peak RSS on
+macOS and Linux includes imports and excludes the browser. Timings
+exclude network transfer, startup and rendering.</p>
+</section>
 </section>
 </section>
 
@@ -1503,6 +1589,11 @@ Undo returns to the previous model. Save projects for permanent copies.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-on-the-canvas">Edit a solid on the canvas</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-extend-a-solid">Sketch and extend a solid</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-inspect-an-assembly">Sketch and inspect an assembly</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#editing-and-verifying-a-model">Editing and verifying a model</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optimization-and-verification">Optimization and verification</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#revisit-a-design">Revisit a design</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scattering-controls">Scattering controls</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#benchmark-the-scalar-presets">Benchmark the scalar presets</a></li>
 </ul>
 </li>
 </ul>

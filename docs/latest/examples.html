@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.16.1 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.17.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=56c55dd0"></script>
+    <script src="_static/documentation_options.js?v=9b4af9f2"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.17.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.16.1" />
+  <meta name="docsearch:version" content="0.17.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -693,6 +693,137 @@
 <p>Search the home screen by model name and choose <strong>Solve</strong> or <strong>Solve
 equations</strong>. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.</p>
+<section id="particle-flow-cell">
+<h2>Particle flow cell<a class="headerlink" href="#particle-flow-cell" title="Link to this heading">#</a></h2>
+<p>Open <strong>Particle flow cell</strong> from the <strong>Fluid flow</strong> category and click
+<strong>Solve</strong>. The white dots mark one simultaneous release of 13 tracers.
+Their paths converge through the narrow section and spread out again.</p>
+<figure class="align-default" id="id1">
+<img alt="Particle tracks and speed contours in the tapered observation region" src="_images/particle-flow-cell.png" />
+<figcaption>
+<p><span class="caption-text">Compare arrival times across the inlet band. Use the same detector
+location when comparing two speeds.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Drag the time slider to zero and press <strong>Play</strong>. The dots disappear at
+the outlet. <strong>Paths CSV</strong> records each particle ID, time in milliseconds,
+position in micrometres and final status. The step at which a path hits an
+edge is truncated to the intersection.</p>
+<ul class="simple">
+<li><p>In <strong>Geometry</strong>, the background is fluid. Shapes are no-slip obstacles.
+Keep both ends fully open. The left edge imposes a parabolic velocity
+and the right edge has a natural zero-traction condition.</p></li>
+<li><p>In <strong>Physics</strong>, set peak inlet speed, release count, band width and offset.
+A width of 72% covers 72 µm of this 100 µm inlet. To use your own
+drawing, choose <strong>Fluid flow</strong> in the 2D physics selector. This replaces
+the existing physics. Use Undo to restore it.</p></li>
+<li><p>In <strong>Materials</strong>, edit viscosity and density. For heat or dye, enter
+the corresponding diffusivity in mm²/s.</p></li>
+<li><p>In <strong>Study</strong>, select <strong>Steady</strong> for a frozen velocity field, or
+<strong>Startup</strong> for an inlet ramp from rest over half the observation time.
+The first output frame represents rest. Intermediate playback frames
+interpolate the solved fields. Change <strong>Study → Duration</strong> to set
+the observation time. For example, enter <strong>8000 ms</strong> and solve again.
+The default flow cell now takes 1,600 tracking steps while retaining
+160 playback intervals. The detector uses every internal step.
+<strong>Time steps</strong> controls the startup fluid solve separately.</p></li>
+<li><p>In <strong>Results</strong>, select <strong>Pressure</strong>, <strong>Speed</strong> or a transported field.
+The exit-time mean includes only particles that have left so far.</p></li>
+</ul>
+<p>At 2 mm/s, 11 of the 13 tracers leave in 320 ms at each of the four
+mesh settings below. This tests an ideal planar liquid flow. A finite
+depth, particle size, optical trapping, collisions and Brownian motion
+could all change the measured trajectories in a real device.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mesh</p></th>
+<th class="head"><p>Fluid triangles</p></th>
+<th class="head"><p>Pressure drop (Pa)</p></th>
+<th class="head"><p>Mean exit time (ms)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Coarse</p></td>
+<td><p>298</p></td>
+<td><p>2.8300</p></td>
+<td><p>202.91</p></td>
+</tr>
+<tr class="row-odd"><td><p>Medium</p></td>
+<td><p>1110</p></td>
+<td><p>2.8694</p></td>
+<td><p>188.14</p></td>
+</tr>
+<tr class="row-even"><td><p>Fine</p></td>
+<td><p>4138</p></td>
+<td><p>2.8753</p></td>
+<td><p>185.70</p></td>
+</tr>
+<tr class="row-odd"><td><p>Extra Fine</p></td>
+<td><p>10806</p></td>
+<td><p>2.8757</p></td>
+<td><p>185.19</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Tracking uses the peak nodal fluid speed to limit advective travel to
+one quarter of the smaller channel dimension per integration step.
+This is a sampling heuristic. Check the effect of spatial refinement,
+especially near small gaps. The interactive worker allows up to 32,000
+steps and one million particle steps per run. A larger request reports
+a suggested duration under <strong>Study</strong>. The exported paths use playback
+frames. Use <strong>Detector CSV</strong> for interpolated arrivals.</p>
+</section>
+<section id="turbulent-channel">
+<span id="turbulent-flow-study"></span><h2>Turbulent channel<a class="headerlink" href="#turbulent-channel" title="Link to this heading">#</a></h2>
+<p>Search <strong>Examples</strong> for <strong>Turbulent channel</strong>, open it and choose <strong>Solve</strong>.
+The smooth walls are 10 mm apart and the modeled segment is 40 mm long.
+The flow is already developed at the entrance. The friction Reynolds
+number uses the half-height and friction speed.</p>
+<figure class="align-default" id="id2">
+<img alt="Mean streamwise speed and particle trajectories in a plane turbulent channel" src="_images/turbulent-channel.png" />
+<figcaption>
+<p><span class="caption-text">The broad core moves faster than the fluid near the walls. The
+trajectories follow the mean velocity and exclude turbulent dispersion.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<ol class="arabic simple">
+<li><p>In <strong>Physics</strong>, set <strong>Friction Re</strong> to 550. For density 1,000 kg/m³
+and viscosity 1 mPa s, expect 2.018 m/s bulk speed, 96.8 Pa pressure
+drop and 12.1 Pa wall shear. The bulk speed integrates the profile.
+The plotted field uses mesh samples, so its displayed mean can differ.</p></li>
+<li><p>In <strong>Results</strong>, switch to <strong>Eddy viscosity ratio</strong> and inspect the
+near-wall decrease. Use <strong>Mesh</strong> to inspect the wall spacing.</p></li>
+<li><p>Double <strong>Friction Re</strong> to 1,100. Pressure drop and wall shear should
+both quadruple. Scrub back to the start to compare transit times.</p></li>
+</ol>
+<p>The Cess closure assumes steady flow between smooth parallel walls.
+To switch an existing laminar case, use an empty planar channel with
+<strong>Steady</strong> flow and <strong>Scalar</strong> set to <strong>None</strong>. The <strong>Flow model</strong> choice
+then appears under <strong>Physics</strong>. The turbulent model cannot predict
+transition, three-dimensional eddies, recirculation behind obstacles
+or turbulent mixing. See the <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/device_design.html#turbulent-mean-flow-between-parallel-walls">engine reference and DNS checks</a>.</p>
+</section>
+<section id="other-flow-experiments">
+<h2>Other flow experiments<a class="headerlink" href="#other-flow-experiments" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Flow past a cylinder</strong> splits the incoming sample around a post.
+This low-speed example shows steady flow. It does not predict vortex
+shedding.</p></li>
+<li><p><strong>Tesla valve bypass</strong> illustrates the division of flow around a
+deflector. At low Reynolds number the example makes no claim of
+rectification. Exit counts change from 13 to 16 out of 19 from
+Medium to Fine, so refine further before comparing residence times.</p></li>
+<li><p><strong>Heated microchannel</strong> advects heat past a fixed-temperature wall.
+Select <strong>Temperature</strong> and increase the inlet speed. Heat does not
+change viscosity or drive buoyancy in this study.</p></li>
+<li><p><strong>Two-stream mixer</strong> transports dye entering the upper half past
+staggered baffles. Inspect <strong>Dye fraction</strong> and compare diffusivities.
+Refine the mesh to separate numerical spreading from diffusion.</p></li>
+<li><p><strong>Channel startup</strong> shows the transient velocity field and tracer
+motion. Compare <strong>Time steps</strong> at fixed duration.</p></li>
+</ul>
+</section>
 <section id="heat-capacity-race">
 <h2>Heat capacity race<a class="headerlink" href="#heat-capacity-race" title="Link to this heading">#</a></h2>
 <p>Two circular heaters receive the same power density of 8 × 10¹⁴ W/m³.
@@ -750,15 +881,16 @@ areas and spatial profiles because each intensity map has its own scale.</p>
 1 µm long, 0.5 µm wide and 0.4 µm thick. The entire conductor has a
 reference conductivity of 250 S/m. The domain spans 4 × 3 × 2 µm.
 A 3 V bias drives the current and the lower face stays at 293.15 K.</p>
-<figure class="align-default" id="id1">
+<figure class="align-default" id="id3">
 <img alt="Mesh through the two pads and narrow rectangular neck" src="_images/bridge-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
 <li><p>Solve with <strong>Electrothermal feedback</strong>. Select <strong>Temperature → Surface</strong>.
-The 11,520 tetrahedra give a peak near 313.75 K.</p></li>
+The default 49,248 tetrahedra give a peak near 313.57 K. The original
+16 × 12 × 10 grid gives 313.75 K on 11,520 tetrahedra.</p></li>
 <li><p>Record <strong>Joule power</strong> under the solution metrics. Switch to
 <strong>Physics → Model → Change physics → Joule heating</strong> and solve again.
 Keep the same bias and mesh. Positive resistivity slope reduces the
@@ -768,11 +900,11 @@ abrupt corners. Heat spreads into the surrounding material, so the two
 maxima need not coincide. Refine the neck and track total power as
 well as peak temperature.</p></li>
 </ol>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id4">
 <img alt="Surface temperature of a bridge with a hot neck" src="_images/bridge.png" />
 <figcaption>
 <p><span class="caption-text">The surface map shows the temperature in kelvin. The arrows in the
-Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -781,28 +913,29 @@ Physics panel describe the coupling between conduction and heating.</span><a cla
 <p><strong>How strongly does a narrow gap concentrate the field?</strong> Two 1 µm
 diameter spheres have centers at x = ±0.68 µm. Their complete surfaces
 are held at 1 V and 0 V. The outer domain carries zero normal electric flux.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id5">
 <img alt="Tetrahedra in and around two spheres separated by 360 nm" src="_images/capacitor-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
 <li><p>In <strong>Physics → Boundaries</strong>, select each electrode in turn. Its
 entire surface should light up.</p></li>
 <li><p>Solve and select <strong>Electric field → Slice</strong> at z = 0. With the default
-per-material averaging, the maximum is about 3.12 MV/m. Raw cell
+per-material averaging, the maximum is about 3.37 MV/m on the default
+74,274 tetrahedra. The coarser 16 × 12 × 10 grid gives about 3.11 MV/m. Raw cell
 values and nodal averages across interfaces give different peaks. For scale, dividing the applied voltage
 by the gap gives 2.78 MV/m for parallel plates.</p></li>
 <li><p>Probe the center at (0, 0, 0). Reduce both absolute x coordinates to
 0.60 µm. The gap is now 200 nm. Refine both spheres before comparing
 the center field. The surface peak is sensitive to facet resolution.</p></li>
 </ol>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id6">
 <img alt="Electric field on a central slice with the maximum between the beads" src="_images/capacitor.png" />
 <figcaption>
 <p><span class="caption-text">The potential is constant inside each electrode. The strongest field
-lies between the facing surfaces.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+lies between the facing surfaces.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -812,28 +945,40 @@ lies between the facing surfaces.</span><a class="headerlink" href="#id4" title=
 generates 2 × 10¹⁴ W/m³. Its conductivity is 12 W/(m K). A shell extends
 to radius 0.75 µm with conductivity 0.25 W/(m K). The lower boundary is
 held at 293.15 K. The remaining domain faces are insulated.</p>
-<figure class="align-default" id="id5">
+<figure class="align-default" id="id7">
 <img alt="Fitted mesh of a heater surrounded by a spherical shell" src="_images/heater-mesh.png" />
 <figcaption>
 <p><span class="caption-text">The core and shell share a center. Both curved interfaces affect
-how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
 <li><p>Solve and open <strong>Temperature → Clip</strong> at z = 0. Check the peak near
-316.66 K, about 23.5 K above the sink.</p></li>
+317.13 K, about 24 K above the sink on the default grid. For
+comparison, the 16 × 12 × 10 grid gives 316.68 K.</p></li>
 <li><p>In <strong>Materials</strong>, assign the background material to <strong>Insulation</strong>.
 Its conductivity rises to 1.4 W/(m K). Keep the core heating fixed.</p></li>
 <li><p>Solve again and compare the temperature rise above the sink. Using
 the background material keeps the shell geometry in the mesh, so the
 comparison isolates the change in thermal conductivity.</p></li>
 </ol>
-<figure class="align-default" id="id6">
+<figure class="align-default" id="id8">
 <img alt="Cutaway temperature field showing a hot core and cooler surroundings" src="_images/heater.png" />
 <figcaption>
-<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
+<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
+</section>
+<section id="finite-depth-channels">
+<h2>Finite-depth channels<a class="headerlink" href="#finite-depth-channels" title="Link to this heading">#</a></h2>
+<p>Open <strong>Particle flow cell</strong> and select <strong>Physics</strong>. Enable <strong>Finite depth</strong>
+to include the upper and lower walls. Obstacles span the depth. Compare
+layer counts at fixed depth before changing the drawing resolution.
+Studio displays midplane fields and projects the three-dimensional
+tracks onto the drawing. Use <strong>Detector CSV</strong> for crossing coordinates
+including depth. Select <strong>Stokes drag</strong> for dilute small particles.
+Particles do not interact or modify the fluid. Check the effect of
+time resolution before interpreting arrival times.</p>
 </section>
 </section>
 
@@ -886,6 +1031,9 @@ comparison isolates the change in thermal conductivity.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#particle-flow-cell">Particle flow cell</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbulent-channel">Turbulent channel</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#other-flow-experiments">Other flow experiments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#heat-capacity-race">Heat capacity race</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comb-capacitor">Comb capacitor</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reactive-screen">Reactive screen</a></li>
@@ -895,6 +1043,7 @@ comparison isolates the change in thermal conductivity.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#self-heating-microbridge">Self-heating microbridge</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#twin-bead-capacitor">Twin bead capacitor</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#insulated-microheater">Insulated microheater</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#finite-depth-channels">Finite-depth channels</a></li>
 </ul>
   </nav></div>
 

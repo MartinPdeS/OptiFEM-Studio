@@ -81,9 +81,22 @@ Inspect the mesh and field
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Open **Mesh** and choose **Coarse**, **Medium**, **Fine** or **Extra Fine** under
-**Resolution**. Studio updates the mesh automatically. In 2D the
-presets set the resolution to 12, 24, 48 or 64. Enter a resolution from
-4 to 64 to choose a different value. In 3D, select a layer name under
+**Resolution**. Studio updates the mesh automatically. Steady 2D heat and electrical presets request 24, 64, 128 or 256 intervals
+on the longer side. In **Current bottleneck** this gives 20,480 triangles
+on Fine and 81,920 on Extra Fine. The fitted geometry determines the actual
+count. Flow and optical presets use smaller grids. If the requested density
+exceeds the preview budget, Studio shows the reduced resolution before solving.
+
+Choose **Adaptive** for steady electrical or heat studies. During Solve,
+Studio ranks regions by flux jumps and also refines globally. Check the
+reported observable and refinement history. A stable peak temperature or
+total power does not establish accuracy everywhere.
+
+The gallery uses offline reference solves. Its planar field images
+interpolate area-weighted cell samples within each material, keeping
+interfaces separate. Select **Mesh** for the actual grid of the open model.
+
+In 3D, select a layer name under
 **Local refinement** to highlight it in **Elements**. The reset arrow
 appears beside regions with a manual spacing.
 
@@ -432,7 +445,7 @@ Optical modes use the same mesh with thermal shifts relative to 293.15 K
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes and 4–64 long-axis subdivisions.
+The editor supports up to 24 shapes and 4–256 long-axis subdivisions with a ceiling of 180,000 triangles, subject to available memory.
 The optical solver limits the triangle count times the squared order to
 26,000. The solver uses straight segments for curved interfaces.
 

@@ -1,0 +1,243 @@
+Digital laboratory
+==================
+
+Open **Device experiments** on the home page. The twenty device studies use
+the OptiFEM laboratory module. If you see only the older analytical models,
+install matching engine and Studio builds that include the laboratory.
+
+Each study runs when selected. Drag a slider or type a value to recompute.
+The blue experiment button applies a suggested change to the original
+settings. **Reset** restores the original run. Move the pointer across the
+map to sample the nearest point. Each map has its own color range, so
+compare the numbers when switching runs.
+
+.. figure:: _static/digital-laboratory.png
+   :alt: Studio showing ring temperature, heat removal and three mesh resolutions
+
+   A 100 W/m heater and 6.95 W/m optical absorption raise the hottest
+   part of the ring by 16.64 K. The outlines show the nominal boundaries.
+
+Interactive 3D photonic bands
+-----------------------------
+
+With an engine providing ``solve_bloch_3d``, choose **3D photonic bands**.
+Pick a periodic woodpile, dielectric sphere or air pore. These are cubic
+unit cells of period 1 µm, independent of the finite guide examples.
+Set the dielectric index to 1 to recover vacuum dispersion. The first
+two bands at X should give a/λ = 0.5.
+
+Click a point on the diagram or select a band and move the wavevector
+slider. Inspect the electric or magnetic magnitude on XY, YZ and XZ
+slices. The normalization fixes the RMS magnetic amplitude to 1 A/m.
+The static Γ limits show geometry only. **Fine basis** increases the
+number of transverse plane waves from 54 to 250 at fixed 24³ voxels.
+Check how the apparent gaps change. Shading describes only the sampled
+path through reciprocal space. The CSV contains reduced wavevectors
+and frequencies ordered by value at each sample.
+
+How to read the checks
+----------------------
+
+**Convergence** reports a sequence of calculations at the current settings.
+The last change is the absolute difference between the last two values
+divided by the magnitude of the previous one. If it was zero, the change is
+absolute. A small change only tests the quantity and refinement shown.
+For example, the peak temperature can stabilize while the optical field
+still changes. A conservation check can pass even on an inadequate mesh.
+
+Eight experiments
+-----------------
+
+Optical tweezers
+   Move **Release** to follow a 40 nm radius polystyrene bead starting
+   0.6 beam waists from the focus. The deterministic Stokes model uses
+   water viscosity 0.89 mPa s. At 60 mW, finite differences approach the
+   Gaussian stiffness of 0.37281 pN/µm. Switching to 30 mW doubles the
+   relaxation time and halves the binding depth. A transverse trajectory
+   alone cannot establish stable three-dimensional trapping.
+
+Inverse-designed splitter
+   Switch between the normalized field and the smoothed dielectric
+   fill. Change the mode target to 70% and increase the filter radius.
+   The adjoint optimizer tries to divide input power between two modes
+   in one conducting channel. At equal targets, the default design
+   transmits about 49.43% and 49.21%. Reflections account for the rest.
+   The history tracks accepted steps on a fixed mesh. Recheck the
+   design after meshing or converting fractional fill into solid material.
+
+Thermo-optic microring
+   Select **Temperature rise**, turn off the heater and inspect the
+   residual optical heating. The 4 µm square contains a ring of mean
+   radius 0.94 µm and a straight bus, both 0.36 µm wide. Their index is
+   2.1 + 0.002i at ambient temperature and increases by 0.000186 per kelvin.
+   Each iteration solves the spatial electric field, integrates absorbed
+   power on triangles and solves conduction with a distributed heat sink.
+   The maximum temperature update must fall below 0.00001 K. Compare 40,
+   60 and 80 intervals per axis. This single-polarization planar model
+   assumes invariance through the depth. For a reduced optical spectrum
+   with 3D thermal conduction see :doc:`microring`.
+
+Nanoparticle ensemble
+   Start with one glass sphere, then expand the array. Compare integrated
+   scattering with extinction from the forward field. The default six
+   beads give approximately 30.73 and 30.77 nm² respectively. Angular
+   quadrature resolves the lobes. The point-dipole model omits higher
+   multipoles even at the finest sampling.
+
+Photonic crystal nanocavity
+   Increase the number of quarter-wave mirror pairs around the half-wave
+   defect. In this one-dimensional transfer-matrix model the lossless
+   peak stays at 100% transmission at 1550 nm. Scan the wavelength to
+   follow the dashed line. Narrow peaks can be poorly sampled even if the
+   grid happens to hit the center. Check the integrated transmission over
+   1450–1650 nm as the number of spectral intervals doubles.
+
+Fiber-to-chip grating
+   Move the point on the overlap map using the tilt and offset sliders.
+   For a 640 nm period, effective index 2.6 and wavelength 1550 nm the
+   phase-matched tilt is 10.26°. Optimize the offset separately. The
+   24 µm aperture radiates upward with amplitude decay 0.08 per µm.
+   The Gaussian mode radius is 5.2 µm. Refinement subdivides the aperture
+   for the overlap integral. Real devices can lose power into the substrate.
+
+MEMS deformable mirror
+   Increase the bias from 20 to 40 V. The initial uniform-pressure
+   estimate of 3.95 nm grows fourfold. The nonlinear prediction grows
+   faster as the gap closes. Equal-area annuli integrate the pressure
+   against a single clamped bending mode with Young's modulus 160 GPa
+   and Poisson ratio 0.22. The phase map assumes normal reflection.
+
+Microfluidic separator
+   Compare the outlet positions of beads with radii 1 and 3 µm in a
+   100 µm channel. The default separation approaches 32.90 µm over
+   10 mm. Double the flow speed to shorten the residence time. The
+   midpoint integrator is checked against the exact standing-wave
+   migration law for acoustic contrast 0.15 and viscosity 1 mPa s.
+   The bands show particle paths, not a concentration distribution.
+
+Reproduce a run
+---------------
+
+**Export JSON** saves inputs, units, sampled maps, metrics and convergence
+history. The first row of each exported map is at the minimum vertical
+coordinate. Run the same study in Python with the matching OptiFEM build.
+
+.. code-block:: python
+
+   import json
+   from pathlib import Path
+   from OptiFEM.laboratory import run_experiment
+
+   saved = json.loads(Path("ring.json").read_text())
+   report = run_experiment(study=saved["study"], parameters=saved["parameters"])
+   print(report["metrics"])
+   print(list(zip(report["levels"], report["values"])))
+
+Three experiments with a reference
+-----------------------------------
+
+* **Coherent mode converter**. Set the contrast to zero, then restore it
+  and reverse the input phase. The field and top metrics combine two
+  coherent inputs. Each table column instead launches one mode with unit
+  power. Select an entry to see amplitude and phase. **Export S matrix**
+  writes complex amplitudes, power fractions and propagation constants.
+  The four channels are scalar modes of a planar guide with conducting
+  walls. Check the change across resolutions before trusting a small signal.
+* **Heated Mach–Zehnder**. Double the bias and compare the temperature
+  rise with the quadratic heat balance. The history tracks Newton iterations,
+  not mesh resolution. The heater is lumped and the optical arms are lossless.
+* **Cooled microchip**. Halve the thickness and compare the computed peak
+  with the exact sinusoidal-source solution. All six faces are held at 300 K.
+  The reported error concerns the temperature rise above this boundary.
+
+In **Inverse-designed splitter**, increase the permittivity offset to test
+both signs as well as the nominal design. The optimizer minimizes the largest
+sampled loss. Lower **Maximum fill** to constrain the area-weighted filtered
+density. The three samples cannot guarantee performance between them.
+
+Add-drop ring filter
+--------------------
+
+Choose **Add-drop ring filter**. Set the temperature rise and follow the
+dashed line across the wavelength map. The two traces below it give
+through and drop power at that temperature. Move the pointer or use the
+slider to read both values. **Export spectrum** writes all 8,001 samples
+with wavelength in nm and power in percent.
+
+Widen the input gap. Less power enters the ring. Adjust drop coupling
+to explore the extraction trade-off. Compare the sampled peak with the
+on-resonance reference to detect missed narrow lines. The map uses a
+coarser grid for display. This model assumes one circulating mode,
+opposite couplers and spatially uniform heating. Loss at peak is the
+incident fraction missing from the two outgoing channels.
+
+Ring-assisted interferometer
+----------------------------
+
+Select **Ring-assisted interferometer** and vary **Gap tolerance**.
+The two channels target the bar output at the center wavelength and
+the cross output 0.12 nm higher. The design search samples the nominal
+gap and both endpoints. **Bar priority** weights the two worst losses.
+Select a point on the Pareto curve to inspect a compromise, or choose
+**Apply optimum** for the best sampled weighted score.
+
+The spectrum follows the selected phase at the nominal gap. Compare the
+12, 60 and 360 phase trials to judge search resolution. **Export spectrum**
+saves 401 wavelength samples. This study uses ideal splitters and a
+single-mode ring model. The gap samples do not bound all fabrication errors.
+
+Broadband polarization rotator
+-------------------------------
+
+Set the fast axis to 45° and select **Apply optimum**. The design search
+tests up to 321 thicknesses against 151 wavelengths and three fabrication
+offsets. The nominal map and 1550 nm Mueller matrix follow the selected
+thickness. **Export Mueller spectrum** saves all sixteen entries per
+wavelength. Rotate the fast axis to 25° to see why thickness alone cannot
+restore perfect conversion. The model assumes a lossless retarder with
+constant birefringence at normal incidence.
+
+
+Field experiments
+-----------------
+
+* **Broadband pulse propagation** shows an electric pulse splitting and
+  returning through periodic boundaries. Narrow the pulse and compare
+  the signed error on the space-time map.
+* **Laminar microchannel** imposes a parabolic velocity profile at both
+  ends. Double the peak speed and inspect transverse velocity, which
+  vanishes in the fully developed reference solution.
+* **Acoustic standing wave** drives one end of a rigidly terminated tube.
+  Raise the frequency toward the quarter-wave resonance.
+* **Acoustic cavity resonance** finds a free pressure mode. Shorten the
+  cavity and compare the sixth resonance with three times sound speed
+  divided by length. The 1698 Hz measurement applies to the original
+  610 mm tube only.
+* **Opposed magnetic windings** uses sinusoidal current lobes. Compare
+  the potential with a linear core and with air at fixed current.
+  Saturation is excluded.
+
+3D sheath focusing
+------------------
+
+Open **3D sheath focusing**. Rotate the channel and scrub the particle
+time to inspect the 27 paths crossing the detector at 225 µm. Switch to
+speed or pressure to see the midplane. Export **Crossings CSV** for
+individual particle IDs, arrival times and three-dimensional positions.
+
+.. figure:: _static/sheath-focusing.png
+   :alt: Three-dimensional particle trajectories passing two side ports and a downstream detector
+
+   Compare the sample width with the pressure drop on each grid.
+
+Keep the sample at 2 nL/s and increase both sheath rates from 1.5 to
+3 nL/s. The simulated transverse span falls from 20.42 to 13.22 µm on
+the finest grid while pressure drop rises from 1.18 to 1.80 Pa. Increase
+just one side to steer the stream. Check the refinement curve and the
+arrival count before interpreting a narrow span. The pulse shows Gaussian
+overlap in arbitrary units and has no optical calibration.
+
+**Optimize sheath flow** compares nine pairs on the intermediate grid.
+Choose a target position and pressure limit, then select **Find rates**.
+Apply a feasible pair and verify the pressure again on the finest grid.
+The search covers discrete settings and gives no guarantee between them.
