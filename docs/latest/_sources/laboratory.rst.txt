@@ -1,15 +1,73 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The twenty device studies use
+Open **Device experiments** on the home page. The device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
 Each study runs when selected. Drag a slider or type a value to recompute.
 The blue experiment button applies a suggested change to the original
 settings. **Reset** restores the original run. Move the pointer across the
-map to sample the nearest point. Each map has its own color range, so
-compare the numbers when switching runs.
+map to sample the nearest point. Choose **Pin reference** before changing a control to keep both fields
+on a shared color scale. Wake comparisons advance at equal convective
+time. Check each time label if the inlet speeds differ. **Figure PNG**
+exports a 3200 × 1800 plate with the input values, axes and color range.
+Export JSON preserves the numerical arrays.
+
+Featured studies
+----------------
+
+.. figure:: _static/wake-laboratory.png
+   :alt: Opposing vorticity lobes behind a cylinder with a three-grid drag comparison
+
+   Drag changes by 0.55% between the last two grids. The planar array
+   still differs substantially from the isolated-cylinder reference.
+
+Select a study in the illustrated list or append the query shown below
+to the Studio URL. Use **Reset** between experiments.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 34 38
+
+   * - Experiment
+     - Change
+     - Check
+   * - Flow cytometer (``?experiment=sheath``)
+     - Increase both sheath rates.
+     - Compare detector span, 27 crossings and total outlet flow.
+   * - Spiral (``?experiment=spiral``)
+     - Increase bead radius.
+     - Compare centrifugal slip with the exact arc integral. Secondary drift is prescribed.
+   * - Wake (``?experiment=wake``)
+     - Play the frames, then reduce Reynolds number.
+     - Compare signed vorticity with the same scale. **Video HD** records the 32 solved frames.
+   * - Optical trap (``?experiment=flow_trap``)
+     - Double the carrier speed.
+     - Offset doubles for the same calibrated spring and bead.
+   * - Nanoparticle (``?experiment=nanothermal``)
+     - Double irradiance at 532 nm.
+     - Compare the radial integral with the infinite-water temperature rise.
+   * - GPU (``?experiment=gpu``)
+     - Halve coolant flow.
+     - Outlet temperature rise doubles at constant power and heat capacity.
+   * - Biosensor (``?experiment=biosensor``)
+     - Set the index to 1.33.
+     - The perturbative resonance shift vanishes at the reference index.
+   * - Cell sorter (``?experiment=sorting``)
+     - Reverse the dielectric contrast.
+     - The trajectory mirrors about the channel center.
+   * - MEMS mirror (``?experiment=bimorph``)
+     - Heat the bilayer.
+     - Compare numerical tip displacement with the constant-curvature solution.
+   * - Interferometer (``?experiment=mzi``)
+     - Double the bias.
+     - Check the two ideal output powers sum to 100% as the phase changes.
+
+Read the label above each convergence history. Some curves refine a
+quadrature or time step, others measure nonlinear iteration or mesh
+sensitivity. The reference checks apply to the stated approximations.
+A converged reduced model can still omit important physics.
 
 .. figure:: _static/digital-laboratory.png
    :alt: Studio showing ring temperature, heat removal and three mesh resolutions

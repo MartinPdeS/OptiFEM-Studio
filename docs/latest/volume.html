@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.17.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.19.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9b4af9f2"></script>
+    <script src="_static/documentation_options.js?v=8a079089"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.17.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.19.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.17.0" />
+  <meta name="docsearch:version" content="0.19.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -713,7 +713,17 @@ reveals internal layers, and <strong>Cut Z</strong> hides geometry above the sel
 height. These controls affect only the preview and its PNG export. Return
 to the editing view to measure the original geometry.</p>
 <p>In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
-part of a command and press Enter to run the first match.</p>
+part of a command and press Enter to run the first match. Search by
+object name, use the arrow keys to select a match or press Escape to
+cancel. In <strong>Study</strong>, select a visible study type to show its settings.</p>
+<p>For single solves, <strong>Mesh</strong> can show the previous elapsed time at the
+same element count. A time estimate appears only between nearby measured
+sizes for the same model in this session. Times include queueing and data
+transfer. Adaptive and scattering runs are excluded.</p>
+<p><strong>Checks</strong> can suggest <strong>Resolve fine features</strong> for narrow gaps between
+axis-aligned boxes. This geometric check also works on rectangles in 2D.
+It does not cover arbitrary curved or rotated surfaces. Verify convergence
+after changing the mesh.</p>
 <p>Numeric fields choose an SI prefix for large or small values. For example,
 a heat source of 1e14 W/m³ appears as 100 TW/m³. A bare number
 uses the displayed unit. You can also enter 500 GW/m³ directly.
@@ -759,7 +769,8 @@ Wave models show their excitation and boundary settings together.
 For your own scalar fields, open <strong>Custom equations</strong> in either editor.
 Use <strong>Edit equations</strong> to revise an existing system.</p>
 <p>In <strong>Physics</strong>, right-click a visible solid or an empty part of the domain
-box. The menu names the target and lists supported conditions. For an
+box. You can also double-click a contact in the model view.
+The menu names the target and lists supported conditions. For an
 axis-aligned box or a cylinder end cap, check the named face before
 selecting a condition. For curved walls and shapes without named planes,
 the menu offers the <strong>whole surface</strong>. To select a smaller patch use
@@ -1082,12 +1093,22 @@ It draws triangles through these crossings. Shading helps reveal the shape.
 Every point on the surface represents the same field level.</p>
 <p><strong>Volume</strong> samples the linear nodal field on a regular display grid with at
 least 28 intervals along each axis. Three.js combines samples along the
-viewing ray. The threshold hides lower values. With <strong>Place probe</strong> active,
+viewing ray. Opacity depends on distance through the model and normalized
+field magnitude. It is a display transfer function, not a measured absorption
+coefficient. The threshold hides lower values. In <strong>Plot settings</strong>, enable
+<strong>Oblique plane</strong>. Set a normal or Alt-drag to rotate it, then Shift-drag
+to move the cut. The same plane applies to a paired reference. Hover over
+a stream tube for its local value and, for charged tracers, transit time.
+Adjust <strong>Shell opacity</strong> when transparent solids obscure the field. With <strong>Place probe</strong> active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use <strong>Slice</strong> with
 <strong>Raw elements</strong> to inspect discontinuous cell data.</p>
+<p>Use the chevron at the panel edge or Shift+F to minimize and restore
+the panel without resetting its width. On a phone the same control
+sits below the viewport. The active measurement tab collapses its
+drawer independently.</p>
 <p>The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
 right-drag to pan. Moving a slice or changing a threshold preserves the
 view. The view cube animates to the selected axis unless reduced motion

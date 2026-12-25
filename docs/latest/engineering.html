@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.17.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.19.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9b4af9f2"></script>
+    <script src="_static/documentation_options.js?v=8a079089"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.17.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.19.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.17.0" />
+  <meta name="docsearch:version" content="0.19.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -692,12 +692,32 @@
 <h1>Verification and design<a class="headerlink" href="#verification-and-design" title="Link to this heading">#</a></h1>
 <section id="check-a-result-before-using-it">
 <h2>Check a result before using it<a class="headerlink" href="#check-a-result-before-using-it" title="Link to this heading">#</a></h2>
+<p>After a solve the <strong>Checks</strong> control displays a short assessment. Open
+it to review measured quantities and export a verification record.
+<strong>Mesh unchecked</strong> means there is no refinement history. <strong>Refine</strong>
+means the requested change criterion was not met. <strong>Partial</strong> indicates
+missing tests. <strong>Review</strong> flags a failed numerical screen or an open model warning.</p>
+<p>For scalar heat and electrical solves, Studio divides the maximum
+absolute free-node residual by the sum of absolute fixed-node reactions
+when available. Solver relative residuals use the solver’s own scaling.
+The screening thresholds are 1e-6 for these ratios, 1% for available
+balance defects and 1e-8 K or V for prescribed-node errors.
+<strong>Passed</strong> requires residual, balance and boundary evidence as well
+as a successful mesh study. Studio checks the last two changes and any
+final time comparison against the saved target. Missing checks are
+listed separately. After a successful study, <strong>Improve accuracy</strong>
+proposes half the previous tolerance with a minimum target of 0.001%.
+Check the monitored quantity before running it again.</p>
+<p>Mesh sensitivity applies to the selected quantity. It does not bound
+error in all fields or quantify uncertainty in the physical model.
+Studio does not assign an uncertainty percentage without a validated
+estimator.</p>
 <ol class="arabic">
-<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. In <strong>Checks</strong>, select
+<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. Open <strong>Review</strong> and select
 <strong>Joule power (W)</strong> under <strong>Adaptive refinement</strong>. Leave the change
-target at 1% and click <strong>Refine and verify</strong>.</p></li>
-<li><p>Reopen <strong>Checks</strong> on the resulting run. Read the value and element
-count at each step. A representative run with OptiFEM 0.17.0 gave
+target at 1% and click <strong>Improve accuracy</strong>.</p></li>
+<li><p>Reopen the quality panel on the resulting run. Read the value and element
+count at each step. The updated bridge example gave
 the following results.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -709,19 +729,19 @@ the following results.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Baseline</p></td>
-<td><p>24,644</p></td>
-<td><p>22.5061</p></td>
+<td><p>74,866</p></td>
+<td><p>22.3631</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p>Local · Bridge</p></td>
-<td><p>33,202</p></td>
-<td><p>22.4656</p></td>
-<td><p>0.181%</p></td>
+<td><p>100,970</p></td>
+<td><p>22.3304</p></td>
+<td><p>0.147%</p></td>
 </tr>
 <tr class="row-even"><td><p>Global</p></td>
-<td><p>60,570</p></td>
-<td><p>22.3701</p></td>
-<td><p>0.427%</p></td>
+<td><p>160,782</p></td>
+<td><p>22.2985</p></td>
+<td><p>0.143%</p></td>
 </tr>
 </tbody>
 </table>
@@ -731,12 +751,21 @@ the following results.</p>
 with quality below 0.1. Repeat with peak temperature selected if that
 is the quantity that matters for your design.</p></li>
 </ol>
+<figure class="align-default" id="id1">
+<img alt="Perforated bridge results with residuals, conservation and boundary checks" src="_images/solution-quality.png" />
+<figcaption>
+<p><span class="caption-text">The change in Joule power meets the selected target. A remaining
+mesh-quality warning keeps the overall assessment at <strong>Review</strong>.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
 <p>For a new 3D study, select <strong>Mesh → Adaptive</strong> before pressing
 <strong>Solve</strong>. Single steady runs monitor peak rise above the sink for heat,
 stored energy for electrostatics and Joule power for DC or Joule heating.
-Use <strong>Checks</strong> after a solve to choose another observable or to refine
-a 2D section. Replace triangle-specific contacts with named surfaces
-first. Sweeps and transient, wave and optical studies keep their own meshes.</p>
+In 2D, <strong>Mesh → Adaptive</strong> also supports modes, channels, transient
+heat and custom equations. See <a class="reference internal" href="drawing.html"><span class="doc">Draw a project from scratch</span></a> for the quantities checked.
+Use <strong>Checks</strong> after a solve to choose another available observable.
+Replace triangle-specific contacts with named surfaces first. Sweeps
+and transient 3D runs keep their own meshes.</p>
 <p>Studio tries up to four meshes. On an interior face it squares the jump
 in normal flux, multiplies by face measure and characteristic length,
 then splits the contribution equally between the adjacent elements.

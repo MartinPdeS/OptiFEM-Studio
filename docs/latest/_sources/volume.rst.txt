@@ -28,7 +28,19 @@ height. These controls affect only the preview and its PNG export. Return
 to the editing view to measure the original geometry.
 
 In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
-part of a command and press Enter to run the first match.
+part of a command and press Enter to run the first match. Search by
+object name, use the arrow keys to select a match or press Escape to
+cancel. In **Study**, select a visible study type to show its settings.
+
+For single solves, **Mesh** can show the previous elapsed time at the
+same element count. A time estimate appears only between nearby measured
+sizes for the same model in this session. Times include queueing and data
+transfer. Adaptive and scattering runs are excluded.
+
+**Checks** can suggest **Resolve fine features** for narrow gaps between
+axis-aligned boxes. This geometric check also works on rectangles in 2D.
+It does not cover arbitrary curved or rotated surfaces. Verify convergence
+after changing the mesh.
 
 Numeric fields choose an SI prefix for large or small values. For example,
 a heat source of 1e14 W/m³ appears as 100 TW/m³. A bare number
@@ -81,7 +93,8 @@ For your own scalar fields, open **Custom equations** in either editor.
 Use **Edit equations** to revise an existing system.
 
 In **Physics**, right-click a visible solid or an empty part of the domain
-box. The menu names the target and lists supported conditions. For an
+box. You can also double-click a contact in the model view.
+The menu names the target and lists supported conditions. For an
 axis-aligned box or a cylinder end cap, check the named face before
 selecting a condition. For curved walls and shapes without named planes,
 the menu offers the **whole surface**. To select a smaller patch use
@@ -422,12 +435,23 @@ Every point on the surface represents the same field level.
 
 **Volume** samples the linear nodal field on a regular display grid with at
 least 28 intervals along each axis. Three.js combines samples along the
-viewing ray. The threshold hides lower values. With **Place probe** active,
+viewing ray. Opacity depends on distance through the model and normalized
+field magnitude. It is a display transfer function, not a measured absorption
+coefficient. The threshold hides lower values. In **Plot settings**, enable
+**Oblique plane**. Set a normal or Alt-drag to rotate it, then Shift-drag
+to move the cut. The same plane applies to a paired reference. Hover over
+a stream tube for its local value and, for charged tracers, transit time.
+Adjust **Shell opacity** when transparent solids obscure the field. With **Place probe** active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use **Slice** with
 **Raw elements** to inspect discontinuous cell data.
+
+Use the chevron at the panel edge or Shift+F to minimize and restore
+the panel without resetting its width. On a phone the same control
+sits below the viewport. The active measurement tab collapses its
+drawer independently.
 
 The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
 right-drag to pan. Moving a slice or changing a threshold preserves the

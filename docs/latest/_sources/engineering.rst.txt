@@ -4,31 +4,62 @@ Verification and design
 Check a result before using it
 ------------------------------
 
-#. Open **Perforated bridge** in 3D and solve. In **Checks**, select
+After a solve the **Checks** control displays a short assessment. Open
+it to review measured quantities and export a verification record.
+**Mesh unchecked** means there is no refinement history. **Refine**
+means the requested change criterion was not met. **Partial** indicates
+missing tests. **Review** flags a failed numerical screen or an open model warning.
+
+For scalar heat and electrical solves, Studio divides the maximum
+absolute free-node residual by the sum of absolute fixed-node reactions
+when available. Solver relative residuals use the solver's own scaling.
+The screening thresholds are 1e-6 for these ratios, 1% for available
+balance defects and 1e-8 K or V for prescribed-node errors.
+**Passed** requires residual, balance and boundary evidence as well
+as a successful mesh study. Studio checks the last two changes and any
+final time comparison against the saved target. Missing checks are
+listed separately. After a successful study, **Improve accuracy**
+proposes half the previous tolerance with a minimum target of 0.001%.
+Check the monitored quantity before running it again.
+
+Mesh sensitivity applies to the selected quantity. It does not bound
+error in all fields or quantify uncertainty in the physical model.
+Studio does not assign an uncertainty percentage without a validated
+estimator.
+
+#. Open **Perforated bridge** in 3D and solve. Open **Review** and select
    **Joule power (W)** under **Adaptive refinement**. Leave the change
-   target at 1% and click **Refine and verify**.
-#. Reopen **Checks** on the resulting run. Read the value and element
-   count at each step. A representative run with OptiFEM 0.17.0 gave
+   target at 1% and click **Improve accuracy**.
+#. Reopen the quality panel on the resulting run. Read the value and element
+   count at each step. The updated bridge example gave
    the following results.
 
    =============== ========== ========== =======
    Mesh            Tetrahedra Power (µW) Change
    =============== ========== ========== =======
-   Baseline            24,644    22.5061       —
-   Local · Bridge      33,202    22.4656  0.181%
-   Global              60,570    22.3701  0.427%
+   Baseline            74,866    22.3631       —
+   Local · Bridge     100,970    22.3304  0.147%
+   Global             160,782    22.2985  0.143%
    =============== ========== ========== =======
 
 #. Inspect the other warnings independently. This run still has elements
    with quality below 0.1. Repeat with peak temperature selected if that
    is the quantity that matters for your design.
 
+.. figure:: _static/solution-quality.png
+   :alt: Perforated bridge results with residuals, conservation and boundary checks
+
+   The change in Joule power meets the selected target. A remaining
+   mesh-quality warning keeps the overall assessment at **Review**.
+
 For a new 3D study, select **Mesh → Adaptive** before pressing
 **Solve**. Single steady runs monitor peak rise above the sink for heat,
 stored energy for electrostatics and Joule power for DC or Joule heating.
-Use **Checks** after a solve to choose another observable or to refine
-a 2D section. Replace triangle-specific contacts with named surfaces
-first. Sweeps and transient, wave and optical studies keep their own meshes.
+In 2D, **Mesh → Adaptive** also supports modes, channels, transient
+heat and custom equations. See :doc:`drawing` for the quantities checked.
+Use **Checks** after a solve to choose another available observable.
+Replace triangle-specific contacts with named surfaces first. Sweeps
+and transient 3D runs keep their own meshes.
 
 Studio tries up to four meshes. On an interior face it squares the jump
 in normal flux, multiplies by face measure and characteristic length,

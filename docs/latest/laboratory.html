@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Digital laboratory &#8212; OptiFEM Studio 0.17.0 documentation</title>
+    <title>Digital laboratory &#8212; OptiFEM Studio 0.19.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9b4af9f2"></script>
+    <script src="_static/documentation_options.js?v=8a079089"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.17.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.19.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.17.0" />
+  <meta name="docsearch:version" content="0.19.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -690,21 +690,96 @@
   
   <section id="digital-laboratory">
 <h1>Digital laboratory<a class="headerlink" href="#digital-laboratory" title="Link to this heading">#</a></h1>
-<p>Open <strong>Device experiments</strong> on the home page. The twenty device studies use
+<p>Open <strong>Device experiments</strong> on the home page. The device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.</p>
 <p>Each study runs when selected. Drag a slider or type a value to recompute.
 The blue experiment button applies a suggested change to the original
 settings. <strong>Reset</strong> restores the original run. Move the pointer across the
-map to sample the nearest point. Each map has its own color range, so
-compare the numbers when switching runs.</p>
+map to sample the nearest point. Choose <strong>Pin reference</strong> before changing a control to keep both fields
+on a shared color scale. Wake comparisons advance at equal convective
+time. Check each time label if the inlet speeds differ. <strong>Figure PNG</strong>
+exports a 3200 × 1800 plate with the input values, axes and color range.
+Export JSON preserves the numerical arrays.</p>
+<section id="featured-studies">
+<h2>Featured studies<a class="headerlink" href="#featured-studies" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id1">
+<img alt="Opposing vorticity lobes behind a cylinder with a three-grid drag comparison" src="_images/wake-laboratory.png" />
+<figcaption>
+<p><span class="caption-text">Drag changes by 0.55% between the last two grids. The planar array
+still differs substantially from the isolated-cylinder reference.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Select a study in the illustrated list or append the query shown below
+to the Studio URL. Use <strong>Reset</strong> between experiments.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 34.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Experiment</p></th>
+<th class="head"><p>Change</p></th>
+<th class="head"><p>Check</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Flow cytometer (<code class="docutils literal notranslate"><span class="pre">?experiment=sheath</span></code>)</p></td>
+<td><p>Increase both sheath rates.</p></td>
+<td><p>Compare detector span, 27 crossings and total outlet flow.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Spiral (<code class="docutils literal notranslate"><span class="pre">?experiment=spiral</span></code>)</p></td>
+<td><p>Increase bead radius.</p></td>
+<td><p>Compare centrifugal slip with the exact arc integral. Secondary drift is prescribed.</p></td>
+</tr>
+<tr class="row-even"><td><p>Wake (<code class="docutils literal notranslate"><span class="pre">?experiment=wake</span></code>)</p></td>
+<td><p>Play the frames, then reduce Reynolds number.</p></td>
+<td><p>Compare signed vorticity with the same scale. <strong>Video HD</strong> records the 32 solved frames.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Optical trap (<code class="docutils literal notranslate"><span class="pre">?experiment=flow_trap</span></code>)</p></td>
+<td><p>Double the carrier speed.</p></td>
+<td><p>Offset doubles for the same calibrated spring and bead.</p></td>
+</tr>
+<tr class="row-even"><td><p>Nanoparticle (<code class="docutils literal notranslate"><span class="pre">?experiment=nanothermal</span></code>)</p></td>
+<td><p>Double irradiance at 532 nm.</p></td>
+<td><p>Compare the radial integral with the infinite-water temperature rise.</p></td>
+</tr>
+<tr class="row-odd"><td><p>GPU (<code class="docutils literal notranslate"><span class="pre">?experiment=gpu</span></code>)</p></td>
+<td><p>Halve coolant flow.</p></td>
+<td><p>Outlet temperature rise doubles at constant power and heat capacity.</p></td>
+</tr>
+<tr class="row-even"><td><p>Biosensor (<code class="docutils literal notranslate"><span class="pre">?experiment=biosensor</span></code>)</p></td>
+<td><p>Set the index to 1.33.</p></td>
+<td><p>The perturbative resonance shift vanishes at the reference index.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cell sorter (<code class="docutils literal notranslate"><span class="pre">?experiment=sorting</span></code>)</p></td>
+<td><p>Reverse the dielectric contrast.</p></td>
+<td><p>The trajectory mirrors about the channel center.</p></td>
+</tr>
+<tr class="row-even"><td><p>MEMS mirror (<code class="docutils literal notranslate"><span class="pre">?experiment=bimorph</span></code>)</p></td>
+<td><p>Heat the bilayer.</p></td>
+<td><p>Compare numerical tip displacement with the constant-curvature solution.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Interferometer (<code class="docutils literal notranslate"><span class="pre">?experiment=mzi</span></code>)</p></td>
+<td><p>Double the bias.</p></td>
+<td><p>Check the two ideal output powers sum to 100% as the phase changes.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Read the label above each convergence history. Some curves refine a
+quadrature or time step, others measure nonlinear iteration or mesh
+sensitivity. The reference checks apply to the stated approximations.
+A converged reduced model can still omit important physics.</p>
+<figure class="align-default" id="id2">
 <img alt="Studio showing ring temperature, heat removal and three mesh resolutions" src="_images/digital-laboratory.png" />
 <figcaption>
 <p><span class="caption-text">A 100 W/m heater and 6.95 W/m optical absorption raise the hottest
-part of the ring by 16.64 K. The outlines show the nominal boundaries.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+part of the ring by 16.64 K. The outlines show the nominal boundaries.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
+</section>
 <section id="interactive-3d-photonic-bands">
 <h2>Interactive 3D photonic bands<a class="headerlink" href="#interactive-3d-photonic-bands" title="Link to this heading">#</a></h2>
 <p>With an engine providing <code class="docutils literal notranslate"><span class="pre">solve_bloch_3d</span></code>, choose <strong>3D photonic bands</strong>.
@@ -895,10 +970,10 @@ Saturation is excluded.</p></li>
 time to inspect the 27 paths crossing the detector at 225 µm. Switch to
 speed or pressure to see the midplane. Export <strong>Crossings CSV</strong> for
 individual particle IDs, arrival times and three-dimensional positions.</p>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id3">
 <img alt="Three-dimensional particle trajectories passing two side ports and a downstream detector" src="_images/sheath-focusing.png" />
 <figcaption>
-<p><span class="caption-text">Compare the sample width with the pressure drop on each grid.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+<p><span class="caption-text">Compare the sample width with the pressure drop on each grid.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>Keep the sample at 2 nL/s and increase both sheath rates from 1.5 to
@@ -963,6 +1038,7 @@ The search covers discrete settings and gives no guarantee between them.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#featured-studies">Featured studies</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interactive-3d-photonic-bands">Interactive 3D photonic bands</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-to-read-the-checks">How to read the checks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#eight-experiments">Eight experiments</a></li>
