@@ -22,7 +22,7 @@ No row below claims experimental validation or production qualification.
    * - Repository
      - Implemented and checked
      - Boundary or missing evidence
-   * - `OptiFEM 0.27.0 <https://github.com/MartinPdeS/OptiFEM/tree/v0.27.0>`__
+   * - `OptiFEM 0.28.0 <https://github.com/MartinPdeS/OptiFEM/tree/v0.28.0>`__
      - Verified numerical references in ``validation/reference_cases.py``.
        ``validation/report.py`` generates a report and supports comparison
        against a baseline. The benchmark workflow records scaling results.
@@ -35,7 +35,7 @@ No row below claims experimental validation or production qualification.
      - Missing a measured shedding-frequency comparison with matching blockage,
        Reynolds number and inlet profile. The planar model cannot resolve
        three-dimensional turbulence.
-   * - `OptiFEM Studio 0.22.0 <https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.22.0>`__
+   * - `OptiFEM Studio 0.22.2 <https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.22.2>`__
      - Verification exports, design studies, comparison views and reporting.
        ``tests/browser_smoke.py`` exercises workflows in Chromium.
      - Coverage depends on the physics and available solver outputs.
@@ -61,7 +61,7 @@ No row below claims experimental validation or production qualification.
      - Standalone rendering layers and stream tubes tested in ``frontend/check.mjs``.
      - Layer tests cannot establish solver accuracy or GPU compatibility
        on every device.
-   * - `Scientific-Studio 0.2.0 <https://github.com/MartinPdeS/Scientific-Studio/tree/v0.2.0>`__
+   * - `Scientific-Studio 0.3.0 <https://github.com/MartinPdeS/Scientific-Studio/tree/v0.3.0>`__
      - Quantity parsing, dimension expressions and contextual choices tested
        in ``frontend/check.mjs``.
      - Individual editors own their physics-specific unit and input limits.
