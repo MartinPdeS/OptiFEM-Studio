@@ -237,7 +237,7 @@ export function VolumeResults({ state }: { state: Props }) {
                   )}
                 </section>
                 {result.farField && (
-                  <Group name="Far field · µm²/sr" help="Check mesh convergence in Study. Vary PML thickness separately.">
+                  <Group name="Far field · µm²/sr" help="Check convergence in Mesh. Vary PML thickness separately.">
                     <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
                     <button
                       className="soft"

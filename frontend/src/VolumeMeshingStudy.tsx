@@ -1,7 +1,11 @@
-import { AccuracyTarget, Group } from "./controls";
+import type { Volume } from "./solid";
+import { AccuracyTarget, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
+import { useState } from "react";
+import { supportsSensitivity } from "./LiveDesign";
 import { ExperimentControls } from "./bench";
-import { Experiment, AppBuilder } from "./experiment";
+import { ResultCheck } from "./inspector";
+import { Experiment } from "./experiment";
 import { largeScalarMesh } from "./project3";
 import { Sizing, Study3, ResourcePanel, variants, parameters } from "./panels3";
 import { Plus, Trash2 } from "lucide-react";
@@ -14,9 +18,10 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
   const {
     mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
     quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
-    figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
-    titleConfig, configs, saveConfigs, setPicking, hide
+    figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail,
+    check, go, runParameter, run, inspector, displayedFindings, stale
   } = state;
+  const [lab,openLab]=useState<"mesh"|"design">();
   return <>
     {mode === "Mesh" && (
       <>
@@ -60,16 +65,67 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             (model.bisections ??= []).push({mesh: mesh.meshId, cells: cells.slice(0, 1500)});
             void calculate(false, {sizing: {model}});
           }} />}
+        <Group name="Mesh convergence">
+          <button className="study-link" disabled={solving || blocked} data-help="Compare 60%, 80% and 100% of the current intervals. Local spacing scales with each grid."
+            onClick={()=>calculate(true,{batch:true, convergence:true})}>Compare three grids</button>
+          <button className="study-link" onClick={()=>openLab("mesh")} data-help="Choose an observable and stop when successive changes meet your tolerance.">Refine to target ↗</button>
+        </Group>
         {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
       </>
     )}
     {mode === "Study" && (
       <>
-        <Study3 edit={edit} p={draft} study={study} setStudy={setStudy} />
-        <ExperimentControls
+        <Study3 openDesign={()=>openLab("design")} edit={edit} p={draft} study={study} setStudy={setStudy} />
+        {["optimization","sensitivity"].includes(study.kind) &&
+          <button className="study-link" onClick={()=>openLab("design")} data-help="Search a design space, compare a grid or sample manufacturing variations.">Design experiments ↗</button>}
+        {!p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
+          {!wave && !scattering && (
+            <>
+              <Choice
+                label="Compute"
+                help="CPU workers share assembly. Auto keeps double precision. Metal uses mixed precision on Apple hardware. CUDA requires an NVIDIA GPU."
+                value={p.compute!}
+                choices={{
+                  cpu: "CPU · CG",
+                  direct: "CPU · LU",
+                  auto: "Auto · CG",
+                  metal: "Metal GPU",
+                  cuda: "CUDA GPU",
+                }}
+                onChange={(v) => edit((d) => (d.compute = v as Volume["compute"]))}
+              />
+              <NumberBox
+                label="CPU workers"
+                help="Choose how many CPU workers can share assembly. A single source may use fewer workers."
+                value={p.workers!}
+                min={1}
+                max={64}
+                integer
+                onChange={(v) => edit((d) => (d.workers = v))}
+              />
+            </>
+          )}
+          {(wave || scattering) && (
+            <Choice
+              label="Linear solver"
+              value={p.linearSolver ?? "auto"}
+              choices={{ auto: "Automatic", direct: "Sparse LU", iterative: "GMRES", fgmres: "Flexible GMRES", matrix_free: "Matrix-free GMRES", ...(!scattering || (p.order ?? 1) === 1 ? { auxiliary: "Auxiliary GMRES · SciPy" } : {}) }}
+              onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
+            />
+          )}
+        </Group>}
+        {mesh?.resources && <Group name="Estimated resources">
+          <div className="metric">Unknowns<b>{mesh.resources.unknowns.toLocaleString("en-US")}</b></div>
+          <div className="metric">Peak memory<b>{mesh.resources.peakMiB} MiB</b></div>
+          <div className="metric">Solve time<b>{numeric(mesh.resources.seconds,3)} s</b></div>
+        </Group>}
+      </>
+    )}
+    {mode==="Results" && run && <>
+      <ResultCheck data={run.data} warnings={displayedFindings.length} open={()=>inspector.current?.("Checks")}/>
+        {!stale && <ExperimentControls
           busy={solving}
-          ready={!blocked}
-          run={() => calculate(true)}
+          run={runParameter}
           variables={[
             ...Object.entries(parameters(draft)).map(([key, [value, unit]]) => ({
               key: key.startsWith("size")
@@ -86,15 +142,17 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
               },
             })),
           ]}
-        />
-        <AppBuilder model={draft}/>
-        <Experiment
-          base={draft}
-          apply={(m) => {
-            if (m.format === 3) replace(m, selected);
-          }}
-        />
-        {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
+        />}
+    </>}
+    {lab && <Experiment base={draft} refinement={lab==="mesh"} close={()=>openLab(undefined)}
+      onSensitivity={supportsSensitivity(draft) ? ()=>{openLab(undefined); go("Geometry"); check(true);} : undefined}
+      apply={m=>{if(m.format===3) replace(m,selected)}}/>}
+  </>;
+}
+
+export function Configurations({state,close}:{state:Props; close:()=>void}) {
+  const {configName, titleConfig, configs, saveConfigs, draft, study, replace, setStudy, setPicking, hide, go} = state;
+  return (
         <Group name="Configurations" help="Keep and restore study inputs for this tab.">
           <div className="row">
             <input
@@ -124,6 +182,8 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
                   setStudy(config.study);
                   setPicking(null);
                   hide([]);
+                  go("Study");
+                  close();
                 }}
               >
                 {config.name}
@@ -135,7 +195,5 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             </div>
           ))}
         </Group>
-      </>
-    )}
-  </>;
+  );
 }

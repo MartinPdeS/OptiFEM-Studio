@@ -629,9 +629,10 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
-  if (node === "study" && supportsTime(p)) return null;
+  if (node === "study" && supportsTime(p)) return p.transient ? null : <div className="metric">Field <b>Temperature</b></div>;
   if (node === "study")
     return (
+      <>
       <Group name={physics.optical ? "Mode search" : undefined}>
         {physics.optical ? (
           <>
@@ -699,6 +700,11 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           <div className="metric">Solution <b>Stationary</b></div>
         )}
       </Group>
+      {physics.optical && result?.opticalBudget && <Group name="Estimated resources">
+        <div className="metric">Peak memory<b>{result.opticalBudget.estimatedMiB.toLocaleString("en-US")} MiB</b></div>
+        <div className="metric">Solve time<b>{numeric(result.opticalBudget.seconds,3)} s</b></div>
+      </Group>}
+      </>
     );
   return null;
 }

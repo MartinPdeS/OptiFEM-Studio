@@ -71,14 +71,14 @@ Tune a design
    Studio creates a named length in µm. Keep expressions for dependent
    dimensions in the parameter editor. The slider lists literal lengths
    and supported study inputs.
-#. Solve a baseline. Open **Study → Parameter slider** and choose the
+#. Solve a baseline. Open **Results → Parameter slider** and choose the
    input. Move the slider to preview a change within 25% of its current
    value. For a zero starting value the interval is ±0.25 in the displayed
    unit. **Apply change** updates the model.
 #. Enable **Solve on apply** for a single solve after applying the edit.
    For quick models you can also turn on **Apply on slider release**.
    Check the model if an edit fails validation. Use **Queue → Add current model**
-   to keep a copy. In 3D, you can also name the study under **Configurations** and
+   to keep a copy. In 3D, you can also name the study under **Runs → Configurations** and
    press **+**.
 
 **Runs** marks earlier inputs. In 2D, selecting a run loads
@@ -147,12 +147,17 @@ appears beside regions with a manual spacing.
 of mean ratios and how many elements fall below 0.1. Hover over a
 histogram bin to read its count in the status bar.
 
+On supported engines, Studio first moves free interior vertices and swaps
+triangle diagonals inside a single material. These automatic passes keep
+the fitted interface edges and triangle count unchanged.
+
 Red outlines mark triangles below 0.1. **Refine highlighted** bisects
 their longest edges and splits neighbours that share those edges. This
 keeps the mesh conforming without extending grid strips across the domain.
-Each pass rechecks the mesh when you solve. Selecting a density preset
-resets these passes. Check the minimum before and after each pass and
-use **Undo** if shapes get worse. Finer cells can still be slender.
+Studio repairs the children and discards a split if the minimum drops
+or the number of triangles below 0.1 increases. If the mesh stays the
+same, try a different base density or refine the nearby region.
+Selecting a density preset resets these passes.
 
 Select a triangle in **Mesh** for its area, quality and node numbers.
 In 3D, choose **Quality** and move a **Section** through the mesh to
@@ -517,7 +522,7 @@ time for each field. Domain limits and probes follow the current frame.
 Saving an .ofem archive keeps the time history and selected frame.
 
 To use another 2D heat model, enable heat transfer alone and choose
-**Study → Time dependent**. Set the duration in ns and adjust the number
+**Study → Transient**. Set the duration in ns and adjust the number
 of equal steps. In **Physics**, set the initial temperature in K.
 **Two pulses** adds Gaussian peaks of 100 K and 60 K to that baseline.
 The spots scale with the domain. In the 6 × 3 µm example their centres

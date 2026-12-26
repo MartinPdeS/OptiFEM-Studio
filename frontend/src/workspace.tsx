@@ -951,7 +951,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       panel, issues
     },
     PlanarInspector: {
-      optics,
+      optics, go, findings,
       active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
       designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution,
       message, timeMs, timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField,
@@ -1011,6 +1011,7 @@ export function Workspace(props: Props) {
               if(model.format===2 && "observables" in data)
                 restore({project:model, data, run:studies.record(model,data)});
             }}
+            reviewing={mode === "Results" && !!current}
             canPublish={mode === "Results"}
             figureTitle={current && timeNs!==undefined ? current.name+" · "+numeric(timeNs)+" ns" : undefined}
             scale={{palette:map,log:useLog,limits:[low,high]}}

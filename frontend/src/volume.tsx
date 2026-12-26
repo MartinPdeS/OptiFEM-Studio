@@ -4,7 +4,8 @@ import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
 import { panelWidth as measurePanel } from "../vendor/scientific-studio";
 import { VolumeGeometry } from "./VolumeGeometry";
 import { VolumePhysics } from "./VolumePhysics";
-import { VolumeMeshingStudy } from "./VolumeMeshingStudy";
+import { useParameterRun } from "./bench";
+import { VolumeMeshingStudy, Configurations } from "./VolumeMeshingStudy";
 import { VolumeResults } from "./VolumeResults";
 import { VolumeTools } from "./VolumeTools";
 import { VolumeCanvas } from "./VolumeCanvas";
@@ -88,6 +89,7 @@ function refinementMetric(model:Volume){
 }
 
 export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
+  const [sensitivity,check]=useState(false);
   const designListener=useRef<DraftListener>(null);
   const [toolbar, mountToolbar] = useState<HTMLDivElement | null>(null);
   const session = initial?.state;
@@ -158,7 +160,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [spread,separate]=useState(0),[opacity,fade]=useState(1),[cut,clip]=useState(1);
   const appearance=useMemo(()=>presentation&&mode==="Geometry"?{spread,opacity,cut,paper:displayStyle==="Publication"}:{spread:0,opacity:1,cut:1,paper:false},[presentation,mode,spread,opacity,cut,displayStyle]);
   const [surfaceMenu,assignSurface]=useState<{target:BoundaryTarget;x:number;y:number}|null>(null);
-  useEffect(()=>{present(false);measure(false);assignSurface(null);},[mode]);
+  useEffect(()=>{present(false);measure(false);assignSurface(null);if(mode!=="Geometry")check(false);},[mode]);
   const [tool, changeTool] = useState<Tool>("select");
   const [hidden, hide] = useState<number[]>(session?.hidden ?? []);
   const [snap, snapping] = useState(false);
@@ -180,6 +182,13 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const inspector = useRef<(page: InspectorPage) => void>(null);
   const serial = useRef(Math.max(0, ...runs.map((r) => r.id)));
   const [study, setStudy] = useState<Series>(session?.study ?? { kind: "single", key: "", start: 0, end: 1, count: 4 });
+  // Archived mesh comparisons and incompatible port sweeps must never
+  // become hidden batch actions when the user presses Solve in Study.
+  useEffect(() => {
+    if (study.kind === "convergence" || (study.kind === "pml" && (draft.physics !== "wave" || draft.guidedMode || draft.twoPort))) {
+      setStudy({...study, kind:"single", second:undefined});
+    }
+  }, [study, draft.physics, draft.guidedMode, draft.twoPort]);
   const [sweepQueue] = useState(()=>new SweepQueue<VolumeResult>());
   const sweepKey = useMemo(()=>JSON.stringify([draft,study]),[draft,study]);
   const [report, summary] = useState<string[]>(session?.report ?? []);
@@ -289,6 +298,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   // its claim on the viewport, while the finished run stays in history.
   const background = useRef(false);
   const [solving, setSolving] = useState(false);
+  const runParameter = useParameterRun(draft, () => {if(!blocked && !solving) void calculate(true)});
   const preview = useRef<number | undefined>(undefined);
   const active = useSolverJob(),
     input = useRef<HTMLInputElement>(null);
@@ -721,7 +731,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const adaptiveMetric = refinementMetric(draft);
   async function calculate(
     solve: boolean,
-    { batch, fit, sizing }: { batch?: boolean; fit?: boolean; sizing?: { model: Volume; region?: number } } = {},
+    { batch, fit, sizing, convergence }: { convergence?: boolean; batch?: boolean; fit?: boolean; sizing?: { model: Volume; region?: number } } = {},
   ) {
     if (solving || (solve && blocked)) return;
     if (solve) reportFailure("");
@@ -765,14 +775,15 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         }
         throw Error("No mesh fit the budget. Adjust intervals or simplify geometry.");
       }
-      const inputs = batch ? variants(draft, study) : [draft];
+      const plan: Series = convergence ? {...study,kind:"convergence",second:undefined} : study;
+      const inputs = batch ? variants(draft, plan) : [draft];
       if (
         batch &&
-        study.kind === "convergence" &&
+        plan.kind === "convergence" &&
         new Set(inputs.map((model) => model.grid.join())).size < inputs.length
       )
         throw Error("Increase base intervals for three distinct meshes.");
-      if (batch && ["optimization","sensitivity"].includes(study.kind) && study.start === study.end) throw Error("Choose distinct endpoints.");
+      if (batch && ["optimization","sensitivity"].includes(plan.kind) && plan.start === plan.end) throw Error("Choose distinct endpoints.");
       if (solve && inputs.length === 1 && adaptiveMetric && draft.adaptiveTarget) {
         const {model, data} = await volumeSolver.refine(draft, adaptiveMetric, draft.adaptiveTarget, controller.signal, status);
         if (controller.signal.aborted) return;
@@ -807,7 +818,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       const started = performance.now();
       const outputs = inputs.length===1
         ? [await volumeSolver.run(inputs[0],"solve",controller.signal,status)]
-        : await sweepQueue.execute(sweepKey,inputs.length,parallel,controller.signal,
+        : await sweepQueue.execute(convergence ? JSON.stringify([draft,plan]) : sweepKey,inputs.length,parallel,controller.signal,
             (i,signal)=>volumeSolver.run(inputs[i],"solve",signal,msg=>status((i+1)+"/"+inputs.length+" · "+msg)));
       if(controller.signal.aborted)return;
       if (!batch && outputs.length===1) solveTiming(draft, outputs[0].cells.length, (performance.now()-started)/1000);
@@ -815,7 +826,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         id:++serial.current,project:inputs[i],data,time:new Date().toLocaleTimeString()
       }));
       for(const entry of results)activity.log("Run "+entry.id+" · "+entry.project.name+" · "+entry.data.cells.length+" tetrahedra");
-      if (batch && study.kind==="sweep" && study.key==="wavelength") {
+      if (batch && plan.kind==="sweep" && plan.key==="wavelength") {
         const dip = draft.physics==="wave";
         const metric = dip ? "Transmission" : "Scattering (µm²)";
         const samples = results.map(({project,data}):[number,number] =>
@@ -825,15 +836,15 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
           for (const entry of results) entry.data = {...entry.data,spectrumReading:{metric,estimate}};
         }
       }
-      if (batch && study.kind==="optimization") {
-        const objective=study.objective!;
+      if (batch && plan.kind==="optimization") {
+        const objective=plan.objective!;
         const values=results.map(r=>r.data.metrics.find(([name])=>name===objective)?.[1]??NaN);
-        const {scores,best}=sampledOptimum(values,study.goal!=="min",!!study.robust);
-        const settings=results.map(r=>parameters(r.project)[study.key][0]);
-        const parameter=study.key.startsWith("size") ? draft.items[+study.key.slice(4)].name+" · size X" : study.key;
-        const other=study.second;
-        const second=other?{parameter:other.key.startsWith("size")?draft.items[+other.key.slice(4)].name+" · size X":other.key,unit:parameters(draft)[other.key][1],values:results.map(r=>parameters(r.project)[other.key][0]),columns:study.count}:undefined;
-        const optimization={second,objective,parameter,unit:parameters(draft)[study.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:study.goal??"max",robust:!!study.robust};
+        const {scores,best}=sampledOptimum(values,plan.goal!=="min",!!plan.robust);
+        const settings=results.map(r=>parameters(r.project)[plan.key][0]);
+        const parameter=plan.key.startsWith("size") ? draft.items[+plan.key.slice(4)].name+" · size X" : plan.key;
+        const other=plan.second;
+        const second=other?{parameter:other.key.startsWith("size")?draft.items[+other.key.slice(4)].name+" · size X":other.key,unit:parameters(draft)[other.key][1],values:results.map(r=>parameters(r.project)[other.key][0]),columns:plan.count}:undefined;
+        const optimization={second,objective,parameter,unit:parameters(draft)[plan.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:plan.goal??"max",robust:!!plan.robust};
         for(const entry of results) entry.data={...entry.data,optimization};
         publish(results.slice().reverse());
         if(!background.current){summary([]);displayRun(results[best]);}
@@ -846,23 +857,23 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         last = results.at(-1)!;
       const metric = (run: Run) => run.data.metrics[0]?.[1] ?? fieldRange(run.data.fields[0].values)[1];
       const report =
-        inputs.length > 1 && study.kind !== "convergence"
+        inputs.length > 1 && plan.kind !== "convergence"
           ? [
               first.data.metrics[0]?.[0] ?? "Peak " + first.data.fields[0].name,
               ...results.map((o) => {
-                const v = study.kind === "pml" ? o.project.pml + " layers" : parameters(o.project)[study.key].join(" ");
+                const v = plan.kind === "pml" ? o.project.pml + " layers" : parameters(o.project)[plan.key].join(" ");
                 return "#" + o.id + " · " + v + " → " + numeric(metric(o), 6);
               }),
             ]
           : [];
-      if (results.length > 1 && study.kind === "sensitivity")
+      if (results.length > 1 && plan.kind === "sensitivity")
         report.push(
           "Slope per " +
-            parameters(draft)[study.key][1] +
+            parameters(draft)[plan.key][1] +
             " · " +
-            numeric((metric(last) - metric(first)) / (study.end - study.start), 6),
+            numeric((metric(last) - metric(first)) / (plan.end - plan.start), 6),
         );
-      if (batch && study.kind === "convergence") setResult(last.data);
+      if (batch && plan.kind === "convergence") setResult(last.data);
       summary(report);
       displayRun(last);
       const baseline = runs.find(r => r.id === keptId);
@@ -1058,8 +1069,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const guide = budgetGuide(draft, reason);
     if (!guide) return null;
     const { setting, advice } = guide;
-    const destination = setting === "Linear solver" || setting === "Compute" ? "Physics"
-      : mode === "Study" ? "Study" : "Mesh";
+    const destination = setting === "Linear solver" || setting === "Compute" ? "Study" : "Mesh";
     return (
       <>
         {" "}{advice}
@@ -1095,7 +1105,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       present, measure, warning, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
     },
     VolumeGeometry: {
-      mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving,
+      mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving, sensitivity, check,
       multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
       setCornerSize, extension, setExtension, snap
     },
@@ -1107,7 +1117,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
-      titleConfig, configs, saveConfigs, setPicking, hide
+      titleConfig, configs, saveConfigs, setPicking, hide, check, go, runParameter, run, inspector, displayedFindings, stale
     },
     VolumeResults: {
       optics,
@@ -1363,6 +1373,8 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
             summary([]);
             displayRun(entry);
           }}
+          reviewing={mode==="Results" && !!run}
+          configurations={close=><Configurations state={panels.VolumeMeshingStudy} close={close}/>}
           canPublish={!!run}
           busy={solving}
           equations={(rows) => {

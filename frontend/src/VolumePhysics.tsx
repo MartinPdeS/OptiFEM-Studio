@@ -3,7 +3,7 @@ import { ModelEquations, PhysicsSections } from "./guide";
 import { contacts } from "./project3";
 import { Boundaries } from "./panels3";
 import { ResistivitySlope, Check, NumberBox, Choice, Group } from "./controls";
-import { Volume, selectPhysics } from "./solid";
+import { selectPhysics } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumePhysics"];
@@ -257,67 +257,7 @@ export function VolumePhysics({ state }: { state: Props }) {
             ))}
           </Group>
         )}
-        {!(wave && p.guidedMode) && <Group name="Solver settings">
-          {!wave && !scattering && (
-            <>
-              <Choice
-                label="Compute"
-                help="Select the solver and hardware. Auto keeps double precision. Choose Metal explicitly on a Mac."
-                value={p.compute!}
-                choices={{
-                  cpu: "CPU · CG",
-                  direct: "CPU · LU",
-                  auto: "Auto · CG",
-                  metal: "Metal GPU",
-                  cuda: "CUDA GPU",
-                }}
-                onChange={(v) => edit((d) => (d.compute = v as Volume["compute"]))}
-              />
-              <NumberBox
-                label="CPU workers"
-                help="Choose how many CPU workers can share assembly. A single source may use fewer workers."
-                value={p.workers!}
-                min={1}
-                max={64}
-                integer
-                onChange={(v) => edit((d) => (d.workers = v))}
-              />
-              <details className="computeGuide">
-                <summary>CPU vs GPU</summary>
-                <div className="computeBody">
-                  <p>
-                    <b>Multicore CPU</b> shares assembly across workers. A single source may use fewer than six.
-                  </p>
-                  <p>
-                    <b>GPU</b> can help on large meshes. Apple Metal uses mixed precision. NVIDIA CUDA uses double
-                    precision.
-                  </p>
-                  <p>
-                    <b>Auto</b> keeps double precision. On a Mac, choose Metal to use the GPU.
-                  </p>
-                  <div className="computeSample">
-                    <strong>Example · six sources</strong>
-                    <div>
-                      CPU · 6 workers <b>44.5 ms</b>
-                    </div>
-                    <div>
-                      GPU · Metal <b>94.5 ms</b>
-                    </div>
-                    <small>13,824 nodes · Apple Silicon · median of three warm diffusion solves.</small>
-                  </div>
-                </div>
-              </details>
-            </>
-          )}
-          {(wave || scattering) && (
-            <Choice
-              label="Linear solver"
-              value={p.linearSolver ?? "auto"}
-              choices={{ auto: "Automatic", direct: "Sparse LU", iterative: "GMRES", fgmres: "Flexible GMRES", matrix_free: "Matrix-free GMRES", ...(!scattering || (p.order ?? 1) === 1 ? { auxiliary: "Auxiliary GMRES · SciPy" } : {}) }}
-              onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
-            />
-          )}
-        </Group>}
+
       </>
     )}
   </>;

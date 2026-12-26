@@ -255,6 +255,9 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         sizing["refinement_seeds"] = tuple(
             np.asarray(axis, dtype=float) * length * 1e-6 for axis, length in zip(strips, size)
         )
+    # Repair cut triangles before spending the user's refinement budget.
+    if project["items"] and "quality_passes" in signature(Waveguide.mesh).parameters:
+        sizing["quality_passes"] = 2
     sizing["max_triangles"] = triangle_limit
     while True:
         try:
@@ -287,12 +290,22 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         if level == passes or quality.min() >= POOR_QUALITY:
             break
         # The engine also splits neighbours sharing a bisected edge.
-        space = space.refine(marked=quality < POOR_QUALITY)
-        if len(space.cells) > triangle_limit:
+        candidate = space.refine(marked=quality < POOR_QUALITY)
+        if len(candidate.cells) > triangle_limit:
             raise ValueError(
                 f"Local refinement exceeds the limit of {triangle_limit:,} triangles. Reduce the base resolution."
             )
-        labels = labels[space.parent_cells]
+        next_labels = labels[candidate.parent_cells]
+        if "quality_passes" in sizing:
+            # Bisecting a sliver can make narrower children. Repair them
+            # with inherited region constraints before accepting the split.
+            candidate = candidate.optimized(passes=2)
+            scores = candidate.cell_quality
+            if scores.min() < quality.min() - 1e-10 or np.count_nonzero(scores < POOR_QUALITY) > np.count_nonzero(
+                quality < POOR_QUALITY
+            ):
+                break
+        space, labels = candidate, next_labels
     if passes:
         section = replace(section, space=space, labels=labels)
     fields = []

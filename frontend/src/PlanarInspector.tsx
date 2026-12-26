@@ -1,4 +1,6 @@
-import { LiveDesign } from "./LiveDesign";
+import { useState, useRef, useEffect } from "react";
+import { ResultCheck } from "./inspector";
+import { LiveDesign, supportsSensitivity } from "./LiveDesign";
 import { StudyModes } from "./StudyModes";
 import { ChannelSettings } from "./ChannelSettings";
 import { channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
@@ -7,8 +9,8 @@ import { RegionCoefficients } from "./materials/regions";
 import { SectionAssignment, SectionRegions } from "./materials/section";
 import { HeatStudy } from "./transient";
 import { LinkControl, Properties } from "./controls";
-import { ExperimentControls } from "./bench";
-import { Experiment, AppBuilder } from "./experiment";
+import { ExperimentControls, useParameterRun } from "./bench";
+import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Plus, Minus, Camera } from "lucide-react";
 import { Results } from "./analysis";
@@ -20,13 +22,21 @@ type Props = ReturnType<typeof usePlanarWorkspace>["PlanarInspector"];
 
 export function PlanarInspector({ state }: { state: Props }) {
   const {
-    optics, message, target,
+    optics, message, target, go, findings,
     active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
     designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution, timeMs,
     timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField, limits, swipe, split,
     timeNs, compare, other, sweep, setSweep, scan, sizeMesh, cell, error, failure, calculate, duplicate,
     remove, blocked, update
   } = state;
+  const [lab, openLab] = useState<"mesh" | "design">();
+  const [sensitivity, check] = useState(false);
+  const previousTime = useRef(p.transient);
+  const runParameter = useParameterRun(p, () => { if (!blocked && !busy) void calculate("solve"); });
+  useEffect(() => { if (mode !== "Geometry") check(false); }, [mode]);
+  const time = supportsTime(p);
+  const canVary = !p.flow && parameterList(p).length > 0;
+
   return <>
   <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
     <nav>
@@ -94,12 +104,24 @@ export function PlanarInspector({ state }: { state: Props }) {
           {p.items.length > 0 && <div className="tree">{regions}</div>}
         </>
       )}
-      {mode==="Study" && <AppBuilder model={p}/>}
       {mode === "Study" && !p.flow && (
         <div className="study-choice">
-          <StudyModes choices={{ single: "Single solve", sweep: "Sweep" }}
-            value={node === "sweep" ? "sweep" : "single"}
-            onChange={value => choose(value === "sweep" ? "sweep" : "study")} />
+          <StudyModes choices={{
+            single: time ? "Steady" : "Single",
+            ...(time ? {time:"Transient"} : {}),
+            ...(canVary ? {sweep:"Sweep", optimization:"Optimize"} : {})
+          }} value={node === "sweep" ? "sweep" : p.transient ? "time" : "single"}
+          onChange={value => {
+            if (value === "optimization") return openLab("design");
+            if (value === "sweep") return choose("sweep");
+            if (time && (value === "time") !== !!p.transient) {
+              if (p.transient) previousTime.current = p.transient;
+              const next = structuredClone(p);
+              if (value === "time") next.transient = previousTime.current ?? {duration:20,steps:40,initial:293.15,profile:"uniform"};
+              else delete next.transient;
+              update(next, "study");
+            } else choose("study");
+          }}/>
         </div>
       )}
       {reference && mode !== "Results" && (
@@ -113,6 +135,12 @@ export function PlanarInspector({ state }: { state: Props }) {
       )}
     </nav>
     <aside>
+      {mode === "Results" && result && current && <>
+        <ResultCheck data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
+        {canVary && <ExperimentControls busy={busy} run={runParameter}
+          variables={parameterList(p).map(v => ({...v, set:(value:number)=>edit(d=>v.set(d,value))}))}/>}
+      </>}
+
       {mode === "Materials" && !p.flow && (
         <div className="region-editor">
           {ids.length > 1 && <strong>{ids.length} regions</strong>}
@@ -243,25 +271,14 @@ export function PlanarInspector({ state }: { state: Props }) {
           </fieldset>
         </>
       )}
-      {mode === "Study" && !p.flow && node === "study" && (
-        <ExperimentControls
-          busy={busy}
-          ready={!blocked}
-          run={() => calculate("solve")}
-          variables={[
-            ...parameterList(p).map((v) => ({ ...v, set: (value: number) => edit((d) => v.set(d, value)) })),
-          ]}
-        />
-      )}
-      {mode === "Study" && !p.flow && (
-        <Experiment
-          base={p}
-          apply={(m) => {
-            if (m.format === 2) update(m, "study");
-          }}
-        />
-      )}
-      {mode === "Geometry" && active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
+      {mode === "Geometry" && active && sensitivity && <LiveDesign stop={()=>check(false)} model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
+      {mode === "Mesh" && !p.flow && <section className="group">
+        <h3>Mesh convergence</h3>
+        <button className="study-link" onClick={()=>openLab("mesh")} data-help="Compare an observable across progressively finer grids.">Refine to target ↗</button>
+      </section>}
+      {lab && <Experiment base={p} refinement={lab==="mesh"} close={()=>openLab(undefined)}
+        onSensitivity={supportsSensitivity(p) ? ()=>{openLab(undefined); go("Geometry"); check(true);} : undefined}
+        apply={m=>{if(m.format===2) update(m, lab==="mesh" ? "mesh" : "study")}}/>}
     </aside>
   </div>
   </>;

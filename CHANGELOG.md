@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Simplify Study in 2D and 3D with contextual solve modes, solver settings and resource estimates where available.
+- Move mesh convergence to Mesh, solution checks and parameter sliders to Results, saved 3D configurations to Runs and the app builder to Publish.
+- Use OptiFEM 0.31 for automatic planar mesh repair and protected end planes in compatible 3D scalar studies. Reject local triangle refinement that worsens minimum quality or increases the poor element count.
+
 ## [0.24.0] - 2026-12-26
 
 - Edit material properties directly in 2D and 3D, identify shared materials and convert dispersive data to constants. Move the optional design sensitivity check below geometry controls.

@@ -1,7 +1,33 @@
 Design and convergence
 ======================
 
-#. Open **Directional coupler → Study → Optimization & analysis**.
+Choose a study
+--------------
+
+For one solution, use **Solve** directly. Open **Study** to change how
+the model is solved. The available controls depend on the physics.
+
+* **Single** solves the current inputs. For an optical mode search,
+  check the wavelength, number of modes, target index and field order.
+* **Steady** and **Transient** appear for supported heat problems.
+  Choose **Transient** to set the initial temperature, duration and steps.
+  Flow studies use their own regime and recording controls.
+* **Sweep** varies a parameter over a range. For a compatible 3D TEM
+  guide, select **PML layers** to compare output absorber thicknesses.
+* **Optimize** opens the design tools in 2D. In 3D, choose **Search**
+  to rank designs or **Slope** to compare two endpoints. Open **Design
+  experiments** for additional methods. Custom 3D equations open the
+  design tools directly.
+
+Use **Runs → Configurations** to save 3D inputs before a solve. Use
+**Keep as reference** to retain solved data for comparison. After solving,
+open **Results → Solution quality** to inspect the available evidence or
+**Results → Parameter slider** to try a small change.
+
+Compare designs and meshes
+--------------------------
+
+#. Open **Directional coupler → Study → Optimize**.
    Choose **Design grid**. The first two controls vary both rail widths
    together and the edge-to-edge gap. Sliders show a schematic XY
    projection. The preview ignores Boolean clipping and depth.
@@ -15,7 +41,7 @@ Design and convergence
    design to the editor. Solve to inspect the full fields. Use a smaller
    range around the new design for a finer search. Samples describe a
    finite grid and give no guarantee of a global optimum.
-#. For a mesh study, open **Bragg reflector**, choose **Refine mesh**
+#. For a mesh study, open **Bragg reflector**, choose **Mesh → Refine to target**
    and select **Transmission**. The sequence starts at half the base
    resolution with up to eight levels, subject to resource limits.
    With output PML the longitudinal interval stays fixed. Two successive
@@ -84,8 +110,7 @@ solids** in plot settings to see where the cut crosses the model.
 Time-dependent 3D heating
 -------------------------
 
-#. Open **Self-heating microbridge**. In **Study**, select **Time
-   dependent**. Set a duration of 1000 ns, 20 steps and an initial
+#. Open **Self-heating microbridge**. In **Study**, select **Transient**. Set a duration of 1000 ns, 20 steps and an initial
    temperature of 293.15 K. The sink is fixed from the initial frame.
 #. Click **Solve**. Select **Temperature** and scrub the time bar.
    With the example defaults, the peak reaches about 308 K after
@@ -145,7 +170,7 @@ sink conditions match. The worker peak records the process lifetime.
 Share a simulation app
 -----------------------
 
-Open **Study → Build simulation app** in either model editor.
+Open **Publish → Build simulation app** in either model editor.
 Choose which supported model parameters a reader can change, give
 each a descriptive label and set the limits in its displayed units.
 Preview a solve before choosing **Save app**. For a flow cell, expose

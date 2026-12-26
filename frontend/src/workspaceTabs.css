@@ -245,9 +245,17 @@
 
 .study-modes {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:4px;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:3px;
+  padding:4px;
+  border-radius:10px;
+  background:var(--bg);
   width:100%;
+}
+.study-modes:has(> :nth-child(4)) {
+  grid-auto-flow:row;
+  grid-template-columns:repeat(2,minmax(0,1fr));
 }
 :is(.work2 .model2, .work3 .v-left) .study-modes button {
   display:flex;
@@ -259,14 +267,32 @@
   font-size:12px;
   white-space:normal;
   text-align:left;
-  justify-content:flex-start;
-  border:1px solid var(--line);
+  justify-content:center;
+  border:1px solid transparent;
   border-radius:6px;
 }
 .study-modes svg { flex:none }
 :is(.work2 .model2, .work3 .v-left) .study-modes button[aria-pressed=true] {
   color:var(--accent);
   background:var(--tint);
-  border-color:currentColor;
+  border-color:transparent;
   font-weight:500;
 }
+
+:is(.work2 .model2, .work3 .v-left) :is(.result-check,.study-link) {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  margin:8px 0;
+  padding:8px 10px;
+  height:auto;
+  border:1px solid var(--line);
+  border-radius:7px;
+  font-size:12px;
+  color:var(--fg);
+  background:transparent;
+}
+:is(.work2 .model2, .work3 .v-left) :is(.result-check,.study-link):hover { background:var(--tint) }
+.result-check strong {margin-left:auto;color:var(--accent)}
+.study-modes button {min-width:0}

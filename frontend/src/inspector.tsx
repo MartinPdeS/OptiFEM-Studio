@@ -1,3 +1,4 @@
+import { Application } from "./experiment";
 import { Activity } from "lucide-react";
 import { assessSolution } from "./quality";
 import { Tutorial } from "./Tutorial";
@@ -17,6 +18,8 @@ import "./inspector.css";
 
 export type InspectorPage = "Experiments" | "Checks" | "Equations" | "Runs" | "Publish";
 type Props = {
+  configurations?: (close: () => void) => React.ReactNode;
+  reviewing: boolean;
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
   verified: (run: VerifiedRun) => void;
@@ -39,7 +42,16 @@ type Props = {
   remove: (i: number) => void;
 };
 
+export function ResultCheck({data, warnings, open}: {data: Result | VolumeResult; warnings: number; open: () => void}) {
+  const assessment = assessSolution(data, warnings);
+  return <button className="result-check" data-action="checks" aria-label="Checks" onClick={open}
+    data-help="Inspect convergence, balance checks and mesh sensitivity.">
+    <Activity size={15}/> Solution quality <strong>{assessment.status}</strong>
+  </button>;
+}
+
 export function Inspector({
+  configurations, reviewing,
   verified,
   ref,
   locate,
@@ -61,6 +73,7 @@ export function Inspector({
   restore,
   remove,
 }: Props) {
+  const [author, setAuthor] = useState(false);
   const [page, show] = useState<InspectorPage | null>(null),
     [playing, play] = useState(false);
   const [error, fail] = useState(""),
@@ -104,7 +117,7 @@ export function Inspector({
         {benchmark && <button aria-label="Experiments" data-help="Run guided experiments with the original example and compare computed values." onClick={()=>open("Experiments")}>
           <FlaskConical/><span>Experiments</span>
         </button>}
-        <button
+        {!reviewing && <button
           data-action="checks"
           aria-label="Checks"
           data-help={assessment ? "Solution quality · "+assessment.status+". Open for measured checks and refinement." : blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No model checks flagged. Check convergence before relying on a result."}
@@ -115,11 +128,11 @@ export function Inspector({
           {warnings.length || assessment?.status==="Review" ? <TriangleAlert /> : assessment && assessment.status!=="Passed" ? <Activity /> : <CircleCheck />}
           <span>{assessment?.status??"Checks"}</span>
           {warnings.length > 0 && <b>{warnings.length}</b>}
-        </button>
-        {runs.length > 0 && (
+        </button>}
+        {(runs.length > 0 || configurations) && (
           <button
             aria-label="Runs"
-            title="Run history and derived fields"
+            title={configurations ? "Configurations and run history" : "Run history and derived fields"}
             data-action="runs"
             onClick={() => open("Runs")}
           >
@@ -127,13 +140,14 @@ export function Inspector({
             <span>Runs</span>
           </button>
         )}
-        {canPublish && solvedField && (
-          <button aria-label="Publish" title="Publish" data-help={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Export figures, data, code and reports."} data-action="publish" onClick={() => open("Publish")}>
+        {(
+          <button aria-label="Publish" title="Publish" data-help={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Build a simulation app or export figures, data, code and reports."} data-action="publish" onClick={() => open("Publish")}>
             <FileOutput />
             <span>Publish</span>
           </button>
         )}
       </div>
+      {author && <Application initial={{version:1,model,title:model.name,inputs:[]}} author close={()=>setAuthor(false)}/>}
       {page && (
         <Modal heading={page === "Runs" ? "Run history" : page} close={() => open(null)}>
           <section
@@ -277,7 +291,8 @@ export function Inspector({
               )}
               {page === "Runs" && (
                 <>
-                  {archive && <button onClick={archive}>Download run archive</button>}
+                  {configurations?.(() => open(null))}
+                  {runs.length > 0 && archive && <button onClick={archive}>Download run archive</button>}
                   {runs.length > 1 && (
                     <>
                       <input
@@ -310,7 +325,7 @@ export function Inspector({
                       </button>
                     </div>
                   ))}
-                  {!solvedField ? (
+                  {!runs.length ? null : !solvedField ? (
                     <p>Solve or restore a run to derive a field.</p>
                   ) : (
                     <form
@@ -358,6 +373,7 @@ export function Inspector({
               )}
               {page === "Publish" && (
                 <>
+                  <button className="experiment-open" onClick={()=>{open(null);setAuthor(true)}}>Build simulation app ↗</button>
                   {solvedField ? (
                     <>
                       <h4>
@@ -463,7 +479,7 @@ export function Inspector({
                       ))}
                     </>
                   ) : (
-                    <p>Choose a solved dataset to publish.</p>
+                    <p>Solve to export figures, data and reports.</p>
                   )}
                 </>
               )}

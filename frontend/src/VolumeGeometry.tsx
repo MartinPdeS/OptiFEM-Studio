@@ -13,7 +13,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeGeometry"];
 
 export function VolumeGeometry({ state }: { state: Props }) {
   const {
-    mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving,
+    mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving, sensitivity, check,
     multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
     setCornerSize, extension, setExtension, snap
   } = state;
@@ -289,7 +289,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             radial={!!current.revolved} orthogonal={!!current.lockAxes} lock={enabled=>edit(d=>{d.items[selected].lockAxes=enabled})}
             fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/></>}
         </Group>}
-        <LiveDesign model={draft} selected={selected} listener={designListener} busy={solving}/>
+        {sensitivity && <LiveDesign stop={()=>check(false)} model={draft} selected={selected} listener={designListener} busy={solving}/>}
       </>
     )}
   </>;

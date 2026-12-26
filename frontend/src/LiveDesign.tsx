@@ -11,10 +11,18 @@ type Reading = {name:string; value:number};
 type Response = {original:Reading; current:Reading; reused:boolean};
 type Sensitivity = {label:string; change:number};
 
-export function LiveDesign({model,selected,listener,busy}:{
+export function supportsSensitivity(model: Model) {
+  return !model.transient && !model.equations && model.items.length>0 &&
+    (model.format===2 ? !model.flow?.wake && !model.flow?.steps && !model.flow?.depth :
+      !["wave","scattering"].includes(model.physics) && !model.deposition && !model.structural &&
+      !Object.values(model.contacts??{}).some(c=>typeof c==="object" && "faces" in c));
+}
+
+export function LiveDesign({model,selected,listener,busy,stop}:{
+  stop: () => void;
   model:Model; selected:number; listener:RefObject<DraftListener>; busy:boolean;
 }) {
-  const [base,setBase]=useState<Model>();
+  const [base]=useState<Model>(() => structuredClone(model));
   const [draft,show]=useState<Model>();
   const [reading,display]=useState<Response>();
   const [rank,ranked]=useState<Sensitivity[]>([]);
@@ -26,10 +34,7 @@ export function LiveDesign({model,selected,listener,busy}:{
   const initial=samePart ? geometry(base,selected).fields : [];
   const changes=samePart ? geometry(current,selected).fields.flatMap(({value,label},i)=>
     value===initial[i].value ? [] : [label+" "+numeric(initial[i].value,4)+" → "+numeric(value,4)+" µm"]) : [];
-  const supported=!model.transient && !model.equations && model.items.length>0 &&
-    (model.format===2 ? !model.flow?.wake && !model.flow?.steps && !model.flow?.depth :
-      !["wave","scattering"].includes(model.physics) && !model.deposition && !model.structural &&
-      !Object.values(model.contacts??{}).some(c=>typeof c==="object" && "faces" in c));
+  const supported = supportsSensitivity(model);
 
   useEffect(()=>{
     if(!base || !supported || busy) return;
@@ -44,7 +49,7 @@ export function LiveDesign({model,selected,listener,busy}:{
 
   useEffect(()=>{
     show(undefined);
-    if(!supported)setBase(undefined);
+
   },[model,supported,busy]);
 
   useEffect(()=>{
@@ -143,10 +148,7 @@ export function LiveDesign({model,selected,listener,busy}:{
   const delta=reading && reading.current.value-reading.original.value;
   const scale=reading && Math.max(Math.abs(reading.original.value),Math.abs(reading.current.value),1e-30);
   return <section className="live-design">
-    <button aria-pressed={!!base} disabled={busy && !base} onClick={()=>{show(undefined);setBase(base?undefined:structuredClone(model));}}
-      data-help="Compare coarse solves with the current design as baseline. Pause while dragging to update. Solve and refine before making decisions.">
-      {base ? "Stop design check" : "Check design sensitivity"}
-    </button>
+    <button aria-pressed="true" onClick={stop} data-help="Stop coarse solves and discard the sensitivity baseline.">Stop design check</button>
     {base && <div>
       {changes.map(line=><small key={line}>{line}</small>)}
       {reading && <><strong>{reading.current.name}</strong>

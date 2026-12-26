@@ -1,19 +1,29 @@
 import { Options } from "./options";
 import { expressions } from "./parameters";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Play } from "lucide-react";
 import { numeric } from "./model";
 
 export type Dial = { key: string; value: number; unit: string; set: (value: number) => void };
+// Applying a parameter invalidates the displayed run and unmounts Results.
+// Schedule the solve in the workspace so it sees the committed model.
+export function useParameterRun(model: object, run: () => void) {
+  const [before, request] = useState<object>();
+  useEffect(() => {
+    if (!before) return;
+    request(undefined);
+    if (model !== before) run();
+  }, [before, model, run]);
+  return () => request(model);
+}
+
 export function ExperimentControls({
   variables,
   run,
-  ready,
   busy,
 }: {
   variables: Dial[];
   run: () => void;
-  ready: boolean;
   busy: boolean;
 }) {
   const [key, select] = useState("");
@@ -21,24 +31,12 @@ export function ExperimentControls({
   const [live, auto] = useState(false);
   const [release, onRelease] = useState(false);
   const [pending, preview] = useState<number | null>(null);
-  const requested = useRef<number | null>(null);
   function apply() {
     if (pending === null || pending === variable.value) return;
-    requested.current = live ? pending : null;
     variable.set(pending);
+    if (live) run();
     preview(null);
   }
-  const latest = useRef(run);
-  latest.current = run;
-  useEffect(() => {
-    if (requested.current === null) return;
-    const target = requested.current;
-    requested.current = null;
-    if (variable?.value === target && ready && !busy) {
-      const timer = window.setTimeout(() => latest.current(), 40);
-      return () => clearTimeout(timer);
-    }
-  }, [variable?.value, ready, busy]);
 
   if (!variable) return null;
   return (

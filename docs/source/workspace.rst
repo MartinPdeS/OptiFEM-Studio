@@ -19,7 +19,7 @@ in the bottom bar. Both editors have the same three activity tabs.
   **Runs**. Stopping keeps unfinished snapshots available for another run.
 * **Diagnostics** shows model issues and numerical evidence from the
   current mesh or solution. Use a review action to reach the relevant
-  settings. Open **Checks** for verification and refinement studies.
+  settings. Open **Results → Solution quality** for verification and refinement studies.
 
 Select the active tab again or press Escape to minimize it. Drag the
 upper edge to resize. The panel shares the settings column on desktop
@@ -89,7 +89,7 @@ Open **Runs** to inspect the result. **Earlier inputs** marks a run that
 differs from your current model. Keep the browser tab open until the run
 finishes. **Stop** cancels the calculation.
 
-For solved fields, **Checks** flags heat imbalance above 1%, scattering
+For solved fields, **Solution quality** flags heat imbalance above 1%, scattering
 energy mismatch above 3% and reflected plus transmitted port power over
 100.1% of the incident power when those measurements are available.
 A green check means no issue was detected by these tests. Refine the
@@ -144,7 +144,7 @@ normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
    value 0. Its exact solution is the constant 2.
 #. Select **u**, set the coefficient of **v** to 3 and the source
    to 6. The coupling balances the source. Solve and verify both means
-   and the relative residual in **Checks**.
+   and the relative residual in **Solution quality**.
 #. Change a material's diffusion, reaction or source to introduce a
    regional override. Region numbers follow material layers in drawing
    order, starting with background 0. Review overrides after reordering

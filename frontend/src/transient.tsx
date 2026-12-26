@@ -1,23 +1,14 @@
 import { useEffect, useState, useRef } from "react";
 import { Minus, Pause, Play, Plus, Video, Square, StepBack, StepForward, Repeat, Rewind } from "lucide-react";
-import { Choice, Group, NumberBox } from "./controls";
+import { Group, NumberBox } from "./controls";
 import { volumeFrame } from "./publication";
 import { numeric, type Project } from "./model";
 
 export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project) => void) => void }) {
   const time = p.transient;
-  const previous = useRef(time);
+  if (!time) return null;
   return (
     <Group>
-      <Choice label="Type" value={time ? "time" : "steady"} choices={{ steady: "Stationary", time: "Time dependent" }}
-        onChange={type => {
-          if ((type === "time") === !!time) return;
-          if (time) previous.current = time;
-          edit(d => {
-            if (type === "steady") delete d.transient;
-            else d.transient = previous.current ?? { duration: 20, steps: 40, initial: 293.15, profile: "uniform" };
-          });
-        }} />
       {time && <>
         <NumberBox label="Duration" value={time.duration} unit="ns" min={1e-6} max={1e12}
           onChange={v => edit(d => d.transient!.duration = v)} />

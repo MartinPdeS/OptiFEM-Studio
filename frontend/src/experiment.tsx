@@ -167,27 +167,21 @@ function Geometry({ model }: { model: Model }) {
     </svg>
   );
 }
-export function Experiment({ base, apply }: { base: Model; apply: (v: Model) => void }) {
-  const [open, setOpen] = useState(false);
+type LabProps = {
+  base: Model;
+  apply: (v: Model) => void;
+  refinement?: boolean;
+  onSensitivity?: () => void;
+};
+
+export function Experiment({ close, ...props }: LabProps & { close: () => void }) {
   return (
-    <>
-      <button className="experiment-open" onClick={() => setOpen(true)}>
-        Optimization & analysis ↗
-      </button>
-      {open && (
-        <Modal heading="Optimization & analysis" close={() => setOpen(false)}>
-          <StudyLab
-            base={base}
-            apply={(m) => {
-              apply(m);
-              setOpen(false);
-            }}
-          />
-        </Modal>
-      )}
-    </>
+    <Modal heading={props.refinement ? "Mesh convergence" : "Optimize design"} close={close}>
+      <StudyLab {...props} apply={model => { props.apply(model); close(); }} />
+    </Modal>
   );
 }
+
 function studyInputs(base: Model) {
   const axes: Axis[] =
     base.format === 2
@@ -216,7 +210,7 @@ function studyInputs(base: Model) {
   return axes;
 }
 
-function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
+function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
   const axes=studyInputs(base);
   if (
     base.format === 2 &&
@@ -252,7 +246,7 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
       },
     );
   }
-  const [study, chooseStudy] = useState(axes.length?"Optimize":"Refine mesh");
+  const [study, chooseStudy] = useState(refinement ? "Refine mesh" : "Optimize");
   const search=study==="Optimize", random=study==="Monte Carlo", grid=study!=="Refine mesh";
   const [target,setTarget]=useState(0), [margin,setMargin]=useState(0);
   const [seed, reseed] = useState(42),
@@ -459,11 +453,11 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           </small>
         )}
         <fieldset disabled={!!stage}>
-          <div className="design-methods">
-            {["Optimize","Design grid","Monte Carlo","Refine mesh"].map(text=>
-              <button key={text} disabled={text==="Optimize" ? !axes.length : text!=="Refine mesh" && axes.length<2}
-                aria-pressed={study===text} onClick={()=>{chooseStudy(text);reset()}}>{text}</button>)}
-          </div>
+          {grid && <div className="design-methods">
+            {(axes.length > 1 ? ["Optimize", "Design grid", "Monte Carlo"] : ["Optimize"]).map(text =>
+              <button key={text} aria-pressed={study===text} onClick={()=>{chooseStudy(text);reset()}}>{text}</button>)}
+            {onSensitivity && <button onClick={onSensitivity} data-help="Return to Geometry to compare coarse solves as dimensions change.">Sensitivity ↗</button>}
+          </div>}
           {grid ? (
             <>
               {search && axes.length>1 && <Options caption="Vary" label="Variable count" value={one?"1":"2"} onPick={v=>{fixSecond(v==="1");reset()}}>
@@ -678,12 +672,6 @@ export async function readApplication(file:File):Promise<MiniApp>{
   if(app.outputs!==undefined && (!Array.isArray(app.outputs)||!app.outputs.length||app.outputs.some(v=>typeof v!=="string")))throw Error("Check application outputs.");
   if(app.variants!==undefined && (!Array.isArray(app.variants)||app.variants.length>32||app.variants.some(v=>!v||typeof v.name!=="string"||!Array.isArray(v.values)||v.values.length!==app.inputs.length||v.values.some((n,i)=>!Number.isFinite(n)||n<app.inputs[i].low||n>app.inputs[i].high))))throw Error("Check application variants.");
   return app;
-}
-
-export function AppBuilder({model}:{model:Model}){
-  const [open,show]=useState(false);
-  return <><button className="experiment-open" onClick={()=>show(true)}>Build simulation app ↗</button>
-    {open && <Application initial={{version:1,model,title:model.name,inputs:[]}} author close={()=>show(false)}/>}</>;
 }
 
 export function Application({initial,author=false,close}:{initial:MiniApp;author?:boolean;close:()=>void}){

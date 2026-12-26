@@ -123,10 +123,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
-        # Preserve longitudinal PML planes and edge numbering on Maxwell grids.
-        # Footprints are extruded before z clipping. Smoothing their interior
-        # nodes before clipping can move vertices off the physical end caps.
-        passes = 0 if scalar and (wall or caps) else 2 if scalar and features else int(scalar and any(targets))
+        # Older kernels move z caps during smoothing. Keep Maxwell port
+        # grids unchanged and require protected planes for cut extrusions.
+        passes = 0
+        if scalar and (features or any(targets)):
+            if not (wall or caps) or getattr(sample, "preserves_mesh_planes", False):
+                passes = 2 if features or caps else 1
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

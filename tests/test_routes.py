@@ -1,6 +1,7 @@
 """Studio HTTP and WebSocket integration tests."""
 
 from importlib.util import find_spec
+from inspect import signature
 from fastapi.testclient import TestClient
 import OptiFEM
 import numpy as np
@@ -60,6 +61,12 @@ def test_quality_pass(blank_project):
     blank_project["physics"] = dict(optical=False, electric="static", heat=False)
     blank_project["items"] = [dict(kind="circle", w=0.45, h=0.45, x=0, y=0, op="layer", mat=blank_project["bg"])]
     original = calculate(project=blank_project, solve=False)
+    if "quality_passes" in signature(OptiFEM.Waveguide.mesh).parameters:
+        assert min(original["quality"]) > 0.2
+        # A more finely sampled, offset circle still needs a local pass.
+        blank_project["study"]["res"] = 48
+        blank_project["items"][0].update(w=0.52, h=0.52, x=0.07, y=-0.04)
+        original = calculate(project=blank_project, solve=False)
     assert min(original["quality"]) < 0.1
     blank_project["qualityPasses"] = 1
     refined = calculate(project=blank_project, solve=False)

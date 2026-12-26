@@ -87,7 +87,7 @@ electrical current and temperature interact.
 
 Both choices use the same terminals and heat sink under **Boundaries**.
 Switching to **Joule heating** removes the feedback coefficient.
-Choose compute options under **Solver settings**.
+Choose compute options under **Study → Solver settings**.
 Wave models show their excitation and boundary settings together.
 For your own scalar fields, open **Custom equations** in either editor.
 Use **Edit equations** to revise an existing system.
@@ -245,6 +245,11 @@ and field palettes keep their own scales.
    edges at curved and polygonal sides, which are piecewise planar.
    Small features and sharp corners can be missed. Refine and compare
    the integrated material volume and the quantity of interest.
+   For heat, current, electrostatics and Joule heating, compatible engines
+   preserve end planes and wall layers during mesh optimization. Near
+   circular walls the mesher can move vertices radially and split long
+   chords on isolated cylinders. Check volume convergence separately
+   because a better element shape does not guarantee a closer fit.
    **Mesh quality** bins the physical tetrahedra by mean ratio, from
    zero (degenerate) to one (regular). The aspect ratio is the longest
    edge divided by the shortest altitude, scaled to one for a regular
@@ -287,13 +292,12 @@ and field palettes keep their own scales.
    follow interpolated vectors in both directions. The renderer needs
    WebGL 2.
 
-Use **Configurations** in **Study** to keep named input snapshots in this tab.
-**Study** also supports a sequential parameter sweep, a three-level base
-mesh comparison, a two-point sensitivity slope and a Maxwell output PML
-sweep. Sweep inputs must satisfy the mesh and material limits.
+Use **Runs → Configurations** to keep named input snapshots for this project.
+**Study** supports a parameter sweep, a two-point sensitivity slope
+and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.
 
 For example, open **Perforated bridge**, choose **Fine** in **Mesh**,
-then **Study → Mesh convergence** and **Run study**. The three levels
+then **Compare three grids**. The three levels
 use 60%, 80% and 100% of the current intervals, rounded to integers,
 with scaled local spacing. With a TEM output PML the z grid stays fixed
 to preserve absorber thickness. In **Results**, compare Joule power
@@ -580,7 +584,7 @@ per-axis edits switch to manual intervals. For curved objects use automatic
 local sizing to apply both curvature and material wavelength limits.
 Explicit local targets override automatic local sizing.
 
-Choose **Study → Mesh convergence** and run the series. Studio checks
+Choose **Mesh → Compare three grids**. Studio checks
 both successive changes in scattering, absorption and extinction on
 the three finest distinct meshes and the final energy mismatch.
 The 3% threshold is a screening criterion. A passing result says
@@ -597,7 +601,7 @@ The quadratic interpolation also applies to slice probes. **Raw elements**
 shows the original centroid magnitudes. Reconstruction only affects
 visualization. Cross sections use quadrature on the solved field.
 
-**Physics → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
+**Study → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
 Automatic selection uses GMRES from 10,000 free unknowns, with
 overlapping vertex patches. A small imaginary shift stabilizes each
@@ -608,8 +612,8 @@ Maxwell solvers assemble local matrices with up to four CPU threads
 in Studio. In Python set the workers argument explicitly for parallel
 assembly.
 
-For scattering, **Mesh** and **Study** show the fitted tetrahedron count
-including PML, exact free degrees of freedom, projected worker memory
+For scattering, **Mesh** shows the fitted tetrahedron count including PML.
+**Study** summarizes the free degrees of freedom, projected worker memory
 and approximate time per solve. The footer counts the displayed physical
 mesh only. Time estimates use CPU measurements on sphere meshes and
 depend on the machine, material contrast, solver and convergence.
@@ -950,7 +954,7 @@ middle threshold.
 Optimization and verification
 -------------------------------
 
-Open **Comb capacitor**, choose **Study**, **Optimization**, voltage and
+Open **Comb capacitor**, choose **Study → Optimize**, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 **Include adjacent samples** to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -982,7 +986,7 @@ In **Geometry**, open **Edit history** after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.
 
-Open **Comb capacitor**, choose **Study**, **Optimization**, and set
+Open **Comb capacitor**, choose **Study → Optimize**, and set
 **Second parameter** to the first drive finger's x dimension. Run the
 study. Each cell in **Results** opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot

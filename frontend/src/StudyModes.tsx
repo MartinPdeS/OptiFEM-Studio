@@ -1,13 +1,10 @@
-import { Clock, Play, SlidersHorizontal, Target, Triangle, Waves, LineChart } from "lucide-react";
+import { Clock, Play, Target, LineChart } from "lucide-react";
 
 const modes = {
   single: [Play, "Solve the current model once."],
   time: [Clock, "Follow temperature over a specified duration."],
   sweep: [LineChart, "Compare solutions across parameter values."],
   optimization: [Target, "Search a parameter range for the best objective value."],
-  convergence: [Triangle, "Check how much the result changes as the mesh gets finer."],
-  sensitivity: [SlidersHorizontal, "Measure the response to a small parameter change."],
-  pml: [Waves, "Compare 4, 8, 12 and 16 output layers."],
 } as const;
 
 type Props = {

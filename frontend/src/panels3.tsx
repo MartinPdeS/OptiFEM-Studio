@@ -585,7 +585,7 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; 
     </Group>
   );
 }
-export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
+export function Study3({ p, study, setStudy, edit, openDesign }: { openDesign:()=>void; edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
   const objectives = {
     heat:["Peak above sink (K)","Peak temperature (K)"],
     current:["Joule power (W)","Resistance (Ω)"],
@@ -594,9 +594,12 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
     wave:["Transmission","Reflection"],
     scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
   }[p.physics];
+  const previousTime = useRef(p.transient);
+  const timed = !p.equations && ["heat","joule"].includes(p.physics);
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
+    if (!k || kind === "single") return setStudy({...study, kind:"single", second:undefined, key:k ?? ""});
     const [v] = params[k];
     const delta = Math.abs(v) * (kind === "sensitivity" ? 0.01 : 0.1) || 0.01;
     setStudy({ ...study, second:undefined, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
@@ -604,26 +607,37 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
   return (
     <Group>
       <StudyModes
-        value={p.transient ? "time" : study.kind}
+        value={p.transient ? "time" : study.kind === "pml" ? "sweep" : study.kind === "sensitivity" ? "optimization" : study.kind}
         choices={{
-          single: "Single solve",
-          ...(!p.equations && ["heat","joule"].includes(p.physics) ? {time:"Time dependent"} : {}),
-          sweep: "Parameter sweep",
-          ...(!p.equations && key ? {optimization: "Optimization"} : {}),
-          convergence: "Mesh convergence",
-          sensitivity: "Sensitivity",
-          ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
+          single: timed ? "Steady" : "Single",
+          ...(timed ? {time:"Transient"} : {}),
+          ...(key ? {sweep:"Sweep", optimization:"Optimize"} : {}),
         }}
         onChange={k => {
+          if(k==="optimization" && p.equations) return openDesign();
           if(k==="time"){
-            edit(d=>{d.transient={duration:1000,steps:20,initial:d.temperature}});
+            edit(d=>{d.transient=previousTime.current ?? {duration:1000,steps:20,initial:d.temperature}});
             update(key,"single");
           } else {
-            if(p.transient) edit(d=>{delete d.transient});
+            if(p.transient) {
+              previousTime.current = p.transient;
+              edit(d=>{delete d.transient});
+            }
             update(key,k as StudyKind);
           }
         }}
       />
+      {study.kind==="single" && !timed && <div className="metric">
+        Solution <b>{p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
+      </div>}
+      {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
+        <Choice label="Vary" value={study.kind} choices={{sweep:"Parameter", pml:"PML layers"}}
+          onChange={kind=>update(key,kind as StudyKind)}/>}
+      {study.kind==="pml" && <div className="metric">Layers <b>4 · 8 · 12 · 16</b></div>}
+      {(study.kind==="optimization" || study.kind==="sensitivity") &&
+        <Choice label="Method" value={study.kind} choices={{optimization:"Search", sensitivity:"Slope"}}
+          help="Search ranks sampled settings. Slope uses the change between two endpoints."
+          onChange={kind=>update(key,kind as StudyKind)}/>}
       {p.transient && <>
         <NumberBox label="Duration" unit="ns" min={1e-6} max={1e12} value={p.transient.duration}
           onChange={v=>edit(d=>{d.transient!.duration=v})}/>
@@ -694,14 +708,6 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
           <small>{study.count*study.second.count} combinations</small>
         </>}
       </>}
-      {study.kind === "convergence" && (
-        <p>
-          Compare 60%, 80% and 100% of the current intervals with scaled local spacing.
-          {p.physics === "scattering" &&
-            " Checks both changes in all three cross sections and final energy mismatch against 3%. PML thickness also varies."}
-          {p.physics === "wave" && p.pml > 0 ? " Z stays fixed to preserve PML depth." : ""}
-        </p>
-      )}
     </Group>
   );
 }
