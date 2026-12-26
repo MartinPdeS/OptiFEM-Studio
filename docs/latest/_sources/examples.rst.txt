@@ -9,6 +9,7 @@ meshes. Check convergence before using a value in a design.
    :maxdepth: 1
    :caption: Worked studies
 
+   Three interactive investigations <investigations>
    Polarization in a biaxial guide <biaxial>
    Eight engineering studies <flagships>
    Digital laboratory <laboratory>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Developer guide &#8212; OptiFEM Studio 0.27.0 documentation</title>
+    <title>Developer guide &#8212; OptiFEM Studio 0.28.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=09352719"></script>
+    <script src="_static/documentation_options.js?v=7cb79e26"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.27.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.28.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.27.0" />
+  <meta name="docsearch:version" content="0.28.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -491,6 +491,7 @@
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="examples.html">Examples</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l2"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
@@ -579,6 +580,34 @@ at the root of the Studio checkout, run</p>
 After a browser edit, run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">frontend</span></code> again and reload the page.
 The Python package serves the compiled files in <code class="docutils literal notranslate"><span class="pre">optifem_studio/assets/</span></code>.
 Edit the sources in <code class="docutils literal notranslate"><span class="pre">frontend/src/</span></code> and commit the regenerated bundle.</p>
+</section>
+<section id="example-catalog">
+<h2>Example catalog<a class="headerlink" href="#example-catalog" title="Link to this heading">#</a></h2>
+<p>Each built-in example has an <code class="docutils literal notranslate"><span class="pre">example.yml</span></code> and its thumbnail under
+<code class="docutils literal notranslate"><span class="pre">examples/&lt;name&gt;/</span></code>. The YAML is the source of the gallery name, category,
+description, ordering, caption and starting model. <code class="docutils literal notranslate"><span class="pre">schema_version</span></code> must be
+1; <code class="docutils literal notranslate"><span class="pre">kind</span></code> is <code class="docutils literal notranslate"><span class="pre">section</span></code>, <code class="docutils literal notranslate"><span class="pre">volume</span></code> or <code class="docutils literal notranslate"><span class="pre">guided</span></code>. Each <code class="docutils literal notranslate"><span class="pre">catalog_order</span></code>
+must be unique, and <code class="docutils literal notranslate"><span class="pre">new</span></code> must be a boolean. The thumbnail must be a PNG
+or WebP in the example’s own folder. The compiler rejects unknown model field
+names. It translates the readable names to the existing project format;
+<code class="docutils literal notranslate"><span class="pre">examples/schema-fields.json</span></code> records that mapping.</p>
+<p>For sections, lengths and centers are in µm and
+<code class="docutils literal notranslate"><span class="pre">study.wavelength_nanometers</span></code> is in nm. For volumes, <code class="docutils literal notranslate"><span class="pre">size_micrometers</span></code>,
+<code class="docutils literal notranslate"><span class="pre">center_micrometers</span></code> and <code class="docutils literal notranslate"><span class="pre">mesh_size_micrometers</span></code> use µm, as does
+<code class="docutils literal notranslate"><span class="pre">wavelength_micrometers</span></code>. Material refractive index and relative
+permittivity are dimensionless. Material conductivity, thermal coefficients,
+source terms and the flow controls use the units and ranges shown in the
+corresponding Studio editor and described in <a class="reference internal" href="materials.html"><span class="doc">Material library</span></a>, <a class="reference internal" href="drawing.html"><span class="doc">Draw a project from scratch</span></a>
+and <a class="reference internal" href="volume.html"><span class="doc">Solve a three-dimensional volume</span></a>; equations use SI coefficients as described in
+<a class="reference internal" href="workspace.html"><span class="doc">Workspace and project files</span></a>. Some fields, such as a boundary <code class="docutils literal notranslate"><span class="pre">value</span></code> or <code class="docutils literal notranslate"><span class="pre">duration</span></code>,
+have units that depend on the physics and study. Check that context before
+copying them. Studio validates supported project values in the section and
+volume parsers and at the solver boundary.</p>
+<p>After editing an example, run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">tools/compile_examples.py</span></code> and
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">frontend</span></code>. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">previews</span></code> recomputes the original thumbnail style
+from the models and writes the images back to their example folders. Review
+the field, image and caption before committing. The compiled JSON is bundled
+into the installed application, so the gallery works offline.</p>
 </section>
 <section id="follow-a-solve">
 <h2>Follow a solve<a class="headerlink" href="#follow-a-solve" title="Link to this heading">#</a></h2>
@@ -696,6 +725,7 @@ and check the built guide at <code class="docutils literal notranslate"><span cl
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-from-source">Run from source</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-catalog">Example catalog</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#follow-a-solve">Follow a solve</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-change-a-field-component">Example change: a field component</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-components-and-releases">Shared components and releases</a></li>
