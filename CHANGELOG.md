@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-26
+
 - Simplify Study in 2D and 3D with contextual solve modes, solver settings and resource estimates where available.
 - Move mesh convergence to Mesh, solution checks and parameter sliders to Results, saved 3D configurations to Runs and the app builder to Publish.
 - Use OptiFEM 0.31 for automatic planar mesh repair and protected end planes in compatible 3D scalar studies. Reject local triangle refinement that worsens minimum quality or increases the poor element count.
@@ -243,7 +245,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.25.0
 [0.24.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.24.0
 [0.23.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.23.0
 [0.22.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.2
