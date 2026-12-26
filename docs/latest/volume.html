@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.26.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.27.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=6dfaf75d"></script>
+    <script src="_static/documentation_options.js?v=09352719"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.27.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.26.0" />
+  <meta name="docsearch:version" content="0.27.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -600,7 +600,7 @@ screen the navigation moves above the canvas.
 <strong>Checks</strong> groups findings by destination. Select a finding to open
 the relevant settings. After solving, <strong>Runs</strong> opens saved solutions
 and derived fields. <strong>Publish</strong> is available in <strong>Results</strong>.</p>
-<p>Inspectors float above the model. Draw the model in
+<p>The desktop sidebar stays fixed across tabs. Draw the model in
 <strong>Geometry</strong>. Open <strong>Physics</strong> to choose equations and
 boundary conditions. In <strong>Materials</strong>, select a region and open the
 <a class="reference internal" href="materials.html"><span class="doc">material library</span></a> to assign properties. <strong>Mesh</strong> controls resolution, <strong>Study</strong> configures
@@ -992,12 +992,13 @@ The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use <strong>Slice</strong> with
 <strong>Raw elements</strong> to inspect discontinuous cell data.</p>
-<p>Drag an inspector by its title and resize it from the left edge.
+<p>Choose <strong>Unpin sidebar</strong> to drag the inspector by its title or resize it
+from the left edge. <strong>Pin sidebar</strong> restores the fixed layout.
 Studio remembers the position and width for each workspace in this
 browser. Double-click the title to reset them. Use the title button
 or Shift+F to minimize or restore the inspector. Mesh starts with the
 presets on the canvas. In <strong>Elements</strong>, select a solid to adjust its
-spacing directly. Open <strong>Mesh settings</strong> for axis intervals, quality
+spacing directly. Use the sidebar for axis intervals, quality
 and convergence controls. The active measurement tab collapses its
 drawer independently.</p>
 <p>The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
@@ -1259,9 +1260,13 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. <strong>Automatic</strong> switches to matrix-free GMRES above
-2,000 base cells or 16,000 fitted tetrahedra including the absorber.
-Explicit direct and assembled iterative choices retain these limits.
+transmission to exceed unity. <strong>Automatic</strong> shares its solver plan with the engine.
+Narrow layered guides with 8,000–40,000 tetrahedra, at least 32
+equally populated z planes of up to 100 vertices and no skipped layers
+use auxiliary GMRES with SciPy or direct LU without it. Other guides
+above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct and
+assembled iterative choices retain the limits of 2,000 base cells and
+16,000 tetrahedra including the absorber.
 Automatic, matrix-free and auxiliary plans check a third of available RAM
 with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
 guarantee convergence or prevent an allocation failure.
@@ -1578,6 +1583,28 @@ Keep the same field scale when comparing views. In <strong>Publish</strong>, ope
 to three columns and export a PNG. Captures preserve the displayed
 view at the time of capture.</p>
 </section>
+<section id="inspect-and-present-a-3d-assembly">
+<h3>Inspect and present a 3D assembly<a class="headerlink" href="#inspect-and-present-a-3d-assembly" title="Link to this heading">#</a></h3>
+<p>Select a body in <strong>Geometry</strong>. <strong>Show dimensions</strong> keeps measurements
+visible with the move tool. Double-click an unbound value to edit it.
+The bright silhouette follows the selected solid and ignores mouse clicks.</p>
+<p>Choose <strong>Presentation view</strong> in the camera controls and open <strong>Assembly
+appearance</strong>. Adjust <strong>Explode</strong> and choose a direction, or isolate a
+selected component. The offsets and opacity affect the display only.
+Contact shadows use ambient occlusion on compatible GPUs for opaque
+assemblies. The results renderer preserves the quantitative color scale.</p>
+<p>For three simultaneous cuts, solve and choose <strong>Slice</strong>. Enable <strong>Three
+planes</strong> in <strong>Plot settings</strong>. Select X, Y or Z and move the slider.
+Each plane retains its own position. Linked comparisons share these settings.
+Use <strong>Figure legend</strong> to name the exported 3D quantity. The PNG retains
+the field unit and numerical color scale.</p>
+<p>In presentation view or a 3D result, open <strong>Camera path</strong> and choose
+<strong>Add view</strong>. Orbit or zoom, reopen the control and add up to eight views.
+Set the time per move, preview and export. Video records the main 3D canvas
+at its current resolution, excluding HTML labels and controls. The browser
+chooses an available WebM or MP4 encoder. Keyframes last for the current
+view session.</p>
+</section>
 </section>
 </section>
 
@@ -1650,6 +1677,7 @@ view at the time of capture.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#benchmark-the-scalar-presets">Benchmark the scalar presets</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#assembly-contacts">Assembly contacts</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-and-compare-results">Edit a solid and compare results</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-and-present-a-3d-assembly">Inspect and present a 3D assembly</a></li>
 </ul>
 </li>
 </ul>

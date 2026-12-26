@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.26.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.27.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=6dfaf75d"></script>
+    <script src="_static/documentation_options.js?v=09352719"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -50,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.27.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.26.0" />
+  <meta name="docsearch:version" content="0.27.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -647,7 +647,11 @@ Section archives also capture pending jobs and sweep samples. Volume
 archives capture configurations and the displayed camera. Guided studies
 store the inputs and current plot output. Editing a solved model can
 make the displayed data stale. Check the original inputs before comparing.</p>
-<p>The archive is gzip-compressed UTF-8 JSON with schema <code class="docutils literal notranslate"><span class="pre">ofem/1</span></code>.
+<p>The archive is gzip-compressed UTF-8 JSON with schema <code class="docutils literal notranslate"><span class="pre">ofem/2</span></code>.
+The browser and batch solver reject earlier archives. Keep the originating
+version to read those files. Section and volume models use dimensions 2 and 3
+respectively. The browser also supports guided studies. Batch JSON files
+contain resolved model inputs only.
 Studio limits expanded archives to 256 MiB and model inputs to 128 KiB.
 Open only trusted projects. Old JSON project files are unsupported.
 Raw field JSON is a data export. Browser recovery and local drawing

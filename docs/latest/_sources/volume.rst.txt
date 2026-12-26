@@ -56,7 +56,7 @@ screen the navigation moves above the canvas.
 the relevant settings. After solving, **Runs** opens saved solutions
 and derived fields. **Publish** is available in **Results**.
 
-Inspectors float above the model. Draw the model in
+The desktop sidebar stays fixed across tabs. Draw the model in
 **Geometry**. Open **Physics** to choose equations and
 boundary conditions. In **Materials**, select a region and open the
 :doc:`material library <materials>` to assign properties. **Mesh** controls resolution, **Study** configures
@@ -472,12 +472,13 @@ Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use **Slice** with
 **Raw elements** to inspect discontinuous cell data.
 
-Drag an inspector by its title and resize it from the left edge.
+Choose **Unpin sidebar** to drag the inspector by its title or resize it
+from the left edge. **Pin sidebar** restores the fixed layout.
 Studio remembers the position and width for each workspace in this
 browser. Double-click the title to reset them. Use the title button
 or Shift+F to minimize or restore the inspector. Mesh starts with the
 presets on the canvas. In **Elements**, select a solid to adjust its
-spacing directly. Open **Mesh settings** for axis intervals, quality
+spacing directly. Use the sidebar for axis intervals, quality
 and convergence controls. The active measurement tab collapses its
 drawer independently.
 
@@ -766,9 +767,13 @@ fall below one even without absorption. Hover over the input wave or
 focus it with Tab to inspect the wall conditions. Check power balance and convergence with
 mesh density, lead length and PML thickness. A small algebraic residual
 alone cannot establish accuracy. A coarse PML can cause the apparent
-transmission to exceed unity. **Automatic** switches to matrix-free GMRES above
-2,000 base cells or 16,000 fitted tetrahedra including the absorber.
-Explicit direct and assembled iterative choices retain these limits.
+transmission to exceed unity. **Automatic** shares its solver plan with the engine.
+Narrow layered guides with 8,000–40,000 tetrahedra, at least 32
+equally populated z planes of up to 100 vertices and no skipped layers
+use auxiliary GMRES with SciPy or direct LU without it. Other guides
+above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct and
+assembled iterative choices retain the limits of 2,000 base cells and
+16,000 tetrahedra including the absorber.
 Automatic, matrix-free and auxiliary plans check a third of available RAM
 with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
 guarantee convergence or prevent an allocation failure.
@@ -1116,3 +1121,29 @@ Keep the same field scale when comparing views. In **Publish**, open
 **Figure panels**, capture up to six views, edit captions, choose one
 to three columns and export a PNG. Captures preserve the displayed
 view at the time of capture.
+
+Inspect and present a 3D assembly
+---------------------------------
+
+Select a body in **Geometry**. **Show dimensions** keeps measurements
+visible with the move tool. Double-click an unbound value to edit it.
+The bright silhouette follows the selected solid and ignores mouse clicks.
+
+Choose **Presentation view** in the camera controls and open **Assembly
+appearance**. Adjust **Explode** and choose a direction, or isolate a
+selected component. The offsets and opacity affect the display only.
+Contact shadows use ambient occlusion on compatible GPUs for opaque
+assemblies. The results renderer preserves the quantitative color scale.
+
+For three simultaneous cuts, solve and choose **Slice**. Enable **Three
+planes** in **Plot settings**. Select X, Y or Z and move the slider.
+Each plane retains its own position. Linked comparisons share these settings.
+Use **Figure legend** to name the exported 3D quantity. The PNG retains
+the field unit and numerical color scale.
+
+In presentation view or a 3D result, open **Camera path** and choose
+**Add view**. Orbit or zoom, reopen the control and add up to eight views.
+Set the time per move, preview and export. Video records the main 3D canvas
+at its current resolution, excluding HTML labels and controls. The browser
+chooses an available WebM or MP4 encoder. Keyframes last for the current
+view session.

@@ -104,7 +104,11 @@ archives capture configurations and the displayed camera. Guided studies
 store the inputs and current plot output. Editing a solved model can
 make the displayed data stale. Check the original inputs before comparing.
 
-The archive is gzip-compressed UTF-8 JSON with schema ``ofem/1``.
+The archive is gzip-compressed UTF-8 JSON with schema ``ofem/2``.
+The browser and batch solver reject earlier archives. Keep the originating
+version to read those files. Section and volume models use dimensions 2 and 3
+respectively. The browser also supports guided studies. Batch JSON files
+contain resolved model inputs only.
 Studio limits expanded archives to 256 MiB and model inputs to 128 KiB.
 Open only trusted projects. Old JSON project files are unsupported.
 Raw field JSON is a data export. Browser recovery and local drawing

@@ -1,8 +1,9 @@
 Capability matrix
 =================
 
-This inventory covers six repositories. The versions identify the code
-reviewed for this page. See :doc:`engineering` for operating instructions and limits.
+This inventory covers six repositories. The versions identify the tagged baselines.
+Studio 0.27 requires the OptiFEM 0.33 series for cubic vector waveguide fields and
+curved inclusion meshes. See :doc:`engineering` for operating instructions and limits.
 
 Evidence levels
 ---------------
@@ -22,7 +23,7 @@ No row below claims experimental validation or production qualification.
    * - Repository
      - Implemented and checked
      - Boundary or missing evidence
-   * - `OptiFEM 0.28.0 <https://github.com/MartinPdeS/OptiFEM/tree/v0.28.0>`__
+   * - `OptiFEM 0.33.0 <https://github.com/MartinPdeS/OptiFEM/tree/v0.33.0>`__
      - Verified numerical references in ``validation/reference_cases.py``.
        ``validation/report.py`` generates a report and supports comparison
        against a baseline. The benchmark workflow records scaling results.
@@ -35,7 +36,7 @@ No row below claims experimental validation or production qualification.
      - Missing a measured shedding-frequency comparison with matching blockage,
        Reynolds number and inlet profile. The planar model cannot resolve
        three-dimensional turbulence.
-   * - `OptiFEM Studio 0.22.2 <https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.22.2>`__
+   * - `OptiFEM Studio 0.27.0 <https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.27.0>`__
      - Verification exports, design studies, comparison views and reporting.
        ``tests/browser_smoke.py`` exercises workflows in Chromium.
      - Coverage depends on the physics and available solver outputs.
@@ -47,17 +48,17 @@ No row below claims experimental validation or production qualification.
      - Missing multi-resonance fitting and experimental validation of Q.
        The preview cache reuses matching estimates only. Changed shapes
        still need a fresh coarse solve.
-   * - `Scientific-Mesh 0.4.0 <https://github.com/MartinPdeS/Scientific-Mesh/tree/v0.4.0>`__
+   * - `Scientific-Mesh 0.6.0 <https://github.com/MartinPdeS/Scientific-Mesh/tree/v0.6.0>`__
      - Goal refinement, boundary layers and interface repair in
        ``tests/test_mesh.py``. Sphere convergence in ``tests/test_native.py``.
      - These tests cover selected geometries. Check interface preservation
        and element quality on each imported model.
-   * - `Scientific-CAD 0.4.0 <https://github.com/MartinPdeS/Scientific-CAD/tree/v0.4.0>`__
+   * - `Scientific-CAD 0.5.0 <https://github.com/MartinPdeS/Scientific-CAD/tree/v0.5.0>`__
      - Implicit Boolean fields and sketch tests in ``tests/test_native.py``.
        STEP face recovery and IGES tests in ``tests/test_geometry.py``.
      - File exchange uses an optional backend. Face recovery after arbitrary
        topology changes is unverified.
-   * - `Scientific-Renderer 0.3.0 <https://github.com/MartinPdeS/Scientific-Renderer/tree/v0.3.0>`__
+   * - `Scientific-Renderer 0.4.0 <https://github.com/MartinPdeS/Scientific-Renderer/tree/v0.4.0>`__
      - Standalone rendering layers and stream tubes tested in ``frontend/check.mjs``.
      - Layer tests cannot establish solver accuracy or GPU compatibility
        on every device.

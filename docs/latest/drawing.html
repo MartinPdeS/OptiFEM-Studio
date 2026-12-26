@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.26.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.27.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=6dfaf75d"></script>
+    <script src="_static/documentation_options.js?v=09352719"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.27.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.26.0" />
+  <meta name="docsearch:version" content="0.27.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -582,7 +582,8 @@ Hold Command on macOS or Ctrl on Windows or Linux and drag a corner
 to resize. On touchscreens, drag the corner directly.
 Center, reflect or rotate the selection with the buttons below its
 name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
-Press F to fit the view. Drag the inspector by its title and resize
+Press F to fit the view. The desktop sidebar stays fixed across tabs.
+Choose <strong>Unpin sidebar</strong> to drag the inspector by its title and resize
 from the inner edge. Double-click the title to restore its position.
 Use the title button or Shift+F to minimize or restore the inspector.
 Mesh remembers its own open state. Click the active measurement tab to
@@ -644,7 +645,7 @@ peak has no percentage view.</p>
 <h2>Inspect the mesh and field<a class="headerlink" href="#inspect-the-mesh-and-field" title="Link to this heading">#</a></h2>
 <p>Open <strong>Mesh</strong> and choose <strong>Coarse</strong>, <strong>Medium</strong>, <strong>Fine</strong> or <strong>Extra Fine</strong> under
 the model. Click a triangle to refine its region with <strong>+</strong> and <strong>−</strong>.
-Open <strong>Mesh settings</strong> for resolution, quality and convergence controls.
+Use the sidebar for resolution, quality and convergence controls.
 Studio updates the mesh automatically. Steady 2D heat and electrical presets request 24, 64, 128 or 256 intervals
 on the longer side. In <strong>Current bottleneck</strong> this gives 20,480 triangles
 on Fine and 81,920 on Extra Fine. The fitted geometry determines the actual
@@ -1162,6 +1163,23 @@ groups and curves require conversion before export. Reopen the file
 with <strong>Open</strong> to check dimensions. Import recenters the layout and
 creates a fresh model without material or boundary assignments.</p>
 </section>
+<section id="optical-precision-and-figure-panels">
+<h2>Optical precision and figure panels<a class="headerlink" href="#optical-precision-and-figure-panels" title="Link to this heading">#</a></h2>
+<p>Select two modes in <strong>Study</strong> to see the absolute difference in their real
+effective indices and the beat length for resolved pairs. Select <strong>Mode
+splitting</strong> in the accuracy check to refine both fields together. The
+percentage describes a change between meshes. For nearly equal indices
+check the absolute gap in the engine before interpreting relative changes.</p>
+<p>With a compatible engine, <strong>Cubic</strong> increases the vector field degree.
+Memory and timing estimates extrapolate from lower orders. Adaptive
+quadratic and cubic optical studies on separated ellipses and circles can
+also use curved interfaces. Check for <strong>Optical interfaces</strong> in the
+metrics. Coupled temperature and bias fields retain the original geometry.
+The display still uses straight triangles for selection.</p>
+<p>In <strong>Publish</strong>, capture two to six figure panels. Give each a title and
+an optional legend before choosing the column count and exporting the PNG.
+The legend can describe the sample, wavelength or operating condition.</p>
+</section>
 </section>
 
 
@@ -1234,6 +1252,7 @@ creates a fresh model without material or boundary assignments.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#refine-and-compare-a-region">Refine and compare a region</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#channel-viscosity">Channel viscosity</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-vertices-and-exchange-layouts">Edit vertices and exchange layouts</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optical-precision-and-figure-panels">Optical precision and figure panels</a></li>
 </ul>
   </nav></div>
 
