@@ -156,8 +156,11 @@ stored energy for electrostatics and Joule power for DC or Joule heating.
 In 2D, **Mesh → Adaptive** also supports modes, channels, transient
 heat and custom equations. See :doc:`drawing` for the quantities checked.
 Use **Solution quality** after a solve to choose another available observable.
-Replace triangle-specific contacts with named surfaces first. Sweeps
-and transient 3D runs keep their own meshes.
+Replace triangle-specific contacts with named surfaces first. Sweeps retain their own meshes.
+For 3D transient heat and Joule studies, Studio refines globally and
+compares the peak excursion from the initial temperature. It checks
+the time step on the accepted mesh separately. Custom 3D equations
+use global refinement, a field mean and the equation residual.
 
 Studio tries up to four meshes. On an interior face it squares the jump
 in normal flux, multiplies by face measure and characteristic length,

@@ -617,8 +617,10 @@ visualization. Cross sections use quadrature on the solved field.
 
 **Study → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
-Automatic selection uses GMRES from 10,000 free unknowns, with
-overlapping vertex patches. A small imaginary shift stabilizes each
+With OptiFEM 0.35, automatic selection uses flexible GMRES
+for first-order meshes with 4,096 to 15,999 free unknowns. Otherwise
+it selects LU below 10,000 and GMRES above or at that threshold.
+The iterative methods use overlapping vertex patches. A small imaginary shift stabilizes each
 patch inverse. The residual uses the original system, and an unconverged
 solve raises an error. Automatic mode can retry with LU below 16,000
 unknowns. Both 3D
@@ -980,9 +982,9 @@ the endpoints serve as tolerance samples. Select a row in Results to
 inspect that field. The star identifies the best sampled setting.
 
 For scattering, **Adaptive** preserves physical absorber depth by increasing
-the grid and layer count together. Studio compares changes in all three
-cross sections against the larger of extinction and total radiated plus
-absorbed area. It checks energy mismatch and residual before accepting
+the grid and layer count together. Studio divides each cross-section change
+by the larger magnitude of that same area on the two meshes. An area
+that stays zero contributes zero. An entirely dark result cannot pass. It checks energy mismatch and residual before accepting
 the result. The six-layer cap can stop a study early. The engine's
 ``verify_scattering`` also checks independent domain and absorber changes.
 

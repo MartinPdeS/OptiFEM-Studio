@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.28.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.29.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7cb79e26"></script>
+    <script src="_static/documentation_options.js?v=18784e62"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.28.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,12 +58,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Capability matrix" href="capabilities.html" />
+    <link rel="next" title="Five engineering workflows" href="flagship_workflows.html" />
     <link rel="prev" title="Design and convergence" href="studies.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.28.0" />
+  <meta name="docsearch:version" content="0.29.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -488,6 +488,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul></div>
   
@@ -726,8 +727,11 @@ stored energy for electrostatics and Joule power for DC or Joule heating.
 In 2D, <strong>Mesh → Adaptive</strong> also supports modes, channels, transient
 heat and custom equations. See <a class="reference internal" href="drawing.html"><span class="doc">Draw a project from scratch</span></a> for the quantities checked.
 Use <strong>Solution quality</strong> after a solve to choose another available observable.
-Replace triangle-specific contacts with named surfaces first. Sweeps
-and transient 3D runs keep their own meshes.</p>
+Replace triangle-specific contacts with named surfaces first. Sweeps retain their own meshes.
+For 3D transient heat and Joule studies, Studio refines globally and
+compares the peak excursion from the initial temperature. It checks
+the time step on the accepted mesh separately. Custom 3D equations
+use global refinement, a field mean and the equation residual.</p>
 <p>Studio tries up to four meshes. On an interior face it squares the jump
 in normal flux, multiplies by face measure and characteristic length,
 then splits the contribution equally between the adjacent elements.
@@ -941,11 +945,11 @@ connectivity and field values.</p>
       </div>
     </a>
     <a class="right-next"
-       href="capabilities.html"
+       href="flagship_workflows.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Capability matrix</p>
+        <p class="prev-next-title">Five engineering workflows</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Capability matrix &#8212; OptiFEM Studio 0.28.0 documentation</title>
+    <title>Capability matrix &#8212; OptiFEM Studio 0.29.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7cb79e26"></script>
+    <script src="_static/documentation_options.js?v=18784e62"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.28.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -59,11 +59,11 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Experiments in 2D and 3D" href="examples.html" />
-    <link rel="prev" title="Verification and design" href="engineering.html" />
+    <link rel="prev" title="Five engineering workflows" href="flagship_workflows.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.28.0" />
+  <meta name="docsearch:version" content="0.29.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -488,6 +488,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Capabilities and evidence</a></li>
 </ul></div>
   
@@ -555,7 +556,7 @@
   <section id="capability-matrix">
 <h1>Capability matrix<a class="headerlink" href="#capability-matrix" title="Link to this heading">#</a></h1>
 <p>This inventory covers six repositories. The versions identify the tagged baselines.
-Studio 0.28 requires the OptiFEM 0.34 series for optical mode tracking and
+Studio 0.29 requires the OptiFEM 0.35 series for optical mode tracking and
 recovery during sweeps. See <a class="reference internal" href="engineering.html"><span class="doc">Verification and design</span></a> for operating instructions and limits.</p>
 <section id="evidence-levels">
 <h2>Evidence levels<a class="headerlink" href="#evidence-levels" title="Link to this heading">#</a></h2>
@@ -579,7 +580,7 @@ No row below claims experimental validation or production qualification.
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/tree/v0.34.0">OptiFEM 0.34.0</a></p></td>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/tree/v0.35.0">OptiFEM 0.35.0</a></p></td>
 <td><p>Verified numerical references in <code class="docutils literal notranslate"><span class="pre">validation/reference_cases.py</span></code>.
 <code class="docutils literal notranslate"><span class="pre">validation/report.py</span></code> generates a report and supports comparison
 against a baseline. The benchmark workflow records scaling results.</p></td>
@@ -594,7 +595,7 @@ at two resolutions in <code class="docutils literal notranslate"><span class="pr
 Reynolds number and inlet profile. The planar model cannot resolve
 three-dimensional turbulence.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference external" href="https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.28.0">OptiFEM Studio 0.28.0</a></p></td>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/MartinPdeS/OptiFEM-Studio/tree/v0.29.0">OptiFEM Studio 0.29.0</a></p></td>
 <td><p>Verification exports, design studies, comparison views and reporting.
 <code class="docutils literal notranslate"><span class="pre">tests/browser_smoke.py</span></code> exercises workflows in Chromium.</p></td>
 <td><p>Coverage depends on the physics and available solver outputs.
@@ -656,12 +657,12 @@ implementation and tests before treating a capability as missing.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="engineering.html"
+       href="flagship_workflows.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Verification and design</p>
+        <p class="prev-next-title">Five engineering workflows</p>
       </div>
     </a>
     <a class="right-next"

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Digital laboratory &#8212; OptiFEM Studio 0.28.0 documentation</title>
+    <title>Digital laboratory &#8212; OptiFEM Studio 0.29.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7cb79e26"></script>
+    <script src="_static/documentation_options.js?v=18784e62"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.28.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.28.0" />
+  <meta name="docsearch:version" content="0.29.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -584,43 +584,47 @@ to the Studio URL. Use <strong>Reset</strong> between experiments.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Flow cytometer (<code class="docutils literal notranslate"><span class="pre">?experiment=sheath</span></code>)</p></td>
+<tr class="row-even"><td><p>Splitter (<code class="docutils literal notranslate"><span class="pre">?experiment=splitter</span></code>)</p></td>
+<td><p>Select <strong>Target a 70/30 split</strong>.</p></td>
+<td><p>Compare the two transmitted modes and reflected power.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Flow cytometer (<code class="docutils literal notranslate"><span class="pre">?experiment=sheath</span></code>)</p></td>
 <td><p>Increase both sheath rates.</p></td>
 <td><p>Compare detector span, 27 crossings and total outlet flow.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Spiral (<code class="docutils literal notranslate"><span class="pre">?experiment=spiral</span></code>)</p></td>
+<tr class="row-even"><td><p>Spiral (<code class="docutils literal notranslate"><span class="pre">?experiment=spiral</span></code>)</p></td>
 <td><p>Increase bead radius.</p></td>
 <td><p>Compare centrifugal slip with the exact arc integral. Secondary drift is prescribed.</p></td>
 </tr>
-<tr class="row-even"><td><p>Wake (<code class="docutils literal notranslate"><span class="pre">?experiment=wake</span></code>)</p></td>
+<tr class="row-odd"><td><p>Wake (<code class="docutils literal notranslate"><span class="pre">?experiment=wake</span></code>)</p></td>
 <td><p>Play the frames, then reduce Reynolds number.</p></td>
 <td><p>Compare signed vorticity with the same scale. <strong>Video HD</strong> records the 32 solved frames.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Optical trap (<code class="docutils literal notranslate"><span class="pre">?experiment=flow_trap</span></code>)</p></td>
+<tr class="row-even"><td><p>Optical trap (<code class="docutils literal notranslate"><span class="pre">?experiment=flow_trap</span></code>)</p></td>
 <td><p>Double the carrier speed.</p></td>
 <td><p>Offset doubles for the same calibrated spring and bead.</p></td>
 </tr>
-<tr class="row-even"><td><p>Nanoparticle (<code class="docutils literal notranslate"><span class="pre">?experiment=nanothermal</span></code>)</p></td>
+<tr class="row-odd"><td><p>Nanoparticle (<code class="docutils literal notranslate"><span class="pre">?experiment=nanothermal</span></code>)</p></td>
 <td><p>Double irradiance at 532 nm.</p></td>
 <td><p>Compare the radial integral with the infinite-water temperature rise.</p></td>
 </tr>
-<tr class="row-odd"><td><p>GPU (<code class="docutils literal notranslate"><span class="pre">?experiment=gpu</span></code>)</p></td>
+<tr class="row-even"><td><p>GPU (<code class="docutils literal notranslate"><span class="pre">?experiment=gpu</span></code>)</p></td>
 <td><p>Halve coolant flow.</p></td>
 <td><p>Outlet temperature rise doubles at constant power and heat capacity.</p></td>
 </tr>
-<tr class="row-even"><td><p>Biosensor (<code class="docutils literal notranslate"><span class="pre">?experiment=biosensor</span></code>)</p></td>
+<tr class="row-odd"><td><p>Biosensor (<code class="docutils literal notranslate"><span class="pre">?experiment=biosensor</span></code>)</p></td>
 <td><p>Set the index to 1.33.</p></td>
 <td><p>The perturbative resonance shift vanishes at the reference index.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Cell sorter (<code class="docutils literal notranslate"><span class="pre">?experiment=sorting</span></code>)</p></td>
+<tr class="row-even"><td><p>Cell sorter (<code class="docutils literal notranslate"><span class="pre">?experiment=sorting</span></code>)</p></td>
 <td><p>Reverse the dielectric contrast.</p></td>
 <td><p>The trajectory mirrors about the channel center.</p></td>
 </tr>
-<tr class="row-even"><td><p>MEMS mirror (<code class="docutils literal notranslate"><span class="pre">?experiment=bimorph</span></code>)</p></td>
+<tr class="row-odd"><td><p>MEMS mirror (<code class="docutils literal notranslate"><span class="pre">?experiment=bimorph</span></code>)</p></td>
 <td><p>Heat the bilayer.</p></td>
 <td><p>Compare numerical tip displacement with the constant-curvature solution.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Interferometer (<code class="docutils literal notranslate"><span class="pre">?experiment=mzi</span></code>)</p></td>
+<tr class="row-even"><td><p>Interferometer (<code class="docutils literal notranslate"><span class="pre">?experiment=mzi</span></code>)</p></td>
 <td><p>Double the bias.</p></td>
 <td><p>Check the two ideal output powers sum to 100% as the phase changes.</p></td>
 </tr>
@@ -666,7 +670,7 @@ still changes. A conservation check can pass even on an inadequate mesh.</p>
 </section>
 <section id="eight-experiments">
 <h2>Eight experiments<a class="headerlink" href="#eight-experiments" title="Link to this heading">#</a></h2>
-<dl class="simple">
+<dl>
 <dt>Optical tweezers</dt><dd><p>Move <strong>Release</strong> to follow a 40 nm radius polystyrene bead starting
 0.6 beam waists from the focus. The deterministic Stokes model uses
 water viscosity 0.89 mPa s. At 60 mW, finite differences approach the
@@ -681,6 +685,22 @@ in one conducting channel. At equal targets, the default design
 transmits about 49.43% and 49.21%. Reflections account for the rest.
 The history tracks accepted steps on a fixed mesh. Recheck the
 design after meshing or converting fractional fill into solid material.</p>
+<figure class="align-default" id="id3">
+<img alt="Electric field, initial and optimized modal powers, and accepted steps" src="_images/splitter-study.png" />
+<figcaption>
+<p><span class="caption-text">The target markers indicate 70% and 30% of incident power. With
+a 160 nm filter and ten steps the outputs reach 69.40% and 29.56%.
+About 1.03% returns through the input port.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Open <strong>Seed gradient</strong> to inspect three independent signed directions
+at steps of 0.0001 and 0.00005 in raw fill. Each centered derivative
+must agree within 1e-9 plus 1e-5 times its magnitude. The check
+differentiates the objective at the projected seed. A perturbation
+can cross the fill cap or switch the worst fabrication scenario.
+Inspect flagged comparisons before interpreting a design.
+<strong>Export JSON</strong> includes the checks at full precision.
+See <a class="reference internal" href="developers.html"><span class="doc">Developer guide</span></a> to run a second optimizer.</p>
 </dd>
 <dt>Thermo-optic microring</dt><dd><p>Select <strong>Temperature rise</strong>, turn off the heater and inspect the
 residual optical heating. The 4 µm square contains a ring of mean
@@ -829,10 +849,10 @@ Saturation is excluded.</p></li>
 time to inspect the 27 paths crossing the detector at 225 µm. Switch to
 speed or pressure to see the midplane. Export <strong>Crossings CSV</strong> for
 individual particle IDs, arrival times and three-dimensional positions.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id4">
 <img alt="Three-dimensional particle trajectories passing two side ports and a downstream detector" src="_images/sheath-focusing.png" />
 <figcaption>
-<p><span class="caption-text">Compare the sample width with the pressure drop on each grid.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+<p><span class="caption-text">Compare the sample width with the pressure drop on each grid.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>Keep the sample at 2 nL/s and increase both sheath rates from 1.5 to
@@ -871,6 +891,63 @@ equation editor in either dimension. <strong>Nonlinear source</strong> adds a
 right-hand side in inverse seconds. Choose unit <code class="docutils literal notranslate"><span class="pre">1</span></code> for every unknown.
 For two fields u and v, use <code class="docutils literal notranslate"><span class="pre">k1*(v-u)</span></code> and <code class="docutils literal notranslate"><span class="pre">k1*(u-v)</span></code> for exchange.
 Keep a prescribed value or a linear reaction to anchor steady problems.</p>
+</section>
+<section id="material-allocation-and-measurement-fitting">
+<h2>Material allocation and measurement fitting<a class="headerlink" href="#material-allocation-and-measurement-fitting" title="Link to this heading">#</a></h2>
+<p>Open <strong>Device experiments → Inverse design</strong> with matching development
+builds that include OptiFEM’s <code class="docutils literal notranslate"><span class="pre">material_response</span></code>. Choose <strong>Photonic
+splitter</strong> for the separate mode-matching study.</p>
+<p>The 20 × 10 mm plate has a fixed left edge. For heat and electrical
+transport it has unit depth and receives 1 W or 1 A distributed over
+the upper half of the right edge. The 2 mm thick solid has Poisson
+ratio 0.3 and carries 1 N downwards across the entire right face.
+The objective is the load-weighted mean rise, voltage or downward
+displacement. Conductivity varies from 1 to 20 W/(m K) or 1 to 100 S/m.
+Young’s modulus varies from 1 to 70 GPa. Each coefficient interpolates
+between its endpoints with the square of the local material fraction.</p>
+<p>The duct restrictor minimizes volumetric flow under a pressure gradient
+of 1 Pa/m. Fully developed axial flow vanishes on all four walls.
+Dynamic viscosity varies from 1 to 10 mPa s across the section. The
+calibration mode assumes a uniform viscosity and uses Pa/m and m³/s.</p>
+<p>The 12 × 6 design grid stays fixed. A normalized cone filter with
+weights max(0, radius + 1 − distance) smooths design variables before
+a sigmoid maps them into fractions. A common shift preserves the chosen
+mean exactly up to roundoff. Margin columns stay uniform. A bias of
+10 tests opposite linear ramps from −0.10 to +0.10 in the unfiltered
+logits along the vertical axis. This is a sensitivity scenario, without
+a probability model. The optimizer minimizes the largest sampled
+response divided by the nominal uniform response. The curve shows
+accepted steps. Two directions at two centered step sizes check the
+nominal gradient before optimization.</p>
+<p>The mesh badge compares nominal final responses after doubling all
+mesh intervals at fixed design. For scalar models it uses the larger
+of the last two relative changes across four grids. Mesh history gives
+a Richardson correction only for monotone changes with stable positive
+observed orders. For the 3D solid it checks one change between two
+grids to limit memory. Each change uses the finer response as denominator.
+A pass cannot establish convergence or validate the material law.
+Save the JSON for the inputs, design, gradient audit, scenario losses
+and mesh comparison. <strong>Reopen saved inputs</strong> restores the settings
+or original measurements. Rerun to recompute the results.</p>
+<p>For <strong>Fit measurements</strong>, replace the synthetic CSV. The calibration
+model uses a uniform specimen and a full right-edge load, including
+for the plate. For example, use watts and kelvin for the heat spreader.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>load,response,sigma,set
+0,300,0.01,fit
+1,300.2,0.01,fit
+2,300.4,0.01,fit
+3,300.6,0.01,test
+</pre></div>
+</div>
+<p>The predicted response equals an offset plus load times the unit
+coefficient FEM response divided by the fitted coefficient. Weighted
+least squares estimates the offset and slope using only fit rows.
+This example recovers 10 W/(m K). The reported standard error uses
+first-order propagation with independent known response uncertainties
+and exact loads. It excludes geometry, model and discretization error.
+A scaled condition number above 10⁸ or a nonpositive slope stops the
+fit. Inspect held-out root mean square error in response units and
+signed residuals divided by sigma before using a fitted coefficient.</p>
 </section>
 </section>
 
@@ -935,6 +1012,7 @@ Keep a prescribed value or a linear reaction to anchor steady problems.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#field-experiments">Field experiments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#d-sheath-focusing">3D sheath focusing</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#detector-and-flow-experiments">Detector and flow experiments</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#material-allocation-and-measurement-fitting">Material allocation and measurement fitting</a></li>
 </ul>
   </nav></div>
 

@@ -23,6 +23,17 @@ After a browser edit, run ``make frontend`` again and reload the page.
 The Python package serves the compiled files in ``optifem_studio/assets/``.
 Edit the sources in ``frontend/src/`` and commit the regenerated bundle.
 
+Coordinated wheel tests
+-----------------------
+
+For a development engine that has not been released yet, run **Wheel
+smoke test** manually on the Studio branch and supply the full lowercase
+OptiFEM commit SHA in ``engine_commit``. The job builds the paired wheels
+and checks both new engine entry points before running Studio tests
+outside the checkout. The matrix covers Python 3.12 through 3.14 on
+Linux, Windows and macOS. Leave the input empty to exercise the minimum
+supported engine. Release tags always use published wheels.
+
 Example catalog
 ---------------
 
@@ -117,3 +128,41 @@ Shared components and releases
 * **Packaging.** Match the engine version range in ``pyproject.toml``
   and ``conda.recipe/meta.yaml``. Run ``make release-check PYTHON=python``
   and check the built guide at ``build/docs/index.html``.
+
+
+Check a design derivative
+-------------------------
+
+Run ``python tools/splitter_design.py`` from an editable Studio checkout.
+The example uses a 2 µm by 1.2 µm conducting guide at a vacuum wavelength
+of 1 µm. A grid with 24 by 16 subdivisions resolves the two transmitted modes.
+The objective is their mean squared power error relative to 70% and 30%
+of incident power. Each variable controls the continuous fill of one
+triangle before the 160 nm spatial filter.
+
+.. literalinclude:: ../../tools/splitter_design.py
+   :language: python
+
+The bounded L-BFGS run reaches about 69.83% and 29.53% at its ten-step
+limit. Studio uses projected descent to support an area-weighted fill
+cap. The two paths use the same reciprocal port derivatives. The stopping
+point can differ. The checks concern the fixed discrete objective.
+For independent physical comparisons see the
+`fiber and sphere measurements <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md>`__
+and the `Maxwell timings <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__.
+
+For another physics model, pass a callback to
+``optifem_studio.sensitivity.SensitivityStudy``. Given a real parameter
+vector, return either the objective and gradient or a ``Linearization``
+of the solved residual F(u,p) = 0. Supply the objective value, state
+derivative g with dJ = Re(gᴴ du), explicit parameter derivative,
+a solve for Fᵤᴴ λ = g and the action Fₚᴴ λ. Include source and boundary
+derivatives. Use a real block system for a residual that is not
+complex-linear in the state increment. OptiFEM subtracts the real
+pullback from the explicit derivative. Use physically scaled directions
+and an interior point for centered differences.
+
+.. literalinclude:: ../../tests/test_sensitivity.py
+   :language: python
+   :start-at: import numpy as np
+   :end-before: def test_wrong_derivative

@@ -1,6 +1,8 @@
 Eight engineering studies
 =========================
 
+For studies with adjustable targets, see :doc:`flagship_workflows`.
+
 Search **flagship** on the home screen. Open a model and choose
 **Experiments**. Select a setting under the plot, predict the response,
 then click **Run experiment**. The filled points are rounded reference

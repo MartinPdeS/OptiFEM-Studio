@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Developer guide &#8212; OptiFEM Studio 0.28.0 documentation</title>
+    <title>Developer guide &#8212; OptiFEM Studio 0.29.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=7cb79e26"></script>
+    <script src="_static/documentation_options.js?v=18784e62"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.28.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.28.0" />
+  <meta name="docsearch:version" content="0.29.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -487,6 +487,7 @@
 <li class="toctree-l2"><a class="reference internal" href="presets.html">Optical presets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l2"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l2"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul>
 </details></li>
@@ -580,6 +581,16 @@ at the root of the Studio checkout, run</p>
 After a browser edit, run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">frontend</span></code> again and reload the page.
 The Python package serves the compiled files in <code class="docutils literal notranslate"><span class="pre">optifem_studio/assets/</span></code>.
 Edit the sources in <code class="docutils literal notranslate"><span class="pre">frontend/src/</span></code> and commit the regenerated bundle.</p>
+</section>
+<section id="coordinated-wheel-tests">
+<h2>Coordinated wheel tests<a class="headerlink" href="#coordinated-wheel-tests" title="Link to this heading">#</a></h2>
+<p>For a development engine that has not been released yet, run <strong>Wheel
+smoke test</strong> manually on the Studio branch and supply the full lowercase
+OptiFEM commit SHA in <code class="docutils literal notranslate"><span class="pre">engine_commit</span></code>. The job builds the paired wheels
+and checks both new engine entry points before running Studio tests
+outside the checkout. The matrix covers Python 3.12 through 3.14 on
+Linux, Windows and macOS. Leave the input empty to exercise the minimum
+supported engine. Release tags always use published wheels.</p>
 </section>
 <section id="example-catalog">
 <h2>Example catalog<a class="headerlink" href="#example-catalog" title="Link to this heading">#</a></h2>
@@ -682,6 +693,85 @@ and <code class="docutils literal notranslate"><span class="pre">conda.recipe/me
 and check the built guide at <code class="docutils literal notranslate"><span class="pre">build/docs/index.html</span></code>.</p></li>
 </ul>
 </section>
+<section id="check-a-design-derivative">
+<h2>Check a design derivative<a class="headerlink" href="#check-a-design-derivative" title="Link to this heading">#</a></h2>
+<p>Run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">tools/splitter_design.py</span></code> from an editable Studio checkout.
+The example uses a 2 µm by 1.2 µm conducting guide at a vacuum wavelength
+of 1 µm. A grid with 24 by 16 subdivisions resolves the two transmitted modes.
+The objective is their mean squared power error relative to 70% and 30%
+of incident power. Each variable controls the continuous fill of one
+triangle before the 160 nm spatial filter.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="sd">"""Design a nominal 70/30 mode splitter and verify its seed gradient."""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.splitter</span><span class="w"> </span><span class="kn">import</span> <span class="n">splitter_study</span>
+
+<span class="n">model</span><span class="p">,</span> <span class="n">study</span><span class="p">,</span> <span class="n">seed</span> <span class="o">=</span> <span class="n">splitter_study</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="mi">70</span><span class="p">,</span> <span class="n">smoothing</span><span class="o">=</span><span class="mi">160</span><span class="p">)</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">seed</span><span class="o">.</span><span class="n">variables</span>
+<span class="n">directions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)))</span>
+<span class="n">checks</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">directions</span><span class="o">=</span><span class="n">directions</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">):</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Review the gradient before optimizing."</span><span class="p">)</span>
+
+<span class="n">design</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">initial</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">loss</span><span class="p">,</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">power</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">variables</span><span class="o">=</span><span class="n">design</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Input power in output modes 1 and 2 (%)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Seed"</span><span class="p">,</span> <span class="mi">100</span> <span class="o">*</span> <span class="n">seed</span><span class="o">.</span><span class="n">powers</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Optimized"</span><span class="p">,</span> <span class="mi">100</span> <span class="o">*</span> <span class="n">power</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Mean squared power error"</span><span class="p">,</span> <span class="n">design</span><span class="o">.</span><span class="n">objectives</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">loss</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Stopping reason"</span><span class="p">,</span> <span class="n">design</span><span class="o">.</span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The bounded L-BFGS run reaches about 69.83% and 29.53% at its ten-step
+limit. Studio uses projected descent to support an area-weighted fill
+cap. The two paths use the same reciprocal port derivatives. The stopping
+point can differ. The checks concern the fixed discrete objective.
+For independent physical comparisons see the
+<a class="reference external" href="https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md">fiber and sphere measurements</a>
+and the <a class="reference external" href="https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance">Maxwell timings</a>.</p>
+<p>For another physics model, pass a callback to
+<code class="docutils literal notranslate"><span class="pre">optifem_studio.sensitivity.SensitivityStudy</span></code>. Given a real parameter
+vector, return either the objective and gradient or a <code class="docutils literal notranslate"><span class="pre">Linearization</span></code>
+of the solved residual F(u,p) = 0. Supply the objective value, state
+derivative g with dJ = Re(gᴴ du), explicit parameter derivative,
+a solve for Fᵤᴴ λ = g and the action Fₚᴴ λ. Include source and boundary
+derivatives. Use a real block system for a residual that is not
+complex-linear in the state increment. OptiFEM subtracts the real
+pullback from the explicit derivative. Use physically scaled directions
+and an interior point for centered differences.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.sensitivity</span><span class="w"> </span><span class="kn">import</span> <span class="n">Linearization</span><span class="p">,</span> <span class="n">SensitivityStudy</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_complex_parameter_estimation</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Nonsymmetric complex solve with source and explicit loss derivatives."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+        <span class="n">matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="n">j</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="n">j</span><span class="p">,</span> <span class="mi">2</span><span class="p">]])</span>
+        <span class="n">field</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">matrix</span><span class="p">,</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]])</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">field</span> <span class="o">-</span> <span class="p">[</span><span class="mf">0.5</span><span class="n">j</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">Linearization</span><span class="p">(</span>
+            <span class="n">value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">vdot</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="n">real</span> <span class="o">+</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">x</span> <span class="o">@</span> <span class="n">x</span><span class="p">,</span>
+            <span class="n">state_gradient</span><span class="o">=</span><span class="mi">2</span> <span class="o">*</span> <span class="n">error</span><span class="p">,</span>
+            <span class="n">direct</span><span class="o">=</span><span class="mf">0.2</span> <span class="o">*</span> <span class="n">x</span><span class="p">,</span>
+            <span class="n">solve_adjoint</span><span class="o">=</span><span class="k">lambda</span> <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">matrix</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">g</span><span class="p">),</span>
+            <span class="n">residual_pullback</span><span class="o">=</span><span class="k">lambda</span> <span class="n">dual</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">field</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">conjugate</span><span class="p">()</span> <span class="o">*</span> <span class="n">dual</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="o">-</span><span class="n">dual</span><span class="p">[</span><span class="mi">1</span><span class="p">]]),</span>
+        <span class="p">)</span>
+
+    <span class="n">study</span> <span class="o">=</span> <span class="n">SensitivityStudy</span><span class="p">(</span><span class="n">solve</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">])</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">directions</span><span class="o">=</span><span class="p">[[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.7</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">]],</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">1e-7</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">==</span> <span class="mi">6</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">initial</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]])</span>
+    <span class="k">assert</span> <span class="n">result</span><span class="o">.</span><span class="n">objectives</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">result</span><span class="o">.</span><span class="n">objectives</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+
+</pre></div>
+</div>
+</section>
 </section>
 
 
@@ -725,10 +815,12 @@ and check the built guide at <code class="docutils literal notranslate"><span cl
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-from-source">Run from source</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#coordinated-wheel-tests">Coordinated wheel tests</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-catalog">Example catalog</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#follow-a-solve">Follow a solve</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-change-a-field-component">Example change: a field component</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-components-and-releases">Shared components and releases</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-a-design-derivative">Check a design derivative</a></li>
 </ul>
   </nav></div>
 

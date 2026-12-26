@@ -21,6 +21,7 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
 
    Design sweeps and convergence <studies>
    Verification and design sensitivity <engineering>
+   Five engineering workflows <flagship_workflows>
    Capabilities and evidence <capabilities>
 
 When a result looks wrong

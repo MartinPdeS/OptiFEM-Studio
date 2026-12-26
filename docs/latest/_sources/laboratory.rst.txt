@@ -33,6 +33,9 @@ to the Studio URL. Use **Reset** between experiments.
    * - Experiment
      - Change
      - Check
+   * - Splitter (``?experiment=splitter``)
+     - Select **Target a 70/30 split**.
+     - Compare the two transmitted modes and reflected power.
    * - Flow cytometer (``?experiment=sheath``)
      - Increase both sheath rates.
      - Compare detector span, 27 crossings and total outlet flow.
@@ -122,6 +125,22 @@ Inverse-designed splitter
    transmits about 49.43% and 49.21%. Reflections account for the rest.
    The history tracks accepted steps on a fixed mesh. Recheck the
    design after meshing or converting fractional fill into solid material.
+
+   .. figure:: _static/splitter-study.png
+      :alt: Electric field, initial and optimized modal powers, and accepted steps
+
+      The target markers indicate 70% and 30% of incident power. With
+      a 160 nm filter and ten steps the outputs reach 69.40% and 29.56%.
+      About 1.03% returns through the input port.
+
+   Open **Seed gradient** to inspect three independent signed directions
+   at steps of 0.0001 and 0.00005 in raw fill. Each centered derivative
+   must agree within 1e-9 plus 1e-5 times its magnitude. The check
+   differentiates the objective at the projected seed. A perturbation
+   can cross the fill cap or switch the worst fabrication scenario.
+   Inspect flagged comparisons before interpreting a design.
+   **Export JSON** includes the checks at full precision.
+   See :doc:`developers` to run a second optimizer.
 
 Thermo-optic microring
    Select **Temperature rise**, turn off the heater and inspect the
@@ -329,3 +348,68 @@ equation editor in either dimension. **Nonlinear source** adds a
 right-hand side in inverse seconds. Choose unit ``1`` for every unknown.
 For two fields u and v, use ``k1*(v-u)`` and ``k1*(u-v)`` for exchange.
 Keep a prescribed value or a linear reaction to anchor steady problems.
+
+Material allocation and measurement fitting
+-------------------------------------------
+
+Open **Device experiments → Inverse design** with matching development
+builds that include OptiFEM's ``material_response``. Choose **Photonic
+splitter** for the separate mode-matching study.
+
+The 20 × 10 mm plate has a fixed left edge. For heat and electrical
+transport it has unit depth and receives 1 W or 1 A distributed over
+the upper half of the right edge. The 2 mm thick solid has Poisson
+ratio 0.3 and carries 1 N downwards across the entire right face.
+The objective is the load-weighted mean rise, voltage or downward
+displacement. Conductivity varies from 1 to 20 W/(m K) or 1 to 100 S/m.
+Young's modulus varies from 1 to 70 GPa. Each coefficient interpolates
+between its endpoints with the square of the local material fraction.
+
+The duct restrictor minimizes volumetric flow under a pressure gradient
+of 1 Pa/m. Fully developed axial flow vanishes on all four walls.
+Dynamic viscosity varies from 1 to 10 mPa s across the section. The
+calibration mode assumes a uniform viscosity and uses Pa/m and m³/s.
+
+The 12 × 6 design grid stays fixed. A normalized cone filter with
+weights max(0, radius + 1 − distance) smooths design variables before
+a sigmoid maps them into fractions. A common shift preserves the chosen
+mean exactly up to roundoff. Margin columns stay uniform. A bias of
+10 tests opposite linear ramps from −0.10 to +0.10 in the unfiltered
+logits along the vertical axis. This is a sensitivity scenario, without
+a probability model. The optimizer minimizes the largest sampled
+response divided by the nominal uniform response. The curve shows
+accepted steps. Two directions at two centered step sizes check the
+nominal gradient before optimization.
+
+The mesh badge compares nominal final responses after doubling all
+mesh intervals at fixed design. For scalar models it uses the larger
+of the last two relative changes across four grids. Mesh history gives
+a Richardson correction only for monotone changes with stable positive
+observed orders. For the 3D solid it checks one change between two
+grids to limit memory. Each change uses the finer response as denominator.
+A pass cannot establish convergence or validate the material law.
+Save the JSON for the inputs, design, gradient audit, scenario losses
+and mesh comparison. **Reopen saved inputs** restores the settings
+or original measurements. Rerun to recompute the results.
+
+For **Fit measurements**, replace the synthetic CSV. The calibration
+model uses a uniform specimen and a full right-edge load, including
+for the plate. For example, use watts and kelvin for the heat spreader.
+
+.. code-block:: text
+
+   load,response,sigma,set
+   0,300,0.01,fit
+   1,300.2,0.01,fit
+   2,300.4,0.01,fit
+   3,300.6,0.01,test
+
+The predicted response equals an offset plus load times the unit
+coefficient FEM response divided by the fitted coefficient. Weighted
+least squares estimates the offset and slope using only fit rows.
+This example recovers 10 W/(m K). The reported standard error uses
+first-order propagation with independent known response uncertainties
+and exact loads. It excludes geometry, model and discretization error.
+A scaled condition number above 10⁸ or a nonpositive slope stops the
+fit. Inspect held-out root mean square error in response units and
+signed residuals divided by sigma before using a fitted coefficient.
