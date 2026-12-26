@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.22.2 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.23.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ac455e81"></script>
+    <script src="_static/documentation_options.js?v=417b6048"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.22.2" />
+  <meta name="docsearch:version" content="0.23.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1322,7 +1322,10 @@ Results show the forward field and both directions’ powers and phases.
 Check reciprocity with the complex amplitudes, including their phase.</p></li>
 <li><p><strong>TE/TM · conducting walls</strong> changes the sidewalls to perfect electric
 conductors and solves numerical modes on the two end planes. This
-requires straight, simply connected, uniform, isotropic lossless leads.
+requires straight, simply connected, isotropic lossless leads.
+With the loaded-port engine, multiple dielectrics may reach the end
+plane. Keep their transverse pattern constant along each lead.
+The resulting modes may contain both longitudinal field components.
 It uses a direct solve and supports up to 1,200 interior edges per
 end plane. The operating wavelength determines how many modes propagate.</p></li>
 </ul>
@@ -1610,6 +1613,37 @@ peak RSS grows by more than 25% on any grid. It rejects skipped solves,
 changed element counts and mismatched environment records. Repeat an
 unexpected slowdown to distinguish it from background system activity.</p>
 </section>
+<section id="assembly-contacts">
+<h3>Assembly contacts<a class="headerlink" href="#assembly-contacts" title="Link to this heading">#</a></h3>
+<p>The assembly report lists shared face areas in µm² when the CAD engine
+supports contact inspection. A positive overlap is reported separately.
+Point and edge contacts have no shared area. Contact detection does not
+create a mechanical constraint.</p>
+</section>
+<section id="edit-a-solid-and-compare-results">
+<h3>Edit a solid and compare results<a class="headerlink" href="#edit-a-solid-and-compare-results" title="Link to this heading">#</a></h3>
+<p>Choose a profile in Geometry. Set <strong>Edge length</strong> in µm and lock
+it to hold that dimension as vertices move. <strong>Keep axes</strong> maintains
+horizontal and vertical relationships. Switch <strong>Profile operation</strong>
+between <strong>Extrude</strong> and <strong>Revolve</strong>. In the latter the left edge is
+the axis and the sketch describes radius and height about local Z.
+Choose any subset of the four upright box edges for fillets and chamfers. Rounded corners
+use five straight segments per quarter turn. In a sketch, select a vertex
+and choose <strong>Shape selected corner</strong> to replace it with a chamfer or a
+five-segment fillet. Release locked edge lengths before changing the vertex
+count. The operation edits the sketch and can be undone.</p>
+<p>Edit the original body in the ordered solid list to update the preview.
+Check named surfaces after a cut or a change of operation. A retained
+body keeps its material, but a removed or split face may need a new
+boundary selection. Inspect the mesh before solving thin features.</p>
+<p>In Results, adjust low, middle and high opacity in the volume plot
+settings to reveal interior values. Use <strong>Integrals</strong> to restrict
+measurements to a region boundary, domain face or available contact.
+Keep the same field scale when comparing views. In <strong>Publish</strong>, open
+<strong>Figure panels</strong>, capture up to six views, edit captions, choose one
+to three columns and export a PNG. Captures preserve the displayed
+view at the time of capture.</p>
+</section>
 </section>
 </section>
 
@@ -1680,6 +1714,8 @@ unexpected slowdown to distinguish it from background system activity.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#revisit-a-design">Revisit a design</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scattering-controls">Scattering controls</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#benchmark-the-scalar-presets">Benchmark the scalar presets</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#assembly-contacts">Assembly contacts</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-and-compare-results">Edit a solid and compare results</a></li>
 </ul>
 </li>
 </ul>

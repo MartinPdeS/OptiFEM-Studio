@@ -141,3 +141,60 @@ terminates its native worker. A successful worker can handle up to 32
 jobs before recycling. Compatible steady CPU and direct heat solves can
 reuse one thermal system per worker when the mesh, conductivity and
 sink conditions match. The worker peak records the process lifetime.
+
+Share a simulation app
+-----------------------
+
+Open **Study → Build simulation app** in either model editor.
+Choose which supported model parameters a reader can change, give
+each a descriptive label and set the limits in its displayed units.
+Preview a solve before choosing **Save app**. For a flow cell, expose
+particle diameter and inlet speed while keeping the mesh fixed.
+
+Open the ``.ofapp`` file with Studio's file picker. Change the
+exposed values and run again to compare the reported metrics.
+Each run needs a Studio server with a compatible engine. The file
+contains the complete model in readable JSON. Hiding controls does
+not protect confidential geometry or material data. The builder
+covers single editor models and their supported study inputs.
+
+Choose **Preview** to save named parameter variants. Select the metrics
+to display after a preview solve. Redefining an input clears its variants.
+**Report HTML** captures the current values, visible results and runtime.
+**Compare project revisions** reads a previous .ofem file and displays
+the first 100 input differences without replacing the open project.
+
+Build a platform-specific application
+--------------------------------------
+
+Install the optional packaging extra in the build environment. Use a
+clean environment containing the intended engine and solver dependencies.
+Build on the target operating system and distribute the whole Simulation
+directory, including its internal files.
+
+.. code-block:: console
+
+   python -m optifem_studio.pack fiber.ofapp --output dist
+   dist/Simulation/Simulation --port 8050
+
+Use Simulation.exe on Windows. The executable starts its own loopback
+server and opens a browser. Use ``--no-browser`` for unattended operation
+and open ``http://127.0.0.1:8050/?application``. Test your model on the
+target machine before distribution. The model remains readable. GPU
+runtimes and optional CAD import tools are excluded from this bundle.
+
+Batch studies on shared storage
+--------------------------------
+
+Launch one process on each worker with the same ordered inputs,
+distinct ranks and a shared revision directory.
+
+.. code-block:: console
+
+   python -m optifem_studio.batch a.ofem b.ofem --output rev1 --ranks 2 --rank 0 --resume
+   python -m optifem_studio.batch a.ofem b.ofem --output rev1 --ranks 2 --rank 1 --resume
+
+The filesystem must support hard links. Completed archives include
+the submitted model, observable, runtime versions and elapsed solve
+time. A changed input or version requires a new output directory.
+Use a fresh revision after local source changes with identical versions.

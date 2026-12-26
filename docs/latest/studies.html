@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.22.2 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.23.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ac455e81"></script>
+    <script src="_static/documentation_options.js?v=417b6048"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.22.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.22.2" />
+  <meta name="docsearch:version" content="0.23.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -840,6 +840,54 @@ jobs before recycling. Compatible steady CPU and direct heat solves can
 reuse one thermal system per worker when the mesh, conductivity and
 sink conditions match. The worker peak records the process lifetime.</p>
 </section>
+<section id="share-a-simulation-app">
+<h2>Share a simulation app<a class="headerlink" href="#share-a-simulation-app" title="Link to this heading">#</a></h2>
+<p>Open <strong>Study → Build simulation app</strong> in either model editor.
+Choose which supported model parameters a reader can change, give
+each a descriptive label and set the limits in its displayed units.
+Preview a solve before choosing <strong>Save app</strong>. For a flow cell, expose
+particle diameter and inlet speed while keeping the mesh fixed.</p>
+<p>Open the <code class="docutils literal notranslate"><span class="pre">.ofapp</span></code> file with Studio’s file picker. Change the
+exposed values and run again to compare the reported metrics.
+Each run needs a Studio server with a compatible engine. The file
+contains the complete model in readable JSON. Hiding controls does
+not protect confidential geometry or material data. The builder
+covers single editor models and their supported study inputs.</p>
+<p>Choose <strong>Preview</strong> to save named parameter variants. Select the metrics
+to display after a preview solve. Redefining an input clears its variants.
+<strong>Report HTML</strong> captures the current values, visible results and runtime.
+<strong>Compare project revisions</strong> reads a previous .ofem file and displays
+the first 100 input differences without replacing the open project.</p>
+</section>
+<section id="build-a-platform-specific-application">
+<h2>Build a platform-specific application<a class="headerlink" href="#build-a-platform-specific-application" title="Link to this heading">#</a></h2>
+<p>Install the optional packaging extra in the build environment. Use a
+clean environment containing the intended engine and solver dependencies.
+Build on the target operating system and distribute the whole Simulation
+directory, including its internal files.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m optifem_studio.pack fiber.ofapp --output dist</span>
+<span class="go">dist/Simulation/Simulation --port 8050</span>
+</pre></div>
+</div>
+<p>Use Simulation.exe on Windows. The executable starts its own loopback
+server and opens a browser. Use <code class="docutils literal notranslate"><span class="pre">--no-browser</span></code> for unattended operation
+and open <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:8050/?application</span></code>. Test your model on the
+target machine before distribution. The model remains readable. GPU
+runtimes and optional CAD import tools are excluded from this bundle.</p>
+</section>
+<section id="batch-studies-on-shared-storage">
+<h2>Batch studies on shared storage<a class="headerlink" href="#batch-studies-on-shared-storage" title="Link to this heading">#</a></h2>
+<p>Launch one process on each worker with the same ordered inputs,
+distinct ranks and a shared revision directory.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python -m optifem_studio.batch a.ofem b.ofem --output rev1 --ranks 2 --rank 0 --resume</span>
+<span class="go">python -m optifem_studio.batch a.ofem b.ofem --output rev1 --ranks 2 --rank 1 --resume</span>
+</pre></div>
+</div>
+<p>The filesystem must support hard links. Completed archives include
+the submitted model, observable, runtime versions and elapsed solve
+time. A changed input or version requires a new output directory.
+Use a fresh revision after local source changes with identical versions.</p>
+</section>
 </section>
 
 
@@ -895,6 +943,9 @@ sink conditions match. The worker peak records the process lifetime.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#publishing-a-study">Publishing a study</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-3d-heating">Time-dependent 3D heating</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pausing-a-parameter-sweep">Pausing a parameter sweep</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#share-a-simulation-app">Share a simulation app</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-a-platform-specific-application">Build a platform-specific application</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#batch-studies-on-shared-storage">Batch studies on shared storage</a></li>
 </ul>
   </nav></div>
 

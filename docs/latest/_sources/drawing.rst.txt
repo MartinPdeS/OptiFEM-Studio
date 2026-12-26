@@ -541,3 +541,18 @@ reference. Differences between meshes include sampling effects.
 In **Heat pulses**, open **Probes** and click **Probe maximum** to probe the hottest cell in
 the displayed frame. Play the study to track that fixed location through
 time. Video export requires a browser with canvas recording support.
+
+
+Channel viscosity
+^^^^^^^^^^^^^^^^^
+
+For finite-element channels, open **Materials → Viscosity model**.
+**Carreau** uses the zero-shear viscosity, relaxation time and flow
+index with a zero high-shear limit. **Mixing length** adds an algebraic
+eddy viscosity using a constant length. For **LES · Smagorinsky**,
+choose **Finite depth** in Physics and **Startup** in Study first.
+Changing back to steady or planar flow resets LES to constant viscosity.
+The wake and turbulent mean solvers have their own closures.
+Check time and grid resolution before interpreting turbulent structures.
+Studio tracers remain one-way. Two-way particle feedback is available
+through the engine API.
