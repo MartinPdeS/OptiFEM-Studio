@@ -1,4 +1,4 @@
-import type { Volume } from "./solid";
+import type { Volume, VolumeResult } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
@@ -15,15 +15,24 @@ export class SolverError extends Error {
   }
 }
 
-export function run(
-  project: Project,
-  action: "solve" | "mesh",
-  signal: AbortSignal,
-  progress: (stage: string) => void,
-): Promise<Result> {
-  project = resolve(structuredClone(project));
-  return runJob<Result>(project, action, signal, progress);
+type Progress = (stage: string) => void;
+
+function simulation<Model extends object, Output>(prepare: (project: Model) => Model) {
+  return {
+    run(project: Model, action: "mesh" | "solve", signal: AbortSignal, progress: Progress) {
+      return runJob<Output>(prepare(project), action, signal, progress);
+    },
+    refine(project: Model, quantity: string, tolerance: number, signal: AbortSignal, progress: Progress) {
+      return runJob<{model: Model; data: Output}>(
+        {model: prepare(project), quantity, tolerance}, "refine", signal, progress,
+      );
+    },
+  };
 }
+
+export const planarSolver = simulation<Project, Result>(model => resolve(structuredClone(model)));
+// The volume editor has already evaluated its parametric draft.
+export const volumeSolver = simulation<Volume, VolumeResult>(model => model);
 
 // Keep measurements local to this tab. Never extrapolate past measured mesh sizes.
 const timings = new Map<string, Map<number, number>>();

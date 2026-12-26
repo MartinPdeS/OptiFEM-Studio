@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import type { Layer, Scale } from "../vendor/scientific-renderer";
 import { formatQuantity } from "./quantities";
 import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
@@ -229,9 +230,9 @@ export function volumeFigure(
     const solid = elements ? faces.filter(f => f[3] !== 0) : faces;
     // Expose interior slivers through the surrounding solids. Only build the
     // exterior of the flagged cells, and reuse it while rotating the mesh.
-    const poor = elements && r.quality.minimum < 0.1
+    const poor = elements && r.quality.minimum < studyLimits.poorQuality
       ? meshFaces(r, i => {
-          if (r.ratios[i] >= 0.1 || (options.meshView === "Solids" && !labels[i])) return -1;
+          if (r.ratios[i] >= studyLimits.poorQuality || (options.meshView === "Solids" && !labels[i])) return -1;
           flaggedCells.push(i);
           return 1;
         })
@@ -326,10 +327,10 @@ export function volumeFigure(
           ? boxSection(r, values, options.crop, field?.corner)
           : section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
-      if (elements && r.quality.minimum < 0.1) {
+      if (elements && r.quality.minimum < studyLimits.poorQuality) {
         // A section can intersect a tetrahedron in two triangles.
-        flaggedCells = topology ? topology.flaggedCells : [...new Set(owners.filter(i => r.ratios[i] < 0.1))];
-        const flagged = topology ? topology.poor : triangles.filter((_, i) => r.ratios[owners[i]] < 0.1);
+        flaggedCells = topology ? topology.flaggedCells : [...new Set(owners.filter(i => r.ratios[i] < studyLimits.poorQuality))];
+        const flagged = topology ? topology.poor : triangles.filter((_, i) => r.ratios[owners[i]] < studyLimits.poorQuality);
         if (flagged.length) data.push({
           type: "surface", points: vertices, triangles: flagged, color: "#ff4056", name: "Low quality",
         });

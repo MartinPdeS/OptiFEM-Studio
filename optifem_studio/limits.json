@@ -1,0 +1,5 @@
+{
+  "opticalOrderBudget": 26000,
+  "historySamples": 1500000,
+  "poorQuality": 0.1
+}

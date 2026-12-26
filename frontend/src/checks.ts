@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import type { Project, Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
 import { validate, type Issue } from "./project3";
@@ -107,8 +108,8 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
     } catch (e) {
       findings.push({ mode: "Physics", message: (e as Error).message, severity: "Error" });
     }
-  if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < 0.1) : mesh.quality.minimum < 0.1))
-    findings.push({ mode: "Mesh", message: "Element quality below 0.1. Inspect the grid.", severity: "Warning" });
+  if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < studyLimits.poorQuality) : mesh.quality.minimum < studyLimits.poorQuality))
+    findings.push({ mode: "Mesh", message: `Element quality below ${studyLimits.poorQuality}. Inspect the grid.`, severity: "Warning" });
   if (mesh?.fields.length) {
     for (const [label, imbalance] of [["Current",mesh.currentImbalance],["Charge",mesh.chargeImbalance]] as const)
       if (imbalance !== undefined && imbalance > 1)

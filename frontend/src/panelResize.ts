@@ -1,11 +1,11 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { clamp } from "./model";
+import { panelWidth } from "../vendor/scientific-studio";
 
 export function resizePanel(e: ReactPointerEvent, edge: "left" | "right", swap: boolean) {
   const root = document.documentElement;
   const move = (event: PointerEvent) => {
-    const px = clamp(
-      (edge === "left") !== swap ? event.clientX : innerWidth - event.clientX,
+    const px = panelWidth(
+      event.clientX, innerWidth, (edge === "left") !== swap,
       edge === "left" ? 265 : 285,
       innerWidth * 0.32,
     );

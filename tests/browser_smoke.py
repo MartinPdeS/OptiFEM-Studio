@@ -1,4 +1,4 @@
-"""Run a Mie sphere study against an installed Studio on a free local port 8052."""
+"""Independent Studio browser scenarios. Run this file with -k to select a workflow."""
 
 import base64
 import gzip
@@ -10,1621 +10,1768 @@ import sys
 import time
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
+import pytest
 
 url = "http://127.0.0.1:8052/?volume"
-server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", "8052"])
-try:
-    for attempt in range(60):
-        assert server.poll() is None
-        try:
-            urlopen(url, timeout=1).close()
-            break
-        except OSError:
-            time.sleep(0.25)
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
-        page = browser.new_context(locale="nl-NL").new_page()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    """Launch a local Studio server and browser for the selected scenarios."""
+    server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", "8052"])
+    try:
+        for attempt in range(60):
+            assert server.poll() is None
+            try:
+                urlopen(url, timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.25)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
+            yield browser
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+@pytest.fixture
+def errors():
+    """Fail the responsible scenario on uncaught client errors."""
+    messages = []
+    yield messages
+    assert not messages, messages
+
+
+@pytest.fixture
+def page(*, browser, errors):
+    """Isolate local storage, locale and viewport between scenarios."""
+    with browser.new_context(locale="nl-NL") as context:
+        page = context.new_page()
         assert page.evaluate("(1.5).toLocaleString()") == "1,5"
         page.set_default_timeout(10000)
-        errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        yield page
+
+
+def test_home_and_laboratory(*, page):
+    """Exercise home and laboratory."""
+    page.goto(url.split("?")[0])
+    page.set_viewport_size({"width": 1920, "height": 900})
+    new_drawing = page.get_by_role("button", name="New 2D drawing")
+    new_drawing.click()
+    page.locator("#canvas").wait_for()
+    assert not page.get_by_text("Start a cross section", exact=True).count()
+    close_project = page.get_by_title("Close project", exact=True)
+    close_project.click()
+    new_drawing.wait_for()
+    assert not page.get_by_role("button", name="Return to editor").count()
+    new_drawing.click()
+    assert close_project.count() == 1
+    project_name = page.get_by_label("Project name", exact=True)
+    project_name.fill("Keep this drawing")
+    page.get_by_role("button", name="New project", exact=True).click()
+    assert close_project.count() == 2
+    close_project.last.click()
+    assert project_name.input_value() == "Keep this drawing"
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    close_project.click()
+    assert project_name.input_value() == "Keep this drawing"
+    page.once("dialog", lambda dialog: dialog.accept())
+    close_project.click()
+    new_drawing.wait_for()
+    assert not page.get_by_role("button", name="Return to editor").count()
+    layout = page.locator(".home-layout")
+    assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
+    assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
+    for width in (390, 820, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        assert page.locator(".home").evaluate("el => el.scrollWidth <= el.clientWidth")
+    dimensions = page.get_by_role("group", name="Model dimension")
+    for theme in ("dark", "light"):
+        colors = []
+        for dimension in ("2D", "3D"):
+            dimensions.get_by_role("button", name=dimension, exact=True).click()
+            cards = page.locator(".home-grid .model")
+            assert cards.count() > 0
+            assert cards.evaluate_all("(cards, dim) => cards.every(card => card.dataset.dimension === dim)", dimension)
+            color = cards.first.locator(".caption b").evaluate("el => getComputedStyle(el).color")
+            launch = page.locator(f'.home-create[data-dimension="{dimension}"] .home-diagram')
+            assert launch.evaluate("el => getComputedStyle(el).color") == color
+            colors.append(color)
+        assert colors[0] != colors[1]
+        page.get_by_role("button", name="Switch theme").click()
+    dimensions.get_by_role("button", name="All", exact=True).click()
+    page.get_by_text("Device experiments").click()
+    capabilities = page.request.get(url.split("?")[0] + "api/devices").json()
+    if "sheath" in capabilities.get("laboratory", {}):
+        linked = page.context.new_page()
+        linked.goto(url.split("?")[0] + "?experiment=sheath")
+        linked.get_by_label("Particle time", exact=True).wait_for()
+        linked.close()
+    if capabilities.get("bands"):
+        page.get_by_role("button", name="3D photonic bands").click()
+        page.locator(".band-mode[aria-busy=false]").wait_for()
+        page.get_by_label("Band", exact=True).select_option("3")
+        page.get_by_role("button", name="|E|", exact=True).click()
+        page.get_by_role("button", name="YZ", exact=True).click()
+        assert "V/m" in page.locator(".band-mode").inner_text()
+    for study in capabilities["laboratory"].values():
+        page.get_by_role("button", name=study["title"], exact=True).click()
+        canvas = page.locator(".digital-lab [aria-busy=false] canvas")
+        canvas.wait_for(timeout=30000)
+        assert canvas.evaluate("node => node.getBoundingClientRect().bottom <= document.querySelector('.lab-scale').getBoundingClientRect().top")
+        if study["title"].startswith("Cylinder wake"):
+            page.get_by_label("Wake frame").fill("12")
+            page.get_by_text("Pin reference", exact=True).click()
+            assert page.locator(".lab-pair canvas").count() == 2
+            page.get_by_text("Clear reference", exact=True).click()
+            with page.expect_download() as image:
+                page.get_by_text("Figure PNG", exact=True).click()
+            assert image.value.path().read_bytes().startswith(b"\x89PNG")
+        if study["title"]=="3D sheath focusing":
+            page.get_by_label("Particle time",exact=True).fill("90")
+            with page.expect_download() as events:
+                page.get_by_text("Crossings CSV").click()
+            assert len(events.value.path().read_text().splitlines())==28
+            page.get_by_text("Optimize sheath flow").click()
+            page.get_by_text("Find rates").click()
+            page.get_by_text("Predicted radius",exact=False).wait_for(timeout=30000)
+        if study["title"] == "Broadband polarization rotator":
+            page.get_by_role("button", name="Apply optimum").click()
+            canvas.wait_for(timeout=30000)
+            assert page.get_by_role("button", name="Apply optimum").is_disabled()
+            with page.expect_download() as spectrum:
+                page.get_by_role("button", name="Export Mueller spectrum").click()
+            assert len(spectrum.value.path().read_text().splitlines()) == 152
+        if study["title"] == "Ring-assisted interferometer":
+            page.locator(".circuit-front circle").first.wait_for()
+            page.get_by_role("button", name="Apply optimum").click()
+            canvas.wait_for(timeout=30000)
+            assert page.get_by_role("button", name="Apply optimum").is_disabled()
+        if study["title"] == "Add-drop ring filter":
+            page.get_by_label("Spectrum sample").fill("4001")
+            assert "1550.0025 nm" in page.locator(".lab-spectrum output").inner_text()
+            with page.expect_download() as spectrum:
+                page.get_by_role("button", name="Export spectrum").click()
+            assert len(spectrum.value.path().read_text().splitlines()) == 8002
+        metrics = page.locator(".lab-metrics").inner_text()
+        page.get_by_role("button", name=study["experiment"], exact=True).click()
+        canvas.wait_for(timeout=30000)
+        assert metrics != page.locator(".lab-metrics").inner_text()
+    if capabilities["ring"]:
+        page.get_by_role("button", name="Heated microring").click()
+        page.get_by_role("button", name="Solve spectrum").click()
+        page.locator(".ring-study polygon").first.wait_for(timeout=30000)
+        page.locator(".ring-study input[type=checkbox]").uncheck()
+        page.get_by_role("button", name="Zoom to resonance").click(timeout=30000)
+        page.get_by_role("button", name="Apply optimized gap").click()
+        page.get_by_role("button", name="Solve spectrum").wait_for()
+    page.get_by_text("Mach–Zehnder interferometer").first.click()
+    page.locator(".response-chart").wait_for()
+    page.get_by_label("Close dialog").click()
+    search = page.get_by_label("Search examples")
+    search.fill("flagship")
+    assert page.locator(".home-grid .model").count() == 8
+    search.fill("photonic crystals")
+    page.get_by_role("button", name="3D", exact=True).click()
+    topic = page.get_by_label("Physics topic")
+    topic.select_option(label="Photonics")
+    assert page.locator(".home-grid .model").count() == 5
+    search.fill("")
+    topic.select_option(label="Photonic crystals")
+    assert page.locator(".home-grid .model").count() == 5
+    page.get_by_text("Photonic crystal woodpile", exact=True).wait_for()
+    topic.select_option(value="")
+    search.fill("plume")
+    page.get_by_text("No matching examples.", exact=False).wait_for()
+    page.get_by_role("button", name="Clear filters").click()
+
+
+def test_planar_workspace(*, page):
+    """Exercise planar workspace."""
+    page.goto(url.split("?")[0])
+    search = page.get_by_label("Search examples")
+    search.fill("Current bottleneck")
+    page.locator(".home-grid .model").click()
+    assert not page.locator("footer .node-count, footer .element-count").count()
+    view_controls = page.get_by_role("group", name="Viewport controls")
+    assert view_controls.get_by_role("button", name="Snapshot").count() == 1
+    view_controls.get_by_role("button", name="Zoom in").click()
+    assert view_controls.get_by_role("button", name="Fit view").inner_text() == "125%"
+    view_controls.get_by_role("button", name="Fit view").click()
+    section = page.locator("#canvas")
+    section.click()
+    page.locator('.model2 input[aria-label="Object name"]').wait_for()
+    assert page.get_by_label("Object name", exact=True).input_value() == "Neck"
+    bounds = section.bounding_box()
+    scale = min((bounds["width"] - 86) / 3.2, (bounds["height"] - 82) / 2)
+    x = bounds["x"] + bounds["width"] / 2 + 6 + scale * 0.4
+    y = bounds["y"] + bounds["height"] / 2
+    page.mouse.move(x, y, steps=6)
+    assert section.evaluate("el => el.style.cursor") == "ew-resize", (bounds, section.get_attribute("title"))
+    page.mouse.down()
+    page.mouse.move(x - scale * 0.2, y, steps=6)
+    page.mouse.up()
+    assert float(page.get_by_label("Width", exact=True).input_value()) < 0.8
+    page.keyboard.press("Control+z")
+    section.click()
+    assert float(page.get_by_label("Width", exact=True).input_value()) == 0.8
+    activity = page.locator("footer .activity-tabs")
+    assert "Undo history" not in activity.inner_text()
+    viewport = page.locator(".stage")
+    original = viewport.bounding_box()
+    for name in ("Console", "Queue", "Diagnostics"):
+        activity.get_by_role("button", name=name).click()
+        page.locator(".console").get_by_role("region", name=name).wait_for()
+        assert viewport.bounding_box() == original
+    page.keyboard.press("Escape")
+    assert not page.locator(".console").count()
+    page.locator("[data-view=mesh]").click()
+    density = page.get_by_role("group", name="Mesh density")
+    quality = page.get_by_role("region", name="Mesh quality")
+    assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
+    quality.get_by_text("20,480", exact=True).wait_for()
+    assert density.locator("svg").count() == 5
+    assert density.evaluate("el => [...el.children].every(button => button.scrollWidth <= button.clientWidth + 1)")
+    density.get_by_text("Extra Fine", exact=True).click()
+    page.wait_for_function("document.querySelector('.mesh-presets [aria-pressed=true]')?.textContent === 'Extra Fine'")
+    assert page.get_by_label("Resolution", exact=True).input_value() == "256"
+    density.get_by_text("Medium", exact=True).click()
+    quality.get_by_text("5,248", exact=True).wait_for()
+    assert page.get_by_label("Resolution", exact=True).input_value() == "64"
+    assert quality.locator(".quality-bars span").count() == 10
+    assert "Triangles" in quality.inner_text()
+    assert not page.get_by_role("button", name="Generate mesh").count()
+    density.get_by_text("Fine", exact=True).click()
+    quality.get_by_text("20,480", exact=True).wait_for()
+    page.locator("[data-view=design]").click()
+    help_box = page.locator("footer").get_by_role("status", name="Context help")
+    page.locator(".work-modes [data-view=physics]").hover()
+    assert "boundary conditions" in help_box.inner_text()
+    assert page.locator("main").bounding_box()["y"] + page.locator("main").bounding_box()["height"] <= help_box.bounding_box()["y"] + 1
+    page.get_by_role("button", name="Parameters", exact=True).click()
+    dialog = page.locator("dialog[open]")
+    dialog.locator("textarea").focus()
+    assert "one value per line" in dialog.get_by_role("status", name="Context help").inner_text()
+    dialog.locator("textarea").fill("neck = 700 nm")
+    dialog.get_by_label("Binding target").select_option("2")
+    dialog.get_by_label("Size expression x").fill("neck")
+    neck = dialog.locator(".cad-preview [data-selected=true] rect")
+    initial_width = neck.bounding_box()["width"]
+    dialog.get_by_label("Vary neck").press("ArrowLeft")
+    assert neck.bounding_box()["width"] < initial_width
+    dialog.get_by_label("Size expression x").fill("neck * neck")
+    assert dialog.get_by_role("button", name="Apply parameters").is_disabled()
+    page.keyboard.press("Escape")
+    page.locator(".work-modes [data-view=physics]").click()
+    assert not page.get_by_role("group", name="Canvas tools").count()
+    equations = page.get_by_role("region", name="Governing equations")
+    assert "σ|∇V|²" in equations.inner_text()
+    assert not page.get_by_role("button", name="Add physics", exact=True).count()
+    workspace = page.locator(".work2:visible")
+    assert workspace.get_attribute("data-physics") == "joule"
+    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')")
+    choices = page.get_by_role("group", name="Available physics")
+    assert "Temperature T" in equations.inner_text()
+    choices.get_by_role("button", name="Replace DC conduction with Electrostatics").click()
+    assert workspace.get_attribute("data-physics") == "coupled"
+    assert page.locator(".studio-bar").get_attribute("data-physics") == "coupled"
+    assert workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") != joule_color
+    assert "ε∇V" in equations.inner_text() and "σ|∇V|²" not in equations.inner_text()
+    choices.get_by_role("button", name="Replace Electrostatics with DC conduction").click()
+    choices.get_by_role("button", name="Optical modes").press("Space")
+    assert "∇×∇×E" in equations.inner_text()
+    page.get_by_role("button", name="Remove Optical modes").click()
+    assert "∇×∇×E" not in equations.inner_text()
+    page.get_by_text("DC current → Joule heat", exact=True).click()
+    assert "σ|∇V|²" not in equations.inner_text()
+    page.locator(".physics-sections").get_by_role("button", name="Boundaries", exact=True).click()
+    page.locator(".physics-sections button[aria-pressed=true]:has-text('Boundaries')").wait_for()
+    edges = page.get_by_role("group", name="Domain edge")
+    edges.get_by_role("button", name="Bottom").click()
+    assert page.locator(".face:visible").count() == 2
+    assert "∇T" in equations.inner_text()
+    edges.get_by_role("button", name="All").click()
+    assert page.locator(".face:visible").count() == 8
+    page.locator(".work-modes [data-view=design]").click()
+    page.keyboard.press("Control+k")
+    page.get_by_label("Search commands").fill("Neck select")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
+    library = page.get_by_role("button", name="Material library", exact=True)
+    manager = page.get_by_role("dialog")
+    assert not library.count()
+    page.locator("[data-view=materials]").click()
+    library.click()
+    manager.get_by_label("Search materials").fill("Cu")
+    assert "59.6 MS/m" in manager.inner_text()
+    manager.get_by_role("button", name="My templates").click()
+    manager.get_by_label("Material name").fill("Test conductor")
+    manager.get_by_label("Conductivity", exact=True).fill("151")
+    manager.get_by_role("button", name="Save template").click()
+    manager.get_by_role("button", name="Test conductor", exact=True).wait_for()
+    manager.get_by_label("Close dialog").click()
+    page.locator("[data-view=materials]").click()
+    regions = page.get_by_role("region", name="Material regions")
+    assert regions.locator("[aria-pressed=true]").inner_text().startswith("Neck")
+    assert page.get_by_text("Electrical properties", exact=True).is_visible()
+    assert page.get_by_text("Thermal properties", exact=True).is_visible()
+    assert "150 S/m" in page.locator(".model2 .inspector").inner_text()
+    assert not page.locator(".model2 .inspector input").count()
+    assign_copy = page.get_by_role("combobox", name="Assign a copy")
+    assign_copy.select_option(label="Test conductor")
+    assert "151 S/m" in page.locator(".model2 .inspector").inner_text()
+    page.get_by_role("button", name="Undo", exact=True).click()
+    regions.get_by_role("button", name="Neck").click()
+    assert "150 S/m" in page.locator(".model2 .inspector").inner_text()
+    regions.get_by_role("button", name="Left contact").click(modifiers=["Shift"])
+    assert regions.locator("[aria-pressed=true]").count() == 2
+    library.click()
+    manager.get_by_label("Search materials").fill("Copper")
+    manager.get_by_role("button", name="Assign to 2 regions").click()
+    regions.get_by_role("button", name="Neck").click()
+    assert "59.6 MS/m" in page.locator(".model2 .inspector").inner_text()
+    page.get_by_role("button", name="Undo", exact=True).click()
+    regions.get_by_role("button", name="Neck").click()
+    page.locator("[data-view=design]").click()
+    page.get_by_label("Promote dimension to parameter").select_option(index=3)
+    page.locator("#solve").click()
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    fields = page.get_by_role("group", name="Field", exact=True)
+    assert not page.get_by_role("combobox", name="Field", exact=True).count()
+    fields.get_by_role("button", name="Potential").click()
+    assert "Potential" in fields.locator("[aria-pressed=true]").inner_text()
+    domain = page.locator(".domain-range").inner_text()
+    assert "Auto · Viridis" in page.locator(".palette option:checked").text_content()
+    page.get_by_role("button", name="Edit minimum color limit").click()
+    minimum = page.get_by_label("Minimum", exact=True)
+    minimum.fill("-1.5")
+    minimum.press("Enter")
+    assert page.locator(".domain-range").inner_text() == domain
+    page.get_by_role("button", name="Auto range").click()
+    fields.get_by_role("button", name="Temperature").click()
+    assert "Auto · Inferno" in page.locator(".palette option:checked").text_content()
+    canvas = page.locator("#canvas")
+    arrows = page.get_by_role("button", name="Heat flux arrows", exact=True)
+    assert arrows.get_attribute("aria-pressed") == "true"
+    # Check rendering work directly, independent of CI machine speed.
+    assert arrows.evaluate("""async toggle => {
+        const canvas = document.querySelector("#canvas");
+        const context = canvas.getContext("2d");
+        const original = canvas.toDataURL();
+        let fills = 0;
+        context.fill = function (...args) {
+            fills++;
+            return CanvasRenderingContext2D.prototype.fill.apply(this, args);
+        };
+        try {
+            toggle.click();
+            await new Promise(requestAnimationFrame);
+            const hidden = canvas.toDataURL();
+            toggle.click();
+            await new Promise(requestAnimationFrame);
+            return hidden !== original && canvas.toDataURL() === original && fills === 0;
+        } finally {
+            delete context.fill;
+        }
+    }""")
+    canvas.hover()
+    page.locator(".live-scale i").wait_for()
+    assert "Temperature" in page.locator(".context-help").inner_text()
+    page.get_by_role("button", name="Probes", exact=True).click()
+    bounds = canvas.bounding_box()
+    probe_tool = page.locator(".drawer-body").get_by_role("button", name="Place probe", exact=True)
+    assert not page.locator("[data-results]").get_by_role("button", name="Place probe").count()
+    probe_tool.click()
+    page.get_by_role("button", name="Probes", exact=True).click()
+    assert not probe_tool.count()
+    page.get_by_role("button", name="Probes", exact=True).click()
+    assert probe_tool.get_attribute("aria-pressed") == "false"
+    coordinate = page.locator(".probe-location input").first
+    initial_x = coordinate.input_value()
+    target = {"x": bounds["width"] * 0.62, "y": bounds["height"] * 0.5}
+    canvas.click(position=target)
+    assert coordinate.input_value() == initial_x
+    probe_tool.click()
+    canvas.click(position=target)
+    assert probe_tool.get_attribute("aria-pressed") == "false"
+    placed_x = coordinate.input_value()
+    assert placed_x != initial_x
+    canvas.click()
+    assert coordinate.input_value() == placed_x
+    page.get_by_role("button", name="Profile", exact=True).click()
+    page.get_by_text("Draw path", exact=True).click()
+    bounds = canvas.bounding_box()
+    for horizontal, vertical in [(0.45, 0.4), (0.5, 0.5), (0.55, 0.4)]:
+        canvas.click(position={"x": bounds["width"] * horizontal, "y": bounds["height"] * vertical})
+    path_label = page.locator(".profile header small").first.inner_text()
+    assert "µm" in path_label, (path_label, bounds)
+    with TemporaryDirectory() as folder:
+        with page.expect_download() as save:
+            page.get_by_title("Save project", exact=True).click()
+        destination = Path(folder) / "path.ofem"
+        save.value.save_as(destination)
         page.goto(url.split("?")[0])
-        page.set_viewport_size({"width": 1920, "height": 900})
-        new_drawing = page.get_by_role("button", name="New 2D drawing")
-        new_drawing.click()
-        page.locator("#canvas").wait_for()
-        assert not page.get_by_text("Start a cross section", exact=True).count()
-        close_project = page.get_by_title("Close project", exact=True)
-        close_project.click()
-        new_drawing.wait_for()
-        assert not page.get_by_role("button", name="Return to editor").count()
-        new_drawing.click()
-        assert close_project.count() == 1
-        project_name = page.get_by_label("Project name", exact=True)
-        project_name.fill("Keep this drawing")
-        page.get_by_role("button", name="New project", exact=True).click()
-        assert close_project.count() == 2
-        close_project.last.click()
-        assert project_name.input_value() == "Keep this drawing"
-        page.once("dialog", lambda dialog: dialog.dismiss())
-        close_project.click()
-        assert project_name.input_value() == "Keep this drawing"
-        page.once("dialog", lambda dialog: dialog.accept())
-        close_project.click()
-        new_drawing.wait_for()
-        assert not page.get_by_role("button", name="Return to editor").count()
-        layout = page.locator(".home-layout")
-        assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
-        assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
-        for width in (390, 820, 1280):
-            page.set_viewport_size({"width": width, "height": 720})
-            assert page.locator(".home").evaluate("el => el.scrollWidth <= el.clientWidth")
-        dimensions = page.get_by_role("group", name="Model dimension")
-        for theme in ("dark", "light"):
-            colors = []
-            for dimension in ("2D", "3D"):
-                dimensions.get_by_role("button", name=dimension, exact=True).click()
-                cards = page.locator(".home-grid .model")
-                assert cards.count() > 0
-                assert cards.evaluate_all("(cards, dim) => cards.every(card => card.dataset.dimension === dim)", dimension)
-                color = cards.first.locator(".caption b").evaluate("el => getComputedStyle(el).color")
-                launch = page.locator(f'.home-create[data-dimension="{dimension}"] .home-diagram')
-                assert launch.evaluate("el => getComputedStyle(el).color") == color
-                colors.append(color)
-            assert colors[0] != colors[1]
-            page.get_by_role("button", name="Switch theme").click()
-        dimensions.get_by_role("button", name="All", exact=True).click()
-        page.get_by_text("Device experiments").click()
-        capabilities = page.request.get(url.split("?")[0] + "api/devices").json()
-        if "sheath" in capabilities.get("laboratory", {}):
-            linked = page.context.new_page()
-            linked.goto(url.split("?")[0] + "?experiment=sheath")
-            linked.get_by_label("Particle time", exact=True).wait_for()
-            linked.close()
-        if capabilities.get("bands"):
-            page.get_by_role("button", name="3D photonic bands").click()
-            page.locator(".band-mode[aria-busy=false]").wait_for()
-            page.get_by_label("Band", exact=True).select_option("3")
-            page.get_by_role("button", name="|E|", exact=True).click()
-            page.get_by_role("button", name="YZ", exact=True).click()
-            assert "V/m" in page.locator(".band-mode").inner_text()
-        for study in capabilities["laboratory"].values():
-            page.get_by_role("button", name=study["title"], exact=True).click()
-            canvas = page.locator(".digital-lab [aria-busy=false] canvas")
-            canvas.wait_for(timeout=30000)
-            assert canvas.evaluate("node => node.getBoundingClientRect().bottom <= document.querySelector('.lab-scale').getBoundingClientRect().top")
-            if study["title"].startswith("Cylinder wake"):
-                page.get_by_label("Wake frame").fill("12")
-                page.get_by_text("Pin reference", exact=True).click()
-                assert page.locator(".lab-pair canvas").count() == 2
-                page.get_by_text("Clear reference", exact=True).click()
-                with page.expect_download() as image:
-                    page.get_by_text("Figure PNG", exact=True).click()
-                assert image.value.path().read_bytes().startswith(b"\x89PNG")
-            if study["title"]=="3D sheath focusing":
-                page.get_by_label("Particle time",exact=True).fill("90")
-                with page.expect_download() as events:
-                    page.get_by_text("Crossings CSV").click()
-                assert len(events.value.path().read_text().splitlines())==28
-                page.get_by_text("Optimize sheath flow").click()
-                page.get_by_text("Find rates").click()
-                page.get_by_text("Predicted radius",exact=False).wait_for(timeout=30000)
-            if study["title"] == "Broadband polarization rotator":
-                page.get_by_role("button", name="Apply optimum").click()
-                canvas.wait_for(timeout=30000)
-                assert page.get_by_role("button", name="Apply optimum").is_disabled()
-                with page.expect_download() as spectrum:
-                    page.get_by_role("button", name="Export Mueller spectrum").click()
-                assert len(spectrum.value.path().read_text().splitlines()) == 152
-            if study["title"] == "Ring-assisted interferometer":
-                page.locator(".circuit-front circle").first.wait_for()
-                page.get_by_role("button", name="Apply optimum").click()
-                canvas.wait_for(timeout=30000)
-                assert page.get_by_role("button", name="Apply optimum").is_disabled()
-            if study["title"] == "Add-drop ring filter":
-                page.get_by_label("Spectrum sample").fill("4001")
-                assert "1550.0025 nm" in page.locator(".lab-spectrum output").inner_text()
-                with page.expect_download() as spectrum:
-                    page.get_by_role("button", name="Export spectrum").click()
-                assert len(spectrum.value.path().read_text().splitlines()) == 8002
-            metrics = page.locator(".lab-metrics").inner_text()
-            page.get_by_role("button", name=study["experiment"], exact=True).click()
-            canvas.wait_for(timeout=30000)
-            assert metrics != page.locator(".lab-metrics").inner_text()
-        if capabilities["ring"]:
-            page.get_by_role("button", name="Heated microring").click()
-            page.get_by_role("button", name="Solve spectrum").click()
-            page.locator(".ring-study polygon").first.wait_for(timeout=30000)
-            page.locator(".ring-study input[type=checkbox]").uncheck()
-            page.get_by_role("button", name="Zoom to resonance").click(timeout=30000)
-            page.get_by_role("button", name="Apply optimized gap").click()
-            page.get_by_role("button", name="Solve spectrum").wait_for()
-        page.get_by_text("Mach–Zehnder interferometer").first.click()
-        page.locator(".response-chart").wait_for()
-        page.get_by_label("Close dialog").click()
-        search = page.get_by_label("Search examples")
-        search.fill("flagship")
-        assert page.locator(".home-grid .model").count() == 8
-        search.fill("photonic crystals")
-        page.get_by_role("button", name="3D", exact=True).click()
-        topic = page.get_by_label("Physics topic")
-        topic.select_option(label="Photonics")
-        assert page.locator(".home-grid .model").count() == 5
-        search.fill("")
-        topic.select_option(label="Photonic crystals")
-        assert page.locator(".home-grid .model").count() == 5
-        page.get_by_text("Photonic crystal woodpile", exact=True).wait_for()
-        topic.select_option(value="")
-        search.fill("plume")
-        page.get_by_text("No matching examples.", exact=False).wait_for()
-        page.get_by_role("button", name="Clear filters").click()
-        search.fill("Current bottleneck")
+        page.locator("input[type=file]").first.set_input_files(destination)
+        page.locator(".profile .graph").wait_for()
+        assert page.locator(".profile header small").first.inner_text() == path_label
+    page.get_by_role("button", name="Keep as reference").click()
+    page.locator(".work-modes [data-view=study]").click()
+    assert "Study setup" not in page.locator(".model2").inner_text()
+    assert "Study settings" not in page.locator(".model2").inner_text()
+    page.get_by_text("Parameter slider", exact=True).click()
+    page.get_by_label("Adjust parameter").press("ArrowLeft")
+    page.get_by_text("Solve on apply", exact=True).click()
+    page.get_by_text("Apply and solve", exact=True).click()
+    page.locator(".plots.paired").wait_for(timeout=30000)
+    assert page.locator(".plots.paired canvas").count() == 2
+    page.get_by_role("button", name="Δ / local (%)").click()
+    page.locator("dialog .field-map svg").wait_for()
+    page.get_by_label("Close dialog").click()
+
+
+def test_editor_workflows(*, page):
+    """Exercise editor workflows."""
+    search = page.get_by_label("Search examples")
+    density = page.get_by_role("group", name="Mesh density")
+    quality = page.get_by_role("region", name="Mesh quality")
+    help_box = page.locator("footer").get_by_role("status", name="Context help")
+    equations = page.get_by_role("region", name="Governing equations")
+    choices = page.get_by_role("group", name="Available physics")
+    library = page.get_by_role("button", name="Material library", exact=True)
+    manager = page.get_by_role("dialog")
+    regions = page.get_by_role("region", name="Material regions")
+    probe_tool = page.locator(".drawer-body").get_by_role("button", name="Place probe", exact=True)
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    workspace = page.locator(".work2:visible")
+    assert workspace.get_attribute("data-physics") == "joule"
+    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')")
+    page.goto(url.split("?")[0])
+    for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
+        search.fill(example)
         page.locator(".home-grid .model").click()
-        assert not page.locator("footer .node-count, footer .element-count").count()
-        view_controls = page.get_by_role("group", name="Viewport controls")
-        assert view_controls.get_by_role("button", name="Snapshot").count() == 1
-        view_controls.get_by_role("button", name="Zoom in").click()
-        assert view_controls.get_by_role("button", name="Fit view").inner_text() == "125%"
-        view_controls.get_by_role("button", name="Fit view").click()
-        section = page.locator("#canvas")
-        section.click()
-        page.locator('.model2 input[aria-label="Object name"]').wait_for()
-        assert page.get_by_label("Object name", exact=True).input_value() == "Neck"
-        bounds = section.bounding_box()
-        scale = min((bounds["width"] - 86) / 3.2, (bounds["height"] - 82) / 2)
-        x = bounds["x"] + bounds["width"] / 2 + 6 + scale * 0.4
-        y = bounds["y"] + bounds["height"] / 2
-        page.mouse.move(x, y, steps=6)
-        assert section.evaluate("el => el.style.cursor") == "ew-resize", (bounds, section.get_attribute("title"))
-        page.mouse.down()
-        page.mouse.move(x - scale * 0.2, y, steps=6)
-        page.mouse.up()
-        assert float(page.get_by_label("Width", exact=True).input_value()) < 0.8
-        page.keyboard.press("Control+z")
-        section.click()
-        assert float(page.get_by_label("Width", exact=True).input_value()) == 0.8
-        activity = page.locator("footer .activity-tabs")
-        assert "Undo history" not in activity.inner_text()
-        viewport = page.locator(".stage")
-        original = viewport.bounding_box()
-        for name in ("Console", "Queue", "Diagnostics"):
-            activity.get_by_role("button", name=name).click()
-            page.locator(".console").get_by_role("region", name=name).wait_for()
-            assert viewport.bounding_box() == original
-        page.keyboard.press("Escape")
-        assert not page.locator(".console").count()
-        page.locator("[data-view=mesh]").click()
-        density = page.get_by_role("group", name="Mesh density")
-        quality = page.get_by_role("region", name="Mesh quality")
-        assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
-        quality.get_by_text("20,480", exact=True).wait_for()
-        assert density.locator("svg").count() == 5
-        assert density.evaluate("el => [...el.children].every(button => button.scrollWidth <= button.clientWidth + 1)")
-        density.get_by_text("Extra Fine", exact=True).click()
-        page.wait_for_function("document.querySelector('.mesh-presets [aria-pressed=true]')?.textContent === 'Extra Fine'")
-        assert page.get_by_label("Resolution", exact=True).input_value() == "256"
-        density.get_by_text("Medium", exact=True).click()
-        quality.get_by_text("5,248", exact=True).wait_for()
-        assert page.get_by_label("Resolution", exact=True).input_value() == "64"
-        assert quality.locator(".quality-bars span").count() == 10
-        assert "Triangles" in quality.inner_text()
-        assert not page.get_by_role("button", name="Generate mesh").count()
-        density.get_by_text("Fine", exact=True).click()
-        quality.get_by_text("20,480", exact=True).wait_for()
-        page.locator("[data-view=design]").click()
-        help_box = page.locator("footer").get_by_role("status", name="Context help")
-        page.locator(".work-modes [data-view=physics]").hover()
-        assert "boundary conditions" in help_box.inner_text()
-        assert page.locator("main").bounding_box()["y"] + page.locator("main").bounding_box()["height"] <= help_box.bounding_box()["y"] + 1
-        page.get_by_role("button", name="Parameters", exact=True).click()
-        dialog = page.locator("dialog[open]")
-        dialog.locator("textarea").focus()
-        assert "one value per line" in dialog.get_by_role("status", name="Context help").inner_text()
-        dialog.locator("textarea").fill("neck = 700 nm")
-        dialog.get_by_label("Binding target").select_option("2")
-        dialog.get_by_label("Size expression x").fill("neck")
-        neck = dialog.locator(".cad-preview [data-selected=true] rect")
-        initial_width = neck.bounding_box()["width"]
-        dialog.get_by_label("Vary neck").press("ArrowLeft")
-        assert neck.bounding_box()["width"] < initial_width
-        dialog.get_by_label("Size expression x").fill("neck * neck")
-        assert dialog.get_by_role("button", name="Apply parameters").is_disabled()
-        page.keyboard.press("Escape")
-        page.locator(".work-modes [data-view=physics]").click()
-        assert not page.get_by_role("group", name="Canvas tools").count()
-        equations = page.get_by_role("region", name="Governing equations")
-        assert "σ|∇V|²" in equations.inner_text()
-        assert not page.get_by_role("button", name="Add physics", exact=True).count()
-        workspace = page.locator(".work2:visible")
-        assert workspace.get_attribute("data-physics") == "joule"
-        joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')")
-        choices = page.get_by_role("group", name="Available physics")
-        assert "Temperature T" in equations.inner_text()
-        choices.get_by_role("button", name="Replace DC conduction with Electrostatics").click()
-        assert workspace.get_attribute("data-physics") == "coupled"
-        assert page.locator(".studio-bar").get_attribute("data-physics") == "coupled"
-        assert workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") != joule_color
-        assert "ε∇V" in equations.inner_text() and "σ|∇V|²" not in equations.inner_text()
-        choices.get_by_role("button", name="Replace Electrostatics with DC conduction").click()
-        choices.get_by_role("button", name="Optical modes").press("Space")
-        assert "∇×∇×E" in equations.inner_text()
-        page.get_by_role("button", name="Remove Optical modes").click()
-        assert "∇×∇×E" not in equations.inner_text()
-        page.get_by_text("DC current → Joule heat", exact=True).click()
-        assert "σ|∇V|²" not in equations.inner_text()
-        page.locator(".physics-sections").get_by_role("button", name="Boundaries", exact=True).click()
-        page.locator(".physics-sections button[aria-pressed=true]:has-text('Boundaries')").wait_for()
-        edges = page.get_by_role("group", name="Domain edge")
-        edges.get_by_role("button", name="Bottom").click()
-        assert page.locator(".face:visible").count() == 2
-        assert "∇T" in equations.inner_text()
-        edges.get_by_role("button", name="All").click()
-        assert page.locator(".face:visible").count() == 8
-        page.locator(".work-modes [data-view=design]").click()
-        page.keyboard.press("Control+k")
-        page.get_by_label("Search commands").fill("Neck select")
-        page.keyboard.press("ArrowDown")
-        page.keyboard.press("Enter")
-        page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
-        library = page.get_by_role("button", name="Material library", exact=True)
-        manager = page.get_by_role("dialog")
-        assert not library.count()
-        page.locator("[data-view=materials]").click()
-        library.click()
-        manager.get_by_label("Search materials").fill("Cu")
-        assert "59.6 MS/m" in manager.inner_text()
-        manager.get_by_role("button", name="My templates").click()
-        manager.get_by_label("Material name").fill("Test conductor")
-        manager.get_by_label("Conductivity", exact=True).fill("151")
-        manager.get_by_role("button", name="Save template").click()
-        manager.get_by_role("button", name="Test conductor", exact=True).wait_for()
-        manager.get_by_label("Close dialog").click()
-        page.locator("[data-view=materials]").click()
-        regions = page.get_by_role("region", name="Material regions")
-        assert regions.locator("[aria-pressed=true]").inner_text().startswith("Neck")
-        assert page.get_by_text("Electrical properties", exact=True).is_visible()
-        assert page.get_by_text("Thermal properties", exact=True).is_visible()
-        assert "150 S/m" in page.locator(".model2 .inspector").inner_text()
-        assert not page.locator(".model2 .inspector input").count()
-        assign_copy = page.get_by_role("combobox", name="Assign a copy")
-        assign_copy.select_option(label="Test conductor")
-        assert "151 S/m" in page.locator(".model2 .inspector").inner_text()
-        page.get_by_role("button", name="Undo", exact=True).click()
-        regions.get_by_role("button", name="Neck").click()
-        assert "150 S/m" in page.locator(".model2 .inspector").inner_text()
-        regions.get_by_role("button", name="Left contact").click(modifiers=["Shift"])
-        assert regions.locator("[aria-pressed=true]").count() == 2
-        library.click()
-        manager.get_by_label("Search materials").fill("Copper")
-        manager.get_by_role("button", name="Assign to 2 regions").click()
-        regions.get_by_role("button", name="Neck").click()
-        assert "59.6 MS/m" in page.locator(".model2 .inspector").inner_text()
-        page.get_by_role("button", name="Undo", exact=True).click()
-        regions.get_by_role("button", name="Neck").click()
-        page.locator("[data-view=design]").click()
-        page.get_by_label("Promote dimension to parameter").select_option(index=3)
-        page.locator("#solve").click()
-        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
-        fields = page.get_by_role("group", name="Field", exact=True)
-        assert not page.get_by_role("combobox", name="Field", exact=True).count()
-        fields.get_by_role("button", name="Potential").click()
-        assert "Potential" in fields.locator("[aria-pressed=true]").inner_text()
-        domain = page.locator(".domain-range").inner_text()
-        assert "Auto · Viridis" in page.locator(".palette option:checked").text_content()
-        page.get_by_role("button", name="Edit minimum color limit").click()
-        minimum = page.get_by_label("Minimum", exact=True)
-        minimum.fill("-1.5")
-        minimum.press("Enter")
-        assert page.locator(".domain-range").inner_text() == domain
-        page.get_by_role("button", name="Auto range").click()
-        fields.get_by_role("button", name="Temperature").click()
-        assert "Auto · Inferno" in page.locator(".palette option:checked").text_content()
-        canvas = page.locator("#canvas")
-        arrows = page.get_by_role("button", name="Heat flux arrows", exact=True)
-        assert arrows.get_attribute("aria-pressed") == "true"
-        # Check rendering work directly, independent of CI machine speed.
-        assert arrows.evaluate("""async toggle => {
-            const canvas = document.querySelector("#canvas");
-            const context = canvas.getContext("2d");
-            const original = canvas.toDataURL();
-            let fills = 0;
-            context.fill = function (...args) {
-                fills++;
-                return CanvasRenderingContext2D.prototype.fill.apply(this, args);
-            };
-            try {
-                toggle.click();
-                await new Promise(requestAnimationFrame);
-                const hidden = canvas.toDataURL();
-                toggle.click();
-                await new Promise(requestAnimationFrame);
-                return hidden !== original && canvas.toDataURL() === original && fills === 0;
-            } finally {
-                delete context.fill;
-            }
-        }""")
-        canvas.hover()
-        page.locator(".live-scale i").wait_for()
-        assert "Temperature" in page.locator(".context-help").inner_text()
-        page.get_by_role("button", name="Probes", exact=True).click()
-        bounds = canvas.bounding_box()
-        probe_tool = page.locator(".drawer-body").get_by_role("button", name="Place probe", exact=True)
-        assert not page.locator("[data-results]").get_by_role("button", name="Place probe").count()
-        probe_tool.click()
-        page.get_by_role("button", name="Probes", exact=True).click()
-        assert not probe_tool.count()
-        page.get_by_role("button", name="Probes", exact=True).click()
-        assert probe_tool.get_attribute("aria-pressed") == "false"
-        coordinate = page.locator(".probe-location input").first
-        initial_x = coordinate.input_value()
-        target = {"x": bounds["width"] * 0.62, "y": bounds["height"] * 0.5}
-        canvas.click(position=target)
-        assert coordinate.input_value() == initial_x
-        probe_tool.click()
-        canvas.click(position=target)
-        assert probe_tool.get_attribute("aria-pressed") == "false"
-        placed_x = coordinate.input_value()
-        assert placed_x != initial_x
-        canvas.click()
-        assert coordinate.input_value() == placed_x
-        page.get_by_role("button", name="Profile", exact=True).click()
-        page.get_by_text("Draw path", exact=True).click()
-        bounds = canvas.bounding_box()
-        for horizontal, vertical in [(0.45, 0.4), (0.5, 0.5), (0.55, 0.4)]:
-            canvas.click(position={"x": bounds["width"] * horizontal, "y": bounds["height"] * vertical})
-        path_label = page.locator(".profile header small").first.inner_text()
-        assert "µm" in path_label, (path_label, bounds)
-        with TemporaryDirectory() as folder:
-            with page.expect_download() as save:
-                page.get_by_title("Save project", exact=True).click()
-            destination = Path(folder) / "path.ofem"
-            save.value.save_as(destination)
-            page.goto(url.split("?")[0])
-            page.locator("input[type=file]").first.set_input_files(destination)
-            page.locator(".profile .graph").wait_for()
-            assert page.locator(".profile header small").first.inner_text() == path_label
-        page.get_by_role("button", name="Keep as reference").click()
-        page.locator(".work-modes [data-view=study]").click()
-        assert "Study setup" not in page.locator(".model2").inner_text()
-        assert "Study settings" not in page.locator(".model2").inner_text()
-        page.get_by_text("Parameter slider", exact=True).click()
-        page.get_by_label("Adjust parameter").press("ArrowLeft")
-        page.get_by_text("Solve on apply", exact=True).click()
-        page.get_by_text("Apply and solve", exact=True).click()
-        page.locator(".plots.paired").wait_for(timeout=30000)
-        assert page.locator(".plots.paired canvas").count() == 2
-        page.get_by_role("button", name="Δ / local (%)").click()
-        page.locator("dialog .field-map svg").wait_for()
-        page.get_by_label("Close dialog").click()
-        page.goto(url.split("?")[0])
-        for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
-            search.fill(example)
-            page.locator(".home-grid .model").click()
-            page.locator(".work-modes [data-view=design][aria-pressed=true]").wait_for()
-            bar = page.locator("header.studio-bar")
-            assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
-            assert bar.get_by_role("button", name="Workspace home").count() == 1
-            for width in (320, 390, 800, 901, 1024, 1366):
-                page.set_viewport_size({"width": width, "height": 800})
-                bar.locator(".studio-tools").wait_for(state="visible" if width > 900 else "detached")
-                assert bar.evaluate("""header => {
-                    const title = header.querySelector(".project-title input").getBoundingClientRect();
-                    const solve = header.querySelector(".primary").getBoundingClientRect();
-                    const files = header.querySelector(".file-actions");
-                    const history = header.querySelector(".bar-history");
-                    return files.scrollWidth <= files.clientWidth &&
-                        files.getBoundingClientRect().right <= history.getBoundingClientRect().left &&
-                        header.scrollWidth <= header.clientWidth && title.width > 70 &&
-                        title.right <= solve.left && Math.abs(title.top - solve.top) <= 3 &&
-                        solve.right <= innerWidth && header.clientHeight < 85;
-                }"""), (example, width)
-                assert bar.evaluate("el => [...el.querySelectorAll('.studio-tools')].every(t => t.scrollWidth <= t.clientWidth + 1)")
-                for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
-                    assert bar.get_by_role("button", name=action, exact=True).is_visible()
-            rail = page.get_by_role("group", name="Workspace", exact=True)
-            expanded_width = rail.bounding_box()["width"]
-            assert rail.bounding_box()["height"] > expanded_width
-            rail.get_by_role("button", name="Collapse navigation").click()
-            assert rail.bounding_box()["width"] < expanded_width
-            assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
-            assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
-            rail.get_by_role("button", name="Expand navigation").click()
-            assert rail.bounding_box()["width"] == expanded_width
-            for destination in ("Geometry", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
-                assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
-            assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
-            assert page.locator("[data-view=result]").is_disabled()
-            assert not equations.count()
-            assert not page.locator("[data-view=settings], .edit-material").count()
-            if example == "Drifting plume":
-                drawing = page.locator(".plots canvas").first
-                geometry_tree = page.locator(".tree")
-                geometry_tree.get_by_text("Domain", exact=True).click()
-                bounds = drawing.bounding_box()
-                assert bounds and not page.locator(".context-tools").count()
-                geometry_tree.get_by_role("button", name="Hide Injector in drawing").click()
-                geometry_tree.get_by_role("button", name="Show Injector in drawing").click()
-                geometry_tree.get_by_text("Injector", exact=True).click()
-                selection = page.get_by_role("group", name="Selection actions")
-                selection.wait_for()
-                assert drawing.bounding_box() == bounds
-                selection.get_by_role("button", name="Paste", exact=True).click()
-                notice = page.locator("footer [role=alert]")
-                assert "Copy a region first" in notice.inner_text()
-                assert drawing.bounding_box() == bounds
-                notice.get_by_role("button", name="Dismiss message").click()
-                assert not notice.count()
-                geometry_tree.get_by_text("Domain", exact=True).click()
-                assert drawing.bounding_box() == bounds
-            if example == "Thermal vias":
-                rail.get_by_role("button", name="Mesh", exact=True).click()
-                toolbar = page.locator(".v-controls[data-mesh]")
-                modes = [toolbar.get_by_role("button", name=name, exact=True) for name in ("Full mesh", "Solids", "Section")]
-                positions = [mode.bounding_box() for mode in modes]
-                for mode in (modes[1], modes[2], modes[0]):
-                    mode.click()
-                    assert mode.get_attribute("aria-pressed") == "true"
-                    assert [button.bounding_box() for button in modes] == positions
-                    assert toolbar.get_by_label("Plane position").is_visible() == (mode is modes[2])
-                rail.get_by_role("button", name="Geometry", exact=True).click()
-                solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
-                move_tool = page.get_by_role("button", name="Move", exact=True)
-                assert not page.locator("footer .node-count, footer .element-count").count()
-                solid_canvas.click()
-                assert move_tool.get_attribute("aria-pressed") == "true"
-                assert not page.locator(".cad-size:visible").count()
-                # Pick the heater's upper face away from the translation arrows.
-                bounds = solid_canvas.bounding_box()
-                x = bounds["x"] + bounds["width"] / 2 - 70
-                y = bounds["y"] + bounds["height"] / 2 - 93
-                page.mouse.click(x, y)
-                page.mouse.move(x + 2, y)
-                assert "+Z" in page.locator(".cad-hint").inner_text()
-                page.mouse.down()
-                page.mouse.move(x + 2, y - 22, steps=6)
-                page.mouse.up()
-                depth = float(page.get_by_label("Depth", exact=True).input_value())
-                center = float(page.get_by_label("Center z", exact=True).input_value())
-                assert depth > 0.2 and abs(center - depth / 2 - 0.4) < 1e-5
-                page.keyboard.press("Control+z")
-                page.mouse.click(x, y)
-                assert float(page.get_by_label("Depth", exact=True).input_value()) == 0.2
-                solid_canvas.click(modifiers=["Meta"])
-                assert page.get_by_role("button", name="Scale", exact=True).get_attribute("aria-pressed") == "true"
-                assert page.locator(".cad-dimension").count() == 3
-                page.locator(".tree3").get_by_text("Via 1", exact=True).click()
-                page.get_by_role("button", name="Create array", exact=True).click()
-                page.get_by_role("button", name="Mirror", exact=True).click()
-                page.get_by_label("Plane X",exact=True).wait_for()
-                page.get_by_role("button", name="Circular", exact=True).click()
-                page.get_by_label("Instances", exact=True).fill("3")
-                page.get_by_label("Instances", exact=True).press("Tab")
-                page.get_by_role("button", name="Add 2 copies").click()
-                assert page.locator(".tree3 > div").count() == 6
-                page.keyboard.press("Control+z")
-                assert page.locator(".tree3 > div").count() == 4
-                page.locator(".tree3").get_by_text("Via 1", exact=True).click()
-                assert move_tool.get_attribute("aria-pressed") == "true"
-                for width in (390, 1366):
-                    page.set_viewport_size({"width": width, "height": 800})
-                    header = page.locator(".title3")
-                    assert header.evaluate("""el => {
-                        const bounds = el.getBoundingClientRect();
-                        const buttons = [...el.querySelectorAll("button")].map(b => b.getBoundingClientRect());
-                        return buttons.length === 2 && buttons[0].right <= buttons[1].left &&
-                            buttons.every(b => b.top >= bounds.top && b.bottom <= bounds.bottom);
-                    }""")
-                    vectors = page.locator(".geometry-vector")
-                    assert vectors.count() == 2
-                    assert not vectors.locator("legend small").count()
-                    assert vectors.locator(".number > div > small").all_inner_texts() == ["µm"] * 6
-                    assert vectors.locator(".number > div > small").evaluate_all("""units => units.every(unit => {
-                        const rect = unit.getBoundingClientRect();
-                        const box = unit.parentElement.getBoundingClientRect();
-                        return rect.width > 0 && rect.left >= box.left && rect.right <= box.right;
-                    })""")
-                    assert vectors.evaluate_all("rows => rows.every(el => el.scrollWidth <= el.clientWidth)")
-                assert page.get_by_label("Center x", exact=True).input_value() == "-1"
-                assert page.get_by_label("Size x", exact=True).input_value() == "0.5"
-                page.locator(".tree3").get_by_text("Domain", exact=False).first.click()
-            page.locator(".work-modes [data-view=materials]").click()
-            assert library.count() == (0 if example == "Drifting plume" else 1)
-            if example == "Drifting plume":
-                regions.get_by_role("button", name="Injector").click()
-                assert "10000" in page.locator(".region-coefficients").inner_text()
-            else:
-                regions.get_by_role("button", name="Via 1").click()
-                material = page.get_by_role("combobox", name="Assigned material", exact=True)
-                material.select_option(label="Via 2 material")
-                assert not page.locator(".view-corner").count()
-                editor = page.locator(".region-editor").inner_text()
-                assert "Assigned material" not in editor and "Also used by" not in editor
-                assert regions.get_by_text("Via 2 material", exact=True).count() == 1
-                assert material.locator("option:checked").inner_text() == "Via 2 material"
-                library.click()
-                manager.get_by_label("Search materials").fill("Copper")
-                manager.get_by_role("button", name="Assign to Via 1").click()
-                assert "401 W/m K" in page.locator(".material-values").inner_text()
-                material.select_option(label="Via 2 material")
-                library.click()
-                manager.get_by_role("button", name="Project materials").click()
-                assert "Via 1, Via 2" in manager.inner_text()
-                assert not manager.get_by_role("checkbox").count()
-                manager.get_by_title("Duplicate material").click()
-                manager.get_by_text("Unassigned", exact=True).wait_for()
-                conductivity = manager.get_by_label("Thermal k", exact=True)
-                conductivity.fill("65")
-                conductivity.press("Enter")
-                manager.get_by_label("Close dialog").click()
-                assert regions.locator("[aria-pressed=true]").inner_text() == "Via 1"
-                assert not page.locator(".region-editor strong").count()
-                assert "80 W/m K" in page.locator(".material-values").inner_text()
-                material.select_option(label="Via 2 material copy")
-                assert regions.get_by_text("Via 2 material", exact=True).count() == 1
-                assert "65 W/m K" in page.locator(".material-values").inner_text()
-                regions.get_by_role("button", name="Via 2", exact=False).last.click()
-                assert "80 W/m K" in page.locator(".material-values").inner_text()
-                regions.get_by_role("button", name="Via 1").click()
-                material.select_option(label="Via 1 material")
-            page.locator(".work-modes [data-view=physics]").click()
-            equations.wait_for()
-            assert ("b·∇" if example == "Drifting plume" else "∇T") in equations.inner_text()
-            if example == "Thermal vias":
-                heater = page.get_by_label("Heater", exact=True)
-                suffix = heater.locator("..").locator("small")
-                assert (heater.input_value(), suffix.inner_text()) == ("300", "TW/m³")
-                heater.fill("500 GW/m³")
-                assert suffix.inner_text() == "TW/m³"
-                heater.press("Enter")
-                assert (heater.input_value(), suffix.inner_text()) == ("500", "GW/m³")
-                heater.fill("1 V")
-                heater.press("Enter")
-                assert heater.input_value() == "500"
-                heater.fill("300000")
-                heater.press("Enter")
-                assert (heater.input_value(), suffix.inner_text()) == ("300", "TW/m³")
-                sections = page.get_by_role("group", name="Physics settings")
-                sink = page.get_by_role("combobox", name="Region", exact=True)
-                assert not sink.count()
-                solid_canvas.click(button="right")
-                page.get_by_role("group", name="Assign boundary").get_by_role("button", name="Heat sink").click()
-                page.get_by_role("button", name="Reset surfaces").click()
-                assert "∇T" in equations.inner_text()
-                sink.select_option(label="Via 1")
-                page.get_by_role("button", name="+X", exact=True).click()
-                assert "Via 1 · +X" in page.locator(".bc3").inner_text()
-                page.get_by_role("button", name="Reset surfaces").click()
-                sections.get_by_role("button", name="Model").click()
-                assert not sink.count()
-                page.locator("[data-view=mesh]").click()
-                assert density.locator("[aria-pressed=true]").inner_text() == "Coarse"
-                quality.get_by_text("11,520", exact=True).wait_for()
-                assert "Tetrahedra" in quality.inner_text()
-                assert not page.get_by_role("button", name="Rebuild mesh").count()
-                assert not page.locator(".mesh-axes summary").count()
-                for axis in ("Nx", "Ny", "Nz"):
-                    assert page.get_by_label(axis, exact=True).is_visible()
-                assert page.get_by_label("Nx", exact=True).input_value() == "16"
-                via = page.get_by_role("group", name="Via 1 refinement")
-                assert not via.locator("input").count()
-                finer = via.get_by_role("button", name="More refinement for Via 1")
-                finer.focus()
-                assert "20%" in help_box.inner_text()
-                page.keyboard.press("Tab")
-                page.locator("[data-view=study]").hover()
-                assert "vary parameters" in help_box.inner_text()
-                via.get_by_role("button", name="More refinement for Via 1").click()
-                via.get_by_text("0.2 µm", exact=True).wait_for()
-                quality.get_by_text("13,552", exact=True).wait_for()
-                assert via.get_by_role("button", name="Via 1", exact=True).get_attribute("aria-pressed") == "true"
-                page.get_by_text("1 override", exact=True).wait_for()
-                displays = page.locator(".v-tools button[aria-pressed]")
-                assert displays.all_inner_texts() == ["Elements", "Quality", "Cell size"]
-                assert not page.get_by_role("button", name="Inspect cells").count()
-                for display in ("Quality", "Cell size", "Elements"):
-                    control = page.locator(".v-tools").get_by_role("button", name=display, exact=True)
-                    control.click()
-                    assert control.get_attribute("aria-pressed") == "true"
-                    assert quality.locator(".quality-bars").is_visible()
-                    assert "Poor" in quality.inner_text()
-                assert "Auto" in page.get_by_role("group", name="Via 2 refinement").inner_text()
-                via.get_by_role("button", name="Less refinement for Via 1").click()
-                via.get_by_text("0.25 µm", exact=True).wait_for()
-                via.get_by_role("button", name="Reset Via 1 to automatic sizing").click()
-                via.get_by_role("button", name="Reset Via 1 to automatic sizing").wait_for(state="detached")
-                via.get_by_text("0.25 µm", exact=True).wait_for()
-                assert via.get_by_role("button", name="Less refinement for Via 1").is_disabled()
-                page.locator("[data-view=physics]").click()
-                page.get_by_role("button", name="Change physics").click()
-                choices.get_by_role("button", name="Full-wave Maxwell").click()
-                assert page.get_by_role("combobox", name="Linear solver").is_visible()
-                wave = page.get_by_text("The wave travels along", exact=False)
-                assert page.get_by_text("Reflection and transmission count only", exact=False).is_visible()
-                for width in (390, 900, 1366):
-                    page.set_viewport_size({"width": width, "height": 800})
-                    assert page.locator(".v-left").bounding_box()["width"] >= 255
-                    wave.hover()
-                    assert "perfect electric conductors" in help_box.inner_text()
-                    assert help_box.evaluate("""el => {
-                        const bounds = el.getBoundingClientRect();
-                        const layout = document.querySelector(".v-layout").getBoundingClientRect();
-                        return layout.bottom <= bounds.top + 1 && bounds.bottom <= innerHeight + 1 &&
-                            el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
-                    }""")
-                page.get_by_label("Output", exact=True).focus()
-                assert "absorbs outgoing waves" in help_box.inner_text()
-                page.locator("[data-view=mesh]").click()
-                page.locator("[data-action=checks].has-findings").wait_for()
-                for width in (390, 1366):
-                    page.set_viewport_size({"width": width, "height": 800})
-                    page.get_by_role("button", name="Checks", exact=True).click()
-                    warning = page.locator("dialog .issue").filter(has_text="Under six intervals")
-                    warning.wait_for()
-                    assert warning.evaluate("el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth")
-                    page.keyboard.press("Escape")
-                page.locator("[data-view=physics]").click()
-                page.get_by_role("button", name="Change physics").click()
-                assert choices.get_by_role("button").evaluate_all(
-                    "buttons => buttons.every(button => button.scrollHeight <= button.clientHeight + 1)"
-                )
-                choices.get_by_role("button", name="Electrothermal feedback", exact=True).click()
-                slope = page.get_by_label("Resistivity slope α", exact=True)
-                assert slope.input_value() == "0.0039"
-                assert page.locator(".work3").get_attribute("data-physics") == "electrothermal"
-                assert "ρ(T)" in equations.inner_text()
-                assert not page.get_by_role("checkbox", name="Temperature → resistivity").count()
-                slope.fill("0.004")
-                slope.press("Enter")
-                assert slope.input_value() == "0.004"
-                page.get_by_role("button", name="Change physics").click()
-                assert not choices.get_by_role("button", name="Electrothermal feedback", exact=True).count()
-                choices.get_by_role("button", name="Joule heating", exact=True).press("Enter")
-                assert "ρ(T)" not in equations.inner_text() and not slope.count()
-                assert page.locator(".work3").get_attribute("data-physics") == "joule"
-                assert page.locator(".work3").evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") == joule_color
-                assert "σ|∇V|²" in equations.inner_text()
-                bias = page.get_by_label("Terminal bias", exact=True)
-                temperature = page.get_by_label("Heat sink temperature", exact=True)
-                assert not bias.count() and not temperature.count()
-                sections.get_by_role("button", name="Boundaries").click()
-                assert "0 V" in page.locator(".bc3").filter(has_text="Ground").inner_text()
-                original_bias = bias.input_value()
-                bias.fill("3.5")
-                bias.press("Enter")
-                assert page.get_by_role("button", name="Terminal bias", exact=False).get_attribute("aria-pressed") == "true"
-                temperature.focus()
-                assert page.get_by_role("button", name="Heat sink", exact=False).get_attribute("aria-pressed") == "true"
-                page.get_by_role("button", name="−X", exact=True).click()
-                assert page.locator(".bc3").get_by_text("Domain · −X", exact=True).count() == 2
-                page.get_by_role("button", name="Reset surfaces").click()
-                assert bias.input_value() == "3.5"
-                bias.fill(original_bias)
-                bias.press("Enter")
-                sections.get_by_role("button", name="Model").click()
-                page.get_by_role("button", name="Change physics").click()
-                choices.get_by_role("button", name="Heat transfer").click()
-                assert page.get_by_role("heading", name="Solver settings").is_visible()
-                assert page.get_by_role("combobox", name="Compute").is_visible()
-                page.get_by_text("CPU workers").wait_for()
-                assert not temperature.count()
-                sections.get_by_role("button", name="Boundaries").click()
-                assert not bias.count()
-                assert temperature.get_attribute("type") == "text"
-                original = temperature.input_value()
-                temperature.fill("293,25")
-                assert temperature.input_value() == "293.25"
-                temperature.press("Enter")
-                assert temperature.input_value() == "293.25"
-                temperature.fill("-1.5")
-                temperature.press("Enter")
-                assert temperature.input_value() == "293.25"
-                temperature.fill("2.935e2")
-                temperature.press("Enter")
-                assert temperature.input_value() == "293.5"
-                temperature.fill(original)
-                temperature.press("Enter")
-            if example == "Drifting plume":
-                page.get_by_role("button", name="Edit equations").click()
-                page.get_by_text("Apply equations", exact=True).wait_for()
-                page.get_by_label("Close dialog").click()
-                page.locator(".work-modes [data-view=study]").click()
-                page.get_by_text("Optimization & analysis", exact=False).click()
-                page.get_by_text("Refine mesh",exact=True).click()
-                page.get_by_text("Run refinement").click()
-                page.locator(".study-lab .sample-list button").nth(2).wait_for(timeout=30000)
-                page.locator(".study-lab .primary").wait_for(timeout=30000)
-                page.get_by_text("Design grid", exact=True).click()
-                page.get_by_text("Run 9 designs").click()
-                page.locator(".study-lab .sample-list button").nth(8).wait_for(timeout=60000)
-                page.get_by_text("Highest sample", exact=False).click()
-                page.get_by_role("button", name="Optimize", exact=True).click()
-                page.get_by_label("Design budget", exact=True).fill("4")
-                page.get_by_label("Design budget", exact=True).press("Enter")
-                page.get_by_text("Run 4 designs", exact=True).click()
-                page.locator(".study-lab .sample-list button").nth(3).wait_for(timeout=60000)
-                page.locator(".study-lab .primary").wait_for()
-                assert page.locator(".study-lab .sample-list button[aria-pressed=true]").count() == 1
-                page.get_by_label("Close dialog").click()
-                page.locator(".work-modes [data-view=design]").click()
-            page.locator(".work-modes [data-view=mesh]").click()
-            page.locator(".work-modes [data-view=mesh][aria-pressed=true]").wait_for()
-            page.locator(button).click(timeout=30000)
-            page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
-            footer = page.locator("footer.studio-footer:visible")
-            slots = footer.locator(".studio-status, .context-help, .physics-mark")
-            assert slots.count() == 3
-            assert not footer.locator(".node-count, .element-count").count()
-            assert footer.locator(".physics-mark").inner_text()
+        page.locator(".work-modes [data-view=design][aria-pressed=true]").wait_for()
+        bar = page.locator("header.studio-bar")
+        assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
+        assert bar.get_by_role("button", name="Workspace home").count() == 1
+        for width in (320, 390, 800, 901, 1024, 1366):
+            page.set_viewport_size({"width": width, "height": 800})
+            bar.locator(".studio-tools").wait_for(state="visible" if width > 900 else "detached")
+            assert bar.evaluate("""header => {
+                const title = header.querySelector(".project-title input").getBoundingClientRect();
+                const solve = header.querySelector(".primary").getBoundingClientRect();
+                const files = header.querySelector(".file-actions");
+                const history = header.querySelector(".bar-history");
+                return files.scrollWidth <= files.clientWidth &&
+                    files.getBoundingClientRect().right <= history.getBoundingClientRect().left &&
+                    header.scrollWidth <= header.clientWidth && title.width > 70 &&
+                    title.right <= solve.left && Math.abs(title.top - solve.top) <= 3 &&
+                    solve.right <= innerWidth && header.clientHeight < 85;
+            }"""), (example, width)
+            assert bar.evaluate("el => [...el.querySelectorAll('.studio-tools')].every(t => t.scrollWidth <= t.clientWidth + 1)")
+            for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
+                assert bar.get_by_role("button", name=action, exact=True).is_visible()
+        rail = page.get_by_role("group", name="Workspace", exact=True)
+        expanded_width = rail.bounding_box()["width"]
+        assert rail.bounding_box()["height"] > expanded_width
+        rail.get_by_role("button", name="Collapse navigation").click()
+        assert rail.bounding_box()["width"] < expanded_width
+        assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
+        assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
+        rail.get_by_role("button", name="Expand navigation").click()
+        assert rail.bounding_box()["width"] == expanded_width
+        for destination in ("Geometry", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
+            assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
+        assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
+        assert page.locator("[data-view=result]").is_disabled()
+        assert not equations.count()
+        assert not page.locator("[data-view=settings], .edit-material").count()
+        if example == "Drifting plume":
+            drawing = page.locator(".plots canvas").first
+            geometry_tree = page.locator(".tree")
+            geometry_tree.get_by_text("Domain", exact=True).click()
+            bounds = drawing.bounding_box()
+            assert bounds and not page.locator(".context-tools").count()
+            geometry_tree.get_by_role("button", name="Hide Injector in drawing").click()
+            geometry_tree.get_by_role("button", name="Show Injector in drawing").click()
+            geometry_tree.get_by_text("Injector", exact=True).click()
+            selection = page.get_by_role("group", name="Selection actions")
+            selection.wait_for()
+            assert drawing.bounding_box() == bounds
+            selection.get_by_role("button", name="Paste", exact=True).click()
+            notice = page.locator("footer [role=alert]")
+            assert "Copy a region first" in notice.inner_text()
+            assert drawing.bounding_box() == bounds
+            notice.get_by_role("button", name="Dismiss message").click()
+            assert not notice.count()
+            geometry_tree.get_by_text("Domain", exact=True).click()
+            assert drawing.bounding_box() == bounds
+        if example == "Thermal vias":
+            rail.get_by_role("button", name="Mesh", exact=True).click()
+            toolbar = page.locator(".v-controls[data-mesh]")
+            modes = [toolbar.get_by_role("button", name=name, exact=True) for name in ("Full mesh", "Solids", "Section")]
+            positions = [mode.bounding_box() for mode in modes]
+            for mode in (modes[1], modes[2], modes[0]):
+                mode.click()
+                assert mode.get_attribute("aria-pressed") == "true"
+                assert [button.bounding_box() for button in modes] == positions
+                assert toolbar.get_by_label("Plane position").is_visible() == (mode is modes[2])
+            rail.get_by_role("button", name="Geometry", exact=True).click()
+            solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+            move_tool = page.get_by_role("button", name="Move", exact=True)
+            assert not page.locator("footer .node-count, footer .element-count").count()
+            solid_canvas.click()
+            assert move_tool.get_attribute("aria-pressed") == "true"
+            assert not page.locator(".cad-size:visible").count()
+            # Pick the heater's upper face away from the translation arrows.
+            bounds = solid_canvas.bounding_box()
+            x = bounds["x"] + bounds["width"] / 2 - 70
+            y = bounds["y"] + bounds["height"] / 2 - 93
+            page.mouse.click(x, y)
+            page.mouse.move(x + 2, y)
+            assert "+Z" in page.locator(".cad-hint").inner_text()
+            page.mouse.down()
+            page.mouse.move(x + 2, y - 22, steps=6)
+            page.mouse.up()
+            depth = float(page.get_by_label("Depth", exact=True).input_value())
+            center = float(page.get_by_label("Center z", exact=True).input_value())
+            assert depth > 0.2 and abs(center - depth / 2 - 0.4) < 1e-5
+            page.keyboard.press("Control+z")
+            page.mouse.click(x, y)
+            assert float(page.get_by_label("Depth", exact=True).input_value()) == 0.2
+            solid_canvas.click(modifiers=["Meta"])
+            assert page.get_by_role("button", name="Scale", exact=True).get_attribute("aria-pressed") == "true"
+            assert page.locator(".cad-dimension").count() == 3
+            page.locator(".tree3").get_by_text("Via 1", exact=True).click()
+            page.get_by_role("button", name="Create array", exact=True).click()
+            page.get_by_role("button", name="Mirror", exact=True).click()
+            page.get_by_label("Plane X",exact=True).wait_for()
+            page.get_by_role("button", name="Circular", exact=True).click()
+            page.get_by_label("Instances", exact=True).fill("3")
+            page.get_by_label("Instances", exact=True).press("Tab")
+            page.get_by_role("button", name="Add 2 copies").click()
+            assert page.locator(".tree3 > div").count() == 6
+            page.keyboard.press("Control+z")
+            assert page.locator(".tree3 > div").count() == 4
+            page.locator(".tree3").get_by_text("Via 1", exact=True).click()
+            assert move_tool.get_attribute("aria-pressed") == "true"
             for width in (390, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
-                baseline = None
-                for destination in ("design", "physics", "materials", "mesh", "study", "result"):
-                    page.locator(f".work-modes [data-view={destination}]").click()
-                    layout = slots.evaluate_all("""items => items.map(el => {
-                        const {x, y, width, height} = el.getBoundingClientRect();
-                        return [x, y, width, height, el.matches('.context-help') ? null : el.innerText];
-                    })""")
-                    assert len(layout) == 3 and all(slot[2] > 0 and slot[3] > 0 for slot in layout)
-                    if baseline is None:
-                        baseline = layout
-                    assert layout == baseline, (example, width, destination)
-            equations.wait_for()
-            assert page.locator("select:visible").evaluate_all(
-                "menus => menus.every(menu => menu.querySelectorAll('option:not(:disabled)').length > 2)"
+                header = page.locator(".title3")
+                assert header.evaluate("""el => {
+                    const bounds = el.getBoundingClientRect();
+                    const buttons = [...el.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+                    return buttons.length === 2 && buttons[0].right <= buttons[1].left &&
+                        buttons.every(b => b.top >= bounds.top && b.bottom <= bounds.bottom);
+                }""")
+                vectors = page.locator(".geometry-vector")
+                assert vectors.count() == 2
+                assert not vectors.locator("legend small").count()
+                assert vectors.locator(".number > div > small").all_inner_texts() == ["µm"] * 6
+                assert vectors.locator(".number > div > small").evaluate_all("""units => units.every(unit => {
+                    const rect = unit.getBoundingClientRect();
+                    const box = unit.parentElement.getBoundingClientRect();
+                    return rect.width > 0 && rect.left >= box.left && rect.right <= box.right;
+                })""")
+                assert vectors.evaluate_all("rows => rows.every(el => el.scrollWidth <= el.clientWidth)")
+            assert page.get_by_label("Center x", exact=True).input_value() == "-1"
+            assert page.get_by_label("Size x", exact=True).input_value() == "0.5"
+            page.locator(".tree3").get_by_text("Domain", exact=False).first.click()
+        page.locator(".work-modes [data-view=materials]").click()
+        assert library.count() == (0 if example == "Drifting plume" else 1)
+        if example == "Drifting plume":
+            regions.get_by_role("button", name="Injector").click()
+            assert "10000" in page.locator(".region-coefficients").inner_text()
+        else:
+            regions.get_by_role("button", name="Via 1").click()
+            material = page.get_by_role("combobox", name="Assigned material", exact=True)
+            material.select_option(label="Via 2 material")
+            assert not page.locator(".view-corner").count()
+            editor = page.locator(".region-editor").inner_text()
+            assert "Assigned material" not in editor and "Also used by" not in editor
+            assert regions.get_by_text("Via 2 material", exact=True).count() == 1
+            assert material.locator("option:checked").inner_text() == "Via 2 material"
+            library.click()
+            manager.get_by_label("Search materials").fill("Copper")
+            manager.get_by_role("button", name="Assign to Via 1").click()
+            assert "401 W/m K" in page.locator(".material-values").inner_text()
+            material.select_option(label="Via 2 material")
+            library.click()
+            manager.get_by_role("button", name="Project materials").click()
+            assert "Via 1, Via 2" in manager.inner_text()
+            assert not manager.get_by_role("checkbox").count()
+            manager.get_by_title("Duplicate material").click()
+            manager.get_by_text("Unassigned", exact=True).wait_for()
+            conductivity = manager.get_by_label("Thermal k", exact=True)
+            conductivity.fill("65")
+            conductivity.press("Enter")
+            manager.get_by_label("Close dialog").click()
+            assert regions.locator("[aria-pressed=true]").inner_text() == "Via 1"
+            assert not page.locator(".region-editor strong").count()
+            assert "80 W/m K" in page.locator(".material-values").inner_text()
+            material.select_option(label="Via 2 material copy")
+            assert regions.get_by_text("Via 2 material", exact=True).count() == 1
+            assert "65 W/m K" in page.locator(".material-values").inner_text()
+            regions.get_by_role("button", name="Via 2", exact=False).last.click()
+            assert "80 W/m K" in page.locator(".material-values").inner_text()
+            regions.get_by_role("button", name="Via 1").click()
+            material.select_option(label="Via 1 material")
+        page.locator(".work-modes [data-view=physics]").click()
+        equations.wait_for()
+        assert ("b·∇" if example == "Drifting plume" else "∇T") in equations.inner_text()
+        if example == "Thermal vias":
+            heater = page.get_by_label("Heater", exact=True)
+            suffix = heater.locator("..").locator("small")
+            assert (heater.input_value(), suffix.inner_text()) == ("300", "TW/m³")
+            heater.fill("500 GW/m³")
+            assert suffix.inner_text() == "TW/m³"
+            heater.press("Enter")
+            assert (heater.input_value(), suffix.inner_text()) == ("500", "GW/m³")
+            heater.fill("1 V")
+            heater.press("Enter")
+            assert heater.input_value() == "500"
+            heater.fill("300000")
+            heater.press("Enter")
+            assert (heater.input_value(), suffix.inner_text()) == ("300", "TW/m³")
+            sections = page.get_by_role("group", name="Physics settings")
+            sink = page.get_by_role("combobox", name="Region", exact=True)
+            assert not sink.count()
+            solid_canvas.click(button="right")
+            page.get_by_role("group", name="Assign boundary").get_by_role("button", name="Heat sink").click()
+            page.get_by_role("button", name="Reset surfaces").click()
+            assert "∇T" in equations.inner_text()
+            sink.select_option(label="Via 1")
+            page.get_by_role("button", name="+X", exact=True).click()
+            assert "Via 1 · +X" in page.locator(".bc3").inner_text()
+            page.get_by_role("button", name="Reset surfaces").click()
+            sections.get_by_role("button", name="Model").click()
+            assert not sink.count()
+            page.locator("[data-view=mesh]").click()
+            assert density.locator("[aria-pressed=true]").inner_text() == "Coarse"
+            quality.get_by_text("11,520", exact=True).wait_for()
+            assert "Tetrahedra" in quality.inner_text()
+            assert not page.get_by_role("button", name="Rebuild mesh").count()
+            assert not page.locator(".mesh-axes summary").count()
+            for axis in ("Nx", "Ny", "Nz"):
+                assert page.get_by_label(axis, exact=True).is_visible()
+            assert page.get_by_label("Nx", exact=True).input_value() == "16"
+            via = page.get_by_role("group", name="Via 1 refinement")
+            assert not via.locator("input").count()
+            finer = via.get_by_role("button", name="More refinement for Via 1")
+            finer.focus()
+            assert "20%" in help_box.inner_text()
+            page.keyboard.press("Tab")
+            page.locator("[data-view=study]").hover()
+            assert "vary parameters" in help_box.inner_text()
+            via.get_by_role("button", name="More refinement for Via 1").click()
+            via.get_by_text("0.2 µm", exact=True).wait_for()
+            quality.get_by_text("13,552", exact=True).wait_for()
+            assert via.get_by_role("button", name="Via 1", exact=True).get_attribute("aria-pressed") == "true"
+            page.get_by_text("1 override", exact=True).wait_for()
+            displays = page.locator(".v-tools button[aria-pressed]")
+            assert displays.all_inner_texts() == ["Elements", "Quality", "Cell size"]
+            assert not page.get_by_role("button", name="Inspect cells").count()
+            for display in ("Quality", "Cell size", "Elements"):
+                control = page.locator(".v-tools").get_by_role("button", name=display, exact=True)
+                control.click()
+                assert control.get_attribute("aria-pressed") == "true"
+                assert quality.locator(".quality-bars").is_visible()
+                assert "Poor" in quality.inner_text()
+            assert "Auto" in page.get_by_role("group", name="Via 2 refinement").inner_text()
+            via.get_by_role("button", name="Less refinement for Via 1").click()
+            via.get_by_text("0.25 µm", exact=True).wait_for()
+            via.get_by_role("button", name="Reset Via 1 to automatic sizing").click()
+            via.get_by_role("button", name="Reset Via 1 to automatic sizing").wait_for(state="detached")
+            via.get_by_text("0.25 µm", exact=True).wait_for()
+            assert via.get_by_role("button", name="Less refinement for Via 1").is_disabled()
+            page.locator("[data-view=physics]").click()
+            page.get_by_role("button", name="Change physics").click()
+            choices.get_by_role("button", name="Full-wave Maxwell").click()
+            assert page.get_by_role("combobox", name="Linear solver").is_visible()
+            wave = page.get_by_text("The wave travels along", exact=False)
+            assert page.get_by_text("Reflection and transmission count only", exact=False).is_visible()
+            for width in (390, 900, 1366):
+                page.set_viewport_size({"width": width, "height": 800})
+                assert page.locator(".v-left").bounding_box()["width"] >= 255
+                wave.hover()
+                assert "perfect electric conductors" in help_box.inner_text()
+                assert help_box.evaluate("""el => {
+                    const bounds = el.getBoundingClientRect();
+                    const layout = document.querySelector(".v-layout").getBoundingClientRect();
+                    return layout.bottom <= bounds.top + 1 && bounds.bottom <= innerHeight + 1 &&
+                        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
+                }""")
+            page.get_by_label("Output", exact=True).focus()
+            assert "absorbs outgoing waves" in help_box.inner_text()
+            page.locator("[data-view=mesh]").click()
+            page.locator("[data-action=checks].has-findings").wait_for()
+            for width in (390, 1366):
+                page.set_viewport_size({"width": width, "height": 800})
+                page.get_by_role("button", name="Checks", exact=True).click()
+                warning = page.locator("dialog .issue").filter(has_text="Under six intervals")
+                warning.wait_for()
+                assert warning.evaluate("el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth")
+                page.keyboard.press("Escape")
+            page.locator("[data-view=physics]").click()
+            page.get_by_role("button", name="Change physics").click()
+            assert choices.get_by_role("button").evaluate_all(
+                "buttons => buttons.every(button => button.scrollHeight <= button.clientHeight + 1)"
             )
-            if example == "Thermal vias":
-                fields = page.get_by_role("group", name="3D field")
-                flux = fields.get_by_role("button", name="Heat flux", exact=False)
-                flux.click()
-                assert flux.get_attribute("aria-pressed") == "true"
-                fields.get_by_role("button", name="Temperature", exact=False).click()
-                page.get_by_role("button", name="Integrals", exact=True).click()
-                assert page.get_by_role("heading", name="Integrals", exact=True).is_visible()
-                assert page.get_by_role("group", name="Volume", exact=True).inner_text().count("Volume") == 1
-                assert "m²" in page.get_by_role("group", name="Surface", exact=True).inner_text()
-                page.get_by_role("button", name="Probes", exact=True).click()
-                assert page.locator(".probe-grid .number > div > small").all_inner_texts() == ["µm"] * 3
-                assert page.locator(".probe-grid label > span").all_inner_texts() == ["X", "Y", "Z"]
-                page.get_by_role("button", name="Probes", exact=True).click()
-                plot = page.locator(".plots3 .scene-view canvas").first
-                plot.wait_for()
-                page.get_by_role("button", name="Look along y").click()
-                page.wait_for_timeout(400)
-                box = plot.bounding_box()
-                center_x = box["x"] + box["width"] / 2
-                center_y = box["y"] + box["height"] / 2
-                page.mouse.move(center_x, center_y)
-                page.mouse.down()
-                page.mouse.move(center_x + 45, center_y + 15, steps=5)
-                page.mouse.up()
-                page.mouse.wheel(0, -90)
-                slider = page.get_by_role("slider", name="Plane position")
-                track = slider.bounding_box()
-                views = []
-                for key in (None, "ArrowRight", "ArrowLeft"):
-                    if key:
-                        slider.press(key)
-                    assert slider.bounding_box() == track
-                    with page.expect_download() as saved:
-                        page.get_by_title("Save 3D project", exact=True).click()
-                    with gzip.open(saved.value.path()) as archive:
-                        views.append(json.load(archive)["state"]["options"]["pose"])
-                assert views[0] == views[1] == views[2]
-                original_canvas = plot.element_handle()
-                for representation in ("Volume", "Isosurface", "Slice"):
-                    page.get_by_role("button", name=representation, exact=True).click()
+            choices.get_by_role("button", name="Electrothermal feedback", exact=True).click()
+            slope = page.get_by_label("Resistivity slope α", exact=True)
+            assert slope.input_value() == "0.0039"
+            assert page.locator(".work3").get_attribute("data-physics") == "electrothermal"
+            assert "ρ(T)" in equations.inner_text()
+            assert not page.get_by_role("checkbox", name="Temperature → resistivity").count()
+            slope.fill("0.004")
+            slope.press("Enter")
+            assert slope.input_value() == "0.004"
+            page.get_by_role("button", name="Change physics").click()
+            assert not choices.get_by_role("button", name="Electrothermal feedback", exact=True).count()
+            choices.get_by_role("button", name="Joule heating", exact=True).press("Enter")
+            assert "ρ(T)" not in equations.inner_text() and not slope.count()
+            assert page.locator(".work3").get_attribute("data-physics") == "joule"
+            assert page.locator(".work3").evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") == joule_color
+            assert "σ|∇V|²" in equations.inner_text()
+            bias = page.get_by_label("Terminal bias", exact=True)
+            temperature = page.get_by_label("Heat sink temperature", exact=True)
+            assert not bias.count() and not temperature.count()
+            sections.get_by_role("button", name="Boundaries").click()
+            assert "0 V" in page.locator(".bc3").filter(has_text="Ground").inner_text()
+            original_bias = bias.input_value()
+            bias.fill("3.5")
+            bias.press("Enter")
+            assert page.get_by_role("button", name="Terminal bias", exact=False).get_attribute("aria-pressed") == "true"
+            temperature.focus()
+            assert page.get_by_role("button", name="Heat sink", exact=False).get_attribute("aria-pressed") == "true"
+            page.get_by_role("button", name="−X", exact=True).click()
+            assert page.locator(".bc3").get_by_text("Domain · −X", exact=True).count() == 2
+            page.get_by_role("button", name="Reset surfaces").click()
+            assert bias.input_value() == "3.5"
+            bias.fill(original_bias)
+            bias.press("Enter")
+            sections.get_by_role("button", name="Model").click()
+            page.get_by_role("button", name="Change physics").click()
+            choices.get_by_role("button", name="Heat transfer").click()
+            assert page.get_by_role("heading", name="Solver settings").is_visible()
+            assert page.get_by_role("combobox", name="Compute").is_visible()
+            page.get_by_text("CPU workers").wait_for()
+            assert not temperature.count()
+            sections.get_by_role("button", name="Boundaries").click()
+            assert not bias.count()
+            assert temperature.get_attribute("type") == "text"
+            original = temperature.input_value()
+            temperature.fill("293,25")
+            assert temperature.input_value() == "293.25"
+            temperature.press("Enter")
+            assert temperature.input_value() == "293.25"
+            temperature.fill("-1.5")
+            temperature.press("Enter")
+            assert temperature.input_value() == "293.25"
+            temperature.fill("2.935e2")
+            temperature.press("Enter")
+            assert temperature.input_value() == "293.5"
+            temperature.fill(original)
+            temperature.press("Enter")
+        if example == "Drifting plume":
+            page.get_by_role("button", name="Edit equations").click()
+            page.get_by_text("Apply equations", exact=True).wait_for()
+            page.get_by_label("Close dialog").click()
+            page.locator(".work-modes [data-view=study]").click()
+            page.get_by_text("Optimization & analysis", exact=False).click()
+            page.get_by_text("Refine mesh",exact=True).click()
+            page.get_by_text("Run refinement").click()
+            page.locator(".study-lab .sample-list button").nth(2).wait_for(timeout=30000)
+            page.locator(".study-lab .primary").wait_for(timeout=30000)
+            page.get_by_text("Design grid", exact=True).click()
+            page.get_by_text("Run 9 designs").click()
+            page.locator(".study-lab .sample-list button").nth(8).wait_for(timeout=60000)
+            page.get_by_text("Highest sample", exact=False).click()
+            page.get_by_role("button", name="Optimize", exact=True).click()
+            page.get_by_label("Design budget", exact=True).fill("4")
+            page.get_by_label("Design budget", exact=True).press("Enter")
+            page.get_by_text("Run 4 designs", exact=True).click()
+            page.locator(".study-lab .sample-list button").nth(3).wait_for(timeout=60000)
+            page.locator(".study-lab .primary").wait_for()
+            assert page.locator(".study-lab .sample-list button[aria-pressed=true]").count() == 1
+            page.get_by_label("Close dialog").click()
+            page.locator(".work-modes [data-view=design]").click()
+        page.locator(".work-modes [data-view=mesh]").click()
+        page.locator(".work-modes [data-view=mesh][aria-pressed=true]").wait_for()
+        page.locator(button).click(timeout=30000)
+        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+        footer = page.locator("footer.studio-footer:visible")
+        slots = footer.locator(".studio-status, .context-help, .physics-mark")
+        assert slots.count() == 3
+        assert not footer.locator(".node-count, .element-count").count()
+        assert footer.locator(".physics-mark").inner_text()
+        for width in (390, 1366):
+            page.set_viewport_size({"width": width, "height": 800})
+            baseline = None
+            for destination in ("design", "physics", "materials", "mesh", "study", "result"):
+                page.locator(f".work-modes [data-view={destination}]").click()
+                layout = slots.evaluate_all("""items => items.map(el => {
+                    const {x, y, width, height} = el.getBoundingClientRect();
+                    return [x, y, width, height, el.matches('.context-help') ? null : el.innerText];
+                })""")
+                assert len(layout) == 3 and all(slot[2] > 0 and slot[3] > 0 for slot in layout)
+                if baseline is None:
+                    baseline = layout
+                assert layout == baseline, (example, width, destination)
+        equations.wait_for()
+        assert page.locator("select:visible").evaluate_all(
+            "menus => menus.every(menu => menu.querySelectorAll('option:not(:disabled)').length > 2)"
+        )
+        if example == "Thermal vias":
+            fields = page.get_by_role("group", name="3D field")
+            flux = fields.get_by_role("button", name="Heat flux", exact=False)
+            flux.click()
+            assert flux.get_attribute("aria-pressed") == "true"
+            fields.get_by_role("button", name="Temperature", exact=False).click()
+            page.get_by_role("button", name="Integrals", exact=True).click()
+            assert page.get_by_role("heading", name="Integrals", exact=True).is_visible()
+            assert page.get_by_role("group", name="Volume", exact=True).inner_text().count("Volume") == 1
+            assert "m²" in page.get_by_role("group", name="Surface", exact=True).inner_text()
+            page.get_by_role("button", name="Probes", exact=True).click()
+            assert page.locator(".probe-grid .number > div > small").all_inner_texts() == ["µm"] * 3
+            assert page.locator(".probe-grid label > span").all_inner_texts() == ["X", "Y", "Z"]
+            page.get_by_role("button", name="Probes", exact=True).click()
+            plot = page.locator(".plots3 .scene-view canvas").first
+            plot.wait_for()
+            page.get_by_role("button", name="Look along y").click()
+            page.wait_for_timeout(400)
+            box = plot.bounding_box()
+            center_x = box["x"] + box["width"] / 2
+            center_y = box["y"] + box["height"] / 2
+            page.mouse.move(center_x, center_y)
+            page.mouse.down()
+            page.mouse.move(center_x + 45, center_y + 15, steps=5)
+            page.mouse.up()
+            page.mouse.wheel(0, -90)
+            slider = page.get_by_role("slider", name="Plane position")
+            track = slider.bounding_box()
+            views = []
+            for key in (None, "ArrowRight", "ArrowLeft"):
+                if key:
+                    slider.press(key)
+                assert slider.bounding_box() == track
+                with page.expect_download() as saved:
+                    page.get_by_title("Save 3D project", exact=True).click()
+                with gzip.open(saved.value.path()) as archive:
+                    views.append(json.load(archive)["state"]["options"]["pose"])
+            assert views[0] == views[1] == views[2]
+            original_canvas = plot.element_handle()
+            for representation in ("Volume", "Isosurface", "Slice"):
+                page.get_by_role("button", name=representation, exact=True).click()
+                assert plot.evaluate("(node, original) => node === original", original_canvas)
+                if representation == "Volume":
+                    plane = page.get_by_label("Oblique plane")
+                    settings = page.get_by_role("button", name="Plot settings", exact=True)
+                    settings.click()
+                    plane.check()
+                    page.get_by_label("Close plot settings").click()
+                    page.get_by_label("Plane position").press("ArrowRight")
                     assert plot.evaluate("(node, original) => node === original", original_canvas)
-                    if representation == "Volume":
-                        plane = page.get_by_label("Oblique plane")
-                        settings = page.get_by_role("button", name="Plot settings", exact=True)
-                        settings.click()
-                        plane.check()
-                        page.get_by_label("Close plot settings").click()
-                        page.get_by_label("Plane position").press("ArrowRight")
-                        assert plot.evaluate("(node, original) => node === original", original_canvas)
-                        settings.click()
-                        plane.uncheck()
-                        page.get_by_label("Close plot settings").click()
-                    if representation != "Slice":
-                        threshold = page.get_by_role("slider", name="Threshold")
-                        for nested in ([False, True] if representation == "Isosurface" else [False]):
-                            if nested:
-                                settings.click()
-                                page.get_by_label("Three levels").check()
-                                page.get_by_label("Close plot settings").click()
-                            track = threshold.bounding_box()
-                            for value in ("0.01", "0.5", "0.99", "0.45"):
-                                threshold.fill(value)
-                                page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-                                assert threshold.bounding_box() == track
-                            if nested:
-                                settings.click()
-                                page.get_by_label("Three levels").uncheck()
-                                page.get_by_label("Close plot settings").click()
-                with page.expect_download() as exported:
-                    page.get_by_role("button", name="Download plot as PNG").click()
-                assert exported.value.path().read_bytes().startswith(b"\x89PNG")
-                page.get_by_role("button", name="Measure slice region").click()
-                page.mouse.move(center_x-45, center_y-30)
-                page.mouse.down()
-                page.mouse.move(center_x+45, center_y+30, steps=4)
-                page.mouse.up()
-                page.get_by_role("button", name="Clear region").click()
-                page.get_by_role("button", name="Integrals", exact=True).click()
-                assert not page.locator(".drawer-body").count()
-                assert not page.get_by_role("button", name="Place probe", exact=True).count()
-                page.get_by_role("button", name="Probes", exact=True).click()
-                box = plot.bounding_box()
-                center_x = box["x"] + box["width"] / 2
-                center_y = box["y"] + box["height"] / 2
-                probe_tool.click()
-                page.mouse.move(center_x-40, center_y)
-                page.mouse.down()
-                page.mouse.move(center_x+40, center_y, steps=4)
-                page.mouse.up()
-                page.get_by_role("button", name="Export profile").wait_for()
-                page.get_by_role("button", name="Probes", exact=True).click()
-                assert page.locator(".v-probe").count() == 2
-                for index in (2,1):
-                    page.get_by_role("button", name=f"Remove probe {index}").click()
-                plot.click()
-                assert not page.locator(".v-probe").count()
-                probe_tool.click()
-                page.keyboard.press("Escape")
-                assert probe_tool.get_attribute("aria-pressed") == "false"
-                probe_tool.click()
-                plot.click()
-                page.locator(".v-probe").wait_for()
-                assert probe_tool.get_attribute("aria-pressed") == "false"
-                before_drag = page.locator(".v-probe code").inner_text()
-                page.locator('.scene-view [data-pin="1"]').hover()
-                page.mouse.down()
-                page.mouse.move(center_x+45, center_y+15, steps=4)
-                page.mouse.up()
-                assert page.locator(".v-probe code").inner_text() != before_drag
-                plot.click()
-                assert page.locator(".v-probe").count() == 1
-                page.get_by_role("button", name="Remove probe 1").click()
-                page.get_by_label("Probe X", exact=True).fill("0.5")
-                page.get_by_role("button", name="Add probe", exact=True).click()
-                page.locator(".plots3 .annotation-text").first.wait_for()
-                reading = page.locator(".v-probe")
-                assert "0.5, 0, 0 µm" in reading.inner_text() and " K" in reading.inner_text()
-                flux.click()
-                assert "W/m²" in reading.inner_text()
-                page.get_by_role("button", name="Remove probe 1").click()
-                assert not reading.count()
-                fields.get_by_role("button", name="Temperature").click()
-                settings = page.get_by_role("button", name="Plot settings", exact=True)
-                settings.click()
-                page.get_by_role("checkbox", name="Linked section").check()
-                page.get_by_label("Isolines", exact=True).check()
-                page.keyboard.press("Escape")
-                section = page.locator("canvas.cut-map")
-                section.click()
-                assert not reading.count()
-                probe_tool.click()
-                section.click()
-                reading.wait_for()
-                assert " K" in reading.inner_text()
-                page.get_by_role("button", name="Remove probe 1").click()
-                page.get_by_role("button", name="Streamlines", exact=True).click()
-                page.locator(".flow-scene canvas").wait_for()
-                settings.click()
-                page.get_by_label("Animate direction").check()
-                page.keyboard.press("Escape")
-                assert "W/m²" in page.locator(".live-scale small").inner_text()
-                fields.get_by_role("button", name="Temperature").click()
-                assert page.get_by_role("button", name="Slice", exact=True).get_attribute("aria-pressed") == "true"
-            page.set_viewport_size({"width": 320, "height": 800})
-            tabs = page.get_by_role("group", name="Workspace", exact=True)
-            assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
-            assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].every(button =>
-                button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
-            assert tabs.locator("[data-view]").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"]
-            page.set_viewport_size({"width": 1366, "height": 800})
-            page.goto(url.split("?")[0])
-        page.get_by_role("button", name="Resume 3D draft").click()
-        page.locator(".tree3").wait_for()
-        assert not equations.count()
-        # Keep a 973 × 605 geometry canvas for these isometric hit targets.
-        comb = browser.new_page(viewport={"width": 1386, "height": 706})
-        comb.on("pageerror", lambda error: errors.append(str(error)))
-        comb.goto(url + "&example=Comb%20capacitor")
-        viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
-        bounds = viewport.bounding_box()
-        assert (bounds["width"], bounds["height"]) == (973, 605)
-        # Top faces in the default isometric view. The first finger's move
-        # handle overlaps the second finger at this point.
-        for x, y, part in (
-            (332, 266, "Drive"),
-            (418, 309, "Drive finger 1"),
-            (460, 283, "Drive finger 2"),
-            (502, 257, "Drive finger 3"),
-            (332, 266, "Drive"),
-        ):
-            viewport.hover(position={"x": x, "y": y})
-            assert comb.locator(".cad-hint").inner_text() == part
-            viewport.click(position={"x": x, "y": y})
-            assert comb.locator(".tree3 [aria-pressed=true]").inner_text().split(" · ")[-1] == part
-        comb.locator("[data-view=mesh]").click()
-        comb.locator(".mesh-sizing:not([disabled])").wait_for()
-        active_part = comb.locator(".mesh-region[aria-pressed=true]")
-        mesh_canvas = comb.locator(".work3 canvas:visible")
-        for x, y, part in (
-            (332, 266, "Drive"),
-            (418, 283, "Drive finger 1"),
-            (460, 260, "Drive finger 2"),
-            (502, 236, "Drive finger 3"),
-        ):
-            mesh_canvas.click(position={"x": x, "y": y})
-            assert active_part.inner_text() == part
-        comb.get_by_role("button", name="Return finger 2", exact=True).click()
-        assert active_part.inner_text() == "Return finger 2"
-        comb.get_by_role("button", name="More refinement for Drive finger 3", exact=True).click()
-        comb.locator(".mesh-sizing:not([disabled])").wait_for()
-        assert active_part.inner_text() == "Drive finger 3"
-        comb.get_by_label("Wall layers", exact=True).click()
-        comb.get_by_label("First thickness", exact=True).wait_for()
-        comb.locator(".mesh-sizing:not([disabled])").wait_for()
-        assert comb.get_by_label("Wall layers", exact=True).is_checked()
-        comb.get_by_label("Wall layers", exact=True).click()
-        comb.get_by_label("First thickness", exact=True).wait_for(state="hidden")
-        comb.close()
-        bridge = browser.new_page(viewport={"width": 1440, "height": 920})
-        bridge.on("pageerror", lambda error: errors.append(str(error)))
-        bridge.goto(url + "&example=Perforated%20bridge")
-        bridge.locator(".bar .primary").click()
-        bridge.locator("[data-view=result][aria-pressed=true]").wait_for()
-        checks = bridge.get_by_role("button", name="Checks", exact=True)
-        checks.click()
-        bridge.get_by_text("Improve accuracy", exact=True).click()
-        bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
-        checks.click()
-        assert "Target met" in bridge.get_by_label("Solution quality").inner_text()
-        assert float(bridge.get_by_label("Change target", exact=True).input_value()) == 0.5
-        history = bridge.locator(".verify-study").inner_text()
-        assert "Target met" in history and "Local · Bridge" in history and "Global" in history
-        bridge.keyboard.press("Escape")
-        bridge.get_by_text("Flux jump indicator", exact=True).click()
-        bridge.get_by_role("button", name="Clip", exact=True).click()
-        bridge.get_by_label("Clipping box", exact=True).check()
-        limit = bridge.get_by_label("X maximum", exact=True)
-        limit.press("ArrowRight")
-        assert limit.input_value() == "36"
-        assert not bridge.get_by_label("Plane position", exact=True).is_visible()
-        bridge.get_by_role("button", name="Reset bounds").click()
-        assert limit.input_value() == "50"
-        bridge.get_by_label("Clipping box", exact=True).uncheck()
-        bridge.get_by_role("button", name="Publish", exact=True).click()
-        for label, marker in (("HTML report", "Baseline"), ("VTK", "UNSTRUCTURED_GRID"), ("LaTeX", "ensuremath")):
-            with bridge.expect_download() as exported:
-                bridge.get_by_text(label + " ↓", exact=True).click()
-            assert marker in exported.value.path().read_text(encoding="utf-8")
-            if label == "HTML report":
-                with TemporaryDirectory() as directory:
-                    report = Path(directory) / "study.html"
-                    exported.value.save_as(report)
-                    offline = browser.new_page(offline=True)
-                    offline.goto(report.as_uri())
-                    before = offline.locator("#cut").evaluate("canvas => canvas.toDataURL()")
-                    offline.select_option("#normal", "0")
-                    offline.locator("#depth").fill("200")
-                    offline.wait_for_function("before => document.querySelector('#cut').toDataURL() !== before", arg=before)
-                    assert "µm" in offline.locator("#distance").inner_text()
-                    offline.close()
-        bridge.goto(url + "&example=Self-heating%20microbridge")
-        bridge.locator("[data-view=study]").click()
-        bridge.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Time dependent", exact=True).click()
-        bridge.locator(".bar .primary").click()
-        frames = bridge.get_by_label("Time frame", exact=True)
-        frames.wait_for(timeout=60000)
-        assert frames.input_value() == "20"
-        frames.fill("7")
-        bridge.get_by_text("Time history", exact=True).click()
-        with bridge.expect_download() as trace:
-            bridge.get_by_text("Export trace", exact=True).click()
-        rows = trace.value.path().read_text().splitlines()
-        assert len(rows) == 22 and rows[8].startswith("350,")
-        bridge.get_by_text("Isosurface", exact=True).click()
-        assert "µm³" in bridge.locator(".v-controls output").inner_text()
-        with bridge.expect_download() as save:
-            bridge.get_by_title("Save 3D project", exact=True).click()
-        with TemporaryDirectory() as folder:
-            snapshot = Path(folder) / "microbridge.ofem"
-            save.value.save_as(snapshot)
-            bridge.goto(url.split("?")[0])
-            bridge.locator("input[type=file]").first.set_input_files(snapshot)
-            frames.wait_for()
-            assert frames.input_value() == "7"
-        bridge.goto(url.split("?")[0] + "?example=Directional%20coupler")
-        bridge.locator("[data-view=study]").click()
-        bridge.get_by_role("group", name="Study type").get_by_text("Sweep", exact=True).click()
-        bridge.locator("#solve").click()
-        export = bridge.get_by_text("Export dispersion", exact=True)
-        export.wait_for(timeout=90000)
-        assert "Minimum overlap" in bridge.locator(".model2").inner_text()
-        with bridge.expect_download() as table:
-            export.click()
-        rows = table.value.path().read_text().splitlines()
-        assert len(rows) == 4 and float(rows[2].split(",")[0]) == 1550
-        bridge.close()
-        sphere = browser.new_page(viewport={"width": 1366, "height": 768})
-        sphere.on("pageerror", lambda error: errors.append(str(error)))
-        sphere.goto(url.split("?")[0])
-        sphere.get_by_label("Search examples").fill("Dielectric sphere")
-        sphere.locator(".home-grid .model").click()
-        sphere.locator("[data-view=physics]").click()
-        sphere.locator(".physics-sections").get_by_text("Boundaries").click()
-        sphere.get_by_role("group", name="Region", exact=True).get_by_text("Sphere", exact=True).click()
-        options = sphere.get_by_role("group", name="Apply boundary to")
-        assert options.get_by_role("button").all_inner_texts() == ["Entire surface", "Individual triangles"]
-        options.get_by_text("Entire surface").click()
-        sphere.locator(".bc3").get_by_text("Sphere · Entire surface").wait_for()
-        options.get_by_text("Individual triangles").click()
-        sphere.locator('canvas[aria-label="3D model"][aria-busy="false"]').click()
-        sphere.locator(".bc3").get_by_text("1 triangle", exact=True).wait_for()
-        sphere.close()
-        post = browser.new_page(viewport={"width": 1366, "height": 768})
-        post.on("pageerror", lambda error: errors.append(str(error)))
-        post.goto(url.split("?")[0])
-        post.get_by_label("Search examples").fill("Scattering post")
-        post.locator(".home-grid .model").click()
-        post.locator("[data-view=physics]").click()
-        post.get_by_role("combobox", name="Linear solver").select_option("direct")
-        post.locator("[data-view=mesh]").click()
-        cylinder = post.get_by_role("group", name="Cylinder refinement")
-        more = cylinder.get_by_role("button", name="More refinement for Cylinder")
-        sizing = post.locator(".mesh-sizing:not([disabled])")
-        counts = post.get_by_role("region", name="Mesh quality")
-        for _ in range(8):
-            sizing.wait_for()
-            if more.is_disabled():
-                break
-            previous = counts.inner_text()
-            spacing = cylinder.locator("output").inner_text()
-            more.click()
-            assert counts.is_visible()
-        cylinder.get_by_text("Mesh kept · limit of 16,000 tetrahedra", exact=False).wait_for(timeout=10000)
-        assert counts.inner_text() == previous
-        assert cylinder.locator("output").inner_text() == spacing
-        assert more.is_disabled() and post.locator(".bar .primary").is_enabled()
-        assert not post.get_by_text("Fit mesh to budget").count()
-        cylinder.get_by_role("button", name="Physics → Linear solver").click()
-        solver_choice = post.get_by_role("combobox", name="Linear solver")
-        solver_choice.wait_for()
-        assert solver_choice.evaluate("field => field === document.activeElement")
-        post.locator("[data-view=mesh]").click()
-        cylinder.get_by_role("button", name="Less refinement for Cylinder").click()
-        sizing.wait_for()
-        assert more.is_enabled() and not cylinder.locator(".mesh-note").count()
-        post.locator("[data-view=physics]").click()
-        solver_choice.select_option("auto")
-        post.get_by_role("combobox", name="Ports", exact=True).select_option("both")
-        post.locator("[data-view=mesh]").click()
-        post.get_by_label("Nz", exact=True).fill("90")
-        post.get_by_label("Nz", exact=True).press("Tab")
-        post.get_by_text("Matrix-free GMRES", exact=True).wait_for(timeout=15000)
-        post.close()
-        page.goto(url + "&example=Thermal%20vias")
-        page.locator("[data-view=mesh]").click()
-        page.get_by_role("button", name="Adaptive", exact=True).click()
-        page.get_by_text("Change target", exact=True).wait_for()
-        page.get_by_role("button",name="High",exact=True).click()
-        assert float(page.get_by_label("Change target",exact=True).input_value())==0.1
-        page.get_by_role("button", name="Coarse", exact=True).click()
-        page.locator("[data-view=physics]").click()
-        page.get_by_text("Thermal expansion", exact=True).click()
-        page.locator(".bar .primary").click()
-        page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
-        page.get_by_role("button", name="Deformation", exact=True).click()
-        page.get_by_role("button", name="Animate deformation").click()
-        page.get_by_role("button", name="Stop deformation").click()
-        page.goto(url + "&example=Twin%20bead%20capacitor")
-        page.locator(".work-modes [data-view=physics]").click()
-        labels = page.locator(".cad-contact")
-        labels.nth(1).wait_for()
-        assert labels.all_inner_texts() == ["1 V", "⏚ 0 V"]
-        # Sample the anode just above its voltage label. A second fitted
-        # skin used to expose blue material patches through the orange.
-        label = labels.first.bounding_box()
-        sample = page.screenshot(clip=dict(x=label["x"], y=label["y"]-16, width=label["width"], height=14))
-        orange = page.evaluate("""async png => {
-            const image = new Image();
-            image.src = "data:image/png;base64," + png;
-            await image.decode();
-            const ctx = document.createElement("canvas").getContext("2d");
-            ctx.drawImage(image, 0, 0);
-            const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
-            let count = 0;
-            for (let i=0; i<pixels.length; i+=4) if (pixels[i] > pixels[i+2]) count++;
-            return count / (pixels.length / 4);
-        }""", base64.b64encode(sample).decode())
-        assert orange > 0.98
-        for index, text in [(1, "Assign ground · Cathode"), (0, "Assign terminal · Anode")]:
-            label = labels.nth(index).bounding_box()
-            page.mouse.click(label["x"]-6, label["y"]+10)
-            page.get_by_text(text, exact=True).wait_for()
-        page.locator(".bar .primary").click()
-        page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=45000)
-        page.get_by_role("button", name="Streamlines", exact=True).click()
-        page.get_by_role("button", name="Plot settings", exact=True).click()
-        page.get_by_text("Trace positive charges", exact=True).click()
-        page.get_by_text("Drift window", exact=False).first.wait_for()
-        page.goto(url)
-        page.get_by_role("button", name="Examples", exact=True).click()
-        page.locator("dialog .model").filter(has_text="Expanding photonic pillar").click()
-        page.locator(".work-modes [data-view=physics]").click()
-        page.get_by_text("Index / strain", exact=True).first.wait_for()
-        assert "∇·u" in page.locator(".governing").first.inner_text()
-        page.locator(".bar .primary").click()
-        page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
-        assert "Solved" in page.locator("footer").inner_text()
-        page.goto(url)
-        page.get_by_role("button", name="Examples", exact=True).click()
-        page.locator("dialog .model").filter(has_text="Mie sphere").click()
-        page.locator(".bar .primary").click()
-        page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
-        print(page.locator("footer").inner_text())
-        assert "Solved" in page.locator("footer").inner_text()
-        with TemporaryDirectory() as folder:
-            for dimension in (2, 3):
-                page.goto(url.split("?")[0] + ("?editor" if dimension == 2 else "?volume"))
-                page.locator(".work-modes [data-view=physics]").click()
-                page.locator(".physics-actions > button").last.click()
-                pane = page.get_by_role("dialog")
-                face = pane.get_by_role("group", name="Boundary condition −X")
-                face.get_by_role("button", name="Flux").click()
-                assert face.get_by_role("button", name="Flux").get_attribute("aria-pressed") == "true"
-                face.get_by_role("button", name="Fixed").click()
-                boundary = pane.get_by_label("Boundary value +X", exact=True)
-                boundary.fill("1,0")
-                assert boundary.input_value() == "1.0"
-                pane.get_by_text("Apply equations", exact=True).click()
-                page.locator("#solve" if dimension == 2 else ".bar .primary").click()
-                page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
-                field = page.get_by_role("group", name="Field" if dimension == 2 else "3D field", exact=True)
-                assert field.is_visible() and field.get_by_role("button").count() == 0
-                assert not page.locator(".domain-range button").count()
-                page.locator(".domain-range").get_by_text("Maximum", exact=True).click()
-                assert not page.locator(".drawer-body .probe-location, .v-probe").count()
-                solve = page.locator("#solve" if dimension == 2 else ".bar .primary")
-                solve.click()
-                page.locator(".result-fields h3").get_by_text("Run 2", exact=True).wait_for(timeout=30000)
-                page.get_by_role("button", name="Keep as reference").click()
-                solve.click()
-                page.locator(".result-fields h3").get_by_text("Run 3", exact=True).wait_for(timeout=30000)
-                page.get_by_role("button", name="Runs", exact=True).click()
-                pane.get_by_text("Add field", exact=True).click()
-                with page.expect_download() as save:
-                    page.get_by_title("Save project" if dimension == 2 else "Save 3D project", exact=True).click()
-                destination = Path(folder) / f"test{dimension}.ofem"
-                save.value.save_as(destination)
-                archive = json.loads(gzip.decompress(destination.read_bytes()))
-                runs = archive["state"]["runs"]
-                assert [entry["run" if dimension == 2 else "id"] for entry in runs] == [3, 2]
-                result = runs[0]["data"]
-                assert abs(float(result["metrics"][0][1]) - 0.5) < 1e-8
-                assert len(result["fields"]) == 2
-                page.goto(url.split("?")[0])
-                page.locator("input[type=file]").first.set_input_files(destination)
-                page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+                    settings.click()
+                    plane.uncheck()
+                    page.get_by_label("Close plot settings").click()
+                if representation != "Slice":
+                    threshold = page.get_by_role("slider", name="Threshold")
+                    for nested in ([False, True] if representation == "Isosurface" else [False]):
+                        if nested:
+                            settings.click()
+                            page.get_by_label("Three levels").check()
+                            page.get_by_label("Close plot settings").click()
+                        track = threshold.bounding_box()
+                        for value in ("0.01", "0.5", "0.99", "0.45"):
+                            threshold.fill(value)
+                            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                            assert threshold.bounding_box() == track
+                        if nested:
+                            settings.click()
+                            page.get_by_label("Three levels").uncheck()
+                            page.get_by_label("Close plot settings").click()
+            with page.expect_download() as exported:
+                page.get_by_role("button", name="Download plot as PNG").click()
+            assert exported.value.path().read_bytes().startswith(b"\x89PNG")
+            page.get_by_role("button", name="Measure slice region").click()
+            page.mouse.move(center_x-45, center_y-30)
+            page.mouse.down()
+            page.mouse.move(center_x+45, center_y+30, steps=4)
+            page.mouse.up()
+            page.get_by_role("button", name="Clear region").click()
+            page.get_by_role("button", name="Integrals", exact=True).click()
+            assert not page.locator(".drawer-body").count()
+            assert not page.get_by_role("button", name="Place probe", exact=True).count()
+            page.get_by_role("button", name="Probes", exact=True).click()
+            box = plot.bounding_box()
+            center_x = box["x"] + box["width"] / 2
+            center_y = box["y"] + box["height"] / 2
+            probe_tool.click()
+            page.mouse.move(center_x-40, center_y)
+            page.mouse.down()
+            page.mouse.move(center_x+40, center_y, steps=4)
+            page.mouse.up()
+            page.get_by_role("button", name="Export profile").wait_for()
+            page.get_by_role("button", name="Probes", exact=True).click()
+            assert page.locator(".v-probe").count() == 2
+            for index in (2,1):
+                page.get_by_role("button", name=f"Remove probe {index}").click()
+            plot.click()
+            assert not page.locator(".v-probe").count()
+            probe_tool.click()
+            page.keyboard.press("Escape")
+            assert probe_tool.get_attribute("aria-pressed") == "false"
+            probe_tool.click()
+            plot.click()
+            page.locator(".v-probe").wait_for()
+            assert probe_tool.get_attribute("aria-pressed") == "false"
+            before_drag = page.locator(".v-probe code").inner_text()
+            page.locator('.scene-view [data-pin="1"]').hover()
+            page.mouse.down()
+            page.mouse.move(center_x+45, center_y+15, steps=4)
+            page.mouse.up()
+            assert page.locator(".v-probe code").inner_text() != before_drag
+            plot.click()
+            assert page.locator(".v-probe").count() == 1
+            page.get_by_role("button", name="Remove probe 1").click()
+            page.get_by_label("Probe X", exact=True).fill("0.5")
+            page.get_by_role("button", name="Add probe", exact=True).click()
+            page.locator(".plots3 .annotation-text").first.wait_for()
+            reading = page.locator(".v-probe")
+            assert "0.5, 0, 0 µm" in reading.inner_text() and " K" in reading.inner_text()
+            flux.click()
+            assert "W/m²" in reading.inner_text()
+            page.get_by_role("button", name="Remove probe 1").click()
+            assert not reading.count()
+            fields.get_by_role("button", name="Temperature").click()
+            settings = page.get_by_role("button", name="Plot settings", exact=True)
+            settings.click()
+            page.get_by_role("checkbox", name="Linked section").check()
+            page.get_by_label("Isolines", exact=True).check()
+            page.keyboard.press("Escape")
+            section = page.locator("canvas.cut-map")
+            section.click()
+            assert not reading.count()
+            probe_tool.click()
+            section.click()
+            reading.wait_for()
+            assert " K" in reading.inner_text()
+            page.get_by_role("button", name="Remove probe 1").click()
+            page.get_by_role("button", name="Streamlines", exact=True).click()
+            page.locator(".flow-scene canvas").wait_for()
+            settings.click()
+            page.get_by_label("Animate direction").check()
+            page.keyboard.press("Escape")
+            assert "W/m²" in page.locator(".live-scale small").inner_text()
+            fields.get_by_role("button", name="Temperature").click()
+            assert page.get_by_role("button", name="Slice", exact=True).get_attribute("aria-pressed") == "true"
+        page.set_viewport_size({"width": 320, "height": 800})
+        tabs = page.get_by_role("group", name="Workspace", exact=True)
+        assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].every(button =>
+            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
+        assert tabs.locator("[data-view]").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"]
+        page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
-        page.get_by_label("Search examples").fill("Heat pulses")
-        page.locator(".home-grid .model").click()
-        timeline = page.get_by_role("slider", name="Time frame")
-        timeline.wait_for()
-        assert timeline.input_value() == "40"
-        page.get_by_role("button", name="Distribution", exact=True).click()
-        page.get_by_role("button", name="Export distribution").wait_for()
-        page.get_by_role("button", name="Distribution", exact=True).click()
-        page.get_by_role("button", name="Play", exact=True).click()
-        page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber < 40")
-        page.get_by_role("button", name="Pause", exact=True).click()
-        timeline.press("Home")
-        assert timeline.get_attribute("aria-valuetext") == "0 ns"
-        page.get_by_role("button", name="Next frame").click()
-        assert timeline.input_value() == "1"
-        page.get_by_role("button", name="Previous frame").click()
-        page.get_by_role("button", name="Plot settings", exact=True).click()
-        page.get_by_label("Smooth within materials").check()
-        page.get_by_label("Isolines").check()
-        page.keyboard.press("Escape")
-        page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
-        page.get_by_role("button", name="Auto range").click()
-        page.get_by_role("button", name="Reverse playback").click()
-        page.get_by_role("button", name="Loop playback").click()
-        page.get_by_role("button", name="Play", exact=True).click()
-        page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber > 0")
-        page.get_by_role("button", name="Pause", exact=True).click()
-        timeline.press("Home")
-        page.get_by_role("button", name="Probes", exact=True).click()
-        page.get_by_role("button", name="Probe maximum", exact=True).click()
-        page.get_by_text("Time history", exact=True).click()
-        page.get_by_role("img", name="Point probe over time").wait_for()
-        with TemporaryDirectory() as folder:
+    page.get_by_role("button", name="Resume 3D draft").click()
+    page.locator(".tree3").wait_for()
+    assert not equations.count()
+
+
+def test_picking(*, browser, errors):
+    """Exercise picking."""
+    # Keep a 973 × 605 geometry canvas for these isometric hit targets.
+    comb = browser.new_page(viewport={"width": 1386, "height": 706})
+    comb.on("pageerror", lambda error: errors.append(str(error)))
+    comb.goto(url + "&example=Comb%20capacitor")
+    viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+    bounds = viewport.bounding_box()
+    assert (bounds["width"], bounds["height"]) == (973, 605)
+    # Top faces in the default isometric view. The first finger's move
+    # handle overlaps the second finger at this point.
+    for x, y, part in (
+        (332, 266, "Drive"),
+        (418, 309, "Drive finger 1"),
+        (460, 283, "Drive finger 2"),
+        (502, 257, "Drive finger 3"),
+        (332, 266, "Drive"),
+    ):
+        viewport.hover(position={"x": x, "y": y})
+        assert comb.locator(".cad-hint").inner_text() == part
+        viewport.click(position={"x": x, "y": y})
+        assert comb.locator(".tree3 [aria-pressed=true]").inner_text().split(" · ")[-1] == part
+    comb.locator("[data-view=mesh]").click()
+    comb.locator(".mesh-sizing:not([disabled])").wait_for()
+    active_part = comb.locator(".mesh-region[aria-pressed=true]")
+    mesh_canvas = comb.locator(".work3 canvas:visible")
+    for x, y, part in (
+        (332, 266, "Drive"),
+        (418, 283, "Drive finger 1"),
+        (460, 260, "Drive finger 2"),
+        (502, 236, "Drive finger 3"),
+    ):
+        mesh_canvas.click(position={"x": x, "y": y})
+        assert active_part.inner_text() == part
+    comb.get_by_role("button", name="Return finger 2", exact=True).click()
+    assert active_part.inner_text() == "Return finger 2"
+    comb.get_by_role("button", name="More refinement for Drive finger 3", exact=True).click()
+    comb.locator(".mesh-sizing:not([disabled])").wait_for()
+    assert active_part.inner_text() == "Drive finger 3"
+    comb.get_by_label("Wall layers", exact=True).click()
+    comb.get_by_label("First thickness", exact=True).wait_for()
+    comb.locator(".mesh-sizing:not([disabled])").wait_for()
+    assert comb.get_by_label("Wall layers", exact=True).is_checked()
+    comb.get_by_label("Wall layers", exact=True).click()
+    comb.get_by_label("First thickness", exact=True).wait_for(state="hidden")
+    comb.close()
+
+
+def test_microbridge(*, browser, errors):
+    """Exercise microbridge."""
+    bridge = browser.new_page(viewport={"width": 1440, "height": 920})
+    bridge.on("pageerror", lambda error: errors.append(str(error)))
+    bridge.goto(url + "&example=Perforated%20bridge")
+    bridge.locator(".bar .primary").click()
+    bridge.locator("[data-view=result][aria-pressed=true]").wait_for()
+    checks = bridge.get_by_role("button", name="Checks", exact=True)
+    checks.click()
+    bridge.get_by_text("Improve accuracy", exact=True).click()
+    bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
+    checks.click()
+    assert "Target met" in bridge.get_by_label("Solution quality").inner_text()
+    assert float(bridge.get_by_label("Change target", exact=True).input_value()) == 0.5
+    history = bridge.locator(".verify-study").inner_text()
+    assert "Target met" in history and "Local · Bridge" in history and "Global" in history
+    bridge.keyboard.press("Escape")
+    bridge.get_by_text("Flux jump indicator", exact=True).click()
+    bridge.get_by_role("button", name="Clip", exact=True).click()
+    bridge.get_by_label("Clipping box", exact=True).check()
+    limit = bridge.get_by_label("X maximum", exact=True)
+    limit.press("ArrowRight")
+    assert limit.input_value() == "36"
+    assert not bridge.get_by_label("Plane position", exact=True).is_visible()
+    bridge.get_by_role("button", name="Reset bounds").click()
+    assert limit.input_value() == "50"
+    bridge.get_by_label("Clipping box", exact=True).uncheck()
+    bridge.get_by_role("button", name="Publish", exact=True).click()
+    for label, marker in (("HTML report", "Baseline"), ("VTK", "UNSTRUCTURED_GRID"), ("LaTeX", "ensuremath")):
+        with bridge.expect_download() as exported:
+            bridge.get_by_text(label + " ↓", exact=True).click()
+        assert marker in exported.value.path().read_text(encoding="utf-8")
+        if label == "HTML report":
+            with TemporaryDirectory() as directory:
+                report = Path(directory) / "study.html"
+                exported.value.save_as(report)
+                offline = browser.new_page(offline=True)
+                offline.goto(report.as_uri())
+                before = offline.locator("#cut").evaluate("canvas => canvas.toDataURL()")
+                offline.select_option("#normal", "0")
+                offline.locator("#depth").fill("200")
+                offline.wait_for_function("before => document.querySelector('#cut').toDataURL() !== before", arg=before)
+                assert "µm" in offline.locator("#distance").inner_text()
+                offline.close()
+    bridge.goto(url + "&example=Self-heating%20microbridge")
+    bridge.locator("[data-view=study]").click()
+    bridge.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Time dependent", exact=True).click()
+    bridge.locator(".bar .primary").click()
+    frames = bridge.get_by_label("Time frame", exact=True)
+    frames.wait_for(timeout=60000)
+    assert frames.input_value() == "20"
+    frames.fill("7")
+    bridge.get_by_text("Time history", exact=True).click()
+    with bridge.expect_download() as trace:
+        bridge.get_by_text("Export trace", exact=True).click()
+    rows = trace.value.path().read_text().splitlines()
+    assert len(rows) == 22 and rows[8].startswith("350,")
+    bridge.get_by_text("Isosurface", exact=True).click()
+    assert "µm³" in bridge.locator(".v-controls output").inner_text()
+    with bridge.expect_download() as save:
+        bridge.get_by_title("Save 3D project", exact=True).click()
+    with TemporaryDirectory() as folder:
+        snapshot = Path(folder) / "microbridge.ofem"
+        save.value.save_as(snapshot)
+        bridge.goto(url.split("?")[0])
+        bridge.locator("input[type=file]").first.set_input_files(snapshot)
+        frames.wait_for()
+        assert frames.input_value() == "7"
+    bridge.goto(url.split("?")[0] + "?example=Directional%20coupler")
+    bridge.locator("[data-view=study]").click()
+    bridge.get_by_role("group", name="Study type").get_by_text("Sweep", exact=True).click()
+    bridge.locator("#solve").click()
+    export = bridge.get_by_text("Export dispersion", exact=True)
+    export.wait_for(timeout=90000)
+    assert "Minimum overlap" in bridge.locator(".model2").inner_text()
+    with bridge.expect_download() as table:
+        export.click()
+    rows = table.value.path().read_text().splitlines()
+    assert len(rows) == 4 and float(rows[2].split(",")[0]) == 1550
+    bridge.close()
+
+
+def test_dielectric_sphere(*, browser, errors):
+    """Exercise dielectric sphere."""
+    sphere = browser.new_page(viewport={"width": 1366, "height": 768})
+    sphere.on("pageerror", lambda error: errors.append(str(error)))
+    sphere.goto(url.split("?")[0])
+    sphere.get_by_label("Search examples").fill("Dielectric sphere")
+    sphere.locator(".home-grid .model").click()
+    sphere.locator("[data-view=physics]").click()
+    sphere.locator(".physics-sections").get_by_text("Boundaries").click()
+    sphere.get_by_role("group", name="Region", exact=True).get_by_text("Sphere", exact=True).click()
+    options = sphere.get_by_role("group", name="Apply boundary to")
+    assert options.get_by_role("button").all_inner_texts() == ["Entire surface", "Individual triangles"]
+    options.get_by_text("Entire surface").click()
+    sphere.locator(".bc3").get_by_text("Sphere · Entire surface").wait_for()
+    options.get_by_text("Individual triangles").click()
+    sphere.locator('canvas[aria-label="3D model"][aria-busy="false"]').click()
+    sphere.locator(".bc3").get_by_text("1 triangle", exact=True).wait_for()
+    sphere.close()
+
+
+def test_scattering_post(*, browser, errors):
+    """Exercise scattering post."""
+    post = browser.new_page(viewport={"width": 1366, "height": 768})
+    post.on("pageerror", lambda error: errors.append(str(error)))
+    post.goto(url.split("?")[0])
+    post.get_by_label("Search examples").fill("Scattering post")
+    post.locator(".home-grid .model").click()
+    post.locator("[data-view=physics]").click()
+    post.get_by_role("combobox", name="Linear solver").select_option("direct")
+    post.locator("[data-view=mesh]").click()
+    cylinder = post.get_by_role("group", name="Cylinder refinement")
+    more = cylinder.get_by_role("button", name="More refinement for Cylinder")
+    sizing = post.locator(".mesh-sizing:not([disabled])")
+    counts = post.get_by_role("region", name="Mesh quality")
+    for _ in range(8):
+        sizing.wait_for()
+        if more.is_disabled():
+            break
+        previous = counts.inner_text()
+        spacing = cylinder.locator("output").inner_text()
+        more.click()
+        assert counts.is_visible()
+    cylinder.get_by_text("Mesh kept · limit of 16,000 tetrahedra", exact=False).wait_for(timeout=10000)
+    assert counts.inner_text() == previous
+    assert cylinder.locator("output").inner_text() == spacing
+    assert more.is_disabled() and post.locator(".bar .primary").is_enabled()
+    assert not post.get_by_text("Fit mesh to budget").count()
+    cylinder.get_by_role("button", name="Physics → Linear solver").click()
+    solver_choice = post.get_by_role("combobox", name="Linear solver")
+    solver_choice.wait_for()
+    assert solver_choice.evaluate("field => field === document.activeElement")
+    post.locator("[data-view=mesh]").click()
+    cylinder.get_by_role("button", name="Less refinement for Cylinder").click()
+    sizing.wait_for()
+    assert more.is_enabled() and not cylinder.locator(".mesh-note").count()
+    post.locator("[data-view=physics]").click()
+    solver_choice.select_option("auto")
+    post.get_by_role("combobox", name="Ports", exact=True).select_option("both")
+    post.locator("[data-view=mesh]").click()
+    post.get_by_label("Nz", exact=True).fill("90")
+    post.get_by_label("Nz", exact=True).press("Tab")
+    post.get_by_text("Matrix-free GMRES", exact=True).wait_for(timeout=15000)
+    post.close()
+
+
+def test_volume_physics(*, page):
+    """Exercise volume physics."""
+    page.goto(url + "&example=Thermal%20vias")
+    page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Adaptive", exact=True).click()
+    page.get_by_text("Change target", exact=True).wait_for()
+    page.get_by_role("button",name="High",exact=True).click()
+    assert float(page.get_by_label("Change target",exact=True).input_value())==0.1
+    page.get_by_role("button", name="Coarse", exact=True).click()
+    page.locator("[data-view=physics]").click()
+    page.get_by_text("Thermal expansion", exact=True).click()
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.get_by_role("button", name="Deformation", exact=True).click()
+    page.get_by_role("button", name="Animate deformation").click()
+    page.get_by_role("button", name="Stop deformation").click()
+    page.goto(url + "&example=Twin%20bead%20capacitor")
+    page.locator(".work-modes [data-view=physics]").click()
+    labels = page.locator(".cad-contact")
+    labels.nth(1).wait_for()
+    assert labels.all_inner_texts() == ["1 V", "⏚ 0 V"]
+    # Sample the anode just above its voltage label. A second fitted
+    # skin used to expose blue material patches through the orange.
+    label = labels.first.bounding_box()
+    sample = page.screenshot(clip=dict(x=label["x"], y=label["y"]-16, width=label["width"], height=14))
+    orange = page.evaluate("""async png => {
+        const image = new Image();
+        image.src = "data:image/png;base64," + png;
+        await image.decode();
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+        let count = 0;
+        for (let i=0; i<pixels.length; i+=4) if (pixels[i] > pixels[i+2]) count++;
+        return count / (pixels.length / 4);
+    }""", base64.b64encode(sample).decode())
+    assert orange > 0.98
+    for index, text in [(1, "Assign ground · Cathode"), (0, "Assign terminal · Anode")]:
+        label = labels.nth(index).bounding_box()
+        page.mouse.click(label["x"]-6, label["y"]+10)
+        page.get_by_text(text, exact=True).wait_for()
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=45000)
+    page.get_by_role("button", name="Streamlines", exact=True).click()
+    page.get_by_role("button", name="Plot settings", exact=True).click()
+    page.get_by_text("Trace positive charges", exact=True).click()
+    page.get_by_text("Drift window", exact=False).first.wait_for()
+    page.goto(url)
+    page.get_by_role("button", name="Examples", exact=True).click()
+    page.locator("dialog .model").filter(has_text="Expanding photonic pillar").click()
+    page.locator(".work-modes [data-view=physics]").click()
+    page.get_by_text("Index / strain", exact=True).first.wait_for()
+    assert "∇·u" in page.locator(".governing").first.inner_text()
+    page.locator(".bar .primary").click()
+    page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
+    assert "Solved" in page.locator("footer").inner_text()
+    page.goto(url)
+    page.get_by_role("button", name="Examples", exact=True).click()
+    page.locator("dialog .model").filter(has_text="Mie sphere").click()
+    page.locator(".bar .primary").click()
+    page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
+    print(page.locator("footer").inner_text())
+    assert "Solved" in page.locator("footer").inner_text()
+
+
+def test_equation_archives(*, page):
+    """Exercise equation archives."""
+    with TemporaryDirectory() as folder:
+        for dimension in (2, 3):
+            page.goto(url.split("?")[0] + ("?editor" if dimension == 2 else "?volume"))
+            page.locator(".work-modes [data-view=physics]").click()
+            page.locator(".physics-actions > button").last.click()
+            pane = page.get_by_role("dialog")
+            face = pane.get_by_role("group", name="Boundary condition −X")
+            face.get_by_role("button", name="Flux").click()
+            assert face.get_by_role("button", name="Flux").get_attribute("aria-pressed") == "true"
+            face.get_by_role("button", name="Fixed").click()
+            boundary = pane.get_by_label("Boundary value +X", exact=True)
+            boundary.fill("1,0")
+            assert boundary.input_value() == "1.0"
+            pane.get_by_text("Apply equations", exact=True).click()
+            page.locator("#solve" if dimension == 2 else ".bar .primary").click()
+            page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+            field = page.get_by_role("group", name="Field" if dimension == 2 else "3D field", exact=True)
+            assert field.is_visible() and field.get_by_role("button").count() == 0
+            assert not page.locator(".domain-range button").count()
+            page.locator(".domain-range").get_by_text("Maximum", exact=True).click()
+            assert not page.locator(".drawer-body .probe-location, .v-probe").count()
+            solve = page.locator("#solve" if dimension == 2 else ".bar .primary")
+            solve.click()
+            page.locator(".result-fields h3").get_by_text("Run 2", exact=True).wait_for(timeout=30000)
+            page.get_by_role("button", name="Keep as reference").click()
+            solve.click()
+            page.locator(".result-fields h3").get_by_text("Run 3", exact=True).wait_for(timeout=30000)
+            page.get_by_role("button", name="Runs", exact=True).click()
+            pane.get_by_text("Add field", exact=True).click()
             with page.expect_download() as save:
-                page.get_by_title("Save project", exact=True).click()
-            destination = Path(folder) / "pulses.ofem"
+                page.get_by_title("Save project" if dimension == 2 else "Save 3D project", exact=True).click()
+            destination = Path(folder) / f"test{dimension}.ofem"
             save.value.save_as(destination)
+            archive = json.loads(gzip.decompress(destination.read_bytes()))
+            runs = archive["state"]["runs"]
+            assert [entry["run" if dimension == 2 else "id"] for entry in runs] == [3, 2]
+            result = runs[0]["data"]
+            assert abs(float(result["metrics"][0][1]) - 0.5) < 1e-8
+            assert len(result["fields"]) == 2
             page.goto(url.split("?")[0])
             page.locator("input[type=file]").first.set_input_files(destination)
-            timeline.wait_for()
-            assert timeline.input_value() == "0"
-        page.get_by_role("button", name="Keep as reference").click()
-        page.locator(".work-modes [data-view=study]").click()
-        page.get_by_role("button", name="More time steps").click()
-        page.get_by_text("Stationary", exact=True).click()
-        assert not page.get_by_label("Duration", exact=True).count()
-        page.get_by_text("Time dependent", exact=True).click()
-        page.locator("#solve").click()
-        timeline.wait_for()
-        assert timeline.input_value() == "50"
-        # The reference was captured at zero on a different time grid.
-        time_labels = page.locator(".plots.paired .run-label")
-        time_labels.nth(1).wait_for()
-        timeline.fill("25")
-        midpoint = [label.split(" · ")[-1] for label in time_labels.all_inner_texts()]
-        assert len(midpoint) == 2 and midpoint[0] == midpoint[1] and midpoint[0] != "0 ns"
-        timeline.press("Home")
-        assert all(label.endswith(" · 0 ns") for label in time_labels.all_inner_texts())
-        page.goto(url.split("?")[0] + "?example=Elliptical%20fiber")
-        page.locator("#solve").click()
-        views = page.get_by_role("group", name="Field view")
-        views.wait_for(timeout=60000)
-        map_button = views.get_by_role("button", name="Map", exact=True)
-        initial_position = map_button.bounding_box()
-        views.get_by_role("button", name="Surface", exact=True).click()
-        page.locator(".field-lab .scene-view canvas").wait_for()
-        export_view = page.locator(".lab-tools").get_by_role("button", name="Export", exact=True)
-        formats = page.get_by_role("group", name="Export viewport")
-        export_view.click()
-        assert formats.is_visible() and not formats.get_by_text("Animated SVG").count()
-        page.keyboard.press("Escape")
-        assert not formats.is_visible()
-        assert views.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
-        assert map_button.bounding_box() == initial_position
-        views.get_by_role("button", name="Phase", exact=True).click()
-        page.locator(".vector-view").wait_for()
-        export_view.click()
-        with page.expect_download() as image:
-            formats.get_by_text("SVG", exact=True).click()
-        assert "<svg" in image.value.path().read_text()
-        assert not formats.is_visible()
-        export_view.click()
-        with page.expect_download() as animation:
-            formats.get_by_text("Animated SVG", exact=True).click()
-        assert "<animate" in animation.value.path().read_text()
-        assert not formats.is_visible()
-        page.get_by_role("button", name="Play phase").click()
-        page.wait_for_function("document.querySelector('.lab-tools input[type=range]').valueAsNumber > 0")
-        page.get_by_role("button", name="Pause phase").click()
-        page.keyboard.press("Escape")
-        page.locator("#canvas").wait_for()
-        assert map_button.get_attribute("aria-pressed") == "true"
-        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
-        page.locator(".tree").get_by_text("Neck", exact=True).click()
-        preview = page.locator(".live-design")
-        preview.get_by_role("button").click()
-        preview.locator(".design-rank").wait_for(timeout=30000)
-        assert "Possible contact loss" in preview.inner_text()
-        height = page.get_by_label("Height", exact=True)
-        height.fill("0.3 µm")
-        height.press("Tab")
-        preview.get_by_text("Height 0.25 → 0.3 µm", exact=True).wait_for()
-        page.wait_for_function(
-            """() => {
-                const rows = document.querySelectorAll('.live-design .design-row');
-                return rows.length === 2 && rows[0].lastChild.textContent !== rows[1].lastChild.textContent;
-            }""", timeout=30000,
-        )
-        page.locator("#solve").click()
-        page.locator(".path-choice").get_by_text("Coupling").click(timeout=30000)
-        path = page.get_by_role("group", name="Coupled fields")
-        path.get_by_role("button", name="Joule heating").click()
-        assert path.locator("[aria-pressed=true]").inner_text().endswith("Joule heating")
-        path.get_by_role("button", name="Temperature").click()
-        page.get_by_text("Hotspot ·", exact=False).first.wait_for()
-        if capabilities.get("wake"):
-            page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
-            page.get_by_role("button", name="Study", exact=True).click()
-            duration = page.get_by_label("Duration", exact=True)
-            duration.fill("10 µs")
-            duration.press("Tab")
-            page.locator("#solve").click()
-            report = page.get_by_role("region", name="Diagnostics")
-            report.get_by_text("Recording window too short").wait_for()
-            assert "10 µs" in report.inner_text()
-            report.get_by_text("Numerical details").click()
-            assert "cells per step" in report.inner_text()
-            assert "Recording window" not in page.locator("footer").inner_text()
-            assert "cells per step" not in page.locator("footer").inner_text()
-            report.get_by_role("button", name="Study → Duration").click()
-            page.locator('input[aria-label="Duration"]:focus').wait_for()
-            duration.fill("210 ms")
-            duration.press("Tab")
-            page.locator("#solve").click()
-            frame = page.get_by_label("Time frame", exact=True)
-            frame.wait_for(timeout=90000)
-            assert "St ≈" in page.locator(".reading").first.inner_text()
-            page.get_by_text("Vorticity", exact=True).first.wait_for()
-            initial_frame = frame.input_value()
-            page.get_by_role("button", name="Play", exact=True).click()
-            page.wait_for_function("previous => document.querySelector('.time-strip input').value !== previous", arg=initial_frame)
-            page.get_by_role("button", name="Pause", exact=True).click()
-        if capabilities.get("flow"):
-            page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
-            page.locator("#solve").click()
-            page.get_by_text("Eddy viscosity ratio", exact=True).first.wait_for()
-            page.get_by_role("button", name="Study", exact=True).click()
-            page.get_by_label("Duration", exact=True).wait_for()
-            page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
-            page.locator("[data-view=mesh]").click()
-            page.get_by_role("button", name="Adaptive", exact=True).click()
-            page.get_by_role("button", name="High", exact=True).click()
-            assert float(page.get_by_label("Change target", exact=True).input_value()) == 0.1
-            page.locator("#solve").click()
-            page.get_by_label("Time frame", exact=True).wait_for(timeout=90000)
-            checks = page.get_by_role("button", name="Checks", exact=True)
-            checks.click()
-            assert "paths" in page.locator(".verify-study").inner_text()
-            page.get_by_label("Close dialog").click()
-            convergence = page.get_by_role("button", name="Convergence", exact=True)
-            convergence.click()
-            assert page.locator(".refinement-row").count() >= 2
-            convergence.click()
-            frame=page.get_by_label("Time frame",exact=True)
-            frame.wait_for()
-            frame.fill("0")
-            assert frame.get_attribute("aria-valuetext")=="0 ms"
-            page.get_by_role("button",name="Play",exact=True).click()
-            page.wait_for_function("""() => +document.querySelector('[aria-label="Time frame"]').value > 1""")
-            page.get_by_role("button",name="Pause",exact=True).click()
-            assert not page.locator(".tools").get_by_text("Explore").count()
-            for overlay in ("Streamlines", "Mesh overlay"):
-                toggle = page.locator(".tools").get_by_role("button", name=overlay, exact=True)
-                state = toggle.get_attribute("aria-pressed")
-                toggle.click()
-                assert toggle.get_attribute("aria-pressed") != state
-                toggle.click()
-            page.get_by_role("button",name="Publish",exact=True).click()
-            with page.expect_download() as paths:
-                page.get_by_role("button",name="Paths CSV").click()
-            assert ",exit" in paths.value.path().read_text()
-            with page.expect_download() as detector_file:
-                page.get_by_role("button",name="Detector CSV").click()
-            assert detector_file.value.path().read_text().startswith("particle,time_ms")
-            page.get_by_label("Close dialog").click()
-            page.get_by_role("button",name="Physics",exact=True).click()
-            assert page.get_by_label("Particles",exact=True).input_value()=="13"
-        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
-        page.keyboard.press("Control+k")
-        page.get_by_label("Search commands").fill("Neck select")
-        page.keyboard.press("ArrowDown")
-        page.keyboard.press("Enter")
-        page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
-        page.locator("[data-view=mesh]").click()
-        page.get_by_text("20,480", exact=True).wait_for()
-        page.get_by_label("More local refinement").click()
-        page.get_by_text("2×", exact=True).wait_for()
-        page.locator("[data-view=materials]").click()
-        assert regions.locator("[aria-pressed=true]").inner_text().startswith("Neck")
-        assert not page.locator(".region-editor strong").count()
-        for query, panel in [("?volume&example=Blank%20volume", ".v-left"), ("?editor", ".model2")]:
-            page.goto(url.split("?")[0] + query)
-            page.locator(".work-modes [data-view=materials]").click()
-            regions.get_by_text("Background", exact=True).wait_for()
-            assert page.locator(panel).inner_text().count("Background") == 1
-            assert not regions.get_by_role("button").count()
-            assert not regions.locator(".material-columns").count()
-            if panel == ".v-left":
-                assert not page.get_by_label("Assigned material", exact=True).count()
-                assert "1.4 W/m K" in page.locator(".material-values").inner_text()
-                page.locator("[data-view=design]").click()
-                assert not page.locator(".tree3 button").count()
-                page.locator("[data-view=physics]").click()
-                assert page.locator("body").inner_text().count("Heat transfer") == 1
-                page.locator("[data-view=study]").click()
-                assert page.locator("body").inner_text().count("Heat transfer") == 1
-                assert not page.locator(".v-tools").is_visible()
-            visible_panel = page.locator(panel)
-            original = page.viewport_size
-            for width in (1340, 390):
-                page.set_viewport_size({"width": width, "height": 810})
-                minimize = page.get_by_role("button", name="Minimize panel", exact=True)
-                reopen = page.get_by_role("button", name="Show panel", exact=True)
-                minimize.click()
-                assert visible_panel.is_hidden()
-                assert reopen.get_attribute("aria-expanded") == "false"
-                page.locator(".work-modes [data-view=physics]").click()
-                assert visible_panel.is_hidden()
-                reopen.click()
-                assert visible_panel.is_visible()
-                assert minimize.get_attribute("aria-expanded") == "true"
-                page.keyboard.press("Shift+f")
-                reopen.wait_for()
-                page.keyboard.press("Shift+f")
-                minimize.wait_for()
-            page.set_viewport_size(original)
-        page.goto(url + "&example=Comb%20capacitor")
-        page.locator("[data-view=study]").click()
-        page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
-        page.get_by_text("Include adjacent samples", exact=True).click()
-        page.get_by_role("button", name="Run study", exact=True).click()
-        page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
-        assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
-        page.goto(url + "&example=Comb%20capacitor")
-        page.locator("[data-view=study]").click()
-        page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
-        page.get_by_label("Second parameter", exact=True).select_option("size1")
-        page.get_by_role("button", name="Run study", exact=True).click()
-        page.locator('[aria-label="Objective map"]').wait_for(timeout=40000)
-        assert page.locator('[aria-label="Objective map"] button').count()==15
-        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
-        page.locator("#solve").click()
-        page.get_by_role("button", name="Plot settings", exact=True).click()
-        page.get_by_role("button", name="Texture", exact=True).click()
-        page.keyboard.press("Escape")
-        page.wait_for_function("""() => {
-            const c = document.querySelector("canvas.stream-overlay");
-            return c && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some(v=>v>0);
-        }""")
-        page.goto(url + "&example=Comb%20capacitor")
-        page.get_by_role("button", name="Experiments", exact=True).click()
-        page.get_by_text("Halve the voltage", exact=True).click()
-        assert page.locator(".lesson-chart svg").bounding_box()["height"] > 80
-        page.get_by_text("Run experiment", exact=True).click()
-        page.locator(".tutorial output").wait_for(timeout=60000)
-        assert "0.09188" in page.locator(".lesson-chart").inner_text()
-        page.get_by_text("Open in Results", exact=True).click()
-        page.locator("[data-view=result][aria-pressed=true]").wait_for()
-        page.get_by_role("button", name="Checks", exact=True).click()
-        with page.expect_download() as verification:
-            page.get_by_role("button", name="Export verification").click()
-        report = json.loads(verification.value.path().read_text())
-        assert report["schema"] == "optifem-verification/1" and report["mesh"]["nodes"] > 0
-        page.get_by_label("Close dialog").click()
-        page.get_by_role("button", name="Publish", exact=True).click()
-        with page.expect_download() as downloaded:
-            page.get_by_role("button", name="Jupyter notebook").click()
-        notebook = json.loads(downloaded.value.path().read_text())
-        assert notebook["nbformat"] == 4
-        for cell in notebook["cells"]:
-            if cell["cell_type"] == "code":
-                compile(cell["source"], "export.ipynb", "exec")
-        page.goto(url + "&example=Mie%20sphere")
-        page.locator(".work-modes [data-view=materials]").click()
-        page.get_by_role("button", name="Checks", exact=True).click()
-        page.locator(".example-reference summary").click()
-        assert "0.0088216" in page.locator(".example-reference").inner_text()
-        page.get_by_label("Close dialog").click()
-        choices = page.get_by_role("group", name="Assigned material", exact=True)
-        assert choices.get_by_role("button").count() == 2
-        assert page.locator(".v-left").inner_text().count("Sphere material") == 1
-        regions.get_by_role("button", name="Sphere", exact=True).click()
-        assert choices.get_by_role("button", name="Sphere material").get_attribute("aria-pressed") == "true"
-        regions.get_by_role("button", name="Domain").click(modifiers=["Shift"])
-        assert regions.locator("[aria-pressed=true]").count() == 2
-        library.click()
-        manager.get_by_label("Search materials").fill("Au")
-        assert "background must be lossless" in manager.inner_text()
-        assert manager.get_by_role("button", name="Assign to 2 regions").is_disabled()
-        manager.get_by_label("Close dialog").click()
-        choices.get_by_role("button", name="Background").click()
-        assert choices.get_by_role("button", name="Background").get_attribute("aria-pressed") == "true"
-        page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
-        page.locator("[data-view=study]").click()
-        study = page.get_by_role("group", name="Study type")
-        study.get_by_role("button", name="Sweep", exact=True).click()
-        assert study.get_by_role("button", name="Sweep", exact=True).get_attribute("aria-pressed") == "true"
-        run_sweep = page.get_by_role("button", name="Run sweep", exact=True)
-        assert run_sweep.count() == 1 and run_sweep.get_attribute("id") == "solve"
-        start = page.get_by_label("Start", exact=True)
-        stop = page.get_by_label("Stop", exact=True)
-        original = stop.input_value()
-        stop.fill(start.input_value())
-        stop.press("Enter")
-        assert run_sweep.is_disabled()
-        stop.fill(original)
-        stop.press("Enter")
-        samples = page.get_by_label("Samples", exact=True)
-        samples.fill("2")
-        samples.press("Enter")
-        run_sweep.click()
-        page.locator('[aria-label="Sweep result"] circle').nth(1).wait_for(timeout=30000)
-        study.get_by_role("button", name="Single solve").click()
-        assert page.locator("#solve").inner_text() == "Solve"
-        page.goto(url + "&example=Two-mode%20interference")
-        page.locator("[data-view=physics]").click()
-        assert page.get_by_role("combobox", name="Ports", exact=True).input_value() == "guided"
-        page.get_by_label("Relative phase", exact=True).fill("45")
-        page.get_by_label("Relative phase", exact=True).press("Tab")
-        assert not page.get_by_role("combobox", name="Linear solver").count()
-        page.locator(".bar .primary").click()
-        page.get_by_text("Outgoing modes", exact=True).wait_for(timeout=30000)
-        page.get_by_text("Transmitted 2", exact=True).wait_for()
-        page.goto(url + "&example=Empty%20TEM%20guide")
-        presentation = page.get_by_role("button", name="Presentation view")
-        presentation.click()
-        assert page.get_by_role("button", name="Axes and grid").is_disabled()
-        presentation.click()
-        assert page.get_by_role("button", name="Axes and grid").is_enabled()
-        page.locator(".bar .primary").click()
-        page.get_by_role("group", name="3D field").get_by_role("button", name="Re Ey").click(timeout=30000)
-        page.get_by_role("button", name="Play phase").click()
-        page.wait_for_function("""() => {
-            const button = document.querySelector('[aria-label="Pause phase"]');
-            return button && button.textContent.trim() !== '0°';
-        }""")
-        page.get_by_role("button", name="Pause phase").click()
-        page.goto(url.split("?")[0] + "examples")
-        page.get_by_role("button", name="Run study").click()
-        page.locator(".field-map image").wait_for(timeout=45000)
-        assert page.locator(".profile-plot").get_by_text("Reflection", exact=True).is_visible()
-        assert page.locator(".profile-plot").get_by_text("Transmission", exact=True).is_visible()
-        page.goto(url + "&example=Thermal%20vias")
-        size = page.get_by_label("Size y",exact=True)
-        size.fill("5.5")
-        size.press("Enter")
-        page.get_by_text("Edit history",exact=True).click()
-        page.get_by_text("1 · Initial state",exact=True).click()
-        assert size.input_value()=="3"
-        page.get_by_role("button", name="Redo",exact=True).click()
-        assert size.input_value()=="5.5"
-        page.goto(url + "&example=Thermal%20vias")
-        assert not page.get_by_role("button", name="Move", exact=True).count()
-        page.get_by_role("button", name="Parameters", exact=True).click()
-        dialog = page.locator("dialog[open]")
-        dialog.get_by_role("button", name="XZ", exact=True).click()
-        assert dialog.locator(".cad-preview svg").bounding_box()["width"] > 200
-        dialog.get_by_label("Binding target").select_option("1")
-        dialog.get_by_label("Reference part").select_option("3")
-        dialog.get_by_label("Constraint", exact=True).select_option("Mirror center")
-        dialog.get_by_role("button", name="Add constraint").click()
-        assert dialog.get_by_label("Center expression x").input_value().startswith("-")
-        dialog.get_by_label("Vary centerX_4").press("ArrowLeft")
-        dialog.get_by_role("button", name="Apply parameters").click()
-        page.get_by_role("button", name="Undo", exact=True).click()
-        page.get_by_role("button", name="Parameters", exact=True).click()
-        assert not page.get_by_label("Volume parameters").input_value()
-        page.get_by_label("Volume parameters").fill("pitch = 500 nm")
-        page.get_by_role("button", name="Apply parameters").click()
-        size_x = page.get_by_label("Size x", exact=True)
-        size_x.fill("pitch * 12")
-        size_x.press("Enter")
-        page.get_by_text("X · pitch * 12", exact=True).wait_for()
-        size_y = page.get_by_label("Size y", exact=True)
-        size_y.fill("5 µm + 500 nm")
-        size_y.press("Enter")
-        assert size_y.input_value() == "5.5"
-        page.get_by_role("button", name="Undo", exact=True).click()
-        assert size_y.input_value() == "3"
-        page.get_by_role("button", name="Redo", exact=True).click()
-        recovered = page.context.new_page()
-        recovered.on("pageerror", lambda error: errors.append(str(error)))
-        recovered.goto(url.split("?")[0])
-        recovered.get_by_role("button", name="Resume 3D draft").click()
-        recovered.get_by_text("X · pitch * 12", exact=True).wait_for()
-        assert recovered.get_by_label("Size y", exact=True).input_value() == "5.5"
-        recovered.close()
+            page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
 
-        for address in (url + "&example=Thermal%20vias", url.split("?")[0] + "?example=Current%20bottleneck"):
-            page.goto(address)
-            page.get_by_role("button", name="Solve", exact=True).click()
+
+def test_heat_pulses(*, page):
+    """Exercise heat pulses."""
+    page.goto(url.split("?")[0])
+    page.get_by_label("Search examples").fill("Heat pulses")
+    page.locator(".home-grid .model").click()
+    timeline = page.get_by_role("slider", name="Time frame")
+    timeline.wait_for()
+    assert timeline.input_value() == "40"
+    # The time label must never move the track as the digit count changes.
+    track = timeline.bounding_box()
+    viewport = page.locator(".plots .viewport:visible").first
+    final_frame = viewport.screenshot(animations="disabled")
+    page.get_by_role("button", name="Distribution", exact=True).click()
+    page.get_by_role("button", name="Export distribution").wait_for()
+    page.get_by_role("button", name="Distribution", exact=True).click()
+    page.get_by_role("button", name="Play", exact=True).click()
+    page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber < 40")
+    page.get_by_role("button", name="Pause", exact=True).click()
+    timeline.press("Home")
+    assert timeline.get_attribute("aria-valuetext") == "0 ns"
+    assert timeline.bounding_box() == track
+    assert viewport.screenshot(animations="disabled") != final_frame
+    page.get_by_role("button", name="Next frame").click()
+    assert timeline.input_value() == "1"
+    page.get_by_role("button", name="Previous frame").click()
+    page.get_by_role("button", name="Plot settings", exact=True).click()
+    page.get_by_label("Smooth within materials").check()
+    page.get_by_label("Isolines").check()
+    page.keyboard.press("Escape")
+    page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
+    page.get_by_role("button", name="Auto range").click()
+    page.get_by_role("button", name="Reverse playback").click()
+    page.get_by_role("button", name="Loop playback").click()
+    page.get_by_role("button", name="Play", exact=True).click()
+    page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber > 0")
+    page.get_by_role("button", name="Pause", exact=True).click()
+    timeline.press("Home")
+    page.get_by_role("button", name="Probes", exact=True).click()
+    page.get_by_role("button", name="Probe maximum", exact=True).click()
+    page.get_by_text("Time history", exact=True).click()
+    page.get_by_role("img", name="Point probe over time").wait_for()
+    with TemporaryDirectory() as folder:
+        with page.expect_download() as save:
+            page.get_by_title("Save project", exact=True).click()
+        destination = Path(folder) / "pulses.ofem"
+        save.value.save_as(destination)
+        page.goto(url.split("?")[0])
+        page.locator("input[type=file]").first.set_input_files(destination)
+        timeline.wait_for()
+        assert timeline.input_value() == "0"
+    page.get_by_role("button", name="Keep as reference").click()
+    page.locator(".work-modes [data-view=study]").click()
+    page.get_by_role("button", name="More time steps").click()
+    page.get_by_text("Stationary", exact=True).click()
+    assert not page.get_by_label("Duration", exact=True).count()
+    page.get_by_text("Time dependent", exact=True).click()
+    page.locator("#solve").click()
+    timeline.wait_for()
+    assert timeline.input_value() == "50"
+    # The reference was captured at zero on a different time grid.
+    time_labels = page.locator(".plots.paired .run-label")
+    time_labels.nth(1).wait_for()
+    timeline.fill("25")
+    midpoint = [label.split(" · ")[-1] for label in time_labels.all_inner_texts()]
+    assert len(midpoint) == 2 and midpoint[0] == midpoint[1] and midpoint[0] != "0 ns"
+    timeline.press("Home")
+    assert all(label.endswith(" · 0 ns") for label in time_labels.all_inner_texts())
+
+
+def test_optical_phase(*, page):
+    """Exercise optical phase."""
+    page.goto(url.split("?")[0] + "?example=Elliptical%20fiber")
+    page.locator("#solve").click()
+    views = page.get_by_role("group", name="Field view")
+    views.wait_for(timeout=60000)
+    map_button = views.get_by_role("button", name="Map", exact=True)
+    initial_position = map_button.bounding_box()
+    views.get_by_role("button", name="Surface", exact=True).click()
+    page.locator(".field-lab .scene-view canvas").wait_for()
+    export_view = page.locator(".lab-tools").get_by_role("button", name="Export", exact=True)
+    formats = page.get_by_role("group", name="Export viewport")
+    export_view.click()
+    assert formats.is_visible() and not formats.get_by_text("Animated SVG").count()
+    page.keyboard.press("Escape")
+    assert not formats.is_visible()
+    assert views.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
+    assert map_button.bounding_box() == initial_position
+    views.get_by_role("button", name="Phase", exact=True).click()
+    page.locator(".vector-view").wait_for()
+    export_view.click()
+    with page.expect_download() as image:
+        formats.get_by_text("SVG", exact=True).click()
+    assert "<svg" in image.value.path().read_text()
+    assert not formats.is_visible()
+    export_view.click()
+    with page.expect_download() as animation:
+        formats.get_by_text("Animated SVG", exact=True).click()
+    assert "<animate" in animation.value.path().read_text()
+    assert not formats.is_visible()
+    page.get_by_role("button", name="Play phase").click()
+    page.wait_for_function("document.querySelector('.lab-tools input[type=range]').valueAsNumber > 0")
+    page.get_by_role("button", name="Pause phase").click()
+    page.keyboard.press("Escape")
+    page.locator("#canvas").wait_for()
+    assert map_button.get_attribute("aria-pressed") == "true"
+
+
+def test_live_preview(*, page):
+    """Exercise live preview."""
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator(".tree").get_by_text("Neck", exact=True).click()
+    preview = page.locator(".live-design")
+    preview.get_by_role("button").click()
+    preview.locator(".design-rank").wait_for(timeout=30000)
+    assert "Possible contact loss" in preview.inner_text()
+    height = page.get_by_label("Height", exact=True)
+    height.fill("0.3 µm")
+    height.press("Tab")
+    preview.get_by_text("Height 0.25 → 0.3 µm", exact=True).wait_for()
+    page.wait_for_function(
+        """() => {
+            const rows = document.querySelectorAll('.live-design .design-row');
+            return rows.length === 2 && rows[0].lastChild.textContent !== rows[1].lastChild.textContent;
+        }""", timeout=30000,
+    )
+    page.locator("#solve").click()
+    page.locator(".path-choice").get_by_text("Coupling").click(timeout=30000)
+    path = page.get_by_role("group", name="Coupled fields")
+    path.get_by_role("button", name="Joule heating").click()
+    assert path.locator("[aria-pressed=true]").inner_text().endswith("Joule heating")
+    path.get_by_role("button", name="Temperature").click()
+    page.get_by_text("Hotspot ·", exact=False).first.wait_for()
+
+
+def test_fluidics(*, page):
+    """Exercise fluidics."""
+    capabilities = page.request.get(url.split("?")[0] + "api/devices").json()
+    if capabilities.get("wake"):
+        page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
+        page.get_by_role("button", name="Study", exact=True).click()
+        duration = page.get_by_label("Duration", exact=True)
+        duration.fill("10 µs")
+        duration.press("Tab")
+        page.locator("#solve").click()
+        report = page.get_by_role("region", name="Diagnostics")
+        report.get_by_text("Recording window too short").wait_for()
+        assert "10 µs" in report.inner_text()
+        report.get_by_text("Numerical details").click()
+        assert "cells per step" in report.inner_text()
+        assert "Recording window" not in page.locator("footer").inner_text()
+        assert "cells per step" not in page.locator("footer").inner_text()
+        report.get_by_role("button", name="Study → Duration").click()
+        page.locator('input[aria-label="Duration"]:focus').wait_for()
+        duration.fill("210 ms")
+        duration.press("Tab")
+        page.locator("#solve").click()
+        frame = page.get_by_label("Time frame", exact=True)
+        frame.wait_for(timeout=90000)
+        assert "St ≈" in page.locator(".reading").first.inner_text()
+        page.get_by_text("Vorticity", exact=True).first.wait_for()
+        initial_frame = frame.input_value()
+        page.get_by_role("button", name="Play", exact=True).click()
+        page.wait_for_function("previous => document.querySelector('.time-strip input').value !== previous", arg=initial_frame)
+        page.get_by_role("button", name="Pause", exact=True).click()
+    if capabilities.get("flow"):
+        page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
+        page.locator("#solve").click()
+        page.get_by_text("Eddy viscosity ratio", exact=True).first.wait_for()
+        page.get_by_role("button", name="Study", exact=True).click()
+        page.get_by_label("Duration", exact=True).wait_for()
+        page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
+        page.locator("[data-view=mesh]").click()
+        page.get_by_role("button", name="Adaptive", exact=True).click()
+        page.get_by_role("button", name="High", exact=True).click()
+        assert float(page.get_by_label("Change target", exact=True).input_value()) == 0.1
+        page.locator("#solve").click()
+        page.get_by_label("Time frame", exact=True).wait_for(timeout=90000)
+        checks = page.get_by_role("button", name="Checks", exact=True)
+        checks.click()
+        assert "paths" in page.locator(".verify-study").inner_text()
+        page.get_by_label("Close dialog").click()
+        convergence = page.get_by_role("button", name="Convergence", exact=True)
+        convergence.click()
+        assert page.locator(".refinement-row").count() >= 2
+        convergence.click()
+        frame=page.get_by_label("Time frame",exact=True)
+        frame.wait_for()
+        frame.fill("0")
+        assert frame.get_attribute("aria-valuetext")=="0 ms"
+        page.get_by_role("button",name="Play",exact=True).click()
+        page.wait_for_function("""() => +document.querySelector('[aria-label="Time frame"]').value > 1""")
+        page.get_by_role("button",name="Pause",exact=True).click()
+        assert not page.locator(".tools").get_by_text("Explore").count()
+        for overlay in ("Streamlines", "Mesh overlay"):
+            toggle = page.locator(".tools").get_by_role("button", name=overlay, exact=True)
+            state = toggle.get_attribute("aria-pressed")
+            toggle.click()
+            assert toggle.get_attribute("aria-pressed") != state
+            toggle.click()
+        page.get_by_role("button",name="Publish",exact=True).click()
+        with page.expect_download() as paths:
+            page.get_by_role("button",name="Paths CSV").click()
+        assert ",exit" in paths.value.path().read_text()
+        with page.expect_download() as detector_file:
+            page.get_by_role("button",name="Detector CSV").click()
+        assert detector_file.value.path().read_text().startswith("particle,time_ms")
+        page.get_by_label("Close dialog").click()
+        page.get_by_role("button",name="Physics",exact=True).click()
+        assert page.get_by_label("Particles",exact=True).input_value()=="13"
+
+
+def test_commands_and_layout(*, page):
+    """Exercise commands and layout."""
+    regions = page.get_by_role("region", name="Material regions")
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.keyboard.press("Control+k")
+    page.get_by_label("Search commands").fill("Neck select")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
+    page.locator("[data-view=mesh]").click()
+    page.get_by_text("20,480", exact=True).wait_for()
+    page.get_by_label("More local refinement").click()
+    page.get_by_text("2×", exact=True).wait_for()
+    page.locator("[data-view=materials]").click()
+    assert regions.locator("[aria-pressed=true]").inner_text().startswith("Neck")
+    assert not page.locator(".region-editor strong").count()
+    for query, panel in [("?volume&example=Blank%20volume", ".v-left"), ("?editor", ".model2")]:
+        page.goto(url.split("?")[0] + query)
+        page.locator(".work-modes [data-view=materials]").click()
+        regions.get_by_text("Background", exact=True).wait_for()
+        assert page.locator(panel).inner_text().count("Background") == 1
+        assert not regions.get_by_role("button").count()
+        assert not regions.locator(".material-columns").count()
+        if panel == ".v-left":
+            assert not page.get_by_label("Assigned material", exact=True).count()
+            assert "1.4 W/m K" in page.locator(".material-values").inner_text()
+            page.locator("[data-view=design]").click()
+            assert not page.locator(".tree3 button").count()
+            page.locator("[data-view=physics]").click()
+            assert page.locator("body").inner_text().count("Heat transfer") == 1
+            page.locator("[data-view=study]").click()
+            assert page.locator("body").inner_text().count("Heat transfer") == 1
+            assert not page.locator(".v-tools").is_visible()
+        visible_panel = page.locator(panel)
+        original = page.viewport_size
+        for width in (1340, 390):
+            page.set_viewport_size({"width": width, "height": 810})
+            minimize = page.get_by_role("button", name="Minimize panel", exact=True)
+            reopen = page.get_by_role("button", name="Show panel", exact=True)
+            minimize.click()
+            assert visible_panel.is_hidden()
+            assert reopen.get_attribute("aria-expanded") == "false"
             page.locator(".work-modes [data-view=physics]").click()
-            if "volume" in address:
-                page.locator("[data-action=runs]").wait_for(timeout=30000)
-                name = page.get_by_label("Volume name")
-                name.fill("Revised vias")
-                name.press("Enter")
+            assert visible_panel.is_hidden()
+            reopen.click()
+            assert visible_panel.is_visible()
+            assert minimize.get_attribute("aria-expanded") == "true"
+            page.keyboard.press("Shift+f")
+            reopen.wait_for()
+            page.keyboard.press("Shift+f")
+            minimize.wait_for()
+        page.set_viewport_size(original)
+
+
+def test_optimization(*, page):
+    """Exercise optimization."""
+    page.goto(url + "&example=Comb%20capacitor")
+    page.locator("[data-view=study]").click()
+    page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
+    page.get_by_text("Include adjacent samples", exact=True).click()
+    page.get_by_role("button", name="Run study", exact=True).click()
+    page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
+    assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
+    page.goto(url + "&example=Comb%20capacitor")
+    page.locator("[data-view=study]").click()
+    page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimization", exact=True).click()
+    page.get_by_label("Second parameter", exact=True).select_option("size1")
+    page.get_by_role("button", name="Run study", exact=True).click()
+    page.locator('[aria-label="Objective map"]').wait_for(timeout=40000)
+    assert page.locator('[aria-label="Objective map"] button').count()==15
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator("#solve").click()
+    page.get_by_role("button", name="Plot settings", exact=True).click()
+    page.get_by_role("button", name="Texture", exact=True).click()
+    page.keyboard.press("Escape")
+    page.wait_for_function("""() => {
+        const c = document.querySelector("canvas.stream-overlay");
+        return c && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some(v=>v>0);
+    }""")
+    page.goto(url + "&example=Comb%20capacitor")
+    page.get_by_role("button", name="Experiments", exact=True).click()
+    page.get_by_text("Halve the voltage", exact=True).click()
+    assert page.locator(".lesson-chart svg").bounding_box()["height"] > 80
+    page.get_by_text("Run experiment", exact=True).click()
+    page.locator(".tutorial output").wait_for(timeout=60000)
+    assert "0.09188" in page.locator(".lesson-chart").inner_text()
+    page.get_by_text("Open in Results", exact=True).click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for()
+    page.get_by_role("button", name="Checks", exact=True).click()
+    with page.expect_download() as verification:
+        page.get_by_role("button", name="Export verification").click()
+    report = json.loads(verification.value.path().read_text())
+    assert report["schema"] == "optifem-verification/1" and report["mesh"]["nodes"] > 0
+    page.get_by_label("Close dialog").click()
+    page.get_by_role("button", name="Publish", exact=True).click()
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Jupyter notebook").click()
+    notebook = json.loads(downloaded.value.path().read_text())
+    assert notebook["nbformat"] == 4
+    for cell in notebook["cells"]:
+        if cell["cell_type"] == "code":
+            compile(cell["source"], "export.ipynb", "exec")
+
+
+def test_materials(*, page):
+    """Exercise materials."""
+    library = page.get_by_role("button", name="Material library", exact=True)
+    manager = page.get_by_role("dialog")
+    regions = page.get_by_role("region", name="Material regions")
+    page.goto(url + "&example=Mie%20sphere")
+    page.locator(".work-modes [data-view=materials]").click()
+    page.get_by_role("button", name="Checks", exact=True).click()
+    page.locator(".example-reference summary").click()
+    assert "0.0088216" in page.locator(".example-reference").inner_text()
+    page.get_by_label("Close dialog").click()
+    choices = page.get_by_role("group", name="Assigned material", exact=True)
+    assert choices.get_by_role("button").count() == 2
+    assert page.locator(".v-left").inner_text().count("Sphere material") == 1
+    regions.get_by_role("button", name="Sphere", exact=True).click()
+    assert choices.get_by_role("button", name="Sphere material").get_attribute("aria-pressed") == "true"
+    regions.get_by_role("button", name="Domain").click(modifiers=["Shift"])
+    assert regions.locator("[aria-pressed=true]").count() == 2
+    library.click()
+    manager.get_by_label("Search materials").fill("Au")
+    assert "background must be lossless" in manager.inner_text()
+    assert manager.get_by_role("button", name="Assign to 2 regions").is_disabled()
+    manager.get_by_label("Close dialog").click()
+    choices.get_by_role("button", name="Background").click()
+    assert choices.get_by_role("button", name="Background").get_attribute("aria-pressed") == "true"
+
+
+def test_sweeps(*, page):
+    """Exercise sweeps."""
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator("[data-view=study]").click()
+    study = page.get_by_role("group", name="Study type")
+    study.get_by_role("button", name="Sweep", exact=True).click()
+    assert study.get_by_role("button", name="Sweep", exact=True).get_attribute("aria-pressed") == "true"
+    run_sweep = page.get_by_role("button", name="Run sweep", exact=True)
+    assert run_sweep.count() == 1 and run_sweep.get_attribute("id") == "solve"
+    start = page.get_by_label("Start", exact=True)
+    stop = page.get_by_label("Stop", exact=True)
+    original = stop.input_value()
+    stop.fill(start.input_value())
+    stop.press("Enter")
+    assert run_sweep.is_disabled()
+    stop.fill(original)
+    stop.press("Enter")
+    samples = page.get_by_label("Samples", exact=True)
+    samples.fill("2")
+    samples.press("Enter")
+    run_sweep.click()
+    page.locator('[aria-label="Sweep result"] circle').nth(1).wait_for(timeout=30000)
+    study.get_by_role("button", name="Single solve").click()
+    assert page.locator("#solve").inner_text() == "Solve"
+
+
+def test_ports(*, page):
+    """Exercise ports."""
+    page.goto(url + "&example=Two-mode%20interference")
+    page.locator("[data-view=physics]").click()
+    assert page.get_by_role("combobox", name="Ports", exact=True).input_value() == "guided"
+    page.get_by_label("Relative phase", exact=True).fill("45")
+    page.get_by_label("Relative phase", exact=True).press("Tab")
+    assert not page.get_by_role("combobox", name="Linear solver").count()
+    page.locator(".bar .primary").click()
+    page.get_by_text("Outgoing modes", exact=True).wait_for(timeout=30000)
+    page.get_by_text("Transmitted 2", exact=True).wait_for()
+    page.goto(url + "&example=Empty%20TEM%20guide")
+    presentation = page.get_by_role("button", name="Presentation view")
+    presentation.click()
+    assert page.get_by_role("button", name="Axes and grid").is_disabled()
+    presentation.click()
+    assert page.get_by_role("button", name="Axes and grid").is_enabled()
+    page.locator(".bar .primary").click()
+    page.get_by_role("group", name="3D field").get_by_role("button", name="Re Ey").click(timeout=30000)
+    page.get_by_role("button", name="Play phase").click()
+    page.wait_for_function("""() => {
+        const button = document.querySelector('[aria-label="Pause phase"]');
+        return button && button.textContent.trim() !== '0°';
+    }""")
+    page.get_by_role("button", name="Pause phase").click()
+
+
+def test_geometry_history(*, page, errors):
+    """Exercise geometry history."""
+    page.goto(url.split("?")[0] + "examples")
+    page.get_by_role("button", name="Run study").click()
+    page.locator(".field-map image").wait_for(timeout=45000)
+    assert page.locator(".profile-plot").get_by_text("Reflection", exact=True).is_visible()
+    assert page.locator(".profile-plot").get_by_text("Transmission", exact=True).is_visible()
+    page.goto(url + "&example=Thermal%20vias")
+    size = page.get_by_label("Size y",exact=True)
+    size.fill("5.5")
+    size.press("Enter")
+    page.get_by_text("Edit history",exact=True).click()
+    page.get_by_text("1 · Initial state",exact=True).click()
+    assert size.input_value()=="3"
+    page.get_by_role("button", name="Redo",exact=True).click()
+    assert size.input_value()=="5.5"
+    page.goto(url + "&example=Thermal%20vias")
+    assert not page.get_by_role("button", name="Move", exact=True).count()
+    page.get_by_role("button", name="Parameters", exact=True).click()
+    dialog = page.locator("dialog[open]")
+    dialog.get_by_role("button", name="XZ", exact=True).click()
+    assert dialog.locator(".cad-preview svg").bounding_box()["width"] > 200
+    dialog.get_by_label("Binding target").select_option("1")
+    dialog.get_by_label("Reference part").select_option("3")
+    dialog.get_by_label("Constraint", exact=True).select_option("Mirror center")
+    dialog.get_by_role("button", name="Add constraint").click()
+    assert dialog.get_by_label("Center expression x").input_value().startswith("-")
+    dialog.get_by_label("Vary centerX_4").press("ArrowLeft")
+    dialog.get_by_role("button", name="Apply parameters").click()
+    page.get_by_role("button", name="Undo", exact=True).click()
+    page.get_by_role("button", name="Parameters", exact=True).click()
+    assert not page.get_by_label("Volume parameters").input_value()
+    page.get_by_label("Volume parameters").fill("pitch = 500 nm")
+    page.get_by_role("button", name="Apply parameters").click()
+    size_x = page.get_by_label("Size x", exact=True)
+    size_x.fill("pitch * 12")
+    size_x.press("Enter")
+    page.get_by_text("X · pitch * 12", exact=True).wait_for()
+    size_y = page.get_by_label("Size y", exact=True)
+    size_y.fill("5 µm + 500 nm")
+    size_y.press("Enter")
+    assert size_y.input_value() == "5.5"
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert size_y.input_value() == "3"
+    page.get_by_role("button", name="Redo", exact=True).click()
+    recovered = page.context.new_page()
+    recovered.on("pageerror", lambda error: errors.append(str(error)))
+    recovered.goto(url.split("?")[0])
+    recovered.get_by_role("button", name="Resume 3D draft").click()
+    recovered.get_by_text("X · pitch * 12", exact=True).wait_for()
+    assert recovered.get_by_label("Size y", exact=True).input_value() == "5.5"
+    recovered.close()
+
+
+def test_background_solves(*, page):
+    """Exercise background solves."""
+    for address in (url + "&example=Thermal%20vias", url.split("?")[0] + "?example=Current%20bottleneck"):
+        page.goto(address)
+        page.get_by_role("button", name="Solve", exact=True).click()
+        page.locator(".work-modes [data-view=physics]").click()
+        if "volume" in address:
             page.locator("[data-action=runs]").wait_for(timeout=30000)
-            assert page.locator(".work-modes [data-view=physics]").get_attribute("aria-pressed") == "true"
-            if "volume" in address:
-                assert name.input_value() == "Revised vias"
-                page.locator("[data-action=runs]").click()
-                assert "Earlier inputs" in page.locator("dialog").inner_text()
-        assert not errors, errors
-        browser.close()
-finally:
-    server.terminate()
-    server.wait(timeout=10)
+            name = page.get_by_label("Volume name")
+            name.fill("Revised vias")
+            name.press("Enter")
+        page.locator("[data-action=runs]").wait_for(timeout=30000)
+        assert page.locator(".work-modes [data-view=physics]").get_attribute("aria-pressed") == "true"
+        if "volume" in address:
+            assert name.input_value() == "Revised vias"
+            page.locator("[data-action=runs]").click()
+            assert "Earlier inputs" in page.locator("dialog").inner_text()
+
+
+def test_queued_snapshots(*, page):
+    """Run a queued model and verify that the queue returns to idle."""
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator("footer .activity-tabs").get_by_role("button", name="Queue").click()
+    panel = page.get_by_role("region", name="Queue")
+    panel.get_by_role("button", name="Add current model").click()
+    start = panel.get_by_role("button", name="Start queue")
+    assert start.is_enabled()
+    start.click()
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.console button')].some(
+            button => button.textContent.includes('Start queue') && button.disabled)"""
+    )
+    page.locator("footer .activity-tabs").get_by_role("button", name="Console").click()
+    page.get_by_role("region", name="Console").get_by_text("Run 1 · Current bottleneck", exact=False).first.wait_for()
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, *sys.argv[1:]]))

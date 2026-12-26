@@ -2,7 +2,8 @@
 
 import json
 from inspect import signature
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from math import prod
 from time import perf_counter
@@ -14,6 +15,28 @@ from OptiFEM.fullwave import solve_maxwell_3d
 from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _VolumeStudy:
+    """Prepared mesh and mutable result buffers shared by the physics stages."""
+
+    project: dict
+    mesh: FunctionSpace
+    labels: np.ndarray
+    cells: np.ndarray
+    points: np.ndarray
+    keep: np.ndarray
+    centers: np.ndarray
+    physical: np.ndarray
+    volumes: np.ndarray
+    size: np.ndarray
+    spacing: np.ndarray
+    media: list
+    progress: Callable | None
+    display: Callable
+    coefficient: Callable
+    result: dict
 
 
 def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=False):
@@ -42,7 +65,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     started = perf_counter()
     mode = "heat" if "equations" in project else project["physics"]
     transient = project.get("transient")
-    if transient is not None and (not isinstance(transient, dict) or mode not in ("heat", "joule") or "equations" in project):
+    if transient is not None and (
+        not isinstance(transient, dict) or mode not in ("heat", "joule") or "equations" in project
+    ):
         raise ValueError("Time dependence requires heat transfer or Joule heating.")
     if project["format"] != 3 or mode not in (
         "heat",
@@ -54,20 +79,32 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     ):
         raise ValueError("Choose a supported 3D study.")
     size = triple(values=project["size"], low=0.001)
-    scalable = mode in ("heat", "current", "static", "joule") and not transient and not project.get("equations") and project.get("feedback") is None
+    scalable = (
+        mode in ("heat", "current", "static", "joule")
+        and not transient
+        and not project.get("equations")
+        and project.get("feedback") is None
+    )
     backend = project.get("compute", "direct")
     cpu_plan = scalable and backend in ("cpu", "auto")
     solver = project.get("linearSolver", "auto")
     guided = mode == "wave" and project.get("guidedMode") is not None
     if guided:
-        if type(project["guidedMode"]) is not int or project["guidedMode"] < 1 or project["pml"] or project.get("twoPort"):
+        if (
+            type(project["guidedMode"]) is not int
+            or project["guidedMode"] < 1
+            or project["pml"]
+            or project.get("twoPort")
+        ):
             raise ValueError("Choose a positive TE/TM mode number with matched ends.")
         solver = "direct"
     guide_plan = mode == "wave" and solver in ("auto", "matrix_free", "auxiliary")
     network = mode == "wave" and project.get("twoPort", False)
     if type(network) is not bool or (network and project["pml"]):
         raise ValueError("Two-port analysis requires matched ends.")
-    divisions = triple(values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan else 48))
+    divisions = triple(
+        values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan else 48)
+    )
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
     grid = divisions.astype(int)
@@ -91,7 +128,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         resources = ScatteringBudget.from_project(project=project, order=order)
         budget = resources.mesh_capacity
         if bricks * 6 > budget:
-            raise ValueError(f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share.")
+            raise ValueError(
+                f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share."
+            )
     elif guide_plan or cpu_plan or guided:
         available, _ = available_memory()
         allowance = 32768 if guide_plan else 6144 if project.get("structural") is not None else 4096
@@ -104,7 +143,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         # The mesh kernel uses signed 32-bit indices. Never pass zero (unbounded).
         budget = min((2**31 - 1) // 16, max(0, available // 3 - 128) * 1048576 // allowance)
         if bricks * 6 > budget:
-            raise ValueError(f"Mesh preview exceeds the current memory allowance of {budget:,} tetrahedra (one third of available RAM).")
+            raise ValueError(
+                f"Mesh preview exceeds the current memory allowance of {budget:,} tetrahedra (one third of available RAM)."
+            )
     else:
         if mode == "wave":
             brick_limit, budget = 2000, 16000
@@ -125,7 +166,19 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     extent[2] += layers * spacing[2]
     if scattering:
         extent = extended * spacing
-    mesh, memberships, caps, targets = fitted_mesh(extent=extent, size=size, grid=grid, spacing=spacing, mode=mode, layers=layers, order=order, solids=solids, project=project, budget=budget, resources=resources)
+    mesh, memberships, caps, targets = fitted_mesh(
+        extent=extent,
+        size=size,
+        grid=grid,
+        spacing=spacing,
+        mode=mode,
+        layers=layers,
+        order=order,
+        solids=solids,
+        project=project,
+        budget=budget,
+        resources=resources,
+    )
     points = mesh.points * 1e6
     centers = points[mesh.cells].mean(axis=1)
     physical = np.all(abs(centers) < size / 2, axis=1) if scattering else centers[:, 2] < size[2] / 2
@@ -178,7 +231,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         marked = record.get("cells")
         if marked == "all":
             marked = np.arange(len(labels))
-        elif not isinstance(marked, list) or not 1 <= len(marked) <= 1500 or any(type(i) is not int or not 0 <= i < len(labels) for i in marked):
+        elif (
+            not isinstance(marked, list)
+            or not 1 <= len(marked) <= 1500
+            or any(type(i) is not int or not 0 <= i < len(labels) for i in marked)
+        ):
             raise ValueError("Invalid marked tetrahedra")
         mesh = mesh.refine(marked=marked)
         if len(mesh.cells) > budget:
@@ -200,7 +257,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             from importlib.util import find_spec
 
             if find_spec("scipy") is None or find_spec("OptiFEM.auxiliary") is None:
-                raise ValueError("Auxiliary GMRES requires an updated OptiFEM with SciPy. Choose Automatic or install OptiFEM[scipy].")
+                raise ValueError(
+                    "Auxiliary GMRES requires an updated OptiFEM with SciPy. Choose Automatic or install OptiFEM[scipy]."
+                )
         index = coefficient(key="n", high=100)
         loss = coefficient(key="loss", low=0, high=50)
     if scattering:
@@ -211,7 +270,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         estimate = resources.estimate(cells=len(labels), unknowns=unknowns, solver=solver)
         if solve and estimate["warning"]:
             raise ValueError(estimate["warning"])
-    if project.get("structural") is not None and mode in ("heat", "joule") and len(labels)>120000:
+    if project.get("structural") is not None and mode in ("heat", "joule") and len(labels) > 120000:
         raise ValueError("Mesh preview exceeds 120,000 tetrahedra for thermal expansion.")
     keep = np.zeros(len(points), dtype=bool)
     keep[mesh.cells[physical]] = True
@@ -219,9 +278,16 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     volumes = mesh.measures[physical] * 1e18
     quality = mesh.cell_quality[physical]
     vertices = points[mesh.cells[physical]]
-    longest = np.maximum.reduce([np.linalg.norm(vertices[:, i] - vertices[:, j], axis=1) for i in range(4) for j in range(i)])
+    longest = np.maximum.reduce(
+        [np.linalg.norm(vertices[:, i] - vertices[:, j], axis=1) for i in range(4) for j in range(i)]
+    )
     # Twice the largest face area gives the shortest altitude via 3V/A.
-    area = np.maximum.reduce([np.linalg.norm(np.cross(vertices[:, j] - vertices[:, i], vertices[:, k] - vertices[:, i]), axis=1) for i, j, k in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))])
+    area = np.maximum.reduce(
+        [
+            np.linalg.norm(np.cross(vertices[:, j] - vertices[:, i], vertices[:, k] - vertices[:, i]), axis=1)
+            for i, j, k in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))
+        ]
+    )
     aspect = longest * area / (6 * volumes) * np.sqrt(2 / 3)
     fields = []
     metrics = []
@@ -236,7 +302,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         cells=cells.tolist(),
         labels=labels[physical].tolist(),
         volumes=volumes.tolist(),
-        quality=dict(minimum=float(quality.min()), median=float(np.median(quality)), aspect=float(aspect.max()), histogram=np.histogram(quality, bins=10, range=(0, 1))[0].tolist(), total=len(labels)),
+        quality=dict(
+            minimum=float(quality.min()),
+            median=float(np.median(quality)),
+            aspect=float(aspect.max()),
+            histogram=np.histogram(quality, bins=10, range=(0, 1))[0].tolist(),
+            total=len(labels),
+        ),
         fields=fields,
         metrics=metrics,
     )
@@ -270,7 +342,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 box = body["kind"] == "box" and not body.get("angle", 0)
                 cap = body["kind"] in ("cylinder", "extrusion", "box") and plane.startswith("z")
                 if not (box or cap):
-                    raise ValueError("Choose a face of an axis-aligned box, a cylinder cap or a flat extrusion or rotated box cap.")
+                    raise ValueError(
+                        "Choose a face of an axis-aligned box, a cylinder cap or a flat extrusion or rotated box cap."
+                    )
                 axis = "xyz".index(plane[0])
                 location = body["center"][axis] + (-0.5 if plane.endswith("min") else 0.5) * body["size"][axis]
                 on_plane = np.isclose(points[selected, axis], location, atol=1e-8 * body["size"][axis], rtol=0)
@@ -282,7 +356,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if mode == "wave":
         # Conservative storage allowance per tetrahedron for the complex
         # edge operator and direct factorization. Fill depends on topology.
-        result["planningMiB"] = 128 + (len(labels)*(131072 if guided else 32768 + 128 * network) + 1048575)//1048576
+        result["planningMiB"] = 128 + (len(labels) * (131072 if guided else 32768 + 128 * network) + 1048575) // 1048576
         result["solverPlan"] = "Matrix-free GMRES" if solver == "matrix_free" else solver
     if mode in ("heat", "current", "static", "joule"):
         # Planning allowance for native working arrays, JSON and the browser.
@@ -293,10 +367,12 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             allowance += 2048
         estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
         if transient and type(transient.get("steps")) is int:
-            estimate += (len(points)*(max(0,transient["steps"])+1)*32+1048575)//1048576
+            estimate += (len(points) * (max(0, transient["steps"]) + 1) * 32 + 1048575) // 1048576
         result["planningMiB"] = estimate
         if (solve or len(cells) > 200000) and large and len(cells) > 100000 and estimate > available // 3:
-            raise ValueError(f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement.")
+            raise ValueError(
+                f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement."
+            )
     if not solve:
         return result
 
@@ -307,7 +383,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             shown = samples[keep]
         else:
             samples = samples[physical]
-            shown = np.bincount(cells.ravel(), weights=np.repeat(samples * volumes, 4)) / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))
+            shown = np.bincount(cells.ravel(), weights=np.repeat(samples * volumes, 4)) / np.bincount(
+                cells.ravel(), weights=np.repeat(volumes, 4)
+            )
         field = dict(name=name, unit=unit, values=shown.tolist())
         if not nodal:
             field["cellValues"] = samples.tolist()
@@ -315,288 +393,461 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             field["vectors"] = vectors[physical].tolist()
         fields.append(field)
 
+    context = _VolumeStudy(
+        project=project,
+        mesh=mesh,
+        labels=labels,
+        cells=cells,
+        points=points,
+        keep=keep,
+        centers=centers,
+        physical=physical,
+        volumes=volumes,
+        size=size,
+        spacing=spacing,
+        media=media,
+        progress=progress,
+        display=display,
+        coefficient=coefficient,
+        result=result,
+    )
     if scattering or mode == "wave":
         wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
         if scattering:
-            azimuth, elevation, tilt = np.deg2rad(triple(values=project.get("angles", [0, 0, 0])))
-            horizontal = np.array([-np.sin(azimuth), np.cos(azimuth), 0])
-            direction = np.array([np.cos(elevation) * np.cos(azimuth), np.cos(elevation) * np.sin(azimuth), np.sin(elevation)])
-            polarization = np.cos(tilt) * horizontal + np.sin(tilt) * np.cross(direction, horizontal)
-            if progress:
-                progress(stage="Plane wave · Maxwell solve and far field")
-            options = dict(
-                mesh=mesh,
-                wavelength=wavelength * 1e-6,
-                background_index=project["bg"]["n"],
-                direction=direction,
-                polarization=polarization,
-                ellipticity=_number(value=project.get("ellipticity", 0), low=-45, high=45),
-                pml_depth=layers * spacing * 1e-6,
+            return _solve_scattering(
+                context=context,
+                index=index,
+                layers=layers,
+                loss=loss,
                 order=order,
-                local_order=True,
+                solids=solids,
                 solver=solver,
-                workers=4,
-                reconstruct=order == 2,
-                max_iterations=max(4800, min(12000, unknowns // 14)),
+                started=started,
+                unknowns=unknowns,
+                wavelength=wavelength,
             )
-            if project.get("particleForces"):
-                if "particles" not in signature(solve_scattering_3d).parameters:
-                    raise ValueError("Update OptiFEM to compute particle forces.")
-                options["particles"]=labels
-            coupled = None
-            coupling = project.get("opticalFeedback")
-            if coupling is None:
-                solution = solve_scattering_3d(permittivity=(index + 1j * loss) ** 2, **options)
-            else:
-                if not isinstance(coupling, dict) or project.get("irradiance") is None:
-                    raise ValueError("Optical feedback requires an irradiance.")
-                try:
-                    from OptiFEM import solve_photothermal
-                except ImportError as error:
-                    raise ValueError("Update OptiFEM to use optical feedback.") from error
-                bodies = labels != 0
-                mechanics = {}
-                if "expansion" in coupling:
-                    mechanics = dict(expansion=_number(value=coupling["expansion"], low=-1e4, high=1e4)*1e-6,
-                                     strain_optic=bodies*_number(value=coupling["strain"],low=-100,high=100),
-                                     young=_number(value=coupling["young"],low=1e-6,high=1e5)*1e9,
-                                     poisson=_number(value=coupling["poisson"],low=-.99,high=.499))
-                if coupling.get("moving"):
-                    if "moving_mesh" not in signature(solve_photothermal).parameters:
-                        raise ValueError("Update OptiFEM to move the optical mesh.")
-                    mechanics["moving_mesh"]=True
-                coupled = solve_photothermal(**options, **mechanics, index=index+1j*loss,
-                    conductivity=coefficient(key="k"), irradiance=_number(value=project["irradiance"],low=0,high=1e16),
-                    bath=_number(value=project["temperature"],low=1e-6),
-                    thermo_optic=bodies*_number(value=coupling["slope"],low=-1e5,high=1e5)*1e-6,
-                    progress=(lambda i: progress(stage=f"Optical feedback · iteration {i}")) if progress else None)
-                if not np.array_equal(physical, coupled.physical):
-                    raise ValueError("Align the thermal domain with the optical PML.")
-                solution = coupled.optical
-                result["couplingDefects"] = list(coupled.defects)
-                metrics.extend([["Feedback iterations", len(coupled.defects)], ["Final index change", coupled.defects[-1]]])
-            if project.get("particleForces"):
-                names=[body.get("name",str(i)) for i,body in enumerate(solids) if body["op"]=="layer"]
-                for number,force in solution.particle_forces.items():
-                    metrics.extend([[f"{names[number-1]} · {axis} force (pN per W/m²)",float(value*1e12)] for axis,value in zip("xyz",force)])
-            if coupling and coupling.get("moving"):
-                moved=coupled.optical_mesh.points
-                centers=moved[mesh.cells].mean(axis=1)*1e6
-                metrics.append(["Peak mesh motion (nm)",float(np.max(np.linalg.norm(moved-mesh.points,axis=1))*1e9)])
-            for label, vector in (("scattered", solution.scattered), ("total", solution.scattered + solution.incident), ("incident", solution.incident)):
-                display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
-                display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
-                imaginary = vector.imag[physical] @ polarization
-                fields[-1]["imaginary"] = dict(
-                    cellValues=imaginary.tolist(),
-                    values=(np.bincount(cells.ravel(),weights=np.repeat(imaginary*volumes,4))/np.bincount(cells.ravel(),weights=np.repeat(volumes,4))).tolist(),
-                )
-            result["linearSolve"] = dict(method=solution.solver, iterations=solution.iterations, residualHistory=list(getattr(solution,"residual_history",())))
-            # Recover a continuous field only within each material. Retain
-            # independent traces at interfaces, including on shared edges.
-            edge_a, edge_b = np.triu_indices(4, 1)
-            endpoints = np.stack((np.column_stack((cells, cells[:, edge_a])), np.column_stack((cells, cells[:, edge_b]))), axis=-1)
-            endpoints.sort(axis=-1)
-            node_count = int(keep.sum())
-            keys = (labels[physical, None] * node_count + endpoints[:, :, 0]) * node_count + endpoints[:, :, 1]
-            unique, inverse = np.unique(keys.ravel(), return_inverse=True)
-            inverse = inverse.ravel()
-            physical_points = moved[keep]*1e6 if coupling and coupling.get("moving") else points[keep]
-            left = (unique // node_count) % node_count
-            right = unique % node_count
-            sites = (physical_points[right] + physical_points[left]) / 2
-            # Blend vertex-patch affine fits for the lowest-order field.
-            # Edge-only averages have very few incident cells and can imprint
-            # the tetrahedron orientation on an otherwise smooth solution.
-            if order == 1:
-                patches = inverse.reshape(-1, 10)[:, :4].ravel()
-                offsets = np.repeat(centers[physical], 4, axis=0) - sites[patches]
-                scale = np.linalg.norm(offsets, axis=1)
-                weights = np.repeat(volumes, 4) / np.maximum(scale, 1e-30) ** 2
-                design = np.column_stack((np.ones(len(offsets)), offsets))
-                gram = np.zeros((len(unique), 4, 4))
-                load = np.zeros((len(unique), 4, 3), complex)
-                weighted = weights[:, None, None] * design[:, :, None]
-                np.add.at(gram, patches, weighted * design[:, None, :])
-                np.add.at(load, patches, weighted * np.repeat(solution.scattered[physical], 4, axis=0)[:, None, :])
-                vertices_mask = left == right
-                gram = gram[vertices_mask]
-                # Dampen unresolved slopes on one-sided boundary patches.
-                gram[:, 1:, 1:] += np.trace(gram[:, 1:, 1:], axis1=1, axis2=2)[:, None, None] * np.eye(3) * 0.02
-                fits = np.linalg.solve(gram, load[vertices_mask])
-                keys = unique[vertices_mask]
-                label_offset = (unique // (node_count**2)) * (node_count**2)
-                recovered = np.zeros((len(unique), 3), complex)
-                for end in (left, right):
-                    fit = fits[np.searchsorted(keys, label_offset + end * (node_count + 1))]
-                    recovered += (fit[:, 0] + np.einsum("ni,nij->nj", sites - physical_points[end], fit[:, 1:])) / 2
-            else:
-                recovered = np.zeros((len(unique), 3), complex)
-                np.add.at(recovered, inverse, (solution.samples[physical] * volumes[:, None, None]).reshape(-1, 3))
-                recovered /= np.bincount(inverse, weights=np.repeat(volumes, 10))[:, None]
-            chi = np.deg2rad(project.get("ellipticity", 0))
-            phasor = np.cos(chi) * polarization + 1j * np.sin(chi) * np.cross(direction, polarization)
-            incoming = np.exp(2j * np.pi * project["bg"]["n"] / wavelength * (sites @ direction))[:, None] * phasor
-            result["sampleIds"] = inverse.tolist()
-            for index_field, vector in ((0, recovered), (2, recovered + incoming)):
-                fields[index_field]["quadratic"] = np.linalg.norm(vector, axis=1).tolist()
-            radiation = solution.scattering + solution.absorption
-            mismatch = abs(solution.extinction - radiation) / max(abs(solution.extinction), radiation, 1e-300)
-            metrics.extend(
-                [
-                    ["Scattering (µm²)", solution.scattering * 1e12],
-                    ["Absorption (µm²)", solution.absorption * 1e12],
-                    ["Extinction (µm²)", solution.extinction * 1e12],
-                    ["Energy mismatch (%)", 100 * mismatch],
-                    ["Free unknowns", solution.unknowns],
-                    ["Relative residual", solution.residual],
-                    ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
-                ]
-            )
-            if project.get("irradiance") is not None:
-                if progress:
-                    progress(stage="Optical absorption → steady heat transfer")
-                irradiance = _number(value=project["irradiance"], low=0, high=1e16)
-                if hasattr(solution,"radiation_force") and hasattr(solution,"axial_torque"):
-                    force=solution.radiation_force(irradiance=irradiance)
-                    metrics.extend([[f"Force {axis} (pN)",float(component*1e12)] for axis,component in zip("xyz",force)])
-                    metrics.append(["Axial torque (pN µm)",solution.axial_torque(irradiance=irradiance)*1e18])
-                # Retain exactly the physical tetrahedra. Optical PML cells
-                # have no thermal meaning and must not conduct heat.
-                power = solution.cell_absorption * irradiance
-                density = power / mesh.measures
-                if coupled is None:
-                    space = FunctionSpace(points=mesh.points[keep], cells=cells)
-                    heat = ThermalSolver(mesh=space, conductivity=coefficient(key="k")[physical])
-                    bath = _number(value=project["temperature"], low=0)
-                    for side in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
-                        heat.set_temperature(boundary=side, temperature=bath)
-                    heat.add_heat_source(power_density=density[physical])
-                    temperature = heat.solve(backend="cpu")
-                else:
-                    temperature = coupled.temperature
-                    shift = coupled.index.real-index
-                    display(name="Index shift", unit="1", values=shift)
-                    metrics.append(["Largest |Δn|", float(abs(shift).max())])
-                    if coupled.deformation is not None:
-                        motion = coupled.deformation.displacement*1e9
-                        magnitude = np.linalg.norm(motion,axis=1)
-                        fields.append(dict(name="Displacement", unit="nm", values=magnitude.tolist(), vectors=motion[cells].mean(axis=1).tolist()))
-                        metrics.append(["Peak displacement (nm)", float(magnitude.max())])
-                display(name="Absorbed power density", unit="W/m³", values=density)
-                fields.append(dict(name="Temperature", unit="K", values=temperature.values.tolist()))
-                absorbed = float(power[physical].sum())
-                metrics.extend([["Absorbed power (W)", absorbed], ["Peak temperature (K)", float(temperature.values.max())]])
-                result["thermalResidual"] = temperature.residual
-                if absorbed:
-                    result["heatImbalance"] = 100 * abs(absorbed + temperature.reactions.sum()) / absorbed
-            result["resources"]["elapsedSeconds"] = perf_counter() - started
-            result["farField"] = np.column_stack((solution.directions, np.sum(abs(solution.amplitude) ** 2, axis=1) * 1e12, solution.weights)).tolist()
-            return result
-        if loss[labels == 0].any() or np.any(labels[(abs(centers[:, 2]) > size[2] / 2 - spacing[2])]):
-            raise ValueError("Leave a full lossless background cell at each z port.")
-        if progress:
-            progress(stage="3D Maxwell · edge assembly and sparse solve")
-        port = project["bg"]["n"]
-        settings = dict(mesh=mesh, wavelength=wavelength * 1e-6, permittivity=(index + 1j * loss) ** 2, port_index=port, solver=solver, workers=4)
-        if guided:
-            try:
-                from OptiFEM import MaxwellVolume, verify_network
-            except ImportError as error:
-                raise ValueError("Update OptiFEM for TE/TM ports.") from error
-            device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
-            if not hasattr(device, "magnetic"):
-                raise ValueError("Update OptiFEM to use TE/TM port fields.")
-            channels = device.ports(wavelength=settings["wavelength"])
-            launch = project["guidedMode"] - 1
-            if launch >= channels.left_count:
-                raise ValueError(f"Only {channels.left_count} input modes propagate. Choose a lower mode in Physics.")
-            amplitudes = np.zeros(len(channels.beta), complex)
-            amplitudes[launch] = 1
-            mix = project.get("modeMix")
-            if mix is not None:
-                if not isinstance(mix, dict) or type(mix.get("mode")) is not int or not 1 <= mix["mode"] <= channels.left_count or mix["mode"] == launch+1:
-                    raise ValueError(f"Choose another input mode from 1 to {channels.left_count}.")
-                ratio = _number(value=mix["amplitude"], low=0, high=100)
-                phase = _number(value=mix["phase"], low=-360, high=360)
-                amplitudes[mix["mode"]-1] = ratio * np.exp(1j*np.deg2rad(phase))
-                amplitudes /= np.linalg.norm(amplitudes)
-            outgoing, edges = channels.excite(amplitudes=amplitudes)
-            electric = device.electric(values=edges)
-            magnetic = device.magnetic(values=edges, wavelength=settings["wavelength"])
-            matrix = channels.scattering
-            audit = verify_network(scattering=matrix, lossless=not np.any(loss))
-            result["modal"] = dict(left=channels.left_count, beta=channels.beta.tolist(),
-                                   incident=np.column_stack((amplitudes.real, amplitudes.imag)).tolist(),
-                                   outgoing=np.column_stack((outgoing.real, outgoing.imag)).tolist(),
-                                   matrix=np.stack((matrix.real, matrix.imag), axis=2).tolist())
-            result["networkCheck"] = dict(**audit, lossless=not np.any(loss))
-            result["linearSolve"] = dict(method="direct", iterations=1, warnings=[], residualHistory=[])
-            metrics.extend([["Reflection", float(sum(abs(outgoing[:channels.left_count])**2))],
-                            ["Transmission", float(sum(abs(outgoing[channels.left_count:])**2))],
-                            ["Free edges", device.size], ["Relative residual", float(max(channels.residuals))],
-                            ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))]])
-        else:
-            if network:
-                try:
-                    from OptiFEM import solve_tem_network, verify_network
-                except ImportError as error:
-                    raise ValueError("Update OptiFEM for two-port analysis.") from error
-                pair = solve_tem_network(**settings)
-                wave = pair.forward
-                matrix = pair.scattering
-                complete = not np.any(loss) and wavelength > 2 * port * max(size[:2])
-                audit = verify_network(scattering=matrix, lossless=bool(complete))
-                result["networkCheck"] = dict(**audit, lossless=bool(complete), reverseResidual=pair.reverse.residual)
-                metrics.extend([["Reverse transmission", abs(pair.reverse.s21)**2], ["Reverse reflection", abs(pair.reverse.s11)**2],
-                                ["S12 phase (°)", float(np.angle(pair.reverse.s21, deg=True))], ["S22 phase (°)", float(np.angle(pair.reverse.s11, deg=True))],
-                                ["Reciprocity defect", audit["reciprocity"]], ["Reverse residual", pair.reverse.residual]])
-            else:
-                wave = solve_maxwell_3d(**settings, pml_depth=layers * spacing[2] * 1e-6)
-            result["linearSolve"] = dict(method=wave.solver, iterations=wave.iterations, warnings=list(getattr(wave, "warnings", ())), residualHistory=list(wave.residual_history))
-            electric, magnetic = wave.electric, wave.magnetic
-        for symbol, unit, vector in [
-            ("E", "V/m", electric),
-            ("H", "A/m", magnetic),
-        ]:
-            display(name=f"|{symbol}|", unit=unit, values=np.linalg.norm(vector, axis=1), vectors=vector.real)
-            for axis, component in zip("xyz", vector.T):
-                display(name=f"Re {symbol}{axis}", unit=unit, values=component.real)
-                display(name=f"Im {symbol}{axis}", unit=unit, values=component.imag)
-        power = 0.5 * np.cross(electric, magnetic.conj()).real
-        display(
-            name="Power flow",
-            unit="W/m²",
-            values=np.linalg.norm(power, axis=1),
-            vectors=power,
+        return _solve_ports(
+            context=context,
+            guided=guided,
+            index=index,
+            layers=layers,
+            loss=loss,
+            network=network,
+            solver=solver,
+            wavelength=wavelength,
         )
-        if guided:
-            return result
-        result["ports"] = {key: [value.real, value.imag] for key, value in (("S11", wave.s11), ("S21", wave.s21))}
-        if network:
-            result["ports"].update(S12=[pair.reverse.s21.real, pair.reverse.s21.imag], S22=[pair.reverse.s11.real, pair.reverse.s11.imag])
-        metrics.extend(
-            [
-                ["Reflection", abs(wave.s11) ** 2],
-                ["Transmission", abs(wave.s21) ** 2],
-                ["S11 phase (°)", float(np.angle(wave.s11, deg=True))],
-                ["S21 phase (°)", float(np.angle(wave.s21, deg=True))],
-                ["Free edges", wave.unknowns],
-                ["Relative residual", wave.residual],
-                ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
-            ]
-        )
-        return result
     if "equations" in project:
         from .equations import solve_equations
 
-        solved, means, residual = solve_equations(space=mesh,labels=labels,equations=project["equations"],progress=progress)
+        solved, means, residual = solve_equations(
+            space=mesh, labels=labels, equations=project["equations"], progress=progress
+        )
         for name, unit, values in solved:
-            display(name=name,unit=unit,values=values,nodal=True)
+            display(name=name, unit=unit, values=values, nodal=True)
         metrics.extend(means)
-        metrics.append(["Relative residual",residual])
-        result["studySeconds"]=perf_counter()-started
+        metrics.append(["Relative residual", residual])
+        result["studySeconds"] = perf_counter() - started
         return result
+    return _solve_transport(
+        context=context,
+        cache=cache,
+        cpu_plan=cpu_plan,
+        mode=mode,
+        peak_goal=peak_goal,
+        scalable=scalable,
+        transient=transient,
+        backend=backend,
+    )
+
+
+def _solve_scattering(
+    *, context: _VolumeStudy, index, layers, loss, order, solids, solver, started, unknowns, wavelength
+):
+    """Solve the radiating problem and sample its near and far fields."""
+    project = context.project
+    mesh = context.mesh
+    labels = context.labels
+    cells = context.cells
+    points = context.points
+    keep = context.keep
+    centers = context.centers
+    physical = context.physical
+    volumes = context.volumes
+    spacing = context.spacing
+    progress = context.progress
+    display = context.display
+    coefficient = context.coefficient
+    result = context.result
+    fields = result["fields"]
+    metrics = result["metrics"]
+    azimuth, elevation, tilt = np.deg2rad(triple(values=project.get("angles", [0, 0, 0])))
+    horizontal = np.array([-np.sin(azimuth), np.cos(azimuth), 0])
+    direction = np.array([np.cos(elevation) * np.cos(azimuth), np.cos(elevation) * np.sin(azimuth), np.sin(elevation)])
+    polarization = np.cos(tilt) * horizontal + np.sin(tilt) * np.cross(direction, horizontal)
+    if progress:
+        progress(stage="Plane wave · Maxwell solve and far field")
+    options = dict(
+        mesh=mesh,
+        wavelength=wavelength * 1e-6,
+        background_index=project["bg"]["n"],
+        direction=direction,
+        polarization=polarization,
+        ellipticity=_number(value=project.get("ellipticity", 0), low=-45, high=45),
+        pml_depth=layers * spacing * 1e-6,
+        order=order,
+        local_order=True,
+        solver=solver,
+        workers=4,
+        reconstruct=order == 2,
+        max_iterations=max(4800, min(12000, unknowns // 14)),
+    )
+    if project.get("particleForces"):
+        if "particles" not in signature(solve_scattering_3d).parameters:
+            raise ValueError("Update OptiFEM to compute particle forces.")
+        options["particles"] = labels
+    coupled = None
+    coupling = project.get("opticalFeedback")
+    if coupling is None:
+        solution = solve_scattering_3d(permittivity=(index + 1j * loss) ** 2, **options)
+    else:
+        if not isinstance(coupling, dict) or project.get("irradiance") is None:
+            raise ValueError("Optical feedback requires an irradiance.")
+        try:
+            from OptiFEM import solve_photothermal
+        except ImportError as error:
+            raise ValueError("Update OptiFEM to use optical feedback.") from error
+        bodies = labels != 0
+        mechanics = {}
+        if "expansion" in coupling:
+            mechanics = dict(
+                expansion=_number(value=coupling["expansion"], low=-1e4, high=1e4) * 1e-6,
+                strain_optic=bodies * _number(value=coupling["strain"], low=-100, high=100),
+                young=_number(value=coupling["young"], low=1e-6, high=1e5) * 1e9,
+                poisson=_number(value=coupling["poisson"], low=-0.99, high=0.499),
+            )
+        if coupling.get("moving"):
+            if "moving_mesh" not in signature(solve_photothermal).parameters:
+                raise ValueError("Update OptiFEM to move the optical mesh.")
+            mechanics["moving_mesh"] = True
+        coupled = solve_photothermal(
+            **options,
+            **mechanics,
+            index=index + 1j * loss,
+            conductivity=coefficient(key="k"),
+            irradiance=_number(value=project["irradiance"], low=0, high=1e16),
+            bath=_number(value=project["temperature"], low=1e-6),
+            thermo_optic=bodies * _number(value=coupling["slope"], low=-1e5, high=1e5) * 1e-6,
+            progress=(lambda i: progress(stage=f"Optical feedback · iteration {i}")) if progress else None,
+        )
+        if not np.array_equal(physical, coupled.physical):
+            raise ValueError("Align the thermal domain with the optical PML.")
+        solution = coupled.optical
+        result["couplingDefects"] = list(coupled.defects)
+        metrics.extend([["Feedback iterations", len(coupled.defects)], ["Final index change", coupled.defects[-1]]])
+    if project.get("particleForces"):
+        names = [body.get("name", str(i)) for i, body in enumerate(solids) if body["op"] == "layer"]
+        for number, force in solution.particle_forces.items():
+            metrics.extend(
+                [
+                    [f"{names[number - 1]} · {axis} force (pN per W/m²)", float(value * 1e12)]
+                    for axis, value in zip("xyz", force)
+                ]
+            )
+    if coupling and coupling.get("moving"):
+        moved = coupled.optical_mesh.points
+        centers = moved[mesh.cells].mean(axis=1) * 1e6
+        metrics.append(["Peak mesh motion (nm)", float(np.max(np.linalg.norm(moved - mesh.points, axis=1)) * 1e9)])
+    for label, vector in (
+        ("scattered", solution.scattered),
+        ("total", solution.scattered + solution.incident),
+        ("incident", solution.incident),
+    ):
+        display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
+        display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
+        imaginary = vector.imag[physical] @ polarization
+        fields[-1]["imaginary"] = dict(
+            cellValues=imaginary.tolist(),
+            values=(
+                np.bincount(cells.ravel(), weights=np.repeat(imaginary * volumes, 4))
+                / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))
+            ).tolist(),
+        )
+    result["linearSolve"] = dict(
+        method=solution.solver,
+        iterations=solution.iterations,
+        residualHistory=list(getattr(solution, "residual_history", ())),
+    )
+    # Recover a continuous field only within each material. Retain
+    # independent traces at interfaces, including on shared edges.
+    edge_a, edge_b = np.triu_indices(4, 1)
+    endpoints = np.stack(
+        (np.column_stack((cells, cells[:, edge_a])), np.column_stack((cells, cells[:, edge_b]))), axis=-1
+    )
+    endpoints.sort(axis=-1)
+    node_count = int(keep.sum())
+    keys = (labels[physical, None] * node_count + endpoints[:, :, 0]) * node_count + endpoints[:, :, 1]
+    unique, inverse = np.unique(keys.ravel(), return_inverse=True)
+    inverse = inverse.ravel()
+    physical_points = moved[keep] * 1e6 if coupling and coupling.get("moving") else points[keep]
+    left = (unique // node_count) % node_count
+    right = unique % node_count
+    sites = (physical_points[right] + physical_points[left]) / 2
+    # Blend vertex-patch affine fits for the lowest-order field.
+    # Edge-only averages have very few incident cells and can imprint
+    # the tetrahedron orientation on an otherwise smooth solution.
+    if order == 1:
+        patches = inverse.reshape(-1, 10)[:, :4].ravel()
+        offsets = np.repeat(centers[physical], 4, axis=0) - sites[patches]
+        scale = np.linalg.norm(offsets, axis=1)
+        weights = np.repeat(volumes, 4) / np.maximum(scale, 1e-30) ** 2
+        design = np.column_stack((np.ones(len(offsets)), offsets))
+        gram = np.zeros((len(unique), 4, 4))
+        load = np.zeros((len(unique), 4, 3), complex)
+        weighted = weights[:, None, None] * design[:, :, None]
+        np.add.at(gram, patches, weighted * design[:, None, :])
+        np.add.at(load, patches, weighted * np.repeat(solution.scattered[physical], 4, axis=0)[:, None, :])
+        vertices_mask = left == right
+        gram = gram[vertices_mask]
+        # Dampen unresolved slopes on one-sided boundary patches.
+        gram[:, 1:, 1:] += np.trace(gram[:, 1:, 1:], axis1=1, axis2=2)[:, None, None] * np.eye(3) * 0.02
+        fits = np.linalg.solve(gram, load[vertices_mask])
+        keys = unique[vertices_mask]
+        label_offset = (unique // (node_count**2)) * (node_count**2)
+        recovered = np.zeros((len(unique), 3), complex)
+        for end in (left, right):
+            fit = fits[np.searchsorted(keys, label_offset + end * (node_count + 1))]
+            recovered += (fit[:, 0] + np.einsum("ni,nij->nj", sites - physical_points[end], fit[:, 1:])) / 2
+    else:
+        recovered = np.zeros((len(unique), 3), complex)
+        np.add.at(recovered, inverse, (solution.samples[physical] * volumes[:, None, None]).reshape(-1, 3))
+        recovered /= np.bincount(inverse, weights=np.repeat(volumes, 10))[:, None]
+    chi = np.deg2rad(project.get("ellipticity", 0))
+    phasor = np.cos(chi) * polarization + 1j * np.sin(chi) * np.cross(direction, polarization)
+    incoming = np.exp(2j * np.pi * project["bg"]["n"] / wavelength * (sites @ direction))[:, None] * phasor
+    result["sampleIds"] = inverse.tolist()
+    for index_field, vector in ((0, recovered), (2, recovered + incoming)):
+        fields[index_field]["quadratic"] = np.linalg.norm(vector, axis=1).tolist()
+    radiation = solution.scattering + solution.absorption
+    mismatch = abs(solution.extinction - radiation) / max(abs(solution.extinction), radiation, 1e-300)
+    metrics.extend(
+        [
+            ["Scattering (µm²)", solution.scattering * 1e12],
+            ["Absorption (µm²)", solution.absorption * 1e12],
+            ["Extinction (µm²)", solution.extinction * 1e12],
+            ["Energy mismatch (%)", 100 * mismatch],
+            ["Free unknowns", solution.unknowns],
+            ["Relative residual", solution.residual],
+            ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
+        ]
+    )
+    if project.get("irradiance") is not None:
+        if progress:
+            progress(stage="Optical absorption → steady heat transfer")
+        irradiance = _number(value=project["irradiance"], low=0, high=1e16)
+        if hasattr(solution, "radiation_force") and hasattr(solution, "axial_torque"):
+            force = solution.radiation_force(irradiance=irradiance)
+            metrics.extend([[f"Force {axis} (pN)", float(component * 1e12)] for axis, component in zip("xyz", force)])
+            metrics.append(["Axial torque (pN µm)", solution.axial_torque(irradiance=irradiance) * 1e18])
+        # Retain exactly the physical tetrahedra. Optical PML cells
+        # have no thermal meaning and must not conduct heat.
+        power = solution.cell_absorption * irradiance
+        density = power / mesh.measures
+        if coupled is None:
+            space = FunctionSpace(points=mesh.points[keep], cells=cells)
+            heat = ThermalSolver(mesh=space, conductivity=coefficient(key="k")[physical])
+            bath = _number(value=project["temperature"], low=0)
+            for side in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
+                heat.set_temperature(boundary=side, temperature=bath)
+            heat.add_heat_source(power_density=density[physical])
+            temperature = heat.solve(backend="cpu")
+        else:
+            temperature = coupled.temperature
+            shift = coupled.index.real - index
+            display(name="Index shift", unit="1", values=shift)
+            metrics.append(["Largest |Δn|", float(abs(shift).max())])
+            if coupled.deformation is not None:
+                motion = coupled.deformation.displacement * 1e9
+                magnitude = np.linalg.norm(motion, axis=1)
+                fields.append(
+                    dict(
+                        name="Displacement",
+                        unit="nm",
+                        values=magnitude.tolist(),
+                        vectors=motion[cells].mean(axis=1).tolist(),
+                    )
+                )
+                metrics.append(["Peak displacement (nm)", float(magnitude.max())])
+        display(name="Absorbed power density", unit="W/m³", values=density)
+        fields.append(dict(name="Temperature", unit="K", values=temperature.values.tolist()))
+        absorbed = float(power[physical].sum())
+        metrics.extend([["Absorbed power (W)", absorbed], ["Peak temperature (K)", float(temperature.values.max())]])
+        result["thermalResidual"] = temperature.residual
+        if absorbed:
+            result["heatImbalance"] = 100 * abs(absorbed + temperature.reactions.sum()) / absorbed
+    result["resources"]["elapsedSeconds"] = perf_counter() - started
+    result["farField"] = np.column_stack(
+        (solution.directions, np.sum(abs(solution.amplitude) ** 2, axis=1) * 1e12, solution.weights)
+    ).tolist()
+    return result
+
+
+def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network, solver, wavelength):
+    """Solve the driven port problem and collect modal power."""
+    project = context.project
+    mesh = context.mesh
+    labels = context.labels
+    centers = context.centers
+    size = context.size
+    spacing = context.spacing
+    progress = context.progress
+    display = context.display
+    result = context.result
+    metrics = result["metrics"]
+    if loss[labels == 0].any() or np.any(labels[(abs(centers[:, 2]) > size[2] / 2 - spacing[2])]):
+        raise ValueError("Leave a full lossless background cell at each z port.")
+    if progress:
+        progress(stage="3D Maxwell · edge assembly and sparse solve")
+    port = project["bg"]["n"]
+    settings = dict(
+        mesh=mesh,
+        wavelength=wavelength * 1e-6,
+        permittivity=(index + 1j * loss) ** 2,
+        port_index=port,
+        solver=solver,
+        workers=4,
+    )
+    if guided:
+        try:
+            from OptiFEM import MaxwellVolume, verify_network
+        except ImportError as error:
+            raise ValueError("Update OptiFEM for TE/TM ports.") from error
+        device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
+        if not hasattr(device, "magnetic"):
+            raise ValueError("Update OptiFEM to use TE/TM port fields.")
+        channels = device.ports(wavelength=settings["wavelength"])
+        launch = project["guidedMode"] - 1
+        if launch >= channels.left_count:
+            raise ValueError(f"Only {channels.left_count} input modes propagate. Choose a lower mode in Physics.")
+        amplitudes = np.zeros(len(channels.beta), complex)
+        amplitudes[launch] = 1
+        mix = project.get("modeMix")
+        if mix is not None:
+            if (
+                not isinstance(mix, dict)
+                or type(mix.get("mode")) is not int
+                or not 1 <= mix["mode"] <= channels.left_count
+                or mix["mode"] == launch + 1
+            ):
+                raise ValueError(f"Choose another input mode from 1 to {channels.left_count}.")
+            ratio = _number(value=mix["amplitude"], low=0, high=100)
+            phase = _number(value=mix["phase"], low=-360, high=360)
+            amplitudes[mix["mode"] - 1] = ratio * np.exp(1j * np.deg2rad(phase))
+            amplitudes /= np.linalg.norm(amplitudes)
+        outgoing, edges = channels.excite(amplitudes=amplitudes)
+        electric = device.electric(values=edges)
+        magnetic = device.magnetic(values=edges, wavelength=settings["wavelength"])
+        matrix = channels.scattering
+        audit = verify_network(scattering=matrix, lossless=not np.any(loss))
+        result["modal"] = dict(
+            left=channels.left_count,
+            beta=channels.beta.tolist(),
+            incident=np.column_stack((amplitudes.real, amplitudes.imag)).tolist(),
+            outgoing=np.column_stack((outgoing.real, outgoing.imag)).tolist(),
+            matrix=np.stack((matrix.real, matrix.imag), axis=2).tolist(),
+        )
+        result["networkCheck"] = dict(**audit, lossless=not np.any(loss))
+        result["linearSolve"] = dict(method="direct", iterations=1, warnings=[], residualHistory=[])
+        metrics.extend(
+            [
+                ["Reflection", float(sum(abs(outgoing[: channels.left_count]) ** 2))],
+                ["Transmission", float(sum(abs(outgoing[channels.left_count :]) ** 2))],
+                ["Free edges", device.size],
+                ["Relative residual", float(max(channels.residuals))],
+                ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
+            ]
+        )
+    else:
+        if network:
+            try:
+                from OptiFEM import solve_tem_network, verify_network
+            except ImportError as error:
+                raise ValueError("Update OptiFEM for two-port analysis.") from error
+            pair = solve_tem_network(**settings)
+            wave = pair.forward
+            matrix = pair.scattering
+            complete = not np.any(loss) and wavelength > 2 * port * max(size[:2])
+            audit = verify_network(scattering=matrix, lossless=bool(complete))
+            result["networkCheck"] = dict(**audit, lossless=bool(complete), reverseResidual=pair.reverse.residual)
+            metrics.extend(
+                [
+                    ["Reverse transmission", abs(pair.reverse.s21) ** 2],
+                    ["Reverse reflection", abs(pair.reverse.s11) ** 2],
+                    ["S12 phase (°)", float(np.angle(pair.reverse.s21, deg=True))],
+                    ["S22 phase (°)", float(np.angle(pair.reverse.s11, deg=True))],
+                    ["Reciprocity defect", audit["reciprocity"]],
+                    ["Reverse residual", pair.reverse.residual],
+                ]
+            )
+        else:
+            wave = solve_maxwell_3d(**settings, pml_depth=layers * spacing[2] * 1e-6)
+        result["linearSolve"] = dict(
+            method=wave.solver,
+            iterations=wave.iterations,
+            warnings=list(getattr(wave, "warnings", ())),
+            residualHistory=list(wave.residual_history),
+        )
+        electric, magnetic = wave.electric, wave.magnetic
+    for symbol, unit, vector in [
+        ("E", "V/m", electric),
+        ("H", "A/m", magnetic),
+    ]:
+        display(name=f"|{symbol}|", unit=unit, values=np.linalg.norm(vector, axis=1), vectors=vector.real)
+        for axis, component in zip("xyz", vector.T):
+            display(name=f"Re {symbol}{axis}", unit=unit, values=component.real)
+            display(name=f"Im {symbol}{axis}", unit=unit, values=component.imag)
+    power = 0.5 * np.cross(electric, magnetic.conj()).real
+    display(
+        name="Power flow",
+        unit="W/m²",
+        values=np.linalg.norm(power, axis=1),
+        vectors=power,
+    )
+    if guided:
+        return result
+    result["ports"] = {key: [value.real, value.imag] for key, value in (("S11", wave.s11), ("S21", wave.s21))}
+    if network:
+        result["ports"].update(
+            S12=[pair.reverse.s21.real, pair.reverse.s21.imag], S22=[pair.reverse.s11.real, pair.reverse.s11.imag]
+        )
+    metrics.extend(
+        [
+            ["Reflection", abs(wave.s11) ** 2],
+            ["Transmission", abs(wave.s21) ** 2],
+            ["S11 phase (°)", float(np.angle(wave.s11, deg=True))],
+            ["S21 phase (°)", float(np.angle(wave.s21, deg=True))],
+            ["Free edges", wave.unknowns],
+            ["Relative residual", wave.residual],
+            ["Min. steps / λ", float(wavelength / (max(index) * max(spacing)))],
+        ]
+    )
+    return result
+
+
+def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal, scalable, transient, backend):
+    """Solve scalar conduction, transient heat and optional thermal expansion."""
+    project = context.project
+    mesh = context.mesh
+    labels = context.labels
+    cells = context.cells
+    points = context.points
+    keep = context.keep
+    media = context.media
+    progress = context.progress
+    display = context.display
+    coefficient = context.coefficient
+    result = context.result
+    fields = result["fields"]
+    metrics = result["metrics"]
     contacts = project.get("contacts", {})
     if not isinstance(contacts, dict):
         raise ValueError("Invalid boundary assignments.")
@@ -634,7 +885,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if cpu_plan and backend == "auto" and len(cells) > 100000:
         backend = "cpu"
     workers = project.get("workers", 1)
-    compute = dict(backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64")
+    compute = dict(
+        backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64"
+    )
     bias = None
     solve_start = perf_counter()
     matrix_free = scalable and backend == "cpu" and len(cells) > 200000
@@ -653,8 +906,15 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError("Choose a cooled face.")
         temperature = _number(value=project["temperature"], low=0)
         if reusable:
-            key = (result["meshId"], backend, workers, conductivity.tobytes(), sink, temperature,
-                   json.dumps(contacts.get("sink"), sort_keys=True))
+            key = (
+                result["meshId"],
+                backend,
+                workers,
+                conductivity.tobytes(),
+                sink,
+                temperature,
+                json.dumps(contacts.get("sink"), sort_keys=True),
+            )
         if reusable and cache.get("key") == key:
             heat = cache["heat"]
             heat.source.fill(0)
@@ -665,34 +925,40 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             if reusable:
                 cache.update(key=key, heat=heat)
         heat.add_heat_source(power_density=coefficient(key="q", low=-1e20, high=1e20))
-        deposition=project.get("deposition")
+        deposition = project.get("deposition")
         if deposition is not None:
-            if not isinstance(deposition,dict):
+            if not isinstance(deposition, dict):
                 raise ValueError("Invalid absorbed power map.")
-            shape=triple(values=deposition.get("shape"),low=2,high=128)
-            if np.any(shape!=shape.astype(int)) or np.prod(shape)>4096:
+            shape = triple(values=deposition.get("shape"), low=2, high=128)
+            if np.any(shape != shape.astype(int)) or np.prod(shape) > 4096:
                 raise ValueError("Use up to 4096 nodal samples.")
-            shape=shape.astype(int)
-            samples=np.asarray(deposition.get("samples"))
-            if samples.shape!=(int(np.prod(shape)),) or samples.dtype.kind not in "iuf" or not np.isfinite(samples).all() or np.any(samples<0) or not np.any(samples):
+            shape = shape.astype(int)
+            samples = np.asarray(deposition.get("samples"))
+            if (
+                samples.shape != (int(np.prod(shape)),)
+                or samples.dtype.kind not in "iuf"
+                or not np.isfinite(samples).all()
+                or np.any(samples < 0)
+                or not np.any(samples)
+            ):
                 raise ValueError("Provide nonnegative finite deposition samples with positive total.")
-            watts=_number(value=deposition.get("watts"),low=0,high=1e9)
+            watts = _number(value=deposition.get("watts"), low=0, high=1e9)
             # Sample in normalized box coordinates so the imported heat load
             # follows remeshing. Preserve its integral after interpolation.
-            coordinates=np.clip((points-points.min(0))/np.ptp(points,axis=0),0,1)*(shape-1)
-            lower=np.minimum(coordinates.astype(int),shape-2)
-            blend=coordinates-lower
-            mapped=np.zeros(len(points))
-            field=(samples/samples.max()).reshape(shape)
-            for corner in np.ndindex(2,2,2):
-                mapped+=field[tuple((lower+corner).T)]*np.prod(np.where(corner,blend,1-blend),axis=1)
-            absorbed=mapped[mesh.cells].mean(axis=1)
-            integral=absorbed@mesh.measures
-            if not integral>0:
+            coordinates = np.clip((points - points.min(0)) / np.ptp(points, axis=0), 0, 1) * (shape - 1)
+            lower = np.minimum(coordinates.astype(int), shape - 2)
+            blend = coordinates - lower
+            mapped = np.zeros(len(points))
+            field = (samples / samples.max()).reshape(shape)
+            for corner in np.ndindex(2, 2, 2):
+                mapped += field[tuple((lower + corner).T)] * np.prod(np.where(corner, blend, 1 - blend), axis=1)
+            absorbed = mapped[mesh.cells].mean(axis=1)
+            integral = absorbed @ mesh.measures
+            if not integral > 0:
                 raise ValueError("The mesh misses the absorbed power. Refine the grid.")
-            absorbed*=watts/integral
+            absorbed *= watts / integral
             heat.add_heat_source(power_density=absorbed)
-            metrics.append(["Imported heat (W)",float(absorbed@mesh.measures)])
+            metrics.append(["Imported heat (W)", float(absorbed @ mesh.measures)])
 
     if mode in ("static", "current", "joule"):
         if progress:
@@ -711,11 +977,19 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
         history, flux, bias, residual, iterations = thermal_history(
-            project=project, heat=heat, electric=electric if mode == "joule" else None,
-            labels=labels, media=media, compute=compute, progress=progress,
+            project=project,
+            heat=heat,
+            electric=electric if mode == "joule" else None,
+            labels=labels,
+            media=media,
+            compute=compute,
+            progress=progress,
         )
-        result["timeline"] = dict(duration=transient["duration"], samples=[history[:, keep].tolist()],
-                                  ranges=[[float(history.min()), float(history.max())]])
+        result["timeline"] = dict(
+            duration=transient["duration"],
+            samples=[history[:, keep].tolist()],
+            ranges=[[float(history.min()), float(history.max())]],
+        )
         result["thermalResidual"] = residual
         if hasattr(heat, "boundary_error"):
             mismatch = heat.boundary_error(values=history[-1])
@@ -724,40 +998,64 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result["compute"] = "CPU · backward Euler"
         display(name="Temperature", unit="K", values=history[-1], nodal=True)
         if deposition is not None:
-            display(name="Imported heating",unit="W/m³",values=absorbed)
+            display(name="Imported heating", unit="W/m³", values=absorbed)
         display(name="Heat flux", unit="W/m²", values=np.linalg.norm(flux, axis=1), vectors=flux)
-        metrics.extend([["Final peak temperature (K)", float(history[-1].max())],
-                        ["Peak over time (K)", float(history.max())], ["Max iterations per step", iterations]])
+        metrics.extend(
+            [
+                ["Final peak temperature (K)", float(history[-1].max())],
+                ["Peak over time (K)", float(history.max())],
+                ["Max iterations per step", iterations],
+            ]
+        )
     elif mode in ("static", "current", "joule"):
         if mode == "joule" and project.get("feedback") is not None:
             from OptiFEM.feedback import electrothermal
 
             default_slope = _number(value=project["feedback"], low=-1, high=1)
-            slopes = np.array([_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in media])[labels]
+            slopes = np.array(
+                [_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in media]
+            )[labels]
             pair = electrothermal(electrical=electric, thermal=heat, resistivity_slope=slopes, **compute)
             bias, thermal = pair.current, pair.temperature
             metrics.extend([["Feedback iterations", len(pair.defects)], ["Temperature defect (K)", pair.defects[-1]]])
         elif reuse_bias:
             # At fixed material properties both DC and scalar electrostatics
             # depend linearly on voltage. Joule heating scales quadratically.
-            electric_key = (mode, result["meshId"], axis, backend, workers, electric.coefficient.tobytes(),
-                            json.dumps([contacts.get("terminal"), contacts.get("ground")], sort_keys=True))
+            electric_key = (
+                mode,
+                result["meshId"],
+                axis,
+                backend,
+                workers,
+                electric.coefficient.tobytes(),
+                json.dumps([contacts.get("terminal"), contacts.get("ground")], sort_keys=True),
+            )
             if cache.get("electricKey") == electric_key:
                 unit = cache["unitBias"]
                 result["reusedElectricField"] = True
             else:
                 unit = electric.solve(**compute)
                 cache.update(electricKey=electric_key, unitBias=unit)
-            bias = replace(unit, values=unit.values*voltage, cell_values=unit.cell_values*voltage,
-                           gradient=unit.gradient*voltage, mean_square_gradient=unit.mean_square_gradient*voltage**2,
-                           reactions=unit.reactions*voltage, residual=unit.residual*abs(voltage))
+            bias = replace(
+                unit,
+                values=unit.values * voltage,
+                cell_values=unit.cell_values * voltage,
+                gradient=unit.gradient * voltage,
+                mean_square_gradient=unit.mean_square_gradient * voltage**2,
+                reactions=unit.reactions * voltage,
+                residual=unit.residual * abs(voltage),
+            )
         else:
             bias = electric.solve(**compute)
     if bias is not None:
-        result["compute"] = f"{bias.backend.upper()} · {bias.precision}" + (" DC / CPU heat" if transient is not None else "")
+        result["compute"] = f"{bias.backend.upper()} · {bias.precision}" + (
+            " DC / CPU heat" if transient is not None else ""
+        )
         scale = np.abs(bias.reactions).sum() / 2
         if scale > 0:
-            result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(100 * abs(bias.reactions.sum()) / scale)
+            result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(
+                100 * abs(bias.reactions.sum()) / scale
+            )
         if hasattr(electric, "boundary_error"):
             mismatch = electric.boundary_error(values=bias.values, scale=voltage if reuse_bias else 1.0)
             if mismatch is not None:
@@ -787,7 +1085,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         else:
             energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ mesh.measures)
             metrics.append(["Stored energy (J)", energy])
-            display(name="Electric displacement", unit="C/m²", values=np.linalg.norm(bias.flux, axis=1), vectors=bias.flux)
+            display(
+                name="Electric displacement", unit="C/m²", values=np.linalg.norm(bias.flux, axis=1), vectors=bias.flux
+            )
         metrics.append(["Peak electric field (V/m)", float(np.linalg.norm(bias.electric_field, axis=1).max())])
     if transient is None and mode in ("heat", "joule"):
         if mode == "heat" or project.get("feedback") is None:
@@ -801,7 +1101,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             except RuntimeError:
                 # A failed dual solve must never be treated as a converged goal.
                 result["goalFallback"] = "Adjoint failed to converge. Using flux jumps."
-        generated = float(heat.source @ mesh.measures) + (bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0)
+        generated = float(heat.source @ mesh.measures) + (
+            bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0
+        )
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
@@ -821,30 +1123,47 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         )
         display(name="Temperature", unit="K", values=thermal.values, nodal=True)
         if deposition is not None:
-            display(name="Imported heating",unit="W/m³",values=absorbed)
+            display(name="Imported heating", unit="W/m³", values=absorbed)
         fields.insert(0, fields.pop())
         metrics.append(["Peak temperature (K)", float(thermal.values.max())])
         metrics.append(["Peak above sink (K)", float(thermal.values.max() - project["temperature"])])
         structural = project.get("structural")
         if structural is not None:
             import OptiFEM as fem
+
             if not hasattr(fem, "ElasticSolid"):
                 raise ValueError("Thermal expansion requires an OptiFEM build with ElasticSolid.")
             iterative = len(points) > 5000
             if iterative and "method" not in signature(fem.ElasticSolid).parameters:
                 raise ValueError("Update OptiFEM for iterative thermal expansion above 5,000 nodes.")
             result["structuralSolver"] = "Block Jacobi CG" if iterative else "Direct"
-            if not isinstance(structural, dict) or structural.get("clamp") not in {a + b for a in "xyz" for b in ("_min", "_max")}:
+            if not isinstance(structural, dict) or structural.get("clamp") not in {
+                a + b for a in "xyz" for b in ("_min", "_max")
+            }:
                 raise ValueError("Choose a clamp plane.")
-            solid = fem.ElasticSolid(space=mesh, young=_number(value=structural.get("young"), low=1e-6, high=1e5)*1e9,
-                                     poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499), clamp=structural["clamp"], **({"method":"cg", "workers":workers} if iterative else {}))
-            deformation = solid.solve(temperature_change=thermal.values[mesh.cells].mean(axis=1)-project["temperature"],
-                                      expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4)*1e-6)
+            solid = fem.ElasticSolid(
+                space=mesh,
+                young=_number(value=structural.get("young"), low=1e-6, high=1e5) * 1e9,
+                poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499),
+                clamp=structural["clamp"],
+                **({"method": "cg", "workers": workers} if iterative else {}),
+            )
+            deformation = solid.solve(
+                temperature_change=thermal.values[mesh.cells].mean(axis=1) - project["temperature"],
+                expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4) * 1e-6,
+            )
             motion = deformation.displacement * 1e9
             magnitude = np.linalg.norm(motion, axis=1)
-            display(name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1))
+            display(
+                name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
+            )
             result["displacementNm"] = motion[keep].tolist()
             display(name="Von Mises stress", unit="MPa", values=deformation.von_mises * 1e-6)
-            metrics.extend([["Peak displacement (nm)", float(magnitude.max())], ["Peak von Mises (MPa)", float(deformation.von_mises.max()*1e-6)]])
+            metrics.extend(
+                [
+                    ["Peak displacement (nm)", float(magnitude.max())],
+                    ["Peak von Mises (MPa)", float(deformation.von_mises.max() * 1e-6)],
+                ]
+            )
     result["studySeconds"] = perf_counter() - solve_start
     return result

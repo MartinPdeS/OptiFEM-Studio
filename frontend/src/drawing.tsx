@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { polygonTarget, type PolygonTarget } from "./polygonSnap";
 import { stretchFace } from "./geometry";
 import { formatQuantity } from "./quantities";
@@ -20,7 +21,6 @@ import {
   clamp,
   numeric,
   color,
-  title,
 } from "./model";
 
 type Props = {
@@ -383,7 +383,7 @@ export function Drawing(props: Props) {
         // Draw last so the wireframe cannot cover subpixel slivers.
         ctx.beginPath();
         modelData.quality.forEach((value, i) => {
-          if (value >= 0.1) return;
+          if (value >= studyLimits.poorQuality) return;
           const [a, b, c] = modelData.cells[i];
           ctx.moveTo(...points[a]);
           ctx.lineTo(...points[b]);

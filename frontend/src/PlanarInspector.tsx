@@ -1,0 +1,266 @@
+import { LiveDesign } from "./LiveDesign";
+import { StudyModes } from "./StudyModes";
+import { ChannelSettings } from "./ChannelSettings";
+import { channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
+import { peakMagnitude } from "./fieldScale";
+import { RegionCoefficients } from "./materials/regions";
+import { SectionAssignment, SectionRegions } from "./materials/section";
+import { HeatStudy } from "./transient";
+import { LinkControl, Properties } from "./controls";
+import { ExperimentControls } from "./bench";
+import { Experiment } from "./experiment";
+import { ModelEquations, PhysicsSections } from "./guide";
+import { Plus, Minus, Camera } from "lucide-react";
+import { Results } from "./analysis";
+import { parameterList } from "./solver";
+import { Sweep } from "./scan";
+import type { usePlanarWorkspace } from "./workspace";
+
+type Props = ReturnType<typeof usePlanarWorkspace>["PlanarInspector"];
+
+export function PlanarInspector({ state }: { state: Props }) {
+  const {
+    message, target,
+    active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
+    designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution, timeMs,
+    timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField, limits, swipe, split,
+    timeNs, compare, other, sweep, setSweep, scan, sizeMesh, cell, error, failure, calculate, duplicate,
+    remove, blocked, update
+  } = state;
+  return <>
+  <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
+    <nav>
+      {mode === "Physics" &&
+        !p.equations &&
+        (node === "boundary" || p.physics.heat || p.physics.optical || p.physics.electric !== "off") && (
+          <PhysicsSections
+            boundaries={node === "boundary"}
+            select={(show) => choose(show ? "boundary" : "physics")}
+          />
+        )}
+      {node === "boundary" && !p.equations && (p.physics.heat || p.physics.electric !== "off") && (
+        <div className="edge-options" role="group" aria-label="Domain edge">
+          {["All", ...faces].map((face, i) => (
+            <button key={face} aria-pressed={edge === i - 1} onClick={() => highlight(i - 1)}>
+              {face}
+            </button>
+          ))}
+        </div>
+      )}
+      {(node === "physics" || node === "boundary") && (
+        <ModelEquations
+          model={p}
+          editor={
+            node === "boundary"
+              ? undefined
+              : {
+                  dimension: 2,
+                  link: (link) => <LinkControl link={link} p={p} edit={edit} />,
+                  custom: () => inspector.current?.("Equations"),
+                  toggle: (kind) =>
+                    edit((d) => {
+                      if (kind==="flow") {
+                        if(d.flow)delete d.flow;
+                        else {
+                          d.flow={...channelDefaults,duration:d.w*.8};
+                          d.physics={optical:false,electric:"off",heat:false};
+                          delete d.feedback;
+                          delete d.coupling;
+                          delete d.bend;
+                        }
+                      } else if (kind === "wave") d.physics.optical = !d.physics.optical;
+                      else if (kind === "heat") d.physics.heat = !d.physics.heat;
+                      else d.physics.electric = d.physics.electric === kind ? "off" : kind;
+                    }),
+                }
+          }
+        />
+      )}
+      {mode === "Materials" && !p.flow && (
+        <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
+      )}
+      {mode === "Geometry" && (
+        <>
+          <div className="dock-title">
+            Regions
+            <button
+              className="parameter-link"
+              data-help="Define named lengths and use expressions to drive dimensions."
+              onClick={() => open("Parameters")}
+            >
+              Parameters
+            </button>
+          </div>
+          {p.items.length > 0 && <div className="tree">{regions}</div>}
+          {active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
+        </>
+      )}
+      {mode === "Study" && !p.flow && (
+        <div className="study-choice">
+          <StudyModes choices={{ single: "Single solve", sweep: "Sweep" }}
+            value={node === "sweep" ? "sweep" : "single"}
+            onChange={value => choose(value === "sweep" ? "sweep" : "study")} />
+        </div>
+      )}
+      {reference && mode !== "Results" && (
+        <div className="stored">
+          <Camera />
+          Run {reference.run} kept
+          <button title="Clear stored run" onClick={() => keep(null)}>
+            ×
+          </button>
+        </div>
+      )}
+    </nav>
+    <aside>
+      {mode === "Materials" && !p.flow && (
+        <div className="region-editor">
+          {ids.length > 1 && <strong>{ids.length} regions</strong>}
+          {locked ? (
+            <p>Unlock the selection in Geometry to assign materials.</p>
+          ) : (
+            !p.equations && (
+              <SectionAssignment
+                p={p}
+                targets={ids.length ? ids : [-1]}
+                apply={(values) => {
+                  edit((d) => {
+                    if (ids.length) ids.forEach((id, i) => (d.items[id].mat = structuredClone(values[i])));
+                    else d.bg = structuredClone(values[0]);
+                  });
+                  multi(extra);
+                }}
+              />
+            )
+          )}
+        </div>
+      )}
+      {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
+      {node === "result" && result && current ? (
+        <>
+          <Results
+            difference={relative => {
+              if (!previous || !solution || !reference) return;
+              try {
+                const peak = peakMagnitude(previous.values);
+                if (relative && !peak) return message("The reference peak is zero.");
+                const baseline = referenceSamples(result, reference.data, previous.values);
+                const values = current.values.map((v,i)=>(v-baseline[i])*(relative ? 100/peak : 1));
+                if (!values.every(Number.isFinite)) return message("Difference outside numerical range.");
+                const instant = timeMs !== undefined ? " at "+numeric(timeMs)+" ms" : timeline?.samples[field] ? " at "+numeric(timeline.duration*index/last)+" ns" : "";
+                const refTime = reference.timeNs ?? reference.data.timeline?.duration;
+                const name = "Δ "+current.name+instant+" − run "+reference.run+
+                  (refMs !== undefined ? " at "+numeric(refMs)+" ms" : refTime !== undefined ? " at "+numeric(refTime)+" ns" : "")+(relative ? " (%)" : "");
+                const nextField = {name,unit:relative ? "%" : current.unit,values};
+                const fields = [...solution.fields];
+                const found = fields.findIndex(f=>f.name===name);
+                const nextIndex = found < 0 ? fields.length : found;
+                fields[nextIndex] = nextField;
+                const next = {...solution,fields};
+                setSolution(next);
+                studies.set(old=>old.map(r=>r.run===runId ? {...r,data:next} : r));
+                pair(false);
+                setField(nextIndex);
+                limits(null);
+              } catch(e) {message((e as Error).message);}
+            }}
+            localDifference={()=>open("Local difference")}
+            swipe={swipe} split={split}
+            current={{ project: p, data: result, run: runId, timeNs }}
+            reference={reference}
+            store={(r) => {
+              keep(r);
+              pair(true);
+            }}
+            compare={compare}
+            toggle={pair}
+            field={field}
+            select={setField}
+            other={other}
+          />
+          <ModelEquations model={p}/>
+        </>
+      ) : node === "sweep" && sweep ? (
+        <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
+      ) : (
+        <>
+          {node === "mesh" && target >= 0 && (
+            <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
+              <h3>{p.items[target].name}</h3>
+              <div className="option-row">Local refinement
+                <div className="row">
+                  <button aria-label="Less local refinement" disabled={busy || (p.items[target].refinement ?? 1) <= 1}
+                    onClick={() => sizeMesh(d => { const s = d.items[target]; if (s.refinement === 2) delete s.refinement; else s.refinement = (s.refinement ?? 2) - 1; })}><Minus/></button>
+                  <output>{p.items[target].refinement ?? 1}×</output>
+                  <button aria-label="More local refinement" disabled={busy || (p.items[target].refinement ?? 1) >= 4}
+                    onClick={() => sizeMesh(d => d.items[target].refinement = (d.items[target].refinement ?? 1) + 1)}><Plus/></button>
+                </div>
+              </div>
+            </section>
+          )}
+          {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
+            <section className="group">
+              Triangle {cell}
+              <p>Nodes · {result.cells[cell].join(", ")}</p>
+              <p>Area · {numeric(triangleArea(result, cell), 5)} µm²</p>
+              <p>
+                Quality {result.quality[cell].toFixed(5)}
+                {target !== result.labels[cell] - 1 && " · " + (p.items[result.labels[cell] - 1]?.name ?? "Background")}
+              </p>
+            </section>
+          )}
+          {node === "mesh" && !result && (error || failure) && !busy && (
+            <button onClick={() => calculate("mesh")}>Retry mesh</button>
+          )}
+          <fieldset disabled={locked || (mode === "Mesh" && busy)} className="inspector">
+            {p.flow && (mode==="Physics" || mode==="Study" || mode==="Materials") ? (
+              <ChannelSettings project={p} panel={mode} edit={edit}/>
+            ) : mode === "Materials" && ids.length > 1 ? (
+              <p>Select one region to inspect its properties.</p>
+            ) : mode === "Materials" && p.equations ? (
+              <RegionCoefficients
+                rows={p.equations}
+                region={
+                  typeof node === "number"
+                    ? p.items.slice(0, node + 1).filter((item) => item.op === "layer").length
+                    : 0
+                }
+              />
+            ) : (
+              <Properties
+                materialsOnly={mode === "Materials"}
+                edge={edge}
+                key={node}
+                node={node}
+                p={p}
+                edit={mode === "Mesh" ? sizeMesh : edit}
+                duplicate={duplicate}
+                remove={remove}
+                result={result}
+              />
+            )}
+          </fieldset>
+        </>
+      )}
+      {mode === "Study" && !p.flow && node === "study" && (
+        <ExperimentControls
+          busy={busy}
+          ready={!blocked}
+          run={() => calculate("solve")}
+          variables={[
+            ...parameterList(p).map((v) => ({ ...v, set: (value: number) => edit((d) => v.set(d, value)) })),
+          ]}
+        />
+      )}
+      {mode === "Study" && !p.flow && (
+        <Experiment
+          base={p}
+          apply={(m) => {
+            if (m.format === 2) update(m, "study");
+          }}
+        />
+      )}
+    </aside>
+  </div>
+  </>;
+}

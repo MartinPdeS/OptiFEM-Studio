@@ -50,3 +50,17 @@ place both repositories alongside this one and run `npm ci --prefix frontend`
 in each library. Run `node frontend/sync-shared.mjs --refresh` here, followed
 by `make frontend`, `make check` and `make browser`. Review the changes to
 `frontend/shared.json` and the generated files together.
+
+
+## Workspace checks
+
+Run a focused browser scenario with `python tests/browser_smoke.py -k heat_pulses`.
+Each scenario uses an isolated context. `make browser` runs them all.
+Run `node tests/playback.mjs` from `frontend` to check physical time alignment
+independently. The quantities, renderer and selection scenarios run the same way.
+`make frontend` checks TypeScript and all client scenarios before bundling.
+
+The solver and browser share `optifem_studio/limits.json`. Change numerical
+budgets there and rebuild the client. Project files retain the existing
+serialization format. Workspace panels receive their own state and actions
+from `usePlanarWorkspace` or `useVolumeWorkspace`.

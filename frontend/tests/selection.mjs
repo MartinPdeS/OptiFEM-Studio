@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { pattern, regionStats, alignment } from "./api.mjs";
+
+// Integrate f(x,y) = 2x + y over a rectangle straddling a diagonal.
+{
+ const cut = {vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],triangles:[[0,1,2],[0,2,3]],intensity:[0,2,3,1]};
+ const stats=regionStats(cut,[.75,.75,0],[.25,.25,0],[1,0,0],[0,1,0]);
+ assert.deepEqual(stats,{area:.25,integral:.375,average:1.5});
+ const clipped=regionStats(cut,[-2,-1,0],[.5,2,0],[1,0,0],[0,1,0]);
+ assert.ok(Math.abs(clipped.integral-.5)<1e-12 && Math.abs(clipped.area-.5)<1e-12);
+ const project={size:[6,6,6],items:[{name:"A",kind:"box",center:[1,0,0],size:[1,.5,.5]}]};
+ const asym={size:[6,6,6],items:[{...project.items[0],kind:"extrusion",angle:30,points:[[-.2,0],[.4,0],[.1,.4]]}]};
+ const reflected=pattern(asym,0,2,1,0,0,false,[0,0],{axis:0,offset:0});
+ assert.deepEqual(reflected.copies[0].center,[-1,0,0]);
+ assert.equal(reflected.copies[0].angle,-30);
+ assert.deepEqual(reflected.copies[0].points,[[-.1,.4],[-.4,0],[.2,0]]);
+ assert.equal(asym.items[0].points[0][0],-.2);
+ const ring=pattern(project,0,4,1,0,0,true,[0,0]);
+ assert.equal(ring.error,"");
+ assert.equal(ring.copies.length,3);
+ assert.ok(Math.abs(ring.copies[0].center[0])<1e-12 && ring.copies[0].center[1]===1);
+ assert.equal(ring.copies[0].angle,90);
+ assert.equal(pattern(project,0,3,2,-1,1,false,[0,0]).copies.length,5);
+ assert.ok(pattern(project,0,2,1,2,0,false,[0,0]).error);
+ assert.ok(pattern(project,0,5,5,0,0,false,[0,0]).error);
+ assert.deepEqual(alignment(.52,1,[0,2],.03),{position:.5,guide:0});
+ assert.equal(alignment(.52,1,[0,2],.01),undefined);
+}

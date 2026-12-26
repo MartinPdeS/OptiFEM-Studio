@@ -149,27 +149,4 @@ export function constrain<T extends Model>(model: T, target: number, reference: 
   return next;
 }
 
-export class EditHistory<T> {
-  past: T[] = [];
-  future: T[] = [];
-
-  constructor(private limit: number) {}
-
-  record(model: T) {
-    this.past.push(model);
-    if (this.past.length > this.limit) this.past.shift();
-    this.future = [];
-  }
-
-  step(current: T, redo: boolean) {
-    const next = (redo ? this.future : this.past).pop();
-    if (next !== undefined) (redo ? this.past : this.future).push(current);
-    return next;
-  }
-
-  seek(states: T[], index: number) {
-    this.past = states.slice(0, index);
-    this.future = states.slice(index + 1).reverse();
-    return states[index];
-  }
-}
+export { EditHistory } from "../vendor/scientific-studio";

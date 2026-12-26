@@ -1,0 +1,314 @@
+import { FarPattern } from "./results/FarPattern";
+import { formatQuantity } from "./quantities";
+import { MeasurementSummary } from "./ResultTools";
+import { fieldRange } from "./fieldScale";
+import { ModelEquations } from "./guide";
+import { CropControl } from "./plane";
+import { Convergence } from "./panels3";
+import { Download, Trash2, Camera } from "lucide-react";
+import { Check, Choice, Group, ResultFields } from "./controls";
+import { download, numeric } from "./model";
+import { VolumeResult } from "./solid";
+import type { useVolumeWorkspace } from "./volume";
+
+type Props = ReturnType<typeof useVolumeWorkspace>["VolumeResults"];
+
+export function VolumeResults({ state }: { state: Props }) {
+  const {
+    mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
+    keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
+    relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
+  } = state;
+  return <>
+    {mode === "Results" && (
+      <>
+        {!run ? (
+          <>
+            <p>Run a study to inspect fields and measurements.</p>
+          </>
+        ) : (
+          <>
+            {run.data.refinement && <div className="adaptive-outcome" role="status"
+              data-help={run.data.refinement.quantity + " · Target " + run.data.refinement.tolerance + "% over two changes. See Checks for every mesh."}>
+              <strong>{run.data.refinement.reason}</strong>
+              <span>{run.data.refinement.history.length} meshes</span>
+              {run.data.refinement.history.at(-1)?.change!=null &&
+                <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
+              <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
+            </div>}
+            {field && (
+              <ResultFields model={run.project} points={run.data.points} cells={run.data.cells}
+                label="3D field"
+                fields={run.data.fields}
+                run={run.id}
+                index={fieldIndex}
+                select={(next) => {
+                  pick(next);
+                  range(false);
+                  logarithm(false);
+                  if (view === "Streamlines" && !run.data.fields[next].vectors) show("Slice");
+                }}
+                field={field}
+                min={min}
+                max={max}
+              />
+            )}
+          {view === "Clip" && <Group>
+            <Check label="Clipping box" value={boxed}
+              help="Trim both ends of each axis. The six faces sample the field inside the retained box."
+              onChange={enabled=>setBounds(enabled ? [[-.35,-.35,-.35],[.35,.35,.35]] : undefined)}/>
+            {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
+          </Group>}
+            {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
+              <small>{run.data.spectrumReading.metric} · sweep</small><br/>
+              {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
+                <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {numeric(run.data.spectrumReading.estimate.center)} nm · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
+                <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
+            </div>}
+            {field && <MeasurementSummary data={run.data} field={field}/>}
+            <section className="capture">
+              {keptId ? <>
+                <div className="spread">
+                  <span>Reference · Run {keptId}</span>
+                  <button title="Clear reference" onClick={() => {
+                    pin(0, run.id);
+                    if (refId === keptId) compareTo(0);
+                  }}><Trash2 /></button>
+                </div>
+                {keptId !== run.id && <button className="replace" onClick={() => {
+                  pin(run.id, run.id);
+                  compareTo(0);
+                }}>Replace with run {run.id}</button>}
+              </> : <button className="outline" onClick={() => pin(run.id, run.id)}>
+                <Camera /> Keep as reference
+              </button>}
+            </section>
+            {stale && (
+              <div className="stale3">
+                Viewing saved inputs{" "}
+                <button
+                  onClick={() => {
+                    replace(run.project, -1);
+                    go("Geometry");
+                  }}
+                >
+                  Restore
+                </button>
+              </div>
+            )}
+            {runs.length > 1 && (
+              <Choice
+                label="Compare with"
+                value={String(refId)}
+                choices={{
+                  0: "None",
+                  ...Object.fromEntries(
+                    runs.filter((r) => r !== run).map((o) => [o.id, "#" + o.id + " · " + o.time]),
+                  ),
+                }}
+                onChange={(v) => {
+                  compareTo(+v);split(false);
+                  paired(true);
+                  range(false);
+                  if (view === "Streamlines" || view==="Deformation") show("Slice");
+                }}
+              />
+            )}
+            {reference && (companion || delta || relative) && (
+              <Choice
+                label="Comparison"
+                value={pair ? swipe?"swipe":"pair" : relative ? "percent" : "diff"}
+                choices={{ pair: "Side by side", swipe:"Swipe", diff: "Subtract", percent: "Δ / peak |ref| (%)" }}
+                onChange={(v) => {
+                  paired(v === "pair"||v==="swipe");split(v==="swipe");
+                  percent(v === "percent");
+                  range(false);
+                  logarithm(false);
+                }}
+              />
+            )}
+            {reference && !companion && !delta && (
+              <p className="warn">
+                Use matching fields and domains, with a nonzero reference for percentages. Showing original.
+              </p>
+            )}
+            {result?.fields.length ? (
+              <>
+                  {field && min === max && (
+                    <p className="warn">{view === "Slice" ? "Constant field." : "Constant field. Use Slice."}</p>
+                  )}
+
+                <section className="reading3">
+                  <details className="diagnostics">
+                  <summary>Solver details</summary>
+                  <div className="metric">
+                    Solved at<b>{run.time}</b>
+                  </div>
+                  {result.resources?.elapsedSeconds !== undefined && (
+                    <div className="metric">
+                      Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>
+                    </div>
+                  )}
+                  {result.studySeconds !== undefined && (
+                    <div className="metric">
+                      Study time<b>{numeric(result.studySeconds, 3)} s</b>
+                    </div>
+                  )}
+                  {result.electricResidual !== undefined && (
+                    <div className="metric">
+                      Free-node imbalance
+                      <b>
+                        {result.electricResidual.toExponential(2)} {p.physics === "static" ? "C" : "A"}
+                      </b>
+                    </div>
+                  )}
+                  {result.heatImbalance !== undefined && (
+                    <div className="metric">
+                      Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
+                    </div>
+                  )}
+                  {result.couplingDefects && (
+                    <div className="metric" data-help="Largest index update at each Maxwell solve. Feedback stops at 10⁻⁷.">
+                      Index updates<b style={{overflowWrap:"anywhere"}}>{result.couplingDefects.map(value => value.toExponential(1)).join(" → ")}</b>
+                    </div>
+                  )}
+                  {result.thermalResidual !== undefined && (
+                    <div className="metric">
+                      Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
+                    </div>
+                  )}
+                  {result.peakBytes && (
+                    <div className="metric">
+                      Worker lifetime peak<b>{Math.ceil(result.peakBytes / 1048576).toLocaleString()} MiB</b>
+                    </div>
+                  )}
+                  {result.linearSolve && (
+                    <p>
+                      {["iterative", "fgmres", "matrix_free", "auxiliary"].includes(result.linearSolve.method)
+                        ? (result.linearSolve.method === "fgmres" ? "FGMRES" : result.linearSolve.method === "auxiliary" ? "Auxiliary GMRES" : result.linearSolve.method === "matrix_free" ? "Matrix-free GMRES" : "GMRES") +
+                          " · " +
+                          result.linearSolve.iterations +
+                          " iterations"
+                        : result.linearSolve.method === "zero"
+                          ? "Zero source"
+                          : "Sparse LU"}
+                    </p>
+                  )}
+                  {result.reusedThermalSystem && <div>Reused thermal system</div>}
+                  {result.compute && <div>Compute · {result.compute}</div>}
+                  </details>
+                  {result.linearSolve?.warnings?.map(message=><p key={message} role="status">{message}</p>)}
+                  {result.modal && (
+                    <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
+                      {result.modal.outgoing.map(([re, im], i) => {
+                        const split = result.modal!.left;
+                        return <div key={i} className="metric">
+                          <span>{i < split ? "Reflected" : "Transmitted"} {i < split ? i+1 : i-split+1}</span>
+                          <b>{numeric(Math.hypot(re,im),5)} √W · {numeric(Math.atan2(im,re)*180/Math.PI,4)}°</b>
+                        </div>;
+                      })}
+                    </Group>
+                  )}
+                  {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
+                    const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
+                    const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
+                    const change = baseline === undefined ? undefined : value - baseline;
+                    return (
+                    <div className="metric" key={key}>
+                      {key.replace(/ \([^)]+\)$/, "")}
+                      <b>{formatQuantity(value,unit,6)}
+                        {change !== undefined && <small className="metric-delta"
+                          data-help={"Current minus run #" + reference!.id + " · Reference " + formatQuantity(baseline!,unit,6)}>
+                          Δ {change > 0 ? "+" : ""}{formatQuantity(change,unit,5)}
+                        </small>}
+                      </b>
+                    </div>
+                  )})}
+                  {wave && result.ports && (
+                    <>
+                      <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
+                        Reflected + transmitted<b>{numeric(balance, 6)}</b>
+                      </div>
+                      {powerNotice}
+                    </>
+                  )}
+                </section>
+                {result.farField && (
+                  <Group name="Far field · µm²/sr" help="Check mesh convergence in Study. Vary PML thickness separately.">
+                    <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
+                    <button
+                      className="soft"
+                      onClick={() =>
+                        download(
+                          [
+                            "sx,sy,sz,differential_um2_per_sr,weight_sr",
+                            ...result.farField!.map((row) => row.join(",")),
+                          ].join("\n"),
+                          p.name + "-far-field.csv",
+                        )
+                      }
+                    >
+                      Export angular data
+                    </button>
+                  </Group>
+                )}
+                {run.data.optimization && <SampledDesign data={run.data.optimization} selected={run.id} available={runs.map(r=>r.id)} open={id=>displayRun(runs.find(r=>r.id===id)!)}/>}
+                <Convergence runs={runs} run={run} />
+                {report.length > 0 && (
+                  <Group name="Study series">
+                    {report.map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </Group>
+                )}
+                <ModelEquations model={p} />
+                <section className="measure3">
+                  <button
+                    className="fields-export"
+                    onClick={() => download(JSON.stringify({ project: p, ...result }), p.name + "-fields.json")}
+                  >
+                    <Download />
+                    Export fields
+                  </button>
+                </section>
+              </>
+            ) : null}
+          </>
+        )}
+      </>
+    )}
+  </>;
+}
+
+
+function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeResult["optimization"]>;selected:number;available:number[];open:(id:number)=>void}) {
+  const {settings,unit,values,scores,ids,best,robust,parameter,objective}=data;
+  const other=data.second;
+  const [minimum, maximum] = fieldRange(values), span = maximum - minimum;
+  const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
+  return <Group name="Optimization">
+    <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>
+    <p>{parameter} · {numeric(settings[best],6)} {unit}</p>
+    {other ? <>
+      <p>{other.parameter} · {numeric(other.values[best],6)} {other.unit}</p>
+      <strong>{numeric(values[best],6)}</strong>
+      <div role="group" aria-label="Objective map" style={{display:"grid",gap:2,gridTemplateColumns:"repeat("+other.columns+",1fr)"}}>
+        {values.map((v,i)=>{
+          const label=numeric(settings[i],5)+" "+unit+" × "+numeric(other.values[i],5)+" "+other.unit+" → "+numeric(v,6);
+          return <button key={i} style={{padding:0,minWidth:0,height:28,background:"hsl("+(220-180*(span?(v-minimum)/span:0))+" 65% 40%)",outline:ids[i]===selected?"2px solid currentColor":"none"}} aria-label={label} data-help={label} disabled={!available.includes(ids[i])} onClick={()=>open(ids[i])}>{i===best?"★":""}</button>;
+        })}
+      </div>
+      <p>{parameter} → · {other.parameter} ↓</p>
+    </> : <>
+    <svg role="img" aria-label="Sampled objective" viewBox="0 0 260 90" style={{width:"100%"}}>
+      <polyline points={points.map(p=>p.join(",")).join(" ")} fill="none" stroke="var(--blue)" strokeWidth="1.5"/>
+      {points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i===best?5:3} fill={i===best?"#ffbb51":"var(--blue)"} stroke={ids[i]===selected?"currentColor":"none"}/>)}
+    </svg>
+    <small>{robust?"Worst of three adjacent samples":"Best sampled value"} · {numeric(scores[best]!,6)}</small>
+    <div style={{maxHeight:175,overflowY:"auto"}}>{values.map((v,i)=>
+      <button key={i} disabled={!available.includes(ids[i])} aria-pressed={selected===ids[i]} style={{width:"100%",justifyContent:"space-between"}} onClick={()=>open(ids[i])}>
+        <span>{i===best?"★ ":""}{numeric(settings[i],5)} {unit}</span><span>{numeric(v,6)}</span>
+      </button>)}</div>
+    </>}
+  </Group>;
+}

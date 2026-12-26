@@ -10,10 +10,11 @@
     }
   },
   "Scientific-Studio": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/index.ts": "ebb03b152dcd30fbfd9be2ae04f41c90dd7521ccdb6edb86128f5230f41814f4"
+      "vendor/scientific-studio/index.ts": "0d37892d5e7b29eb7231eb9fd27f6ef927b0ad3a6c225f9e5b292f30621a8b2b",
+      "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }
 }

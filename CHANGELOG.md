@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Separate planar and volume workspace panels and share solve, cancellation and probe controls.
+- Use common client and server budgets and separate the solver and mesh refinement stages.
+- Add independent browser scenarios and benchmark comparisons for warm solve times and memory.
+- Support OptiFEM 0.28 alongside 0.27 and bundle Scientific-Studio 0.3.
+
 ## [0.22.1] - 2026-12-25
 
 - Keep slider tracks steady as level, section, time and CAD parameter readings change width.

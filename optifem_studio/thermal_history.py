@@ -5,6 +5,7 @@ import numpy as np
 from OptiFEM import AffineElements
 from OptiFEM.mixed import ConstrainedSystem
 from .builder import _number
+from .limits import HISTORY_SAMPLES
 
 
 def thermal_history(*, project, heat, electric, labels, media, compute, progress):
@@ -39,7 +40,7 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
     if type(steps) is not int or not 1 <= steps <= 200:
         raise ValueError("Choose 1 to 200 time steps.")
     space = heat.space
-    if len(space.points) * (steps + 1) > 1500000:
+    if len(space.points) * (steps + 1) > HISTORY_SAMPLES:
         raise ValueError("Reduce time steps or mesh size to store at most 1.5 million temperatures.")
     dt = duration * 1e-9 / steps
     capacity = np.array([_number(value=m.get("capacity", 2e6), low=1, high=1e12) for m in media])[labels]

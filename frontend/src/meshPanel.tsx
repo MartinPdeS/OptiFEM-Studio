@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { meshPresets } from "../vendor/scientific-studio";
 import { solveTiming } from "./solver";
 import type { Project } from "./model";
@@ -62,7 +63,8 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
     };
   }, [result]);
   const peak = Math.max(1, ...quality.histogram);
-  const poor = quality.histogram[0];
+  const poor = useMemo(() => ("volumes" in result ? result.ratios : result.quality)
+    .reduce((n, ratio) => n + Number(ratio < studyLimits.poorQuality), 0), [result]);
   const passes = model.format === 2 ? model.qualityPasses ?? 0 : model.bisections?.length ?? 0;
   const [before, remember] = useState<{pass: number; minimum: number}>();
 
@@ -80,7 +82,7 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
         <div>
           Nodes<strong>{result.points.length.toLocaleString("en-US")}</strong>
         </div>
-        <div data-help="Elements with a mean ratio below 0.1.">
+        <div data-help={`Elements with a mean ratio below ${studyLimits.poorQuality}.`}>
           Poor<strong className={poor ? "warn" : "good"}>{poor.toLocaleString("en-US")}</strong>
         </div>
       </div>
@@ -89,7 +91,7 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
           remember({pass: passes + 1, minimum: quality.minimum});
           refine();
         }}
-          data-help="Split the longest edges of red cells below 0.1 and match neighbouring faces. Check quality again after refinement. Undo restores the previous mesh.">
+          data-help={`Split the longest edges of red cells below ${studyLimits.poorQuality} and match neighbouring faces. Check quality again after refinement. Undo restores the previous mesh.`}>
           <span aria-hidden="true" />
           {highlighted && highlighted > 1500 ? "Refine worst 1,500" : "Refine highlighted"}
           {highlighted && highlighted < poor && highlighted <= 1500 ? " (" + highlighted + ")" : null}

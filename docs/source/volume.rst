@@ -971,3 +971,17 @@ median and range of three warm solves per grid. Each fresh process
 includes meshing, solving and building the result arrays. Peak RSS on
 macOS and Linux includes imports and excludes the browser. Timings
 exclude network transfer, startup and rendering.
+
+
+To track a change, capture a baseline and repeat the same presets on
+the same idle machine. Use distinct files so the shell preserves the baseline.
+
+.. code-block:: console
+
+   python tools/mesh_benchmark.py > before.jsonl
+   python tools/mesh_benchmark.py --baseline before.jsonl --max-increase 0.25 > after.jsonl
+
+The comparison exits unsuccessfully if the warm median or available
+peak RSS grows by more than 25% on any grid. It rejects skipped solves,
+changed element counts and mismatched environment records. Repeat an
+unexpected slowdown to distinguish it from background system activity.

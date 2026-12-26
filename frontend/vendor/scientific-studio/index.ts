@@ -260,3 +260,5 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }, "image/png");
 }
+
+export * from "./workspace";

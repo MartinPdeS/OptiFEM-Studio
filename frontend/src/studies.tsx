@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useRunList, useSolverJob } from "./useSimulation";
+import { useRef, useState } from "react";
 import { Project, Result, download, numeric } from "./model";
 import type { Finding } from "./checks";
 import { Reference } from "./analysis";
-import { run, type Diagnostic } from "./solver";
+import { planarSolver, type Diagnostic } from "./solver";
 import { X, Play, Square, ChevronDown, Terminal, ListOrdered, Activity } from "lucide-react";
 
 export function pythonScript(p: Project) {
@@ -32,23 +33,6 @@ print(output.resolve())
     p.name + ".py",
   );
 }
-export function useRunList<T extends Reference | {id: number}>(initial: T[], pinned = 0) {
-  const [{runs, keptId}, update] = useState({runs: initial, keptId: pinned});
-  const id = (entry: T) => "run" in entry ? entry.run : entry.id;
-  return {
-    runs, keptId,
-    set: (change: (previous: T[]) => T[]) => update(state => ({...state, runs: change(state.runs)})),
-    reset: (runs: T[], keptId = 0) => update({runs, keptId}),
-    // Keep only the explicit reference when replacing a solve or starting a new batch.
-    publish: (entries: T[], append = false) => update(state => ({
-      ...state, runs: [...entries, ...state.runs.filter(entry => append || id(entry) === state.keptId)],
-    })),
-    pin: (keptId: number, current: number) => update(state => ({
-      keptId, runs: state.runs.filter(entry => id(entry) !== state.keptId || id(entry) === current || id(entry) === keptId),
-    })),
-  };
-}
-
 export function useStudies(session?: import("./archive").SectionState) {
   const list = useRunList<Reference>(session?.runs ?? [], session?.reference?.run);
   const {runs} = list;
@@ -56,7 +40,7 @@ export function useStudies(session?: import("./archive").SectionState) {
     [stage, status] = useState(""),
     [logs, write] = useState<string[]>(session?.logs ?? []);
   const seq = useRef(Math.max(0, ...runs.map((r) => r.run))),
-    working = useRef<AbortController | null>(null);
+    working = useSolverJob();
   function log(msg: string) {
     write((prev) => [new Date().toLocaleTimeString() + "  " + msg, ...prev].slice(0, 200));
   }
@@ -66,18 +50,10 @@ export function useStudies(session?: import("./archive").SectionState) {
     log("Run " + entry.run + " · " + project.name + " · " + data.seconds.toFixed(3) + " s");
     return entry.run;
   }
-  useEffect(
-    () => () => {
-      working.current?.abort();
-      working.current = null;
-    },
-    [],
-  );
   async function start() {
     if (working.current) return;
     const batch = jobs.slice();
-    const controller = new AbortController();
-    working.current = controller;
+    const controller = working.start();
     let completed = 0;
     for (const [i, p] of batch.entries()) {
       if (controller.signal.aborted) break;
@@ -88,14 +64,13 @@ export function useStudies(session?: import("./archive").SectionState) {
       };
       report("Starting");
       try {
-        const data = await run(p, "solve", controller.signal, report);
+        const data = await planarSolver.run(p, "solve", controller.signal, report);
         if (!controller.signal.aborted) record(p, data, completed++ > 0);
       } catch (e) {
         log((e as Error).message);
       }
     }
-    working.current = null;
-    status("");
+    if (working.finish(controller)) status("");
   }
   return { ...list, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
 }

@@ -41,6 +41,7 @@ check: frontend-check quality test release-check
 
 quality: readme-check
 	$(PYTHON) -m ruff check optifem_studio tests tools
+	$(PYTHON) -m ruff format --check optifem_studio/builder.py optifem_studio/volume.py optifem_studio/refinement.py optifem_studio/limits.py tools/mesh_benchmark.py
 
 readme-check:
 	$(PYTHON) -m martinpdes_maintenance.cli readme --check

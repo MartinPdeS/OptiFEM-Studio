@@ -1,3 +1,4 @@
+import { sliderBounds } from "../vendor/scientific-studio";
 import { useState, useEffect } from "react";
 import { Promote } from "./bench";
 import { Options } from "./options";
@@ -56,13 +57,13 @@ function Preview({model, selected, choose}: {model: Model; selected: number; cho
 
 function Slider({name, value, unit, set}: {name: string; value: number; unit: string; set: (value: number) => void}) {
   const [origin, reset] = useState(value);
-  const radius = Math.abs(origin) * 0.5 || 1;
+  const bounds = sliderBounds(origin);
   useEffect(() => {
-    if (Math.abs(value - origin) > radius + 1e-12) reset(value);
-  }, [origin, value, radius]);
+    if (value < bounds.min - 1e-12 || value > bounds.max + 1e-12) reset(value);
+  }, [bounds.min, bounds.max, value]);
   return <label className="cad-slider">
     <span>{name}</span>
-    <input type="range" aria-label={"Vary " + name} min={origin-radius} max={origin+radius} step={radius/100}
+    <input type="range" aria-label={"Vary " + name} {...bounds}
       value={value} onBlur={() => reset(value)}
       onChange={event => set(+Number(event.target.value).toPrecision(10))}/>
     <output>{value} {unit}</output>

@@ -646,3 +646,16 @@ def test_modal_network(volume):
     assert metrics["Relative residual"] < 1e-10
     with pytest.raises(ValueError, match="Only 2"):
         calculate(project=volume | {"guidedMode":3}, solve=True)
+
+
+def test_volume_snapshot_is_independent(volume):
+    """Keep the saved mesh and field arrays independent of later solves."""
+    snapshot = calculate(project=volume, solve=True)
+    wire = json.dumps(snapshot, allow_nan=False)
+    restored = json.loads(wire)
+    assert restored["meshId"] == snapshot["meshId"]
+    assert restored["fields"] == snapshot["fields"]
+    changed = calculate(project=dict(volume, voltage=1), solve=True)
+    assert changed["meshId"] == restored["meshId"]
+    assert dict(changed["metrics"])["Joule power (W)"] == pytest.approx(dict(restored["metrics"])["Joule power (W)"] / 4)
+    assert json.dumps(snapshot, allow_nan=False) == wire
