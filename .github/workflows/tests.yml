@@ -11,14 +11,11 @@ permissions:
   contents: read
 
 jobs:
-  engine:
-    uses: ./.github/workflows/engine.yml
-    with:
-      versions: "3.12 3.13 3.14"
   tests:
-    needs: engine
     uses: MartinPdeS/MPSActions/.github/workflows/run_tests.yml@v2
     with:
       python-versions: '["3.12", "3.13", "3.14"]'
-      install-command: python -m pip install -e ".[testing]"
+      install-command: |
+        bash tools/install_engine.sh
+        python -m pip install -e ".[testing]"
       test-command: python -m pytest -q

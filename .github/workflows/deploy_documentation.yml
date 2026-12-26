@@ -9,12 +9,25 @@ permissions:
   contents: read
 
 jobs:
-  engine:
-    uses: ./.github/workflows/engine.yml
   documentation:
-    needs: engine
-    uses: MartinPdeS/MPSActions/.github/workflows/build_documentation.yml@v2
-    with:
-      python-version: "3.13"
-      package-name: OptiFEM-Studio
-      fail-on-sphinx-warning: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: MartinPdeS/MPSActions/actions/setup-python@v2
+        with:
+          python-version: "3.13"
+          install-command: |
+            set -euo pipefail
+            bash tools/install_engine.sh
+            python -m pip install build
+            python -m build --wheel
+            wheels=(dist/*.whl)
+            test "${#wheels[@]}" -eq 1
+            python -m pip install "${wheels[0]}[documentation]"
+            python -m pip check
+      - name: Build documentation with warnings as errors
+        run: make docs PYTHON=python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: documentation-html
+          path: build/docs
+          if-no-files-found: error
