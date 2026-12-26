@@ -74,7 +74,6 @@ def test_transport(model):
         calculate(project=model, solve=True)
 
 
-@pytest.mark.parametrize("model", [2], indirect=True)
 def test_adaptive_linear_equation(model):
     """The linear slab mean stays at 0.5 K across refinements."""
     run = refine_study(project=dict(model, adaptiveMesh=True), quantity="Mean u (K)", levels=3)

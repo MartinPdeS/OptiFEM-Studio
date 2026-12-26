@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add five engineering workflows with verification targets, pinned comparisons, router checkpoints and HTML, CSV, Python and JSON exports. These use the paired OptiFEM development sources.
+
+- Check tracked optical modes and scattering observables against a user-selected target. Add global mesh checks for transient 3D heat and custom equations.
+- Compare initial and optimized splitter powers and audit directional gradients.
+- Add material allocation with a fixed budget, filtered design region, bias scenarios and mesh history for heat, conduction, duct flow and elasticity. These studies require an engine with `material_response`.
+- Import CSV observations, fit a material coefficient and offset, inspect held-out residuals and reopen saved inverse study inputs.
+- Link the dedicated validation checklist and performance tables from the README.
+
 ## [0.28.0] - 2026-12-26
 
 - Organize 97 examples as editable YAML models with local thumbnails and a validated catalog compiler. Add three guided investigations.

@@ -1199,3 +1199,34 @@ button.primary {
 .lab-field {max-width:540px}
 .lab-field .lab-toolbar {justify-content:center}
 @media(max-width:680px){.lab-pair {grid-template-columns:minmax(0,1fr)}}
+
+.splitter-powers {display:grid;gap:10px;font-variant-numeric:tabular-nums;margin-bottom:18px}
+.splitter-powers b {color:var(--blue)}
+.splitter-track {position:relative;background:var(--line);margin-top:7px}
+.splitter-track div {height:7px;background:var(--mute)}
+.splitter-track div+div {background:var(--blue);margin-top:2px}
+.splitter-track i {position:absolute;inset-block:-3px;border-left:2px solid var(--ink)}
+.splitter-powers summary {cursor:pointer;font-weight:600}
+.splitter-powers details {padding-block:10px;border-block:1px solid var(--line);overflow:auto}
+.splitter-powers table {width:100%;font-size:12px;text-align:right}
+
+.inverse { min-width: 0; }
+.inverse-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.inverse-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 0 20px; }
+.inverse textarea { width: 100%; font: 13px/1.5 monospace; padding: 8px; resize: vertical; }
+.inverse svg { display: block; width: 100%; max-height: 190px; }
+.inverse td, .inverse th { text-align: right; padding: 5px 10px; }
+
+.flagship { min-width: 0; }
+.flagship-controls { display:grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap:18px; }
+.flagship-controls input { width:100%; min-width:0; }
+.flagship-visual { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; }
+.flagship figure { margin:0; padding:10px; background:rgba(78,141,154,.07); border-radius:8px; }
+.flagship figcaption,.flagship small { font-size:12px; }
+.flagship svg,.flagship canvas { display:block; width:100%; margin:8px 0; }
+.flagship canvas { aspect-ratio:5/3; }
+.flagship-table { overflow-x:auto; }
+.flagship table { border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums; }
+.flagship th,.flagship td { text-align:right; padding:6px; border-bottom:1px solid rgba(120,146,153,.3); }
+.flagship td:first-child,.flagship th:first-child { text-align:left; }
+.flagship details { margin:10px 0; }

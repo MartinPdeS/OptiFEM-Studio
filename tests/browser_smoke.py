@@ -169,6 +169,11 @@ def test_home_and_laboratory(*, page):
         page.get_by_role("button", name=study["experiment"], exact=True).click()
         canvas.wait_for(timeout=30000)
         assert metrics != page.locator(".lab-metrics").inner_text()
+        if study["title"] == "Inverse-designed splitter":
+            comparison = page.get_by_label("Mode power comparison")
+            comparison.get_by_text("target 70%", exact=False).wait_for()
+            comparison.get_by_text("Seed gradient · 6/6 checks passed").click()
+            assert comparison.locator("tbody tr").count() == 6
     page.get_by_role("button", name="Heated microring").click()
     page.get_by_role("button", name="Solve spectrum").click()
     page.locator(".ring-study polygon").first.wait_for(timeout=30000)
@@ -2273,3 +2278,80 @@ def test_section_positions(*, page):
     for axis, value in zip("XYZ", ["245","650","810"]):
         controls.get_by_text(axis, exact=True).click()
         assert controls.get_by_role("slider").input_value() == value
+
+
+def test_tracked_indices(*, page):
+    """The adaptive target applies to both coupler modes."""
+    page.goto(url.split("?")[0] + "?example=Directional%20coupler")
+    page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Coarse", exact=True).click()
+    page.get_by_role("button", name="Adaptive", exact=True).click()
+    page.get_by_role("group", name="Accuracy presets").get_by_text("Preview").click()
+    page.locator("#solve").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=120000)
+    page.get_by_role("button", name="Checks", exact=True).first.click()
+    study = page.locator(".verify-study")
+    study.get_by_text("Breakdown").last.click()
+    assert "Mode 2 Re(neff)" in study.locator("details[open]").inner_text()
+    assert "target 5%" in study.inner_text()
+
+
+def test_inverse_workspace(*, page):
+    """Check design, export, calibration and the photonic workflow link."""
+    page.goto(url.split("?")[0] + "?experiment=inverse")
+    lab = page.locator(".inverse")
+    if page.request.get(url.split("?")[0] + "api/devices").json().get("materialResponse"):
+        lab.get_by_text("Optimize material").click()
+        lab.get_by_text("Gradient checks", exact=False).wait_for()
+        with page.expect_download() as save:
+            lab.get_by_text("Save inputs and results").click()
+        report = json.loads(save.value.path().read_text())
+        assert report["result"]["final"] < report["result"]["initial"]
+        lab.get_by_text("Fit measurements").click()
+        lab.get_by_text("Fit coefficient").click()
+        lab.get_by_text("Held-out RMSE", exact=False).wait_for()
+        lab.get_by_text("Reopen saved inputs").click()
+        lab.get_by_label("Load inverse study").set_input_files(save.value.path())
+        lab.get_by_text("Optimize material").wait_for()
+        assert not lab.get_by_text("Gradient checks", exact=False).count()
+        lab.get_by_label("Specimen").select_option("duct")
+        lab.get_by_text("Optimize material").click()
+        lab.get_by_text("Mesh history", exact=False).click()
+        lab.get_by_text("Estimated absolute Richardson correction", exact=False).wait_for()
+    else:
+        lab.get_by_text("material_response", exact=False).wait_for()
+    lab.get_by_text("Photonic splitter", exact=False).click()
+    page.get_by_text("Target a 70/30 split", exact=False).first.wait_for()
+
+
+def test_flagship_studies(*, page):
+    """Audit the solver, refine a comparison and resume a wavelength design."""
+    pytest.importorskip("OptiFEM.engineering")
+    page.goto(url.split("?")[0] + "?experiment=flagships")
+    panel = page.locator(".flagship")
+    panel.get_by_text("Run study").click()
+    panel.get_by_text("Checks passed", exact=False).wait_for(timeout=30000)
+    panel.get_by_text("Pin comparison").click()
+    panel.get_by_label("Mesh target", exact=False).fill("0.001")
+    panel.get_by_text("Run study").click()
+    panel.get_by_text("Review required", exact=False).wait_for()
+    panel.get_by_text("Pinned", exact=True).wait_for()
+    panel.get_by_text("Refinement history").click()
+    assert panel.locator("details tbody tr").count() == 4
+    with page.expect_download() as save:
+        panel.get_by_text("HTML report").click()
+    assert "❌ Review" in save.value.path().read_text(encoding="utf-8")
+    panel.locator("select").select_option("router")
+    panel.get_by_text("Run study").click()
+    panel.get_by_text("Save checkpoint").wait_for(timeout=30000)
+    panel.locator("canvas").wait_for(timeout=60000)
+    with page.expect_download() as checkpoint:
+        panel.get_by_text("Save checkpoint").click()
+    assert json.loads(checkpoint.value.path().read_text())["format"] == "router-1"
+    panel.get_by_text("Resume design").click()
+    panel.get_by_role("button", name="Cancel", exact=True).click()
+    panel.get_by_text("Resume design").wait_for()
+    panel.get_by_text("Restore checkpoint").click()
+    panel.get_by_label("Load router checkpoint").set_input_files(checkpoint.value.path())
+    panel.get_by_text("Resume design").click()
+    panel.get_by_text("Python script").wait_for(timeout=60000)

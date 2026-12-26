@@ -421,9 +421,32 @@ def test_adaptive_optics(blank_project):
     run = refine_study(project=dict(blank_project, adaptiveMesh=True), quantity="Mode 1 Re(neff)", levels=3)
     report = run["data"]["refinement"]
     assert report["passed"]
+    for row in report["history"][1:]:
+        assert row["change"] == max(row["changes"].values())
+        assert row["changes"]["Mode 1 Re(neff)"] == pytest.approx(100 * row["indexChanges"]["Mode 1 Re(neff)"] / abs(row["value"]))
     assert report["history"][-1]["overlap"] > 0.9
     assert report["history"][-1]["value"] == pytest.approx(np.sqrt(1.5**2 - (1.55 / 4)**2), rel=0.001)
     assert calculate(project=run["model"], solve=False)["cells"] == run["data"]["cells"]
+
+
+def test_adaptive_checks_other_mode(blank_project, monkeypatch):
+    """A stable first mode must not mask movement of a second mode."""
+    from optifem_studio import refinement
+
+    blank_project["physics"].update(heat=False, electric="off")
+    indices = iter([1.4, 1.41, 1.43])
+
+    def solve(**options):
+        result = calculate(**options)
+        result["observables"].append(["Mode 2 Re(neff)", next(indices)])
+        return result
+
+    monkeypatch.setattr(refinement, "calculate", solve)
+    run = refine_study(project=blank_project, quantity="Mode 1 Re(neff)", tolerance=0.5, levels=3)
+    report = run["data"]["refinement"]
+    assert not report["passed"]
+    changes = report["history"][-1]["changes"]
+    assert changes["Mode 1 Re(neff)"] < 0.5 < changes["Mode 2 Re(neff)"]
 
 
 def test_network_extraction():

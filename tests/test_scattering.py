@@ -104,6 +104,11 @@ def test_scattering_refinement():
         scatter,absorb,extinct=row["areas"]
         assert row["mismatch"]==pytest.approx(100*abs(extinct-scatter-absorb)/max(extinct,scatter+absorb))
 
+    for prior, row in zip(report["history"], report["history"][1:]):
+        expected = [100 * abs(a-b)/max(abs(a),abs(b)) for a,b in zip(prior["areas"], row["areas"])]
+        assert list(row["changes"].values()) == pytest.approx(expected)
+        assert row["change"] == max(expected)
+
     adaptive=refine_study(project=dict(project,hp=True),quantity="Scattering (µm²)",tolerance=0.001,levels=3)
     history=adaptive["data"]["refinement"]["history"]
     assert [row["order"] for row in history]==[1,2,2]

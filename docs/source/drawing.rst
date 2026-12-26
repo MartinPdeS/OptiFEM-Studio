@@ -105,6 +105,13 @@ exceeds the preview budget, Studio shows the reduced resolution before solving.
 
 .. rubric:: Adaptive 2D meshes
 
+For an optical guide choose **Mesh → Adaptive**, set the percentage
+target and solve. Each tracked real effective index must change by
+at most that percentage of its finer value on two consecutive steps.
+Open **Solution quality → Adaptive refinement → Breakdown** to see
+which mode limits the study. Selecting **Mode splitting** checks the
+gap itself. Mesh stability alone cannot rule out a boundary effect.
+
 For separated circular or elliptical inclusions, **Adaptive** can fit
 triangles directly to sampled outlines and grade the spacing away from
 them. Optical studies also use the wavelength in each material and its
@@ -123,8 +130,8 @@ can exhaust the mesh budget. These percentages measure sensitivity to
 discretization. They do not bound the error against a physical reference.
 
 * Steady electrical and thermal models use flux jumps to refine regions.
-* Optical models follow a mode by field overlap and monitor its real
-  effective index by default. A loss of tracking confidence stops the study.
+* Optical models follow modes by field overlap and monitor all tracked
+  real indices by default. A loss of tracking confidence stops the study.
 * Channels use velocity, shear, pressure and available transport fields.
   The change includes mean and peak speed, even when pressure is prescribed.
   Deterministic path differences are normalized by domain dimensions and

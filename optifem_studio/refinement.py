@@ -153,7 +153,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     quantity : str
         Exact name of a numeric observable, including its unit.
     tolerance : float
-        Maximum successive change in percent, relative to the finer value.
+        Maximum successive change in percent. Index studies check every tracked
+        real index. Scattering checks each area against its own larger magnitude.
     levels : int
         Number of solves including the baseline, between three and five.
     progress : callable, optional
@@ -180,12 +181,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         raise ValueError("Monitor Scattering (µm²) to check optical cross sections.")
     if wave and quantity != "Transmission":
         raise ValueError("Monitor Transmission to verify both complex ports.")
-    if volume and (
-        project.get("equations")
-        or project.get("transient")
-        or project["physics"] not in ("heat", "current", "joule", "static", "wave", "scattering")
-    ):
-        raise ValueError("Choose steady heat, electrostatics, DC, Joule heating guide transmission or scattering.")
+    if volume and (project["physics"] not in ("heat", "current", "joule", "static", "wave", "scattering")):
+        raise ValueError("Choose heat, electrostatics, DC, Joule heating, guide transmission or scattering.")
     if any(isinstance(target, dict) and "meshId" in target for target in project.get("contacts", {}).values()):
         raise ValueError("Use named surfaces before refining. Triangle IDs change with the mesh.")
     model = deepcopy(project)
@@ -295,7 +292,13 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     item["meshSize"] *= shell / (shell + stride)
             step = "Global"
             continue
-        if volume and not wave and (model.get("adaptiveTarget") or model.get("bisections")):
+        if (
+            volume
+            and not wave
+            and not transient
+            and not model.get("equations")
+            and (model.get("adaptiveTarget") or model.get("bisections"))
+        ):
             if len(model.get("bisections", [])) >= 8:
                 reason = "Level limit reached"
                 break
@@ -474,12 +477,18 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         if wave and model.get("twoPort")
         else "Maximum complex S11 or S21 change as % of incident amplitude"
         if wave
-        else "Largest cross-section change relative to total power cross section, energy mismatch and residual (%)"
+        else "Largest relative change across tracked real indices (%)"
+        if optical and quantity.endswith(" Re(neff)")
+        else "Largest individual cross-section change, energy mismatch and residual (%)"
         if scattering
         else "Largest change in observable, speed, paths or crossing times (%)"
         if particles and not stochastic
         else "Maximum change in observable, mean and peak speed (%)"
         if flow
+        else "Peak change relative to excursion from initial temperature (%)"
+        if volume and transient and quantity in ("Final peak temperature (K)", "Peak over time (K)")
+        else "Maximum relative mean change and equation residual (%)"
+        if volume and project.get("equations")
         else "Relative observable change (%)",
         versions=dict(engine=engine_version, studio=studio_version),
         passed=reason == "Target met",
@@ -550,7 +559,8 @@ def _check_time_grid(*, accepted, particles, progress, quantity, stochastic, tim
                     error = max(error, float(100 * np.max(np.abs(b[::2] - a)) / scale))
             if particles and not stochastic:
                 error = max(error, _path_change(coarse=coarse["channel"], fine=fine["channel"], project=candidate))
-            temporal.append(dict(steps=2 * steps, change=error, value=dict(fine["observables"])[quantity]))
+            metrics = fine["metrics"] if candidate["format"] == 3 else fine["observables"]
+            temporal.append(dict(steps=2 * steps, change=error, value=dict(metrics)[quantity]))
             if error <= tolerance:
                 checked = True
                 break
@@ -574,6 +584,8 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
             peak_goal = (
                 volume
                 and model.get("adaptiveTarget")
+                and not model.get("transient")
+                and not model.get("equations")
                 and model["physics"] == "heat"
                 and quantity in ("Peak above sink (K)", "Peak temperature (K)")
                 and level % 2 == 0
@@ -661,6 +673,16 @@ def _measure_level(*, model, result, target, step, history, accepted):
                     for name, value in metrics.items()
                     if name in prior and (name.endswith(" Re(neff)") or name == "Mode splitting")
                 }
+                if quantity.endswith(" Re(neff)"):
+                    names = {name for name in prior if name.endswith(" Re(neff)")}
+                    if names != {name for name in metrics if name.endswith(" Re(neff)")}:
+                        return None, "Optical mode count changed"
+                    if any(not np.isfinite(metrics[name]) or not metrics[name] for name in names):
+                        return None, "Invalid optical index"
+                    row["changes"] = {
+                        name: 100 * row["indexChanges"][name] / abs(metrics[name]) for name in sorted(names)
+                    }
+                    row["change"] = max(row["changes"].values())
         if flow:
             # The turbulent channel prescribes pressure drop analytically.
             # Always check the velocity actually sampled on the mesh too.
@@ -679,6 +701,22 @@ def _measure_level(*, model, result, target, step, history, accepted):
                 row["change"] = max(row["change"], row["pathChange"])
     if volume:
         row.update(grid=list(model["grid"]), quality=result["quality"]["minimum"], total=result["quality"]["total"])
+    if (
+        volume
+        and model.get("transient")
+        and quantity in ("Final peak temperature (K)", "Peak over time (K)")
+        and history
+    ):
+        # Absolute Kelvin can hide changes that dominate the temperature rise.
+        initial = model["transient"]["initial"]
+        scale = max(abs(value - initial), abs(previous - initial))
+        row["change"] = 100 * abs(value - previous) / scale if scale else None
+    if volume and model.get("equations"):
+        row["residual"] = float(metrics["Relative residual"])
+        if not np.isfinite(row["residual"]):
+            raise ValueError("Invalid equation residual.")
+        if history and row["change"] is not None:
+            row["change"] = max(row["change"], 100 * row["residual"])
     if wave:
         row.update(
             ports=result.get("ports"),
@@ -709,6 +747,8 @@ def _measure_level(*, model, result, target, step, history, accepted):
             )
     if scattering:
         areas = [float(metrics[name + " (µm²)"]) for name in ("Scattering", "Absorption", "Extinction")]
+        if not np.isfinite([*areas, metrics["Energy mismatch (%)"], metrics["Relative residual"]]).all():
+            raise ValueError("Non-finite optical cross section, energy mismatch or residual.")
         row.update(
             order=model.get("order", 1),
             areas=areas,
@@ -717,8 +757,11 @@ def _measure_level(*, model, result, target, step, history, accepted):
             shell=model.get("shell", 2),
         )
         if history:
-            scale = max(abs(areas[2]), areas[0] + areas[1])
-            row["change"] = (
-                100 * max(abs(a - b) for a, b in zip(areas, history[-1]["areas"])) / scale if scale > 0 else None
-            )
+            row["changes"] = {
+                name: 100 * abs(a - b) / max(abs(a), abs(b)) if a or b else 0.0
+                for name, a, b in zip(
+                    ("Scattering", "Absorption", "Extinction"), areas, history[-1]["areas"], strict=True
+                )
+            }
+            row["change"] = max(row["changes"].values()) if any(areas) else None
     return row, None

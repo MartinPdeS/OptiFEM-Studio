@@ -38,7 +38,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           }}
           targets={mesh?.localTargets}
         />
-        {adaptiveMetric && draft.adaptiveTarget && <Group help="Solve on up to four meshes, alternating local refinement and global checks. The target measures successive changes, not an absolute error bound.">
+        {adaptiveMetric && draft.adaptiveTarget && <Group help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
           <small>{draft.physics==="wave"?(draft.guidedMode ? "Reflected and transmitted power" : draft.twoPort ? "Full complex TEM matrix" : "Complex S11 and S21 · incident amplitude"):scattering?"Cross sections and energy balance":adaptiveMetric}</small>
           <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
           {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}

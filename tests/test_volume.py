@@ -762,3 +762,19 @@ def test_archive_contract(volume, tmp_path):
         json.dump(document, stream)
     with pytest.raises(ValueError, match="Missing batch"):
         solve_archive(project=volume, output=target, resume=True)
+
+
+def test_adaptive_transient_volume(volume):
+    """Distinguish a stable temperature excursion from an unchecked time grid."""
+    volume.update(physics="heat", grid=[4]*3, adaptiveTarget=5, transient=dict(initial=300, duration=2000, steps=8))
+    volume["bg"].update(q=5e11, capacity=2e6)
+    result = refine_study(project=volume, quantity="Final peak temperature (K)", tolerance=5, levels=3)
+    study = result["data"]["refinement"]
+    assert study["temporal"][0]["steps"] == 16
+    assert result["model"]["transient"]["steps"] == 8
+    first, second = study["history"][:2]
+    assert second["change"] == pytest.approx(100*abs(second["value"]-first["value"])/(max(first["value"],second["value"])-300))
+    assert "bisections" not in result["model"]
+    volume["transient"]["steps"]=101
+    study=refine_study(project=volume,quantity="Final peak temperature (K)",tolerance=25,levels=3)["data"]["refinement"]
+    assert not study["passed"] and study["reason"]=="Time check exceeds budget"

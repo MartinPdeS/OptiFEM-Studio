@@ -82,7 +82,10 @@ function hasMeshContacts(model:Volume){
 }
 
 function refinementMetric(model:Volume){
-  if(model.transient||model.equations||hasMeshContacts(model))return "";
+  if(hasMeshContacts(model))return "";
+  if(model.equations?.length)return "Mean "+model.equations[0].name+" ("+model.equations[0].unit+")";
+  if(model.transient)return "Final peak temperature (K)";
+  if(model.structural)return "Peak displacement (nm)";
   return {heat:"Peak above sink (K)",joule:"Joule power (W)",static:"Stored energy (J)",
           current:"Joule power (W)",wave:"Transmission",scattering:"Scattering (µm²)"}[model.physics];
 }

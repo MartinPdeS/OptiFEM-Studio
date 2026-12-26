@@ -1,3 +1,5 @@
+import { Flagships, type FlagshipCatalog } from "./FlagshipStudies";
+import { InverseDesign } from "./InverseDesign";
 import { labPreviews } from "./labPreviews";
 import { Bands } from "./Bands";
 import { useEffect, useState } from "react";
@@ -103,13 +105,17 @@ const devices: Device[] = [
 ];
 export function Devices({ bend }: { bend: () => void }) {
   const [studies, populate] = useState<Record<string, Study>>({});
+  const [flagships, setFlagships] = useState<FlagshipCatalog>({});
   const [active, choose] = useState<string>();
+  const [materials, setMaterials] = useState(false);
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("experiment");
     fetch("/api/devices").then(response => response.json()).then(data => {
       const catalog = data.laboratory ?? {};
       populate(catalog);
-      if (requested && Object.prototype.hasOwnProperty.call(catalog, requested)) {
+      setFlagships(data.flagships ?? {});
+      setMaterials(Boolean(data.materialResponse));
+      if (requested && (requested === "flagships" || requested === "inverse" || Object.prototype.hasOwnProperty.call(catalog, requested))) {
         choose(requested);
         show(true);
       } else {
@@ -129,11 +135,13 @@ export function Devices({ bend }: { bend: () => void }) {
         <Modal heading="Device experiments" close={() => show(false)}>
           <div className="study-lab">
             <div>
+              <button aria-pressed={active==="flagships"} onClick={()=>choose("flagships")}>Flagship studies</button>
               {Object.keys(labPreviews).some(id=>studies[id]) && <p>Featured studies</p>}
               {Object.entries(labPreviews).map(([id,image])=>studies[id] && <button key={id} aria-pressed={active===id} onClick={()=>choose(id)}>
                 <img width="54" height="34" alt="" style={{borderRadius:4}} src={image}/>{studies[id].title}
               </button>)}
               {Object.keys(studies).length > 0 && <p>Digital laboratory</p>}
+              <button aria-pressed={active==="inverse"} onClick={()=>choose("inverse")}>Inverse design</button>
               <button aria-pressed={active==="bands"} onClick={()=>choose("bands")}>3D photonic bands</button>
               {Object.entries(studies).filter(([id])=>!labPreviews[id]).map(([id, study]) => (
                 <button key={id} aria-pressed={active === id} onClick={() => choose(id)}>{study.title}</button>
@@ -147,7 +155,7 @@ export function Devices({ bend }: { bend: () => void }) {
                 </button>
               ))}
             </div>
-            {active === "bands" ? <Bands /> : active ? <Laboratory key={active} id={active} study={studies[active]} /> : index === -1 ? <RingStudy /> : <Response bend={bend} key={index} device={devices[index]} />}
+            {active === "flagships" ? <Flagships catalog={flagships} /> : active === "inverse" ? <InverseDesign available={materials} splitter={()=>choose("splitter")} /> : active === "bands" ? <Bands /> : active ? <Laboratory key={active} id={active} study={studies[active]} /> : index === -1 ? <RingStudy /> : <Response bend={bend} key={index} device={devices[index]} />}
           </div>
         </Modal>
       )}

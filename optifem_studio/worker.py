@@ -33,7 +33,15 @@ def execute(*, request, cache):
             elif model["physics"] in ("current", "static"):
                 cache.pop("key", None)
                 cache.pop("heat", None)
-        if request["action"] == "track":
+        if request["action"] == "flagship":
+            from .flagships import export_study, run_flagship
+
+            def checkpoint(data):
+                print(json.dumps({"sample":data},allow_nan=False,separators=(",",":")),flush=True)
+
+            result=measured=run_flagship(project=model,progress=emit,sample=checkpoint)
+            result["files"]=export_study(report=result)
+        elif request["action"] == "track":
             models = request["project"]
             if not isinstance(models, list) or not 2 <= len(models) <= 41:
                 raise ValueError("Choose 2–41 optical samples.")

@@ -286,6 +286,9 @@ export async function openArchive(file: File): Promise<Payload> {
     if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
         !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > 5 ||
         study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
+          (row.residual !== undefined && !Number.isFinite(row.residual)) ||
+          (row.changes !== undefined && (!row.changes || typeof row.changes !== "object" || Array.isArray(row.changes) ||
+            !Object.values(row.changes).every(value => Number.isFinite(value) && value >= 0))) ||
           typeof row.step !== "string" || !(row.change === null || Number.isFinite(row.change)))))
       throw Error("Invalid refinement history.");
     for (const balance of [r.chargeImbalance,r.currentImbalance,r.heatImbalance])

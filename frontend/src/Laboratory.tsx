@@ -11,6 +11,7 @@ export type Study = {
 };
 type Scattering = {real:number[][]; imaginary:number[][]; beta:number[]; left:number};
 type Report = {
+  sensitivity?:{initial:number[];checks:{direction:number;step:number;adjoint:number;finite:number;passed:boolean}[]};
   channel?:FocusReport;
   movie?:{frames:number[][][];times:number[]};
   scattering?:Scattering;
@@ -339,6 +340,33 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
           {report.scattering && <PortMatrix matrix={report.scattering}/>}
         </div>
         <div>
+          {report.sensitivity && <section className="splitter-powers" aria-label="Mode power comparison">
+            <strong>Incident power by output mode</strong>
+            <small>Gray shows the seed. Blue shows the design. The line marks the target.</small>
+            {report.sensitivity.initial.map((seed,i)=>{
+              const target=i===0?result.inputs.target:100-result.inputs.target;
+              const power=report.metrics["Mode "+(i+1)+" (%)"];
+              return <div key={i}>
+                <span>Mode {i+1} · {seed.toFixed(2)}% → <b>{power.toFixed(2)}%</b> · target {target}%</span>
+                <div className="splitter-track">
+                  <div style={{width:seed+"%"}}/><div style={{width:power+"%"}}/>
+                  <i style={{left:target+"%"}}/>
+                </div>
+              </div>;
+            })}
+            <small>Reflected · {(report.metrics["All ports (%)"]-report.metrics["Mode 1 (%)"]-report.metrics["Mode 2 (%)"]).toFixed(2)}% of input</small>
+            <details>
+              <summary>Seed gradient · {report.sensitivity.checks.every(row=>row.passed)?"6/6 checks passed":"Review differences"}</summary>
+              <small>Three directions, two centered steps. Tests the objective before applying fill constraints to perturbations.</small>
+              <table>
+                <thead><tr><th>Dir.</th><th>Step</th><th>Adjoint</th><th>Centered</th></tr></thead>
+                <tbody>{report.sensitivity.checks.map((row,i)=><tr key={i}>
+                  <td>{row.direction+1}{row.passed?"":" !"}</td><td>{row.step}</td>
+                  <td>{format(row.adjoint)}</td><td>{format(row.finite)}</td>
+                </tr>)}</tbody>
+              </table>
+            </details>
+          </section>}
           {report.channel && !busy && <FocusDesign key={inputs.sample} sample={inputs.sample} apply={(lower,upper)=>setInputs({...inputs,lower,upper})}/>}
           {report.polarization && <section className="lab-ports">
             <div className="lab-toolbar">

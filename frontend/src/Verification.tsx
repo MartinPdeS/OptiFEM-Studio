@@ -10,7 +10,7 @@ export type Refinement = {
   quantity: string;
   tolerance: number;
   temporal?: {steps:number; change:number; value:number}[];
-  history: { meanSpeed?:number; pathChange?:number; overlap?:number; elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
+  history: { changes?:Record<string,number>; residual?:number; meanSpeed?:number; pathChange?:number; overlap?:number; elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
   reason: string;
   criterion?:string;
   versions?:{engine:string;studio:string};
@@ -38,11 +38,13 @@ export function Verification({
   const [error, fail] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
-  if (model.format === 3 && (model.equations || model.transient)) return null;
+
   const scattering=model.format===3 && model.physics==="scattering";
   const wave=model.format===3 && model.physics==="wave";
   const quantities = ("volumes" in data ? data.metrics : data.observables)
     .map(([name]) => name)
+    .filter(name => model.format !== 3 || (model.equations ? name.startsWith("Mean ") :
+      model.transient ? ["Final peak temperature (K)", "Peak over time (K)"].includes(name) : true))
     .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"].includes(name))
     .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
   if (!quantities.length) return null;
@@ -82,7 +84,11 @@ export function Verification({
                   </td>
                   <td>{row.elements.toLocaleString()}</td>
                   <td>{+row.value.toPrecision(6)}</td>
-                  <td>{row.change === null ? "—" : +row.change.toPrecision(3) + "%"}</td>
+                  <td>{row.change === null ? "—" : +row.change.toPrecision(3) + "%"}
+                    {row.changes && <details><summary>Breakdown</summary>
+                      {Object.entries(row.changes).map(([name,value])=><div key={name}>{name} · {+value.toPrecision(3)}%</div>)}
+                      {row.residual !== undefined && <div>Residual · {+(100*row.residual).toPrecision(3)}%</div>}
+                    </details>}</td>
                   {scattering && <td>{row.mismatch===undefined?"—":+row.mismatch.toPrecision(3)+"%"}</td>}
                 </tr>
               ))}
@@ -99,7 +105,8 @@ export function Verification({
         <button onClick={() => active.current?.abort()}>Cancel · {stage}</button>
       ) : (
         <>
-          {scattering && <small>Track all three cross sections and energy balance at fixed absorber thickness.</small>}
+          {scattering && <small>Check each cross section separately, energy balance and solver residual at fixed absorber thickness.</small>}
+          {quantity.endsWith(" Re(neff)") && <small>Every tracked real index must meet the target twice. The table shows the selected index and the largest change.</small>}
           {wave && <small>{model.guidedMode ? "Track total reflected and transmitted power." : model.twoPort ? "Track all four complex TEM coefficients." : "Track complex S11 and S21 relative to the incident wave."}</small>}
           <Options label="Monitor quantity" value={quantity} onPick={select}>
             {quantities.map((name) => (

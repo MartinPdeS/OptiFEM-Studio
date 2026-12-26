@@ -6,6 +6,7 @@ import numpy as np
 import OptiFEM
 from OptiFEM import laboratory
 from .bands import study_bands
+from .splitter import splitter_report
 from .diagnostics import solver_failure
 import subprocess
 from tempfile import TemporaryDirectory
@@ -76,7 +77,8 @@ def application():
     @app.get("/api/devices")
     async def devices():
         """List experiment inputs and default settings."""
-        return {"laboratory": laboratory.catalog()}
+        from .flagships import STUDIES
+        return {"flagships": STUDIES, "laboratory": laboratory.catalog(), "materialResponse": hasattr(OptiFEM,"material_response")}
 
     @app.get("/api/examples")
     async def presets():
@@ -87,7 +89,7 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
@@ -105,6 +107,10 @@ def application():
                         result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
                     if action=="step":
                         return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
+                elif action == "inverse":
+                    from .inverse import inverse_report
+                    result = await run_in_threadpool(inverse_report, project=project)
+                    result["runtime"] = await runtime()
                 elif action == "fit":
                     from OptiFEM.devices import fit_circuit
 
@@ -131,7 +137,10 @@ def application():
                 elif action == "laboratory":
                     if not isinstance(project, dict):
                         raise ValueError("Provide a laboratory study.")
-                    result = await run_in_threadpool(laboratory.run_experiment, study=project["study"], parameters=project.get("parameters"))
+                    if project["study"] == "splitter":
+                        result = await run_in_threadpool(splitter_report, parameters=project.get("parameters"))
+                    else:
+                        result = await run_in_threadpool(laboratory.run_experiment, study=project["study"], parameters=project.get("parameters"))
                 elif action == "ring":
                     from OptiFEM import Microring
                     if not isinstance(project, dict):

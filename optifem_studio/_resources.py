@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
 import sys
+import OptiFEM
 from .builder import _number
 
 _MIB = 1024**2
@@ -175,7 +176,11 @@ class ScatteringBudget:
         """
         if solver not in ("auto", "direct", "iterative", "fgmres", "matrix_free", "auxiliary"):
             raise ValueError("Choose automatic, direct or iterative Maxwell solution.")
-        iterative = solver in ("iterative", "fgmres", "matrix_free", "auxiliary") or (solver == "auto" and unknowns >= 10000)
+        method = solver
+        if solver == "auto":
+            planner = getattr(OptiFEM, "plan_scattering_solver", None)
+            method = planner(unknowns=unknowns, order=self.order) if planner else ("iterative" if unknowns >= 10000 else "direct")
+        iterative = method != "direct"
         # Native geometry, element matrices, COO conversion and result arrays.
         # GMRES stores a 140-vector complex basis and vertex patch inverses.
         # LU fill grows superlinearly on three-dimensional boxes.
@@ -185,11 +190,11 @@ class ScatteringBudget:
             if self.order != 1:
                 raise ValueError("Choose linear elements for auxiliary GMRES.")
             krylov += unknowns * 6 / 1024
-        if solver == "fgmres":
+        if method == "fgmres":
             krylov += unknowns * 140 * 16 / _MIB
         factor = 240 * (unknowns / 10000) ** 1.55
         work = krylov if iterative else factor
-        if solver == "auto" and 10000 <= unknowns < 16000:
+        if solver == "auto" and iterative and unknowns < 16000:
             work = max(work, factor)
         peak = ceil(base + work)
         # Local CPU observations for roughly cubic first-order sphere meshes.
@@ -203,4 +208,4 @@ class ScatteringBudget:
             reason = f"RAM estimate {peak:,} MiB exceeds the {self.limit:,} MiB budget. {advice}"
         elif self.minutes and seconds > 60 * self.minutes:
             reason = f"Estimated solve {ceil(seconds):,} s exceeds the {self.minutes:g} min budget. Coarsen the mesh or increase the time budget."
-        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="FGMRES" if solver == "fgmres" else "GMRES" if iterative else "LU", warning=reason)
+        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="FGMRES" if method == "fgmres" else "GMRES" if iterative else "LU", warning=reason)

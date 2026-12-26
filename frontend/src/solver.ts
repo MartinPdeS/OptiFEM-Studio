@@ -63,13 +63,13 @@ export function solveTiming(model: Project | Volume, cells: number, measured?: n
 const previews = new Map<string, string>();
 const maxCharacters = 4 * 1024 * 1024;
 
-type JobMessage<T> =
+type JobMessage<T,S> =
   | { stage: string }
-  | { sample: Result }
+  | { sample: S }
   | { result: T & { resources?: unknown } }
   | { error: string; diagnostic?: Diagnostic };
 
-function decodeMessage<T>(raw: string): JobMessage<T> {
+function decodeMessage<T,S>(raw: string): JobMessage<T,S> {
   const message = JSON.parse(raw);
   if (!message || typeof message !== "object" || Array.isArray(message) ||
       ["result", "stage", "sample", "error"].filter(key => Object.hasOwn(message, key)).length !== 1)
@@ -90,12 +90,12 @@ function decodeMessage<T>(raw: string): JobMessage<T> {
   return message;
 }
 
-export function runJob<T>(
+export function runJob<T,S=Result>(
   project: object,
-  action: "solve" | "mesh" | "refine" | "track",
+  action: "solve" | "mesh" | "refine" | "track" | "flagship",
   signal: AbortSignal,
   progress: (stage: string) => void,
-  sample?: (data: Result) => void,
+  sample?: (data: S) => void,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -121,11 +121,11 @@ export function runJob<T>(
     socket.onopen = () => socket.send(request);
     socket.onmessage = (event) => {
       if (signal.aborted) return;
-      let msg: JobMessage<T>;
+      let msg: JobMessage<T,S>;
       try {
-        msg = decodeMessage<T>(event.data);
+        msg = decodeMessage<T,S>(event.data);
         if ("sample" in msg) {
-          if (!sample || action !== "track") throw Error("Unexpected solver sample.");
+          if (!sample || (action !== "track" && action !== "flagship")) throw Error("Unexpected solver sample.");
           return sample(msg.sample);
         }
         if ("stage" in msg) return progress(msg.stage);

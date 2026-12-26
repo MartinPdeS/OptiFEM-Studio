@@ -13,13 +13,14 @@ OptiFEM-Studio
 
 |mps-conda| |mps-conda-downloads| |mps-conda-release|
 
-OptiFEM Studio is a local, open-source simulation workspace for optics,
-heat transfer, fluid flow and electromagnetics. Its goal is to offer an open-source
-equivalent of COMSOL Multiphysics for these problems. Build a model in
-the browser and solve it locally with the
+Draw a waveguide, split light between two modes, or follow a particle
+through a flow cell. OptiFEM Studio includes 97 examples for optics,
+electromagnetics, heat transfer and fluid flow. Edit geometry and
+materials in the browser, solve locally and save a complete study
+with its fields. The numerical work runs in the open-source
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__.
 
-`Illustrated examples <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `First study <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html>`__
+`Five Studio studies <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Optical benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md>`__ · `CPU, Metal and MPI <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/scaling-development.md>`__ · `Solver performance <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__ · `Illustrated examples <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `First study <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html>`__
 
 |mps-docs| |mps-python|
 
@@ -46,6 +47,152 @@ Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
 
 Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
 ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
+
+Run five engineering studies
+----------------------------
+
+Open `Flagship studies <http://127.0.0.1:8050/?experiment=flagships>`__
+in Studio with the paired development checkout of OptiFEM.
+Tune a heated phase shifter, route two wavelengths into different modes,
+taper an optical fiber, heat a nanoparticle or focus a sample stream.
+
+Try **Flow cytometer**. Run with 1.5 nL/s per sheath and a 5% target.
+Choose **Pin comparison**, tighten the target to 1% and run again.
+The pressure drop stays near 1.146 Pa. The last two grid changes reach
+2.61%, so the stricter check fails. Inspect the other checks separately.
+
+.. code-block:: bash
+
+   python -m optifem_studio.flagships flow --target 1 --output build/strict
+   python -m optifem_studio.flagships router --value 10 --output build/router
+   python -m optifem_studio.flagships all --output build/flagships
+
+Open the HTML reports locally or use the CSV, JSON and Python files.
+The `five study reports and performance measurements <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__
+list every check, its limit and the assumptions behind the model.
+The development APIs may be absent from released wheels.
+
+Design a 70/30 mode splitter
+----------------------------
+
+With Studio running from this checkout, open the
+`splitter experiment <http://127.0.0.1:8050/?experiment=splitter>`__
+or choose **Device experiments → Inverse-designed
+splitter**. Select **Target a 70/30 split**. At a wavelength of
+1 µm, the initial design sends 90.00% of input power into mode 1
+and 9.27% into mode 2. After ten optimization steps, the two modes
+carry **69.40% and 29.56%**. The remaining 1.03% is reflected.
+
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/splitter-study.png
+   :alt: Electric field and measured power in each output mode beside its target
+
+   The white markers show the targets. Switch to **Fill fraction**
+   to see where the optimizer placed dielectric material.
+
+Expand **Seed gradient** to compare the adjoint with six centered
+differences. Pin the field, increase **Filter radius** and compare
+the two designs. This is a fixed-mesh model of two modes in one
+channel. A fabricated device would need a separate validation study.
+
+To repeat the gradient check outside the browser, run the following
+from the repository root in an environment with OptiFEM 0.34.
+
+.. code-block:: console
+
+   python -m pip install -e .
+   python tools/splitter_design.py
+
+The script checks three perturbation directions at two step sizes
+before optimizing. Its bounded L-BFGS run reaches **69.83% and
+29.53%**. Studio uses projected descent so you can also cap the
+average fill. Both runs stop at the ten-step budget.
+
+Optimize a material or fit a measurement
+----------------------------------------
+
+Open the local `inverse design workspace <http://127.0.0.1:8050/?experiment=inverse>`__
+with matching development builds of Studio and OptiFEM. The engine
+must provide ``material_response``.
+
+* **Heat spreader.** Set material to 40%, fix one column at each end
+  and choose **Optimize material**. Compare the temperature rise under
+  a 1 W load with the uniform starting plate.
+* **Cantilever.** Choose the same budget and a 3% mesh target.
+  Inspect the refined displacement before accepting the design.
+* **Duct flow restrictor.** Compare volume flow at 1 Pa/m on four
+  grids. Open **Mesh history** for the estimated correction when
+  the observed order stabilizes.
+* **Conductor.** Select **Fit measurements** and replace the synthetic
+  current and voltage rows with your CSV. Reserve at least one test
+  row. Compare its prediction with the measurement and save the JSON.
+
+How accurate is the result?
+---------------------------
+
+Choose **Mesh → Adaptive** and set a percentage target. Open
+**Solution quality → Adaptive refinement → Breakdown** after solving.
+Look for two successive changes below your target. Repeat with a
+larger domain to check sensitivity to the outer boundary.
+
+* **Guided modes.** Each tracked real index must meet the target.
+  The largest absolute difference from SuPyMode on the finer grid
+  was 2.79 × 10⁻⁵ across ten step-index fiber sections.
+* **Sphere scattering.** Studio checks scattering, absorption,
+  extinction, energy balance and linear residual. On the finer
+  meshes, scattering differed from PyMieSim by 0.82% to 3.63%.
+  See the `measurements and reproduction steps <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md>`__.
+* **Solve time.** On the largest measured Maxwell grid, flexible
+  GMRES reduced total time from 4.09 s to 0.69 s and peak process
+  memory from 422 to 146 MiB. Compare
+  `all six solver runs <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__ before choosing a solver.
+
+These comparisons cover the stated meshes and materials. A small
+mesh change alone cannot establish absolute accuracy.
+
+Try a five-minute experiment
+----------------------------
+
+Start with **Examples** or **Device experiments**. With the local
+server running, go straight to the
+`wake <http://127.0.0.1:8050/?experiment=wake>`__,
+`flow cytometer <http://127.0.0.1:8050/?experiment=sheath>`__ or
+`microring <http://127.0.0.1:8050/?experiment=ring>`__.
+Change one input and keep the original run as a reference.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 32 38
+
+   * - Open
+     - Change
+     - Compare
+   * - Directional coupler
+     - Reduce the gap
+     - Mode splitting and transfer length
+   * - Biaxial guide
+     - Change the xy tensor entry
+     - Polarization of the first two modes
+   * - Bragg reflector
+     - Refine the mesh
+     - Transmission and reflection
+   * - Mie sphere
+     - Change the wavelength
+     - Scattering area and energy mismatch
+   * - Thermo-optic microring
+     - Switch off the heater
+     - Residual optical heating
+   * - Heated Mach–Zehnder
+     - Double the bias
+     - Power at each output
+   * - Insulated microheater
+     - Change the heat load
+     - Peak temperature above the sink
+   * - Cylinder wake
+     - Reduce Reynolds number
+     - Vorticity and drag
+
+See the `illustrated catalog <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__
+and the `digital laboratory <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/laboratory.html>`__.
 
 Can two side streams focus a sample?
 ------------------------------------

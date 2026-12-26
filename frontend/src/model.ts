@@ -101,7 +101,7 @@ export function download(data: string, name: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([data], {
-      type: name.endsWith(".json")
+      type: name.endsWith(".html") ? "text/html;charset=utf-8" : name.endsWith(".json")
         ? "application/json"
         : name.endsWith(".py")
           ? "text/x-python"
