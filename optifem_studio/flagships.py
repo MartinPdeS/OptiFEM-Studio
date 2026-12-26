@@ -86,7 +86,7 @@ def run_flagship(*, project, progress=None, sample=None):
             raster_permittivity,
         )
     except ImportError as error:
-        raise ValueError("Install the paired development engine with OptiFEM.engineering.") from error
+        raise ValueError("Install OptiFEM 0.35 to run engineering studies.") from error
     if not isinstance(project, dict) or not isinstance(project.get("study"), str) or project["study"] not in STUDIES:
         raise ValueError("Choose a flagship study.")
     study = project["study"]
@@ -448,7 +448,7 @@ def export_study(*, report):
     """Produce portable files from a completed in-process report."""
     spec = report["spec"]
     project = json.dumps(report["input"], allow_nan=False)
-    script = f'''"""Replay with OptiFEM {report["engine"]} and Studio {report["studio"]} development sources."""
+    script = f'''"""Replay with OptiFEM {report["engine"]} and Studio {report["studio"]}."""
 import json
 from pathlib import Path
 from optifem_studio.flagships import run_flagship, export_study

@@ -617,7 +617,7 @@ visualization. Cross sections use quadrature on the solved field.
 
 **Study → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
-With the development engine, automatic selection uses flexible GMRES
+With OptiFEM 0.35, automatic selection uses flexible GMRES
 for first-order meshes with 4,096 to 15,999 free unknowns. Otherwise
 it selects LU below 10,000 and GMRES above or at that threshold.
 The iterative methods use overlapping vertex patches. A small imaginary shift stabilizes each

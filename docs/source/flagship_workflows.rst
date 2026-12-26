@@ -1,8 +1,7 @@
 Five engineering workflows
 ==========================
 
-Use paired Studio and OptiFEM development checkouts. The engine needs
-``OptiFEM.engineering`` and wavelength-specific channel targets.
+Use Studio 0.29 with OptiFEM 0.35.
 Choose **Device experiments → Flagship studies**.
 
 Compare two settings

@@ -52,7 +52,7 @@ Run five engineering studies
 ----------------------------
 
 Open `Flagship studies <http://127.0.0.1:8050/?experiment=flagships>`__
-in Studio with the paired development checkout of OptiFEM.
+in Studio 0.29 with OptiFEM 0.35.
 Tune a heated phase shifter, route two wavelengths into different modes,
 taper an optical fiber, heat a nanoparticle or focus a sample stream.
 
@@ -70,7 +70,6 @@ The pressure drop stays near 1.146 Pa. The last two grid changes reach
 Open the HTML reports locally or use the CSV, JSON and Python files.
 The `five study reports and performance measurements <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__
 list every check, its limit and the assumptions behind the model.
-The development APIs may be absent from released wheels.
 
 Design a 70/30 mode splitter
 ----------------------------
@@ -95,7 +94,7 @@ the two designs. This is a fixed-mesh model of two modes in one
 channel. A fabricated device would need a separate validation study.
 
 To repeat the gradient check outside the browser, run the following
-from the repository root in an environment with OptiFEM 0.34.
+from the repository root in an environment with OptiFEM 0.35.
 
 .. code-block:: console
 
@@ -111,8 +110,7 @@ Optimize a material or fit a measurement
 ----------------------------------------
 
 Open the local `inverse design workspace <http://127.0.0.1:8050/?experiment=inverse>`__
-with matching development builds of Studio and OptiFEM. The engine
-must provide ``material_response``.
+with Studio 0.29 and OptiFEM 0.35.
 
 * **Heat spreader.** Set material to 40%, fix one column at each end
   and choose **Optimize material**. Compare the temperature rise under
