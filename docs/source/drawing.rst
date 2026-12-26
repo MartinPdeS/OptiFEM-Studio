@@ -456,7 +456,7 @@ Choose **Mode 2** to inspect the other solution. The field selector keeps
 the same quantity and component across modes. Selecting a field or changing
 the phase uses stored complex samples without launching a solve.
 
-* **E** and **H** show electric and magnetic fields. **Total** gives the
+* **E** and **H** show electric and magnetic fields. **Norm** gives the
   vector norm. Select x, y or z for magnitude, signed real or imaginary
   part, or phase in radians. **Phase** wraps at ±π. The display uses zero
   for a zero phasor where the phase is undefined.
