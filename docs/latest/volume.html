@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -57,12 +58,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Optical heating and feedback" href="optical_feedback.html" />
-    <link rel="prev" title="Tune a heated microring" href="microring.html" />
+    <link rel="next" title="Material library" href="materials.html" />
+    <link rel="prev" title="Draw a project from scratch" href="drawing.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -182,16 +183,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -204,84 +198,11 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" current active">
-  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -428,16 +349,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -450,71 +364,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -619,31 +470,26 @@
 
 
 
-  
-
 <nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
   <p class="bd-links__title">
     
-    <a href="index.html">Documentation</a>
+    <a href="guide.html">User guide</a>
     
   </p>
-  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
-<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
-<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
-<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">3D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
-<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
-</div>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
   
 </nav></div>
     </div>
@@ -683,6 +529,9 @@
         <i class="fa-solid fa-house"></i>
       </a>
     </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Solve a three-dimensional volume</span></li>
   </ul>
 </nav>
@@ -779,7 +628,7 @@ in 1/K for your material. The initial value is 0.0039 1/K at 293.15 K.</p></li>
 </ul>
 <p>Both choices use the same terminals and heat sink under <strong>Boundaries</strong>.
 Switching to <strong>Joule heating</strong> removes the feedback coefficient.
-Choose compute options under <strong>Solver settings</strong>.
+Choose compute options under <strong>Study → Solver settings</strong>.
 Wave models show their excitation and boundary settings together.
 For your own scalar fields, open <strong>Custom equations</strong> in either editor.
 Use <strong>Edit equations</strong> to revise an existing system.</p>
@@ -932,6 +781,11 @@ and extrusion caps align with mesh planes. The mesher splits shared
 edges at curved and polygonal sides, which are piecewise planar.
 Small features and sharp corners can be missed. Refine and compare
 the integrated material volume and the quantity of interest.
+For heat, current, electrostatics and Joule heating, compatible engines
+preserve end planes and wall layers during mesh optimization. Near
+circular walls the mesher can move vertices radially and split long
+chords on isolated cylinders. Check volume convergence separately
+because a better element shape does not guarantee a closer fit.
 <strong>Mesh quality</strong> bins the physical tetrahedra by mean ratio, from
 zero (degenerate) to one (regular). The aspect ratio is the longest
 edge divided by the shortest altitude, scaled to one for a regular
@@ -974,12 +828,11 @@ averages over incident tetrahedra and can smooth discontinuities. Streamlines
 follow interpolated vectors in both directions. The renderer needs
 WebGL 2.</p></li>
 </ol>
-<p>Use <strong>Configurations</strong> in <strong>Study</strong> to keep named input snapshots in this tab.
-<strong>Study</strong> also supports a sequential parameter sweep, a three-level base
-mesh comparison, a two-point sensitivity slope and a Maxwell output PML
-sweep. Sweep inputs must satisfy the mesh and material limits.</p>
+<p>Use <strong>Runs → Configurations</strong> to keep named input snapshots for this project.
+<strong>Study</strong> supports a parameter sweep, a two-point sensitivity slope
+and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.</p>
 <p>For example, open <strong>Perforated bridge</strong>, choose <strong>Fine</strong> in <strong>Mesh</strong>,
-then <strong>Study → Mesh convergence</strong> and <strong>Run study</strong>. The three levels
+then <strong>Compare three grids</strong>. The three levels
 use 60%, 80% and 100% of the current intervals, rounded to integers,
 with scaled local spacing. With a TEM output PML the z grid stays fixed
 to preserve absorber thickness. In <strong>Results</strong>, compare Joule power
@@ -1239,7 +1092,7 @@ to wavelength, host index and domain size. <strong>Target spacing</strong> or
 per-axis edits switch to manual intervals. For curved objects use automatic
 local sizing to apply both curvature and material wavelength limits.
 Explicit local targets override automatic local sizing.</p>
-<p>Choose <strong>Study → Mesh convergence</strong> and run the series. Studio checks
+<p>Choose <strong>Mesh → Compare three grids</strong>. Studio checks
 both successive changes in scattering, absorption and extinction on
 the three finest distinct meshes and the final energy mismatch.
 The 3% threshold is a screening criterion. A passing result says
@@ -1254,7 +1107,7 @@ the basis at the ten sites and averages traces within each material.
 The quadratic interpolation also applies to slice probes. <strong>Raw elements</strong>
 shows the original centroid magnitudes. Reconstruction only affects
 visualization. Cross sections use quadrature on the solved field.</p>
-<p><strong>Physics → Solver settings → Linear solver</strong> chooses sparse LU, restarted GMRES or flexible GMRES.
+<p><strong>Study → Solver settings → Linear solver</strong> chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
 Automatic selection uses GMRES from 10,000 free unknowns, with
 overlapping vertex patches. A small imaginary shift stabilizes each
@@ -1264,8 +1117,8 @@ unknowns. Both 3D
 Maxwell solvers assemble local matrices with up to four CPU threads
 in Studio. In Python set the workers argument explicitly for parallel
 assembly.</p>
-<p>For scattering, <strong>Mesh</strong> and <strong>Study</strong> show the fitted tetrahedron count
-including PML, exact free degrees of freedom, projected worker memory
+<p>For scattering, <strong>Mesh</strong> shows the fitted tetrahedron count including PML.
+<strong>Study</strong> summarizes the free degrees of freedom, projected worker memory
 and approximate time per solve. The footer counts the displayed physical
 mesh only. Time estimates use CPU measurements on sphere meshes and
 depend on the machine, material contrast, solver and convergence.
@@ -1581,7 +1434,7 @@ middle threshold.</p>
 </section>
 <section id="optimization-and-verification">
 <h3>Optimization and verification<a class="headerlink" href="#optimization-and-verification" title="Link to this heading">#</a></h3>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Study</strong>, <strong>Optimization</strong>, voltage and
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Study → Optimize</strong>, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 <strong>Include adjacent samples</strong> to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -1607,7 +1460,7 @@ not repeat the optimization or adaptive search.</p>
 <p>In <strong>Geometry</strong>, open <strong>Edit history</strong> after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.</p>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Study</strong>, <strong>Optimization</strong>, and set
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Study → Optimize</strong>, and set
 <strong>Second parameter</strong> to the first drive finger’s x dimension. Run the
 study. Each cell in <strong>Results</strong> opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot
@@ -1729,20 +1582,20 @@ view at the time of capture.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="microring.html"
+       href="drawing.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Tune a heated microring</p>
+        <p class="prev-next-title">Draw a project from scratch</p>
       </div>
     </a>
     <a class="right-next"
-       href="optical_feedback.html"
+       href="materials.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Optical heating and feedback</p>
+        <p class="prev-next-title">Material library</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

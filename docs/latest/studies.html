@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,11 +59,11 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Verification and design" href="engineering.html" />
-    <link rel="prev" title="Optical heating and feedback" href="optical_feedback.html" />
+    <link rel="prev" title="Preset studio" href="presets.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -182,16 +183,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -204,84 +198,11 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" current active">
-  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
-    Studies
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -428,16 +349,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -450,71 +364,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -619,31 +470,26 @@
 
 
 
-  
-
 <nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
   <p class="bd-links__title">
     
-    <a href="index.html">Documentation</a>
+    <a href="guide.html">User guide</a>
     
   </p>
-  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
-<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
-<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
-<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
-<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
-</div>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
   
 </nav></div>
     </div>
@@ -683,6 +529,9 @@
         <i class="fa-solid fa-house"></i>
       </a>
     </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Design and convergence</span></li>
   </ul>
 </nav>
@@ -705,8 +554,32 @@
   
   <section id="design-and-convergence">
 <h1>Design and convergence<a class="headerlink" href="#design-and-convergence" title="Link to this heading">#</a></h1>
+<section id="choose-a-study">
+<h2>Choose a study<a class="headerlink" href="#choose-a-study" title="Link to this heading">#</a></h2>
+<p>For one solution, use <strong>Solve</strong> directly. Open <strong>Study</strong> to change how
+the model is solved. The available controls depend on the physics.</p>
+<ul class="simple">
+<li><p><strong>Single</strong> solves the current inputs. For an optical mode search,
+check the wavelength, number of modes, target index and field order.</p></li>
+<li><p><strong>Steady</strong> and <strong>Transient</strong> appear for supported heat problems.
+Choose <strong>Transient</strong> to set the initial temperature, duration and steps.
+Flow studies use their own regime and recording controls.</p></li>
+<li><p><strong>Sweep</strong> varies a parameter over a range. For a compatible 3D TEM
+guide, select <strong>PML layers</strong> to compare output absorber thicknesses.</p></li>
+<li><p><strong>Optimize</strong> opens the design tools in 2D. In 3D, choose <strong>Search</strong>
+to rank designs or <strong>Slope</strong> to compare two endpoints. Open <strong>Design
+experiments</strong> for additional methods. Custom 3D equations open the
+design tools directly.</p></li>
+</ul>
+<p>Use <strong>Runs → Configurations</strong> to save 3D inputs before a solve. Use
+<strong>Keep as reference</strong> to retain solved data for comparison. After solving,
+open <strong>Results → Solution quality</strong> to inspect the available evidence or
+<strong>Results → Parameter slider</strong> to try a small change.</p>
+</section>
+<section id="compare-designs-and-meshes">
+<h2>Compare designs and meshes<a class="headerlink" href="#compare-designs-and-meshes" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>Open <strong>Directional coupler → Study → Optimization &amp; analysis</strong>.
+<li><p>Open <strong>Directional coupler → Study → Optimize</strong>.
 Choose <strong>Design grid</strong>. The first two controls vary both rail widths
 together and the edge-to-edge gap. Sliders show a schematic XY
 projection. The preview ignores Boolean clipping and depth.</p></li>
@@ -720,7 +593,7 @@ CSV before leaving the dialog. <strong>Use selected inputs</strong> copies that
 design to the editor. Solve to inspect the full fields. Use a smaller
 range around the new design for a finer search. Samples describe a
 finite grid and give no guarantee of a global optimum.</p></li>
-<li><p>For a mesh study, open <strong>Bragg reflector</strong>, choose <strong>Refine mesh</strong>
+<li><p>For a mesh study, open <strong>Bragg reflector</strong>, choose <strong>Mesh → Refine to target</strong>
 and select <strong>Transmission</strong>. The sequence starts at half the base
 resolution with up to eight levels, subject to resource limits.
 With output PML the longitudinal interval stays fixed. Two successive
@@ -735,6 +608,7 @@ Use <strong>Mesh → Feature spacing</strong> to increase subdivisions between p
 geometry anchors. This refines strips across the domain, including narrow
 gaps. Red triangles have quality below 0.1. Inspect the element count
 before starting a grid. The time estimate uses completed samples.</p>
+</section>
 <section id="multiphysics-experiments">
 <h2>Multiphysics experiments<a class="headerlink" href="#multiphysics-experiments" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -786,8 +660,7 @@ solids</strong> in plot settings to see where the cut crosses the model.</p>
 <section id="time-dependent-3d-heating">
 <h2>Time-dependent 3D heating<a class="headerlink" href="#time-dependent-3d-heating" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>Open <strong>Self-heating microbridge</strong>. In <strong>Study</strong>, select <strong>Time
-dependent</strong>. Set a duration of 1000 ns, 20 steps and an initial
+<li><p>Open <strong>Self-heating microbridge</strong>. In <strong>Study</strong>, select <strong>Transient</strong>. Set a duration of 1000 ns, 20 steps and an initial
 temperature of 293.15 K. The sink is fixed from the initial frame.</p></li>
 <li><p>Click <strong>Solve</strong>. Select <strong>Temperature</strong> and scrub the time bar.
 With the example defaults, the peak reaches about 308 K after
@@ -842,7 +715,7 @@ sink conditions match. The worker peak records the process lifetime.</p>
 </section>
 <section id="share-a-simulation-app">
 <h2>Share a simulation app<a class="headerlink" href="#share-a-simulation-app" title="Link to this heading">#</a></h2>
-<p>Open <strong>Study → Build simulation app</strong> in either model editor.
+<p>Open <strong>Publish → Build simulation app</strong> in either model editor.
 Choose which supported model parameters a reader can change, give
 each a descriptive label and set the limits in its displayed units.
 Preview a solve before choosing <strong>Save app</strong>. For a flow cell, expose
@@ -903,12 +776,12 @@ Use a fresh revision after local source changes with identical versions.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="optical_feedback.html"
+       href="presets.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Optical heating and feedback</p>
+        <p class="prev-next-title">Preset studio</p>
       </div>
     </a>
     <a class="right-next"
@@ -939,6 +812,8 @@ Use a fresh revision after local source changes with identical versions.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-a-study">Choose a study</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-designs-and-meshes">Compare designs and meshes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multiphysics-experiments">Multiphysics experiments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#publishing-a-study">Publishing a study</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-3d-heating">Time-dependent 3D heating</a></li>

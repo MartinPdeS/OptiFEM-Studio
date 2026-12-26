@@ -5,6 +5,16 @@ Search the home screen by model name and choose **Solve** or **Solve
 equations**. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.
 
+.. toctree::
+   :maxdepth: 1
+   :caption: Worked studies
+
+   Polarization in a biaxial guide <biaxial>
+   Eight engineering studies <flagships>
+   Digital laboratory <laboratory>
+   Heated microring <microring>
+   Optical heating and feedback <optical_feedback>
+
 Metamaterials and structured light
 ----------------------------------
 

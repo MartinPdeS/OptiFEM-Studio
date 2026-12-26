@@ -4,8 +4,8 @@ Verification and design
 Explore a design before solving
 -------------------------------
 
-Open **Current bottleneck**, select **Neck** and click **Check design sensitivity**
-in Geometry. Increase its height from 0.25 to 0.30 µm. Compare the original
+Open **Current bottleneck**, select **Neck** and choose **Study → Optimize → Sensitivity**.
+Studio returns to Geometry and starts a coarse comparison. Increase its height from 0.25 to 0.30 µm. Compare the original
 and current peak temperatures. Changing the width can open a gap at the
 contacts. Studio uses a bounding-box check to flag possible contact loss
 and skips those tests. Curved shapes can trigger conservative warnings.
@@ -15,7 +15,7 @@ one present when preview starts. After an edit settles, Studio reduces each
 free primitive dimension separately by 5% and ranks the absolute changes
 in the displayed quantity. The numbers are signed differences in its units.
 They include mesh effects. Bound dimensions and custom profiles are omitted
-from ranking. Turn preview off and on to reset the baseline.
+from ranking. Select **Stop design check** and start another check to reset the baseline.
 
 The preview uses at most 24 base intervals in 2D and six per axis in 3D.
 Local features can still add cells. It reuses up to 24 exact matching
@@ -58,7 +58,7 @@ Interpret periodic signals
   complete cycles, at least five samples per cycle and cycle lengths
   within 20% of their mean. Weak signals below 1% of inlet speed are
   rejected. Repeat with a different recording duration to check aliasing.
-* For a 3D wave or scattering study, choose **Parameter sweep** and
+* For a 3D wave or scattering study, choose **Study → Sweep** and
   **wavelength**. Studio looks for a transmission peak or dip, or a
   scattering peak. It estimates apparent Q as the sampled center wavelength
   divided by the interpolated width at half the excursion from the average
@@ -94,7 +94,7 @@ the value in a design. This comparison tests wavelength sampling only.
 Check a result before using it
 ------------------------------
 
-After a solve the **Checks** control displays a short assessment. Open
+After a solve **Results → Solution quality** displays a short assessment. Open
 it to review measured quantities and export a verification record.
 **Mesh unchecked** means there is no refinement history. **Refine**
 means the requested change criterion was not met. **Partial** indicates
@@ -125,7 +125,7 @@ error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated
 estimator.
 
-#. Open **Perforated bridge** in 3D and solve. Open **Review** and select
+#. Open **Perforated bridge** in 3D and solve. Open **Solution quality** and select
    **Joule power (W)** under **Adaptive refinement**. Leave the change
    target at 1% and click **Improve accuracy**.
 #. Reopen the quality panel on the resulting run. Read the value and element
@@ -155,7 +155,7 @@ For a new 3D study, select **Mesh → Adaptive** before pressing
 stored energy for electrostatics and Joule power for DC or Joule heating.
 In 2D, **Mesh → Adaptive** also supports modes, channels, transient
 heat and custom equations. See :doc:`drawing` for the quantities checked.
-Use **Checks** after a solve to choose another available observable.
+Use **Solution quality** after a solve to choose another available observable.
 Replace triangle-specific contacts with named surfaces first. Sweeps
 and transient 3D runs keep their own meshes.
 
@@ -186,7 +186,7 @@ Studio stores the parent mesh identity and split list for replay. Select
 starts a new sequence. The indicator estimates spatial variation in flux,
 so check displacement and peak stress separately.
 
-For regional verification from **Checks** without element refinement,
+For regional verification from **Solution quality** without element refinement,
 Studio ranks regions by summed contributions and targets enough regions
 to cover half of the total, including near ties. It uses global refinement
 between local steps and when the background dominates. If the proposed
@@ -228,7 +228,7 @@ The test requires improvement with refinement, a final error below
 Compare feasible designs
 ------------------------
 
-In **Study → Optimization & analysis → Design grid**, choose an objective
+In **Study → Optimize → Design grid**, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use **Monte Carlo** to sample
@@ -294,7 +294,7 @@ attached to cells or points before comparing values across interfaces.
 Optimize a design
 -----------------
 
-Open **Study → Optimization & analysis → Optimize**. Choose one or two
+Open **Study → Optimize**. Choose one or two
 independent inputs and a half range around each nominal value. Use
 **Maximize**, **Minimize** or **Target**. A target ranks designs by
 absolute deviation from the requested value. An optional limit rejects

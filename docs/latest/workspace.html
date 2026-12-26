@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,12 +59,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Material library" href="materials.html" />
-    <link rel="prev" title="Experiments in 2D and 3D" href="examples.html" />
+    <link rel="next" title="Draw a project from scratch" href="drawing.html" />
+    <link rel="prev" title="User guide" href="guide.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -183,16 +184,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -204,85 +198,12 @@
 </li>
 
 
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    Workspace
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -429,16 +350,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -450,72 +364,9 @@
 </li>
 
 
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    Workspace
-  </a>
-</li>
-
-
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -620,31 +471,26 @@
 
 
 
-  
-
 <nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
   <p class="bd-links__title">
     
-    <a href="index.html">Documentation</a>
+    <a href="guide.html">User guide</a>
     
   </p>
-  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Workspace</a></li>
-<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
-<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
-<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
-</div>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
   
 </nav></div>
     </div>
@@ -684,6 +530,9 @@
         <i class="fa-solid fa-house"></i>
       </a>
     </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Workspace and project files</span></li>
   </ul>
 </nav>
@@ -723,7 +572,7 @@ runs one solve with its own inputs. Review completed solutions in
 <strong>Runs</strong>. Stopping keeps unfinished snapshots available for another run.</p></li>
 <li><p><strong>Diagnostics</strong> shows model issues and numerical evidence from the
 current mesh or solution. Use a review action to reach the relevant
-settings. Open <strong>Checks</strong> for verification and refinement studies.</p></li>
+settings. Open <strong>Results → Solution quality</strong> for verification and refinement studies.</p></li>
 </ul>
 <p>Select the active tab again or press Escape to minimize it. Drag the
 upper edge to resize. The panel shares the settings column on desktop
@@ -785,7 +634,7 @@ Studio solves the original inputs and leaves the new view in place.
 Open <strong>Runs</strong> to inspect the result. <strong>Earlier inputs</strong> marks a run that
 differs from your current model. Keep the browser tab open until the run
 finishes. <strong>Stop</strong> cancels the calculation.</p>
-<p>For solved fields, <strong>Checks</strong> flags heat imbalance above 1%, scattering
+<p>For solved fields, <strong>Solution quality</strong> flags heat imbalance above 1%, scattering
 energy mismatch above 3% and reflected plus transmitted port power over
 100.1% of the incident power when those measurements are available.
 A green check means no issue was detected by these tests. Refine the
@@ -834,7 +683,7 @@ reaction to 1, source to 2 and both X boundaries to <strong>Flux</strong> with
 value 0. Its exact solution is the constant 2.</p></li>
 <li><p>Select <strong>u</strong>, set the coefficient of <strong>v</strong> to 3 and the source
 to 6. The coupling balances the source. Solve and verify both means
-and the relative residual in <strong>Checks</strong>.</p></li>
+and the relative residual in <strong>Solution quality</strong>.</p></li>
 <li><p>Change a material’s diffusion, reaction or source to introduce a
 regional override. Region numbers follow material layers in drawing
 order, starting with background 0. Review overrides after reordering
@@ -892,20 +741,20 @@ rasterized WebGL plot. Image width and title size are configurable.</p></li>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="examples.html"
+       href="guide.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Experiments in 2D and 3D</p>
+        <p class="prev-next-title">User guide</p>
       </div>
     </a>
     <a class="right-next"
-       href="materials.html"
+       href="drawing.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Material library</p>
+        <p class="prev-next-title">Draw a project from scratch</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

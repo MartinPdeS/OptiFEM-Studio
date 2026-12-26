@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -57,12 +58,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Tune a heated microring" href="microring.html" />
-    <link rel="prev" title="Material library" href="materials.html" />
+    <link rel="next" title="Solve a three-dimensional volume" href="volume.html" />
+    <link rel="prev" title="Workspace and project files" href="workspace.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -182,16 +183,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -204,84 +198,11 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" current active">
-  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -428,16 +349,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -450,71 +364,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -619,31 +470,26 @@
 
 
 
-  
-
 <nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
   <p class="bd-links__title">
     
-    <a href="index.html">Documentation</a>
+    <a href="guide.html">User guide</a>
     
   </p>
-  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
-<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
-<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">2D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design</a></li>
-<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
-</div>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
   
 </nav></div>
     </div>
@@ -683,6 +529,9 @@
         <i class="fa-solid fa-house"></i>
       </a>
     </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Draw a project from scratch</span></li>
   </ul>
 </nav>
@@ -772,14 +621,14 @@ these copies. Save an archive for a portable backup.</p>
 Studio creates a named length in µm. Keep expressions for dependent
 dimensions in the parameter editor. The slider lists literal lengths
 and supported study inputs.</p></li>
-<li><p>Solve a baseline. Open <strong>Study → Parameter slider</strong> and choose the
+<li><p>Solve a baseline. Open <strong>Results → Parameter slider</strong> and choose the
 input. Move the slider to preview a change within 25% of its current
 value. For a zero starting value the interval is ±0.25 in the displayed
 unit. <strong>Apply change</strong> updates the model.</p></li>
 <li><p>Enable <strong>Solve on apply</strong> for a single solve after applying the edit.
 For quick models you can also turn on <strong>Apply on slider release</strong>.
 Check the model if an edit fails validation. Use <strong>Queue → Add current model</strong>
-to keep a copy. In 3D, you can also name the study under <strong>Configurations</strong> and
+to keep a copy. In 3D, you can also name the study under <strong>Runs → Configurations</strong> and
 press <strong>+</strong>.</p></li>
 </ol>
 <p><strong>Runs</strong> marks earlier inputs. In 2D, selecting a run loads
@@ -840,12 +689,16 @@ appears beside regions with a manual spacing.</p>
 <p><strong>Mesh quality</strong> shows the element and node counts, the distribution
 of mean ratios and how many elements fall below 0.1. Hover over a
 histogram bin to read its count in the status bar.</p>
+<p>On supported engines, Studio first moves free interior vertices and swaps
+triangle diagonals inside a single material. These automatic passes keep
+the fitted interface edges and triangle count unchanged.</p>
 <p>Red outlines mark triangles below 0.1. <strong>Refine highlighted</strong> bisects
 their longest edges and splits neighbours that share those edges. This
 keeps the mesh conforming without extending grid strips across the domain.
-Each pass rechecks the mesh when you solve. Selecting a density preset
-resets these passes. Check the minimum before and after each pass and
-use <strong>Undo</strong> if shapes get worse. Finer cells can still be slender.</p>
+Studio repairs the children and discards a split if the minimum drops
+or the number of triangles below 0.1 increases. If the mesh stays the
+same, try a different base density or refine the nearby region.
+Selecting a density preset resets these passes.</p>
 <p>Select a triangle in <strong>Mesh</strong> for its area, quality and node numbers.
 In 3D, choose <strong>Quality</strong> and move a <strong>Section</strong> through the mesh to
 check the shape of interior tetrahedra. Mesh warnings are preliminary
@@ -1127,7 +980,7 @@ Choose <strong>Mode 2</strong> to inspect the other solution. The field selector
 the same quantity and component across modes. Selecting a field or changing
 the phase uses stored complex samples without launching a solve.</p>
 <ul class="simple">
-<li><p><strong>E</strong> and <strong>H</strong> show electric and magnetic fields. <strong>Total</strong> gives the
+<li><p><strong>E</strong> and <strong>H</strong> show electric and magnetic fields. <strong>Norm</strong> gives the
 vector norm. Select x, y or z for magnitude, signed real or imaginary
 part, or phase in radians. <strong>Phase</strong> wraps at ±π. The display uses zero
 for a zero phasor where the phase is undefined.</p></li>
@@ -1186,7 +1039,7 @@ faster. Both temperature and heat flux use a fixed colour range across
 time for each field. Domain limits and probes follow the current frame.
 Saving an .ofem archive keeps the time history and selected frame.</p>
 <p>To use another 2D heat model, enable heat transfer alone and choose
-<strong>Study → Time dependent</strong>. Set the duration in ns and adjust the number
+<strong>Study → Transient</strong>. Set the duration in ns and adjust the number
 of equal steps. In <strong>Physics</strong>, set the initial temperature in K.
 <strong>Two pulses</strong> adds Gaussian peaks of 100 K and 60 K to that baseline.
 The spots scale with the domain. In the 6 × 3 µm example their centres
@@ -1317,20 +1170,20 @@ creates a fresh model without material or boundary assignments.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="materials.html"
+       href="workspace.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Material library</p>
+        <p class="prev-next-title">Workspace and project files</p>
       </div>
     </a>
     <a class="right-next"
-       href="microring.html"
+       href="volume.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Tune a heated microring</p>
+        <p class="prev-next-title">Solve a three-dimensional volume</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

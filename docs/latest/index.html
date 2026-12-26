@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptiFEM Studio &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>OptiFEM Studio &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -61,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -182,15 +183,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -203,84 +197,11 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -426,15 +347,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -447,71 +361,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="engineering.html">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -636,7 +487,7 @@
 
 <section class="mpd-hero">
   <div class="mpd-intro">
-    <div class="mpd-kicker">Finite element simulation<span>0.24.0</span></div>
+    <div class="mpd-kicker">Finite element simulation<span>0.25.0</span></div>
     <h1>OptiFEM Studio</h1>
     <p>Build a 2D cross section or 3D volume, inspect the mesh and compare fields in your browser.</p>
     <div class="mpd-actions">
@@ -657,29 +508,31 @@
   
   <section id="optifem-studio">
 <h1>OptiFEM Studio<a class="headerlink" href="#optifem-studio" title="Link to this heading">#</a></h1>
-<p>Where does a wire heat up when you narrow its cross section? How much does
-that heating change the current? The <a class="reference internal" href="examples.html"><span class="doc">microbridge example</span></a>
-lets you switch between fixed and temperature-dependent resistivity and
-compare both solutions on the same grid.</p>
-<section id="choose-a-starting-point">
-<h2>Choose a starting point<a class="headerlink" href="#choose-a-starting-point" title="Link to this heading">#</a></h2>
-<ul class="simple">
-<li><p><strong>First time here?</strong> <a class="reference internal" href="getting_started.html"><span class="doc">Install Studio and solve a model</span></a>.</p></li>
-<li><p><strong>Looking for a worked problem?</strong> <a class="reference internal" href="flagships.html"><span class="doc">Explore eight engineering studies</span></a>.</p></li>
-<li><p><strong>Want to experiment?</strong> <a class="reference internal" href="laboratory.html"><span class="doc">Run the digital laboratory</span></a>.</p></li>
-<li><p><strong>Following particles?</strong> <a class="reference internal" href="examples.html#turbulent-flow-study"><span class="std std-ref">Study a turbulent channel</span></a> or <a class="reference internal" href="laboratory.html"><span class="doc">explore 3D focusing</span></a>.</p></li>
-<li><p><strong>Modeling optical heating?</strong> <a class="reference internal" href="optical_feedback.html"><span class="doc">Compare three feedback studies</span></a>.</p></li>
-<li><p><strong>Designing a waveguide?</strong> <a class="reference internal" href="drawing.html"><span class="doc">Draw a cross section</span></a> and <a class="reference internal" href="studies.html"><span class="doc">compare designs</span></a>.</p></li>
-<li><p><strong>Working with electrodes or heat sinks?</strong> <a class="reference internal" href="volume.html"><span class="doc">Assign surfaces in 3D</span></a>.</p></li>
-<li><p><strong>Sharing a simulation?</strong> <a class="reference internal" href="workspace.html"><span class="doc">Save a project or export results</span></a>.</p></li>
-</ul>
-<p>Studio aims to provide an open-source equivalent of COMSOL Multiphysics
-for optics and coupled physics. The browser handles editing and visualization.
-The <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/">OptiFEM engine</a>
-solves the equations on your machine. Studio uses its own project format
-and cannot open COMSOL files.</p>
 <div class="toctree-wrapper compound">
 </div>
+<section id="choose-a-starting-point">
+<h2>Choose a starting point<a class="headerlink" href="#choose-a-starting-point" title="Link to this heading">#</a></h2>
+<nav class="study-paths" aria-label="Featured simulations">
+  <a href="biaxial.html"><img src="_static/biaxial-field.png" alt="Signed electric field and polarization arrows in a crystal guide"><span>2D · Photonics</span><strong>Rotate a guided mode</strong>Change the crystal tensor and compare polarization in two modes.</a>
+  <a href="optical_feedback.html"><img src="_static/laser-heated-bead.png" alt="Heated bead and a section of its tetrahedral mesh"><span>3D · Optical heating</span><strong>Heat a nanoparticle</strong>Halve the light intensity and predict the temperature rise.</a>
+  <a href="laboratory.html"><img src="_static/wake-laboratory.png" alt="Alternating vorticity in the wake of a cylinder"><span>Laboratory · Fluidics</span><strong>Follow a cylinder wake</strong>Compare velocity fields and check drag across three resolutions.</a>
+</nav></section>
+<section id="build-your-own-study">
+<h2>Build your own study<a class="headerlink" href="#build-your-own-study" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p><strong>Choose the model.</strong> <a class="reference internal" href="drawing.html"><span class="doc">Draw a cross section</span></a> for a guided
+mode or <a class="reference internal" href="volume.html"><span class="doc">build a volume</span></a> when the end faces matter.</p></li>
+<li><p><strong>Set the physical inputs.</strong> <a class="reference internal" href="materials.html"><span class="doc">Assign materials</span></a>,
+select the physics and inspect the boundary conditions before solving.</p></li>
+<li><p><strong>Compare solutions.</strong> Use <strong>Keep as reference</strong>, change one input and
+solve again. <a class="reference internal" href="studies.html"><span class="doc">Check mesh sensitivity</span></a> before interpreting
+the difference.</p></li>
+<li><p><strong>Share the evidence.</strong> <a class="reference internal" href="workspace.html"><span class="doc">Save the project and export the field</span></a> with units, mesh settings and the measured quantity.</p></li>
+</ol>
+<p>Studio aims to provide an open-source alternative to COMSOL Multiphysics
+for optics and coupled physics. The browser handles editing and visualization.
+The <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/">OptiFEM engine</a>
+solves locally. Studio uses its own project format and cannot open COMSOL files.</p>
 </section>
 </section>
 

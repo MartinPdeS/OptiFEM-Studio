@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.24.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.25.0 documentation</title>
   
   
   
@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
   <!-- So that users can add custom icons -->
   <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
@@ -40,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a46557d5"></script>
+    <script src="_static/documentation_options.js?v=c0aa8791"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.24.0" />
+  <meta name="docsearch:version" content="0.25.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -182,16 +183,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -204,84 +198,11 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
-            <li class="nav-item dropdown">
-                <button class="btn dropdown-toggle nav-item" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false"
-                aria-controls="pst-nav-more-links">
-                    More
-                </button>
-                <ul id="pst-nav-more-links" class="dropdown-menu">
-                    
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class=" current active">
-  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
-    Verification and design
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class=" ">
-  <a class="nav-link dropdown-item nav-internal" href="presets.html">
-    Optical presets
-  </a>
-</li>
-
-                </ul>
-            </li>
-            
   </ul>
 </nav></div>
       
@@ -428,16 +349,9 @@
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="flagships.html">
-    Flagship studies
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="laboratory.html">
-    Digital laboratory
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User guide
   </a>
 </li>
 
@@ -450,71 +364,8 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="workspace.html">
-    Workspace
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="materials.html">
-    Material library
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="drawing.html">
-    2D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="microring.html">
-    Heated microring
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="volume.html">
-    3D models
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="optical_feedback.html">
-    Optical feedback
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="studies.html">
-    Studies
-  </a>
-</li>
-
-
-<li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#" aria-current="page">
-    Verification and design
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="capabilities.html">
-    Capability matrix
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="presets.html">
-    Optical presets
+  <a class="nav-link nav-internal" href="developers.html">
+    Developers
   </a>
 </li>
 
@@ -619,31 +470,26 @@
 
 
 
-  
-
 <nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
   <p class="bd-links__title">
     
-    <a href="index.html">Documentation</a>
+    <a href="guide.html">User guide</a>
     
   </p>
-  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagships.html">Flagship studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace</a></li>
-<li class="toctree-l1"><a class="reference internal" href="materials.html">Material library</a></li>
-<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume.html">3D models</a></li>
-<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical feedback</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
-<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Verification and design</a></li>
-<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capability matrix</a></li>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
 <li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
 </ul>
-</div>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
   
 </nav></div>
     </div>
@@ -683,6 +529,9 @@
         <i class="fa-solid fa-house"></i>
       </a>
     </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Verification and design</span></li>
   </ul>
 </nav>
@@ -707,8 +556,8 @@
 <h1>Verification and design<a class="headerlink" href="#verification-and-design" title="Link to this heading">#</a></h1>
 <section id="explore-a-design-before-solving">
 <h2>Explore a design before solving<a class="headerlink" href="#explore-a-design-before-solving" title="Link to this heading">#</a></h2>
-<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and click <strong>Check design sensitivity</strong>
-in Geometry. Increase its height from 0.25 to 0.30 µm. Compare the original
+<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and choose <strong>Study → Optimize → Sensitivity</strong>.
+Studio returns to Geometry and starts a coarse comparison. Increase its height from 0.25 to 0.30 µm. Compare the original
 and current peak temperatures. Changing the width can open a gap at the
 contacts. Studio uses a bounding-box check to flag possible contact loss
 and skips those tests. Curved shapes can trigger conservative warnings.</p>
@@ -717,7 +566,7 @@ one present when preview starts. After an edit settles, Studio reduces each
 free primitive dimension separately by 5% and ranks the absolute changes
 in the displayed quantity. The numbers are signed differences in its units.
 They include mesh effects. Bound dimensions and custom profiles are omitted
-from ranking. Turn preview off and on to reset the baseline.</p>
+from ranking. Select <strong>Stop design check</strong> and start another check to reset the baseline.</p>
 <p>The preview uses at most 24 base intervals in 2D and six per axis in 3D.
 Local features can still add cells. It reuses up to 24 exact matching
 estimates in the current editor. Changing a shape recomputes the estimate.
@@ -758,7 +607,7 @@ uses the cylinder diameter and peak inlet speed. The estimate needs two
 complete cycles, at least five samples per cycle and cycle lengths
 within 20% of their mean. Weak signals below 1% of inlet speed are
 rejected. Repeat with a different recording duration to check aliasing.</p></li>
-<li><p>For a 3D wave or scattering study, choose <strong>Parameter sweep</strong> and
+<li><p>For a 3D wave or scattering study, choose <strong>Study → Sweep</strong> and
 <strong>wavelength</strong>. Studio looks for a transmission peak or dip, or a
 scattering peak. It estimates apparent Q as the sampled center wavelength
 divided by the interpolated width at half the excursion from the average
@@ -798,7 +647,7 @@ the value in a design. This comparison tests wavelength sampling only.</p>
 </section>
 <section id="check-a-result-before-using-it">
 <h2>Check a result before using it<a class="headerlink" href="#check-a-result-before-using-it" title="Link to this heading">#</a></h2>
-<p>After a solve the <strong>Checks</strong> control displays a short assessment. Open
+<p>After a solve <strong>Results → Solution quality</strong> displays a short assessment. Open
 it to review measured quantities and export a verification record.
 <strong>Mesh unchecked</strong> means there is no refinement history. <strong>Refine</strong>
 means the requested change criterion was not met. <strong>Partial</strong> indicates
@@ -826,7 +675,7 @@ error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated
 estimator.</p>
 <ol class="arabic">
-<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. Open <strong>Review</strong> and select
+<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. Open <strong>Solution quality</strong> and select
 <strong>Joule power (W)</strong> under <strong>Adaptive refinement</strong>. Leave the change
 target at 1% and click <strong>Improve accuracy</strong>.</p></li>
 <li><p>Reopen the quality panel on the resulting run. Read the value and element
@@ -876,7 +725,7 @@ mesh-quality warning keeps the overall assessment at <strong>Review</strong>.</s
 stored energy for electrostatics and Joule power for DC or Joule heating.
 In 2D, <strong>Mesh → Adaptive</strong> also supports modes, channels, transient
 heat and custom equations. See <a class="reference internal" href="drawing.html"><span class="doc">Draw a project from scratch</span></a> for the quantities checked.
-Use <strong>Checks</strong> after a solve to choose another available observable.
+Use <strong>Solution quality</strong> after a solve to choose another available observable.
 Replace triangle-specific contacts with named surfaces first. Sweeps
 and transient 3D runs keep their own meshes.</p>
 <p>Studio tries up to four meshes. On an interior face it squares the jump
@@ -903,7 +752,7 @@ Studio stores the parent mesh identity and split list for replay. Select
 <strong>Coarsen one level</strong> to undo a pass. Changing the geometry or base grid
 starts a new sequence. The indicator estimates spatial variation in flux,
 so check displacement and peak stress separately.</p>
-<p>For regional verification from <strong>Checks</strong> without element refinement,
+<p>For regional verification from <strong>Solution quality</strong> without element refinement,
 Studio ranks regions by summed contributions and targets enough regions
 to cover half of the total, including near ties. It uses global refinement
 between local steps and when the background dominates. If the proposed
@@ -940,7 +789,7 @@ The test requires improvement with refinement, a final error below
 </section>
 <section id="compare-feasible-designs">
 <h2>Compare feasible designs<a class="headerlink" href="#compare-feasible-designs" title="Link to this heading">#</a></h2>
-<p>In <strong>Study → Optimization &amp; analysis → Design grid</strong>, choose an objective
+<p>In <strong>Study → Optimize → Design grid</strong>, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use <strong>Monte Carlo</strong> to sample
@@ -997,7 +846,7 @@ attached to cells or points before comparing values across interfaces.</p>
 </section>
 <section id="optimize-a-design">
 <h2>Optimize a design<a class="headerlink" href="#optimize-a-design" title="Link to this heading">#</a></h2>
-<p>Open <strong>Study → Optimization &amp; analysis → Optimize</strong>. Choose one or two
+<p>Open <strong>Study → Optimize</strong>. Choose one or two
 independent inputs and a half range around each nominal value. Use
 <strong>Maximize</strong>, <strong>Minimize</strong> or <strong>Target</strong>. A target ranks designs by
 absolute deviation from the requested value. An optional limit rejects
