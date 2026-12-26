@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.23.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.24.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=417b6048"></script>
+    <script src="_static/documentation_options.js?v=a46557d5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.23.0" />
+  <meta name="docsearch:version" content="0.24.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -778,8 +778,8 @@ value. For a zero starting value the interval is ±0.25 in the displayed
 unit. <strong>Apply change</strong> updates the model.</p></li>
 <li><p>Enable <strong>Solve on apply</strong> for a single solve after applying the edit.
 For quick models you can also turn on <strong>Apply on slider release</strong>.
-Check the model if an edit fails validation. In 2D, use <strong>Queue → Add current model</strong>
-to keep a copy. In 3D, name the study under <strong>Configurations</strong> and
+Check the model if an edit fails validation. Use <strong>Queue → Add current model</strong>
+to keep a copy. In 3D, you can also name the study under <strong>Configurations</strong> and
 press <strong>+</strong>.</p></li>
 </ol>
 <p><strong>Runs</strong> marks earlier inputs. In 2D, selecting a run loads
@@ -1122,6 +1122,35 @@ from Studio to refresh the resolved dimensions and dispersive indices.</p>
 </section>
 <section id="inspect-and-export-fields">
 <h2>Inspect and export fields<a class="headerlink" href="#inspect-and-export-fields" title="Link to this heading">#</a></h2>
+<p>Open <strong>Biaxial guide</strong>, solve and choose <strong>Results → E → x → Real</strong>.
+Choose <strong>Mode 2</strong> to inspect the other solution. The field selector keeps
+the same quantity and component across modes. Selecting a field or changing
+the phase uses stored complex samples without launching a solve.</p>
+<ul class="simple">
+<li><p><strong>E</strong> and <strong>H</strong> show electric and magnetic fields. <strong>Total</strong> gives the
+vector norm. Select x, y or z for magnitude, signed real or imaginary
+part, or phase in radians. <strong>Phase</strong> wraps at ±π. The display uses zero
+for a zero phasor where the phase is undefined.</p></li>
+<li><p><strong>Real</strong> starts at zero degrees. Press <strong>Play phase</strong> or drag the angle
+to display the real part of the phasor multiplied by exp(−iθ). At 90°
+this is the imaginary part. The color range stays fixed through the cycle.</p></li>
+<li><p><strong>S</strong> is the time-averaged Poynting vector ½ Re(E × H*), in W/m².
+<strong>Intensity</strong> is <code class="docutils literal notranslate"><span class="pre">|E|²</span></code> in V²/m². <strong>Energy</strong> is the cycle-averaged
+electromagnetic energy density in J/m³ for supported lossless,
+nondispersive models. It includes both electric and magnetic terms.</p></li>
+<li><p>The polarization ellipse shows transverse E at the last probe cell or
+the cell of peak <code class="docutils literal notranslate"><span class="pre">|E|</span></code>. TE and TM report the x and y shares of integrated
+transverse electric intensity. These are polarization indicators for
+hybrid modes. Confinement gives the fraction of integrated <code class="docutils literal notranslate"><span class="pre">|E|²</span></code> in all
+non-background regions.</p></li>
+<li><p>The download icon beside the field name exports the displayed component
+and angle at each cell centroid. Coordinates are in µm. Use <strong>Probes</strong>,
+<strong>Profile</strong> and <strong>Integrals</strong> for local measurements.</p></li>
+</ul>
+<p>The eigenmode solver chooses the overall complex phase and normalization.
+Absolute amplitudes, power flow and energy density use this normalization.
+Check phase alignment and mode identity before subtracting independent
+solutions. In particular, a sign flip can represent the same mode.</p>
 <p>Select a field in <strong>Results</strong>. The first buttons above the viewport
 switch views in place. Press Escape to return to <strong>Map</strong>.</p>
 <ul class="simple">
@@ -1133,7 +1162,7 @@ sliders icon for color and contour settings. For a line cut, open
 Rotate it by dragging. The surface samples triangles on a grid with 224
 points along the longer axis. <strong>Interpolate</strong> uses area-weighted nodal
 averages and can blur jumps at interfaces.</p></li>
-<li><p>For optical modes, <strong>Phase</strong> shows transverse E or H arrows. Play the
+<li><p>For optical modes, <strong>Vectors</strong> shows transverse E or H arrows. Play the
 phase or adjust it manually. Arrow lengths are scaled for display and
 the overall phase is arbitrary.</p></li>
 <li><p>With two compatible fields in comparison, <strong>Δ field</strong> subtracts the
@@ -1141,9 +1170,9 @@ reference. <strong>Δ / peak (%)</strong> normalizes by its peak absolute value.
 <strong>Δ / local (%)</strong> uses the local absolute reference on a common grid,
 masking samples at or below one billionth of the peak.</p></li>
 <li><p>Find particle paths and detector crossings in <strong>Publish</strong>.</p></li>
-<li><p>In <strong>Surface</strong>, <strong>Phase</strong> or <strong>Δ / local (%)</strong>, open <strong>Export</strong> to save
+<li><p>In <strong>Surface</strong>, <strong>Vectors</strong> or <strong>Δ / local (%)</strong>, open <strong>Export</strong> to save
 the viewport as <strong>SVG</strong>. Raster maps and WebGL surfaces can appear as
-embedded images. <strong>Phase</strong> also offers <strong>Animated SVG</strong>.
+embedded images. <strong>Vectors</strong> also offers <strong>Animated SVG</strong>.
 <strong>Print / PDF</strong> opens the browser print dialog.
 Choose landscape and enable background graphics for a dark theme.</p></li>
 </ul>
@@ -1186,9 +1215,46 @@ Adjacent fixed faces must agree at shared corners.</p>
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes and 4–256 long-axis subdivisions with a ceiling of 180,000 triangles, subject to available memory.
-The optical solver limits the triangle count times the squared order to
-26,000. The solver uses straight segments for curved interfaces.</p>
+The editor supports up to 24 shapes. Non-optical studies allow 4–256
+long-axis subdivisions and at most 180,000 triangles, subject to available
+memory and physics-specific limits. Curved interfaces use straight segments.</p>
+</section>
+<section id="edit-a-crystal">
+<h2>Edit a crystal<a class="headerlink" href="#edit-a-crystal" title="Link to this heading">#</a></h2>
+<p>Open <strong>Biaxial guide → Materials → Crystal</strong>. Under <strong>Optical properties</strong>
+the left column gives the diagonal entries of the relative permittivity
+tensor. The right column gives the three independent off-diagonal entries.
+These quantities are dimensionless. Change εxy from 0.26 to 0.12 and press
+Enter. Studio updates εyx to match and rejects changes that would make the
+tensor non-positive-definite. Solve again and compare the two effective
+indices and field components. This edits the assigned region only. To
+keep a starting result, choose <strong>Keep as reference</strong> before editing.</p>
+</section>
+<section id="plan-a-2d-optical-solve">
+<h2>Plan a 2D optical solve<a class="headerlink" href="#plan-a-2d-optical-solve" title="Link to this heading">#</a></h2>
+<p>Open <strong>Mesh → Resource limits</strong>. The preview reports estimated peak memory,
+the available per-job budget, a rough single-thread solve time and the
+triangle count that fits. Studio uses 40% of currently available RAM by
+default. Set <strong>Available RAM share</strong> from 5 to 80% to override this for the
+project. If RAM cannot be queried, Studio assumes 2 GiB available. Leave
+room for other applications and simultaneous solves.</p>
+<p>The optical resolution input accepts 4–2,048 long-axis intervals. The
+actual triangle limit depends on free RAM, field order and the number
+of requested modes. A density request above budget is reduced in the
+preview. Raising the budget allows a subsequent higher resolution request.
+A solve checks memory again and can decline a mesh if less RAM is available.
+No mesh is silently coarsened at solve time.</p>
+<p>To reproduce the reference workload, run
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">tools/optical_benchmark.py</span></code> from the checkout. This solves for
+one linear mode at 1,550 nm on a 500 × 220 nm silicon strip in a 4 × 4 µm
+domain. Each target uses a fresh process. Times exclude meshing and
+browser transfer. Peak resident memory is sampled every 50 ms.</p>
+<p>On one arm64 Mac with OptiFEM 0.29.0, single runs at 50,880 and 100,800
+triangles took 10.4 and 32.5 seconds and peaked at 863 and 1,576 MiB.
+The memory watchdog stopped the 250,000 and 500,000 targets. These
+measurements provide planning estimates only. Geometry, matrix fill,
+convergence and hardware can substantially change the cost. Check mesh
+convergence separately before relying on a result.</p>
 </section>
 <section id="refine-and-compare-a-region">
 <h2>Refine and compare a region<a class="headerlink" href="#refine-and-compare-a-region" title="Link to this heading">#</a></h2>
@@ -1218,6 +1284,23 @@ The wake and turbulent mean solvers have their own closures.
 Check time and grid resolution before interpreting turbulent structures.
 Studio tracers remain one-way. Two-way particle feedback is available
 through the engine API.</p>
+</section>
+<section id="edit-vertices-and-exchange-layouts">
+<h2>Edit vertices and exchange layouts<a class="headerlink" href="#edit-vertices-and-exchange-layouts" title="Link to this heading">#</a></h2>
+<p>Select a polygon and drag a circular vertex handle or a straight edge.
+The other vertices stay fixed. Studio keeps the last convex outline
+inside the domain. Release bound dimensions before editing the perimeter.
+With snapping enabled, new polygon segments can target centers, straight
+edge intersections, circle–circle and line–ellipse intersections and tangent points from
+the previous vertex to a circle or ellipse. Hold Alt to bypass snapping.</p>
+<p>Use <strong>Ctrl+K</strong> or <strong>Command+K</strong> and select <strong>Export GDSII</strong>. Export
+writes a single cell of visible independent rectangles and convex
+polygons on a 1 nm grid. Use up to 24 boundaries of 3–16 vertices.
+Imported names of the form <strong>Layer 42 · 1</strong> retain layer 42. Other
+profiles receive sequential layer numbers. Datatype is zero. Boolean
+groups and curves require conversion before export. Reopen the file
+with <strong>Open</strong> to check dimensions. Import recenters the layout and
+creates a fresh model without material or boundary assignments.</p>
 </section>
 </section>
 
@@ -1286,8 +1369,11 @@ through the engine API.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-and-export-fields">Inspect and export fields</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-heat-transfer">Time-dependent heat transfer</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#coupling-and-limits">Coupling and limits</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-crystal">Edit a crystal</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plan-a-2d-optical-solve">Plan a 2D optical solve</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#refine-and-compare-a-region">Refine and compare a region</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#channel-viscosity">Channel viscosity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-vertices-and-exchange-layouts">Edit vertices and exchange layouts</a></li>
 </ul>
   </nav></div>
 

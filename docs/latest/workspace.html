@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.23.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.24.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=417b6048"></script>
+    <script src="_static/documentation_options.js?v=a46557d5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.23.0" />
+  <meta name="docsearch:version" content="0.24.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -714,7 +714,22 @@ The six-interval wavelength and half-wavelength absorber checks are
 heuristics. They do not measure numerical error. Resource estimates depend
 on the study. A worker peak is a measurement from a completed run.</p>
 <p>Hover over a control or focus it with the keyboard to see what it changes
-in the bottom bar. If a 2D solve fails, <strong>Diagnostics</strong> opens with the
+in the bottom bar. Both editors have the same three activity tabs.</p>
+<ul class="simple">
+<li><p><strong>Console</strong> shows time-stamped solver progress, completions and errors.</p></li>
+<li><p><strong>Queue</strong> takes a snapshot with <strong>Add current model</strong>. Edit the design
+and add another snapshot, then select <strong>Start queue</strong>. Each snapshot
+runs one solve with its own inputs. Review completed solutions in
+<strong>Runs</strong>. Stopping keeps unfinished snapshots available for another run.</p></li>
+<li><p><strong>Diagnostics</strong> shows model issues and numerical evidence from the
+current mesh or solution. Use a review action to reach the relevant
+settings. Open <strong>Checks</strong> for verification and refinement studies.</p></li>
+</ul>
+<p>Select the active tab again or press Escape to minimize it. Drag the
+upper edge to resize. The panel shares the settings column on desktop
+and opens above the footer when space is limited. Saving a project
+includes pending snapshots and recent console entries.</p>
+<p>If a 2D solve fails, <strong>Diagnostics</strong> opens with the
 problem and the next step. For a short wake recording, select <strong>Study →
 Duration</strong> to focus the input. Enter the suggested time with its unit
 and solve again. Expand <strong>Numerical details</strong> to inspect the failed limits.</p>

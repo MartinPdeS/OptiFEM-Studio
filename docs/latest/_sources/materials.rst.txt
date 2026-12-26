@@ -1,6 +1,18 @@
 Material library
 ================
 
+Edit a region
+-------------
+
+Select a region in **Materials** and edit its active properties directly.
+Press Enter to apply an edit or Escape to cancel. In 2D each region has its
+own copy. In 3D a shared material updates all regions using it. To change
+just one, duplicate the material in **Project materials** and assign the copy.
+
+For a wavelength-dependent index, **Use constant values** replaces the
+model with the current values. Subsequent wavelength changes will leave
+those values fixed. Undo restores the original model.
+
 Try a gold sphere
 -----------------
 

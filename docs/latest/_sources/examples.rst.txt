@@ -5,6 +5,67 @@ Search the home screen by model name and choose **Solve** or **Solve
 equations**. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.
 
+Metamaterials and structured light
+----------------------------------
+
+Select **Metamaterials** in the home screen physics filter for four optical
+arrays and two thermal devices. Save a baseline with **Keep as reference**,
+change one parameter under **Geometry → Parameters**, then solve again.
+For the thermal devices, edit the solids directly.
+
+The four 3D Maxwell studies use a 1.2 µm TEM excitation and lossless
+dielectric bars with refractive index 2.4. Each thumbnail pairs the solid
+with a transverse electric field magnitude slice. Transmission below is
+the fraction of incident power in the transmitted TEM mode before and
+after each edit. The initial mesh has 8,640 tetrahedra. Studio fits the
+mesh to the edited geometry.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 31 48 21
+
+   * - Example
+     - Experiment
+     - Transmission
+   * - Split-ring metamaterial
+     - Change **gap** from 40 nm to 0 nm to close all four rings.
+     - 94.0% → 92.0%
+   * - Asymmetric metasurface
+     - Increase **bar** from 120 nm to 200 nm to restore equal lengths.
+     - 91.4% → 85.9%
+   * - Fishnet metamaterial
+     - Double **rail** from 40 nm to 80 nm to narrow the apertures.
+     - 85.5% → 65.8%
+   * - Crossed bilayer grating
+     - Reduce **spacing** from 160 nm to 80 nm to bring the layers into contact.
+     - 93.2% → 87.9%
+
+These are finite structures in a guide. The numbers are regression
+references for the supplied discretization. They do not establish bulk
+effective properties, negative refraction or a resonance. The initial ring
+gap spans one cell. Refine the gap and compare both transmitted power and
+local field before interpreting a change.
+
+**Thermal cloak** places an insulating core of radius 0.6 µm inside a
+conducting shell of outer radius 1 µm. The shell conductivity is
+21.25 W/(m K), chosen for the insulating-core limit in a 10 W/(m K)
+host. Compare the exterior temperature to the undisturbed linear profile
+:math:`T = 323.15 - 10x` in kelvin with :math:`x` in µm. Delete the
+shell and watch the isotherms bend. Cloaking here concerns the exterior
+field. The core can still have a temperature gradient.
+
+**Thermal concentrator** uses twelve conducting fins under the same
+temperature bias. Compare the gradient in the central 0.35 µm radius
+with the 10 K/µm gradient of the empty channel. The initial mesh gives
+about 11.6 K/µm from a linear fit to cell temperatures.
+
+Two more studies are available by name. In **SSH waveguide chain**,
+exchange the **short** and **long** spacings and compare the four modes
+near the target index. The displayed mode alone cannot establish
+topological protection. In **Octagonal holey fiber**, reduce **diameter**
+from 2 µm to 1.5 µm and compare the fundamental mode area and effective
+index. All sixteen holes change together.
+
 Particle flow cell
 ------------------
 
@@ -345,3 +406,14 @@ For a straight turbulent channel, compare the Cess mean profile
 with the k–ω SST transport solution at fixed friction Reynolds number.
 The additional kinetic energy and specific dissipation fields describe
 mean turbulence statistics. Neither closure resolves individual eddies.
+
+Compare with a reference
+------------------------
+
+A **Related benchmark** link on an example opens the corresponding
+case in the `public benchmark library <https://martinpdes.github.io/OptiFEM-Benchmarks/>`_.
+For example, open A15 from **Two-mode interference** to check the
+conducting-guide mode benchmark. Compare the geometry, material inputs,
+boundary conditions and measured quantity before comparing numbers.
+The link identifies related evidence. It does not certify the example
+or a modified model.

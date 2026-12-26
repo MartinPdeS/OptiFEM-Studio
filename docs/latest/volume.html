@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.23.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.24.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=417b6048"></script>
+    <script src="_static/documentation_options.js?v=a46557d5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.23.0" />
+  <meta name="docsearch:version" content="0.24.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1068,13 +1068,19 @@ a probe on a slice, then choose <strong>Seed at probes</strong> in Streamlines.
 <strong>Animate direction</strong> moves
 markers along the paths to indicate orientation. The marker speeds are
 illustrative. Interpolation can smooth abrupt changes at interfaces.</p>
-<p>For <strong>Empty TEM guide</strong>, solve and select <strong>Re Ey</strong> in <strong>Slice</strong>.
-Choose <strong>Play phase</strong> to rotate the real and imaginary field components
-through one cycle. <strong>Phase angle</strong> in <strong>Plot settings</strong> sets the angle
-manually. The field uses a fixed symmetric range during playback.
-The saved run retains both components. For <strong>Mie sphere</strong>, select
-<strong>Re E total · pol</strong> to see the instantaneous projection on the input
-polarization axis. Playback works on slices, cuts and solid surfaces.</p>
+<p>For <strong>Empty TEM guide</strong>, solve and select <strong>E → y → Real</strong> in <strong>Slice</strong>.
+Press <strong>Play phase</strong> or drag the angle in the field panel. The scale stays
+symmetric through the cycle. Select <strong>H</strong> for magnetic components or
+<strong>S → z</strong> for signed longitudinal power flow. <strong>Energy</strong> uses the
+lossless, nondispersive material model. The CSV button exports centroid
+samples. Mesh interpolation can change displayed extrema.</p>
+<p>For <strong>Mie sphere</strong>, select <strong>Total</strong> in the source row, then <strong>E → Pol →
+Real</strong> for the instantaneous projection on the input polarization axis.
+Switch between <strong>Scattered</strong>, <strong>Total</strong> and <strong>Incident</strong> without solving
+again. New scattering runs retain the three complex electric components.
+Re-solve an older scattering project to populate those components. The
+scattering result does not provide magnetic phasors, so magnetic field,
+power flow and electromagnetic energy density controls are omitted.</p>
 </section>
 <section id="measure-an-arbitrary-triangle">
 <h2>Measure an arbitrary triangle<a class="headerlink" href="#measure-an-arbitrary-triangle" title="Link to this heading">#</a></h2>
@@ -1343,6 +1349,33 @@ end. Near degeneracies the numerical basis can rotate. The refinement
 study checks total powers and stops if the channel count changes.
 Export the result JSON for the complete complex matrix, outgoing rows
 and incoming columns, lower end first, encoded as real and imaginary pairs.</p>
+<p>Open <strong>Results → Scattering matrix</strong> to inspect magnitudes and phases.
+Click an entry to select an input column and output row. A guided
+lower-end input can become the sole excitation for the next solve.
+Enable <strong>Track modes across wavelengths</strong> in Physics for a guided sweep.
+Choose a stop wavelength above the excitation. Each sample solves the
+whole network on the same mesh with fixed material indices. Overlap
+matching preserves ordering and sign, stopping at channel-count changes
+or uncertain matches. Plot power, group velocity or β₂ in sample order. The slider
+updates the matrix, group velocity and β₂ for the selected input.
+The spatial field stays at the excitation wavelength. Check derivative
+convergence by increasing samples, especially at the endpoints.</p>
+<p>Use <strong>Import Touchstone</strong> to inspect external S data within the dialog.
+Studio reads Touchstone 1.0 RI, MA and DB with an explicit positive
+reference impedance, 1–24 ports, and increasing positive frequencies.
+Export writes Hz and real/imaginary pairs. Complex values are conjugated
+between the file and solver time conventions. For simulated unit-power
+waves the file uses a nominal 50 Ω reference. This does not model an
+electrical impedance transformer.</p>
+<p>For a narrow band with a flat background choose <strong>Extract circuit &amp;
+resonance Q</strong>. Fit one to eight shared simple poles using at least two
+samples per pole plus two. Use many more points to resolve each linewidth.
+The JSON model contains the direct matrix, poles and residues in Hz,
+and the fitted band. Check passivity and independent samples before
+circuit use. Relative error is measured on the fitting samples. The
+loaded Q alone cannot distinguish coupling and intrinsic losses.
+Supply independent intrinsic Q for each pole to infer external Q from
+the sum of inverse quality factors.</p>
 <p>For the TEM choices, the rectangular fixture has electric walls at the y limits and magnetic
 walls at the x limits. The incident TEM wave travels along +z with a
 peak y-directed electric field of 1 V/m and time convention exp(−iωt).
@@ -1483,6 +1516,12 @@ step can produce a large low-frequency bin without any resonance.</p>
 <p>Select a box and hold <strong>Command</strong> on macOS or <strong>Ctrl</strong> on Windows or Linux
 while dragging a face to resize it. On an axis-aligned box,
 hold <strong>Shift</strong> and drag a rectangle on a face to add a raised pad.
+On an unrotated standalone box, hold <strong>Shift</strong> and <strong>Ctrl</strong> (or <strong>Command</strong>)
+and drag outward to extrude the entire face into a separate touching
+part. Hover a box edge or vertex for its length or coordinates and click
+to highlight it. Moving a Boolean tool updates the parent solid preview.
+History restores a selected part when its name and shape kind identify
+a unique match.
 Use the same resize shortcut on the outer face of the pad to set the height. To copy a
 solid, hold <strong>Alt</strong> while dragging its translation handle.</p>
 <p>In <strong>Results</strong>, open <strong>Probes</strong> and choose <strong>Probe minimum</strong> or
@@ -1617,8 +1656,38 @@ unexpected slowdown to distinguish it from background system activity.</p>
 <h3>Assembly contacts<a class="headerlink" href="#assembly-contacts" title="Link to this heading">#</a></h3>
 <p>The assembly report lists shared face areas in µm² when the CAD engine
 supports contact inspection. A positive overlap is reported separately.
-Point and edge contacts have no shared area. Contact detection does not
-create a mechanical constraint.</p>
+Point and edge contacts have no shared area.</p>
+<p>Open <strong>Thermal vias → Geometry → Assembly → Simulate interfaces</strong>.
+Choose Z for end loading. Studio suggests an axis from the contacting
+parts. Check it against the actual planar supports before solving.
+This separate test needs OptiFEM with its CAD and SciPy extras.
+It uses only the solid groups, excluding background and body sources.
+Closing Assembly discards test settings. The main Solve keeps its own
+boundary conditions.</p>
+<ul class="simple">
+<li><p>For heat or current, assign each component a positive conductivity.
+Set the resistance times area on each pair in m² K/W or Ω m².
+Zero joins the nodal values. The high end is held at the specified
+difference relative to zero on the low end. Other faces are insulated.
+The reaction is heat flow in W or current in A. Signed interface flux
+is positive from the first named component to the second.</p></li>
+<li><p>For mechanics, enter each Young’s modulus and Poisson ratio. The low
+face is clamped and the high face moves by the specified compression
+and transverse slide. Bonded joints share displacement. Frictionless
+joints develop compressive normal pressure, allow tangential slip and
+open under tension. The displayed pressure is averaged over the
+initial shared area. Each independently sliding group needs support.</p></li>
+</ul>
+<p><strong>Run interface test</strong> builds a conforming linear tetrahedral mesh.
+Compare results with <strong>Refine contacting parts</strong> off and on. Refinement
+reduces spacing near all surfaces of touching parts. This direct solve
+accepts up to 12,000 nodes. The mechanical formulation uses a normal
+penalty with fixed initial normals. Restrict it to small strains and
+small slip on initially touching surfaces. It cannot find new contacts
+or follow large rotations. Check pressure sensitivity to mesh spacing.</p>
+<p>As a quantitative check, place two 1 µm cubes end to end on X with
+conductivities of 1 and 2 W/(m K). A 1 K difference gives 0.667 µW
+through the perfect joint. Adding 10⁻⁶ m² K/W reduces this to 0.400 µW.</p>
 </section>
 <section id="edit-a-solid-and-compare-results">
 <h3>Edit a solid and compare results<a class="headerlink" href="#edit-a-solid-and-compare-results" title="Link to this heading">#</a></h3>

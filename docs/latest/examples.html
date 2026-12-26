@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.23.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.24.0 documentation</title>
   
   
   
@@ -40,15 +40,16 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=417b6048"></script>
+    <script src="_static/documentation_options.js?v=a46557d5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'examples';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.23.0" />
+  <meta name="docsearch:version" content="0.24.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -708,6 +709,73 @@
 <p>Search the home screen by model name and choose <strong>Solve</strong> or <strong>Solve
 equations</strong>. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.</p>
+<section id="metamaterials-and-structured-light">
+<h2>Metamaterials and structured light<a class="headerlink" href="#metamaterials-and-structured-light" title="Link to this heading">#</a></h2>
+<p>Select <strong>Metamaterials</strong> in the home screen physics filter for four optical
+arrays and two thermal devices. Save a baseline with <strong>Keep as reference</strong>,
+change one parameter under <strong>Geometry → Parameters</strong>, then solve again.
+For the thermal devices, edit the solids directly.</p>
+<p>The four 3D Maxwell studies use a 1.2 µm TEM excitation and lossless
+dielectric bars with refractive index 2.4. Each thumbnail pairs the solid
+with a transverse electric field magnitude slice. Transmission below is
+the fraction of incident power in the transmitted TEM mode before and
+after each edit. The initial mesh has 8,640 tetrahedra. Studio fits the
+mesh to the edited geometry.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 31.0%" />
+<col style="width: 48.0%" />
+<col style="width: 21.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Example</p></th>
+<th class="head"><p>Experiment</p></th>
+<th class="head"><p>Transmission</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Split-ring metamaterial</p></td>
+<td><p>Change <strong>gap</strong> from 40 nm to 0 nm to close all four rings.</p></td>
+<td><p>94.0% → 92.0%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Asymmetric metasurface</p></td>
+<td><p>Increase <strong>bar</strong> from 120 nm to 200 nm to restore equal lengths.</p></td>
+<td><p>91.4% → 85.9%</p></td>
+</tr>
+<tr class="row-even"><td><p>Fishnet metamaterial</p></td>
+<td><p>Double <strong>rail</strong> from 40 nm to 80 nm to narrow the apertures.</p></td>
+<td><p>85.5% → 65.8%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Crossed bilayer grating</p></td>
+<td><p>Reduce <strong>spacing</strong> from 160 nm to 80 nm to bring the layers into contact.</p></td>
+<td><p>93.2% → 87.9%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These are finite structures in a guide. The numbers are regression
+references for the supplied discretization. They do not establish bulk
+effective properties, negative refraction or a resonance. The initial ring
+gap spans one cell. Refine the gap and compare both transmitted power and
+local field before interpreting a change.</p>
+<p><strong>Thermal cloak</strong> places an insulating core of radius 0.6 µm inside a
+conducting shell of outer radius 1 µm. The shell conductivity is
+21.25 W/(m K), chosen for the insulating-core limit in a 10 W/(m K)
+host. Compare the exterior temperature to the undisturbed linear profile
+<span class="math notranslate nohighlight">\(T = 323.15 - 10x\)</span> in kelvin with <span class="math notranslate nohighlight">\(x\)</span> in µm. Delete the
+shell and watch the isotherms bend. Cloaking here concerns the exterior
+field. The core can still have a temperature gradient.</p>
+<p><strong>Thermal concentrator</strong> uses twelve conducting fins under the same
+temperature bias. Compare the gradient in the central 0.35 µm radius
+with the 10 K/µm gradient of the empty channel. The initial mesh gives
+about 11.6 K/µm from a linear fit to cell temperatures.</p>
+<p>Two more studies are available by name. In <strong>SSH waveguide chain</strong>,
+exchange the <strong>short</strong> and <strong>long</strong> spacings and compare the four modes
+near the target index. The displayed mode alone cannot establish
+topological protection. In <strong>Octagonal holey fiber</strong>, reduce <strong>diameter</strong>
+from 2 µm to 1.5 µm and compare the fundamental mode area and effective
+index. All sixteen holes change together.</p>
+</section>
 <section id="particle-flow-cell">
 <h2>Particle flow cell<a class="headerlink" href="#particle-flow-cell" title="Link to this heading">#</a></h2>
 <p>Open <strong>Particle flow cell</strong> from the <strong>Fluid flow</strong> category and click
@@ -1049,6 +1117,16 @@ with the k–ω SST transport solution at fixed friction Reynolds number.
 The additional kinetic energy and specific dissipation fields describe
 mean turbulence statistics. Neither closure resolves individual eddies.</p>
 </section>
+<section id="compare-with-a-reference">
+<h2>Compare with a reference<a class="headerlink" href="#compare-with-a-reference" title="Link to this heading">#</a></h2>
+<p>A <strong>Related benchmark</strong> link on an example opens the corresponding
+case in the <a class="reference external" href="https://martinpdes.github.io/OptiFEM-Benchmarks/">public benchmark library</a>.
+For example, open A15 from <strong>Two-mode interference</strong> to check the
+conducting-guide mode benchmark. Compare the geometry, material inputs,
+boundary conditions and measured quantity before comparing numbers.
+The link identifies related evidence. It does not certify the example
+or a modified model.</p>
+</section>
 </section>
 
 
@@ -1100,6 +1178,7 @@ mean turbulence statistics. Neither closure resolves individual eddies.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#metamaterials-and-structured-light">Metamaterials and structured light</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#particle-flow-cell">Particle flow cell</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbulent-channel">Turbulent channel</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cylinder-wake">Cylinder wake</a></li>
@@ -1114,6 +1193,7 @@ mean turbulence statistics. Neither closure resolves individual eddies.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#twin-bead-capacitor">Twin bead capacitor</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#insulated-microheater">Insulated microheater</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#finite-depth-channels">Finite-depth channels</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-with-a-reference">Compare with a reference</a></li>
 </ul>
   </nav></div>
 

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Material library &#8212; OptiFEM Studio 0.23.0 documentation</title>
+    <title>Material library &#8212; OptiFEM Studio 0.24.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=417b6048"></script>
+    <script src="_static/documentation_options.js?v=a46557d5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -48,7 +48,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.23.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.24.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -62,7 +62,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.23.0" />
+  <meta name="docsearch:version" content="0.24.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -705,6 +705,16 @@
   
   <section id="material-library">
 <h1>Material library<a class="headerlink" href="#material-library" title="Link to this heading">#</a></h1>
+<section id="edit-a-region">
+<h2>Edit a region<a class="headerlink" href="#edit-a-region" title="Link to this heading">#</a></h2>
+<p>Select a region in <strong>Materials</strong> and edit its active properties directly.
+Press Enter to apply an edit or Escape to cancel. In 2D each region has its
+own copy. In 3D a shared material updates all regions using it. To change
+just one, duplicate the material in <strong>Project materials</strong> and assign the copy.</p>
+<p>For a wavelength-dependent index, <strong>Use constant values</strong> replaces the
+model with the current values. Subsequent wavelength changes will leave
+those values fixed. Undo restores the original model.</p>
+</section>
 <section id="try-a-gold-sphere">
 <h2>Try a gold sphere<a class="headerlink" href="#try-a-gold-sphere" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
@@ -846,6 +856,7 @@ and nominal <a class="reference external" href="https://en.wikipedia.org/wiki/Re
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-region">Edit a region</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-gold-sphere">Try a gold sphere</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-data">Choosing data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-data">Custom data</a></li>
