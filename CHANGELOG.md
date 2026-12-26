@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-26
+
 - Add five engineering workflows with verification targets, pinned comparisons, router checkpoints and HTML, CSV, Python and JSON exports. Studio now requires OptiFEM 0.35.
 - Update branding and canvas tools in both Studio editors.
 - Check tracked optical modes and scattering observables against a user-selected target. Add global mesh checks for transient 3D heat and custom equations.
@@ -275,7 +277,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.29.0
 [0.28.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.28.0
 [0.27.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.27.0
 [0.26.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.26.0
