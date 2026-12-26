@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-26
+
 - Separate planar and volume workspace panels and share solve, cancellation and probe controls.
 - Use common client and server budgets and separate the solver and mesh refinement stages.
 - Add independent browser scenarios and benchmark comparisons for warm solve times and memory.
@@ -223,7 +225,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.22.2...HEAD
+[0.22.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.2
 [0.22.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.1
 [0.22.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.0
 [0.21.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.21.0
