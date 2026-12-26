@@ -93,6 +93,8 @@ export function Inspector({
     if (group) group.push(warning);
     else groups.set(target, [warning]);
   }
+  const [panels,compose]=useState<{image:string;title:string}[]>([]);
+  const [columns,layoutColumns]=useState(2);
   const solvedField = data?.fields[field];
   const channel = data && 'channel' in data ? data.channel : undefined;
   const assessment=data?.fields.length ? assessSolution(data,warnings.length) : null;
@@ -361,6 +363,43 @@ export function Inspector({
                       <h4>
                         {solvedField.name} · {solvedField.unit}
                       </h4>
+                      <details className="compose-figure">
+                        <summary>Figure panels · {panels.length}/6</summary>
+                        {panels.map((panel,i)=><div className="spread" key={i}>
+                          <img alt={"Panel "+(i+1)} src={panel.image} width={66}/>
+                          <input aria-label={"Panel "+(i+1)+" title"} value={panel.title} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,title:e.target.value}:v))}/>
+                          <button aria-label={"Remove panel "+(i+1)} onClick={()=>compose(panels.filter((_,j)=>j!==i))}><Trash2/></button>
+                        </div>)}
+                        <button disabled={panels.length>=6} onClick={async()=>{
+                          try{
+                            const blob=await publish(solved??model,data!,field,"panel",22,1800,scale,layout,false,figureTitle);
+                            if(!(blob instanceof Blob))throw Error("Select a solved field.");
+                            const image=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)});
+                            compose(old=>old.length<6?[...old,{image,title:figureTitle||solvedField.name}]:old);
+                          }catch(e){fail((e as Error).message)}
+                        }}>Capture panel</button>
+                        {panels.length>1 && <>
+                          <label>Columns<select value={columns} onChange={e=>layoutColumns(+e.target.value)}>{[1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>
+                          <button onClick={async()=>{
+                            try{
+                              const canvas=document.createElement("canvas");
+                              const cols=Math.min(columns,panels.length);
+                              canvas.width=1800*cols;canvas.height=1320*Math.ceil(panels.length/cols);
+                              const ctx=canvas.getContext("2d")!;
+                              ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
+                              ctx.fillStyle="#132437";ctx.font="bold 38px system-ui";
+                              for(const [i,panel] of panels.entries()){
+                                const image=new Image();image.src=panel.image;await image.decode();
+                                const x=i%cols*1800,y=Math.floor(i/cols)*1320;
+                                const ratio=Math.min(1750/image.width,1210/image.height);
+                                ctx.fillText(String.fromCharCode(65+i)+"   "+panel.title,x+28,y+54,1730);
+                                ctx.drawImage(image,x+900-image.width*ratio/2,y+686-image.height*ratio/2,image.width*ratio,image.height*ratio);
+                              }
+                              const link=document.createElement("a");link.download="OptiFEM-panels.png";link.href=canvas.toDataURL();link.click();
+                            }catch(e){fail((e as Error).message)}
+                          }}>Export panels PNG</button>
+                        </>}
+                      </details>
                       {(channel?.positions || channel?.events) && <div className="particle-exports" role="group" aria-label="Particle data">
                         {channel?.positions && <button data-help="Export one row per particle and time sample through its last position." onClick={()=>{
                           const rows=[channel.z?"particle,time_ms,x_um,y_um,z_um,status":"particle,time_ms,x_um,y_um,status"];
@@ -372,6 +411,7 @@ export function Inspector({
                             const stopped=stop!=null && time>=stop;
                             rows.push([i+1,stopped?stop:time,x,y,...(channel.z?[channel.z[k][i]]:[]),stopped?channel.exits?.[i]!=null?"exit":"wall":"moving"].join(","));
                           }));
+                          if(channel.diameters) rows.forEach((row,i)=>rows[i]=row+","+(i?channel.diameters![Number(row.split(",")[0])-1]:"diameter_um"));
                           download(rows.join("\n"),"particle-paths.csv");
                         }}>Paths CSV ↓</button>}
                         {channel?.events && <button data-help="Export first downstream crossing times, positions and segment velocities." onClick={()=>download([channel.z?"particle,time_ms,x_um,y_um,z_um,vx_mm_s,vy_mm_s,vz_mm_s":"particle,time_ms,x_um,y_um,vx_mm_s,vy_mm_s",...channel.events!.map(row=>row.join(","))].join("\n"),"detector.csv")}>Detector CSV ↓</button>}

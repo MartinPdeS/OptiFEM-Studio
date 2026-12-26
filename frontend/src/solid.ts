@@ -10,6 +10,12 @@ export type Patch = { meshId: string; region?: number; faces: Vec[] };
 export type BoundaryTarget = string | Patch | NamedPlane | { body: string; surface: true };
 export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
+  revolved?: boolean;
+  originalY?:number;
+  originalAngle?:number;
+  lockAxes?: boolean;
+  edgeLengths?: (number|null)[];
+  edgeFeature?: {radius:number; rounded:boolean; mask?:number};
   centerBindings?: [string, string, string];
   bindings?: [string, string, string];
   angle?: number;
@@ -885,17 +891,19 @@ export type VolumeEdit = (change: (p: Volume) => void, id?: number) => void;
 export type VolumeSelection = { p: Volume; edit: VolumeEdit; selected: number; select: (i: number) => void };
 
 // Four vertical edges, converted to an editable normalized polygon.
-export function cornerProfile(size: Vec, radius: number, rounded: boolean): Point[] {
+export function cornerProfile(size: Vec, radius: number, rounded: boolean, mask=15): Point[] {
   if (!(radius > 0 && radius < Math.min(size[0], size[1])/2))
     throw Error("Corner size must be less than half the shorter side.");
+  if(!Number.isInteger(mask)||mask<1||mask>15)throw Error("Choose at least one edge.");
   const steps = rounded ? 5 : 1;
-  return Array.from({length: 4*(steps+1)}, (_, i) => {
+  return Array.from({length: 4*(steps+1)}, (_, i):Point => {
     const corner = Math.floor(i/(steps+1));
     const angle = (corner + i%(steps+1)/steps)*Math.PI/2;
+    if(!(mask & (1<<corner)))return [corner===0||corner===3?.5:-.5,corner<2?.5:-.5];
     const rx = radius/size[0], ry = radius/size[1];
     return [(corner===0 || corner===3 ? 1 : -1)*(.5-rx)+rx*Math.cos(angle),
             (corner<2 ? 1 : -1)*(.5-ry)+ry*Math.sin(angle)];
-  });
+  }).filter((_,i)=>i%(steps+1)===0||!!(mask & (1<<Math.floor(i/(steps+1)))));
 }
 
 export function validProfile(points: Point[]) {
@@ -924,4 +932,71 @@ export function extendEnd(solid: Body, distance:number, sign:-1|1) {
     throw Error("Choose a positive extension on a solid with unbound depth and Z center.");
   solid.center[2]+=sign*distance/2;
   solid.size[2]+=distance;
+}
+
+// Project dimensional edge constraints in physical sketch coordinates, retaining
+// the dragged vertex where possible. Reject incompatible boxes and constraints.
+export function constrainProfile(body:Body, fixed=-1){
+  const lengths=body.edgeLengths;
+  if(!lengths)return;
+  if(!Array.isArray(lengths)||lengths.length!==body.points.length||lengths.some(v=>v!==null&&(!Number.isFinite(v)||v<=0)))throw Error("Check sketch dimensions.");
+  const [width,height]=body.revolved?[body.size[0]/2,body.size[2]]:body.size;
+  const points=body.points.map(([x,y])=>[x*width,y*height]);
+  const tolerance=1e-9*Math.min(width,height);
+  for(let pass=0;pass<150;pass++){
+    let error=0;
+    for(let i=0;i<points.length;i++){
+      const j=(i+1)%points.length;
+      const a=points[i],b=points[j],target=lengths[i];
+      const dx=b[0]-a[0],dy=b[1]-a[1],distance=Math.hypot(dx,dy);
+      if(!distance)throw Error("Separate coincident vertices.");
+      for(const axis of [0,1]){
+        const align=body.lockAxes && Math.abs(body.points[i][axis]-body.points[j][axis])<1e-8;
+        const diff=align?b[axis]-a[axis]:target?(b[axis]-a[axis])*(1-target/distance):0;
+        error=Math.max(error,Math.abs(diff));
+        if(i!==fixed)a[axis]+=diff*(j===fixed?1:.5);
+        if(j!==fixed)b[axis]-=diff*(i===fixed?1:.5);
+      }
+    }
+    for(const point of points)for(const axis of [0,1]){
+      const half=(axis?height:width)/2;
+      error=Math.max(error,Math.abs(point[axis])-half);
+      point[axis]=Math.min(half,Math.max(-half,point[axis]));
+    }
+    if(error<tolerance){
+      const solved=points.map(([x,y])=>[x/width,y/height] as Point);
+      if(validProfile(solved)){body.points=solved;return}
+      break;
+    }
+  }
+  throw Error("Sketch dimensions conflict. Release a length or enlarge the profile.");
+}
+
+
+// Replace a selected vertex in physical coordinates to keep fillets circular on unequal axes.
+export function finishVertex(points:Point[],size:Vec,index:number,distance:number,round:boolean):Point[]{
+  if(!(distance>0&&Number.isFinite(distance))||!points[index]) throw Error("Choose a vertex and a positive corner size.");
+  const origin=points[index];
+  const [a,b]=[-1,1].map(offset=>{
+    const point=points[(index+offset+points.length)%points.length];
+    const x=(point[0]-origin[0])*size[0],y=(point[1]-origin[1])*size[1],length=Math.hypot(x,y);
+    return {x:x/length,y:y/length,length};
+  });
+  const angle=Math.acos(Math.max(-1,Math.min(1,a.x*b.x+a.y*b.y)));
+  if(Math.abs(Math.sin(angle))<1e-7)throw Error("Choose a non-collinear corner.");
+  const setback=round?distance/Math.tan(angle/2):distance;
+  if(setback>=Math.min(a.length,b.length))throw Error("Reduce the corner size to fit both adjoining edges.");
+  const local=(x:number,y:number):Point=>[origin[0]+x/size[0],origin[1]+y/size[1]];
+  let replacement=[local(a.x*setback,a.y*setback),local(b.x*setback,b.y*setback)];
+  if(round){
+    const scale=distance/Math.sin(angle);
+    const cx=(a.x+b.x)*scale,cy=(a.y+b.y)*scale;
+    const start=Math.atan2(a.y*setback-cy,a.x*setback-cx);
+    const turn=Math.sign(a.y*b.x-a.x*b.y)*(Math.PI-angle);
+    replacement=Array.from({length:6},(_,i)=>local(cx+distance*Math.cos(start+turn*i/5),cy+distance*Math.sin(start+turn*i/5)));
+    for(const point of replacement)for(const axis of [0,1])if(Math.abs(Math.abs(point[axis])-.5)<1e-12)point[axis]=Math.sign(point[axis])*.5;
+  }
+  const next=[...points.slice(0,index),...replacement,...points.slice(index+1)];
+  if(!validProfile(next))throw Error("Keep the profile simple and inside its bounds with at most 32 points.");
+  return next;
 }

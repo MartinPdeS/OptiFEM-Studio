@@ -3,7 +3,7 @@ import { Modal } from "./controls";
 import { numeric } from "./model";
 import type { Body, Volume } from "./solid";
 
-type Report = {names:string[];volumes:number[];overlaps:[number,number,number][]};
+type Report = {names:string[];volumes:number[];overlaps:[number,number,number][];contacts?:[number,number,number][]};
 
 export function Assembly({items,close,history,restore}:{items:Body[];close:()=>void;history:Volume[];restore:(model:Volume)=>void}) {
   const [report,show]=useState<Report>();
@@ -34,6 +34,9 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
         <strong>{report.names.length} {report.names.length===1?"part":"parts"} · {report.overlaps.length?report.overlaps.length+" overlaps":"No volume overlaps"}</strong>
         {report.overlaps.map(([i,j,value])=><div key={i+"-"+j} className="assembly-hit">
           <span>{report.names[i]} × {report.names[j]}</span><b>{numeric(value,5)} µm³</b>
+        </div>)}
+        {report.contacts?.map(([i,j,area])=><div key={"contact-"+i+"-"+j} data-help="Shared face area. Edge and point contacts have no area.">
+          <span>{report.names[i]} ↔ {report.names[j]}</span><b>{numeric(area,5)} µm²</b>
         </div>)}
         {report.names.map((name,i)=><div key={i}><span>{name}</span><b>{numeric(report.volumes[i],5)} µm³</b></div>)}
         <small>STEP keeps each Boolean group as a separate part. The background and physics stay in Studio.</small>

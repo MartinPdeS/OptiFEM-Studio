@@ -71,7 +71,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         kind = s["kind"]
         requested = _number(value=s.get("meshSize", 0), low=0, high=1e4)
         target = 0
-        if kind == "box" and abs(sine * cosine) > 1e-12:
+        if s.get("revolved"):
+            if kind != "extrusion" or radii[0] != radii[1] or angle:
+                raise ValueError("Revolve a profile around Z with equal X and Y diameters.")
+            sample.add_footprint(name, lower * 1e-6, upper * 1e-6, [])
+            target = min(radii) / 2
+        elif kind == "box" and abs(sine * cosine) > 1e-12:
             sample.add_solid(name, "box", center * 1e-6, radii * 1e-6, rotation)
             target = min(radii) / 2
         elif kind == "box":

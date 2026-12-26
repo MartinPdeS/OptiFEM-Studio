@@ -304,6 +304,7 @@ export async function publish(
     escape(selected.unit) +
     ")</text></svg>";
   const image = new Blob([svg], { type: "image/svg+xml" });
+  if (format === "panel") return image;
   if (format === "svg") {
     downloadBlob(image, name + ".svg");
     return;

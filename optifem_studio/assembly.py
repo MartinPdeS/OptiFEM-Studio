@@ -50,8 +50,12 @@ def inspect_assembly(*, items, export=False):
                     outline = np.asarray(item["points"], float)
                     if outline.ndim != 2 or outline.shape[1] != 2 or not 3 <= len(outline) <= 32 or not np.all(abs(outline) <= 0.5):
                         raise ValueError("Use 3–32 points inside the sketch.")
-                    points = np.column_stack((center[:2] + outline * size[:2], np.full(len(outline), lower[2])))
-                    part = cad.extrude(surface=cad.profile(points=points), vector=(0, 0, size[2]))
+                    if item.get("revolved"):
+                        points = center + np.column_stack(((outline[:, 0] + 0.5) * size[0] / 2, np.zeros(len(outline)), outline[:, 1] * size[2]))
+                        part = cad.revolve(surface=cad.profile(points=points), origin=center)
+                    else:
+                        points = np.column_stack((center[:2] + outline * size[:2], np.full(len(outline), lower[2])))
+                        part = cad.extrude(surface=cad.profile(points=points), vector=(0, 0, size[2]))
                 else:
                     raise ValueError("Use boxes, circular cylinders, spheres or extrusions.")
                 if angle:
@@ -72,7 +76,10 @@ def inspect_assembly(*, items, export=False):
                     cad.export_step(path=path)
                     return path.read_bytes()
             volumes = [sum(cad.occ.getMass(3, tag) for tag in group) for group in groups]
-            return dict(names=names, volumes=volumes, overlaps=cad.interferences(groups=groups))
+            report = dict(names=names, volumes=volumes, overlaps=cad.interferences(groups=groups))
+            if hasattr(cad, "contact_areas"):
+                report["contacts"] = cad.contact_areas(groups=groups)
+            return report
     except (ImportError, OSError) as error:
         raise ValueError("Assembly tools require the optional OptiFEM[cad] installation.") from error
     except (ValueError, TypeError, KeyError, RuntimeError):

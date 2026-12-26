@@ -180,3 +180,38 @@ def test_wake_diagnostic(channel, capsys):
     assert "cells per step" in diagnostic["detail"]
     assert "10 µs" in diagnostic["advice"]
     assert diagnostic["title"] in response["error"]
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "FlowClosure"), reason="Requires variable viscosity")
+@pytest.mark.parametrize("closure", ["carreau", "mixing_length", "smagorinsky"])
+def test_viscosity_models(channel, closure):
+    channel.update(items=[], study=dict(res=8))
+    channel["flow"].update(closure=closure, particles=0, steps=4, depth=50, layers=2)
+    result = calculate(project=channel, solve=True)
+    assert len(result["channel"]["frames"]) >= 4
+    if closure == "smagorinsky":
+        channel["flow"]["steps"] = 0
+        with pytest.raises(ValueError, match="Startup"):
+            calculate(project=channel, solve=True)
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM,"particle_force"), reason="Requires particle forces")
+def test_sst_and_injection(channel):
+    channel.update(items=[],study=dict(res=8))
+    flow=channel["flow"]
+    flow.update(turbulent=True,turbulence="sst",particles=0)
+    assert calculate(project=channel,solve=True)["fields"][-1]["name"]=="Specific dissipation"
+    flow.update(turbulent=False,depth=50,layers=2,particles=5,depthSpread=50,diameter=2,diameterCV=20,particleDensity=1000,duration=10,forcing="acoustic")
+    trace=calculate(project=channel,solve=True)["channel"]
+    assert np.ptp(trace["diameters"])>0 and np.ptp(trace["z"][0])==pytest.approx(25)
+    flow["forcing"]="dep"
+    assert calculate(project=channel,solve=True)["channel"]["positions"]!=trace["positions"]
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM,"particle_force_density"),reason="Requires field coupling")
+@pytest.mark.parametrize("forcing",["electrodes","helmholtz"])
+def test_solved_manipulation(channel,forcing):
+    channel.update(items=[],study=dict(res=8))
+    channel["flow"].update(depth=50,layers=2,particles=3,diameter=2,particleDensity=1000,density=1000,duration=10,forcing=forcing)
+    result=calculate(project=channel,solve=True)
+    assert dict(result["observables"])["Peak force density (N/m³)"]>0

@@ -1,11 +1,11 @@
 {
   "Scientific-Renderer": {
-    "version": "0.3.0",
+    "version": "0.4.0",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-renderer/camera.ts": "b2afde746794ed180492b5db1749f1096fd629819e9a70e31af25eed566c730d",
       "vendor/scientific-renderer/index.ts": "3206f0ddab3d779ea0334bb501983cc1c5e4d3564b30134572126649dee1ab6c",
-      "vendor/scientific-renderer/layers.ts": "0d77f4e23dfc3e61f3f9d7cac5217e3e2f5ab5e69f61bcd6862ec98c3dc912e9",
+      "vendor/scientific-renderer/layers.ts": "65e1b03dc6accf0e7ad590d4246b322d8259e24ae8a4c2e9e0afb06cb8f3a8f5",
       "vendor/scientific-renderer/scale.ts": "8c925b8ad61a0de62ec1c96a60f7ef5d08bf3effe9165859876cc62c641ca8d3"
     }
   },

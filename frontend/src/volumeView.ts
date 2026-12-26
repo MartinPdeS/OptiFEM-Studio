@@ -73,6 +73,7 @@ export function volumeFigure(
     sliceFlow?: boolean;
     isolines?: boolean;
     contourLabels?:boolean;
+    transfer?: [number,number,number];
     density?: number;
     probeSeeds?: boolean;
     mobility?: number;
@@ -537,7 +538,7 @@ export function volumeFigure(
         sampled = { values, dimensions, samples };
         lattices.set(r, sampled);
       }
-      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
+      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, transfer:options.transfer, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
     }
   }
   const layeredFlow = field?.name !== "Displacement" && field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));

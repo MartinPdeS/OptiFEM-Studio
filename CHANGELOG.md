@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Edit constrained profiles, revolutions and edge treatments and compose scientific figures.
+- Build and package simulation apps, compare inputs and resume batch jobs.
+- Add nonlinear equation sources, detector signals and two-way suspension experiments.
+
 ## [0.22.2] - 2026-12-26
 
 - Separate planar and volume workspace panels and share solve, cancellation and probe controls.

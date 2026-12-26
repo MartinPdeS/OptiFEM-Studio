@@ -160,6 +160,13 @@ export function VolumeTools({ state }: { state: Props }) {
             {isolines && <label>Label isolines<input type="checkbox" checked={!!options.contourLabels} onChange={e=>configure({...options,contourLabels:e.target.checked})}/></label>}
             {flow && (!delta || pair) && <label>{flow.name} lines<input type="checkbox" checked={!!options.sliceFlow} onChange={e=>configure({...options,sliceFlow:e.target.checked})}/></label>}
           </>}
+          {view==="Volume" && <>
+            <div className="spread"><strong>Opacity weights</strong><button onClick={()=>configure({...options,transfer:undefined})}>Reset</button></div>
+            {["Low","Middle","High"].map((label,i)=><label key={label} data-help="Adjust relative opacity at the threshold, midpoint and upper limit. Colors follow the selected field palette.">
+              {label}<input type="range" min={0} max={1} step={.01} value={(options.transfer??[0,.5,1])[i]}
+                onChange={event=>{const transfer:[number,number,number]=[...(options.transfer??[0,.5,1])];transfer[i]=+event.target.value;configure({...options,transfer})}}/>
+            </label>)}
+          </>}
           {view === "Streamlines" && <>
             {field?.name==="Electric field" && <>
               <Check label="Trace positive charges" value={!!options.mobility}

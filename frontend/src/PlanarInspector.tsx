@@ -8,7 +8,7 @@ import { SectionAssignment, SectionRegions } from "./materials/section";
 import { HeatStudy } from "./transient";
 import { LinkControl, Properties } from "./controls";
 import { ExperimentControls } from "./bench";
-import { Experiment } from "./experiment";
+import { Experiment, AppBuilder } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Plus, Minus, Camera } from "lucide-react";
 import { Results } from "./analysis";
@@ -95,6 +95,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           {active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
         </>
       )}
+      {mode==="Study" && <AppBuilder model={p}/>}
       {mode === "Study" && !p.flow && (
         <div className="study-choice">
           <StudyModes choices={{ single: "Single solve", sweep: "Sweep" }}

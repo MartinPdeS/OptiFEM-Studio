@@ -256,7 +256,7 @@ export function Cad(props: Props) {
           ),
         );
       if (manipulating && tool === "scale") {
-        const round = s.kind === "sphere" || s.kind === "cylinder";
+        const round = s.kind === "sphere" || s.kind === "cylinder" || s.revolved;
         for (let k = 0; k < 3; k++) {
           if (round && (k === 1 || (k === 2 && s.kind === "sphere"))) continue;
           const el = document.createElement("span");
@@ -369,7 +369,7 @@ export function Cad(props: Props) {
             solid.scale.setScalar(
               Math.max(0.01, a.startsWith("X") ? solid.scale.x : a.startsWith("Y") ? solid.scale.y : solid.scale.z),
             );
-          if (s.kind === "cylinder")
+          if (s.kind === "cylinder" || s.revolved)
             solid.scale.x = solid.scale.y = Math.max(0.01, a.startsWith("Y") ? solid.scale.y : solid.scale.x);
           s.centerBindings?.forEach((source,k) => {
             if (source.trim()) solid.position.setComponent(k, s.center[k]);
@@ -378,7 +378,7 @@ export function Cad(props: Props) {
             if (!source.trim()) return;
             solid.scale.setComponent(k, 1);
             if (k === 0 && s.kind === "sphere") solid.scale.setScalar(1);
-            if (k === 0 && s.kind === "cylinder") solid.scale.y = 1;
+            if (k === 0 && (s.kind === "cylinder" || s.revolved)) solid.scale.y = 1;
           });
           if (tool === "translate") {
             badge.hidden = false;

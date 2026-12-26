@@ -106,9 +106,24 @@ def solve_equations(*, space, labels, equations, progress=None):
                 surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * value)
     if progress:
         progress(stage="Solving coupled equations")
-    system = fem.ConstrainedSystem(matrix=mixed.assemble(blocks=blocks), dofs=list(fixed), values=list(fixed.values()))
-    result = system.solve(rhs=mixed.load(sources=sources) + surface)
+    problem=dict(dofs=list(fixed),values=list(fixed.values()))
+    operator=mixed.assemble(blocks=blocks)
+    load=mixed.load(sources=sources)+surface
+    if any(row.get("expression") for row in equations):
+        if not hasattr(fem,"reaction_system"):
+            raise ValueError("Update OptiFEM to use nonlinear equations.")
+        if any(row["unit"]!="1" for row in equations):
+            raise ValueError("Use unit 1 for dimensionless nonlinear fields.")
+        rates={f"k{i+1}":_number(value=row.get("rate",1)) for i,row in enumerate(equations)}
+        reactions={row["name"]:row.get("expression") or "0*k1" for row in equations}
+        system=fem.reaction_system(mesh=space,operator=operator,reactions=reactions,rates=rates,load=load,rtol=1e-10,**problem)
+        result=system.solve(initial=np.repeat([_number(value=row.get("initial",0)) for row in equations],len(space.points)))
+        relative=result.norms[-1]/result.norms[0] if result.norms[0] else 0.
+    else:
+        system=fem.ConstrainedSystem(matrix=operator,**problem)
+        result=system.solve(rhs=load)
+        relative=float(result.relative_residual[0])
     weights = space.integral_weights()
     fields = [(row["name"], row["unit"], result.values[mixed.dofs(field=row["name"])]) for row in equations]
     metrics = [[f"Mean {name} ({unit})", float(weights @ values / weights.sum())] for name, unit, values in fields]
-    return fields, metrics, float(result.relative_residual[0])
+    return fields, metrics, relative

@@ -1,6 +1,7 @@
 """Analytical verification of the Studio weak form path."""
 
 from copy import deepcopy
+import OptiFEM
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -81,3 +82,18 @@ def test_adaptive_linear_equation(model):
     report = run["data"]["refinement"]
     assert report["passed"]
     np.testing.assert_allclose([row["value"] for row in report["history"]], 0.5)
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM,"reaction_system"),reason="Requires nonlinear block equations")
+def test_nonlinear_pair(model):
+    """Positive steady root u=1, v=2 with cross derivatives in both rows."""
+    row=model["equations"][0]
+    row.update(unit="1",reaction=1e12,source=3e12,rate=1e12,expression="-k1*u*v",coupling=[0,0],initial=.7)
+    for face in row["faces"]:
+        face.update(kind="flux",value=0)
+    second=deepcopy(row)
+    second.update(name="v",source=1e12,expression="k2*u**2",initial=1.5)
+    model["equations"].append(second)
+    result=calculate(project=model,solve=True)
+    for i,field in enumerate(result["fields"]):
+        np.testing.assert_allclose(field["values"],i+1,atol=1e-8,rtol=0)

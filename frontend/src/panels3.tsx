@@ -775,6 +775,7 @@ export function Integrals({ r, p, field, region, select }: {
   r: VolumeResult; p: Volume; field: Scalar; region: number; select: (region: number) => void;
 }) {
   const layers = p.items.filter((item) => item.op === "layer");
+  const [surface,pickSurface]=useState("all");
   const total = useMemo(() => {
     let volume = 0,
       area = 0,
@@ -785,7 +786,11 @@ export function Integrals({ r, p, field, region, select }: {
       volume += r.volumes[i];
       bulk += r.volumes[i] * (field.cellValues?.[i] ?? tet.reduce((v, j) => v + field.values[j] / 4, 0));
     });
-    for (const [a, b, c] of exterior(r, region, region<0)) {
+    const selected=surface.startsWith("contact:")?r.selections?.[surface.slice(8) as Contact]:undefined;
+    const axis="xyz".indexOf(surface[0]);
+    const level=axis<0?0:p.size[axis]*(surface.endsWith("min")?-.5:.5);
+    for (const [a, b, c] of selected??exterior(r, region, region<0)) {
+      if(axis>=0 && [a,b,c].some(j=>Math.abs(r.points[j][axis]-level)>1e-7*p.size[axis]))continue;
       const u = r.points[a].map((v, k) => v - r.points[c][k]),
         v = r.points[b].map((x, k) => x - r.points[c][k]);
       const measure = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
@@ -793,9 +798,9 @@ export function Integrals({ r, p, field, region, select }: {
       border += (measure * (field.values[a] + field.values[b] + field.values[c])) / 3;
     }
     return { volume, area, bulk, border };
-  }, [region, field, r]);
+  }, [region, field, r, surface,p.size]);
   return (
-    <Group name="Integrals" help="Surface integrals use interpolated nodal values over the whole fitted boundary.">
+    <Group name="Integrals" help="Choose a domain face, a named contact or the entire region surface. Integrals use fitted triangles and nodal interpolation.">
       {layers.length > 0 && (
         <Choice
           label="Region"
@@ -815,6 +820,7 @@ export function Integrals({ r, p, field, region, select }: {
           Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b>
         </div>
       </div>
+      <Choice label="Surface selection" value={surface} choices={{all:"Region boundary",...Object.fromEntries(["x","y","z"].flatMap(a=>["min","max"].map(side=>[a+"_"+side,"Domain "+(side==="min"?"−":"+")+a.toUpperCase()]))),...Object.fromEntries(Object.keys(r.selections??{}).map(k=>["contact:"+k,"Contact · "+k]))}} onChange={pickSurface}/>
       <div role="group" aria-label="Surface" className="integral-measure">
         <div className="metric">
           Surface area <b>{numeric(total.area, 6)} µm²</b>

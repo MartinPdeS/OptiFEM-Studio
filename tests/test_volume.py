@@ -504,6 +504,10 @@ def test_batch_archive(volume, tmp_path):
     assert saved["state"]["runs"][0]["data"]["fields"] == data["fields"]
     with pytest.raises(FileExistsError):
         solve_archive(project=volume, output=target)
+    reused=solve_archive(project=volume,output=target,resume=True)
+    assert reused["metrics"]==saved["state"]["runs"][0]["data"]["metrics"]
+    with pytest.raises(ValueError,match="revision"):
+        solve_archive(project={**volume,"name":"Changed"},output=target,resume=True)
 
 
 def test_mesh_features(volume):
@@ -659,3 +663,21 @@ def test_volume_snapshot_is_independent(volume):
     assert changed["meshId"] == restored["meshId"]
     assert dict(changed["metrics"])["Joule power (W)"] == pytest.approx(dict(restored["metrics"])["Joule power (W)"] / 4)
     assert json.dumps(snapshot, allow_nan=False) == wire
+
+
+@pytest.mark.skipif(not hasattr(fem.MaxwellVolume, "port_derivative"), reason="Requires loaded ports")
+def test_loaded_ends(volume):
+    core = dict(name="core", kind="box", center=[-0.1875, 0, 0], size=[0.375, 0.4, 0.6], op="layer", mat=dict(volume["bg"], n=1.05))
+    volume.update(physics="wave", size=[0.75, 0.4, 0.6], wavelength=1, pml=0, grid=[4, 4, 6], guidedMode=1, items=[core])
+    assert calculate(project=volume, solve=True)["networkCheck"]["passed"]
+
+
+def test_revolved_sleeve(volume):
+    """The axial void should survive meshing and preserve the annular volume."""
+    sleeve = dict(name="Sleeve", kind="extrusion", center=[0,0,0], size=[2,2,1], op="layer", revolved=True, mat=volume["bg"], points=[[0,-.5],[.5,-.5],[.5,.5],[0,.5]])
+    volume.update(items=[sleeve],grid=[24,20,12])
+    data = calculate(project=volume, solve=False)
+    cells = np.array(data["cells"])[np.array(data["labels"])==1]
+    vertices = np.array(data["points"])[cells]
+    assert np.min(np.linalg.norm(vertices.mean(1)[:,:2],axis=1)) >= .5-1e-9
+    assert np.abs(np.linalg.det(vertices[:,1:]-vertices[:,:1])).sum()/6 == pytest.approx(.75*np.pi,rel=.04)

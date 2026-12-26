@@ -175,7 +175,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
           <fieldset className={round ? "geometry-round" : "geometry-vector"}>
             <legend>Size</legend>
             {axes.map((a, i) => {
-              if (round && (i === 1 || (i === 2 && current.kind === "sphere"))) return null;
+              if ((current?.revolved && i===1) || round && (i === 1 || (i === 2 && current.kind === "sphere"))) return null;
               const binding = (current ?? p).bindings?.[i];
               if (binding)
                 return (
@@ -191,8 +191,8 @@ export function VolumeGeometry({ state }: { state: Props }) {
               return (
                 <NumberBox
                   key={a}
-                  shortLabel={round ? undefined : a.toUpperCase()}
-                  label={round && i === 0 ? "Diameter" : i === 2 ? "Depth" : "Size " + a}
+                  shortLabel={round || current?.revolved ? undefined : a.toUpperCase()}
+                  label={(round || current?.revolved) && i === 0 ? "Diameter" : i === 2 ? "Depth" : "Size " + a}
                   unit="µm"
                   value={(current ?? p).size[i]}
                   binding={{
@@ -224,12 +224,27 @@ export function VolumeGeometry({ state }: { state: Props }) {
               onClick={() => {
                 try {
                   const profile = cornerProfile(current.size,cornerSize ?? Math.min(current.size[0],current.size[1])/10,index===1);
-                  edit(d => {d.items[selected].points=profile; d.items[selected].kind="extrusion"});
+                  edit(d => {d.items[selected].edgeFeature={radius:cornerSize ?? Math.min(current.size[0],current.size[1])/10,rounded:index===1}; d.items[selected].points=profile; d.items[selected].kind="extrusion"});
                   setCornerSize(undefined);
                 } catch (error) { fail((error as Error).message); }
               }}>{label}</button>)}</div>
           </details>}
-          {current && (current.kind === "box" || current.kind === "extrusion") && (
+          {current?.edgeFeature && <Group name="Vertical edges">
+            <div role="group" aria-label="Box corners" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:4}}>
+              {[1,0,2,3].map(i=>{
+                const mask=current.edgeFeature?.mask??15;
+                return <button key={i} aria-pressed={!!(mask&(1<<i))} disabled={mask===(1<<i)} data-help="Toggle this upright edge in the local XY plane." onClick={()=>edit(d=>{d.items[selected].edgeFeature!.mask=mask^(1<<i)})}>{["+X +Y","−X +Y","−X −Y","+X −Y"][i]}</button>
+              })}
+            </div>
+            <Choice label="Finish" choices={{round:"Fillet",cut:"Chamfer",none:"Sharp"}} value={current.edgeFeature.rounded?"round":"cut"} onChange={choice=>edit(d=>{
+              const body=d.items[selected];
+              if(choice==="none"){delete body.edgeFeature;body.kind="box";body.points=[]}
+              else body.edgeFeature!.rounded=choice==="round"
+            })}/>
+            <NumberBox label={current.edgeFeature.rounded?"Radius":"Setback"} unit="µm" min={1e-6} max={Math.min(...current.size.slice(0,2))*.499999}
+              value={current.edgeFeature.radius} onChange={radius=>edit(d=>{d.items[selected].edgeFeature!.radius=radius})}/>
+          </Group>}
+          {current && !current.revolved && (current.kind === "box" || current.kind === "extrusion") && (
             <NumberBox
               label="Rotation Z"
               unit="°"
@@ -252,8 +267,28 @@ export function VolumeGeometry({ state }: { state: Props }) {
                   catch(error){ fail((error as Error).message); }
                 }}>{sign===1?"Extend +Z":"Extend −Z"}</button>)}</div>
             </details>}
-          {current?.kind === "extrusion" && <ProfileEditor key={selected} points={current.points} size={current.size} snap={snap}
-            fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/>}
+          {current?.kind==="extrusion" && !current.edgeFeature && <>
+            {!current.bindings?.[1] && <Choice label="Profile operation" choices={{extrude:"Extrude",revolve:"Revolve"}} value={current.revolved?"revolve":"extrude"}
+              help="Revolve a radius–height sketch 360° around local Z. The left edge is the axis."
+              onChange={op=>edit(d=>{
+                const part=d.items[selected];
+                if(op==="revolve"){
+                  if(!part.revolved) Object.assign(part,{originalY:part.size[1],originalAngle:part.angle??0});
+                  part.revolved=true;
+                }else{
+                  part.size[1]=part.originalY??part.size[1];part.angle=part.originalAngle??0;
+                  delete part.revolved;delete part.originalY;delete part.originalAngle;
+                }
+              })}/>}
+            <ProfileEditor key={selected} points={current.points} size={current.revolved?[current.size[0]/2,current.size[2],current.size[2]]:current.size} snap={snap}
+            lengths={current.edgeLengths} dimension={(i,v)=>edit(d=>{
+              const part=d.items[selected];
+              part.edgeLengths??=part.points.map(()=>null);
+              part.edgeLengths[i]=v;
+              if(!part.edgeLengths.some(Boolean))delete part.edgeLengths;
+            })}
+            radial={!!current.revolved} orthogonal={!!current.lockAxes} lock={enabled=>edit(d=>{d.items[selected].lockAxes=enabled})}
+            fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/></>}
         </Group>}
       </>
     )}

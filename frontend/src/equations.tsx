@@ -3,6 +3,9 @@ import { Options } from "./options";
 import { useState } from "react";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
+  expression?:string;
+  rate?:number;
+  initial?:number;
   name: string;
   unit: string;
   regions: Record<string, Coefficients>;
@@ -27,6 +30,8 @@ export function checkEquations(rows: Equation[], dimension: number) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 4 || new Set(rows.map((r) => r.name)).size !== rows.length)
     throw Error("Use 1–4 unique variable names.");
   for (const [index, row] of rows.entries()) {
+    if(rows.some(r=>r.expression) && (row.unit!=="1" || !Number.isFinite(row.rate??1)|| !Number.isFinite(row.initial??0)||typeof (row.expression??"")!=="string"||(row.expression?.length??0)>200))
+      throw Error("Use unit 1 for all nonlinear fields and enter finite rates.");
     if (typeof row.name !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/.test(row.name) || typeof row.unit !== "string")
       throw Error("Use a letter first, then letters, numbers or underscores.");
     if (
@@ -103,7 +108,7 @@ export function Equations({
       <div className="formula">
         ∫ D ∇t·∇{row.name} + t (b·∇{row.name} + a {row.name}{" "}
         {rows.map((other, j) => (j !== index && row.coupling[j] ? " + " + row.coupling[j] + " " + other.name : ""))}) =
-        ∫ t f + ∮ t g
+        ∫ t f {row.expression && " + ∫ t ("+row.expression+")"} + ∮ t g
       </div>
       <div className="tools">
         {rows.map((r, i) => (
@@ -155,6 +160,14 @@ export function Equations({
           Unit
           <input value={row.unit} onChange={(e) => change((r) => (r.unit = e.target.value))} />
         </label>
+        <details open={!!row.expression||undefined}>
+          <summary>Nonlinear source</summary>
+          <label data-help="Use dimensionless fields, the rates k1 through k4 and powers **1 to **8. The result must be in inverse seconds.">Source (1/s)
+            <input maxLength={200} aria-label="Nonlinear source" placeholder={"-k"+(index+1)+"*"+row.name+"**2"} value={row.expression??""} onChange={e=>change(r=>r.expression=e.target.value)}/>
+          </label>
+          {number("k"+(index+1)+" (1/s)",row.rate??1,v=>change(r=>r.rate=v))}
+          {number("Initial guess",row.initial??0,v=>change(r=>r.initial=v))}
+        </details>
         <Options label="Material" caption="Material" value={area} onPick={(nextValue) => choose(nextValue)}>
           <option value="">All regions</option>
           {regions.map((name, i) => (

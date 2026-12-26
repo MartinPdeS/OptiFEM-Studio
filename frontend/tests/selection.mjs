@@ -26,3 +26,32 @@ import { pattern, regionStats, alignment } from "./api.mjs";
  assert.deepEqual(alignment(.52,1,[0,2],.03),{position:.5,guide:0});
  assert.equal(alignment(.52,1,[0,2],.01),undefined);
 }
+
+import {finishVertex,cornerProfile,constrainProfile} from "./api.mjs";
+{
+  const outline={size:[3,1,1],points:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],lockAxes:true,edgeLengths:[2,null,null,null]};
+  constrainProfile(outline);
+  assert.ok(Math.abs((outline.points[1][0]-outline.points[0][0])*3-2)<1e-7);
+  assert.ok(Math.abs(outline.points[1][0]-outline.points[2][0])<1e-7);
+  outline.points[2][0]+=1e-10;
+  outline.edgeLengths[0]=1.5;
+  constrainProfile(outline);
+  assert.ok(Math.abs(outline.points[1][0]-outline.points[2][0])<1e-7);
+  outline.edgeLengths[0]=4;
+  assert.throws(()=>constrainProfile(outline),/conflict/);
+}
+
+for(let mask=1;mask<16;mask++){
+  const profile=cornerProfile([2,3,1],.25,true,mask);
+  assert.equal(profile.length,4+5*mask.toString(2).split("1").length-5);
+  assert.equal(profile.some(([x,y])=>x===.5 && y===.5),!(mask&1));
+}
+assert.throws(()=>cornerProfile([2,3,1],.25,true,0));
+
+{
+  const outline=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+  const arc=finishVertex(outline,[4,2,1],2,.25,true);
+  for(const [x,y] of arc.slice(2,8))assert.ok(Math.abs(Math.hypot(4*x-1.75,2*y-.75)-.25)<1e-10);
+  assert.equal(finishVertex(outline,[4,2,1],0,.2,false).length,5);
+  assert.throws(()=>finishVertex(outline,[4,2,1],0,2,true));
+}

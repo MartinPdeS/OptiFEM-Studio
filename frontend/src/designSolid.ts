@@ -1,5 +1,5 @@
 import {
-  BoxGeometry,
+  BoxGeometry, LatheGeometry,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
@@ -22,6 +22,12 @@ function primitive(body: Body, compound = false) {
   const [x, y, z] = body.size;
   if (body.kind === "sphere") return new SphereGeometry(x / 2, compound ? 40 : 80, compound ? 24 : 48);
   if (body.kind === "cylinder") return new CylinderGeometry(x / 2, x / 2, z, 80).rotateX(Math.PI / 2);
+  if(body.revolved){
+    const points=body.points.map(([u,v])=>new Vector2((u+.5)*x/2,v*z));
+    const winding=points.reduce((sum,p,i)=>sum+p.cross(points[(i+1)%points.length]),0);
+    if(winding<0) points.reverse();
+    return new LatheGeometry([...points,points[0]],compound?36:96).rotateX(Math.PI/2);
+  }
   if (body.kind === "extrusion")
     return new ExtrudeGeometry(new Shape(body.points.map(([u, v]) => new Vector2(u * x, v * y))), {
       depth: z,

@@ -332,3 +332,16 @@ tracks onto the drawing. Use **Publish → Detector CSV** for crossing coordinat
 including depth. Select **Stokes drag** for dilute small particles.
 Particles do not interact or modify the fluid. Check the effect of
 time resolution before interpreting arrival times.
+
+For finite-depth tracking, vary injection depth spread and diameter
+coefficient of variation, then choose **3D paths** in Results.
+Scrub time to inspect arrival at the detector. Compare a baseline
+with an imposed standing acoustic wave or dielectrophoretic force.
+Use the same seed to isolate the effect of the force. The particle
+model uses prescribed fields and one-way tracking. For feedback
+from particles to fluid see the engine's Brownian suspension example.
+
+For a straight turbulent channel, compare the Cess mean profile
+with the k–ω SST transport solution at fixed friction Reynolds number.
+The additional kinetic energy and specific dissipation fields describe
+mean turbulence statistics. Neither closure resolves individual eddies.

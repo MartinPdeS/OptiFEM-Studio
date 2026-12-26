@@ -192,6 +192,22 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         primitive_bits = np.zeros(len(centers), dtype=np.uint32)
     for i, s in enumerate(solids):
         mask = (bits & (1 << i)) != 0
+        if s.get("revolved"):
+            outline = np.asarray(s["points"], dtype=float)
+            if (
+                outline.ndim != 2
+                or outline.shape[1] != 2
+                or not 3 <= len(outline) <= 32
+                or not np.all(abs(outline) <= 0.5)
+            ):
+                raise ValueError("Check the radius–height outline.")
+            relative = centers - s["center"]
+            radius = np.hypot(relative[:, 0], relative[:, 1]) * 2 / s["size"][0] - 0.5
+            height = relative[:, 2] / s["size"][2]
+            mask = np.zeros(len(centers), bool)
+            for (r0, z0), (r1, z1) in zip(outline, np.roll(outline, -1, axis=0)):
+                if z0 != z1:
+                    mask ^= ((z0 > height) != (z1 > height)) & (radius < r0 + (height - z0) * (r1 - r0) / (z1 - z0))
         if i in caps:
             bottom, top = caps[i]
             mask &= (centers[:, 2] > bottom) & (centers[:, 2] < top)
@@ -339,7 +355,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             if not entire:
                 if plane not in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max"):
                     raise ValueError(f"Choose a flat face for {key}.")
-                box = body["kind"] == "box" and not body.get("angle", 0)
+                box = (body["kind"] == "box" or bool(body.get("edgeFeature"))) and not body.get("angle", 0)
                 cap = body["kind"] in ("cylinder", "extrusion", "box") and plane.startswith("z")
                 if not (box or cap):
                     raise ValueError(
@@ -703,7 +719,10 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
     display = context.display
     result = context.result
     metrics = result["metrics"]
-    if loss[labels == 0].any() or np.any(labels[(abs(centers[:, 2]) > size[2] / 2 - spacing[2])]):
+    leads = abs(centers[:, 2]) > size[2] / 2 - spacing[2]
+    if guided and np.any(loss[leads]):
+        raise ValueError("Use lossless materials in both guided port sections.")
+    if not guided and (loss[labels == 0].any() or np.any(labels[leads])):
         raise ValueError("Leave a full lossless background cell at each z port.")
     if progress:
         progress(stage="3D Maxwell · edge assembly and sparse solve")

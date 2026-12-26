@@ -292,10 +292,40 @@ Keep the sample at 2 nL/s and increase both sheath rates from 1.5 to
 3 nL/s. The simulated transverse span falls from 20.42 to 13.22 µm on
 the finest grid while pressure drop rises from 1.18 to 1.80 Pa. Increase
 just one side to steer the stream. Check the refinement curve and the
-arrival count before interpreting a narrow span. The pulse shows Gaussian
-overlap in arbitrary units and has no optical calibration.
+arrival count before interpreting a narrow span. The pulse displays optical power in nW. Use **Signal CSV** for sample
+intervals, power, expected counts and simulated photoelectrons.
 
 **Optimize sheath flow** compares nine pairs on the intermediate grid.
 Choose a target position and pressure limit, then select **Find rates**.
 Apply a feasible pair and verify the pressure again on the finest grid.
 The search covers discrete settings and gives no guarantee between them.
+
+Detector and flow experiments
+-----------------------------
+
+In **3D sheath focusing**, choose **Optics** and double laser power at fixed flow and check
+that peak optical power doubles. Shot noise makes the count ratio
+fluctuate. Vary particle diameter to change Mie scattering, then vary
+the outer collection angle. The central 2° stop excludes the incident
+beam. The model assumes independent lossless spheres, Gaussian illumination
+and a 70% efficient detector. Diameter only changes optical response here.
+
+In **Two-way suspension**, start with zero drive, then apply a force to
+each of three spheres. Inspect the induced velocity and pressure in the
+midplane of the closed cube. The peak near a point force depends on the
+mesh. The general channel editor continues to track particles one way.
+
+In a particle channel choose **Stokes drag** and **Acoustic field** to
+solve a driven Helmholtz problem with a lower-wall pressure source,
+rigid remaining boundaries and 2% imaginary loss in squared wavenumber.
+Use equal particle and fluid density. **DEP electrodes** instead solves
+Laplace's equation with a centered lower pad spanning 24% of the length
+and a grounded upper wall. Both fields are solved on the fluid mesh.
+
+In **Custom physics · reaction–diffusion**, enter ``-k*u`` for decay or
+``k*u*(1-u)`` for logistic growth. Compare the three spatial resolutions
+at fixed duration. For arbitrary model geometry, use the existing
+equation editor in either dimension. **Nonlinear source** adds a
+right-hand side in inverse seconds. Choose unit ``1`` for every unknown.
+For two fields u and v, use ``k1*(v-u)`` and ``k1*(u-v)`` for exchange.
+Keep a prescribed value or a linear reaction to anchor steady problems.

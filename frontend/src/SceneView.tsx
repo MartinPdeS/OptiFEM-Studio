@@ -112,6 +112,7 @@ export function SceneView({
       ) {
         const material = objects[previous.data.indexOf(old)].material as T.ShaderMaterial;
         material.uniforms.threshold.value = volume.threshold;
+        material.uniforms.transfer.value.set(...(volume.transfer??[0,.5,1] as const));
         material.uniforms.cutPlane.value.set(...(volume.plane??[0,0,0,1]));
         objects[previous.data.indexOf(old)].userData.layer = volume;
         previous = next;

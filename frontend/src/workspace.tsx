@@ -399,14 +399,14 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const limit = Math.max(Math.abs(minimum), Math.abs(maximum), wakeLimit);
   const range = current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
   const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
-  const [representation, display] = useState<"Map"|"Surface"|"Phase">("Map");
+  const [representation, display] = useState<"Map"|"Surface"|"Phase"|"Paths">("Map");
 
   const opticalMode = Number(current?.name.match(/^Mode (\d+) ·/)?.[1])-1;
   const phaseAvailable = !!result?.phasors?.[opticalMode];
-  const alternate = view==="result" && !compare && (representation==="Surface" || (representation==="Phase" && phaseAvailable));
+  const alternate = view==="result" && !compare && ((representation==="Paths" && !!channel?.z) || representation==="Surface" || (representation==="Phase" && phaseAvailable));
   useEffect(()=>{
-    if (compare || view!=="result" || (representation==="Phase" && !phaseAvailable)) display("Map");
-  },[compare,view,representation,phaseAvailable]);
+    if (compare || view!=="result" || (representation==="Paths" && !channel?.z) || (representation==="Phase" && !phaseAvailable)) display("Map");
+  },[compare,view,representation,phaseAvailable,channel?.z]);
   const [placingProbe, setPlacingProbe] = useProbePlacement([active, view, field, runId, path, point, alternate, drawer]);
   const displayKey = useRef({ field, runId, w: p.w, h: p.h });
   useEffect(() => {
@@ -797,7 +797,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   }
   const hint =
     view === "result"
-      ? alternate ? representation==="Surface" ? "Drag to rotate. Scroll to zoom. Height represents the field value." : "Choose E or H and play the phase or drag the slider." : placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Open Probes to measure a point."
+      ? alternate ? representation==="Paths" ? "Orbit to inspect particle depths. Time follows the solved paths. Marker sizes are illustrative." : representation==="Surface" ? "Drag to rotate. Scroll to zoom. Height represents the field value." : "Choose E or H and play the phase or drag the slider." : placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Open Probes to measure a point."
       : view === "mesh"
         ? "Click a triangle to inspect it and refine its region"
         : tool === "polygon"
@@ -1113,7 +1113,7 @@ export function Workspace(props: Props) {
           : p.flow?.wake && mode==="Results" ? "Play to follow the wake. Opposite vorticity signs indicate clockwise and counterclockwise rotation."
           : p.flow?.wake && mode==="Study" ? "Duration sets the recording window after the wake develops."
           : p.flow && mode==="Study" ? "Set the observation time for the inlet release."
-          : p.flow?.turbulent && mode==="Geometry" ? "For obstacles, choose Wake or Laminar in Physics. Turbulent mean requires a clear channel."
+          : p.flow?.turbulent && mode==="Geometry" ? "For obstacles, choose Wake or Finite element in Physics. Turbulent mean requires a clear channel."
           : p.flow?.turbulent && mode==="Results" ? "Steady mean flow. Tracks exclude turbulent fluctuations. Select Eddy viscosity ratio to see the modeled mixing."
           : p.flow && mode==="Geometry" ? "Draw solid obstacles in the fluid. Leave both ends open."
           : mode === "Materials"

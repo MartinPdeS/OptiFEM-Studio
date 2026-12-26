@@ -3,6 +3,10 @@
 from argparse import ArgumentParser
 from datetime import datetime, timezone
 import gzip
+import os
+import platform
+from time import perf_counter
+from uuid import uuid4
 import json
 from pathlib import Path
 import OptiFEM
@@ -40,7 +44,7 @@ def read_project(*, path: Path) -> dict:
     return model
 
 
-def solve_archive(*, project: dict, output: Path, quantity: str | None = None) -> dict:
+def solve_archive(*, project: dict, output: Path, quantity: str | None = None, resume: bool = False) -> dict:
     """Run a single study and save a new, reopenable Studio project.
 
     Parameters
@@ -51,6 +55,9 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None) -
         New .ofem path. Existing studies are never overwritten.
     quantity : str, optional
         Monitor this observable during adaptive refinement. Omit for a fixed mesh.
+    resume : bool
+        Reuse a completed archive only when the submitted model, observable,
+        Python, engine and Studio versions match.
 
     Returns
     -------
@@ -59,8 +66,25 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None) -
     """
     if output.suffix.lower() != ".ofem" or project.get("format") not in (2, 3):
         raise ValueError("Expected a section or volume and an .ofem destination")
+    job = dict(
+        inputs=json.loads(json.dumps(project, allow_nan=False)),
+        quantity=quantity,
+        engine=OptiFEM.__version__,
+        studio=__version__,
+        python=platform.python_version(),
+    )
     if output.exists():
-        raise FileExistsError(output)
+        if not resume:
+            raise FileExistsError(output)
+        with gzip.open(output, "rb") as stream:
+            content = stream.read(256 * 1024**2 + 1)
+        if len(content) > 256 * 1024**2:
+            raise ValueError("Archive exceeds 256 MiB")
+        document = json.loads(content)
+        if document.get("schema") != "ofem/1" or document.get("job") != job:
+            raise ValueError("Inputs or runtime changed. Choose a new revision directory.")
+        return document["state"]["runs"][0]["data"]
+    start = perf_counter()
     if quantity is None:
         data = calculate(project=project, solve=True)
     else:
@@ -74,7 +98,19 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None) -
     state = dict(runId=1, runs=[run], log=False, mesh=None)
     if volume:
         run.update(id=1, time=now)
-        options = dict(ghost=True, overlay=False, cross=False, arrows=0, grid=True, frame=False, paths=True, local=True, camera="iso", palette="Auto", revision=0)
+        options = dict(
+            ghost=True,
+            overlay=False,
+            cross=False,
+            arrows=0,
+            grid=True,
+            frame=False,
+            paths=True,
+            local=True,
+            camera="iso",
+            palette="Auto",
+            revision=0,
+        )
         state.update(
             view="Surface",
             options=options,
@@ -98,13 +134,41 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None) -
         )
     else:
         run.update(run=1)
-        state.update(view="result", field=0, jobs=[], logs=[], scan=None, point=None, pin=None, vertical=False, paired=False, outlines=True, palette="Auto", reference=None, overlay=False)
-    payload = dict(schema="ofem/1", saved=now, runtime=dict(engine=OptiFEM.__version__, studio=__version__), kind="volume" if volume else "section", model=project, state=state)
+        state.update(
+            view="result",
+            field=0,
+            jobs=[],
+            logs=[],
+            scan=None,
+            point=None,
+            pin=None,
+            vertical=False,
+            paired=False,
+            outlines=True,
+            palette="Auto",
+            reference=None,
+            overlay=False,
+        )
+    payload = dict(
+        job=job,
+        seconds=perf_counter() - start,
+        schema="ofem/1",
+        saved=now,
+        runtime=dict(engine=OptiFEM.__version__, studio=__version__),
+        kind="volume" if volume else "section",
+        model=project,
+        state=state,
+    )
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
     if len(raw) > 256 * 1024**2:
         raise ValueError("Results exceed the Studio archive limit")
-    with gzip.open(output, "xb", compresslevel=3) as stream:
-        stream.write(raw)
+    temporary = output.with_suffix("." + uuid4().hex + ".tmp")
+    try:
+        with gzip.open(temporary, "xb", compresslevel=3) as stream:
+            stream.write(raw)
+        os.link(temporary, output)
+    finally:
+        temporary.unlink(missing_ok=True)
     return data
 
 
@@ -114,11 +178,18 @@ def main() -> None:
     parser.add_argument("inputs", nargs="+", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--quantity", help="Observable to monitor during mesh refinement")
+    parser.add_argument("--rank", type=int, default=0, help="Worker index starting at zero")
+    parser.add_argument("--ranks", type=int, default=1, help="Number of workers sharing this output directory")
+    parser.add_argument("--resume", action="store_true", help="Verify and reuse completed results")
     args = parser.parse_args()
+    if not 0 <= args.rank < args.ranks or len({v.stem.casefold() for v in args.inputs}) != len(args.inputs):
+        parser.error("Use a valid rank and distinct input file stems.")
     args.output.mkdir(parents=True, exist_ok=True)
-    for path in args.inputs:
+    for path in args.inputs[args.rank :: args.ranks]:
         output = args.output / (path.stem + ".ofem")
-        result = solve_archive(project=read_project(path=path), output=output, quantity=args.quantity)
+        result = solve_archive(
+            project=read_project(path=path), output=output, quantity=args.quantity, resume=args.resume
+        )
         print(output, dict(result["metrics"]))
 
 

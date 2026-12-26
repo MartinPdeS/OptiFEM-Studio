@@ -950,3 +950,27 @@ dialog:has(.gallery) {
     padding: 0 5px;
   }
 }
+
+dialog:has(.mini-app){max-width:96vw;max-height:94dvh;overflow:hidden}
+dialog .modal:has(.mini-app){width:min(540px,94vw);padding:20px;display:flex;flex-direction:column;max-height:92dvh}
+dialog .modal:has(.mini-app) header{flex:none}
+.mini-app{display:flex;flex-direction:column;gap:10px;overflow:auto;min-width:0;width:100%;padding-right:7px}
+.mini-app>*{flex:none;min-width:0}
+.mini-app .metric{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:29px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mini-app .metric b{white-space:nowrap;color:var(--ink)}
+.mini-app .metric span{color:var(--mute)}
+.mini-app fieldset>label{display:flex;justify-content:space-between;width:100%;align-items:center}
+.mini-app fieldset>label>div{max-width:50%}
+.mini-app fieldset input{width:100%}
+.mini-app>div>label{display:flex;align-items:center;gap:10px;min-height:32px}
+.mini-app small{margin-left:auto;color:var(--mute)}
+.mini-app fieldset{margin:0;padding:0;border:none}
+.mini-app>input,.mini-bounds>input{width:100%;padding:9px;background:var(--base);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.mini-bounds{display:grid;gap:6px;padding:12px;background:var(--raised);border-radius:8px}
+.mini-app .mini-actions{position:sticky;bottom:0;background:var(--panel);display:flex;gap:10px;justify-content:flex-end;padding:10px 0}
+.mini-app [role=alert]{color:#ff9944}
+
+.compose-figure{padding:10px 0;border-bottom:1px solid var(--line)}
+.compose-figure .spread{display:flex;align-items:center;gap:8px;margin:6px 0}
+.compose-figure input{min-width:0;flex:1}
+.compose-figure img{max-height:54px;object-fit:contain}

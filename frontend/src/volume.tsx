@@ -1,3 +1,4 @@
+import {Application,readApplication,type MiniApp} from "./experiment";
 import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
 import { panelWidth as measurePanel } from "../vendor/scientific-studio";
 import { VolumeGeometry } from "./VolumeGeometry";
@@ -511,7 +512,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     if (next.bisections && (next.physics!==draft.physics || next.transient || next.equations ||
         JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings,next.featureSizing,next.wallLayers]) !==
         JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings,draft.featureSizing,draft.wallLayers]))) delete next.bisections;
-    replace(next, id);
+    try { replace(next, id); } catch(error){ fail((error as Error).message); }
   }
   function choose(i: number, extend = false, scale = false) {
     if (extend && mode === "Geometry" && selected !== i && current?.op === "layer" && draft.items[i]?.op === "layer") {
@@ -1086,6 +1087,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
 }
 
 export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeState } }) {
+  const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
     modelKind, left, panelWidth, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
@@ -1112,6 +1114,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
         addMenu(false);
       }}
     >
+      {mini && <Application initial={mini} close={()=>launch(undefined)}/>}
       <StudioBar
         dimension="3D"
         mountActions={mountToolbar}
@@ -1203,13 +1206,14 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
         ref={input}
         hidden
         type="file"
-        accept=".ofem,.dxf,.gds,.gdsii"
+        accept=".ofapp,.ofem,.dxf,.gds,.gdsii"
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
           try {
-            if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
+            if (file.name.toLowerCase().endsWith(".ofapp")) {launch(await readApplication(file));return;}
+      if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
               load(extrude(await importLayout(file)));
               return;
             }

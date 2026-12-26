@@ -1,7 +1,7 @@
 import { AccuracyTarget, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
 import { ExperimentControls } from "./bench";
-import { Experiment } from "./experiment";
+import { Experiment, AppBuilder } from "./experiment";
 import { largeScalarMesh } from "./project3";
 import { Sizing, Study3, ResourcePanel, variants, parameters } from "./panels3";
 import { Plus, Trash2 } from "lucide-react";
@@ -87,6 +87,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             })),
           ]}
         />
+        <AppBuilder model={draft}/>
         <Experiment
           base={draft}
           apply={(m) => {

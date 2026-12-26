@@ -1,3 +1,4 @@
+import {Application,readApplication,type MiniApp} from "./experiment";
 import { readLightTheme, saveTheme } from "../vendor/scientific-studio";
 import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
@@ -31,6 +32,7 @@ function App() {
   const [actions, mountActions] = useState<HTMLDivElement | null>(null);
   const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
   const snapshots = useRef(new Map<number, () => SectionState>());
+  const [mini,launchApp]=useState<MiniApp>();
   const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
 
   const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
@@ -165,6 +167,7 @@ function App() {
   async function open(file?: File) {
     if (!file) return;
     try {
+      if (file.name.toLowerCase().endsWith(".ofapp")) {launchApp(await readApplication(file));return;}
       if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
         add(await importLayout(file));
         return;
@@ -198,6 +201,7 @@ function App() {
   if (volume) return <VolumeStudio initial={volume} />;
   return (
     <>
+      {mini && <Application initial={mini} close={()=>launchApp(undefined)}/>}
       <StudioBar
         home={home}
         physics={active && "format" in active.doc ? physicsKind(active.doc) : undefined}
@@ -249,7 +253,7 @@ function App() {
         hidden
         ref={input}
         type="file"
-        accept=".ofem,.dxf,.gds,.gdsii"
+        accept=".ofapp,.ofem,.dxf,.gds,.gdsii"
         onChange={(e) => {
           open(e.target.files?.[0]);
           e.target.value = "";
@@ -376,7 +380,21 @@ function App() {
     </>
   );
 }
+function PackagedApplication(){
+  const [app,launch]=useState<MiniApp>();
+  const [message,notify]=useState("Loading simulation…");
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/model.ofapp",{signal:controller.signal}).then(response=>{
+      if(!response.ok)throw Error("Open this link with a packaged simulation.");
+      return response.blob();
+    }).then(data=>readApplication(new File([data],"model.ofapp"))).then(launch).catch(e=>{if(!controller.signal.aborted)notify(e.message)});
+    return ()=>controller.abort();
+  },[]);
+  return app?<Application initial={app} close={()=>{launch(undefined);notify("Simulation closed. Reload to restart.")}}/>:<p>{message}</p>;
+}
 createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).has("application") ? <PackagedApplication/> :
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
 );
 import "./workbench.css";

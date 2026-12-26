@@ -36,7 +36,7 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
-export const channelDefaults = {wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const channelDefaults = {turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export type Project = {
   flow?: typeof channelDefaults;
   name: string;
@@ -66,7 +66,7 @@ export type Result = {
   resolution?: number;
   triangleLimit?: number;
   volumeCounts?: {nodes:number; tetrahedra:number};
-  channel?: {z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
+  channel?: {diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};
   engine?: string;
   cells: [number, number, number][];

@@ -24,7 +24,7 @@ export type Layer =
       name?: string;
       meta?: number;
     }
-  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; extinction?: number; plane?: [number,number,number,number] };
+  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; transfer?: Vec; extinction?: number; plane?: [number,number,number,number] };
 
 export function ramp(stops: Scale["stops"], t: number) {
   const i = stops.findIndex(([u]) => u >= t);
@@ -52,6 +52,7 @@ const rayShader = `
  uniform sampler3D field;
  uniform vec3 span;
  uniform float threshold, extinction;
+ uniform vec3 transfer;
  uniform vec4 cutPlane;
  varying vec3 local;
  void main(){
@@ -69,8 +70,10 @@ const rayShader = `
     if(v<threshold) continue;
     // Physical mode consumes nonnegative concentrations and an extinction
     // coefficient per concentration per world unit. Display mode uses a normalized transfer.
+    float fraction=clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.);
+    float weight=fraction<.5 ? mix(transfer.x,transfer.y,2.*fraction) : mix(transfer.y,transfer.z,2.*fraction-1.);
     float density=extinction>=0. ? extinction*max(v,0.) :
-      8.*clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.)/max(span.x,max(span.y,span.z));
+      8.*weight/max(span.x,max(span.y,span.z));
     float alpha=1.-exp(-density*lengthInside/128.);
     sum+=(1.-sum.a)*vec4(shade(v)*alpha,alpha);
     if(sum.a>.995)break;
@@ -84,6 +87,8 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   if(layer.type==="volume"){
     if(layer.dimensions.some(n=>!Number.isInteger(n)||n<1) || layer.samples.length!==layer.dimensions.reduce((a,b)=>a*b,1))
       throw RangeError("Volume samples must match the grid");
+    if(layer.transfer && (layer.transfer.length!==3 || !layer.transfer.every(v=>Number.isFinite(v) && v>=0 && v<=1)))
+      throw RangeError("Use three opacity weights in [0,1]");
     if(layer.extinction!==undefined && (!Number.isFinite(layer.extinction)||layer.extinction<0))
       throw RangeError("Expected finite nonnegative extinction");
   }
@@ -230,6 +235,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       field: { value: field },
       cutPlane: { value: new T.Vector4(...(volume && layer.plane || [0,0,0,1])) },
       extinction: { value: volume ? layer.extinction ?? -1 : -1 },
+      transfer: { value: new T.Vector3(...(volume && layer.transfer || [0,.5,1])) },
       threshold: { value: volume ? layer.threshold : 0 },
     },
     vertexShader: volume

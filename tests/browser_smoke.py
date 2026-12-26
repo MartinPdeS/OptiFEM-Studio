@@ -130,7 +130,18 @@ def test_home_and_laboratory(*, page):
             with page.expect_download() as image:
                 page.get_by_text("Figure PNG", exact=True).click()
             assert image.value.path().read_bytes().startswith(b"\x89PNG")
+        if study["title"].startswith("Custom physics"):
+            page.get_by_label("Reaction",exact=True).fill("-k*u")
+            page.get_by_text("Reaction (1/s): -k*u",exact=False).wait_for()
         if study["title"]=="3D sheath focusing":
+            if "aperture" in study["controls"]:
+                instrument=page.get_by_role("group",name="Instrument settings")
+                instrument.get_by_text("Optics",exact=True).click()
+                assert page.get_by_label("Laser power slider",exact=True).is_visible()
+                instrument.get_by_text("Flow",exact=True).click()
+                with page.expect_download() as acquisition:
+                    page.get_by_text("Signal CSV").click()
+                assert "expected_electrons" in acquisition.value.path().read_text()
             page.get_by_label("Particle time",exact=True).fill("90")
             with page.expect_download() as events:
                 page.get_by_text("Crossings CSV").click()
@@ -1255,6 +1266,9 @@ def test_equation_archives(*, page):
             assert face.get_by_role("button", name="Flux").get_attribute("aria-pressed") == "true"
             face.get_by_role("button", name="Fixed").click()
             boundary = pane.get_by_label("Boundary value +X", exact=True)
+            if "equation" in page.request.get(url.split("?")[0]+"api/devices").json().get("laboratory",{}):
+                pane.get_by_text("Nonlinear source",exact=True).click()
+                pane.get_by_label("Nonlinear source",exact=True).fill("-k1*u**2")
             boundary.fill("1,0")
             assert boundary.input_value() == "1.0"
             pane.get_by_text("Apply equations", exact=True).click()
@@ -1775,3 +1789,92 @@ def test_queued_snapshots(*, page):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, *sys.argv[1:]]))
+
+
+@pytest.mark.parametrize("volume", [False, True])
+def test_publish_app(*, page, volume):
+    """Build, reopen and run a restricted simulation application."""
+    page.goto(url+"&example=Thermal%20vias" if volume else url.split("?")[0]+"?example=Step-index%20fiber")
+    page.locator(".work-modes [data-view=study]").click()
+    page.get_by_text("Build simulation app", exact=False).first.click()
+    dialog=page.get_by_role("dialog")
+    dialog.get_by_role("checkbox").first.check()
+    dialog.get_by_text("Preview",exact=True).click()
+    dialog.get_by_label("Variant name").fill("Baseline")
+    dialog.get_by_text("Keep variant",exact=True).click()
+    with page.expect_download() as downloading:
+        dialog.get_by_role("button", name="Save app").click()
+    with TemporaryDirectory() as folder:
+        path=Path(folder)/"fiber.ofapp"
+        downloading.value.save_as(path)
+        dialog.get_by_label("Close dialog").click()
+        page.locator("input[type=file]").first.set_input_files(path)
+        dialog.get_by_role("button",name="Run simulation").click()
+        dialog.get_by_text("· peak",exact=False).first.wait_for(timeout=30000)
+        assert not dialog.get_by_role("checkbox").count()
+        with page.expect_download() as report:
+            dialog.get_by_text("Report HTML").click()
+        assert "Runtime" in report.value.path().read_text()
+        dialog.get_by_text("Baseline",exact=True).click()
+        assert not dialog.get_by_text("Report HTML").count()
+        assert dialog.evaluate("d=>d.scrollWidth<=d.clientWidth+1 && d.querySelector('.mini-app').scrollWidth<=d.querySelector('.mini-app').clientWidth+1")
+
+
+def test_feature_editor(*, page):
+    """Switch an extrusion to a revolved solid and back."""
+    page.goto(url+"&example=Thermal%20vias")
+    page.locator(".add3").click()
+    page.locator(".addlist3").get_by_text("Extrusion").click()
+    page.get_by_text("Revolve",exact=True).click()
+    page.get_by_text("Radius × Z",exact=True).wait_for()
+    page.get_by_text("Extrude",exact=True).click()
+    page.get_by_text("XY sketch",exact=True).wait_for()
+
+
+def test_compose_figure(*, page):
+    """Capture and export two solved panels."""
+    page.goto(url+"&example=Thermal%20vias")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.get_by_role("button",name="Publish",exact=True).click()
+    page.get_by_text("Figure panels",exact=False).click()
+    for number in [1,2]:
+        page.get_by_text("Capture panel",exact=True).click()
+        page.get_by_label(f"Panel {number} title").wait_for()
+    with page.expect_download() as downloading:
+        page.get_by_text("Export panels PNG").click()
+    assert downloading.value.suggested_filename.endswith(".png")
+
+
+def test_flow_depth_playback(*, page):
+    """Use one physical timeline when orbiting the extruded channel."""
+    if not page.request.get(url.split("?")[0]+"api/devices").json().get("flow"):
+        pytest.skip("Needs channel support")
+    page.goto(url.split("?")[0]+"?example=Particle%20flow%20cell")
+    page.locator("[data-view=physics]").click()
+    page.get_by_text("Finite depth",exact=True).click()
+    spread=page.get_by_label("Depth spread",exact=True)
+    spread.fill("55")
+    spread.press("Tab")
+    page.locator("#solve").click()
+    page.get_by_role("button",name="3D paths",exact=True).click(timeout=45000)
+    canvas=page.get_by_label("Rotate the flow cell")
+    canvas.wait_for()
+    frame=page.get_by_label("Time frame",exact=True)
+    frame.fill("20")
+    assert canvas.evaluate("c=>c.width>10 && c.height>10")
+    page.get_by_role("button",name="Map",exact=True).click()
+    assert frame.input_value()=="20"
+
+
+def test_volume_transfer(*, page):
+    page.goto(url+"&example=Thermal%20vias")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.get_by_role("button",name="Volume",exact=True).click()
+    page.get_by_role("button",name="Plot settings",exact=True).click()
+    middle=page.get_by_role("slider",name="Middle",exact=True)
+    middle.fill("0.85")
+    assert float(middle.input_value())==.85
+    page.locator("#plot-settings").get_by_role("button",name="Reset",exact=True).click()
+    assert float(middle.input_value())==.5

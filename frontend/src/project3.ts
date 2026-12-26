@@ -1,6 +1,6 @@
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
-import { Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
+import { constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { resolveGeometry } from "./geometry";
 import { indexAt, solids } from "./parameters";
 import type { Mode } from "./modes";
@@ -43,6 +43,18 @@ export function wavelengthGrid(p: Volume, steps: number): Vec {
 export function prepare(input: Volume): Volume {
   const p = structuredClone(input);
   resolveGeometry(p);
+  for(const body of p.items){
+    if(body.edgeFeature){
+      if(body.kind!=="extrusion" || body.revolved) throw Error("Use a rectangular extrusion for edge features.");
+      body.points=cornerProfile(body.size,body.edgeFeature.radius,body.edgeFeature.rounded,body.edgeFeature.mask);
+    }
+    if(body.revolved){
+      if(body.kind!=="extrusion" || !validProfile(body.points) || body.bindings?.[1]) throw Error("Revolution requires a simple profile and an unbound Y size.");
+      body.size[1]=body.size[0];
+      body.angle=0;
+    }
+    constrainProfile(body);
+  }
   p.compute ??= "cpu";
   p.workers ??= 6;
   p.media ??= [];
@@ -130,7 +142,7 @@ export function* meshCandidates(p: Volume) {
   }
 }
 export function namedPlanes(body: Body): Record<string, string> {
-  if (body.kind === "box" && !body.angle) return faces;
+  if ((body.kind === "box" || body.edgeFeature) && !body.angle) return faces;
   if (["cylinder", "extrusion", "box"].includes(body.kind)) return { z_min: faces.z_min, z_max: faces.z_max };
   return {};
 }

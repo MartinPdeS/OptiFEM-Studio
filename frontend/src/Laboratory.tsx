@@ -1,3 +1,4 @@
+import {formatQuantity} from "./quantities";
 import {SheathView,FocusDesign,type FocusReport} from "./SheathView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NumberBox } from "./controls";
@@ -242,6 +243,10 @@ function Field({report, layer, id, inputs, step, range, study}:{report:Report;la
 export function Laboratory({id,study}:{id:string;study:Study}) {
   const controls=Object.entries(study.controls);
   const defaults=Object.fromEntries(controls.map(([key,spec])=>[key,spec[5]]));
+  const [group,selectGroup]=useState(0);
+  const groups=[["sample","lower","upper"],["diameter","index"],["wavelength","power","aperture"]];
+  const instrument=id==="sheath" && !!study.controls.aperture;
+  const [law,editLaw]=useState("k*u*(1-u)");
   const [inputs,setInputs]=useState<Inputs>(defaults);
   const [result,show]=useState<{report:Report; inputs:Inputs}>();
   const [layer,select]=useState("");
@@ -252,14 +257,14 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
     const timeout=setTimeout(async()=>{
       try {
         const response=await fetch("/api/section/laboratory",{method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({study:id,parameters:inputs}),signal:controller.signal});
+          body:JSON.stringify({study:id,parameters:id==="equation"?{...inputs,expression:law}:inputs}),signal:controller.signal});
         const report=await response.json();
         if(!response.ok) throw Error(report.error);
         if(!controller.signal.aborted) show({report,inputs});
       } catch(reason) { if(!controller.signal.aborted) fail(String(reason)); }
     },220);
     return ()=>{clearTimeout(timeout);controller.abort();};
-  },[id,inputs]);
+  },[id,inputs,law]);
   const report=result?.report;
   const extent=(axis:"bar"|"cross")=>{
     const values=report?.front?.map(row=>row[axis])??[0,100];
@@ -295,18 +300,22 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
   return <section className="digital-lab">
     <div className="lab-toolbar">
       <button className="primary" onClick={()=>setInputs({...defaults,...study.preset})}>{study.experiment}</button>
-      <button onClick={()=>setInputs(defaults)}>Reset</button>
+      <button onClick={()=>{editLaw("k*u*(1-u)");setInputs(defaults)}}>Reset</button>
       <button disabled={busy} onClick={()=>download(JSON.stringify(report),id+".json")}>Export JSON</button>
     </div>
+    {id==="equation" && <label data-help="Use u, time t in seconds and k in inverse seconds. Use ** for powers. Boundaries are insulated.">∂u/∂t = D ∇²u + <input aria-label="Reaction" maxLength={200} value={law} onChange={e=>{editLaw(e.target.value);setInputs({...inputs})}}/></label>}
+    {instrument && <div className="lab-toolbar" role="group" aria-label="Instrument settings">
+      {["Flow","Particles","Optics"].map((text,i)=><button key={i} aria-pressed={i===group} onClick={()=>selectGroup(i)}>{text}</button>)}
+    </div>}
     <div className="lab-controls">
-      {controls.map(([key,[label,unit,min,max,step]])=><div key={key}>
+      {controls.filter(([key])=>!instrument||groups[group].includes(key)).map(([key,[label,unit,min,max,step]])=><div key={key}>
         <NumberBox label={label} unit={unit} fixedUnit min={min} max={max} integer={!unit && step===1} value={inputs[key]} onChange={v=>setInputs({...inputs,[key]:v})}/>
         <input aria-label={label+" slider"} type="range" min={min} max={max} step={step} value={inputs[key]} onChange={e=>setInputs({...inputs,[key]:Number(e.target.value)})}/>
       </div>)}
     </div>
     {error ? <p role="alert">{error}</p> : busy && <span role="status">Calculating…</span>}
     {report && result && !error && <div aria-busy={busy}>
-      <div className="lab-metrics">{Object.entries(report.metrics).map(([label,value])=><div key={label}>{label}<b>{label==="Peak (nm)" ? value.toFixed(4) : format(value)}</b></div>)}</div>
+      <div className="lab-metrics">{Object.entries(report.metrics).filter(([label])=>!instrument||label!=="Outlet (nL/s)").map(([label,value])=><div key={label}>{label==="Peak optical power (nW)"?"Peak optical power":label}<b>{label==="Peak optical power (nW)"?formatQuantity(value*1e-9,"W",5):label==="Photoelectrons"?value.toExponential(4):label==="Peak (nm)" ? value.toFixed(4) : format(value)}</b></div>)}</div>
       <div className="lab-body">
         <div>
           {layers.length>1 && <div className="lab-toolbar">{layers.map(name=><button key={name} aria-pressed={name===current} onClick={()=>select(name)}>{name}</button>)}</div>}

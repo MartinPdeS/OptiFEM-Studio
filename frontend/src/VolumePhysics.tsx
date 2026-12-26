@@ -166,7 +166,7 @@ export function VolumePhysics({ state }: { state: Props }) {
             ) : (
               <>
                 <Choice label="Ports" value={p.guidedMode ? "guided" : p.twoPort ? "both" : "tem"}
-                  help="TEM uses electric and magnetic sidewalls. TE/TM uses conducting sidewalls and solves all propagating modes of each uniform end."
+                  help="TEM uses electric and magnetic sidewalls. Guided modes use conducting sidewalls. Each end can contain lossless dielectrics with a constant cross-section along the port."
                   choices={{tem:"TEM", both:"TEM · two-port matrix", guided:"TE/TM · conducting walls"}}
                   onChange={choice => edit(d => {
                     d.twoPort = choice === "both";

@@ -12,9 +12,9 @@ const positions = ["x", "y"] as const;
 // Geometry is stored in µm in both archive formats. Keep their layouts at this boundary.
 export function geometry(model: Model, index: number) {
   const part = model.items[index];
-  const round = part?.kind === "circle" || part?.kind === "sphere" || part?.kind === "cylinder";
+  const round = (model.format===3 && !!model.items[index]?.revolved) || part?.kind === "circle" || part?.kind === "sphere" || part?.kind === "cylinder";
   const available = model.format === 2 ? [0, 1] : [0, 1, 2];
-  const sizeAxes = round ? (part.kind === "cylinder" ? [0, 2] : [0]) : available;
+  const sizeAxes = round ? (part.kind === "cylinder" || (model.format===3 && model.items[index]?.revolved) ? [0, 2] : [0]) : available;
   const size = model.format === 2 ? [(model.items[index] ?? model).w, (model.items[index] ?? model).h]
     : (model.items[index] ?? model).size;
   const center = model.format === 2 ? index < 0 ? [0, 0] : [model.items[index].x, model.items[index].y]

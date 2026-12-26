@@ -671,7 +671,10 @@ Choose the port model in **Physics → Ports**.
   Check reciprocity with the complex amplitudes, including their phase.
 * **TE/TM · conducting walls** changes the sidewalls to perfect electric
   conductors and solves numerical modes on the two end planes. This
-  requires straight, simply connected, uniform, isotropic lossless leads.
+  requires straight, simply connected, isotropic lossless leads.
+  With the loaded-port engine, multiple dielectrics may reach the end
+  plane. Keep their transverse pattern constant along each lead.
+  The resulting modes may contain both longitudinal field components.
   It uses a direct solve and supports up to 1,200 interior edges per
   end plane. The operating wavelength determines how many modes propagate.
 
@@ -985,3 +988,39 @@ The comparison exits unsuccessfully if the warm median or available
 peak RSS grows by more than 25% on any grid. It rejects skipped solves,
 changed element counts and mismatched environment records. Repeat an
 unexpected slowdown to distinguish it from background system activity.
+
+
+Assembly contacts
+-----------------
+
+The assembly report lists shared face areas in µm² when the CAD engine
+supports contact inspection. A positive overlap is reported separately.
+Point and edge contacts have no shared area. Contact detection does not
+create a mechanical constraint.
+
+Edit a solid and compare results
+--------------------------------
+
+Choose a profile in Geometry. Set **Edge length** in µm and lock
+it to hold that dimension as vertices move. **Keep axes** maintains
+horizontal and vertical relationships. Switch **Profile operation**
+between **Extrude** and **Revolve**. In the latter the left edge is
+the axis and the sketch describes radius and height about local Z.
+Choose any subset of the four upright box edges for fillets and chamfers. Rounded corners
+use five straight segments per quarter turn. In a sketch, select a vertex
+and choose **Shape selected corner** to replace it with a chamfer or a
+five-segment fillet. Release locked edge lengths before changing the vertex
+count. The operation edits the sketch and can be undone.
+
+Edit the original body in the ordered solid list to update the preview.
+Check named surfaces after a cut or a change of operation. A retained
+body keeps its material, but a removed or split face may need a new
+boundary selection. Inspect the mesh before solving thin features.
+
+In Results, adjust low, middle and high opacity in the volume plot
+settings to reveal interior values. Use **Integrals** to restrict
+measurements to a region boundary, domain face or available contact.
+Keep the same field scale when comparing views. In **Publish**, open
+**Figure panels**, capture up to six views, edit captions, choose one
+to three columns and export a PNG. Captures preserve the displayed
+view at the time of capture.

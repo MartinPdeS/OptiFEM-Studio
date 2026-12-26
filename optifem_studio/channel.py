@@ -50,6 +50,21 @@ def solve_channel(*, space, labels, config, result, progress):
     if transport not in ("none", "heat", "dye"):
         raise ValueError("Choose heat, dye or fluid alone.")
     options = {}
+    closure = config.get("closure", "newtonian")
+    if closure != "newtonian":
+        if wake or turbulent or closure not in ("carreau", "mixing_length", "smagorinsky"):
+            raise ValueError("Select a viscosity model for finite-element flow only.")
+        if not hasattr(fem, "FlowClosure"):
+            raise ValueError("Update OptiFEM to use variable viscosity.")
+        if closure == "carreau":
+            scale = _number(value=config.get("relaxation", 10), low=0.001, high=1e6) * 1e-3
+            options["closure"] = fem.FlowClosure(model=closure, scale=scale, exponent=_number(value=config.get("index", 0.5), low=0.01, high=1))
+        elif closure == "mixing_length":
+            options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get("mixLength", 2), low=0.001, high=1e5) * 1e-6)
+        else:
+            if not depth or not steps:
+                raise ValueError("For LES select Finite depth in Physics and Startup in Study.")
+            options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get("smagorinsky", 0.15), low=0.001, high=1))
     if transport != "none":
         options["diffusivity"] = _number(value=config["diffusivity"], low=0.0001, high=1e4) * 1e-6
         if transport == "heat":
@@ -69,7 +84,11 @@ def solve_channel(*, space, labels, config, result, progress):
         if not hasattr(fem, "turbulent_channel"):
             raise ValueError("Update OptiFEM to use turbulent channel flow.")
         friction = _number(value=config.get("frictionRe", 550), low=180, high=5200)
-        solved = fem.turbulent_channel(mesh=domain, viscosity=viscosity, density=density, friction_reynolds=friction)
+        if config.get("turbulence","cess")!="cess":
+            if not hasattr(fem,"particle_force"):
+                raise ValueError("Update OptiFEM for SST transport.")
+            options["model"]=config["turbulence"]
+        solved = fem.turbulent_channel(**options,mesh=domain, viscosity=viscosity, density=density, friction_reynolds=friction)
         speed = solved["bulk"]
     else:
         solved = fem.flow_cell(mesh=domain, speed=speed, viscosity=viscosity, density=density, steps=steps, duration=duration, progress=(lambda i: progress(stage=f"Flow step {i}/{steps}")) if steps and progress else None, **options)
@@ -82,6 +101,8 @@ def solve_channel(*, space, labels, config, result, progress):
             fields.append(dict(name="Vorticity", unit="1/s", values=solved["vorticity"][i, mid].mean(1).tolist()))
         if turbulent:
             fields.append(dict(name="Eddy viscosity ratio", unit="", values=solved["eddy_ratio"][mid].mean(1).tolist()))
+            if "turbulent_energy" in solved:
+                fields.extend([dict(name=name,unit=unit,values=solved[key][mid].mean(1).tolist()) for name,unit,key in [("Turbulent kinetic energy","m²/s²","turbulent_energy"),("Specific dissipation","1/s","specific_dissipation")]])
         if transport != "none":
             fields.append(dict(name="Temperature" if transport == "heat" else "Dye fraction", unit="K" if transport == "heat" else "", values=solved["scalar"][i, mid].mean(1).tolist()))
         frames.append(fields)
@@ -109,7 +130,8 @@ def solve_channel(*, space, labels, config, result, progress):
             y = np.linspace(-0.5, 0.5, count) if count > 1 else np.zeros(1)
             seeds = np.column_stack((np.full(count, mesh.points[:, 0].min()), (mesh.points[:, 1].max() + mesh.points[:, 1].min()) / 2 + height * (offset + spread * y)))
             if depth:
-                seeds = np.column_stack((seeds, np.zeros(count)))
+                spread_z = _number(value=config.get("depthSpread",0),low=0,high=99)/100
+                seeds = np.column_stack((seeds, depth*spread_z*np.random.default_rng(42).permutation(y)))
             if progress:
                 progress(stage="Tracking particles")
             # Keep the presentation clock independent of the integration grid.
@@ -135,7 +157,47 @@ def solve_channel(*, space, labels, config, result, progress):
                 playback["release"] = release_frames.tolist()
                 dynamics["release"] = release_frames * stride
             if diameter:
-                dynamics.update(diameter=diameter * 1e-6, particle_density=_number(value=config["particleDensity"], low=1, high=30000), fluid_density=density, viscosity=viscosity, gravity=[0, -9.80665, 0] if depth else [0, -9.80665])
+                cv = _number(value=config.get("diameterCV",0),low=0,high=80)/100 if count>1 else 0
+                variance=np.log1p(cv**2)
+                sizes = diameter*1e-6*np.random.default_rng(73).lognormal(-variance/2,np.sqrt(variance),count)
+                playback["diameters"]=(sizes*1e6).tolist()
+                forcing=config.get("forcing","none")
+                if forcing!="none":
+                    if not hasattr(fem,"particle_force"):
+                        raise ValueError("Update OptiFEM for particle manipulation.")
+                    if forcing in ("helmholtz","electrodes"):
+                        if not hasattr(fem,"particle_force_density"):
+                            raise ValueError("Update OptiFEM to solve the manipulation field.")
+                        if forcing=="helmholtz":
+                            frequency=_number(value=config.get("frequency",1),low=.001,high=100)*1e6
+                            sound=_number(value=config.get("sound",1500),low=100,high=5000)
+                            if np.pi*frequency*sizes.max()/sound>.3 or not np.isclose(config["particleDensity"],density):
+                                raise ValueError("Use density-matched particles and reduce frequency or diameter for ka ≤ 0.3.")
+                            pressure=fem.acoustic_pressure(space=domain,frequency=frequency,speed=sound,drive="y_min",pressure=1000*_number(value=config.get("drivePressure",50),low=0,high=1e4),loss=.02)
+                            dynamics["force_density"]=fem.particle_force_density(mesh=domain,pressure=pressure,density=density,sound_speed=sound,compressibility_contrast=_number(value=config.get("compressibility",.4),low=-2,high=1))
+                            metrics.append(["Peak acoustic pressure (Pa)",float(abs(pressure).max())])
+                        else:
+                            x,y=domain.points.T[:2]
+                            lower=np.flatnonzero(y==y.min())
+                            pad=lower[abs(x[lower]-(x.min()+x.max())/2)<=length*.12]
+                            if not len(pad):
+                                raise ValueError("Refine the channel to resolve the lower electrode.")
+                            ground=np.flatnonzero(y==y.max())
+                            voltage=_number(value=config.get("driveVoltage",1),low=0,high=1000)
+                            potential=fem.ConstrainedSystem(matrix=domain.stiffness(),dofs=np.r_[ground,pad],values=np.r_[np.zeros(len(ground)),np.full(len(pad),voltage)]).solve(rhs=np.zeros(len(x))).values
+                            dynamics["force_density"]=fem.particle_force_density(mesh=domain,voltage=potential,permittivity=8.8541878128e-12*_number(value=config.get("relativeEps",78),low=1,high=1000),factor=_number(value=config.get("factor",.3),low=-.5,high=1))
+                        metrics.append(["Peak force density (N/m³)",float(np.linalg.norm(dynamics["force_density"],axis=1).max())])
+                    elif forcing=="acoustic":
+                        args=dict(wavelength=2*height,origin=mesh.points[:,1].min(),contrast=_number(value=config.get("contrast",.15),low=-2,high=2),acoustic_energy=_number(value=config.get("energy",1),low=0,high=1e4))
+                    elif forcing=="dep":
+                        gradient=np.zeros(seeds.shape[1])
+                        gradient[1]=_number(value=config.get("gradient",1e14),low=-1e24,high=1e24)
+                        args=dict(field_gradient=gradient,permittivity=8.8541878128e-12*_number(value=config.get("relativeEps",78),low=1,high=1000),factor=_number(value=config.get("factor",.3),low=-.5,high=1))
+                    else:
+                        raise ValueError("Select acoustic or DEP manipulation.")
+                    if "force_density" not in dynamics:
+                        dynamics["force"]=lambda *,time,positions,indices: fem.particle_force(diameter=sizes[indices],positions=positions,**args)
+                dynamics.update(diameter=sizes, particle_density=_number(value=config["particleDensity"], low=1, high=30000), fluid_density=density, viscosity=viscosity, gravity=[0, -9.80665, 0] if depth else [0, -9.80665])
                 if config.get("brownian"):
                     seeds[:, 0] += length * 0.01
                     dynamics.update(temperature=293.15, seed=42)

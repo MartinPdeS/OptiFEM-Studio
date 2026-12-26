@@ -133,9 +133,10 @@ export function PlanarTools({ state }: { state: Props }) {
                 ))}
               </Options>
             )}
-            {!compare && (surfaceSupport || phaseAvailable) && <div className="result-group view-choices" role="group" aria-label="Field view">
+            {!compare && (surfaceSupport || phaseAvailable || result?.channel?.z) && <div className="result-group view-choices" role="group" aria-label="Field view">
               <button aria-label="Map" aria-pressed={!alternate} data-help="Inspect the solved cells and place probes on the cross section." onClick={()=>display("Map")}><MapIcon/><span>Map</span></button>
               {surfaceSupport && <button aria-label="Surface" aria-pressed={representation==="Surface"} data-help="Plot field values as height. Drag to rotate the surface." onClick={()=>display("Surface")}><Mountain/><span>Surface</span></button>}
+              {result?.channel?.z && <button aria-label="3D paths" aria-pressed={representation==="Paths"} data-help="Orbit the channel and follow particle trajectories at the selected time." onClick={()=>display("Paths")}><Wind/><span>3D paths</span></button>}
               {phaseAvailable && <button aria-label="Phase" aria-pressed={representation==="Phase"} data-help="Animate the selected mode’s transverse electric or magnetic field." onClick={()=>display("Phase")}><Waves/><span>Phase</span></button>}
             </div>}
             {!alternate && <>

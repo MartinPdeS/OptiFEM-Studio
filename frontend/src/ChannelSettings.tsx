@@ -3,10 +3,22 @@ import { channelDefaults, type Project } from "./model";
 
 export function ChannelSettings({project, edit, panel}: {project:Project;edit:(change:(p:Project)=>void)=>void;panel:string}) {
   const flow={...channelDefaults,...project.flow!};
-  const update=(patch:Partial<typeof flow>)=>edit(p=>Object.assign(p.flow!,patch));
+  const update=(patch:Partial<typeof flow>)=>edit(p=>{
+    const next=Object.assign(p.flow!,patch);
+    if(next.wake || next.turbulent || (next.closure==="smagorinsky" && (!next.steps || !next.depth))) next.closure="newtonian";
+  });
   if(panel==="Materials")return <Group name="Fluid">
     <NumberBox label="Density" help="Mass per unit volume. At fixed viscosity and speed, a denser fluid has a higher Reynolds number." value={flow.density} unit="kg/m³" min={1} max={30000} onChange={density=>update({density})}/>
-    <NumberBox label="Viscosity" help="Dynamic viscosity measures resistance to shear. Higher viscosity damps velocity differences and can suppress vortices." unit="mPa s" value={flow.viscosity} min={.01} max={1000} onChange={viscosity=>update({viscosity})}/>
+    <NumberBox label={flow.closure==="carreau"?"Zero-shear viscosity":"Viscosity"} help="Dynamic viscosity measures resistance to shear. Higher viscosity damps velocity differences and can suppress vortices." unit="mPa s" value={flow.viscosity} min={.01} max={1000} onChange={viscosity=>update({viscosity})}/>
+    {!flow.wake && !flow.turbulent && <>
+      <Choice label="Viscosity model" value={flow.closure} choices={{newtonian:"Constant",carreau:"Carreau",mixing_length:"Mixing length",...(flow.depth && flow.steps?{smagorinsky:"LES · Smagorinsky"}:{})}} help="Carreau models shear thinning. Mixing length estimates turbulent mean stress. LES requires finite depth and startup time steps." onChange={closure=>update({closure})}/>
+      {flow.closure==="carreau" && <>
+        <NumberBox label="Relaxation time" unit="ms" min={.001} max={1e6} value={flow.relaxation} onChange={relaxation=>update({relaxation})}/>
+        <NumberBox label="Flow index" min={.01} max={1} value={flow.index} help="One gives constant viscosity. Smaller values increase shear thinning. The high-shear viscosity limit is zero." onChange={index=>update({index})}/>
+      </>}
+      {flow.closure==="mixing_length" && <NumberBox label="Mixing length" unit="µm" min={.001} max={1e5} value={flow.mixLength} onChange={mixLength=>update({mixLength})}/>}
+      {flow.closure==="smagorinsky" && <NumberBox label="Smagorinsky constant" min={.001} max={1} value={flow.smagorinsky} onChange={smagorinsky=>update({smagorinsky})}/>}
+    </>}
     {flow.transport!=="none" && <NumberBox label={flow.transport==="heat"?"Thermal diffusivity":"Dye diffusivity"} value={flow.diffusivity} unit="mm²/s" min={.0001} max={10000} onChange={diffusivity=>update({diffusivity})}/>}
   </Group>;
   if(panel==="Study")return <Group name="Fluid flow">
@@ -18,10 +30,11 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
     <Group name="Channel" help={flow.turbulent ? "The Cess model assumes smooth parallel walls and no obstacles. Choose Wake for changing vortices around solids." : "The fluid fills the background. Draw solid obstacles in Geometry. Keep the two ends open."}>
       {!flow.depth && !flow.steps && flow.transport==="none" && <Choice label="Flow model"
         value={flow.wake?"wake":flow.turbulent?"turbulent":"laminar"}
-        choices={project.items.length && !flow.turbulent ? {laminar:"Laminar",wake:"Wake"} : {laminar:"Laminar",turbulent:"Turbulent mean",wake:"Wake"}}
+        choices={project.items.length && !flow.turbulent ? {laminar:"Finite element",wake:"Wake"} : {laminar:"Finite element",turbulent:"Turbulent mean",wake:"Wake"}}
         help="Wake resolves changing vortices on a planar lattice. Turbulent mean uses a steady profile in an empty channel."
         onChange={v=>update({turbulent:v==="turbulent",wake:v==="wake"})}/>}
       {flow.turbulent ? <>
+        <Choice label="Turbulence" value={flow.turbulence} choices={{cess:"Cess",sst:"k–ω SST"}} help="SST solves the kinetic energy and specific dissipation profiles across a fully developed channel." onChange={turbulence=>update({turbulence})}/>
         <NumberBox label="Friction Re" value={flow.frictionRe} min={180} max={5200} help="Friction velocity times half-height divided by kinematic viscosity. This sets wall stress and the mean flow speed." onChange={frictionRe=>update({frictionRe})}/>
         <small>Steady mean flow · No instantaneous eddies</small>
       </> : <>
@@ -44,10 +57,29 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
       {!!flow.particles && <>
         <NumberBox label="Particles" help="More particles sample more paths without changing the solved fluid velocity." integer min={1} max={64} value={flow.particles} onChange={particles=>update({particles})}/>
         {flow.particles>1 && <NumberBox label="Band width" help="Percentage of inlet height covered by the sample." unit="%" fixedUnit min={1} max={99} value={flow.spread} onChange={spread=>update({spread})}/>}
+        {!!flow.depth && flow.particles>1 && <NumberBox label="Depth spread" unit="%" fixedUnit min={0} max={99} value={flow.depthSpread} help="Distribute releases across the channel depth. Zero injects at the midplane." onChange={depthSpread=>update({depthSpread})}/>}
         <NumberBox label="Band center" help="Offset from the channel center in percent of inlet height." unit="%" fixedUnit min={-49} max={49} value={flow.offset} onChange={offset=>update({offset})}/>
         <Choice label="Particle model" choices={{tracer:"Tracer",drag:"Stokes drag"}} value={flow.diameter?"drag":"tracer"} onChange={v=>update({diameter:v==="drag"?2:0,brownian:false})}/>
         {!!flow.diameter && <>
           <NumberBox label="Diameter" unit="µm" min={.01} max={100} value={flow.diameter} onChange={diameter=>update({diameter})}/>
+          {flow.particles>1 && <NumberBox label="Diameter CV" unit="%" fixedUnit min={0} max={80} help="Coefficient of variation of a reproducible lognormal sample. Diameter is the population mean." value={flow.diameterCV} onChange={diameterCV=>update({diameterCV})}/>}
+          <Choice label="Manipulation" value={flow.forcing} choices={{none:"None",acoustic:"Standing wave",dep:"DEP gradient",helmholtz:"Acoustic field",electrodes:"DEP electrodes"}} onChange={forcing=>update({forcing})}/>
+          {flow.forcing==="acoustic" && <>
+            <NumberBox label="Acoustic energy" unit="J/m³" min={0} max={10000} value={flow.energy} onChange={energy=>update({energy})}/>
+            <NumberBox label="Contrast" min={-2} max={2} value={flow.contrast} help="Positive contrast focuses particles at the center pressure node of a transverse half-wave." onChange={contrast=>update({contrast})}/>
+          </>}
+          {flow.forcing==="helmholtz" && <>
+            <NumberBox label="Frequency" unit="MHz" min={.001} max={100} value={flow.frequency} onChange={frequency=>update({frequency})}/>
+            <NumberBox label="Sound speed" unit="m/s" min={100} max={5000} value={flow.sound} onChange={sound=>update({sound})}/>
+            <NumberBox label="Pressure" help="Peak pressure on the lower wall. Other walls are rigid. Match particle and fluid densities." unit="kPa" min={0} max={10000} value={flow.drivePressure} onChange={drivePressure=>update({drivePressure})}/>
+            <NumberBox label="Compressibility contrast" min={-2} max={1} value={flow.compressibility} onChange={compressibility=>update({compressibility})}/>
+          </>}
+          {flow.forcing==="electrodes" && <NumberBox label="RMS voltage" help="Lower center pad against a grounded top wall. Refine near pad edges." unit="V" min={0} max={1000} value={flow.driveVoltage} onChange={driveVoltage=>update({driveVoltage})}/>}
+          {(flow.forcing==="dep"||flow.forcing==="electrodes") && <>
+            {flow.forcing==="dep" && <NumberBox label="Gradient of E²" unit="V²/m³" value={flow.gradient} help="Prescribed signed Y gradient of squared RMS field. This does not solve the electrodes." onChange={gradient=>update({gradient})}/> }
+            <NumberBox label="Relative permittivity" value={flow.relativeEps} min={1} max={1000} onChange={relativeEps=>update({relativeEps})}/>
+            <NumberBox label="CM factor" value={flow.factor} min={-.5} max={1} help="Real part of the Clausius–Mossotti factor at the drive frequency." onChange={factor=>update({factor})}/>
+          </>}
           <NumberBox label="Particle density" unit="kg/m³" min={1} max={30000} value={flow.particleDensity} help="Settling includes gravity toward −y and buoyancy. Particle centers stop at walls." onChange={particleDensity=>update({particleDensity})}/>
           <Check label="Brownian motion" value={flow.brownian} help="Reproducible thermal diffusion at 293.15 K. Particles start 1% inside the channel." onChange={brownian=>update({brownian})}/>
         </>}

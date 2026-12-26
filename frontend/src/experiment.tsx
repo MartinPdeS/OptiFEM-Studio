@@ -1,8 +1,10 @@
+import {openArchive, runtime} from "./archive";
 import { designCases, scoreDesign, nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
 import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
 import { Modal, NumberBox } from "./controls";
-import { download, numeric, type Project, type Result } from "./model";
+import { parseVolume } from "./solid";
+import { download, numeric, parse, channelDefaults, type Project, type Result } from "./model";
 import type { Volume, VolumeResult, Vec } from "./solid";
 import { largeScalarMesh, prepare, rescaleGrid, validate } from "./project3";
 import { parameters, variants } from "./panels3";
@@ -185,7 +187,7 @@ export function Experiment({ base, apply }: { base: Model; apply: (v: Model) => 
     </>
   );
 }
-function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
+function studyInputs(base: Model) {
   const axes: Axis[] =
     base.format === 2
       ? parameterList(base).map((axis) => ({ ...axis, set: (p, n) => axis.set(p as Project, n) }))
@@ -195,6 +197,26 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
           value,
           set: (p, n) => Object.assign(p, variants(p as Volume, { kind: "sweep", key, start: n, end: n, count: 2 })[0]),
         }));
+  if (base.format===3) base.items.forEach((item,i)=>{
+    for (const axis of [1,2]) {
+      if (item.bindings?.[axis] || item.kind==="sphere" || (axis===1 && (item.kind==="cylinder" || item.revolved))) continue;
+      axes.push({key:item.name+" · "+"XYZ"[axis],unit:"µm",value:item.size[axis],
+        set:(model,v)=>{(model as Volume).items[i].size[axis]=v}});
+    }
+  });
+  if(base.format===2 && base.flow){
+    const flow={...channelDefaults,...base.flow};
+    const settings=[["speed","Inlet speed","mm/s"],["duration","Duration","ms"],["diameter","Particle diameter","µm"],["detector","Detector position","%"],["viscosity","Viscosity","mPa s"],["depth","Channel depth","µm"],["frictionRe","Friction Reynolds number",""]] as const;
+    for(const [key,label,unit] of settings){
+      if((key==="speed" && flow.turbulent)||(key==="frictionRe"&&!flow.turbulent)||(key==="depth"&&!flow.depth)||(["detector","diameter"].includes(key)&&!flow.particles)) continue;
+      axes.push({key:label,unit,value:flow[key],set:(p,n)=>{(p as Project).flow![key]=n}});
+    }
+  }
+  return axes;
+}
+
+function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
+  const axes=studyInputs(base);
   if (
     base.format === 2 &&
     base.items.length === 2 &&
@@ -229,13 +251,6 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
       },
     );
   }
-  if (base.format===3) base.items.forEach((item,i)=>{
-    for (const axis of [1,2]) {
-      if (item.bindings?.[axis] || item.kind==="sphere" || (axis===1 && item.kind==="cylinder")) continue;
-      axes.push({key:item.name+" · "+"XYZ"[axis],unit:"µm",value:item.size[axis],
-        set:(model,v)=>{(model as Volume).items[i].size[axis]=v}});
-    }
-  });
   const [study, chooseStudy] = useState(axes.length?"Optimize":"Refine mesh");
   const search=study==="Optimize", random=study==="Monte Carlo", grid=study!=="Refine mesh";
   const [target,setTarget]=useState(0), [margin,setMargin]=useState(0);
@@ -642,4 +657,138 @@ function StudyLab({ base, apply }: { base: Model; apply: (v: Model) => void }) {
       </div>
     </div>
   );
+}
+
+type InputSpec={key:string;label:string;low:number;high:number};
+export type MiniApp={version:1;title:string;model:Model;inputs:InputSpec[];outputs?:string[];variants?:{name:string;values:number[]}[]};
+
+export async function readApplication(file:File):Promise<MiniApp>{
+  if(file.size>2_000_000) throw Error("Application exceeds 2 MB.");
+  const app:MiniApp=JSON.parse(await file.text());
+  if(app.version!==1 || typeof app.title!=="string" || !Array.isArray(app.inputs) || !app.inputs.length || app.inputs.length>64) throw Error("Invalid Studio application.");
+  app.model=app.model.format===3?prepare(parseVolume(app.model)):parse(app.model);
+  const available=studyInputs(app.model);
+  const used=new Set<string>();
+  for(const entry of app.inputs){
+    const axis=available.find(input=>input.key===entry.key);
+    if(!axis || used.has(entry.key) || typeof entry.label!=="string" || !entry.label.trim() || ![entry.low,entry.high].every(Number.isFinite) || !(entry.low<entry.high && entry.low<=axis.value && axis.value<=entry.high)) throw Error("Check application input limits.");
+    used.add(entry.key);
+  }
+  if(app.outputs!==undefined && (!Array.isArray(app.outputs)||!app.outputs.length||app.outputs.some(v=>typeof v!=="string")))throw Error("Check application outputs.");
+  if(app.variants!==undefined && (!Array.isArray(app.variants)||app.variants.length>32||app.variants.some(v=>!v||typeof v.name!=="string"||!Array.isArray(v.values)||v.values.length!==app.inputs.length||v.values.some((n,i)=>!Number.isFinite(n)||n<app.inputs[i].low||n>app.inputs[i].high))))throw Error("Check application variants.");
+  return app;
+}
+
+export function AppBuilder({model}:{model:Model}){
+  const [open,show]=useState(false);
+  return <><button className="experiment-open" onClick={()=>show(true)}>Build simulation app ↗</button>
+    {open && <Application initial={{version:1,model,title:model.name,inputs:[]}} author close={()=>show(false)}/>}</>;
+}
+
+export function Application({initial,author=false,close}:{initial:MiniApp;author?:boolean;close:()=>void}){
+  const [app,set]=useState(initial),[editing,edit]=useState(author);
+  const [values,change]=useState<Record<string,number>>({});
+  const [stage,status]=useState(""),[error,fail]=useState(""),[readings,report]=useState<[string,string|number][]>([]);
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+  const axes=studyInputs(app.model);
+  const [revision,nameRevision]=useState("");
+  const [changes,compare]=useState<string[]>([]);
+  const current=app.inputs.map(v=>values[v.key]??axes.find(a=>a.key===v.key)!.value);
+  const visible=readings.filter(([key])=>!app.outputs||app.outputs.includes(key));
+  const selectVariant=(index:number)=>{
+    const selected=app.variants?.[index];
+    change(selected?Object.fromEntries(app.inputs.map((v,i)=>[v.key,selected.values[i]])):{});
+    report([]);fail("");
+  };
+  async function compareRevision(file:File){
+    try{
+      const previous=await openArchive(file);
+      if(previous.kind==="guided"||previous.model.format!==app.model.format)throw Error("Choose a project of the same dimension.");
+      const differences:string[]=[];
+      const visit=(path:string,left:unknown,right:unknown)=>{
+        if(differences.length>=100)return;
+        if(left&&right&&typeof left==="object"&&typeof right==="object"){
+          for(const k of new Set([...Object.keys(left),...Object.keys(right)])){
+            visit(path?path+"."+k:k,Reflect.get(left,k),Reflect.get(right,k));
+          }
+        }else if(left!==right)differences.push(path+" · "+JSON.stringify(left)?.slice(0,60)+" → "+JSON.stringify(right)?.slice(0,60));
+      };
+      visit("",previous.model,app.model);
+      compare([file.name+" → "+app.model.name,...(differences.length?differences:["Identical inputs"]),...(differences.length===100?["Showing first 100 differences"]:[])]);
+    }catch(error){compare([(error as Error).message])}
+  }
+  async function exportReport(){
+    try{
+      const meta=await runtime();
+      const rows=[...app.inputs.map((v,i)=>[v.label,current[i]+" "+axes.find(a=>a.key===v.key)!.unit]),...visible];
+      const escape=(value:unknown)=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      download('<!doctype html><meta charset="utf-8"><title>'+escape(app.title)+'</title><style>body{max-width:48rem;margin:auto;font:16px/1.6 system-ui}table{width:100%}td{border-bottom:1px solid #ccc}td+td{text-align:right}pre{white-space:pre-wrap}</style><h1>'+escape(app.title)+'</h1><p>OptiFEM · '+escape(new Date().toISOString())+'</p><table>'+rows.map(([label,value],i)=>(i===app.inputs.length?'<tr><th>Results</th></tr>':'')+'<tr><td>'+escape(label)+'</td><td>'+escape(value)+'</td></tr>').join("")+'</table><h2>Runtime</h2><pre>'+escape(JSON.stringify(meta,null,2))+'</pre>',app.title+".html");
+    }catch(e){fail((e as Error).message)}
+  }
+  const invalid=app.outputs?.length===0 || !app.title.trim() || !app.inputs.length || app.inputs.length>64 || app.inputs.some(input=>{
+    const v=axes.find(a=>a.key===input.key)!.value;
+    return !input.label.trim() || !(input.low<input.high && input.low<=v && v<=input.high);
+  });
+  async function run(){
+    const job=controller.current=new AbortController();
+    report([]);fail("");status("Solving…");
+    try{
+      const model=structuredClone(app.model);
+      if(model.format===3) delete model.bisections;
+      for(const entry of app.inputs){
+        const axis=axes.find(a=>a.key===entry.key)!;
+        const value=values[entry.key]??axis.value;
+        if(!Number.isFinite(value)||value<entry.low||value>entry.high) throw Error("Check "+entry.label);
+        axis.set(model,value);
+      }
+      const ready=model.format===2?resolve(model):prepare(model);
+      if(ready.format===3){
+        const problems=validate(ready);
+        if(problems.length)throw Error(problems[0].message);
+      }
+      const result=await runJob<Result|VolumeResult>(ready,"solve",job.signal,status);
+      if(!job.signal.aborted)report([...result.metrics,...result.fields.map(f=>[f.name+" · peak",numeric(f.values.reduce((a,b)=>Math.max(a,b),-Infinity),6)+" "+f.unit] as [string,string])]);
+    }catch(e){if(!job.signal.aborted)fail((e as Error).message)}
+    finally{status("");controller.current=null}
+  }
+  return <Modal heading={editing?"Build simulation app":app.title} close={close}>
+    <section className="mini-app">
+      {editing?<><input aria-label="App title" value={app.title} maxLength={90} onChange={e=>set({...app,title:e.target.value})}/>
+        <small>Preview to choose outputs and keep variants. Editing input definitions clears variants.</small>{app.outputs && <button onClick={()=>set({...app,outputs:undefined})}>Restore all outputs</button>}
+        <details><summary>Compare project revisions</summary>
+          <input type="file" aria-label="Previous project" accept=".ofem" onChange={e=>{const file=e.target.files?.[0];if(file)void compareRevision(file)}}/>
+          {changes.map((text,i)=><p key={i} style={{overflowWrap:"anywhere"}}>{text}</p>)}
+        </details>
+        {axes.map(axis=>{
+          const selected=app.inputs.find(e=>e.key===axis.key);
+          const span=Math.abs(axis.value)*.25||1;
+          const update=(patch:Partial<InputSpec>)=>set({...app,variants:[],inputs:app.inputs.map(v=>v===selected?{...v,...patch}:v)});
+          return <div key={axis.key}>
+            <label><input type="checkbox" checked={!!selected} onChange={()=>set({...app,variants:[],inputs:selected?app.inputs.filter(e=>e!==selected):[...app.inputs,{key:axis.key,label:axis.key,low:axis.value-span,high:axis.value+span}]})}/>{axis.key}<small>{numeric(axis.value,5)} {axis.unit}</small></label>
+            {selected && <div className="mini-bounds"><input aria-label={axis.key+" label"} value={selected.label} onChange={e=>update({label:e.target.value})}/>
+              <NumberBox label="Min" unit={axis.unit} value={selected.low} onChange={low=>update({low})}/>
+              <NumberBox label="Max" unit={axis.unit} value={selected.high} onChange={high=>update({high})}/></div>}
+          </div>
+        })}</>:<>
+        {!!app.variants?.length && <fieldset disabled={!!stage}><button onClick={()=>selectVariant(-1)}>Original</button>{app.variants.map((v,i)=><button key={i} onClick={()=>selectVariant(i)}>{v.name}</button>)}</fieldset>}
+        {app.inputs.map(entry=>{
+          const axis=axes.find(a=>a.key===entry.key)!;
+          return <fieldset key={entry.key} disabled={!!stage}><NumberBox label={entry.label} help={entry.low+" – "+entry.high+" "+axis.unit} unit={axis.unit} min={entry.low} max={entry.high} value={values[entry.key]??axis.value}
+            onChange={n=>{report([]);fail("");change({...values,[entry.key]:n})}}/></fieldset>
+        })}
+        {author && <fieldset disabled={!!stage}><input aria-label="Variant name" placeholder="Variant name" value={revision} maxLength={60} onChange={e=>nameRevision(e.target.value)}/>
+          <button disabled={!revision.trim()||(app.variants?.length??0)>=32||app.variants?.some(v=>v.name===revision.trim())} onClick={()=>{set({...app,variants:[...app.variants??[],{name:revision.trim(),values:current}]});nameRevision("")}}>Keep variant</button></fieldset>}
+        {(author?readings:visible).map(([label,value],i)=><div className="metric" key={i}><span>{author && <input type="checkbox" aria-label={"Show "+label} checked={!app.outputs||app.outputs.includes(label)} onChange={e=>set({...app,outputs:e.target.checked?[...app.outputs??[],label]:visible.map(([name])=>name).filter(name=>name!==label)})}/>}{label}</span><b>{typeof value==="number"?numeric(value,6):value}</b></div>)}
+        {!!visible.length && <button onClick={exportReport}>Report HTML</button>}
+        {!!readings.length&&!visible.length && <small>No selected outputs available for this solve.</small>}
+        {error && <div role="alert">{error}</div>}
+      </>}
+      <div className="mini-actions">
+        {author && <button disabled={(editing&&invalid)||!!stage} onClick={()=>{edit(!editing);change({});report([]);fail("")}}>{editing?"Preview":"Edit inputs"}</button>}
+        {author && <button disabled={invalid||!!stage} onClick={()=>download(JSON.stringify(app),app.title+".ofapp")}>Save app</button>}
+        {!editing && (stage?<button onClick={()=>controller.current?.abort()}>{stage} · Cancel</button>:<button className="primary" onClick={run}>Run simulation</button>)}
+      </div>
+    </section>
+  </Modal>
 }

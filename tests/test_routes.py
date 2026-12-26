@@ -314,6 +314,9 @@ def test_assembly_export():
         report=client.post(route+"assembly",json=[box,hole,rib]).json()
         assert report["volumes"]==pytest.approx([3.,1.])
         assert report["overlaps"][0]==pytest.approx([0,1,.5])
+        if hasattr(OptiFEM.CAD, "contact_areas"):
+            contact = client.post(route+"assembly", json=[box, dict(rib, center=[1.5, 0, 0])]).json()
+            assert contact["contacts"][0] == pytest.approx([0, 1, 1.0])
         output=client.post(route+"step",json=[box,hole,rib])
         assert output.headers["content-type"]=="model/step"
         assert output.content.startswith(b"ISO-10303-21;")
