@@ -124,7 +124,7 @@ export function volumeFigure(
     (!!options.range && options.range[0] < 0 && options.range[1] > 0);
   const limit = Math.max(Math.abs(low), Math.abs(high));
   const palette = signed
-    ? "Balance"
+    ? automaticPalette(field?.name ?? "",true)
     : Object.hasOwn(palettes, options.palette)
       ? (options.palette as Palette)
       : automaticPalette(field?.name ?? "", false);

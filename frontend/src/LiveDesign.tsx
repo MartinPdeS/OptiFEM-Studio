@@ -145,7 +145,7 @@ export function LiveDesign({model,selected,listener,busy}:{
   return <section className="live-design">
     <button aria-pressed={!!base} disabled={busy && !base} onClick={()=>{show(undefined);setBase(base?undefined:structuredClone(model));}}
       data-help="Compare coarse solves with the current design as baseline. Pause while dragging to update. Solve and refine before making decisions.">
-      Live preview <span>{base?"On":"Off"}</span>
+      {base ? "Stop design check" : "Check design sensitivity"}
     </button>
     {base && <div>
       {changes.map(line=><small key={line}>{line}</small>)}

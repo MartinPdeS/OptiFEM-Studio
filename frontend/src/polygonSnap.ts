@@ -41,8 +41,54 @@ export function polygonTarget(p: Project, vertices: Point[], cursor: Point, scal
     }
   }
 
+  // Only test segments near the pointer, even on densely drawn layouts.
+  const nearby=segments.filter(([a,b])=>[x,y].every((v,k)=>
+    v>=Math.min(a[k],b[k])-9/scale && v<=Math.max(a[k],b[k])+9/scale));
+  const special:PolygonTarget[]=[];
+  nearby.forEach(([a,b],i)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    for(const [c,d] of nearby.slice(i+1)){
+      const u=d[0]-c[0],v=d[1]-c[1], determinant=dx*v-dy*u;
+      if(!determinant)continue;
+      const t=((c[0]-a[0])*v-(c[1]-a[1])*u)/determinant;
+      const s=((c[0]-a[0])*dy-(c[1]-a[1])*dx)/determinant;
+      if(t>0&&t<1&&s>0&&s<1)special.push({kind:"point",point:[a[0]+t*dx,a[1]+t*dy],lines:[[a,b],[c,d]]});
+    }
+    for(const rim of rims){
+      const u=2*(a[0]-rim.x)/rim.w,v=2*(a[1]-rim.y)/rim.h;
+      const h=2*dx/rim.w,k=2*dy/rim.h;
+      const A=h*h+k*k,B=u*h+v*k,D=B*B-A*(u*u+v*v-1);
+      if(D<0||!A)continue;
+      for(const t of [(-B-Math.sqrt(D))/A,(-B+Math.sqrt(D))/A])
+        if(t>=0&&t<=1)special.push({kind:"point",point:[a[0]+t*dx,a[1]+t*dy],lines:[[a,b]],rim});
+    }
+  });
+  const circles=rims.filter(shape=>shape.w===shape.h);
+  for(const [index,first] of circles.entries())for(const other of circles.slice(index+1)){
+    const dx=other.x-first.x,dy=other.y-first.y,d=Math.hypot(dx,dy);
+    const r=first.w/2,s=other.w/2;
+    if(!d||d>r+s||d<Math.abs(r-s))continue;
+    const a=(r*r-s*s+d*d)/(2*d),h=Math.sqrt(Math.max(0,r*r-a*a));
+    for(const sign of [-1,1])special.push({kind:"point",rim:first,point:[
+      first.x+(a*dx-sign*h*dy)/d, first.y+(a*dy+sign*h*dx)/d
+    ]});
+  }
+  const start=vertices.at(-1);
+  if(start)for(const rim of rims){
+    const u=2*(start[0]-rim.x)/rim.w,v=2*(start[1]-rim.y)/rim.h,r2=u*u+v*v;
+    if(r2<=1)continue;
+    for(const sign of [-1,1]){
+      const t=sign*Math.sqrt(r2-1);
+      const point:Point=[rim.x+rim.w*(u-t*v)/(2*r2),rim.y+rim.h*(v+t*u)/(2*r2)];
+      special.push({kind:"point",point,rim,lines:[[start,point]]});
+    }
+  }
   let best: PolygonTarget | undefined;
   let radius = 9;
+  for(const candidate of special){
+    const d=distance(candidate.point);
+    if(d<radius){best=candidate;radius=d}
+  }
   for (const point of points) {
     const d = distance(point);
     if (d < radius) {

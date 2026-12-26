@@ -1,3 +1,4 @@
+import { PortAnalysis } from "./PortAnalysis";
 import { FarPattern } from "./results/FarPattern";
 import { formatQuantity } from "./quantities";
 import { MeasurementSummary } from "./ResultTools";
@@ -15,7 +16,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeResults"];
 
 export function VolumeResults({ state }: { state: Props }) {
   const {
-    mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
+    optics, mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
     keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
     relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
   } = state;
@@ -37,7 +38,7 @@ export function VolumeResults({ state }: { state: Props }) {
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
             {field && (
-              <ResultFields model={run.project} points={run.data.points} cells={run.data.cells}
+              <ResultFields optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
                 label="3D field"
                 fields={run.data.fields}
                 run={run.id}
@@ -200,6 +201,7 @@ export function VolumeResults({ state }: { state: Props }) {
                   {result.linearSolve?.warnings?.map(message=><p key={message} role="status">{message}</p>)}
                   {result.modal && (
                     <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
+                      {result.modal.frequency && <PortAnalysis key={run.id} modal={result.modal} launch={mode=>{state.edit(d=>{d.guidedMode=mode; delete d.modeMix});go("Physics")}}/>}
                       {result.modal.outgoing.map(([re, im], i) => {
                         const split = result.modal!.left;
                         return <div key={i} className="metric">
@@ -229,6 +231,7 @@ export function VolumeResults({ state }: { state: Props }) {
                       <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
                         Reflected + transmitted<b>{numeric(balance, 6)}</b>
                       </div>
+                      {result.ports.S12&&<PortAnalysis key={run.id} modal={{left:1,frequency:299792458/(run.project.wavelength*1e-6),matrix:[[result.ports.S11,result.ports.S12],[result.ports.S21,result.ports.S22]]}}/>}
                       {powerNotice}
                     </>
                   )}

@@ -87,7 +87,7 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
@@ -105,6 +105,19 @@ def application():
                         result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
                     if action=="step":
                         return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
+                elif action == "fit":
+                    from OptiFEM.devices import fit_circuit
+
+                    data = np.asarray(project["matrices"], dtype=float)
+                    if data.ndim != 4 or data.shape[-1] != 2 or data.shape[1] != data.shape[2] or not 1 <= data.shape[1] <= 24 or type(project["count"]) is not int or not 1 <= project["count"] <= 8:
+                        raise ValueError("Use square S matrices and 1–8 poles.")
+                    circuit = await run_in_threadpool(fit_circuit, frequency=project["frequency"],
+                        scattering=data[..., 0] + 1j * data[..., 1], count=project["count"])
+                    result = dict(convention="exp(-i omega t), Hz, S = direct + sum(residues / (f - poles))",
+                                  band=circuit.band, quality=circuit.quality.tolist(), relativeError=circuit.relative_error)
+                    for key in ("poles", "residues", "direct"):
+                        values = getattr(circuit, key)
+                        result[key] = np.stack((values.real, values.imag), axis=-1).tolist()
                 elif action == "focus":
                     if not hasattr(OptiFEM,"design_focus") or not isinstance(project,dict):
                         raise ValueError("Choose a matching engine for flow design.")

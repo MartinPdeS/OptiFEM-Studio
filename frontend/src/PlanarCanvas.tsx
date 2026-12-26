@@ -21,7 +21,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
   } = state;
   return <>
     {alternate && active && representation==="Paths" && result?.channel?.z && <ChannelPaths cells={result.cells} vertices={result.points} channel={result.channel} frame={index} width={p.w} height={p.h} depth={p.flow!.depth}/>}
-    {alternate && active && representation!=="Paths" && current && result && <Lab style={representation==="Phase"?"Phase":"Surface"} limits={bounds} p={p} data={result} field={field} map={map} />}
+    {alternate && active && representation!=="Paths" && current && result && <Lab style={representation==="Phase"?"Phase":"Surface"} limits={current.unit==="rad" || current.name.startsWith("Mode ") ? [low,high] : bounds} p={p} data={result} field={field} map={map} />}
     <div hidden={alternate} className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
       {compare && swipe && <Swipe key={runId}/>}
       {(compare ? [false, true] : [false]).map((ref) => (
@@ -38,7 +38,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
             preview={candidate=>designListener.current?.(candidate)}
             channelFrame={ref ? referenceFrame : index}
             selectedCell={cell}
-            smoothMap={smoothMap}
+            smoothMap={smoothMap && current?.unit!=="rad"}
             contourLabels={contourLabels}
             scaleBar={scaleBar}
             contours={contours}

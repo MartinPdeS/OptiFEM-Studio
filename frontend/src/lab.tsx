@@ -101,7 +101,7 @@ export function Lab({
   const [low, high] = useMemo(() => fieldRange(f.values), [f]);
   const grid = useMemo(() => {
     if(vectors)return {x:[],y:[],z:[]};
-    const g = raster(p, data, f.values, smooth);
+    const g = raster(p, data, f.values, smooth && f.unit!=="rad");
     if (delta && refRun && other >= 0) {
       const ref = raster(p, refRun.data, refRun.data.fields[other].values, smooth);
       const max = peakMagnitude(refRun.data.fields[other].values);
@@ -131,11 +131,7 @@ export function Lab({
   useEffect(()=>{ if(!vectors) play(false); },[vectors]);
   const offset = component === "E" ? 0 : 6;
   const scale = useMemo(
-    () =>
-      Math.max(
-        1e-30,
-        ...(vectors && phasors ? phasors : []).map((v) => Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),
-      ),
+    () => (vectors && phasors ? phasors : []).reduce((peak,v)=>Math.max(peak, Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),1e-30),
     [phasors, offset, vectors],
   );
   const angle = (phase * Math.PI) / 180;

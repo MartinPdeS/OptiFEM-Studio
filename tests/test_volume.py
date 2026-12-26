@@ -681,3 +681,15 @@ def test_revolved_sleeve(volume):
     vertices = np.array(data["points"])[cells]
     assert np.min(np.linalg.norm(vertices.mean(1)[:,:2],axis=1)) >= .5-1e-9
     assert np.abs(np.linalg.det(vertices[:,1:]-vertices[:,:1])).sum()/6 == pytest.approx(.75*np.pi,rel=.04)
+
+
+def test_guided_dispersion(volume):
+    """The first tracked slice matches the driven guide and carries finite derivatives."""
+    volume.update(physics="wave", size=[1.2, 0.4, 0.6], wavelength=1, pml=0, grid=[8, 3, 6], guidedMode=1,
+                  portSweep=dict(stop=1.02, count=5))
+    modal = calculate(project=volume, solve=True)["modal"]
+    sweep = modal["sweep"]
+    assert np.allclose(sweep["matrices"][0], modal["matrix"], atol=1e-7)
+    assert np.all(np.diff(sweep["frequency"]) < 0)
+    assert np.all(np.isfinite(sweep["beta2"]))
+    assert 2e8 < sweep["velocity"][2][0] < 3e8

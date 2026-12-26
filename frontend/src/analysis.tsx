@@ -1,3 +1,4 @@
+import type {EMControls} from "./results/EMControls";
 import { wakeReading } from "./engineering";
 import { cellAt } from "./planarIndex";
 import { fieldRange, palettes, type Palette } from "./fieldScale";
@@ -11,6 +12,7 @@ export type Reference = { timeNs?: number; project: Project; data: Result; run: 
 export { palettes, type Palette };
 export { cellAt };
 export function Results({
+  optics,
   swipe,
   split,
   localDifference,
@@ -24,6 +26,7 @@ export function Results({
   select,
   other,
 }: {
+  optics: EMControls;
   swipe: boolean;
   split: (v: boolean) => void;
   localDifference: ()=>void;
@@ -43,7 +46,7 @@ export function Results({
   const [low, high] = fieldRange(f.values);
   return (
     <>
-      <ResultFields model={project} points={data.points} cells={data.cells}
+      <ResultFields optics={optics} model={project} points={data.points} cells={data.cells}
         fields={data.fields}
         label="Field"
         run={run}
@@ -136,9 +139,10 @@ export function Results({
         </Group>
       )}
       <Group name="Solution metrics">
-        {data.metrics.map(([name, v]) => (
+        {data.metrics.filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
+          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name, v]) => (
           <div className="metric" key={name}>
-            {name === "Peak temperature" ? "Nodal peak" : name}
+            {name === "Peak temperature" ? "Nodal peak" : optics.mode ? name.replace(/^Mode \d+ · /,"") : name}
             <b>{v}</b>
           </div>
         ))}

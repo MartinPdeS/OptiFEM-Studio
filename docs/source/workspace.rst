@@ -10,7 +10,23 @@ heuristics. They do not measure numerical error. Resource estimates depend
 on the study. A worker peak is a measurement from a completed run.
 
 Hover over a control or focus it with the keyboard to see what it changes
-in the bottom bar. If a 2D solve fails, **Diagnostics** opens with the
+in the bottom bar. Both editors have the same three activity tabs.
+
+* **Console** shows time-stamped solver progress, completions and errors.
+* **Queue** takes a snapshot with **Add current model**. Edit the design
+  and add another snapshot, then select **Start queue**. Each snapshot
+  runs one solve with its own inputs. Review completed solutions in
+  **Runs**. Stopping keeps unfinished snapshots available for another run.
+* **Diagnostics** shows model issues and numerical evidence from the
+  current mesh or solution. Use a review action to reach the relevant
+  settings. Open **Checks** for verification and refinement studies.
+
+Select the active tab again or press Escape to minimize it. Drag the
+upper edge to resize. The panel shares the settings column on desktop
+and opens above the footer when space is limited. Saving a project
+includes pending snapshots and recent console entries.
+
+If a 2D solve fails, **Diagnostics** opens with the
 problem and the next step. For a short wake recording, select **Study →
 Duration** to focus the input. Enter the suggested time with its unit
 and solve again. Expand **Numerical details** to inspect the failed limits.

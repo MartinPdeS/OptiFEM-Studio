@@ -27,6 +27,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
   const entry = p.media!.find((m) => m.id === materialId(p, selected))!;
   const optical = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
   const targets = [selected, ...extra.filter((i) => i !== selected && items.includes(i))];
+  const shared = items.filter(i => materialId(p, i) === entry.id).length;
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
   const study = materialStudy(p,targets);
   const canAssign = p.media!.length > 1;
@@ -78,7 +79,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
           )}
           <Options
             label="Assigned material"
-            help="Assign a shared material to the selected regions. Edit its properties in Material library."
+            help="Assign a shared material to the selected regions. Edit its properties below."
             value={mixed ? "" : entry.id}
             onPick={(id) =>
               edit((d) => {
@@ -113,26 +114,25 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
       ) : (
         <section className="group" aria-label="Active properties">
           {items.length > 1 && !canAssign && <h3>{entry.name}</h3>}
-          <fieldset className="material-values">
-            {fields.map((k) =>
-              k === "n" && optical && (p.wavelength * 1000 < optical[1] || p.wavelength * 1000 > optical[2]) ? (
-                <p className="warn" key={k}>
-                  Index unavailable at {p.wavelength} µm.
-                </p>
-              ) : (
-                <div
-                  className="metric"
-                  key={k}
-                  tabIndex={k === "n" && optical ? 0 : undefined}
-                  data-help={k === "n" && optical ? `The optical model sets the refractive index at ${p.wavelength} µm. Set extinction in the material library.` : undefined}
-                >
-                  {k === "k" ? "Thermal conductivity" : labels[k][0]}{" "}
-                  <b>
-                    {formatQuantity(entry.mat[k], labels[k][1])}
-                  </b>
-                </div>
-              ),
-            )}
+          <fieldset className="material-values" key={entry.id}>
+            {shared > 1 && <small data-help="Edits apply to all regions using this project material. Duplicate it in Project materials for separate values.">Shared by {shared} regions</small>}
+            {fields.map(k => {
+              if (k === "n" && optical && (p.wavelength * 1000 < optical[1] || p.wavelength * 1000 > optical[2]))
+                return <p className="warn" key={k}>Index unavailable at {p.wavelength} µm.</p>;
+              if ((k === "n" && optical) || (entry.spectrum && (k === "n" || k === "loss")))
+                return <div className="metric" key={k}>{labels[k][0]}<b>{formatQuantity(entry.mat[k], labels[k][1])}</b></div>;
+              return <NumberBox key={k} label={labels[k][0]} unit={labels[k][1]} min={k === "loss" ? 0 : 1e-12}
+                value={entry.mat[k]} onChange={v => edit(d => { d.media!.find(m => m.id === entry.id)!.mat[k] = v; })} />;
+            })}
+            {fields.includes("n") && (optical || entry.spectrum) && <button type="button"
+              data-help="Replace the wavelength model with editable constants at the current wavelength. Undo restores the model."
+              onClick={() => edit(d => {
+                const material = d.media!.find(m => m.id === entry.id)!;
+                delete material.model;
+                delete material.spectrum;
+              })}>Use constant values</button>}
+            {p.transient && fields.includes("k") && <NumberBox label="Heat capacity" unit="J/m³ K" min={1} max={1e12}
+              value={entry.mat.capacity ?? 2e6} onChange={v => edit(d => { d.media!.find(m => m.id === entry.id)!.mat.capacity = v; })} />}
           </fieldset>
         </section>
       )}

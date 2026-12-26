@@ -1,3 +1,4 @@
+import { resolveGeometry } from "./geometry";
 import { metals } from "./materials/metals";
 import { opticalSample } from "./spectra";
 import { Project, Point } from "./model";
@@ -72,10 +73,12 @@ export type Volume = {
   pml: number;
   twoPort?: boolean;
   guidedMode?: number;
+  portSweep?: {stop:number;count:number};
   modeMix?: {mode:number; amplitude:number; phase:number};
   wavelength: number;
 };
 export type Scalar = {
+  imaginaryVectors?: Vec[];
   imaginary?: {values:number[];cellValues:number[]};
   expression?: string;
   quadratic?: number[];
@@ -117,7 +120,7 @@ export type VolumeResult = {
   };
   planningMiB?: number;
   solverPlan?: string;
-  modal?: {left:number; beta:number[]; incident:number[][]; outgoing:number[][]; matrix:number[][][]};
+  modal?: {frequency:number; sweep?:import("./network").Spectrum;left:number; beta:number[]; incident:number[][]; outgoing:number[][]; matrix:number[][][]};
   networkCheck?: {reciprocity:number; excess:number; defect:number; lossless:boolean; reverseResidual?:number; passed:boolean};
   reusedThermalSystem?: boolean;
   peakBytes?: number;
@@ -155,6 +158,10 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
   else if (kind === "joule") delete model.feedback;
 }
 export const volumeAdditions = [
+  ["Split-ring metamaterial", "Maxwell", "Close the gaps in four dielectric rings and compare transmitted power."],
+  ["Asymmetric metasurface", "Maxwell", "Restore equal bar lengths in a 2 × 2 dimer array and compare the near field."],
+  ["Fishnet metamaterial", "Maxwell", "Change the rail width of a perforated dielectric sheet and measure reflection."],
+  ["Crossed bilayer grating", "Maxwell", "Vary the separation of two orthogonal subwavelength gratings and compare transmission."],
   ["Photonic crystal woodpile", "Maxwell", "Explore four crossed layers of dielectric bars with a half-period offset."],
   ["Photonic crystal slab", "Maxwell", "Inspect a missing air hole in a perforated dielectric membrane."],
   ["Photonic crystal channel", "Maxwell", "Follow a TEM excitation along a missing row between two arrays of posts."],
@@ -232,6 +239,59 @@ export function preset(name: string): Volume {
     wavelength: 1,
   };
   switch (name) {
+    case "Split-ring metamaterial":
+    case "Asymmetric metasurface":
+    case "Fishnet metamaterial":
+    case "Crossed bilayer grating": {
+      // All edges lie on the 40 nm grid, including the ring openings.
+      p.physics = "wave";
+      p.size = [0.48, 0.48, 0.4];
+      p.grid = [12, 12, 10];
+      p.wavelength = 1.2;
+      const add = (label: string, x: number, y: number, z: number, width: number, height: number) => {
+        const part = body("box", [width * 0.04, height * 0.04, 0.08]);
+        part.center = [x * 0.04, y * 0.04, z * 0.04];
+        part.name = label + " " + (p.items.length + 1);
+        part.mat.n = 2.4;
+        p.items.push(part);
+        return part;
+      };
+      if (name === "Crossed bilayer grating" || name === "Fishnet metamaterial") {
+        const fishnet = name === "Fishnet metamaterial";
+        p.parameters = fishnet ? "rail = 40 nm" : "spacing = 160 nm";
+        for (const center of [-4.5, -1.5, 1.5, 4.5]) {
+          const lower = add("Lower rail", center, 0, 0, 1, 12);
+          const upper = add("Cross rail", 0, center, 0, 12, 1);
+          if (fishnet) {
+            lower.bindings = ["rail", "", ""];
+            upper.bindings = ["", "rail", ""];
+          } else {
+            lower.centerBindings = ["", "", "-spacing / 2"];
+            upper.centerBindings = ["", "", "spacing / 2"];
+          }
+        }
+      } else {
+        p.parameters = name === "Asymmetric metasurface" ? "bar = 120 nm" : "gap = 40 nm";
+        for (const x of [-3.5, 3.5]) {
+          for (const y of [-3.5, 3.5]) {
+            if (name === "Asymmetric metasurface") {
+              add("Long bar", x - 1.5, y, 0, 2, 5);
+              add("Short bar", x + 1.5, y, 0, 2, 3).bindings = ["", "bar", ""];
+            } else {
+              add("Spine", x - 2, y, 0, 1, 5);
+              for (const sign of [-1, 1]) {
+                add("Arm", x + 0.5, y + sign * 2, 0, 4, 1);
+                const tip = add("Tip", x + 2, y + sign, 0, 1, 1);
+                tip.bindings = ["", "60 nm - gap / 2", ""];
+                tip.centerBindings = ["", `${y * 40} nm + ${sign} * (30 nm + gap / 4)`, ""];
+              }
+            }
+          }
+        }
+      }
+      resolveGeometry(p);
+      break;
+    }
     case "Photonic crystal woodpile": {
       p.physics = "wave";
       p.size = [0.48, 0.48, 0.72];
@@ -850,6 +910,8 @@ export function parseVolume(input: unknown): Volume {
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
     (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
     (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
+    (p.portSweep !== undefined && (!p.portSweep || !p.guidedMode || !Number.isSafeInteger(p.portSweep.count) ||
+      p.portSweep.count<3 || p.portSweep.count>101 || !Number.isFinite(p.portSweep.stop) || p.portSweep.stop<=0 || p.portSweep.stop>1e5)) ||
     (p.guidedMode !== undefined && (!Number.isSafeInteger(p.guidedMode) || p.guidedMode < 1 || p.twoPort || p.pml)) ||
     (p.modeMix !== undefined && (!p.modeMix || !p.guidedMode || !Number.isSafeInteger(p.modeMix.mode) || p.modeMix.mode < 1 ||
       !Number.isFinite(p.modeMix.amplitude) || p.modeMix.amplitude < 0 || p.modeMix.amplitude > 100 ||
@@ -941,6 +1003,16 @@ export function constrainProfile(body:Body, fixed=-1){
   if(!lengths)return;
   if(!Array.isArray(lengths)||lengths.length!==body.points.length||lengths.some(v=>v!==null&&(!Number.isFinite(v)||v<=0)))throw Error("Check sketch dimensions.");
   const [width,height]=body.revolved?[body.size[0]/2,body.size[2]]:body.size;
+  if(lengths.every(v=>v!==null)){
+    const perimeter=lengths.reduce((sum,v)=>sum+v,0);
+    if(Math.max(...lengths)*2>=perimeter)throw Error("Sketch dimensions conflict. The longest edge must be shorter than the other edges combined.");
+  }
+  if(body.lockAxes&&body.points.length===4&&body.points.every(([x,y],i)=>{
+    const [u,v]=body.points[(i+1)%4];return x===u||y===v;
+  }))for(const i of [0,1]){
+    const a=lengths[i],b=lengths[i+2];
+    if(a&&b&&Math.abs(a-b)>1e-9*Math.max(a,b))throw Error("Sketch dimensions conflict. Opposite edges "+(i+1)+" and "+(i+3)+" must be equal.");
+  }
   const points=body.points.map(([x,y])=>[x*width,y*height]);
   const tolerance=1e-9*Math.min(width,height);
   for(let pass=0;pass<150;pass++){

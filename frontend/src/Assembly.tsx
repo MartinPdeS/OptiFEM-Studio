@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Modal } from "./controls";
+import { Check, Choice, Modal, NumberBox } from "./controls";
 import { numeric } from "./model";
 import type { Body, Volume } from "./solid";
 
@@ -38,6 +38,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
         {report.contacts?.map(([i,j,area])=><div key={"contact-"+i+"-"+j} data-help="Shared face area. Edge and point contacts have no area.">
           <span>{report.names[i]} ↔ {report.names[j]}</span><b>{numeric(area,5)} µm²</b>
         </div>)}
+        {!!report.contacts?.length && !report.overlaps.length && <ContactStudy items={items} report={report}/>}
         {report.names.map((name,i)=><div key={i}><span>{name}</span><b>{numeric(report.volumes[i],5)} µm³</b></div>)}
         <small>STEP keeps each Boolean group as a separate part. The background and physics stay in Studio.</small>
         <button className="primary" disabled={writing} onClick={async()=>{
@@ -63,4 +64,69 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
       </details>}
     </section>
   </Modal>;
+}
+
+function ContactStudy({items,report}:{items:Body[];report:Report}) {
+  const [physics,choose]=useState("thermal");
+  const [axis,direction]=useState(()=>{
+    const layers=items.filter(item=>item.op==="layer");
+    const scores=[0,0,0];
+    for(const [a,b,area] of report.contacts!){
+      const offset=layers[a].center.map((x,k)=>Math.abs(x-layers[b].center[k])/(layers[a].size[k]+layers[b].size[k]));
+      scores[offset.indexOf(Math.max(...offset))]+=area;
+    }
+    return "XYZ"[scores.indexOf(Math.max(...scores))];
+  });
+  const [refine,refinement]=useState(true);
+  const [load,change]=useState(1);
+  const [slide,shift]=useState(0);
+  const [laws,assign]=useState<Record<number,string|number>>({});
+  const [components,update]=useState(items.filter(item=>item.op==="layer").map(item=>({
+    thermal:item.mat.k,electrical:item.mat.sigma,young:70,poisson:.3
+  })));
+  const [answer,set]=useState<{reaction:number;cells:number;flux:(number|null)[]}>();
+  const [busy,working]=useState(false);
+  const [error,fail]=useState("");
+  const solid=physics==="mechanical", heat=physics==="thermal";
+  const pairs=report.contacts!;
+  const study={physics, axis:"XYZ".indexOf(axis), refine, load:solid?load*1e-9:load, slide:slide*1e-9,
+    laws:pairs.map((_,i)=>laws[i]??(solid?"bonded":0)),
+    properties:components.map(c=>solid?[c.young*1e9,c.poisson]:heat?c.thermal:c.electrical)};
+  return <details>
+    <summary>Simulate interfaces</summary>
+    <fieldset disabled={busy} className="interface-study" onChangeCapture={()=>{set(undefined);fail("")}} onClickCapture={e=>{if((e.target as Element).closest("button"))set(undefined)}}>
+      <Choice label="Test" value={physics} choices={{thermal:"Heat",electrical:"Current",mechanical:"Mechanics"}} onChange={v=>{choose(v);assign({});change(1);shift(0)}}/>
+      <Choice label="End planes" value={axis} choices={{X:"X",Y:"Y",Z:"Z"}} onChange={direction}/>
+      <small>{solid?"Low end fixed. Positive compression closes the joint. Small sliding only.":"Apply a difference between planar ends. All other faces are insulated."}</small>
+      <NumberBox label={solid?"Compression":heat?"Temperature difference":"Voltage"} value={load} unit={solid?"nm":heat?"K":"V"} onChange={change}/>
+      {solid&&<NumberBox label={"Slide along "+({X:"Y",Y:"Z",Z:"X"}[axis])} value={slide} unit="nm" onChange={shift}/>}
+      {components.map((c,i)=>{
+        const field=solid?"young":heat?"thermal":"electrical";
+        const edit=(key:string,value:number)=>update(components.map((part,j)=>j===i?{...part,[key]:value}:part));
+        return <section key={i}><b>{report.names[i]}</b>
+          <NumberBox label={solid?"Young’s modulus":"Conductivity"} min={0} value={c[field]} unit={solid?"GPa":heat?"W/m K":"S/m"} onChange={v=>edit(field,v)}/>
+          {solid&&<NumberBox label="Poisson ratio" min={-.999} max={.499} value={c.poisson} onChange={v=>edit("poisson",v)}/>}
+        </section>
+      })}
+      {pairs.map(([a,b],i)=><section key={i}>
+        <b>{report.names[a]} ↔ {report.names[b]}</b>
+        {solid?<Choice label="Joint" choices={{bonded:"Bonded",frictionless:"Frictionless"}} value={String(study.laws[i])} onChange={v=>assign({...laws,[i]:v})}/>:
+        <NumberBox label="Resistance × area" value={Number(study.laws[i])} min={0} unit={heat?"m² K/W":"Ω m²"} onChange={v=>assign({...laws,[i]:v})}/>}
+      </section>)}
+      <Check label="Refine contacting parts" value={refine} onChange={refinement}/>
+      <button className="primary" onClick={async()=>{
+        working(true);fail("");set(undefined);
+        try {
+          const response=await fetch("/api/section/assembly",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items,study})});
+          const data=await response.json();
+          if(!response.ok||!data.solution)throw Error(data.error||"Update the Studio server for interface studies.");
+          set(data.solution);
+        }catch(e){fail((e as Error).message)}finally{working(false)}
+      }}>{busy?"Solving…":"Run interface test"}</button>
+    </fieldset>
+    {error&&<p role="alert">{error}</p>}
+    {answer&&<section role="status"><b>{numeric(answer.reaction,5)} {solid?"N":heat?"W":"A"}</b> · {answer.cells} tetrahedra
+      {answer.flux.map((value,i)=>value!==null&&<p key={i}>{pairs[i].slice(0,2).map(j=>report.names[j]).join(" → ")} · {solid?"Mean pressure ":""}{numeric(value,5)} {solid?"Pa":heat?"W/m²":"A/m²"}</p>)}
+    </section>}
+  </details>
 }

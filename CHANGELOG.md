@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Edit material properties directly in 2D and 3D, identify shared materials and convert dispersive data to constants. Move the optional design sensitivity check below geometry controls.
+- Add contact studies, guided port analysis, research examples and benchmark links.
+- Inspect complex electric and magnetic components, phase playback, polarization and power flow in Results. Export the selected field at cell centers.
+- Plan 2D optical meshes using available memory, mode count and field order. Adjust the RAM share and inspect estimates under Mesh.
+- Edit the six independent crystal permittivity components directly in Materials.
+
 ## [0.23.0] - 2026-12-26
 
 - Edit constrained profiles, revolutions and edge treatments and compose scientific figures.

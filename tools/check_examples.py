@@ -17,7 +17,7 @@ const source = buildSync({
 const {preset, project, volumeAdditions} = new Function("module", source + ";return module.exports;")({exports:{}});
 const additions = volumeAdditions.map(([name]) => name);
 const volumes = [...additions, "Twin bead capacitor", "Insulated microheater", "Self-heating microbridge", "Comb capacitor", "Fabry-Perot cavity"];
-const sections = ["Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
+const sections = ["Thermal cloak", "Thermal concentrator", "SSH waveguide chain", "Octagonal holey fiber", "Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
 console.log(JSON.stringify({ additions, models: [...volumes.map(preset), ...sections.map(project)] }));
 """
 cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
@@ -37,6 +37,10 @@ for model in [*coarse, *cases["models"]]:
             power = metrics["Reflection"] + metrics["Transmission"]
             np.testing.assert_allclose(power, 0.672 if name == "Absorbing window" else 1, atol=0.005)
             transmission = {
+                "Split-ring metamaterial": 0.9401,
+                "Asymmetric metasurface": 0.9141,
+                "Fishnet metamaterial": 0.8555,
+                "Crossed bilayer grating": 0.9324,
                 "Photonic crystal woodpile": 0.9697,
                 "Photonic crystal slab": 0.7835,
                 "Photonic crystal channel": 0.9749,
@@ -52,7 +56,21 @@ for model in [*coarse, *cases["models"]]:
         continue
     if model["format"] == 2:
         centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
-        if name == "Reactive screen":
+        if name in ("Thermal cloak", "Thermal concentrator"):
+            radius = np.linalg.norm(centers, axis=1)
+            if name == "Thermal cloak":
+                outside = radius > 1.3
+                np.testing.assert_allclose(fields["Temperature"][outside], 323.15 - 10 * centers[outside, 0], atol=0.03)
+            else:
+                center = radius < 0.35
+                slope = np.polyfit(centers[center, 0], fields["Temperature"][center], 1)[0]
+                assert slope < -11
+        elif name in ("SSH waveguide chain", "Octagonal holey fiber"):
+            metrics = dict(result["metrics"])
+            for index in range(1, model["study"]["count"] + 1):
+                assert float(metrics[f"Mode {index} · residual"]) < 1e-6
+                assert model["bg"]["n"] < float(metrics[f"Mode {index} · Re(nₑff)"]) < max(item["mat"]["n"] for item in model["items"])
+        elif name == "Reactive screen":
             # Immediately downstream the two openings transmit more than the absorbing center.
             samples = [fields["Tracer"][np.linalg.norm(centers - [0, y], axis=1).argmin()] for y in (-0.65, 0, 0.65)]
             assert min(samples[0], samples[2]) > 2 * samples[1] > 0

@@ -947,3 +947,54 @@
 
 .mesh-presets.with-adaptive { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .work3 .mesh-presets.with-adaptive button { font-size:11px; white-space: normal; line-height:1.05; }
+
+.em-controls {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.field-list + .em-controls {margin-top: 10px}
+.em-segments, .em-play, .em-label, .em-ellipse {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.em-segments {
+  gap: 2px;
+  background: var(--area);
+  padding: 3px;
+  border-radius: 8px;
+}
+.em-segments small { padding: 0 7px; color: var(--mute); font-size: 12px; }
+:is(.work2,.work3) .em-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  height: 30px;
+  padding: 0 5px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+:is(.work2,.work3) .em-segments button { flex: 1 1 auto; min-width: 24px; }
+:is(.work2,.work3) .em-controls button:hover { color:var(--ink); background:var(--line) }
+:is(.work2,.work3) .em-controls button[aria-pressed=true] {
+  background: color-mix(in srgb,var(--blue) 16%, transparent);
+  color:var(--blue);
+}
+.em-controls button svg {width:15px;height:15px}
+.em-play input {flex:1; min-width:0;width:0; accent-color:var(--blue)}
+.em-play output {min-width:4ch; text-align:right}
+.em-play button:last-child {width:38px}
+.em-label {font-size:13px;font-weight:600;min-height:32px}
+.em-label small {margin-left:auto;color:var(--mute);font-weight:400;font-size:12px}
+.em-ellipse {gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:12px}
+.em-ellipse svg {width:54px;height:54px;color:var(--mute)}
+.em-ellipse small {display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.em-controls .metric {font-size:12px; min-height:22px}

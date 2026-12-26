@@ -9,6 +9,7 @@ from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
 import numpy as np
 from .builder import calculate
+from .limits import OPTICAL_RESOLUTION_MAX
 
 
 def _cell_scores(*, result, field):
@@ -392,10 +393,11 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     item["meshSize"] *= 0.8
         else:
             resolution = model["study"]["res"]
-            if resolution >= 256:
+            maximum = OPTICAL_RESOLUTION_MAX if optical else 256
+            if resolution >= maximum:
                 reason = "Resolution limit reached"
                 break
-            model["study"]["res"] = min(256, int(np.ceil(resolution * 1.4)))
+            model["study"]["res"] = min(maximum, int(np.ceil(resolution * 1.4)))
     temporal, reason = _check_time_grid(
         accepted=accepted,
         particles=particles,

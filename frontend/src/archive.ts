@@ -38,6 +38,8 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
+  jobs?: Volume[];
+  logs?: string[];
   crop?: import("./tetra").Crop;
   timeIndex?:number;
   selected?: number;
@@ -175,7 +177,11 @@ export async function openArchive(file: File): Promise<Payload> {
   }
   const dimension = payload.kind === "volume" ? 3 : 2;
   const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
-  if (payload.kind === "volume") models.push(...payload.state.configs.map((c) => c.project));
+  if (payload.kind === "volume") {
+    const {jobs=[],logs=[]}=payload.state;
+    if(!Array.isArray(jobs)||!Array.isArray(logs)||logs.some(line=>typeof line!=="string"))throw Error("Invalid solver activity.");
+    models.push(...payload.state.configs.map((c) => c.project), ...jobs);
+  }
   else models.push(...payload.state.jobs, ...(payload.state.reference ? [payload.state.reference.project] : []));
   for (const model of models) {
     if (model.format !== dimension || new Blob([JSON.stringify(model)]).size > 131072) throw Error("Invalid model.");

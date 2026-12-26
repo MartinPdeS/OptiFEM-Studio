@@ -1,6 +1,10 @@
 import { channelDefaults, blank, example, item, Project, Kind, Material, Point } from "./model";
 import { resolve } from "./parameters";
 export const additions = [
+  ["Thermal cloak", "Thermal", "Remove the conducting shell and compare the distortion of isotherms around an insulating core."],
+  ["Thermal concentrator", "Thermal", "Compare the temperature drop across the center with and without twelve conducting wedges."],
+  ["SSH waveguide chain", "Photonics", "Swap strong and weak spacings in a dimerized array and inspect the supermodes."],
+  ["Octagonal holey fiber", "Fibers", "Resize two staggered rings of eight air holes and inspect confinement in the doped core."],
   ["Cylinder wake", "Fluid flow", "Watch a von Kármán vortex street form behind a post and follow particles in the time-resolved flow."],
   ["Turbulent channel", "Fluid flow", "Explore time-averaged flow, wall shear and eddy viscosity in a clear channel."],
   ["Particle flow cell", "Fluid flow", "Track a sample band through a narrow interrogation region."],
@@ -237,6 +241,54 @@ function experiment(name: ExampleName): Project {
     p.study.target = 2.5;
   }
   switch (name) {
+    case "Thermal cloak":
+    case "Thermal concentrator": {
+      p.w = 6;
+      p.h = 3;
+      p.bg.k = 10;
+      p.bc.heat[2].type = "free";
+      Object.assign(p.bc.heat[0], { type: "fixed", value: 353.15 });
+      Object.assign(p.bc.heat[1], { type: "fixed", value: 293.15 });
+      if (name === "Thermal cloak") {
+        // For an insulating core, k_shell/k_host = (b²+a²)/(b²-a²).
+        disk("Conducting shell", 0, 0, 2, { k: 21.25 });
+        disk("Insulating core", 0, 0, 1.2, { k: 0.01 });
+      } else {
+        for (let i = 0; i < 12; i++) {
+          const points: Point[] = [];
+          for (const [radius, side] of [[1, -1], [1, 1], [0.4, 1], [0.4, -1]]) {
+            const angle = (4 * i + side) * Math.PI / 24;
+            points.push([radius * Math.cos(angle) / 2, radius * Math.sin(angle) / 2]);
+          }
+          region("Fin " + (i + 1), "polygon", 0, 0, 2.4, 2.4, { k: 200 }, points);
+        }
+      }
+      break;
+    }
+    case "SSH waveguide chain": {
+      p.w = 6;
+      p.h = 2.6;
+      p.parameters = "short = 480 nm\nlong = 720 nm";
+      for (let i = -4; i <= 4; i++) {
+        const distance = Math.abs(i);
+        rect("Guide " + (i + 5), 0, 0, 0.36, 0.22, {}).bind = {
+          x: (i < 0 ? "-" : "") + "(" + Math.ceil(distance / 2) + " * long + " + Math.floor(distance / 2) + " * short)",
+        };
+      }
+      Object.assign(p.study, { res: 34, count: 4, target: 2.2 });
+      break;
+    }
+    case "Octagonal holey fiber":
+      p.w = p.h = 24;
+      p.parameters = "diameter = 2 µm";
+      for (const radius of [4, 7]) {
+        for (let i = 0; i < 8; i++) {
+          const angle = (i + (radius === 4 ? 0 : 0.5)) * Math.PI / 4;
+          disk("Hole " + (p.items.length + 1), radius * Math.cos(angle), radius * Math.sin(angle), 2, { n: 1 }).bind = { w: "diameter" };
+        }
+      }
+      disk("Doped core", 0, 0, 5, { n: 1.46 });
+      break;
     case "Heat capacity race":
       p.w = 6;
       p.transient = { duration: 80, steps: 40, initial: 293.15, profile: "uniform" };

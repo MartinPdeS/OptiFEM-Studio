@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import {openArchive, runtime} from "./archive";
 import { designCases, scoreDesign, nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
 import { Options } from "./options";
@@ -18,7 +19,7 @@ export function changePercent(a: number, b: number) {
 }
 export function refined(base: Model, step: number) {
   const model = structuredClone(base);
-  if (model.format === 2) model.study.res = Math.min(256, Math.max(4, Math.round(model.study.res * step)));
+  if (model.format === 2) model.study.res = Math.min(model.physics.optical && !model.equations ? studyLimits.opticalResolutionMax : 256, Math.max(4, Math.round(model.study.res * step)));
   else {
     delete model.bisections;
     rescaleGrid(

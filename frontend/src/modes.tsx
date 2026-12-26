@@ -1,3 +1,4 @@
+import { ActivityTabs } from "./studies";
 import { useState } from "react";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
@@ -117,7 +118,7 @@ export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physic
 }
 
 export function StudioFooter({
-  mode, kind, status, busy, issue, detail, idle, notice, noticeHelp, noticeAction, children,
+  mode, kind, status, busy, issue, detail, idle, notice, noticeHelp, noticeAction, activity, children,
 }: {
   mode: Mode;
   kind: keyof typeof physicsMarks;
@@ -129,6 +130,7 @@ export function StudioFooter({
   notice?: string;
   noticeHelp?: React.ReactNode;
   noticeAction?: React.ReactNode;
+  activity: React.ComponentProps<typeof ActivityTabs>;
   children?: React.ReactNode;
 }) {
   return (
@@ -138,6 +140,7 @@ export function StudioFooter({
         <span>{status}</span>
       </span>
       <ContextHelp key={mode} idle={idle} notice={notice} noticeHelp={noticeHelp} noticeAction={noticeAction} />
+      <ActivityTabs {...activity} />
       {children}
       <PhysicsMark kind={kind} label />
     </footer>

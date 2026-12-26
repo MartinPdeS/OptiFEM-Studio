@@ -1,6 +1,6 @@
 import studyLimits from "../../optifem_studio/limits.json";
 import { polygonTarget, type PolygonTarget } from "./polygonSnap";
-import { stretchFace } from "./geometry";
+import { polygonBounds, stretchFace } from "./geometry";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { FieldRaster } from "./fieldRaster";
@@ -82,6 +82,7 @@ type Props = {
 type Edge = {axis: "x" | "y"; sign: number; x: number; y: number};
 type Drag = {
   edge?: Edge;
+  handles?: number[];
   dimension?: "w" | "h";
   x: number;
   y: number;
@@ -276,6 +277,7 @@ export function Drawing(props: Props) {
         [-1, 1],
       ].map(([a, b]) => [s.x + (a * s.w) / 2, s.y + (b * s.h) / 2]);
     }
+    let hoveredOutline:number[]|undefined;
     let hoveredEdge: Edge | undefined;
     function handles(s: Shape) {
       const edges: Edge[] = [];
@@ -288,6 +290,18 @@ export function Drawing(props: Props) {
           edges.push({ axis: "y", sign, x: s.x, y: s.y + sign * s.h / 2 });
       }
       return edges;
+    }
+    function outlineAt([x,y]:Point){
+      const s=shape();
+      if(!s||s.kind!=="polygon"||s.hidden||s.locked)return;
+      const points=s.points.map(([u,v])=>[s.x+u*s.w,s.y+v*s.h]);
+      const nearest=points.findIndex(([a,b])=>Math.hypot(x-a,y-b)*scale<8);
+      if(nearest>=0)return [nearest];
+      for(let i=0;i<points.length;i++){
+        const [a,b]=points[i],j=(i+1)%points.length,[c,d]=points[j];
+        const t=((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2);
+        if(t>0&&t<1&&Math.hypot(a+t*(c-a)-x,b+t*(d-b)-y)*scale<5)return [i,j];
+      }
     }
     function edgeAt([x, y]: Point) {
       const s = shape();
@@ -501,7 +515,7 @@ export function Drawing(props: Props) {
       if (props.vectors && vector?.planar && modelData) {
         const arrows = layer?.arrows ?? new Path2D();
         if (!layer?.arrows) {
-          const maximum = vector.values.reduce((a, b) => Math.max(a, b), 0);
+          const maximum = vector.planar.reduce((peak,[x,y])=>Math.max(peak,Math.hypot(x,y)),0);
           const occupied = new Set<string>();
           const spacing = clamp(Math.sqrt(width*height/850),22,38);
           vector.planar.forEach(([u, v], i) => {
@@ -777,6 +791,28 @@ export function Drawing(props: Props) {
           ctx.strokeStyle = ink("blue");
           ctx.stroke();
         }
+        const highlighted=drag?.handles??hoveredOutline;
+        if(s.kind==="polygon"&&highlighted&&highlighted.every(i=>i<s.points.length)){
+          const [[a,b],second]=highlighted.map(i=>[s.x+s.w*s.points[i][0],s.y+s.h*s.points[i][1]]);
+          ctx.save();
+          if(second){
+            ctx.lineWidth=3;
+            segment(px(a),py(b),px(second[0]),py(second[1]));
+          }
+          const text=(second?numeric(Math.hypot(second[0]-a,second[1]-b),5):numeric(a,4)+", "+numeric(b,4))+" µm";
+          ctx.font="12px system-ui";
+          const width=ctx.measureText(text).width;
+          const x=px(second?(a+second[0])/2:a)-width/2,y=py(second?(b+second[1])/2:b)-15;
+          ctx.fillStyle=ink("panel");ctx.fillRect(x-5,y-14,width+10,20);
+          ctx.fillStyle=ink("blue");ctx.textAlign="left";ctx.fillText(text,x,y);
+          ctx.restore();
+        }
+        if(s.kind==="polygon")s.points.forEach(([u,v],i)=>{
+          ctx.fillStyle=ink(highlighted?.includes(i)?"blue":"panel");
+          ctx.beginPath();
+          ctx.arc(px(s.x+u*s.w),py(s.y+v*s.h),4,0,Math.PI*2);
+          ctx.fill();ctx.stroke();
+        });
         const activeEdge = drag?.edge ?? hoveredEdge;
         for (const edge of handles(s)) {
           const active = edge.axis === activeEdge?.axis && edge.sign === activeEdge.sign;
@@ -976,32 +1012,9 @@ export function Drawing(props: Props) {
     }
     function finishPolygon() {
       if (vertices.length < 3) return message("Place at least three vertices.");
-      const xs = vertices.map((v) => v[0]),
-        ys = vertices.map((v) => v[1]);
-      const w = Math.max(...xs) - Math.min(...xs),
-        h = Math.max(...ys) - Math.min(...ys);
-      const x = Math.min(...xs) + w / 2,
-        y = Math.min(...ys) + h / 2;
-      if (!w || !h) return message("The polygon needs a nonzero area.");
-      const sides = vertices
-        .map(([ax, ay], i) => {
-          const [bx, by] = vertices[(i + 1) % vertices.length];
-          return vertices.map(([u, v]) => (bx - ax) * (v - ay) - (by - ay) * (u - ax));
-        })
-        .flat();
-      if (Math.min(...sides) < -1e-12 && Math.max(...sides) > 1e-12)
-        return message("Use a convex polygon in perimeter order. Backspace removes a vertex.");
-      add(
-        item(
-          p,
-          "polygon",
-          x,
-          y,
-          w,
-          h,
-          vertices.map(([u, v]) => [(u - x) / w, (v - y) / h]),
-        ),
-      );
+      const bounds=polygonBounds(vertices);
+      if(!bounds)return message("Use a convex polygon in perimeter order. Backspace removes a vertex.");
+      add(item(p,"polygon",bounds.x,bounds.y,bounds.w,bounds.h,bounds.points));
     }
     canvas.oncontextmenu = (e) => {
       e.preventDefault();
@@ -1054,6 +1067,15 @@ export function Drawing(props: Props) {
         return;
       }
       if (tool === "select") {
+        const handles=outlineAt([x,y]);
+        if(handles&&!props.measure&&!e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+          const original=copy(shape()!);
+          if(Object.values(original.bind??{}).some(Boolean))return message("Release the polygon dimensions before changing its outline.");
+          moving=[];copyOnMove=false;
+          canvas.setPointerCapture(e.pointerId);
+          drag={x,y,handles,original};
+          return;
+        }
         const edge = edgeAt([x, y]);
         if (edge && !e.shiftKey && !e.altKey) {
           canvas.setPointerCapture(e.pointerId);
@@ -1181,7 +1203,16 @@ export function Drawing(props: Props) {
         canvas.title = s
           ? s.name + " · " + s.w + " × " + s.h + " µm · " + (s.mat.tensor ? "tensor" : "n " + numeric(s.mat.n))
           : "";
-        const edge = e.shiftKey || e.altKey ? undefined : edgeAt(location);
+        const outline=e.shiftKey||e.altKey||props.measure?undefined:outlineAt(location);
+        if(String(outline)!==String(hoveredOutline)){
+          hoveredOutline=outline;
+          draw();
+        }
+        if(outline){
+          canvas.style.cursor="grab";
+          canvas.title=outline.length===1?"Drag vertex":"Drag polygon edge";
+        }
+        const edge = outline||e.shiftKey || e.altKey ? undefined : edgeAt(location);
         if (i !== hover || edge?.axis !== hoveredEdge?.axis || edge?.sign !== hoveredEdge?.sign) {
           hoveredEdge = edge;
           hover = i;
@@ -1218,7 +1249,19 @@ export function Drawing(props: Props) {
         drag.draft = { ...item(p, drag.kind, 0, 0, 1, 1), ...box(drag.x, drag.y, x, y, drag.kind) };
       } else {
         const s = drag.original!;
-        if (drag.edge) {
+        if(drag.handles){
+          const step=snap&&!e.altKey?gridStep()/5:0;
+          const quantize=(v:number)=>step?Math.round(v/step)*step:v;
+          const dx=quantize(x-drag.x),dy=quantize(y-drag.y);
+          const points=s.points.map(([u,v],i)=>{
+            const move=drag!.handles!.includes(i);
+            return [s.x+s.w*u+(move?dx:0),s.y+s.h*v+(move?dy:0)] as Point;
+          });
+          const bounds=polygonBounds(points);
+          if(!bounds||!points.every(inDomain)){canvas.style.cursor="not-allowed";return}
+          Object.assign(shape()!,bounds);
+          canvas.style.cursor="grabbing";
+        } else if (drag.edge) {
           const { axis, sign } = drag.edge;
           const length = axis === "x" ? "w" : "h";
           const perpendicular = axis === "x" ? p.h - 2 * Math.abs(s.y) : p.w - 2 * Math.abs(s.x);
@@ -1422,6 +1465,7 @@ export function Drawing(props: Props) {
       if (!drag && (hover >= 0 || hoveredEdge || pointerPosition)) {
         pointerPosition = undefined;
         target = undefined;
+        hoveredOutline=undefined;
         hoveredEdge = undefined;
         hover = -1;
         draw();

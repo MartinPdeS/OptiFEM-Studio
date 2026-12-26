@@ -20,6 +20,7 @@ import {
   curvedSurface, roundLayers,
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
+import "./tests/electromagnetics.mjs";
 import "./tests/quantities.mjs";
 import "./tests/selection.mjs";
 import "./tests/renderer.mjs";
@@ -957,3 +958,30 @@ assert.deepEqual(feedbackPath.map(s=>s.index),[1,3,0,4,2]);
 assert.equal(feedbackPath.at(-1).loop,true);
 assert.match(assessSolution({...accurate,heatImbalance:2}).guidance[0],/sinks/);
 assert.deepEqual(assessSolution(accurate).guidance,[]);
+
+{
+  const {exportLayout,readNetwork,writeNetwork,polygonBounds,constrainProfile}=await import("./tests/api.mjs");
+  const source=readNetwork("directional.s2p","# GHz S RI R 75\n2 1 2 3 4 5 6 7 8");
+  assert.deepEqual(source.matrices[0][1][0],[3,-4]);
+  assert.deepEqual(readNetwork("pair.s2p",writeNetwork(source)),source);
+  const three=readNetwork("tee.s3p","# Hz S RI R 50\n1 "+Array.from({length:18},(_,i)=>i).join(" "));
+  assert.deepEqual(three.matrices[0][1][0],[6,-7]);
+  assert.deepEqual(readNetwork("tee.s3p",writeNetwork(three)),three);
+  assert.throws(()=>readNetwork("bad.s2p","# GHz S RI R 50\n1 0 1"));
+  const drawing=blank();
+  drawing.items.push(item(drawing,"rectangle",0,0,1.2,.3));
+  drawing.items[0].name="Layer 42 · 1";
+  const loaded=await importLayout(new File([exportLayout(drawing)],"test.gds"));
+  assert.equal(loaded.items[0].name,"Layer 42 · 1");
+  assert.ok(Math.abs(loaded.items[0].w-1.2)<1e-10);
+  drawing.items.push(item(drawing,"rectangle",.2,0,.2,1.5));
+  const cross=polygonTarget(drawing,[],[.304,.153],500,.1);
+  assert.equal(cross.lines.length,2);
+  assert.ok(Math.abs(cross.point[0]-.3)<1e-12);
+  drawing.items=[item(drawing,"ellipse",0,0,2,1)];
+  assert.throws(()=>exportLayout(drawing));
+  const tangent=polygonTarget(drawing,[[2,0]],[.501,.43],500,.1);
+  assert.deepEqual(tangent.point,[.5,Math.sqrt(3)/4]);
+  assert.equal(polygonBounds([[0,0],[1,1],[1,0],[0,1]]),undefined);
+  assert.throws(()=>constrainProfile({points:[[0,0],[1,0],[1,1],[0,1]],size:[1,1,1],lockAxes:true,edgeLengths:[1,null,.5,null]}),/Opposite/);
+}

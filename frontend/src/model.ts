@@ -44,6 +44,7 @@ export type Project = {
   domainBindings?: Partial<Record<"w" | "h", string>>;
   guides?: Point[];
   format: 2;
+  ramPercent?: number;
   feedback?: number;
   transient?: { duration: number; steps: number; initial: number; profile: "uniform" | "pulses" };
   bend?: { radius: number; absorber: number };
@@ -65,6 +66,7 @@ export type Project = {
 export type Result = {
   resolution?: number;
   triangleLimit?: number;
+  opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
   channel?: {diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};
@@ -228,7 +230,9 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  const { ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  if (ramPercent !== undefined && (!Number.isFinite(ramPercent) || ramPercent < 5 || ramPercent > 80))
+    throw Error("Choose a RAM share from 5 to 80%.");
   if (qualityPasses !== undefined && (!Number.isInteger(qualityPasses) || qualityPasses < 0 || qualityPasses > 8))
     throw Error("Invalid mesh quality pass count.");
   if (adaptiveTarget !== undefined && !(Number.isFinite(adaptiveTarget) && adaptiveTarget >= 0.001 && adaptiveTarget <= 25)) throw Error("Invalid adaptive target.");

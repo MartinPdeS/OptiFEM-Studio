@@ -580,6 +580,7 @@ def _solve_scattering(
     ):
         display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
         display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
+        fields[-1]["imaginaryVectors"] = vector.imag[physical].tolist()
         imaginary = vector.imag[physical] @ polarization
         fields[-1]["imaginary"] = dict(
             cellValues=imaginary.tolist(),
@@ -774,6 +775,37 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
             outgoing=np.column_stack((outgoing.real, outgoing.imag)).tolist(),
             matrix=np.stack((matrix.real, matrix.imag), axis=2).tolist(),
         )
+        result["modal"]["frequency"] = 299792458 / settings["wavelength"]
+        sweep = project.get("portSweep")
+        if sweep is not None:
+            from OptiFEM.devices import port_sweep
+            from OptiFEM import dispersion
+
+            if not isinstance(sweep, dict) or type(sweep.get("count")) is not int or not 3 <= sweep["count"] <= 101:
+                raise ValueError("Choose 3–101 guided-port samples.")
+            stop = _number(value=sweep["stop"], low=0.001, high=1e5)
+            if stop <= wavelength:
+                raise ValueError("End the sweep above the excitation wavelength.")
+            wavelengths = np.linspace(wavelength, stop, sweep["count"]) * 1e-6
+
+            def permittivity(sample):
+                """Hold material coefficients fixed to measure waveguide dispersion."""
+                if progress:
+                    progress(stage=f"Tracking guided modes at {sample * 1e9:.4g} nm")
+                return settings["permittivity"]
+
+            spectra, beta = port_sweep(mesh=mesh, wavelengths=wavelengths, permittivity=permittivity, return_beta=True)
+            velocity, curvature = dispersion(
+                wavelengths=wavelengths, effective_indices=beta * wavelengths[:, None] / (2 * np.pi)
+            )
+            if not np.isfinite(velocity).all() or not np.isfinite(curvature).all():
+                raise ValueError("Unresolved dispersion. Adjust the wavelength range.")
+            result["modal"]["sweep"] = dict(
+                frequency=(299792458 / wavelengths).tolist(),
+                matrices=np.stack((spectra.real, spectra.imag), axis=-1).tolist(),
+                velocity=velocity.tolist(),
+                beta2=curvature.tolist(),
+            )
         result["networkCheck"] = dict(**audit, lossless=not np.any(loss))
         result["linearSolve"] = dict(method="direct", iterations=1, warnings=[], residualHistory=[])
         metrics.extend(

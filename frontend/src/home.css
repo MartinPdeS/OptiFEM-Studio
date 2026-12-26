@@ -233,7 +233,9 @@
   .home-actions > button svg { width: 15px; height: 15px; }
   .home-tools h1 { font-size: 18px; margin-right: 0; }
   .dimension-filter button { padding: 0 8px; }
-  .home-tools select { flex: 1; }
+  .example-search { min-width: 0; flex: 1 1 140px; }
+  .example-search input { min-width: 0; }
+  .home-tools select { flex: 1 1 155px; }
   .home-grid .model strong { font-size: 14px; overflow-wrap: anywhere; }
   .home-grid .model strong svg { display: none; }
   .home-grid .model span:last-child { font-size: 12px; }
@@ -243,3 +245,6 @@
   .home-actions > button svg { display: none; }
   .home-grid { grid-template-columns: 1fr; }
 }
+.example-entry { position:relative; display:grid; min-width:0 }
+.example-entry .benchmark-link { position:absolute; top:8px; right:8px; padding:4px 7px; color:#d5efff; background:#0b1528ec; font-size:11px; border:1px solid #aaccee44; border-radius:5px; text-decoration:none }
+.example-entry .benchmark-link:is(:hover,:focus-visible) { color:white; text-decoration:underline; border-color:currentColor }

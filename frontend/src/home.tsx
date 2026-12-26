@@ -1,4 +1,4 @@
-import { exampleTopics } from "./gallery";
+import { Benchmark, exampleTopics } from "./gallery";
 import { flagships } from "./flagships";
 import { recoverVolume } from "./recovery";
 import { Options } from "./options";
@@ -29,6 +29,15 @@ const gallery = [
     .map(([name, group, hint]) => ({ name, group, hint, dimension: "3D" as const })),
 ];
 const featured = [
+  "Split-ring metamaterial",
+  "Thermal cloak",
+  "Octagonal holey fiber",
+  "Asymmetric metasurface",
+  "Cylinder wake",
+  "Thermal concentrator",
+  "Fishnet metamaterial",
+  "SSH waveguide chain",
+  "Crossed bilayer grating",
   "Photonic crystal woodpile",
   "Quadrupole electrodes",
   "Pin-fin heat sink",
@@ -43,7 +52,6 @@ const featured = [
   "Fuse link",
   "Absorbing window",
   "Particle flow cell",
-  "Cylinder wake",
   "Turbulent channel",
   "Heat capacity race",
   "Reactive screen",
@@ -77,7 +85,7 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
   const [query, search] = useState("");
   const [dimension, setDimension] = useState("All");
   const [topic, setTopic] = useState("");
-  const terms = query.toLowerCase().trim().split(/\s+/);
+  const terms = query.toLowerCase().trim().replace(/meta[ -]+material/g, "metamaterial").split(/\s+/);
   const visible = gallery.filter((model) => {
     const categories = exampleTopics(model.name, model.group);
     const text = [model.name, ...categories, model.hint, model.dimension, captions[model.name], flagships.has(model.name) ? "flagship" : ""].join(" ").toLowerCase();
@@ -240,7 +248,7 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
               <input
                 type="search"
                 aria-label="Search examples"
-                placeholder="Search examples"
+                placeholder="Search"
                 value={query}
                 onChange={(event) => search(event.target.value)}
               />
@@ -268,8 +276,9 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
           )}
           <div className="home-grid">
             {visible.map(({ name, group, hint, dimension }) => (
-              <button className="model" data-dimension={dimension} key={name} onClick={() => (dimension === "2D" ? launch(name) : volume(name))}>
-                <img loading="lazy" src={previews[name]} alt="" />
+              <div className="example-entry" key={name}>
+              <button className="model" data-dimension={dimension} onClick={() => (dimension === "2D" ? launch(name) : volume(name))}>
+                <img loading="lazy" src={previews[name]} alt={captions[name]} title={captions[name]} />
                 <span className="caption">
                   <b>{dimension === "2D" ? <Shapes /> : <Box />}{dimension}</b>{group}
                 </span>
@@ -279,6 +288,8 @@ export function Home({ bend, newDrawing, open, launch, resume, drop, copies, loa
                 </strong>
                 <span>{hint}</span>
               </button>
+              <Benchmark name={name}/>
+            </div>
             ))}
           </div>
           <p>Computed previews · Each field uses its own color range</p>

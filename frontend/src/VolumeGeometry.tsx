@@ -51,7 +51,6 @@ export function VolumeGeometry({ state }: { state: Props }) {
           </div>
         </div>
         {draft.items.length > 0 && regions}
-        <LiveDesign model={draft} selected={selected} listener={designListener} busy={solving}/>
         {multi >= 0 && (
           <Group name={"Combine with " + p.items[multi].name}>
             <div className="segments3">
@@ -290,6 +289,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             radial={!!current.revolved} orthogonal={!!current.lockAxes} lock={enabled=>edit(d=>{d.items[selected].lockAxes=enabled})}
             fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/></>}
         </Group>}
+        <LiveDesign model={draft} selected={selected} listener={designListener} busy={solving}/>
       </>
     )}
   </>;

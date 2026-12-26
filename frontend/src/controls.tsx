@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { stages } from "./engineering";
 import type { Model } from "./geometry";
 import { revealRow } from "../vendor/scientific-studio";
@@ -217,29 +218,57 @@ export function Modal({ close, heading, children }: { close: () => void; heading
   );
 }
 type Scalar = Exclude<keyof Material, "tensor" | "model" | "spectrum">;
-function Medium({ mat, project }: { mat: Material; project: Project }) {
+export function PermittivityTensor({ tensor, change }: { tensor: number[][]; change: (next: number[][]) => void }) {
+  const [error, warn] = useState("");
+  return (
+    <>
+      <div className="tensor-components" data-help="Relative permittivity in the lab frame. Off-diagonal entries change both symmetric components.">
+        {[[0, 0], [0, 1], [1, 1], [0, 2], [2, 2], [1, 2]].map(([i, j]) => {
+          const label = "ε" + "xyz"[i] + "xyz"[j];
+          return <NumberBox key={label} label={label} value={tensor[i][j]}
+            help={i === j ? "Relative permittivity along " + "xyz"[i] + "." : "Also sets ε" + "xyz"[j] + "xyz"[i] + " to preserve symmetry."}
+            onChange={(value) => {
+              const next = structuredClone(tensor);
+              next[i][j] = next[j][i] = value;
+              const [[a, b, c], [, d, e], [, , f]] = next;
+              // Positive leading principal minors are necessary and sufficient for a real symmetric tensor.
+              if (!(a > 0 && a*d > b*b && a*(d*f-e*e) - b*(b*f-c*e) + c*(b*e-c*d) > 0)) {
+                warn(label + " was restored. The tensor must stay positive definite.");
+                return;
+              }
+              warn("");
+              change(next);
+            }} />;
+        })}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
+function Medium({ mat, project, change }: { mat: Material; project: Project; change: (patch: Partial<Material>) => void }) {
   const { electric, heat, optical } = project.physics;
   function value(k: Scalar, label: string, unit: string) {
-    return (
-      <div className="metric">
-        {label}
-        <b>
-          {formatQuantity(mat[k] ?? 0, unit)}
-        </b>
-      </div>
-    );
+    if ((k === "n" && mat.model) || (mat.spectrum && (k === "n" || k === "loss")))
+      return <div className="metric">{label}<b>{formatQuantity(mat[k] ?? 0, unit)}</b></div>;
+    return <NumberBox label={label} unit={unit} value={mat[k] ?? (k === "capacity" ? 2e6 : 0)}
+      min={k === "capacity" ? 1 : k === "loss" ? 0 : ["n", "k", "eps", "sigma"].includes(k) ? 1e-12 : undefined}
+      onChange={v => change({ [k]: v })} />;
   }
   return (
     <>
       {optical && (
         <Group name="Optical properties">
           {mat.tensor ? (
-            <p>Tensor εᵣ</p>
+            <PermittivityTensor tensor={mat.tensor} change={tensor => change({tensor})} />
           ) : (
             <>
               {mat.model && <p>{solids[mat.model]?.[0]}</p>}
               {value("n", "Refractive index", "")}
               {value("loss", "Extinction κ", "")}
+              {(mat.model || mat.spectrum) && <button type="button"
+                data-help="Replace the wavelength model with editable constants at the current wavelength. Undo restores the model."
+                onClick={() => change({model: undefined, spectrum: undefined})}>Use constant values</button>}
             </>
           )}
         </Group>
@@ -254,9 +283,7 @@ function Medium({ mat, project }: { mat: Material; project: Project }) {
       {heat && (
         <Group name="Thermal properties">
           {value("k", "Thermal k", "W/m/K")}
-          {project.transient && <div className="metric" data-help="Volumetric heat capacity ρc. Set this in the material library.">
-            Heat capacity <b>{formatQuantity(mat.capacity ?? 2e6, "J/m³/K")}</b>
-          </div>}
+          {project.transient && value("capacity", "Heat capacity", "J/m³/K")}
           {value("q", "Heat source", "W/m³")}
           {optical && value("dn", "dn/dT", "1/K")}
         </Group>
@@ -279,7 +306,10 @@ type Props = {
 export function Properties({ materialsOnly, edge, p, node, edit, remove, duplicate, result }: Props) {
   const physics = p.physics,
     study = p.study;
-  if (materialsOnly) return <Medium project={p} mat={typeof node === "number" ? p.items[node].mat : p.bg} />;
+  if (materialsOnly) {
+    const selected = (model: Project) => typeof node === "number" ? model.items[node].mat : model.bg;
+    return <Medium project={p} mat={selected(p)} change={patch => edit(d => { Object.assign(selected(d), patch); })} />;
+  }
   if (node === "domain")
     return (
       <Group name={p.items.length ? "Dimensions" : "Domain"}>
@@ -528,7 +558,9 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     );
   if (node === "mesh") {
     const subdivisions = p.adaptiveMesh && adaptiveQuantity(p) ? Math.max(2, p.featureResolution ?? 1) : p.featureResolution ?? 1;
-    const resolutions = p.physics.optical && !p.equations
+    const optical = p.physics.optical && !p.equations;
+    const budget = result?.opticalBudget;
+    const resolutions = optical
       ? study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
       : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
     return (
@@ -558,7 +590,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             help={p.flow?.wake ? "Sets the number of intervals along the channel. A finer grid resolves smaller gaps and requires more time steps." : "Increase resolution for a finer mesh. Red cells have quality below 0.1."}
             integer
             min={4}
-            max={256}
+            max={optical ? studyLimits.opticalResolutionMax : 256}
             value={study.res}
             onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.qualityPasses; delete d.adaptiveStrips; d.study.res = v; })}
           />
@@ -570,6 +602,24 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             onChange={(v) => edit((d) => { delete d.qualityPasses; delete d.adaptiveStrips; if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
           />
         </section>
+        {optical && (
+          <Group name="Resource limits">
+            {budget && <>
+              <div className="metric" data-help="Estimated peak memory per job, including room for the solver and field data.">
+                Estimated RAM <b>{budget.estimatedMiB.toLocaleString("en-US")} / {budget.limitMiB.toLocaleString("en-US")} MiB</b>
+              </div>
+              <div className="metric" data-help="Approximate single-thread optical solve time based on a silicon strip benchmark. Geometry, convergence and hardware affect runtime.">
+                Estimated solve <b>{budget.seconds < 1 ? "<1 s" : budget.seconds < 60 ? Math.round(budget.seconds) + " s" : numeric(budget.seconds / 60, 2) + " min"}</b>
+              </div>
+              <div className="metric">Triangle budget <b>{result?.triangleLimit?.toLocaleString("en-US")}</b></div>
+              {budget.estimatedMiB >= budget.limitMiB * 0.85 && <p role="status">Near the memory budget. Close other jobs before solving.</p>}
+              {budget.fallback && <p>RAM unavailable. Assuming 2 GiB.</p>}
+            </>}
+            <NumberBox label="Available RAM share" unit="%" min={5} max={80} value={p.ramPercent ?? 40}
+              help={"Use 5–80% of available RAM per job. Default 40%." + (budget ? " At preview: " + budget.availableMiB.toLocaleString("en-US") + " MiB available." : "")}
+              onChange={value => edit(d => { if (value === 40) delete d.ramPercent; else d.ramPercent = value; })} />
+          </Group>
+        )}
         {result && <MeshQuality model={p} result={result}
           unavailable={(p.qualityPasses ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again." : undefined}
           refine={() => edit(d => { d.qualityPasses = (d.qualityPasses ?? 0) + 1; })} />}
@@ -676,6 +726,7 @@ export function ProbeActions({min, max, locate, active, toggle, help}: {
 }
 
 export function ResultFields({
+  optics,
   model, points, cells,
   fields,
   label,
@@ -689,6 +740,7 @@ export function ResultFields({
   model: Model;
   points: number[][];
   cells: number[][];
+  optics: import("./results/EMControls").EMControls;
   fields: Quantity[];
   label: string;
   run: number;
@@ -699,6 +751,7 @@ export function ResultFields({
   max: number;
 }) {
   const [diagram, toggle] = useState(false);
+  const options = optics.options ?? [];
   const links = stages(model,fields);
   const workflow = diagram && links.length>0;
   const temperature = field.name==="Temperature" && field.unit==="K";
@@ -708,7 +761,7 @@ export function ResultFields({
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = list.current;
-    const active = box?.children[index] as HTMLElement | undefined;
+    const active = box?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (!box || !active) return;
     revealRow(box, active);
   }, [index, run, workflow]);
@@ -727,12 +780,14 @@ export function ResultFields({
           <span aria-hidden="true">{loop?"↺":step===0?"●":from==="Electro-optic input" || from==="External source"?"＋":"↓"}</span>
           <span><small>{from}</small>{fields[i].name}</span>
         </button>)}
-      </div> : <div ref={list} className="field-list" role="group" aria-label={label}>
-        {fields.map((quantity, i) => {
+      </div> : <>
+      {(!optics.panel || options.length>1) && <div ref={list} className="field-list" role="group" aria-label={label}>
+        {options.map(({index:i,label:title,active}) => {
+          const quantity=fields[i];
           const content = (
             <>
-              <span>{quantity.name}</span>
-              <small>{quantity.unit}</small>
+              <span>{title}</span>
+              <small>{title===quantity.name ? quantity.unit : ""}</small>
             </>
           );
           return fields.length === 1 ? (
@@ -740,7 +795,7 @@ export function ResultFields({
           ) : (
             <button
               key={i}
-              aria-pressed={i === index}
+              aria-pressed={active}
               data-help={quantity.name === "Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
               onClick={() => {
                 if (index !== i) select(i);
@@ -751,8 +806,9 @@ export function ResultFields({
           );
         })}
       </div>}
+      {optics.panel}</>}
       {workflow && !links.some(link=>link.index===index) && <strong>{field.name}</strong>}
-      {field.name !== fields[index]?.name && (
+      {field.name !== fields[index]?.name && field.name !== optics.field?.name && (
         <strong className="difference-name">
           {field.name} · {field.unit}
         </strong>
@@ -836,7 +892,7 @@ export function LinkControl({ p, edit, link }: { p: Project; edit: Edit; link: "
       {connected &&
         key !== "joule" &&
         ![p.bg, ...p.items.map((s) => s.mat)].some((m) => (key === "thermal" ? m.dn : m.r)) && (
-          <p>Set {key === "thermal" ? "dn/dT" : "r₁₁"} in the material library.</p>
+          <p>Set {key === "thermal" ? "dn/dT" : "r₁₁"} in Materials.</p>
         )}
     </section>
   );

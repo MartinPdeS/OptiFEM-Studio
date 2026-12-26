@@ -77,8 +77,8 @@ Tune a design
    unit. **Apply change** updates the model.
 #. Enable **Solve on apply** for a single solve after applying the edit.
    For quick models you can also turn on **Apply on slider release**.
-   Check the model if an edit fails validation. In 2D, use **Queue → Add current model**
-   to keep a copy. In 3D, name the study under **Configurations** and
+   Check the model if an edit fails validation. Use **Queue → Add current model**
+   to keep a copy. In 3D, you can also name the study under **Configurations** and
    press **+**.
 
 **Runs** marks earlier inputs. In 2D, selecting a run loads
@@ -451,6 +451,36 @@ from Studio to refresh the resolved dimensions and dispersive indices.
 Inspect and export fields
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Open **Biaxial guide**, solve and choose **Results → E → x → Real**.
+Choose **Mode 2** to inspect the other solution. The field selector keeps
+the same quantity and component across modes. Selecting a field or changing
+the phase uses stored complex samples without launching a solve.
+
+* **E** and **H** show electric and magnetic fields. **Total** gives the
+  vector norm. Select x, y or z for magnitude, signed real or imaginary
+  part, or phase in radians. **Phase** wraps at ±π. The display uses zero
+  for a zero phasor where the phase is undefined.
+* **Real** starts at zero degrees. Press **Play phase** or drag the angle
+  to display the real part of the phasor multiplied by exp(−iθ). At 90°
+  this is the imaginary part. The color range stays fixed through the cycle.
+* **S** is the time-averaged Poynting vector ½ Re(E × H*), in W/m².
+  **Intensity** is ``|E|²`` in V²/m². **Energy** is the cycle-averaged
+  electromagnetic energy density in J/m³ for supported lossless,
+  nondispersive models. It includes both electric and magnetic terms.
+* The polarization ellipse shows transverse E at the last probe cell or
+  the cell of peak ``|E|``. TE and TM report the x and y shares of integrated
+  transverse electric intensity. These are polarization indicators for
+  hybrid modes. Confinement gives the fraction of integrated ``|E|²`` in all
+  non-background regions.
+* The download icon beside the field name exports the displayed component
+  and angle at each cell centroid. Coordinates are in µm. Use **Probes**,
+  **Profile** and **Integrals** for local measurements.
+
+The eigenmode solver chooses the overall complex phase and normalization.
+Absolute amplitudes, power flow and energy density use this normalization.
+Check phase alignment and mode identity before subtracting independent
+solutions. In particular, a sign flip can represent the same mode.
+
 Select a field in **Results**. The first buttons above the viewport
 switch views in place. Press Escape to return to **Map**.
 
@@ -462,7 +492,7 @@ switch views in place. Press Escape to return to **Map**.
   Rotate it by dragging. The surface samples triangles on a grid with 224
   points along the longer axis. **Interpolate** uses area-weighted nodal
   averages and can blur jumps at interfaces.
-* For optical modes, **Phase** shows transverse E or H arrows. Play the
+* For optical modes, **Vectors** shows transverse E or H arrows. Play the
   phase or adjust it manually. Arrow lengths are scaled for display and
   the overall phase is arbitrary.
 * With two compatible fields in comparison, **Δ field** subtracts the
@@ -470,9 +500,9 @@ switch views in place. Press Escape to return to **Map**.
   **Δ / local (%)** uses the local absolute reference on a common grid,
   masking samples at or below one billionth of the peak.
 * Find particle paths and detector crossings in **Publish**.
-* In **Surface**, **Phase** or **Δ / local (%)**, open **Export** to save
+* In **Surface**, **Vectors** or **Δ / local (%)**, open **Export** to save
   the viewport as **SVG**. Raster maps and WebGL surfaces can appear as
-  embedded images. **Phase** also offers **Animated SVG**.
+  embedded images. **Vectors** also offers **Animated SVG**.
   **Print / PDF** opens the browser print dialog.
   Choose landscape and enable background graphics for a dark theme.
 
@@ -519,9 +549,51 @@ Optical modes use the same mesh with thermal shifts relative to 293.15 K
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes and 4–256 long-axis subdivisions with a ceiling of 180,000 triangles, subject to available memory.
-The optical solver limits the triangle count times the squared order to
-26,000. The solver uses straight segments for curved interfaces.
+The editor supports up to 24 shapes. Non-optical studies allow 4–256
+long-axis subdivisions and at most 180,000 triangles, subject to available
+memory and physics-specific limits. Curved interfaces use straight segments.
+
+Edit a crystal
+^^^^^^^^^^^^^^
+
+Open **Biaxial guide → Materials → Crystal**. Under **Optical properties**
+the left column gives the diagonal entries of the relative permittivity
+tensor. The right column gives the three independent off-diagonal entries.
+These quantities are dimensionless. Change εxy from 0.26 to 0.12 and press
+Enter. Studio updates εyx to match and rejects changes that would make the
+tensor non-positive-definite. Solve again and compare the two effective
+indices and field components. This edits the assigned region only. To
+keep a starting result, choose **Keep as reference** before editing.
+
+Plan a 2D optical solve
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Mesh → Resource limits**. The preview reports estimated peak memory,
+the available per-job budget, a rough single-thread solve time and the
+triangle count that fits. Studio uses 40% of currently available RAM by
+default. Set **Available RAM share** from 5 to 80% to override this for the
+project. If RAM cannot be queried, Studio assumes 2 GiB available. Leave
+room for other applications and simultaneous solves.
+
+The optical resolution input accepts 4–2,048 long-axis intervals. The
+actual triangle limit depends on free RAM, field order and the number
+of requested modes. A density request above budget is reduced in the
+preview. Raising the budget allows a subsequent higher resolution request.
+A solve checks memory again and can decline a mesh if less RAM is available.
+No mesh is silently coarsened at solve time.
+
+To reproduce the reference workload, run
+``python tools/optical_benchmark.py`` from the checkout. This solves for
+one linear mode at 1,550 nm on a 500 × 220 nm silicon strip in a 4 × 4 µm
+domain. Each target uses a fresh process. Times exclude meshing and
+browser transfer. Peak resident memory is sampled every 50 ms.
+
+On one arm64 Mac with OptiFEM 0.29.0, single runs at 50,880 and 100,800
+triangles took 10.4 and 32.5 seconds and peaked at 863 and 1,576 MiB.
+The memory watchdog stopped the 250,000 and 500,000 targets. These
+measurements provide planning estimates only. Geometry, matrix fill,
+convergence and hardware can substantially change the cost. Check mesh
+convergence separately before relying on a result.
 
 Refine and compare a region
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -556,3 +628,22 @@ The wake and turbulent mean solvers have their own closures.
 Check time and grid resolution before interpreting turbulent structures.
 Studio tracers remain one-way. Two-way particle feedback is available
 through the engine API.
+
+Edit vertices and exchange layouts
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Select a polygon and drag a circular vertex handle or a straight edge.
+The other vertices stay fixed. Studio keeps the last convex outline
+inside the domain. Release bound dimensions before editing the perimeter.
+With snapping enabled, new polygon segments can target centers, straight
+edge intersections, circle–circle and line–ellipse intersections and tangent points from
+the previous vertex to a circle or ellipse. Hold Alt to bypass snapping.
+
+Use **Ctrl+K** or **Command+K** and select **Export GDSII**. Export
+writes a single cell of visible independent rectangles and convex
+polygons on a 1 nm grid. Use up to 24 boundaries of 3–16 vertices.
+Imported names of the form **Layer 42 · 1** retain layer 42. Other
+profiles receive sequential layer numbers. Datatype is zero. Boolean
+groups and curves require conversion before export. Reopen the file
+with **Open** to check dimensions. Import recenters the layout and
+creates a fresh model without material or boundary assignments.

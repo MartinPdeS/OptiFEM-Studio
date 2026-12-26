@@ -19,6 +19,14 @@ from optifem_studio.studio import _simulate
 
 # Slice normal, horizontal axis, vertical axis and cut position in micrometres.
 VOLUME_SECTIONS = {
+    "Split-ring metamaterial": (2, 0, 1, 0.01),
+    "Asymmetric metasurface": (2, 0, 1, 0.01),
+    "Fishnet metamaterial": (2, 0, 1, 0.01),
+    "Crossed bilayer grating": (2, 0, 1, 0.08),
+    "Conducting via": (2, 0, 1, 0),
+    "Dielectric slab": (1, 2, 0, 0),
+    "Scattering post": (1, 2, 0, 0),
+    "Bragg reflector": (1, 2, 0, 0),
     "Photonic crystal woodpile": (1, 2, 0, 0.06),
     "Photonic crystal slab": (2, 0, 1, 0),
     "Photonic crystal channel": (1, 2, 0, 0),
@@ -99,7 +107,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--flagships", action="store_true", help="Refresh only paired field and mesh studies")
     parser.add_argument("--volumes", action="store_true", help="Refresh the paired solid and field thumbnails")
-    parser.add_argument("--example", help="Refresh one example")
+    parser.add_argument("--example", action="append", help="Refresh a named example (repeatable)")
     options = parser.parse_args()
     images, captions = {}, {}
     if options.flagships or options.volumes or options.example:
@@ -107,7 +115,7 @@ if __name__ == "__main__":
         images, captions = [json.JSONDecoder().raw_decode(part)[0] for part in original.split(" = ")[1:]]
 
     for model in ([] if options.volumes else models):
-        if options.example and (not model or model["name"] != options.example):
+        if options.example and (not model or model["name"] not in options.example):
             continue
         if options.flagships and (not model or model["name"] not in VIEWS):
             continue
@@ -176,7 +184,10 @@ if __name__ == "__main__":
             )
             # Equal scale on both axes. Optical thumbnails crop to the core.
             width = {
-                "Air-hole fiber": 18,
+                "Air-hole fiber": 25,
+                "Octagonal holey fiber": 40,
+                "Annular heater": 5,
+                "Biaxial guide": 1.8,
                 "Graded-index fiber": 24,
                 "Trench-assisted fiber": 28,
                 "Elliptical fiber": 26,
@@ -190,7 +201,7 @@ if __name__ == "__main__":
                 "Silicon strip": 1.55,
                 "Slot waveguide": 1.75,
                 "Directional coupler": 2.4,
-                "Defect lattice": 2.5,
+                "Defect lattice": 5,
             }.get(name, model["w"])
             palette = matplotlib.colors.LinearSegmentedColormap.from_list(
                 "intensity",
@@ -217,6 +228,26 @@ if __name__ == "__main__":
             pixels = palette(intensity, bytes=True)[:, :, :3].copy()
             pixels[cells < 0] = [15, 24, 39]
             image = Image.fromarray(pixels)
+            # Trace actual interfaces on the solved mesh, including holes and rotated profiles.
+            draw = ImageDraw.Draw(image, "RGBA")
+            neighbors = mesh.neighbors
+            labels = np.asarray(data["labels"])
+            rows, sides = np.where((neighbors >= 0) & (labels[:, None] > labels[neighbors]))
+            endpoints = mesh.triangles[rows[:, None], (sides[:, None] + [0, 1]) % 3]
+            lines = np.asarray(data["points"])[endpoints] * [959 / (0.998 * width), -399 / (0.414 * width)] + [479.5, 199.5]
+            for line in lines:
+                draw.line(line.ravel().tolist(), fill=(236, 250, 255, 158), width=2)
+            if quantity in ("Temperature", "Electric field", "Mode 1 · |E|²"):
+                # Isolines use the same normalized interpolant as the color image.
+                figure = Figure(figsize=(9.6, 4), dpi=100)
+                canvas = FigureCanvasAgg(figure)
+                panel = figure.add_axes([0, 0, 1, 1])
+                panel.imshow(image)
+                panel.contour(np.ma.masked_where(cells < 0, intensity), levels=np.arange(0.1, 1, 0.1),
+                              colors="white", linewidths=0.85, alpha=0.38)
+                panel.set_axis_off()
+                canvas.draw()
+                image = Image.fromarray(np.asarray(canvas.buffer_rgba())[:, :, :3])
         buffer = io.BytesIO()
         image.resize((480, 200), Image.Resampling.LANCZOS).save(
             buffer, format="WEBP", quality=95
@@ -244,7 +275,7 @@ if __name__ == "__main__":
     )
     for model in volumes:
         name = model["name"]
-        if options.example and name != options.example:
+        if options.example and name not in options.example:
             continue
         if options.volumes and name not in VOLUME_SECTIONS:
             continue
@@ -300,7 +331,7 @@ if __name__ == "__main__":
         axes.set_aspect("equal", adjustable="box")
         width = model["size"][horizontal]
         axes.set_xlim(-width / 2, width / 2)
-        half_height = min(model["size"][vertical] / 2, width / 2.592) if paired else width / 4.8
+        half_height = model["size"][vertical] / 2 if paired else width / 4.8
         axes.set_ylim(-half_height, half_height)
         if blank:
             axes.triplot(x, y, triangles, color="#5889b1", linewidth=0.8)

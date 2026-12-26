@@ -1,6 +1,7 @@
+import type { Volume, VolumeResult } from "./solid";
 import { useRunList, useSolverJob } from "./useSimulation";
 import { useRef, useState } from "react";
-import { Project, Result, download, numeric } from "./model";
+import { Project, Result, download, numeric, adaptiveQuantity } from "./model";
 import type { Finding } from "./checks";
 import { Reference } from "./analysis";
 import { planarSolver, type Diagnostic } from "./solver";
@@ -36,43 +37,76 @@ print(output.resolve())
 export function useStudies(session?: import("./archive").SectionState) {
   const list = useRunList<Reference>(session?.runs ?? [], session?.reference?.run);
   const {runs} = list;
-  const [jobs, queue] = useState<Project[]>(session?.jobs ?? []),
-    [stage, status] = useState(""),
-    [logs, write] = useState<string[]>(session?.logs ?? []);
-  const seq = useRef(Math.max(0, ...runs.map((r) => r.run))),
-    working = useSolverJob();
-  function log(msg: string) {
-    write((prev) => [new Date().toLocaleTimeString() + "  " + msg, ...prev].slice(0, 200));
-  }
+  const seq = useRef(Math.max(0, ...runs.map((r) => r.run)));
+  const activity = useActivityQueue(session, async (project:Project, signal, report) => {
+    const quantity=project.adaptiveMesh && adaptiveQuantity(project);
+    if(quantity)return planarSolver.refine(project,quantity,project.adaptiveTarget??1,signal,report);
+    return {model:project,data:await planarSolver.run(project,"solve",signal,report)};
+  }, (_,entry,append)=>record(entry.model,entry.data,append));
+  const {log} = activity;
   function record(project: Project, data: Result, append = false) {
     const entry = { project, data, run: ++seq.current };
     list.publish([entry], append);
     log("Run " + entry.run + " · " + project.name + " · " + data.seconds.toFixed(3) + " s");
     return entry.run;
   }
-  async function start() {
-    if (working.current) return;
-    const batch = jobs.slice();
-    const controller = working.start();
-    let completed = 0;
-    for (const [i, p] of batch.entries()) {
-      if (controller.signal.aborted) break;
-      queue((items) => items.slice(1));
-      const report = (s: string) => {
-        status(i + 1 + " / " + batch.length + " · " + s);
-        log(p.name + " · " + s);
-      };
-      report("Starting");
-      try {
-        const data = await planarSolver.run(p, "solve", controller.signal, report);
-        if (!controller.signal.aborted) record(p, data, completed++ > 0);
-      } catch (e) {
-        log((e as Error).message);
+  return {...list, ...activity, record};
+}
+
+export function useActivityQueue<Model extends Project | Volume, Output>(
+  session: {jobs?: Model[]; logs?: string[]} | undefined,
+  solve: (model:Model, signal:AbortSignal, report:(text:string)=>void)=>Promise<Output>,
+  record: (model:Model, output:Output, append:boolean)=>void,
+) {
+  const [jobs,queue]=useState<Model[]>(session?.jobs ?? []);
+  const [stage,status]=useState("");
+  const [logs,write]=useState<string[]>(session?.logs ?? []);
+  const [queueError,reportError]=useState("");
+  const working=useSolverJob();
+  function log(message:string){
+    write(previous=>[new Date().toLocaleTimeString()+"  "+message,...previous].slice(0,200));
+  }
+  function restore(saved?:{jobs?:Model[];logs?:string[]}){
+    working.cancel();
+    status("");
+    queue(saved?.jobs??[]);
+    write(saved?.logs??[]);
+    reportError("");
+  }
+  async function start(){
+    if(working.current||!jobs.length)return;
+    const controller=working.start();
+    let completed=0;
+    reportError("");
+    try {
+      for(const [index,model] of jobs.entries()){
+        if(controller.signal.aborted)break;
+        const report=(message:string)=>{
+          if(controller.signal.aborted)return;
+          status((index+1)+" / "+jobs.length+" · "+message);
+          log(model.name+" · "+message);
+        };
+        report("Starting");
+        try{
+          const data=await solve(model,controller.signal,report);
+          if(controller.signal.aborted)break;
+          record(model,data,completed++>0);
+        }catch(error){
+          if(controller.signal.aborted)break;
+          const message=model.name+" · "+(error as Error).message;
+          log(message);
+          reportError(message);
+        }
+        queue(items=>items.slice(1));
+      }
+    }finally{
+      if(working.finish(controller)){
+        if(controller.signal.aborted)log("Queue stopped · Unfinished snapshots kept");
+        status("");
       }
     }
-    if (working.finish(controller)) status("");
   }
-  return { ...list, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
+  return {jobs,queue,stage,start,stop:()=>working.current?.abort(),logs,log,restore,queueError,clearQueueError:()=>reportError("")};
 }
 const panels = [
   {name: "Console", icon: Terminal, help: "Follow solver progress and review previous runs."},
@@ -97,7 +131,7 @@ export function ActivityTabs({tab, open, count, running, issue}: {
   );
 }
 
-export function Dock({
+export function Dock<Model extends Project | Volume>({
   issues,
   failure,
   review,
@@ -106,7 +140,7 @@ export function Dock({
   studies,
   p,
   data,
-  undo,
+  undo = [],
   rewind,
   progress,
 }: {
@@ -115,11 +149,11 @@ export function Dock({
   review: (issue: Finding, field?: string) => void;
   tab: string;
   open: (s: string) => void;
-  studies: ReturnType<typeof useStudies>;
-  p: Project;
-  data: Result | null;
-  undo: Project[];
-  rewind: (i: number) => void;
+  studies: ReturnType<typeof useActivityQueue<Model, unknown>>;
+  p: Model;
+  data: Result | VolumeResult | null;
+  undo?: Project[];
+  rewind?: (i: number) => void;
   progress: string;
 }) {
   const { queue, jobs, stage, start, stop, logs } = studies;
@@ -129,12 +163,13 @@ export function Dock({
     resolution: {mode:"Mesh", field:"Resolution"},
     model: {mode:"Physics", field:"Flow model"},
   } as const)[failure.parameter];
-  const residuals = data?.diagnostics?.residuals ?? [];
-  const bins = Array(10).fill(0);
-  for (const q of data?.quality ?? []) bins[Math.min(9, Math.floor(q * 10))]++;
+  const volume = data && "volumes" in data ? data : null;
+  const residuals = tab!=="Diagnostics" ? [] : data && "volumes" in data ? data.linearSolve?.residualHistory ?? [] : data?.diagnostics?.residuals ?? [];
+  const bins:number[]=volume?.quality.histogram??Array(10).fill(0);
+  if(tab==="Diagnostics" && data && !("volumes" in data))for (const q of data.quality) bins[Math.min(9, Math.floor(q * 10))]++;
   const logValues = residuals.map((v) => Math.log10(Math.max(v, 1e-16)));
-  const lo = Math.min(...logValues),
-    hi = Math.max(...logValues);
+  const lo = logValues.reduce((a,b)=>Math.min(a,b),Infinity),
+    hi = logValues.reduce((a,b)=>Math.max(a,b),-Infinity);
   return (
     <div className="console">
       <div className="grab"
@@ -167,7 +202,7 @@ export function Dock({
                   Stop queue
                 </button>
               ) : (
-                <button className="primary" disabled={!jobs.length} onClick={start}>
+                <button className="primary" disabled={!jobs.length||!!progress} onClick={start}>
                   <Play />
                   Start queue
                 </button>
@@ -176,7 +211,7 @@ export function Dock({
             </div>
             {jobs.map((j, i) => (
               <div className="row" key={i}>
-                {i + 1} · {j.name} · {j.study.wavelength} nm · Resolution {j.study.res}
+                {i + 1} · {j.name} · {j.format===3 ? j.physics+" · "+j.grid.join(" × ") : j.study.wavelength+" nm · Resolution "+j.study.res}
                 <button aria-label={"Remove " + j.name} disabled={!!stage} onClick={() => queue((v) => v.filter((_, k) => k !== i))}>
                   <X />
                 </button>
@@ -184,6 +219,10 @@ export function Dock({
             ))}
           </>
         )}
+        {tab === "Diagnostics" && studies.queueError && <section className="diagnostic-issue" role="alert">
+          <strong>Queued solve failed</strong><p>{studies.queueError}</p>
+          <button onClick={studies.clearQueueError}>Dismiss</button>
+        </section>}
         {tab === "Diagnostics" && failure && (
           <section className="diagnostic-issue" role="alert">
             <strong>{failure.title}</strong>
@@ -208,6 +247,17 @@ export function Dock({
         {tab === "Diagnostics" &&
           (data ? (
             <div className="diagnose">
+              {"volumes" in data ? <>
+                <section>
+                  {data.cells.length.toLocaleString("en-US")} tetrahedra · {data.points.length.toLocaleString("en-US")} nodes
+                  {data.linearSolve && <p>{data.linearSolve.method} · {data.linearSolve.iterations} iterations</p>}
+                  {data.peakBytes!==undefined && <p>{(data.peakBytes/1048576).toFixed(1)} MiB peak worker RSS</p>}
+                  {data.heatImbalance!==undefined && <p>Heat imbalance · {numeric(data.heatImbalance,4)}%</p>}
+                  {data.chargeImbalance!==undefined && <p>Charge imbalance · {numeric(data.chargeImbalance,4)}%</p>}
+                  {data.currentImbalance!==undefined && <p>Current imbalance · {numeric(data.currentImbalance,4)}%</p>}
+                  {data.metrics.filter(([name])=>/residual/i.test(name)).map(([name,value])=><p key={name}>{name} · {numeric(value,4)}</p>)}
+                </section>
+              </> : <>
               <section>
                 {data.volumeCounts
                   ? data.volumeCounts.tetrahedra + " tetrahedra · " + data.volumeCounts.nodes + " nodes"
@@ -224,24 +274,23 @@ export function Dock({
                   <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
                 )}
               </section>
+              </>}
               <section>
-                Triangle quality · minimum {numeric(data.quality.reduce((a,b)=>Math.min(a,b), Infinity), 4)}
+                {"volumes" in data
+                  ? "Tetrahedron quality · minimum "+numeric(data.quality.minimum,4)+" · median "+numeric(data.quality.median,4)
+                  : "Triangle quality · minimum "+numeric(data.quality.reduce((a,b)=>Math.min(a,b),Infinity),4)}
                 <div className="bins">
-                  {bins.map((n, i) => (
-                    <span
-                      key={i}
-                      style={{ height: Math.max(1, (n / Math.max(...bins)) * 68) }}
-                      title={i / 10 + "–" + (i + 1) / 10 + " · " + n + " cells"}
-                    />
+                  {bins.map((count,i) => (
+                    <span key={i} style={{height:Math.max(1,count/Math.max(1,...bins)*100)+"%"}}
+                      title={i/bins.length+"–"+(i+1)/bins.length+" · "+count+" cells"}/>
                   ))}
                 </div>
-                <div className="spread">
-                  0 <span>1</span>
-                </div>
+                <div className="spread">0 <span>1</span></div>
+                {volume && <button onClick={()=>review({mode:"Mesh",message:"Inspect mesh quality",severity:"Tip"})}>Inspect mesh quality</button>}
               </section>
               {residuals.length > 0 && (
                 <section>
-                  Maximum relative residual · log₁₀
+                  {volume?"Solver residual":"Maximum relative residual"} · log₁₀
                   <svg viewBox="0 0 280 84">
                     <polyline
                       stroke="var(--blue)"
@@ -263,7 +312,7 @@ export function Dock({
               )}
             </div>
           ) : (
-            !failure && !issues.length && <p>No model issues found. Build a mesh or solve for numerical checks.</p>
+            !failure && !studies.queueError && !issues.length && <p>No model issues found. Build a mesh or solve for numerical checks.</p>
           ))}
         {tab === "Console" && (logs.length ? (
           <ol className="solver-events">
@@ -282,7 +331,7 @@ export function Dock({
           ) : (
             undo
               .map((d, i) => (
-                <button key={i} onClick={() => rewind(i)}>
+                <button key={i} onClick={() => rewind?.(i)}>
                   {i + 1} · {d.name} · {d.items.length} regions · {d.study.wavelength} nm · Restore
                 </button>
               ))

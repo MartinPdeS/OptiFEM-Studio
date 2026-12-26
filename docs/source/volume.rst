@@ -393,13 +393,20 @@ a probe on a slice, then choose **Seed at probes** in Streamlines.
 markers along the paths to indicate orientation. The marker speeds are
 illustrative. Interpolation can smooth abrupt changes at interfaces.
 
-For **Empty TEM guide**, solve and select **Re Ey** in **Slice**.
-Choose **Play phase** to rotate the real and imaginary field components
-through one cycle. **Phase angle** in **Plot settings** sets the angle
-manually. The field uses a fixed symmetric range during playback.
-The saved run retains both components. For **Mie sphere**, select
-**Re E total · pol** to see the instantaneous projection on the input
-polarization axis. Playback works on slices, cuts and solid surfaces.
+For **Empty TEM guide**, solve and select **E → y → Real** in **Slice**.
+Press **Play phase** or drag the angle in the field panel. The scale stays
+symmetric through the cycle. Select **H** for magnetic components or
+**S → z** for signed longitudinal power flow. **Energy** uses the
+lossless, nondispersive material model. The CSV button exports centroid
+samples. Mesh interpolation can change displayed extrema.
+
+For **Mie sphere**, select **Total** in the source row, then **E → Pol →
+Real** for the instantaneous projection on the input polarization axis.
+Switch between **Scattered**, **Total** and **Incident** without solving
+again. New scattering runs retain the three complex electric components.
+Re-solve an older scattering project to populate those components. The
+scattering result does not provide magnetic phasors, so magnetic field,
+power flow and electromagnetic energy density controls are omitted.
 
 Measure an arbitrary triangle
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -693,6 +700,36 @@ study checks total powers and stops if the channel count changes.
 Export the result JSON for the complete complex matrix, outgoing rows
 and incoming columns, lower end first, encoded as real and imaginary pairs.
 
+Open **Results → Scattering matrix** to inspect magnitudes and phases.
+Click an entry to select an input column and output row. A guided
+lower-end input can become the sole excitation for the next solve.
+Enable **Track modes across wavelengths** in Physics for a guided sweep.
+Choose a stop wavelength above the excitation. Each sample solves the
+whole network on the same mesh with fixed material indices. Overlap
+matching preserves ordering and sign, stopping at channel-count changes
+or uncertain matches. Plot power, group velocity or β₂ in sample order. The slider
+updates the matrix, group velocity and β₂ for the selected input.
+The spatial field stays at the excitation wavelength. Check derivative
+convergence by increasing samples, especially at the endpoints.
+
+Use **Import Touchstone** to inspect external S data within the dialog.
+Studio reads Touchstone 1.0 RI, MA and DB with an explicit positive
+reference impedance, 1–24 ports, and increasing positive frequencies.
+Export writes Hz and real/imaginary pairs. Complex values are conjugated
+between the file and solver time conventions. For simulated unit-power
+waves the file uses a nominal 50 Ω reference. This does not model an
+electrical impedance transformer.
+
+For a narrow band with a flat background choose **Extract circuit &
+resonance Q**. Fit one to eight shared simple poles using at least two
+samples per pole plus two. Use many more points to resolve each linewidth.
+The JSON model contains the direct matrix, poles and residues in Hz,
+and the fitted band. Check passivity and independent samples before
+circuit use. Relative error is measured on the fitting samples. The
+loaded Q alone cannot distinguish coupling and intrinsic losses.
+Supply independent intrinsic Q for each pole to infer external Q from
+the sum of inverse quality factors.
+
 For the TEM choices, the rectangular fixture has electric walls at the y limits and magnetic
 walls at the x limits. The incident TEM wave travels along +z with a
 peak y-directed electric field of 1 V/m and time convention exp(−iωt).
@@ -836,6 +873,12 @@ Edit a solid on the canvas
 Select a box and hold **Command** on macOS or **Ctrl** on Windows or Linux
 while dragging a face to resize it. On an axis-aligned box,
 hold **Shift** and drag a rectangle on a face to add a raised pad.
+On an unrotated standalone box, hold **Shift** and **Ctrl** (or **Command**)
+and drag outward to extrude the entire face into a separate touching
+part. Hover a box edge or vertex for its length or coordinates and click
+to highlight it. Moving a Boolean tool updates the parent solid preview.
+History restores a selected part when its name and shape kind identify
+a unique match.
 Use the same resize shortcut on the outer face of the pad to set the height. To copy a
 solid, hold **Alt** while dragging its translation handle.
 
@@ -995,8 +1038,40 @@ Assembly contacts
 
 The assembly report lists shared face areas in µm² when the CAD engine
 supports contact inspection. A positive overlap is reported separately.
-Point and edge contacts have no shared area. Contact detection does not
-create a mechanical constraint.
+Point and edge contacts have no shared area.
+
+Open **Thermal vias → Geometry → Assembly → Simulate interfaces**.
+Choose Z for end loading. Studio suggests an axis from the contacting
+parts. Check it against the actual planar supports before solving.
+This separate test needs OptiFEM with its CAD and SciPy extras.
+It uses only the solid groups, excluding background and body sources.
+Closing Assembly discards test settings. The main Solve keeps its own
+boundary conditions.
+
+* For heat or current, assign each component a positive conductivity.
+  Set the resistance times area on each pair in m² K/W or Ω m².
+  Zero joins the nodal values. The high end is held at the specified
+  difference relative to zero on the low end. Other faces are insulated.
+  The reaction is heat flow in W or current in A. Signed interface flux
+  is positive from the first named component to the second.
+* For mechanics, enter each Young’s modulus and Poisson ratio. The low
+  face is clamped and the high face moves by the specified compression
+  and transverse slide. Bonded joints share displacement. Frictionless
+  joints develop compressive normal pressure, allow tangential slip and
+  open under tension. The displayed pressure is averaged over the
+  initial shared area. Each independently sliding group needs support.
+
+**Run interface test** builds a conforming linear tetrahedral mesh.
+Compare results with **Refine contacting parts** off and on. Refinement
+reduces spacing near all surfaces of touching parts. This direct solve
+accepts up to 12,000 nodes. The mechanical formulation uses a normal
+penalty with fixed initial normals. Restrict it to small strains and
+small slip on initially touching surfaces. It cannot find new contacts
+or follow large rotations. Check pressure sensitivity to mesh spacing.
+
+As a quantitative check, place two 1 µm cubes end to end on X with
+conductivities of 1 and 2 W/(m K). A 1 K difference gives 0.667 µW
+through the perfect joint. Adding 10⁻⁶ m² K/W reduces this to 0.400 µW.
 
 Edit a solid and compare results
 --------------------------------

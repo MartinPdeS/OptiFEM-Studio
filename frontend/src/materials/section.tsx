@@ -4,10 +4,9 @@ import { SpectrumInput } from "./SpectrumInput";
 import { opticalSample } from "../spectra";
 import { useState } from "react";
 import { Star, Trash2 } from "lucide-react";
-import { decimalInput, decimalValue } from "../decimal";
 import { color, numeric, type Project, type Material } from "../model";
 import { indexAt, solids } from "../parameters";
-import { MaterialSlope, NumberBox, Choice } from "../controls";
+import { MaterialSlope, NumberBox, Choice, PermittivityTensor } from "../controls";
 import { MaterialRegions } from "./regions";
 
 export function SectionRegions({
@@ -342,32 +341,7 @@ function Materials({
         >
           {m.tensor ? "Use scalar index" : "Edit relative permittivity tensor"}
         </button>
-        {m.tensor && (
-          <div className="matrix">
-            {m.tensor.map((row, i) =>
-              row.map((v, j) => (
-                <input
-                  {...decimalInput}
-                  key={name + (3 * i + j)}
-                  aria-label={"ε" + i + j}
-                  defaultValue={i > j ? undefined : v}
-                  disabled={i > j}
-                  value={i > j ? v : undefined}
-                  onBlur={(e) => {
-                    const next = decimalValue(e.currentTarget.value);
-                    if (!Number.isFinite(next)) {
-                      e.currentTarget.value = String(v);
-                      return;
-                    }
-                    const tensor = structuredClone(m.tensor!);
-                    tensor[i][j] = tensor[j][i] = next;
-                    set({ ...m, tensor });
-                  }}
-                />
-              )),
-            )}
-          </div>
-        )}
+        {m.tensor && <PermittivityTensor tensor={m.tensor} change={tensor => set({ ...m, tensor })} />}
         {p.transient && (
           <NumberBox
             label="Heat capacity"

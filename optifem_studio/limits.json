@@ -1,5 +1,5 @@
 {
-  "opticalOrderBudget": 26000,
+  "opticalResolutionMax": 2048,
   "historySamples": 1500000,
   "poorQuality": 0.1
 }

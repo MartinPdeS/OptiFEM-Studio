@@ -37,7 +37,7 @@ export function VolumeTools({ state }: { state: Props }) {
                 data-help={
                   [
                     "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
-                    "Drag an arrow to move. Alt-drag to copy. Click a highlighted face, then drag it to resize.",
+                    "Drag an arrow to move. Click a face and drag to resize. Shift + Ctrl or ⌘ drag extrudes a box face. Alt-drag copies.",
                     "Drag a handle or double-click a dimension to type its size.",
                     "Rotate a box or extrusion around the z axis.",
                   ][i]
@@ -60,7 +60,7 @@ export function VolumeTools({ state }: { state: Props }) {
           </button>
           <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
             onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
-          {!!draft.items.length && <button data-help="Check overlapping parts and export STEP. Requires the optional CAD extra." onClick={()=>showAssembly(true)}><Box/>Assembly</button>}
+          {!!draft.items.length && <button data-help="Check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." onClick={()=>showAssembly(true)}><Box/>Assembly</button>}
         </fieldset>
       )}
       {boundaries && (

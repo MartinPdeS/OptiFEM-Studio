@@ -1,3 +1,6 @@
+import {useEM} from "./results/EMControls";
+import { restoredSelection } from "./geometry";
+import { exportLayout } from "./layoutImport";
 import studyLimits from "../../optifem_studio/limits.json";
 import { useSolverJob, useProbePlacement } from "./useSimulation";
 import { PlanarInspector } from "./PlanarInspector";
@@ -30,7 +33,7 @@ import type { SectionState } from "./archive";
 import { Mode, Modes, SolveAction, physicsKind, StudioFooter } from "./modes";
 import { ArrayTool } from "./design";
 import { ParameterDialog } from "./bindings";
-import { Dock, ActivityTabs, useStudies, pythonScript } from "./studies";
+import { Dock, useStudies, pythonScript } from "./studies";
 import { Lab } from "./lab";
 import { resolve } from "./parameters";
 import {
@@ -85,8 +88,6 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const channel=solution?.channel;
   const last = timeline ? timeline.samples[0].length - 1 : channel?.last??0;
   const index = Math.min(frame, last);
-  const result = useMemo(() => solution && index !== last ? sectionFrame(solution, index) : solution,
-    [solution, index, last]);
   function data(next: Result | null) {
     setSolution(next);
     seek(next?.channel?.positions ? Math.round(next.channel.last*.43) : Number.MAX_SAFE_INTEGER);
@@ -115,6 +116,22 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [storedReference, setReference] = useState<Reference | null>(session?.reference ?? null),
     [runId, numberRun] = useState(session?.runId ?? 0),
     [paired, pair] = useState(session?.paired ?? true);
+  const [representation, display] = useState<"Map"|"Surface"|"Phase"|"Paths">("Map");
+  const optics = useEM(solution,p,field,setField,active && view==="result" && representation!=="Phase",point,storedReference,()=>{ limits(null); if(representation==="Phase")display("Map"); });
+  const result = useMemo(() => {
+    if (!solution) return null;
+    if (index !== last) return sectionFrame(solution,index);
+    if (!optics.field) return solution;
+    const fields = solution.fields.slice();
+    fields[field] = optics.field;
+    return {...solution,fields};
+  }, [solution,index,last,field,optics.field]);
+  const shownReference = useMemo(()=>{
+    if(!storedReference || !optics.previous || optics.priorIndex===undefined)return storedReference;
+    const fields=storedReference.data.fields.slice();
+    fields[optics.priorIndex]=optics.previous;
+    return {...storedReference,data:{...storedReference.data,fields}};
+  },[storedReference,optics.previous,optics.priorIndex]);
   const [palette, recolor] = useState<Palette | "Auto">(session?.palette ?? "Auto"),
     [log, setLog] = useState(session?.log ?? false),
     [outlines, outline] = useState(session?.outlines ?? true);
@@ -303,6 +320,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       panel("Queue");
     },
     "Study runs": () => inspector.current?.("Runs"),
+    Console: () => panel("Console"),
     Diagnostics: () => panel("Diagnostics"),
     "Undo history": () => panel("Undo history"),
     "Extrude in 3D": () => {
@@ -311,6 +329,15 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const key = crypto.randomUUID();
       localStorage.setItem("extrude-" + key, JSON.stringify(p));
       window.open("/?volume&extrude=" + key, "_blank", "noopener");
+    },
+    "Export GDSII": () => {
+      try {
+        const link=document.createElement("a");
+        link.href=URL.createObjectURL(new Blob([exportLayout(p)]));
+        link.download=p.name+".gds";
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      } catch(error){ message((error as Error).message); }
     },
     "Export Python": () => pythonScript(p),
     "Save project": () => save(p),
@@ -357,29 +384,29 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const timeNs = timeline ? timeline.duration * index / last : undefined;
   const lastField = useRef<string | null>(null);
   useEffect(() => {
-    if (current) lastField.current = current.name;
+    if (current) lastField.current = solution?.fields[field]?.name ?? current.name;
   }, [current]);
   const other =
-    storedReference && current && p.w === storedReference.project.w && p.h === storedReference.project.h
-      ? storedReference.data.fields.findIndex((f) => f.name === current.name && f.unit === current.unit)
+    shownReference && current && p.w === shownReference.project.w && p.h === shownReference.project.h
+      ? shownReference.data.fields.findIndex((f) => f.name === current.name && f.unit === current.unit)
       : -1;
-  const compare = view === "result" && paired && other >= 0 && storedReference?.run !== runId;
+  const compare = view === "result" && paired && other >= 0 && shownReference?.run !== runId;
   const timeMs = channel ? channel.duration * index / last : undefined;
-  const refChannel = storedReference?.data.channel;
-  const refTimeline = storedReference?.data.timeline;
+  const refChannel = shownReference?.data.channel;
+  const refTimeline = shownReference?.data.timeline;
   const referenceFrame = compare && refChannel && timeMs !== undefined
     ? frameAtTime(timeMs, refChannel.duration, refChannel.last)
     : compare && refTimeline && timeNs !== undefined
       ? frameAtTime(timeNs, refTimeline.duration, refTimeline.samples[0].length - 1)
       : undefined;
   const reference = useMemo(() => {
-    if (!storedReference || referenceFrame === undefined) return storedReference;
+    if (!shownReference || referenceFrame === undefined) return shownReference;
     return {
-      ...storedReference,
-      data: sectionFrame(storedReference.data, referenceFrame),
+      ...shownReference,
+      data: sectionFrame(shownReference.data, referenceFrame),
       timeNs: refTimeline && timeNs !== undefined ? Math.min(timeNs, refTimeline.duration) : undefined,
     };
-  }, [storedReference, referenceFrame, refTimeline, timeNs]);
+  }, [shownReference, referenceFrame, refTimeline, timeNs]);
   const refMs = refChannel && timeMs !== undefined ? Math.min(timeMs, refChannel.duration) : undefined;
   const readingCell=useMemo(()=>result && timeline ? cellAt(result,point??[0,0]):-1,[result,timeline,point]);
   const previous = compare ? reference!.data.fields[other] : null;
@@ -397,9 +424,10 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     return refChannel.frames.reduce((max, frame) => Math.max(max, peakMagnitude(frame[other].values)), peak);
   }, [channel, field, current?.name, compare, refChannel, other]);
   const limit = Math.max(Math.abs(minimum), Math.abs(maximum), wakeLimit);
-  const range = current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
+  const opticalExtent = Math.max(optics.field?.extent ?? 0, compare ? optics.previous?.extent ?? 0 : 0);
+  const range = opticalExtent ? [-opticalExtent,opticalExtent] : optics.field?.signed || current?.name.startsWith("Δ ") || (!timeline && minimum < 0 && maximum > 0) ? [-limit,limit] : timeline?.ranges[field];
   const [low, high] = bounds ?? (range ? [Math.min(minimum, range[0]), Math.max(maximum, range[1])] : [minimum, maximum]);
-  const [representation, display] = useState<"Map"|"Surface"|"Phase"|"Paths">("Map");
+
 
   const opticalMode = Number(current?.name.match(/^Mode (\d+) ·/)?.[1])-1;
   const phaseAvailable = !!result?.phasors?.[opticalMode];
@@ -415,7 +443,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     if (previous.w !== p.w || previous.h !== p.h) drawPath(null);
     displayKey.current = { field, runId, w: p.w, h: p.h };
   }, [field, runId, p.w, p.h]);
-  const useLog = log && low >= 0 && high > low;
+  const useLog = log && !optics.field?.signed && low >= 0 && high > low;
   const map =
     palette === "Auto"
       ? automaticPalette(current?.name ?? "", minimum < 0 && maximum > 0)
@@ -426,7 +454,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [edits] = useState(() => new EditHistory<Project>(80));
   const worker = useSolverJob();
   const findings = useMemo(() => checks(p, solution), [p, solution]);
-  const blocked = findings.some((item) => item.severity === "Error");
+  const blocked = !!studies.stage || findings.some((item) => item.severity === "Error");
   const busy = !!progress;
   const singleSolve = useRef<{ background: boolean } | null>(null);
   const runTitles = useMemo(() => {
@@ -498,13 +526,11 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     message("");
     setProgress("Checking mesh");
     try {
-      const fitDensity = candidate.study.res !== p.study.res || (candidate.adaptiveMesh && !p.adaptiveMesh);
+      const fitDensity = candidate.study.res !== p.study.res || candidate.ramPercent !== p.ramPercent || (candidate.adaptiveMesh && !p.adaptiveMesh);
       const preview = await runJob<Result>({...resolve(structuredClone(candidate)), fitDensity}, "mesh", job.signal, setProgress);
       if (job.signal.aborted) return;
       if (candidate.transient && preview.cells.length * (candidate.transient.steps + 1) > studyLimits.historySamples)
         throw Error("Reduce the time steps before refining this mesh.");
-      if (candidate.physics.optical && !candidate.equations && preview.cells.length * candidate.study.order ** 2 > studyLimits.opticalOrderBudget)
-        throw Error("Reduce the field order or resolution before refining this mesh.");
       const requested = candidate.study.res;
       candidate.study.res = preview.resolution ?? requested;
       update(candidate, "mesh");
@@ -512,7 +538,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       show("mesh");
       data(preview);
       if (candidate.study.res !== requested)
-        message("Using resolution " + candidate.study.res + " to stay within " + preview.triangleLimit?.toLocaleString("en-US") + " triangles.");
+        message("Using resolution " + candidate.study.res + " to stay within " + preview.triangleLimit?.toLocaleString("en-US") + " triangles." + (preview.opticalBudget ? " Adjust Mesh → Resource limits → Available RAM share." : ""));
     } catch (e) {
       if (!job.signal.aborted) reportFailure("mesh", e);
     } finally {
@@ -528,7 +554,10 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   }
   function undo(redo = false) {
     const next = edits.step(p, redo);
-    if (next) update({ ...structuredClone(next), name: p.name }, "domain", false);
+    if (next) {
+      const match=typeof node==="number"?restoredSelection(p,next,node):-1;
+      update({ ...structuredClone(next), name: p.name }, match<0?"domain":match, false);
+    }
   }
   function remove() {
     if (!ids.length || locked) return;
@@ -922,6 +951,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       panel, issues
     },
     PlanarInspector: {
+      optics,
       active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
       designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution,
       message, timeMs, timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField,
@@ -1100,13 +1130,14 @@ export function Workspace(props: Props) {
         </Modal>
       )}
       <StudioFooter
+        activity={{tab,open:panel,count:studies.jobs.length,running:!!studies.stage,issue:!!failure||!!studies.queueError||issues.length>0}}
         notice={error}
         noticeAction={<button aria-label="Dismiss message" onClick={() => message("")}>×</button>}
         mode={mode}
         kind={modelKind}
         issue={!!error || !!failure}
-        status={progress || (failure || error ? "Check model" : result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
-        busy={busy}
+        status={progress || studies.stage || (failure || error ? "Check model" : result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
+        busy={busy||!!studies.stage}
         detail={failure ? "Open Diagnostics to review the last failed calculation." : progress || (result?.seconds ? "Solve time " + result.seconds.toFixed(2) + " s" : undefined)}
         idle={
           p.flow && mode==="Materials" ? "Fluid properties apply to the entire open channel."
@@ -1119,7 +1150,7 @@ export function Workspace(props: Props) {
           : mode === "Materials"
             ? p.items.length
               ? "Shift-click to assign several regions."
-              : "Define templates in the material library."
+              : "Select a region to edit its properties. Templates stay unchanged."
             : mode === "Physics"
               ? !p.equations && (p.physics.heat || p.physics.electric !== "off")
                 ? "Select a domain edge to edit its boundary conditions."
@@ -1129,7 +1160,6 @@ export function Workspace(props: Props) {
                 : hint
         }
       >
-        <ActivityTabs tab={tab} open={panel} count={studies.jobs.length} running={!!studies.stage} issue={!!failure || issues.length > 0}/>
         {!docked && activity}
       </StudioFooter>
     </div>

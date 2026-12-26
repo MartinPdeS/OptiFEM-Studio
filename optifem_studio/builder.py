@@ -17,7 +17,7 @@ from OptiFEM.multiphysics import (
     ThermalProperties,
     ThermalSolver,
 )
-from .limits import HISTORY_SAMPLES, OPTICAL_ORDER_BUDGET, POOR_QUALITY
+from .limits import HISTORY_SAMPLES, OPTICAL_RESOLUTION_MAX, POOR_QUALITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -132,8 +132,10 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         raise ValueError("Choose an OptiFEM project with at most 24 shapes.")
     study = project["study"]
     resolution = study["res"]
-    if type(resolution) is not int or not 4 <= resolution <= 256:
-        raise ValueError("Choose a mesh resolution from 4 to 256.")
+    optical = "equations" not in project and project["physics"]["optical"]
+    maximum = OPTICAL_RESOLUTION_MAX if optical else 256
+    if type(resolution) is not int or not 4 <= resolution <= maximum:
+        raise ValueError(f"Choose a mesh resolution from 4 to {maximum}.")
     size = np.array([_number(value=project[key], low=0.001, high=1e5) for key in ("w", "h")])
     guide = Waveguide(size=size * 1e-6, background=_medium(data=project["bg"]), resolution=resolution)
     operations = []
@@ -171,7 +173,7 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         raise ValueError("Choose one to three subdivisions per feature.")
     if project.get("adaptiveMesh"):
         features = max(features, 2)
-    from ._resources import available_memory
+    from ._resources import OpticalBudget, available_memory
 
     time = project.get("transient")
     if time is not None and (
@@ -180,7 +182,8 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         or project["physics"] != dict(heat=True, optical=False, electric="off")
     ):
         raise ValueError("Time-dependent studies require heat transfer alone.")
-    available, _ = available_memory()
+    available, fallback = available_memory()
+    budget = None
     # Reserve two thirds for the browser, other processes and solver overhead.
     triangle_limit = min(180000, max(0, available // 3 - 96) * 256)
     if project.get("flow"):
@@ -210,9 +213,22 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         if type(steps) is not int or not 1 <= steps <= 200:
             raise ValueError("Choose 1 to 200 time steps.")
         triangle_limit = min(triangle_limit, int(HISTORY_SAMPLES / (steps + 1)))
-    elif not project.get("equations") and project["physics"]["optical"]:
-        order = _number(value=study["order"], low=1, high=2)
-        triangle_limit = min(triangle_limit, int(OPTICAL_ORDER_BUDGET / order**2))
+    elif optical:
+        order, count = study["order"], study["count"]
+        if type(order) is not int or order not in (1, 2) or type(count) is not int or not 1 <= count <= 6:
+            raise ValueError("Choose optical order 1 or 2 and 1–6 modes.")
+        budget = OpticalBudget(
+            available=available,
+            fallback=fallback,
+            order=order,
+            count=count,
+            percent=_number(value=project.get("ramPercent", 40), low=5, high=80),
+        )
+        triangle_limit = budget.triangles
+        if not triangle_limit:
+            raise ValueError(
+                "Insufficient optical memory. Free RAM or increase Mesh → Resource limits → Available RAM share."
+            )
     if not triangle_limit:
         raise ValueError("Insufficient memory budget for a mesh.")
     refinement = {
@@ -246,6 +262,11 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
             break
         except ValueError as error:
             if solve or project.get("fitDensity") is not True or resolution <= 4 or "triangles" not in str(error):
+                if budget and "triangles" in str(error):
+                    raise ValueError(
+                        f"Optical mesh exceeds {triangle_limit:,} triangles at {budget.limit:,} MiB. "
+                        "Reduce resolution or modes, or adjust Mesh → Resource limits → Available RAM share."
+                    ) from error
                 raise
             resolution = max(4, int(resolution * 0.88))
     space = section.space
@@ -288,6 +309,8 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         metrics=metrics,
         observables=observables,
     )
+    if budget:
+        result["opticalBudget"] = budget.estimate(cells=len(space.cells))
     result["quality"] = quality.tolist()
     result["seconds"] = perf_counter() - start
     if not solve:
@@ -564,13 +587,8 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
     fields = result["fields"]
     metrics = result["metrics"]
     observables = result["observables"]
-    space = section.space
     order = study["order"]
     count = study["count"]
-    if type(order) is not int or order not in (1, 2) or type(count) is not int or not 1 <= count <= 6:
-        raise ValueError("Choose optical order 1 or 2 and 1–6 modes.")
-    if len(space.cells) * order**2 > OPTICAL_ORDER_BUDGET:
-        raise ValueError("Reduce mesh resolution or optical order for the interactive solver.")
     target = _number(value=study["target"], low=0, high=100)
     if target == 0:
         target = max(sources[i]["n"] for i in np.unique(section.labels)) * 0.97
@@ -624,8 +642,8 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
     result["phasors"] = []
     for index, neff in enumerate(modes.effective_indices):
         label = f"Mode {index + 1}"
+        attenuation = float(modes.loss_db_per_m[index])
         if bend is not None:
-            attenuation = float(modes.loss_db_per_m[index])
             observables.append((label + " attenuation (dB/m)", attenuation))
             metrics.append([label + " attenuation", f"{attenuation:.6g} dB/m"])
         electric = modes.electric[:, :, index]
@@ -640,6 +658,7 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
             [
                 [label + " · Re(nₑff)", f"{neff.real:.8f}"],
                 [label + " · area", f"{modes.effective_area[index] * 1e12:.5g} µm²"],
+                [label + " · loss", f"{attenuation:.4g} dB/m"],
                 [label + " · residual", f"{modes.residuals[index]:.2e}"],
             ]
         )

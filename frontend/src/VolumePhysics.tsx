@@ -99,7 +99,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                   <>
                     <NumberBox
                       label="Irradiance"
-                      help="Set thermal conductivity k in Material library. Optical fields stay normalized to 1 V/m."
+                      help="Set thermal conductivity k in Materials. Optical fields stay normalized to 1 V/m."
                       unit="W/m²"
                       min={0}
                       max={1e16}
@@ -172,13 +172,18 @@ export function VolumePhysics({ state }: { state: Props }) {
                     d.twoPort = choice === "both";
                     if (choice !== "tem") d.pml = 0;
                     if (choice === "guided") d.guidedMode = 1;
-                    else { delete d.guidedMode; delete d.modeMix; }
+                    else { delete d.guidedMode; delete d.portSweep; delete d.modeMix; }
                   })} />
                 {p.guidedMode ? (
                   <>
                     <NumberBox label="Input mode" integer min={1} max={1200} value={p.guidedMode}
                       help="One watt total. Modes are sorted by decreasing propagation constant at the lower Z end. Use straight, uniform leads."
                       onChange={v => edit(d => { d.guidedMode = v; })} />
+                    <Check label="Track modes across wavelengths" value={!!p.portSweep} onChange={v=>edit(d=>{d.portSweep=v?{stop:p.wavelength*1.02,count:7}:undefined})}/>
+                    {p.portSweep&&<>
+                      <NumberBox label="Stop wavelength" unit="µm" min={p.wavelength} value={p.portSweep.stop} onChange={v=>edit(d=>{d.portSweep!.stop=v})}/>
+                      <NumberBox label="Samples" integer min={3} max={101} value={p.portSweep.count} help="Starts at the excitation wavelength. Material indices stay fixed. Each sample solves every propagating channel." onChange={v=>edit(d=>{d.portSweep!.count=v})}/>
+                    </>}
                     <Check label="Mix a second mode" value={!!p.modeMix}
                       onChange={enabled => edit(d => { d.modeMix = enabled ? {mode:d.guidedMode === 1 ? 2 : 1, amplitude:1, phase:0} : undefined; })} />
                     {p.modeMix && <>

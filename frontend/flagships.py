@@ -109,7 +109,14 @@ def illustrate(*, model, data, slicer):
         figure = Figure(figsize=(9.6, 4) if thumbnail else (11.2, 5.9), dpi=100 if thumbnail else 145, facecolor=background)
         canvas = FigureCanvasAgg(figure)
         if thumbnail:
-            boxes = [[0, 0, 1, 1]]
+            boxes = [[0, 0.51, 1, 0.48], [0, 0.01, 1, 0.48]] if stacked else [[0, 0, 1, 1]]
+            if name == "Thermo-optic pair":
+                # Place the bead separation along the long axis of the card.
+                horizontal, vertical = vertical, horizontal
+                x, y = y, x
+                width = 1.12
+            if name == "Transient microheater":
+                width = 1.8
         elif stacked:
             boxes = [[0.08, 0.58, 0.87, 0.21], [0.08, 0.20, 0.87, 0.21]]
         else:
@@ -157,6 +164,8 @@ def illustrate(*, model, data, slicer):
             image = Image.fromarray(np.asarray(canvas.buffer_rgba())[:, :, :3])
             buffer = io.BytesIO()
             image.resize((480, 200), Image.Resampling.LANCZOS).save(buffer, format="WEBP", quality=92)
+            if stacked:
+                label += " and mesh"
             return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode(), label
         figure.text(0.055, 0.925, name, color=ink, fontsize=17, weight="bold")
         figure.text(0.96, 0.93, f"{plane_name}   /   {len(data['cells']):,} {elements}", ha="right", color=muted, fontsize=10)

@@ -4,7 +4,7 @@ Verification and design
 Explore a design before solving
 -------------------------------
 
-Open **Current bottleneck**, select **Neck** and turn on **Live preview**
+Open **Current bottleneck**, select **Neck** and click **Check design sensitivity**
 in Geometry. Increase its height from 0.25 to 0.30 µm. Compare the original
 and current peak temperatures. Changing the width can open a gap at the
 contacts. Studio uses a bounding-box check to flag possible contact loss

@@ -595,3 +595,11 @@
 .modal:has(.assembly-report) { width:min(520px,94vw); overflow:auto; max-height:86dvh; }
 .assembly-report details>button { display:flex; width:100%; justify-content:space-between; height:auto; white-space:normal; padding:8px; }
 .assembly-report summary { cursor:pointer; padding:6px 0; }
+.interface-study { display:grid; border:0; gap:10px; padding:8px 0; min-width:0; }
+.modal:has(.network-study) { width:min(660px,94vw); max-height:86dvh; overflow:auto }
+.network-study { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.network-study table { width:100%; font-variant-numeric:tabular-nums }
+.network-study td button { display:grid; width:100%; min-width:80px; height:auto; padding:6px; gap:2px }
+.network-study td button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor }
+.network-actions { display:flex; flex-wrap:wrap; gap:8px }
+.network-study summary { cursor:pointer; padding:8px 0 }

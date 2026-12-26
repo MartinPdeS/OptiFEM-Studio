@@ -1,4 +1,4 @@
-import type { Project } from "./model";
+import type { Project, Point } from "./model";
 import type { Volume } from "./solid";
 import { expressions, parseQuantity } from "../vendor/scientific-studio";
 
@@ -150,3 +150,33 @@ export function constrain<T extends Model>(model: T, target: number, reference: 
 }
 
 export { EditHistory } from "../vendor/scientific-studio";
+
+// Recompute the footprint after dragging a vertex or edge in world coordinates.
+// Retain the perimeter order so edge-based selections keep their identity.
+export function polygonBounds(vertices:Point[]){
+  const xs=vertices.map(v=>v[0]),ys=vertices.map(v=>v[1]);
+  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+  const x=Math.min(...xs)+w/2,y=Math.min(...ys)+h/2;
+  if(!w||!h||new Set(vertices.map(String)).size!==vertices.length)return;
+  const points=vertices.map(([u,v])=>[(u-x)/w,(v-y)/h] as Point);
+  let side=0;
+  for(let i=0;i<points.length;i++){
+    const [a,b]=points[i],[c,d]=points[(i+1)%points.length];
+    for(const [u,v] of points){
+      const cross=(c-a)*(v-b)-(d-b)*(u-a);
+      if(Math.abs(cross)<1e-12)continue;
+      if(side&&side!==Math.sign(cross))return;
+      side=Math.sign(cross);
+    }
+  }
+  if(side)return {x,y,w,h,points};
+}
+
+
+// Resolve an existing selection only when the target is unambiguous.
+export function restoredSelection(previous:Model,next:Model,selected:number){
+  const before=previous.items[selected];
+  if(!before)return -1;
+  const matches=next.items.flatMap((item,i)=>item.name===before.name&&item.kind===before.kind?[i]:[]);
+  return matches.length===1?matches[0]:-1;
+}

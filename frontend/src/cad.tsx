@@ -51,7 +51,8 @@ export function Cad(props: Props) {
     };
   }, [props.rig]);
   const refresh = useRef<() => void>(() => {});
-  const selectedFace = useRef<{ item: number; axis: number; sign: number } | null>(null);
+  const feature=useRef<{item:number;name:string;supports:number[]} | undefined>(undefined);
+  const selectedFace = useRef<{ item: number; name:string; axis: number; sign: number } | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
   const { p, r, mode, selected, hidden, tool, snap, light, rig, grid, frame, contact, scope, method } = props;
@@ -391,6 +392,20 @@ export function Cad(props: Props) {
               s.size.map((v, k) => numeric(Math.abs(v * solid.scale.getComponent(k)), 5)).join(" × ") + " µm";
           }
           if (!copyOnMove) handlers.current.preview(i,transformedBody());
+          if(operand&&!copyOnMove){
+            let base=i-1;
+            while(base>=0&&p.items[base].op!=="layer")base--;
+            const parent=objects.find(o=>o.userData.item===base);
+            if(parent){
+              const operations:Body[]=[];
+              for(let j=base+1;j<p.items.length&&p.items[j].op!=="layer";j++){
+                if(!hidden.includes(j))operations.push(j===i?transformedBody():p.items[j]);
+              }
+              const preview=designSolid(p.items[base],operations);
+              parent.geometry.dispose();
+              parent.geometry=preview;
+            }
+          }
           // Operands keep their world positions when editing the base primitive.
           if (tools.length && !solid.scale.toArray().includes(0)) {
             const preview = designSolid(transformedBody(), tools);
@@ -604,10 +619,29 @@ export function Cad(props: Props) {
       if (axis < 0 || part.angle || part.op !== "layer" || part.kind === "sphere" ||
           (part.kind !== "box" && axis !== 2) || part.bindings?.[axis] || part.centerBindings?.[axis] ||
           (p.items[item + 1] && p.items[item + 1].op !== "layer")) return null;
-      return { item, axis, sign: Math.sign(normal[axis]) };
+      return { item, name:part.name, axis, sign: Math.sign(normal[axis]) };
+    }
+    // A box feature is determined by its signed support planes, independent of triangulation.
+    function boxFeature(h:ReturnType<typeof hit>){
+      if(!faceEditing||!h||h.item!==h.object.userData.item)return;
+      const part=p.items[h.item];
+      if(part.kind!=="box"||part.angle||part.op!=="layer"||p.items[h.item+1]&&p.items[h.item+1].op!=="layer")return;
+      const tolerance=2*cam.top*8/(cam.zoom*canvas.clientHeight);
+      const supports=part.size.map((extent,k)=>{
+        const offset=h.point.getComponent(k)-part.center[k];
+        return Math.abs(Math.abs(offset)-extent/2)<Math.min(tolerance,extent/4)?Math.sign(offset):0;
+      });
+      if(supports.filter(Boolean).length<2)return;
+      return {item:h.item,name:part.name,supports};
     }
     type Face = typeof selectedFace.current;
-    if (!faceEditing || selectedFace.current?.item !== selected || hidden.includes(selected)) selectedFace.current = null;
+    if(selectedFace.current){
+      if(!faceEditing||hidden.includes(selected)||p.items[selected]?.name!==selectedFace.current.name||
+         p.items[selected].op!=="layer"||p.items[selected].angle||p.items[selected].kind==="sphere"||
+         (p.items[selected].kind!=="box"&&selectedFace.current.axis!==2)||
+         (p.items[selected+1]&&p.items[selected+1].op!=="layer"))selectedFace.current=null;
+      else selectedFace.current.item=selected;
+    }
     // Reuse the actual cap triangles, including the outline of non-rectangular extrusions.
     function faceOverlay(color: number) {
       let previous: Face = null;
@@ -649,6 +683,32 @@ export function Cad(props: Props) {
         solid.add(fill);
       };
     }
+    const featureMark=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffbc53,depthTest:false}));
+    featureMark.renderOrder=12;
+    const dot=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xffbc53,depthTest:false}));
+    dot.renderOrder=13;
+    scene.add(featureMark,dot);
+    function markFeature(value:typeof feature.current){
+      dot.visible=featureMark.visible=false;
+      if(!value||!faceEditing||hidden.includes(value.item))return;
+      const part=p.items[value.item];
+      if(!part||part.kind!=="box"||part.name!==value.name||part.angle)return;
+      const free=value.supports.indexOf(0);
+      const point=new T.Vector3(...part.center.map((v,k)=>v+value.supports[k]*part.size[k]/2));
+      if(free<0){
+        dot.position.copy(point);
+        dot.scale.setScalar(10*cam.top/(cam.zoom*canvas.clientHeight));
+        dot.visible=true;
+        return "Vertex · "+point.toArray().map(v=>numeric(v,4)).join(", ")+" µm";
+      }
+      featureMark.geometry.dispose();
+      featureMark.geometry=new T.BufferGeometry().setFromPoints([-1,1].map(sign=>point.clone().setComponent(free,part.center[free]+sign*part.size[free]/2)));
+      featureMark.visible=true;
+      return "Edge · "+numeric(part.size[free],5)+" µm";
+    }
+    if(feature.current&&p.items[selected]?.name===feature.current.name)feature.current.item=selected;
+    else feature.current=undefined;
+    markFeature(feature.current);
     const previewFace = faceOverlay(0x56e5ff);
     const pinFace = faceOverlay(0x24f5cd);
     pinFace(selectedFace.current);
@@ -673,6 +733,7 @@ export function Cad(props: Props) {
           x: number;
           y: number;
           sketch: boolean;
+          extrude: boolean;
           from: T.Vector3;
           preview?: T.Mesh;
           next?: Body;
@@ -721,6 +782,7 @@ export function Cad(props: Props) {
         x: e.clientX,
         y: e.clientY,
         sketch,
+        extrude: sketch && (e.ctrlKey || e.metaKey),
         from: h.point.clone(),
       };
     };
@@ -783,21 +845,26 @@ export function Cad(props: Props) {
             new T.Plane().setFromNormalAndCoplanarPoint(normal, from),
             new T.Vector3(),
           );
-          if (!end) return;
+          if (!end && !pull.extrude) return;
           next.name = "Pad " + (p.items.length + 1);
           next.mat.q = 0;
           delete next.bindings;
+          delete next.centerBindings;
           // Ray hits use float32 vertices. Anchor to the exact model face to avoid tiny gaps.
           next.size[axis] = Math.min(available, Math.max(0.001, +Math.min(available / 2, size / 12).toPrecision(4)));
+          if(pull.extrude){
+            const depth=quantize(((e.clientX-x)*dx+(e.clientY-y)*dy)/(dx*dx+dy*dy));
+            next.size[axis]=Math.min(available,Math.max(0,depth));
+          }
           next.center[axis] = body.center[axis] + (sign * (body.size[axis] + next.size[axis])) / 2;
           for (const k of [0, 1, 2]) {
-            if (k === axis) continue;
+            if (k === axis || pull.extrude) continue;
             const a =
               body.center[k] +
               T.MathUtils.clamp(quantize(from.getComponent(k) - body.center[k]), -body.size[k] / 2, body.size[k] / 2);
             const b =
               body.center[k] +
-              T.MathUtils.clamp(quantize(end.getComponent(k) - body.center[k]), -body.size[k] / 2, body.size[k] / 2);
+              T.MathUtils.clamp(quantize(end!.getComponent(k) - body.center[k]), -body.size[k] / 2, body.size[k] / 2);
             next.size[k] = Math.abs(b - a);
             next.center[k] = (a + b) / 2;
           }
@@ -842,7 +909,9 @@ export function Cad(props: Props) {
       }
       const intersection = hit(e);
       const obj = intersection?.object;
-      const face = editableFace(intersection);
+      const hovered=boxFeature(intersection);
+      const detail=markFeature(hovered??feature.current);
+      const face = hovered?null:editableFace(intersection);
       const direct = sameFace(face) && !transform.axis;
       previewFace(sameFace(face) ? null : face);
       const item = intersection && p.items[intersection.item];
@@ -850,7 +919,7 @@ export function Cad(props: Props) {
       if (item) {
         const rect = canvas.getBoundingClientRect();
         tooltip.textContent =
-          item.name +
+          item.name + (hovered&&detail?" · "+detail:"") +
           (direct && face ? " · " + (face.sign > 0 ? "+" : "−") + "XYZ"[face.axis] + " · " + numeric(item.size[face.axis]) + " µm" : "") +
           (mode === "Materials" ? " · " + (p.media?.find((m) => m.id === item.medium)?.name ?? "Custom") : "");
         tooltip.style.left = Math.max(0, Math.min(rect.width - tooltip.offsetWidth, e.clientX - rect.left + 14)) + "px";
@@ -929,7 +998,9 @@ export function Cad(props: Props) {
       }
       if (!physics) {
         if (editing) {
-          selectedFace.current = e.shiftKey || e.ctrlKey || e.metaKey ? null : editableFace(h);
+          feature.current=e.shiftKey||e.ctrlKey||e.metaKey?undefined:boxFeature(h);
+          markFeature(feature.current);
+          selectedFace.current = feature.current || e.shiftKey || e.ctrlKey || e.metaKey ? null : editableFace(h);
           previewFace(null);
           pinFace(selectedFace.current);
           draw();
@@ -1009,6 +1080,7 @@ export function Cad(props: Props) {
     }
     canvas.oncontextmenu = openSurface;
     canvas.onpointerleave = () => {
+      markFeature(feature.current);
       previewFace(null);
       tooltip.hidden = true;
       if (hover) hover.visible = false;

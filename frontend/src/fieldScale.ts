@@ -13,7 +13,8 @@ export const palettes = {
 export type Palette = keyof typeof palettes;
 export function automaticPalette(name: string, signed: boolean): Palette {
   if (/phase/i.test(name)) return "Phase";
-  if (signed || name.startsWith("Δ ")) return "Balance";
+  if (signed || name.startsWith("Δ ") || /(?:^|· )(?:Re\(|Im\(|S[xyz]$|[EH][xyz] ·)/.test(name)) return "Balance";
+  if (/\|[EH]|Energy density/.test(name)) return "Inferno";
   if (/temperature|joule|heating/i.test(name)) return "Inferno";
   if (/intensity|power|mode/i.test(name)) return "Magma";
   return "Viridis";

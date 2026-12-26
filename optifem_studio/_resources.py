@@ -1,4 +1,4 @@
-"""Per-job memory and runtime estimates for Studio scattering studies."""
+"""Per-job memory and runtime estimates for Studio optical studies."""
 
 from dataclasses import dataclass
 from math import ceil
@@ -36,6 +36,73 @@ def available_memory():
             except (OSError, ValueError):
                 continue
     return int(available // _MIB), fallback
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpticalBudget:
+    """Plan a 2D mode solve from a snapshot of available memory.
+
+    Parameters
+    ----------
+    available : int
+        Available memory in MiB before meshing.
+    fallback : bool
+        Whether a conservative memory estimate was used.
+    percent : float
+        Share of available memory requested for one job.
+    order, count : int
+        Element degree and requested number of modes.
+
+    Notes
+    -----
+    The sparse factorization grows faster than the mesh. Allow extra
+    space for modal fields, serialization and the browser. The power laws
+    approximate the strip study in tools/optical_benchmark.py and cannot
+    predict fill-in or iteration counts for a particular geometry.
+    """
+
+    available: int
+    fallback: bool
+    percent: float
+    order: int
+    count: int
+
+    @property
+    def limit(self):
+        """Return the requested per-job memory allowance in MiB."""
+        return int(self.available * self.percent / 100)
+
+    @property
+    def scale(self):
+        """Return the order and retained field cost relative to one linear mode."""
+        return self.order**2 * (1 + 0.12 * (self.count - 1))
+
+    @property
+    def triangles(self):
+        """Invert the memory model, rounding down to a whole triangle."""
+        return int(50000 * (max(0, self.limit - 128) / 1050) ** (1 / 1.15) / self.scale)
+
+    def estimate(self, *, cells):
+        """Estimate memory in MiB and single-thread solve time in seconds.
+
+        Parameters
+        ----------
+        cells : int
+            Actual fitted triangle count.
+
+        Returns
+        -------
+        dict
+            Preview estimates and the resource snapshot used to size this mesh.
+        """
+        relative = cells * self.scale / 50000
+        return dict(
+            availableMiB=self.available,
+            fallback=self.fallback,
+            limitMiB=self.limit,
+            estimatedMiB=ceil(128 + 1050 * relative**1.15),
+            seconds=(10.4 if self.order == 1 else 40) * relative**1.45 * (1 + 0.3 * (self.count - 1)),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

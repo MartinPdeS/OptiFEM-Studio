@@ -20,7 +20,7 @@ type Props = ReturnType<typeof usePlanarWorkspace>["PlanarInspector"];
 
 export function PlanarInspector({ state }: { state: Props }) {
   const {
-    message, target,
+    optics, message, target,
     active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
     designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution, timeMs,
     timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField, limits, swipe, split,
@@ -92,7 +92,6 @@ export function PlanarInspector({ state }: { state: Props }) {
             </button>
           </div>
           {p.items.length > 0 && <div className="tree">{regions}</div>}
-          {active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
         </>
       )}
       {mode==="Study" && <AppBuilder model={p}/>}
@@ -139,7 +138,7 @@ export function PlanarInspector({ state }: { state: Props }) {
       {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
       {node === "result" && result && current ? (
         <>
-          <Results
+          <Results optics={optics}
             difference={relative => {
               if (!previous || !solution || !reference) return;
               try {
@@ -152,6 +151,7 @@ export function PlanarInspector({ state }: { state: Props }) {
                 const refTime = reference.timeNs ?? reference.data.timeline?.duration;
                 const name = "Δ "+current.name+instant+" − run "+reference.run+
                   (refMs !== undefined ? " at "+numeric(refMs)+" ms" : refTime !== undefined ? " at "+numeric(refTime)+" ns" : "")+(relative ? " (%)" : "");
+                if(current.unit==="rad" && !relative) values.forEach((v,i)=>{values[i]=Math.atan2(Math.sin(v),Math.cos(v));});
                 const nextField = {name,unit:relative ? "%" : current.unit,values};
                 const fields = [...solution.fields];
                 const found = fields.findIndex(f=>f.name===name);
@@ -170,7 +170,7 @@ export function PlanarInspector({ state }: { state: Props }) {
             current={{ project: p, data: result, run: runId, timeNs }}
             reference={reference}
             store={(r) => {
-              keep(r);
+              keep(r && solution?.phasors ? {...r,data:solution} : r);
               pair(true);
             }}
             compare={compare}
@@ -261,6 +261,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           }}
         />
       )}
+      {mode === "Geometry" && active && <LiveDesign model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
     </aside>
   </div>
   </>;

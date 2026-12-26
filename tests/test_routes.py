@@ -102,6 +102,9 @@ def test_studio_field_samples(blank_project):
     assert len([stage for stage in stages if "residual" in stage]) == len(out["diagnostics"]["residuals"])
     phasors = np.asarray(out["phasors"][0])
     assert phasors.shape == (len(out["cells"]), 12)
+    loss = float(dict(out["metrics"])["Mode 1 · loss"].split()[0])
+    imaginary = float(dict(out["metrics"])["Mode 1 · Im(nₑff)"])
+    assert loss == pytest.approx(40 * np.pi * imaginary / (1.55e-6 * np.log(10)), rel=0.001)
     np.testing.assert_allclose(np.sum(phasors[:, :6] ** 2, axis=1), out["fields"][0]["values"])
     assert 0 < min(out["quality"]) <= max(out["quality"]) <= 1 + 1e-12
     assert out["diagnostics"]["unknowns"] > 0
@@ -349,7 +352,7 @@ def test_add_drop_spectrum():
         assert max(spectrum["drop_percent"]) == pytest.approx(report["metrics"]["Peak drop (%)"])
 
 
-def test_scalar_density_and_preview_limits(blank_project):
+def test_scalar_density_and_preview_limits(blank_project, monkeypatch):
     """Check Joule power against sigma * voltage² * height / width."""
     blank_project["physics"] = dict(heat=False, electric="current", optical=False)
     for resolution in (64, 128, 256):
@@ -357,12 +360,38 @@ def test_scalar_density_and_preview_limits(blank_project):
         data = calculate(project=blank_project, solve=True)
         assert len(data["cells"]) == resolution**2
         assert dict(data["observables"])["Joule power (W/m)"] == pytest.approx(8.0, rel=1e-8)
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (4096, False))
     blank_project["physics"]["optical"] = True
     blank_project["fitDensity"] = True
     preview = calculate(project=blank_project, solve=False)
     assert 4 < preview["resolution"] < 256
-    assert len(preview["cells"]) <= preview["triangleLimit"] == 6500
+    assert 6500 < len(preview["cells"]) <= preview["triangleLimit"]
+    assert preview["opticalBudget"]["estimatedMiB"] <= preview["opticalBudget"]["limitMiB"] == 1638
     with pytest.raises(ValueError, match="triangles"):
+        calculate(project=blank_project, solve=True)
+
+
+def test_optical_memory_plan(blank_project, monkeypatch):
+    """Scale optical limits with headroom, mode count, order and manual share."""
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (8192, False))
+    blank_project["study"].update(order=1, res=270)
+    preview = calculate(project=blank_project, solve=False)
+    assert len(preview["cells"]) == 270**2
+    assert preview["opticalBudget"]["seconds"] > 0
+    blank_project["study"]["res"] = 20
+    blank_project["study"]["count"] = 3
+    more = calculate(project=blank_project, solve=False)
+    assert more["triangleLimit"] < preview["triangleLimit"]
+    blank_project["study"]["order"] = 2
+    quadratic = calculate(project=blank_project, solve=False)
+    assert quadratic["triangleLimit"] < more["triangleLimit"]
+    override = calculate(project=dict(blank_project, ramPercent=60), solve=False)
+    assert override["triangleLimit"] > quadratic["triangleLimit"]
+    for invalid in [0, 81, True, float("nan")]:
+        with pytest.raises(ValueError):
+            calculate(project=dict(blank_project, ramPercent=invalid), solve=False)
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (256, False))
+    with pytest.raises(ValueError, match="Available RAM share"):
         calculate(project=blank_project, solve=True)
 
 
@@ -375,3 +404,29 @@ def test_adaptive_optics(blank_project):
     assert report["history"][-1]["overlap"] > 0.9
     assert report["history"][-1]["value"] == pytest.approx(np.sqrt(1.5**2 - (1.55 / 4)**2), rel=0.001)
     assert calculate(project=run["model"], solve=False)["cells"] == run["data"]["cells"]
+
+
+def test_network_extraction():
+    """Recover two lossy poles from a complex network through the public route."""
+    frequency = np.linspace(190e12, 200e12, 31)
+    poles = np.array([193e12-1e11j, 197e12-2e11j])
+    response = 1 + np.sum(-1e11j/(frequency[:, None]-poles), axis=1)
+    data = dict(count=2, frequency=frequency.tolist(), matrices=np.stack((response.real, response.imag), axis=1)[:, None, None].tolist())
+    result = TestClient(create_app()).post("/api/section/fit", json=data).json()
+    assert np.allclose(result["quality"], -poles.real/(2*poles.imag))
+    assert result["relativeError"] < 1e-10
+
+
+def test_contact_route():
+    """Verify CAD labels, refinement and the unit conversion at the Studio boundary."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("scipy")
+    items = [dict(name=str(i),center=[i,0,0],size=[1,1,1],kind="box",op="layer") for i in range(2)]
+    study = dict(physics="thermal",properties=[1,2],laws=[1e-6],axis=0,load=1,slide=0,refine=True)
+    client = TestClient(create_app())
+    cells = []
+    for refine in (False, True):
+        result = client.post("/api/section/assembly", json=dict(items=items,study=study | dict(refine=refine))).json()["solution"]
+        assert result["reaction"] == pytest.approx(4e-7)
+        cells.append(result["cells"])
+    assert cells[1] > cells[0]
