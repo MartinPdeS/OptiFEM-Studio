@@ -581,7 +581,9 @@ export function Drawing(props: Props) {
       const side=canvas.closest(".swapped") ? -1 : 1;
       cx = (width + side*reserve) / 2 + 6 + panX;
       cy = height / 2 - 15 + panY;
-      scale = Math.min((width - reserve - 86) / p.w, (height - 182) / p.h) * zoom;
+      // Keep fit bounds stable across tabs and clear of the desktop tool dock.
+      const verticalInset = matchMedia("(min-width: 901px)").matches ? 238 : 182;
+      scale = Math.min((width - reserve - 86) / p.w, (height - verticalInset) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
         top = py(p.h / 2),

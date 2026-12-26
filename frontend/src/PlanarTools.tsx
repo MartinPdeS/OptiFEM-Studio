@@ -1,4 +1,3 @@
-import { StudioTools } from "./StudioBar";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
 import {
@@ -15,7 +14,7 @@ type Props = ReturnType<typeof usePlanarWorkspace>["PlanarTools"];
 export function PlanarTools({ state }: { state: Props }) {
   const {
     dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
-    locked, open, remove, active, toolbar, view, tools, tool, measure, setTool, snap, snapping, result,
+    locked, open, remove, active, view, tools, tool, measure, setTool, snap, snapping, result,
     focus, field, setField, compare, surfaceSupport, phaseAvailable, alternate, display, representation,
     vector, current, vectors, arrows, texture, flowLines, showFlow, overlay, setOverlay, setTexture, map,
     palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
@@ -64,9 +63,8 @@ export function PlanarTools({ state }: { state: Props }) {
       <button disabled={locked} onClick={()=>{setContext(null);open("Array")}}>Create array</button>
       <button disabled={locked} onClick={()=>{setContext(null);remove()}}>Delete</button>
     </div>}
-    <StudioTools target={active && mode === "Geometry" ? toolbar : null}>
     <div
-      className="tools" data-results={view==="result" || undefined} data-geometry={mode === "Geometry"}
+      className="tools" data-results={view==="result" || undefined} data-dock={mode === "Geometry"}
       hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
       role="group"
       aria-label="Canvas tools"
@@ -162,7 +160,6 @@ export function PlanarTools({ state }: { state: Props }) {
         )
       )}
     </div>
-    </StudioTools>
     {active && view === "result" && current && (
       <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
         <div className="spread">

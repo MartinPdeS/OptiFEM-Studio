@@ -33,7 +33,7 @@ export function Modes({
   busy?: boolean;
   solved: boolean;
 }) {
-  const [compact, setCompact] = useState(() => localStorage.getItem("studio-rail") === "compact");
+  const [compact, setCompact] = useState(() => localStorage.getItem("studio-rail") !== "expanded");
   const Toggle = compact ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = compact ? "Expand navigation" : "Collapse navigation";
   return (

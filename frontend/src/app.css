@@ -1,16 +1,16 @@
 :root {
   color-scheme: dark;
-  --base: #0d1219;
-  --panel: #171d26;
-  --raised: #212933;
-  --ink: #e0e7f0;
-  --mute: #9baabc;
+  --base: #101215;
+  --panel: #181c21;
+  --raised: #242a30;
+  --ink: #f5f6fa;
+  --mute: #acb6c1;
   --axis: #68798e;
-  --line: #2a3442;
-  --blue: #79bfff;
-  --tint: #233c56;
-  --grid: #1c2938;
-  --area: #0e151f;
+  --line: #30353d;
+  --blue: #ffb079;
+  --tint: #392d26;
+  --grid: #262a30;
+  --area: #111417;
   --left: 324px;
   --right: 296px;
   font:

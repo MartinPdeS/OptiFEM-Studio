@@ -226,18 +226,6 @@
 .temperature-curve svg {display:block; width:100%; height:auto; cursor:crosshair}
 .temperature-curve text {font:11px system-ui; fill:var(--mute)}
 @media(min-width:1100px){
-  .workspace.work2 .stage .tools[data-geometry=true]:not([hidden]),
-  .vol.work3 .v-center .v-tools:has(.cad-tools):not([hidden]) {
-    background:var(--panel);
-    border:1px solid var(--line);
-    border-radius:10px;
-    box-shadow:0 3px 12px #0001;
-    align-self:center;
-    max-width:calc(100% - 24px);
-    width:max-content;
-    padding:4px;
-    gap:2px;
-  }
   .bar.studio-bar {grid-template-columns:auto minmax(0, min(30vw,420px)) auto minmax(max-content,1fr) auto auto}
   .studio-bar .bar-settings {justify-self:end}
   .studio-bar .file-actions {padding:2px 6px; border-radius:8px; background:var(--panel)}
