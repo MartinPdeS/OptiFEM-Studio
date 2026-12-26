@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-26
+
 - Keep camera controls in a fixed position across tabs, including surface, phase and particle views.
 - Use OptiFEM 0.32 for fitted inclusions and reuse compatible sections when sweeping cylindrical meshes.
 
@@ -251,7 +253,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.26.0
 [0.25.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.25.0
 [0.24.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.24.0
 [0.23.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.23.0
