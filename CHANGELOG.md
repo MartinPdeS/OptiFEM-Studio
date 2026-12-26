@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-26
+
 - Edit material properties directly in 2D and 3D, identify shared materials and convert dispersive data to constants. Move the optional design sensitivity check below geometry controls.
 - Add contact studies, guided port analysis, research examples and benchmark links.
 - Inspect complex electric and magnetic components, phase playback, polarization and power flow in Results. Export the selected field at cell centers.
@@ -237,7 +239,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.24.0
 [0.23.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.23.0
 [0.22.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.2
 [0.22.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.1
