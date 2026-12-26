@@ -215,21 +215,6 @@ main {
 .right-off aside {
   visibility: hidden;
 }
-.splitter {
-  position: relative;
-  background: var(--line);
-  z-index: 2;
-  cursor: col-resize;
-  touch-action: none;
-}
-.splitter:after {
-  content: "";
-  position: absolute;
-  inset: 0 -3px;
-}
-.splitter:hover {
-  background: var(--blue);
-}
 .dock {
   overflow: auto;
 }
@@ -528,7 +513,6 @@ dialog::backdrop {
     padding: 0 6px;
   }
   .bar:not(.studio-bar) span,
-  .splitter,
   .panel-toggle,
   .steps svg,
   .empty,

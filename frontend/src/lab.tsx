@@ -1,3 +1,4 @@
+import { ZoomButtons } from "./CameraTools";
 import { fieldRange, peakMagnitude } from "./fieldScale";
 import { Options } from "./options";
 import { useId, useEffect, useMemo, useRef, useState } from "react";
@@ -87,6 +88,7 @@ export function Lab({
     window.addEventListener("beforeprint", preparePrint);
     return () => window.removeEventListener("beforeprint", preparePrint);
   }, []);
+  const [zoom, setZoom] = useState(1);
   const [smooth, interpolate] = useState(false);
   const [lines, contour] = useState(false);
   const [phase, rotate] = useState(0),
@@ -205,6 +207,9 @@ export function Lab({
   }
   return (
     <div ref={lab} className="field-lab">
+      {vectors && <div className="viewport-tools" role="group" aria-label="Viewport controls">
+        <ZoomButtons zoom={zoom} zoomTo={setZoom} fitView={()=>setZoom(1)}/>
+      </div>}
       <div className="lab-tools">
         {vectors ? (
           <>
@@ -255,7 +260,7 @@ export function Lab({
           className="vector-view"
           xmlns="http://www.w3.org/2000/svg"
           ref={frame}
-          viewBox={[-p.w / 2, -p.h / 2, p.w, p.h].join(" ")}
+          viewBox={[-p.w / 2, -p.h / 2, p.w, p.h].map(value=>value/zoom).join(" ")}
         >
           <title>
             {p.name + " · Mode " + (mode + 1) + " · " + component + " · " + phase + "° · " + p.w + " × " + p.h + " µm"}
@@ -296,7 +301,7 @@ export function Lab({
           })}
         </svg>
       ) : (
-        <FieldMap field={fig} />
+        <FieldMap field={fig} cameraTools />
       )}
     </div>
   );

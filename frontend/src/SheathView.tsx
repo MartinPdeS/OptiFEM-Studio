@@ -1,3 +1,4 @@
+import { CameraTools } from "./CameraTools";
 import {formatQuantity} from "./quantities";
 import {NumberBox} from "./controls";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -116,6 +117,7 @@ export function ChannelPaths({channel,frame,width,height,depth,cells,vertices}:{
 
 function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;domain?:[number,number,number]}){
   const mount=useRef<HTMLDivElement>(null);
+  const focus=useRef<(key:string)=>void>(()=>{});
   const paint=useRef<(frame:number)=>void>(()=>{});
   useEffect(()=>{
     const host=mount.current!;
@@ -137,6 +139,16 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
     controls.update();
     const render=()=>gl.render(scene,camera);
     controls.addEventListener("change",render);
+    controls.saveState();
+    focus.current=key=>{
+      controls.reset();
+      if(key!=="iso"){
+        const distance=camera.position.distanceTo(controls.target);
+        camera.position.set(key==="x"?distance:0,key==="y"?-distance:0,key==="z"?distance:0);
+        controls.update();
+      }
+      render();
+    };
     const observer=new ResizeObserver(()=>{
       const {clientWidth:w,clientHeight:h}=host;
       if(!w||!h)return;
@@ -210,5 +222,8 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
     };
   },[channel,domain]);
   useEffect(()=>paint.current(frame),[frame,channel]);
-  return <div style={domain?{flex:1,minHeight:0,position:"relative"}:{height:220}} ref={mount}/>;
+  return <>
+    {domain && <CameraTools focus={key=>focus.current(key)}/>}
+    <div style={domain?{flex:1,minHeight:0,position:"relative"}:{height:220}} ref={mount}/>
+  </>;
 }

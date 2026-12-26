@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from math import gcd
 from inspect import signature
+import OptiFEM
 from OptiFEM.waveguide import Waveguide
 from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
@@ -300,7 +301,20 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 limit = np.searchsorted(np.cumsum(indicators[ranking]), indicators.sum() / 2) + 1
                 selection = ranking[: min(limit, 1500)].tolist()
                 step = f"Local · {len(selection)} cells"
-            model.setdefault("bisections", []).append(dict(mesh=result["meshId"], cells=selection))
+            record = dict(mesh=result["meshId"], cells=selection)
+            if selection != "all" and hasattr(OptiFEM, "flux_metric"):
+                flux = _target_flux(result=result, quantity=quantity)
+                if flux:
+                    # Store the relative tensors so reload and mesh preview
+                    # reproduce the exact split without solving the parent.
+                    metric = OptiFEM.flux_metric(
+                        points=np.asarray(result["points"]) * 1e-6,
+                        cells=result["cells"],
+                        flux=flux["vectors"],
+                        marked=selection,
+                    )
+                    record["metric"] = metric[:, *np.triu_indices(3)].tolist()
+            model.setdefault("bisections", []).append(record)
             continue
         # Re-evaluate the dominant regions after each solve. Alternate with
         # global refinement so untouched background cannot mask sensitivity.
@@ -455,13 +469,19 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     return accepted
 
 
-def _spatial_indicators(*, model, planar, quantity, result):
-    """Select the local flux or planar residual for the requested observable."""
+def _target_flux(*, result, quantity):
+    """Select the solved flux corresponding to the requested observable."""
     thermal = "temperature" in quantity.lower() or "sink" in quantity.lower()
     target_field = "Heat flux" if thermal else "Current density"
     flux = next((f for f in result["fields"] if f["name"] == target_field), None)
     if flux is None and not thermal:
         flux = next((f for f in result["fields"] if f["name"] == "Electric displacement"), None)
+    return flux
+
+
+def _spatial_indicators(*, model, planar, quantity, result):
+    """Select the local flux or planar residual for the requested observable."""
+    flux = _target_flux(result=result, quantity=quantity)
     indicators = (
         _planar_scores(result=result, project=model, quantity=quantity)
         if planar

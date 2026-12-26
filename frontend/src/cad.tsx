@@ -1,3 +1,4 @@
+import { frameVolume } from "./framing";
 import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
 import { dimensionInput, stretchFace } from "./geometry";
@@ -109,15 +110,7 @@ export function Cad(props: Props) {
       const w = root.clientWidth,
         h = root.clientHeight;
       if (!w || !h) return;
-      const span =
-        size *
-        Math.max(0.72, (0.82 * h) / w) *
-        (mode === "Physics" && p.physics === "wave" ? 1 + p.pml / p.grid[2] : 1);
-      cam.top = span;
-      cam.bottom = -span;
-      cam.right = (span * w) / h;
-      cam.left = -cam.right;
-      cam.updateProjectionMatrix();
+      frameVolume(root,cam,size);
       renderer.setSize(w, h);
       draw();
     });

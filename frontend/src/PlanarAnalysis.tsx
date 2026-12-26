@@ -12,7 +12,7 @@ type Props = ReturnType<typeof usePlanarWorkspace>["PlanarAnalysis"];
 export function PlanarAnalysis({ state }: { state: Props }) {
   const {
     message,
-    alternate, view, result, current, inlineTools, viewportTools, drawer, openDrawer, path, drawPath, p,
+    alternate, view, result, current, viewportTools, drawer, openDrawer, path, drawPath, p,
     field, compare, reference, other, point, probe, vertical, direction, pin, setPin, placingProbe,
     setPlacingProbe, timeline, readingCell, index, seek, measurement, runId, setMeasurement,
     channel, active, last, measuring, measure, setTool, read, distance, edit, mode, ids, copySelection,
@@ -20,7 +20,7 @@ export function PlanarAnalysis({ state }: { state: Props }) {
   } = state;
   return <>
     {!alternate && view === "result" && result && current && (
-      <AnalysisDrawer tools={inlineTools && viewportTools} active={drawer} select={openDrawer}
+      <AnalysisDrawer active={drawer} select={openDrawer}
         panels={{
         Profile:<Profile
         path={path}
@@ -46,7 +46,8 @@ export function PlanarAnalysis({ state }: { state: Props }) {
       Integrals:<RegionSummary data={result} project={p} region={measurement.run===runId?measurement.label:-1} field={field} select={label=>setMeasurement({run:runId,label})}/>
     }}/>
     )}
-    <div className="under" hidden={!!inlineTools || (alternate && !timeline?.samples[field] && !channel)}>
+    {!alternate && viewportTools}
+    <div className="under" hidden={view !== "design" && !(active && view === "result" && (timeline?.samples[field] || channel))}>
       {active && view==="result" && channel && <Timeline allowExport={!alternate} key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
       {active && view === "result" && timeline?.samples[field] && (
         <Timeline allowExport={!alternate} key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
@@ -162,7 +163,6 @@ export function PlanarAnalysis({ state }: { state: Props }) {
         </div>
       )}
       <div className="grow" />
-      {!alternate && !inlineTools && viewportTools}
     </div>
   </>;
 }

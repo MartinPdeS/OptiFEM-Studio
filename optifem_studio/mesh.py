@@ -5,6 +5,7 @@ through native bindings. Keep those calls here, outside the study builder.
 """
 
 import numpy as np
+import OptiFEM
 from OptiFEM import FunctionSpace, _native
 from OptiFEM.scattering import _scattering_dofs
 from .builder import _number
@@ -23,7 +24,7 @@ def scattering_size(*, mesh, active, order):
     return count
 
 
-def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources):
+def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources, cache=None):
     """Fit the solids and return the mesh, membership masks, caps and targets.
 
     Geometry and target lengths are in micrometers on the Studio side.
@@ -119,6 +120,46 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         for start,end in zip(cuts[:-1],cuts[1:]):
             if 0 < end-start < 3*spacing[2]:
                 planes.extend((start+(end-start)*i/3)*1e-6 for i in (1,2))
+    if (
+        scalar and features and not wall and caps and len(caps) == len(solids)
+        and all(item["kind"] == "cylinder" for item in solids)
+        and hasattr(OptiFEM, "inclusion_mesh")
+    ):
+        # A constrained section can be swept through all cap planes with
+        # shared diagonals. Nested or intersecting profiles need Boolean fitting.
+        ends = np.sort([-size[2] / 2, size[2] / 2, *(z * 1e6 for z in planes)])
+        ends = ends[np.r_[True, np.diff(ends) > 64 * np.finfo(float).eps * size[2]]]
+        counts = np.maximum(1, np.ceil(np.diff(ends) / spacing[2] - 1e-10)).astype(int)
+        limit = budget // (3 * int(counts.sum()))
+        if limit < 1:
+            raise ValueError(f"Too many axial layers for the budget of {budget:,} tetrahedra.")
+        centers = np.asarray([item["center"][:2] for item in solids]) * 1e-6
+        radii = np.asarray([item["size"][:2] for item in solids]) * 0.5e-6
+        lateral = float(min(spacing[:2])) * 1e-6
+        # The axial partition and material properties can change without
+        # invalidating the cross section. Retain one per worker.
+        key = (tuple(size[:2]), centers.tobytes(), radii.tobytes(), lateral, tuple(targets))
+        try:
+            if cache is not None and cache.get("sectionKey") == key:
+                section = cache["sectionMesh"]
+                if len(section.cells) > limit:
+                    raise ValueError("Section exceeds the updated budget.")
+            else:
+                section = OptiFEM.inclusion_mesh(
+                    size=size[:2] * 1e-6, centers=centers, radii=radii, spacing=lateral,
+                    targets=np.asarray(targets) * 1e-6, max_triangles=limit,
+                )
+                if cache is not None and section is not None:
+                    cache.update(sectionKey=key, sectionMesh=section)
+        except ValueError as error:
+            if "budget" in str(error).lower():
+                raise ValueError(f"Increase local spacing to stay within {budget:,} tetrahedra.") from error
+            raise
+        if section is not None:
+            heights = np.concatenate([*(np.linspace(a, b, n, endpoint=False) for a,b,n in zip(ends[:-1],ends[1:],counts)), ends[-1:]])
+            stack = OptiFEM.TetrahedralMesh.extrude(points=section.points,triangles=section.cells,heights=heights * 1e-6,labels=section.cell_labels,names=section.region_names)
+            masks = np.left_shift(1, stack.labels) >> 1
+            return FunctionSpace(points=stack.points,cells=stack.cells), masks, caps, targets
     if scattering:
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)

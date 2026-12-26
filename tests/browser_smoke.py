@@ -220,13 +220,15 @@ def test_planar_workspace(*, page):
     assert view_controls.get_by_role("button", name="Fit view").inner_text() == "125%"
     view_controls.get_by_role("button", name="Fit view").click()
     section = page.locator("#canvas")
-    section.click()
+    bounds = section.bounding_box()
+    center = {"x": (bounds["width"] - 325) / 2 + 6, "y": bounds["height"] / 2 - 15}
+    section.click(position=center)
     page.locator('.model2 input[aria-label="Object name"]').wait_for()
     assert page.get_by_label("Object name", exact=True).input_value() == "Neck"
     bounds = section.bounding_box()
-    scale = min((bounds["width"] - 86) / 3.2, (bounds["height"] - 82) / 2)
-    x = bounds["x"] + bounds["width"] / 2 + 6 + scale * 0.4
-    y = bounds["y"] + bounds["height"] / 2
+    scale = min((bounds["width"] - 325 - 86) / 3.2, (bounds["height"] - 182) / 2)
+    x = bounds["x"] + center["x"] + scale * 0.4
+    y = bounds["y"] + center["y"]
     page.mouse.move(x, y, steps=6)
     assert section.evaluate("el => el.style.cursor") == "ew-resize", (bounds, section.get_attribute("title"))
     page.mouse.down()
@@ -234,7 +236,7 @@ def test_planar_workspace(*, page):
     page.mouse.up()
     assert float(page.get_by_label("Width", exact=True).input_value()) < 0.8
     page.keyboard.press("Control+z")
-    section.click()
+    section.click(position=center)
     assert float(page.get_by_label("Width", exact=True).input_value()) == 0.8
     activity = page.locator("footer .activity-tabs")
     assert "Undo history" not in activity.inner_text()
@@ -247,6 +249,7 @@ def test_planar_workspace(*, page):
     page.keyboard.press("Escape")
     assert not page.locator(".console").count()
     page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
     density = page.get_by_role("group", name="Mesh density")
     quality = page.get_by_role("region", name="Mesh quality")
     assert density.locator("[aria-pressed=true]").inner_text() == "Fine"
@@ -545,12 +548,14 @@ def test_editor_workflows(*, page):
             solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
             move_tool = page.get_by_role("button", name="Move", exact=True)
             assert not page.locator("footer .node-count, footer .element-count").count()
-            solid_canvas.click()
+            bounds = solid_canvas.bounding_box()
+            center = {"x": (bounds["width"] - 325) / 2, "y": bounds["height"] / 2}
+            solid_canvas.click(position=center)
             assert move_tool.get_attribute("aria-pressed") == "true"
             assert not page.locator(".cad-size:visible").count()
             # Pick the heater's upper face away from the translation arrows.
             bounds = solid_canvas.bounding_box()
-            x = bounds["x"] + bounds["width"] / 2 - 70
+            x = bounds["x"] + center["x"] - 70
             y = bounds["y"] + bounds["height"] / 2 - 93
             page.mouse.click(x, y)
             page.mouse.move(x + 2, y)
@@ -559,12 +564,12 @@ def test_editor_workflows(*, page):
             page.mouse.move(x + 2, y - 22, steps=6)
             page.mouse.up()
             depth = float(page.get_by_label("Depth", exact=True).input_value())
-            center = float(page.get_by_label("Center z", exact=True).input_value())
-            assert depth > 0.2 and abs(center - depth / 2 - 0.4) < 1e-5
+            center_z = float(page.get_by_label("Center z", exact=True).input_value())
+            assert depth > 0.2 and abs(center_z - depth / 2 - 0.4) < 1e-5
             page.keyboard.press("Control+z")
             page.mouse.click(x, y)
             assert float(page.get_by_label("Depth", exact=True).input_value()) == 0.2
-            solid_canvas.click(modifiers=["Meta"])
+            solid_canvas.click(position=center, modifiers=["Meta"])
             assert page.get_by_role("button", name="Scale", exact=True).get_attribute("aria-pressed") == "true"
             assert page.locator(".cad-dimension").count() == 3
             page.locator(".tree3").get_by_text("Via 1", exact=True).click()
@@ -672,6 +677,7 @@ def test_editor_workflows(*, page):
             sections.get_by_role("button", name="Model").click()
             assert not sink.count()
             page.locator("[data-view=mesh]").click()
+            page.get_by_role("button", name="Mesh settings", exact=True).click()
             assert density.locator("[aria-pressed=true]").inner_text() == "Coarse"
             quality.get_by_text("11,520", exact=True).wait_for()
             assert "Tetrahedra" in quality.inner_text()
@@ -683,6 +689,7 @@ def test_editor_workflows(*, page):
             via = page.get_by_role("group", name="Via 1 refinement")
             assert not via.locator("input").count()
             finer = via.get_by_role("button", name="More refinement for Via 1")
+            page.mouse.move(2, 2)  # Keep hover help off the inspector while checking keyboard focus.
             finer.focus()
             assert "20%" in help_box.inner_text()
             page.keyboard.press("Tab")
@@ -808,6 +815,7 @@ def test_editor_workflows(*, page):
             page.get_by_text("Apply equations", exact=True).wait_for()
             page.get_by_label("Close dialog").click()
             page.locator(".work-modes [data-view=mesh]").click()
+            page.get_by_role("button", name="Mesh settings", exact=True).click()
             page.get_by_text("Refine to target", exact=False).click()
             page.get_by_text("Run refinement").click()
             page.locator(".study-lab .sample-list button").nth(2).wait_for(timeout=30000)
@@ -1014,13 +1022,13 @@ def test_editor_workflows(*, page):
 
 def test_picking(*, browser, errors):
     """Exercise picking."""
-    # Keep a 973 × 605 geometry canvas for these isometric hit targets.
+    # The 1298 px canvas leaves a 325 px safe area in the initial frame.
     comb = browser.new_page(viewport={"width": 1386, "height": 706})
     comb.on("pageerror", lambda error: errors.append(str(error)))
     comb.goto(url + "&example=Comb%20capacitor")
     viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
     bounds = viewport.bounding_box()
-    assert (bounds["width"], bounds["height"]) == (973, 605)
+    assert (bounds["width"], bounds["height"]) == (1298, 605)
     # Top faces in the default isometric view. The first finger's move
     # handle overlaps the second finger at this point.
     for x, y, part in (
@@ -1035,14 +1043,15 @@ def test_picking(*, browser, errors):
         viewport.click(position={"x": x, "y": y})
         assert comb.locator(".tree3 [aria-pressed=true]").inner_text().split(" · ")[-1] == part
     comb.locator("[data-view=mesh]").click()
+    comb.get_by_role("button", name="Mesh settings", exact=True).click()
     comb.locator(".mesh-sizing:not([disabled])").wait_for()
     active_part = comb.locator(".mesh-region[aria-pressed=true]")
     mesh_canvas = comb.locator(".work3 canvas:visible")
     for x, y, part in (
         (332, 266, "Drive"),
-        (418, 283, "Drive finger 1"),
-        (460, 260, "Drive finger 2"),
-        (502, 236, "Drive finger 3"),
+        (418, 309, "Drive finger 1"),
+        (460, 283, "Drive finger 2"),
+        (502, 257, "Drive finger 3"),
     ):
         mesh_canvas.click(position={"x": x, "y": y})
         assert active_part.inner_text() == part
@@ -1157,7 +1166,9 @@ def test_dielectric_sphere(*, browser, errors):
     options.get_by_text("Entire surface").click()
     sphere.locator(".bc3").get_by_text("Sphere · Entire surface").wait_for()
     options.get_by_text("Individual triangles").click()
-    sphere.locator('canvas[aria-label="3D model"][aria-busy="false"]').click()
+    canvas = sphere.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+    bounds = canvas.bounding_box()
+    canvas.click(position={"x": (bounds["width"] - 325) / 2, "y": bounds["height"] / 2})
     sphere.locator(".bc3").get_by_text("1 triangle", exact=True).wait_for()
     sphere.close()
 
@@ -1172,6 +1183,7 @@ def test_scattering_post(*, browser, errors):
     post.locator("[data-view=study]").click()
     post.get_by_role("combobox", name="Linear solver").select_option("direct")
     post.locator("[data-view=mesh]").click()
+    post.get_by_role("button", name="Mesh settings", exact=True).click()
     cylinder = post.get_by_role("group", name="Cylinder refinement")
     more = cylinder.get_by_role("button", name="More refinement for Cylinder")
     sizing = post.locator(".mesh-sizing:not([disabled])")
@@ -1212,6 +1224,7 @@ def test_volume_physics(*, page):
     """Exercise volume physics."""
     page.goto(url + "&example=Thermal%20vias")
     page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
     page.get_by_role("button", name="Adaptive", exact=True).click()
     page.get_by_text("Change target", exact=True).wait_for()
     page.get_by_role("button",name="High",exact=True).click()
@@ -1401,6 +1414,7 @@ def test_optical_phase(*, page):
     initial_position = map_button.bounding_box()
     views.get_by_role("button", name="Surface", exact=True).click()
     page.locator(".field-lab .scene-view canvas").wait_for()
+    page.get_by_role("button", name="Look along x").click()
     export_view = page.locator(".lab-tools").get_by_role("button", name="Export", exact=True)
     formats = page.get_by_role("group", name="Export viewport")
     export_view.click()
@@ -1411,6 +1425,9 @@ def test_optical_phase(*, page):
     assert map_button.bounding_box() == initial_position
     views.get_by_role("button", name="Vectors", exact=True).click()
     page.locator(".vector-view").wait_for()
+    page.get_by_role("button", name="Zoom in").click()
+    assert page.get_by_role("button", name="Fit view").inner_text() == "125%"
+    page.get_by_role("button", name="Fit view").click()
     export_view.click()
     with page.expect_download() as image:
         formats.get_by_text("SVG", exact=True).click()
@@ -1497,6 +1514,7 @@ def test_fluidics(*, page):
         page.get_by_label("Duration", exact=True).wait_for()
         page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
         page.locator("[data-view=mesh]").click()
+        page.get_by_role("button", name="Mesh settings", exact=True).click()
         page.get_by_role("button", name="Adaptive", exact=True).click()
         page.get_by_role("button", name="High", exact=True).click()
         assert float(page.get_by_label("Change target", exact=True).input_value()) == 0.1
@@ -1546,6 +1564,7 @@ def test_commands_and_layout(*, page):
     page.keyboard.press("Enter")
     page.locator(".tree-row.active").filter(has_text="Neck").wait_for()
     page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
     page.get_by_text("20,480", exact=True).wait_for()
     page.get_by_label("More local refinement").click()
     page.get_by_text("2×", exact=True).wait_for()
@@ -1886,6 +1905,7 @@ def test_flow_depth_playback(*, page):
     canvas.wait_for()
     frame=page.get_by_label("Time frame",exact=True)
     frame.fill("20")
+    page.get_by_role("button", name="Look along z").click()
     assert canvas.evaluate("c=>c.width>10 && c.height>10")
     page.get_by_role("button",name="Map",exact=True).click()
     assert frame.input_value()=="20"
@@ -2032,6 +2052,7 @@ def test_crystal_and_optical_budget(*, page):
     coupling.press("Enter")
     assert coupling.input_value() == "0.12"
     rail.get_by_role("button", name="Mesh", exact=True).click()
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
     panel = page.locator(".group").filter(has_text="Resource limits").last
     panel.get_by_text("Estimated RAM", exact=False).wait_for()
     share = page.get_by_label("Available RAM share", exact=True)
@@ -2149,8 +2170,68 @@ def test_study_destinations(*, page):
     assert duration.input_value() == saved
     panel.get_by_text("Sweep", exact=True).click()
     page.locator("[data-view=mesh]").click()
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
     page.get_by_text("Compare three grids", exact=True).click()
     panel.locator(".result-check").wait_for(timeout=60000)
     assert page.get_by_role("button", name="Checks", exact=True).count() == 1
     study.click()
     assert panel.locator(".study-modes [aria-pressed=true]").inner_text() == "Sweep"
+
+
+@pytest.mark.parametrize("query, volume", [("?example=Current%20bottleneck", False), ("?volume&example=Thermal%20vias", True)])
+def test_floating_inspectors(*, page, query, volume):
+    """Check inspector persistence and compact mesh controls against the same canvas bounds."""
+    page.set_viewport_size({"width": 1380, "height": 870})
+    page.goto(url.split("?")[0] + query)
+    drawing = page.locator('.cad canvas' if volume else "#canvas")
+    panel = page.locator(".float-panel")
+    handle = panel.locator(".float-handle")
+    bounds = drawing.bounding_box()
+    camera = page.get_by_role("button", name="Reset isometric view" if volume else "Fit view", exact=True)
+    camera_bounds = camera.bounding_box()
+    initial = handle.bounding_box()
+    handle.hover()
+    page.mouse.down()
+    page.mouse.move(initial["x"] + initial["width"] / 2 - 80, initial["y"] + 85, steps=6)
+    page.mouse.up()
+    moved = handle.bounding_box()
+    assert moved["x"] < initial["x"] - 60
+    assert drawing.bounding_box() == bounds
+    page.reload()
+    handle.wait_for()
+    page.wait_for_timeout(250)
+    assert abs(handle.bounding_box()["x"] - moved["x"]) <= 1
+    handle.dblclick()
+    page.get_by_role("button", name="Minimize panel", exact=True).click()
+    assert drawing.bounding_box() == bounds
+    page.get_by_role("button", name="Show panel", exact=True).click()
+    for tab in ("physics", "materials", "study", "design", "mesh"):
+        page.locator(f".work-modes [data-view={tab}]").click()
+        canvas = page.locator('.v-canvas canvas' if volume else "#canvas")
+        assert camera.bounding_box() == camera_bounds
+        camera.click(trial=True)
+        assert canvas.bounding_box(timeout=20000) == bounds
+    assert panel.is_hidden()
+    page.locator(".mesh-dock .mesh-presets").wait_for()
+    budget = page.get_by_role("progressbar", name="Mesh budget")
+    budget.wait_for()
+    original_count = int(budget.get_attribute("value"))
+    canvas.click(position={"x": 455 if volume else 490, "y": 407 if volume else 369})
+    local = page.locator(".mesh-local")
+    increase = local.get_by_role("button", name="More refinement" if volume else "More local refinement")
+    increase.click()
+    page.wait_for_function("previous => document.querySelector('.float-budget progress')?.value > previous", arg=original_count)
+    assert canvas.bounding_box() == bounds
+    page.get_by_role("button", name="Mesh settings", exact=True).click()
+    page.get_by_role("region", name="Mesh quality").wait_for()
+    assert not local.locator("button").count()
+    assert canvas.bounding_box() == bounds
+    page.get_by_role("button", name="Minimize panel", exact=True).click()
+    page.locator("footer").get_by_role("button", name="Console", exact=True).click()
+    assert canvas.bounding_box() == bounds
+    page.keyboard.press("Escape")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=40000)
+    assert camera.bounding_box() == camera_bounds
+    camera.click(trial=True)
+    assert canvas.bounding_box() == bounds

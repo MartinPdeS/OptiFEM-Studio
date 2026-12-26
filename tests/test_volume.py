@@ -485,6 +485,14 @@ def test_element_replay(volume):
     assert accepted["data"]["refinement"]["history"][0]["marking"] == "Peak temperature adjoint"
     assert isinstance(model["bisections"][0]["cells"], list)
     assert model["bisections"][1]["cells"] == "all"
+    if hasattr(fem, "flux_metric"):
+        record = model["bisections"][0]
+        assert np.shape(record["metric"]) == (len(record["cells"]), 6)
+        original = record["metric"][0]
+        record["metric"][0] = [-1,0,0,1,0,1]
+        with pytest.raises(ValueError,match="positive definite"):
+            calculate(project=model, solve=False)
+        record["metric"][0] = original
     assert calculate(project=model, solve=False)["meshId"] == accepted["data"]["meshId"]
     model["grid"][0] += 1
     with pytest.raises(ValueError, match="base mesh"):
@@ -693,3 +701,44 @@ def test_guided_dispersion(volume):
     assert np.all(np.diff(sweep["frequency"]) < 0)
     assert np.all(np.isfinite(sweep["beta2"]))
     assert 2e8 < sweep["velocity"][2][0] < 3e8
+
+
+@pytest.mark.skipif(not hasattr(fem, "inclusion_mesh"), reason="Requires the constrained section mesher")
+def test_swept_cylinder(volume, monkeypatch):
+    """Preserve both cap heights and integrate the exact cylinder volume under refinement."""
+    # Keep the resolution study independent of concurrent builds and browser sessions.
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
+    volume.update(physics="static", compute="cpu", featureSizing=True, items=[
+        dict(name="Core", kind="cylinder", op="layer", center=[.2,-.12,.11], size=[1.,1.,.8], mat=volume["bg"])
+    ])
+    errors=[]
+    for n in (10,20,40):
+        volume["grid"]=[n,n,n//2]
+        data=calculate(project=volume,solve=False)
+        assert data["quality"]["total"] <= data["tetrahedronLimit"] == (8000 // 3 - 128) * 256
+        z=np.array(data["points"])[np.array(data["cells"]),2]
+        for cap in (-.29,.51):
+            assert not np.any((z.min(axis=1)<cap-1e-10)&(z.max(axis=1)>cap+1e-10))
+        actual=np.sum(np.array(data["volumes"])[np.array(data["labels"])==1])
+        errors.append(abs(actual/(np.pi*.25*.8)-1))
+    assert errors[0]>=errors[1]>errors[2] and errors[-1]<.005
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (3072, False))
+    with pytest.raises(ValueError, match="Increase local spacing"):
+        calculate(project=volume, solve=False)
+
+
+@pytest.mark.skipif(not hasattr(fem, "inclusion_mesh"), reason="Requires the constrained section mesher")
+def test_section_reuse(volume):
+    """Reuse the fitted cross section only for compatible axial edits."""
+    solid = dict(name="Core", kind="cylinder", op="layer", center=[.2,-.12,.11], size=[1.,1.,.8], mat=volume["bg"])
+    volume.update(physics="heat", featureSizing=True, items=[solid])
+    cache={}
+    original=calculate(project=volume, solve=False, cache=cache)
+    first=cache["sectionMesh"]
+    solid["center"][2]=.04
+    moved=calculate(project=volume, solve=False, cache=cache)
+    assert first is cache["sectionMesh"] and original["meshId"]!=moved["meshId"]
+    assert calculate(project=volume,solve=False)["meshId"]==moved["meshId"]
+    solid["center"][0]=.12
+    calculate(project=volume,solve=False,cache=cache)
+    assert first is not cache["sectionMesh"]

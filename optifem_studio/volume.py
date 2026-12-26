@@ -9,7 +9,7 @@ from math import prod
 from time import perf_counter
 import numpy as np
 from .builder import _number
-from OptiFEM import FunctionSpace, solve_scattering_3d
+from OptiFEM import FunctionSpace, TetrahedralMesh, solve_scattering_3d
 from ._resources import ScatteringBudget, available_memory
 from OptiFEM.fullwave import solve_maxwell_3d
 from .thermal_history import thermal_history
@@ -178,6 +178,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         project=project,
         budget=budget,
         resources=resources,
+        cache=cache,
     )
     points = mesh.points * 1e6
     centers = points[mesh.cells].mean(axis=1)
@@ -253,14 +254,32 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             or any(type(i) is not int or not 0 <= i < len(labels) for i in marked)
         ):
             raise ValueError("Invalid marked tetrahedra")
-        mesh = mesh.refine(marked=marked)
+        if "metric" in record:
+            if "metric" not in signature(TetrahedralMesh.refine).parameters:
+                raise ValueError("Update OptiFEM to load directional refinement.")
+            packed = np.asarray(record["metric"])
+            if (
+                not isinstance(marked, list)
+                or packed.shape != (len(marked), 6)
+                or packed.dtype.kind not in "iuf"
+                or not np.isfinite(packed).all()
+                or np.max(np.abs(packed)) > 16
+            ):
+                raise ValueError("Invalid local sizing metric.")
+            tensor = packed[:, [[0, 1, 2], [1, 3, 4], [2, 4, 5]]]
+            base = TetrahedralMesh(points=mesh.points, cells=mesh.cells)
+            child, parent, _ = base.refine(marked=marked, metric=tensor, max_cells=budget)
+            mesh = FunctionSpace(points=child.points, cells=child.cells)
+        else:
+            mesh = mesh.refine(marked=marked)
+            parent = mesh.parent_cells
         if len(mesh.cells) > budget:
             raise ValueError("Refinement exceeds the tetrahedra budget")
-        labels = labels[mesh.parent_cells]
+        labels = labels[parent]
         if compound:
-            primitive_bits = primitive_bits[mesh.parent_cells]
+            primitive_bits = primitive_bits[parent]
+        physical = physical[parent]
         points = mesh.points * 1e6
-        physical = physical[mesh.parent_cells]
 
     def coefficient(*, key, low=1e-12, high=1e15):
         """Map one material property to tetrahedral order."""
@@ -312,6 +331,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     digest.update(labels.tobytes())
     result = dict(
         meshId=digest.hexdigest(),
+        tetrahedronLimit=budget,
         localTargets=targets,
         ratios=quality.tolist(),
         points=points[keep].tolist(),

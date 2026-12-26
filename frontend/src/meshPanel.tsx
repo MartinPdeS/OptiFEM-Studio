@@ -1,3 +1,4 @@
+import { MeshSlot } from "./FloatingInspector";
 import studyLimits from "../../optifem_studio/limits.json";
 import { meshPresets } from "../vendor/scientific-studio";
 import { solveTiming } from "./solver";
@@ -21,7 +22,7 @@ export function MeshPresets({
   return (
     <>
       <h3 className="mesh-heading">Mesh density{active < 0 && !adaptive && <span>Custom</span>}</h3>
-      <div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
+      <MeshSlot presets><div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
         {meshPresets.map(({ name, path }, i) => (
           <button key={name} type="button" data-help={hints[i]} aria-pressed={!adaptive && i === active}
             onClick={() => { if (adaptive || i !== active) apply(i); }}>
@@ -35,7 +36,7 @@ export function MeshPresets({
           <svg width="19" height="19" viewBox="-1 -1 32 32" aria-hidden="true"><path d="M0 0H30V30H0ZM0 0L30 30M0 30L30 0M0 15H30M15 0V30M0 15L15 0M0 7.5H7.5V0M0 7.5L7.5 0" fill="none" stroke="currentColor" strokeWidth="1.25"/></svg>
           Adaptive
         </button>}
-      </div>
+      </div></MeshSlot>
     </>
   );
 }

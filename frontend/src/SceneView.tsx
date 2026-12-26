@@ -1,3 +1,4 @@
+import { frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
@@ -23,6 +24,7 @@ export function SceneView({
   rig,
   click,
   comparison = false,
+  meshAnchor,
   deformation,
   interaction,
 }: {
@@ -30,6 +32,7 @@ export function SceneView({
   rig: StudioCamera;
   click?: (point: Pick) => void;
   comparison?: boolean;
+  meshAnchor?:Vec;
   deformation?: {vectors:Vec[]; factor:number; playing:boolean};
   interaction?: {
     region?:(point:Vec)=>string;
@@ -38,6 +41,8 @@ export function SceneView({
     outline?: Vec[];
   };
 }) {
+  const anchor = useRef(meshAnchor);
+  anchor.current=meshAnchor;
   const motion = useRef(deformation);
   motion.current = deformation;
   const host = useRef<HTMLDivElement>(null);
@@ -64,6 +69,10 @@ export function SceneView({
     tooltip.hidden = true;
     root.appendChild(tooltip);
     const positionTags = (camera: T.OrthographicCamera) => {
+      if(anchor.current){
+        const at=new T.Vector3(...anchor.current).project(camera);
+        positionRefinement(root,(at.x+1)*root.clientWidth/2,(1-at.y)*root.clientHeight/2-36);
+      }
       const placed:T.Vector3[]=[];
       for (const { node, at } of tags) {
         const pos = at.clone().project(camera);
@@ -78,6 +87,11 @@ export function SceneView({
     };
     const viewport = mountViewport(root, { rig, size, comparison, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
+    const framing = new ResizeObserver(()=>{
+      frameVolume(root,camera,size);
+      draw();
+    });
+    framing.observe(root);
     function clearTags() {
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
@@ -411,6 +425,7 @@ export function SceneView({
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
       cancelAnimationFrame(animation);
+      framing.disconnect();
       viewport.dispose();
       clearTags();
       for (const line of guides) {

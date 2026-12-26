@@ -14,7 +14,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
     alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
     focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
     smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
-    ids, pick, edge, choose, highlight, inspect, setRegion, measuring, read, node, setDimension, fit, tool,
+    ids, pick, edge, choose, highlight, inspect, target, setRegion, measuring, read, node, setDimension, fit, tool,
     snap, light, zoom, other, low, high, useLog, grid, labels, outlines, vectors, texture, flowLines, vector,
     setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
     setTool, previous, limits
@@ -37,6 +37,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
           <Drawing
             preview={candidate=>designListener.current?.(candidate)}
             channelFrame={ref ? referenceFrame : index}
+            meshRegion={view==="mesh" ? target : undefined}
             selectedCell={cell}
             smoothMap={smoothMap && current?.unit!=="rad"}
             contourLabels={contourLabels}
@@ -105,8 +106,9 @@ export function PlanarCanvas({ state }: { state: Props }) {
           />
         </div>
       ))}
-      {view==="result" && current && <ScaleRange key={field} values={current.values} reference={previous?.values}
-        low={low} high={high} log={useLog} palette={map} unit={current.unit} set={limits} manual={!!bounds} reset={()=>limits(null)}/>}
+
     </div>
+      {!alternate && view==="result" && current && <ScaleRange key={field} values={current.values} reference={previous?.values}
+        low={low} high={high} log={useLog} palette={map} unit={current.unit} set={limits} manual={!!bounds} reset={()=>limits(null)}/>}
   </>;
 }

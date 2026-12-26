@@ -1,3 +1,4 @@
+import { frameVolume } from "./framing";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { streamTube, tubeValue, bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
@@ -136,12 +137,7 @@ export function FlowScene({
         h = root.clientHeight;
       if (!w || !h) return;
       if (gl.domElement.clientWidth !== w || gl.domElement.clientHeight !== h) gl.setSize(w, h);
-      const factor = (0.62 * length) / Math.min(w, h);
-      cam.left = -w * factor;
-      cam.right = w * factor;
-      cam.top = h * factor;
-      cam.bottom = -h * factor;
-      cam.updateProjectionMatrix();
+      frameVolume(root,cam,length);
     };
     resize();
     const orbit = bindOrbit(rig, cam, gl, length, draw);

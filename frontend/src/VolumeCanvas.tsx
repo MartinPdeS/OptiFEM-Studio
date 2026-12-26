@@ -1,3 +1,4 @@
+import { CameraTools } from "./CameraTools";
 import { formatQuantity } from "./quantities";
 import { Swipe } from "./ResultTools";
 import { locate } from "./tetra";
@@ -7,7 +8,7 @@ import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { captureScene } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
-import { Grid3X3, Scan, Camera, Orbit, Aperture } from "lucide-react";
+import { Grid3X3, Scan, Camera, Aperture } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { numeric } from "./model";
 import { physicsChoices, activePhysics } from "./solid";
@@ -24,7 +25,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
     otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
     trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
     openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
-    error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, cameraButtons, measure,
+    error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
     present, setDesignGrid, flow, fail
   } = state;
   return <>
@@ -76,7 +77,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
     >
       {!webgl ? (
         <p>Enable WebGL 2 for 3D rendering. Solves and exports remain available.</p>
-      ) : cad ? (
+      ) : cad || (mode === "Mesh" && !figure) ? (
         <Cad
           preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
           p={draft}
@@ -117,6 +118,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             : <div>
             {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
             <SceneView
+              meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
               fig={figure}
               deformation={view==="Deformation" && motion ? {vectors:motion,factor:trueScale?1:amplification,playing:cycling}:undefined}
               rig={rig}
@@ -204,11 +206,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           const rect=e.currentTarget.parentElement!.getBoundingClientRect();
           move(Math.max(view==="Clip"?.001:0,Math.min(1,(.85-(e.clientY-rect.top)/rect.height)/.65)));
         }}>↕</button>}
-      {viewing && field && figure && <ScaleRange key={fieldIndex}
-        values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
-        reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette}
-        unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}
-        set={([a,b])=>{range(true);lower(a);upper(b);}}/>}
+
       {(figure || cad) && webgl && (
         <>
           {viewing && field && (view === "Surface" || view === "Streamlines") && (
@@ -222,21 +220,12 @@ export function VolumeCanvas({ state }: { state: Props }) {
               </span>
             </div>
           )}
-          <div className="viewport-tools" role="group" aria-label="Viewport controls">
-            {cameraButtons.map((key) => (
-              <button
-                key={key}
-                data-axis={key}
-                aria-label={key === "iso" ? "Reset isometric view" : "Look along " + key}
-                onClick={() => rig.focus(key)}
-              >
-                {key === "iso" ? <Orbit /> : key.toUpperCase()}
-              </button>
-            ))}
+        </>
+      )}
+    </div>
+      {webgl && (
+        <CameraTools focus={key=>rig.focus(key)}>
           <span className="view-separator"/>
-            {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
-              data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
-              onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
             <button
               disabled={mode==="Geometry" && presentation}
               aria-label="Axes and grid"
@@ -255,7 +244,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             </button>
             <button
               aria-label="Download plot as PNG"
-              disabled={view==="Deformation" && cycling}
+              disabled={!(figure || cad) || (view==="Deformation" && cycling)}
               data-help={view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : "Export the plot with its current orientation and color scale."}
               onClick={async () => {
                 const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
@@ -308,9 +297,15 @@ export function VolumeCanvas({ state }: { state: Props }) {
             >
               <Camera />
             </button>
-          </div>
-        </>
+            {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
+              data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
+              onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
+        </CameraTools>
       )}
-    </div>
+      {viewing && field && figure && <ScaleRange key={fieldIndex}
+        values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
+        reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette}
+        unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}
+        set={([a,b])=>{range(true);lower(a);upper(b);}}/>}
   </>;
 }

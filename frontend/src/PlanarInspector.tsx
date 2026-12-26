@@ -1,3 +1,4 @@
+import { MeshSlot } from "./FloatingInspector";
 import { useState, useRef, useEffect } from "react";
 import { ResultCheck } from "./inspector";
 import { LiveDesign, supportsSensitivity } from "./LiveDesign";
@@ -214,6 +215,7 @@ export function PlanarInspector({ state }: { state: Props }) {
       ) : (
         <>
           {node === "mesh" && target >= 0 && (
+            <MeshSlot>
             <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
               <h3>{p.items[target].name}</h3>
               <div className="option-row">Local refinement
@@ -225,7 +227,7 @@ export function PlanarInspector({ state }: { state: Props }) {
                     onClick={() => sizeMesh(d => d.items[target].refinement = (d.items[target].refinement ?? 1) + 1)}><Plus/></button>
                 </div>
               </div>
-            </section>
+            </section></MeshSlot>
           )}
           {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
             <section className="group">

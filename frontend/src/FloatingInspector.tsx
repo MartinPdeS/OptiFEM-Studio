@@ -1,0 +1,111 @@
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { GripHorizontal, PanelRightClose, PanelRightOpen, Settings2 } from "lucide-react";
+
+const Dock = createContext<{ presets: HTMLElement | null; local: HTMLElement | null; busy:boolean; compact:boolean } | null>(null);
+
+// The same controls move between the inspector and canvas. Keep a single
+// editing path so hotkeys, validation and solver locks apply in both places.
+export function MeshSlot({children, presets=false, busy=false}: {children:ReactNode; presets?:boolean; busy?:boolean}) {
+  const dock = useContext(Dock);
+  const target = presets ? dock?.presets : dock?.compact && dock.local;
+  return target ? createPortal(<fieldset disabled={busy||dock?.busy}>{children}</fieldset>, target) : <>{children}</>;
+}
+
+export function usePanelState(dimension:string, mode:string) {
+  const prefix = "studio.panel." + dimension;
+  const [visible, setVisible] = useState(() => ({
+    main: localStorage.getItem(prefix + ".main") !== "closed",
+    mesh: localStorage.getItem(prefix + ".mesh") === "open",
+  }));
+  const open = mode === "Mesh" ? visible.mesh : visible.main;
+  function change(next:boolean, destination=mode) {
+    const group = destination === "Mesh" ? "mesh" : "main";
+    localStorage.setItem(prefix + "." + group, next ? "open" : "closed");
+    setVisible(previous => ({...previous, [group]: next}));
+  }
+  return [open,change] as const;
+}
+
+export function FloatingInspector({panel,mode,open,toggle,children,count,limit,busy,left=false}:{
+  panel:string;mode:string;open:boolean;toggle:()=>void;children:ReactNode;
+  count?:number;limit?:number;busy:boolean;left?:boolean;
+}) {
+  const mesh=mode==="Mesh";
+  const [presets,setPresets]=useState<HTMLDivElement|null>(null);
+  const [local,setLocal]=useState<HTMLDivElement|null>(null);
+  const box=useRef<HTMLDivElement>(null);
+  const dragging=useRef(false);
+  const storage="studio.float."+panel+"."+mode+(left?".left":"");
+  const action=open?"Minimize panel":mesh?"Mesh settings":"Show panel";
+  const control=<button type="button" aria-expanded={open} aria-controls={panel} aria-label={action}
+    title={open?action:mesh?"Mesh settings":action} aria-keyshortcuts="Shift+F" onClick={toggle}
+    data-help={open?"Minimize inspector · Shift+F":mesh?"Open mesh settings, local sizing and quality checks · Shift+F":"Show inspector · Shift+F"}>
+    {open?<PanelRightClose/>:mesh?<Settings2/>:<PanelRightOpen/>}{!open && <span>{mesh?"Mesh settings":mode}</span>}
+  </button>;
+  useLayoutEffect(()=>{
+    const node=box.current!,host=node.parentElement!;
+    const place=()=>{
+      if(dragging.current || !open)return;
+      const [x,y,width]=(localStorage.getItem(storage)??"").split(",").map(Number);
+      if (width>0) node.style.width=width+"px";
+      else node.style.removeProperty("width");
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        node.style.left=Math.max(0,Math.min(host.clientWidth-node.offsetWidth,x))+"px";
+        node.style.top=Math.max(0,Math.min(host.clientHeight-node.offsetHeight,y))+"px";
+        node.style.right="auto";
+      } else {
+        for(const prop of ["left","right","top"])node.style.removeProperty(prop);
+      }
+    };
+    place();
+    const observer=new ResizeObserver(place);
+    observer.observe(host);
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[storage,open]);
+  function start(e:PointerEvent<HTMLDivElement>,resize=false){
+    if(e.button!==0 || (e.target as Element).closest("button"))return;
+    const node=box.current!,host=node.parentElement!,handle=e.currentTarget;
+    const {offsetLeft:x,offsetTop:y,offsetWidth:w}=node;
+    handle.setPointerCapture(e.pointerId);
+    dragging.current=true;
+    handle.onpointermove=event=>{
+      const dx=event.clientX-e.clientX,dy=event.clientY-e.clientY;
+      if(resize)node.style.width=Math.max(270,Math.min(490,w+(left?dx:-dx)))+"px";
+      const px=resize?left?x:x+w-node.offsetWidth:x+dx;
+      const py=resize?y:y+dy;
+      node.style.left=Math.max(0,Math.min(host.clientWidth-node.offsetWidth,px))+"px";
+      node.style.top=Math.max(0,Math.min(host.clientHeight-node.offsetHeight,py))+"px";
+      node.style.right="auto";
+    };
+    handle.onlostpointercapture=()=>{
+      dragging.current=false;
+      handle.onpointermove=null;
+      handle.onlostpointercapture=null;
+      if(node.offsetWidth) localStorage.setItem(storage,[node.offsetLeft,node.offsetTop,node.offsetWidth].join(","));
+    };
+  }
+  return <Dock.Provider value={{presets,local,busy,compact:mesh&&!open}}>
+    <div className="float-panel" data-left={left} ref={box} hidden={!open}>
+      <div className="float-handle" onPointerDown={e=>start(e)} data-help="Drag to move this inspector. Double-click to restore its position."
+        onDoubleClick={e=>{
+          if((e.target as Element).closest("button"))return;
+          localStorage.removeItem(storage);
+          for(const prop of ["left","right","top","width"])box.current!.style.removeProperty(prop);
+        }}>
+        <GripHorizontal/><strong>{mode}</strong>{open&&control}
+      </div>
+      {children}
+      <div className="float-resize" onPointerDown={e=>start(e,true)} data-help="Drag to resize this inspector."/>
+    </div>
+    {!open&&<div className="float-reopen" data-left={left}>{control}
+      {mesh && count===undefined && <div className="float-budget">{busy?"Building mesh…":"Geometry preview"}</div>}
+      {mesh && count!==undefined && <div className="float-budget" data-help="Total elements including absorbing layers where present. Open Mesh settings for sizing and quality.">
+        {limit?<progress aria-label="Mesh budget" value={count} max={limit}/>:null}
+        {count.toLocaleString("en-US")}{limit?" / "+limit.toLocaleString("en-US"):""} {panel==="volume-panel"?"tetrahedra":"triangles"}
+      </div>}
+    </div>}
+    {mesh&&<><div className="mesh-dock" ref={setPresets}/><div className="mesh-local" ref={setLocal}/></>}
+  </Dock.Provider>
+}

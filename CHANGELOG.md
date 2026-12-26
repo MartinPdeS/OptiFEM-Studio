@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Keep camera controls in a fixed position across tabs, including surface, phase and particle views.
+- Use OptiFEM 0.32 for fitted inclusions and reuse compatible sections when sweeping cylindrical meshes.
+
+- Float 2D and 3D inspectors over the canvas. Remember their position, width and visibility while keeping the camera stable.
+- Access mesh presets and local refinement on the canvas. Open Mesh settings for advanced controls and quality checks.
+
 ## [0.25.0] - 2026-12-26
 
 - Simplify Study in 2D and 3D with contextual solve modes, solver settings and resource estimates where available.

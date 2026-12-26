@@ -1,31 +1,4 @@
-@media (min-width: 901px) {
-  .workspace.work2.swapped main > .stage {
-    order: 1;
-  }
-  .workspace.work2.swapped main > .splitter {
-    order: 2;
-  }
-  .workspace.work2.swapped main > .model2 {
-    order: 3;
-    border-left: 1px solid var(--line);
-  }
-}
 @media (min-width: 801px) {
-  .vol.work3:not(.no-model) .v-layout {
-    grid-template-columns: minmax(0, 1fr) 1px clamp(286px, var(--panel3), 36vw);
-  }
-  .vol.work3 .v-layout > .v-center {
-    order: 1;
-    min-width: 0;
-  }
-  .vol.work3 .v-layout > .splitter {
-    order: 2;
-  }
-  .vol.work3 .v-layout > .v-left {
-    order: 3;
-    min-height: 0;
-    border-left: 1px solid var(--line);
-  }
   .work2 .stage .tools,
   .work3 .v-tools,
   .context-tools {

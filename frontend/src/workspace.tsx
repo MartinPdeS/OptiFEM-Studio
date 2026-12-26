@@ -1,3 +1,4 @@
+import { ZoomButtons } from "./CameraTools";
 import {useEM} from "./results/EMControls";
 import { restoredSelection } from "./geometry";
 import { exportLayout } from "./layoutImport";
@@ -13,13 +14,12 @@ import { useDesktop } from "./StudioBar";
 import { assignmentCommands, applyReference } from "./materials/library";
 import { EditHistory } from "./geometry";
 import { Commands } from "./ViewportTools";
-import { PanelDivider } from "./PanelDivider";
+import { FloatingInspector, usePanelState } from "./FloatingInspector";
 import {
   adaptiveQuantity, supportsTime, Shape, numeric, Project, Result, Selection, Curve, Point,
   View, Tool, color, title, tidyShape, download,
 } from "./model";
 import { saveSectionSnapshot } from "./results/sectionSnapshot";
-import { resizePanel } from "./panelResize";
 import {
   solveTiming, SolverError, type Diagnostic, SweepQueue, planarSolver, runJob, parameterList,
   Scan as SweepData,
@@ -38,7 +38,7 @@ import { Lab } from "./lab";
 import { resolve } from "./parameters";
 import {
   Eye, EyeOff, Lock, Unlock, Box, MousePointer2, RectangleHorizontal, Circle, Hexagon, Hand,
-  Undo2, Redo2, Plus, Minus, ImageDown, Grid3x3, Tags,
+  Undo2, Redo2, ImageDown, Grid3x3, Tags,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo, ReactNode } from "react";
 import { cellAt, Reference, Palette } from "./analysis";
@@ -136,8 +136,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     [log, setLog] = useState(session?.log ?? false),
     [outlines, outline] = useState(session?.outlines ?? true);
   const designLabels = useState(false), otherLabels = useState(true),
-    designGrid = useState(false), otherGrid = useState(true),
-    [focus, expand] = useState(false);
+    designGrid = useState(false), otherGrid = useState(true);
   const studies = useStudies(session);
   function keep(entry: Reference | null) {
     studies.pin(entry?.run ?? 0, solution?.fields.length ? runId : 0);
@@ -186,6 +185,9 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
             : media
               ? "Materials"
               : "Geometry";
+  const [panelOpen, setPanelOpen] = usePanelState("2d",mode);
+  const focus = !panelOpen;
+  const expand = (value:boolean) => setPanelOpen(!value);
   const [grid, showGrid] = mode === "Geometry" ? designGrid : otherGrid;
   const [labels, label] = mode === "Geometry" ? designLabels : otherLabels;
   const inspector = useRef<(page: InspectorPage) => void>(null);
@@ -345,7 +347,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     Paste: paste,
     Undo: () => undo(),
     Redo: () => undo(true),
-    "Toggle model panel": () => expand((v) => !v),
+    "Toggle model panel": () => expand(!focus),
     "Fit view": fitView,
     "Swap panels": () => {
       flip(!swap);
@@ -741,7 +743,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       }
       if (!mod && k === "f") {
         if (e.repeat) return;
-        if (e.shiftKey) expand(v => !v);
+        if (e.shiftKey) expand(!focus);
         else fitView();
         return;
       }
@@ -852,7 +854,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     setReviewTarget(undefined);
   }, [active, mode, busy, reviewTarget]);
   function locate(issue: Finding) {
-    expand(false);
+    setPanelOpen(true,issue.mode);
     if (issue.resolveGap) {
       void sizeMesh(d=>{ d.featureResolution = 2; });
       return;
@@ -914,9 +916,11 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       rewind={(i) => update(structuredClone(edits.past[i]), "domain")}
     />
   );
-  const inlineTools = desktop && view === "result" && result && current && !channel && !timeline?.samples[field];
   const viewportTools = (
     <div className="viewport-tools" role="group" aria-label="Viewport controls">
+      <ZoomButtons zoom={zoom} zoomTo={zoomTo} fitView={fitView}/>
+      <span className="view-separator"/>
+      <button aria-label="Snapshot" data-help="Save canvas snapshot" onClick={exportPNG}><ImageDown /></button>
       {view === "design" && (
         <>
           <button aria-label="Toggle grid" aria-pressed={grid} onClick={() => showGrid(!grid)}>
@@ -927,20 +931,9 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
           </button>
         </>
       )}
-      <button aria-label="Zoom out" onClick={() => zoomTo(Math.max(0.5, zoom / 1.25))}>
-        <Minus />
-      </button>
-      <button aria-label="Fit view" onClick={fitView} data-help="Fit view">
-        {Math.round(zoom * 100)}%
-      </button>
-      <button aria-label="Zoom in" onClick={() => zoomTo(Math.min(6, zoom * 1.25))}>
-        <Plus />
-      </button>
-      <span className="view-separator"/>
-      <button aria-label="Snapshot" data-help="Save canvas snapshot" onClick={exportPNG}><ImageDown /></button>
     </div>
   );
-  const docked = desktop && !focus;
+  const docked = desktop;
   return {
     shell: {
       active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
@@ -970,13 +963,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
       smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
-      ids, pick, edge, choose, highlight, inspect, setRegion, measuring, read, node, setDimension, fit, tool,
+      ids, pick, edge, choose, highlight, inspect, target, setRegion, measuring, read, node, setDimension, fit, tool,
       snap, light, zoom, other, low, high, useLog, grid, labels, outlines, vectors, texture, flowLines, vector,
       setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
       message, setTool, previous, limits
     },
     PlanarAnalysis: {
-      alternate, view, result, current, inlineTools, viewportTools, drawer, openDrawer, path, drawPath, p,
+      alternate, view, result, current, viewportTools, drawer, openDrawer, path, drawPath, p,
       field, compare, reference, other, point, probe, vertical, direction, pin, setPin, placingProbe,
       setPlacingProbe, timeline, readingCell, index, seek, measurement, runId, setMeasurement,
       channel, active, last, measuring, measure, setTool, read, distance, edit, message, mode, ids,
@@ -1060,10 +1053,11 @@ export function Workspace(props: Props) {
           />
         </>, toolbar)}
       </div>
-      <main>
-        <PlanarInspector state={panels.PlanarInspector} />
-        <PanelDivider panel="section-panel" mode={mode} collapsed={focus} toggle={()=>expand(!focus)}
-          resize={event=>resizePanel(event,"left",swap)} />
+      <main className="float-host">
+        <FloatingInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
+          count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
+          <PlanarInspector state={panels.PlanarInspector} />
+        </FloatingInspector>
         <div className="stage">
           <PlanarTools state={panels.PlanarTools} />
           <PlanarCanvas state={panels.PlanarCanvas} />

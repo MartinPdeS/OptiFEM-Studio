@@ -258,6 +258,10 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     # Repair cut triangles before spending the user's refinement budget.
     if project["items"] and "quality_passes" in signature(Waveguide.mesh).parameters:
         sizing["quality_passes"] = 2
+    if project.get("adaptiveMesh") and "unstructured" in signature(Waveguide.mesh).parameters:
+        sizing["unstructured"] = True
+        if optical:
+            sizing["mesh_wavelength"] = _number(value=study["wavelength"], low=1, high=1e8) * 1e-9
     sizing["max_triangles"] = triangle_limit
     while True:
         try:

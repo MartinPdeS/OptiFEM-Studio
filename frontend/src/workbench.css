@@ -40,17 +40,6 @@
   color: var(--accent, var(--blue));
   box-shadow: inset 0 -2px currentColor;
 }
-.vol.work3 .v-layout {
-  grid-template-columns: var(--panel3) 1px minmax(0, 1fr);
-}
-.vol.work3.no-model .v-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (min-width: 801px) {
-  .work3:not(.no-model) .splitter {
-    display: block;
-  }
-}
 .work3 .cad {
   position: absolute;
   inset: 0;
@@ -392,13 +381,6 @@
   white-space: nowrap;
 }
 @media (max-width: 800px) {
-  .vol.work3 .v-layout,
-  .vol.work3.no-model .v-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .work3 .splitter {
-    display: none;
-  }
   .work3 .v-left {
     visibility: visible;
     grid-row: 2;
@@ -485,15 +467,6 @@
   min-width: 0;
 }
 @media (min-width: 901px) {
-  .workspace.work2 main {
-    grid-template-columns: clamp(280px, var(--left), 36vw) 1px minmax(0, 1fr);
-  }
-  .workspace.work2.swapped main {
-    grid-template-columns: minmax(0, 1fr) 1px clamp(280px, var(--left), 36vw);
-  }
-  .workspace.work2.swapped .model2 {
-    order: 5;
-  }
   .workspace.work2:has(.paired) .model2 nav {
     display: block;
   }
@@ -1259,15 +1232,22 @@ label.number > div > input:not([type="checkbox"]) {
   border-radius:9px;
   font-variant-numeric:tabular-nums;
 }
-.work3 .v-canvas > .viewport-tools {
+/* Anchor controls to the stage independently of canvas layers and drawers. */
+.float-host :is(.stage,.v-center) .viewport-tools {
   position:absolute;
-  right:12px;
-  bottom:12px;
+  top:64px;
+  left:var(--float-margin);
   z-index:3;
   box-shadow:0 2px 8px #0002;
 }
-.work3 .v-canvas:has(.live-scale) > .viewport-tools {bottom:50px}
-:is(.work2 .stage,.work3 .v-canvas) .viewport-tools button {
+.work2:not(.swapped) .float-host .stage .viewport-tools {
+  left:calc(var(--reserve) + var(--float-margin));
+}
+.work2 .viewport-tools button[aria-label="Fit view"] {width:50px}
+@media(max-width:900px) {
+  .float-host :is(.stage,.v-center) .viewport-tools {top:102px}
+}
+:is(.work2 .stage,.work3 .v-center) .viewport-tools button {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -1282,10 +1262,10 @@ label.number > div > input:not([type="checkbox"]) {
 }
 .viewport-tools svg {width:15px;height:15px}
 .viewport-tools .view-separator {height:16px; width:1px; background:var(--line); margin:0 3px}
-.work3 .v-canvas .viewport-tools button[data-axis=x] {color:#eb737d}
-.work3 .v-canvas .viewport-tools button[data-axis=y] {color:#39b785}
-.work3 .v-canvas .viewport-tools button[data-axis=z] {color:#639ef6}
-:is(.work2 .stage,.work3 .v-canvas) .viewport-tools button:is(:hover:enabled,[aria-pressed=true]) {
+.float-host :is(.stage,.v-center) .viewport-tools button[data-axis=x] {color:#eb737d}
+.float-host :is(.stage,.v-center) .viewport-tools button[data-axis=y] {color:#39b785}
+.float-host :is(.stage,.v-center) .viewport-tools button[data-axis=z] {color:#639ef6}
+:is(.work2 .stage,.work3 .v-center) .viewport-tools button:is(:hover:enabled,[aria-pressed=true]) {
   color:var(--accent,var(--blue));
   background:var(--tint);
 }

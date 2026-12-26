@@ -437,3 +437,15 @@ def test_contact_route():
         assert result["reaction"] == pytest.approx(4e-7)
         cells.append(result["cells"])
     assert cells[1] > cells[0]
+
+
+@pytest.mark.skipif(not hasattr(OptiFEM, "inclusion_mesh"), reason="Requires the constrained section mesher")
+def test_adaptive_disk(blank_project):
+    """Solve on a graded disk mesh and compare with a uniform electrostatic field."""
+    blank_project.update(adaptiveMesh=True,physics=dict(optical=False,electric="static",heat=False))
+    blank_project["study"]["res"]=32
+    blank_project["items"]=[dict(kind="circle", w=.45, h=.45, x=.1, y=0, op="layer", mat=blank_project["bg"])]
+    result=calculate(project=blank_project,solve=True)
+    assert min(result["quality"])>.1
+    assert set(result["labels"])=={0,1}
+    np.testing.assert_allclose(result["fields"][1]["values"],1e6,rtol=1e-8)

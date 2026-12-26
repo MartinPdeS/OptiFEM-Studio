@@ -249,14 +249,6 @@
 .design-rank {margin-top:7px}
 .design-rank div:first-of-type {color:var(--blue)}
 
-@media (min-width:901px) {
-  .vol.work3 .v-layout:has(> .console) {grid-template-rows:minmax(0,1fr) auto}
-  .vol.work3 .v-layout:has(> .console) > .v-center {grid-area:1 / 1 / 3 / 2}
-  .vol.work3 .v-layout:has(> .console) > .panel-divider {grid-area:1 / 2 / 3 / 3}
-  .vol.work3 .v-layout:has(> .console) > .v-left {grid-area:1 / 3 / 2 / 4}
-  .vol.work3 .v-layout > .console {grid-area:2 / 3 / 3 / 4; border-left:1px solid var(--line)}
-}
-
 .console .diagnose .bins { height:54px; margin-top:8px }
 .console .diagnose p { margin:4px 0 }
 .console .diagnose .spread { display:flex; justify-content:space-between; color:var(--mute) }

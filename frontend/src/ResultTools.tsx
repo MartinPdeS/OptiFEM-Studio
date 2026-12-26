@@ -40,12 +40,10 @@ export function Swipe() {
 }
 
 export function AnalysisDrawer({
-  tools,
   panels,
   active,
   select,
 }: {
-  tools?: ReactNode;
   panels: Record<string, ReactNode>;
   active: string;
   select: (name: string) => void;
@@ -59,7 +57,6 @@ export function AnalysisDrawer({
             {key}{key === active && <ChevronDown size={14} aria-hidden="true"/>}
           </button>
         ))}
-        {tools && <div className="measurement-tools">{tools}</div>}
       </nav>
       {visible.includes(active) && (
         <div className="drawer-body" key={active}>

@@ -1,7 +1,6 @@
 import {useEM} from "./results/EMControls";
 import {Application,readApplication,type MiniApp} from "./experiment";
 import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
-import { panelWidth as measurePanel } from "../vendor/scientific-studio";
 import { VolumeGeometry } from "./VolumeGeometry";
 import { VolumePhysics } from "./VolumePhysics";
 import { useParameterRun } from "./bench";
@@ -16,7 +15,7 @@ import { frameAtTime, sampleSeries } from "./results/playback";
 import { ParameterDialog } from "./bindings";
 import { EditHistory, restoredSelection } from "./geometry";
 import { assignmentCommands, assignVolume } from "./materials/library";
-import { PanelDivider } from "./PanelDivider";
+import { FloatingInspector, usePanelState } from "./FloatingInspector";
 import { sampledOptimum } from "./designStudy";
 import { useFieldPhase } from "./results/useFieldPhase";
 import { Assembly } from "./Assembly";
@@ -194,7 +193,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [report, summary] = useState<string[]>(session?.report ?? []);
   const [meshView, setMeshView] = useState(session?.meshView ?? "Full mesh");
   const [quality, qualityMode] = useState(meshDisplay(session?.quality));
-  const [panelWidth, width] = useState(324);
   const [manual, range] = useState(session?.manual ?? false),
     [low, lower] = useState(session?.low ?? 0),
     [high, upper] = useState(session?.high ?? 1);
@@ -292,7 +290,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   );
   const [rig] = useState(()=>new StudioCamera(options.camera, options.pose));
   useEffect(()=>rig.dispose,[rig]);
-  const [left, toggleLeft] = useState(true);
+  const [left, toggleLeft] = usePanelState("3d",mode);
   const expanded = !left;
   // An in-flight solve owns its input snapshot. Navigation and edits release
   // its claim on the viewport, while the finished run stays in history.
@@ -407,7 +405,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const gridVisible = mode === "Geometry" ? designGrid : viewing ? !!options.resultGrid : options.grid;
   const isolines = method!=="raw" && (options.isolines ?? (field?.name==="Temperature" || field?.name==="Potential"));
   const useLog = log && !signed && min>0 && (!extent || extent[0]>0);
-  const cameraButtons = ["iso", "x", "y", "z"];
   const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
   const scattering = !p.equations && p.physics === "scattering",
     wave = !p.equations && p.physics === "wave";
@@ -679,7 +676,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     });
   }
   function jump(issue: Finding) {
-    toggleLeft(true);
+    toggleLeft(true,issue.mode);
     if (issue.resolveGap && !stale && !solving) {
       if (mode === "Results" || !mesh) edit(d=>{ d.featureSizing = true; });
       else resizeMesh(d=>{ d.featureSizing = true; });
@@ -1075,7 +1072,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         {" "}{advice}
         {setting && (
           <button type="button" className="budget-link" onClick={() => {
-            toggleLeft(true);
+            toggleLeft(true,destination);
             if (mode !== destination) go(destination);
             requestAnimationFrame(() => {
               const field = document.querySelector<HTMLElement>(`#volume-panel [aria-label="${setting}"]`);
@@ -1091,7 +1088,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   return {
     shell: {
-      modelKind, left, panelWidth, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
+      modelKind, left, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
       browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1099,7 +1096,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       threshold, configure, setProbes, hide, qualityMode, meshDisplay, setMeshView, saveConfigs, setStudy,
       summary, setResult, paired, percent, setSampling, setBounds, range, lower, upper, logarithm, workspace,
       show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
-      displayRun, edit, store, runLabels, pin, expanded, toggleLeft, width, parameterDialog, showParameters,
+      displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
       assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
       mark, context, library, keymap, commands, kinds, create, multi, changeTool, runId, previousResultView,
       present, measure, warning, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
@@ -1143,7 +1140,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
       trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
-      error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, cameraButtons, measure,
+      error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail
     },
     VolumeAnalysis: {
@@ -1161,7 +1158,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
   const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
-    modelKind, left, panelWidth, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
+    modelKind, left, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
     browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1169,12 +1166,12 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
     threshold, configure, setProbes, hide, qualityMode, meshDisplay, setMeshView, saveConfigs, setStudy,
     summary, setResult, paired, percent, setSampling, setBounds, range, lower, upper, logarithm, workspace,
     show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
-    displayRun, edit, store, runLabels, pin, expanded, toggleLeft, width, parameterDialog, showParameters,
+    displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
     assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
     mark, context, library, keymap, commands, kinds, create, multi, changeTool, runId, previousResultView,
     present, measure, warning, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
-  const docked=useDesktop() && left;
+  const docked=useDesktop();
   const diagnostics=displayedFindings.filter(item=>item.severity!=="Tip");
   for(const message of result?.linearSolve?.warnings??[]){
     if(!diagnostics.some(item=>item.message===message))diagnostics.push({message,mode:"Study",severity:"Warning"});
@@ -1192,7 +1189,6 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
     <div
       data-physics={modelKind}
       className={"vol work3" + (left ? "" : " no-model")}
-      style={{ "--panel3": panelWidth + "px" } as React.CSSProperties}
       onPointerDown={() => {
         menu(null);
         assignSurface(null);
@@ -1404,22 +1400,16 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
           }}
         />
       </Modes>
-      <section className="v-layout">
+      <section className="v-layout float-host">
+        <FloatingInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+          count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
         <aside className="v-left" id="volume-panel" key={mode}>
           <VolumeGeometry state={panels.VolumeGeometry} />
           <VolumePhysics state={panels.VolumePhysics} />
           <VolumeMeshingStudy state={panels.VolumeMeshingStudy} />
           <VolumeResults state={panels.VolumeResults} />
         </aside>
-        <PanelDivider panel="volume-panel" mode={mode} collapsed={expanded} toggle={()=>toggleLeft(!left)}
-          resize={(e) => {
-            const el = e.currentTarget;
-            el.setPointerCapture(e.pointerId);
-            el.onpointermove = (ev) =>
-              width(measurePanel(ev.clientX, innerWidth, innerWidth <= 800, 255, 460));
-            el.onlostpointercapture = () => (el.onpointermove = null);
-          }}
-        />
+        </FloatingInspector>
         <section className="v-center">
           <VolumeTools state={panels.VolumeTools} />
           <VolumeCanvas state={panels.VolumeCanvas} />

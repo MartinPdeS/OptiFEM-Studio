@@ -1,3 +1,4 @@
+import { inspectorInset, positionRefinement } from "./framing";
 import studyLimits from "../../optifem_studio/limits.json";
 import { polygonTarget, type PolygonTarget } from "./polygonSnap";
 import { polygonBounds, stretchFace } from "./geometry";
@@ -29,6 +30,7 @@ type Props = {
   texture?:boolean;
   selectRegion:(index:number)=>void;
   selectedCell: number;
+  meshRegion?: number;
   path: Point[] | null;
   drawPath: (points: Point[]) => void;
   profile: boolean;
@@ -570,19 +572,23 @@ export function Drawing(props: Props) {
       const css = getComputedStyle(canvas);
       const ink = (token: string) => css.getPropertyValue("--" + token).trim();
       const results = view === "result";
-      if (props.paired || (zoom === 1 && tool !== "pan")) {
+      if (props.paired) {
         pan.current = [0, 0];
         panX = 0;
         panY = 0;
       }
-      cx = width / 2 + 6 + panX;
-      cy = height / 2 - (results ? 22 : 0) + panY;
-      scale = Math.min((width - 86) / p.w, (height - (results ? 120 : 82)) / p.h) * zoom;
+      const reserve=inspectorInset(canvas);
+      const side=canvas.closest(".swapped") ? -1 : 1;
+      cx = (width + side*reserve) / 2 + 6 + panX;
+      cy = height / 2 - 15 + panY;
+      scale = Math.min((width - reserve - 86) / p.w, (height - 182) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
         top = py(p.h / 2),
         w = p.w * scale,
         h = p.h * scale;
+      const region = props.meshRegion === undefined ? undefined : p.items[props.meshRegion];
+      if(region) positionRefinement(canvas,px(region.x),py(region.y+region.h/2)-14);
       transform.current={cx,cy,scale,width,height};
       const step = gridStep();
       // Keep one display-sized snapshot below the interactive overlays. Bypass
@@ -633,7 +639,7 @@ export function Drawing(props: Props) {
         segment(left, cy, left + w, cy);
         ctx.setLineDash([]);
       }
-      if (view === "design") {
+      if (view === "design" || (view === "mesh" && !modelData)) {
         paintLayers();
         if (props.labels) {
           ctx.font = "500 12px -apple-system,Arial,sans-serif";
@@ -917,17 +923,22 @@ export function Drawing(props: Props) {
           ctx.fillText(numeric(length)+" µm",start-7,height-45);
           ctx.restore();
         }
-        const grad = ctx.createLinearGradient(46, 0, width - 46, 0);
+        // Keep the exported legend within the width covered by the live controls.
+        const legendWidth=width-reserve;
+        ctx.save();
+        if(side>0)ctx.translate(reserve,0);
+        const grad = ctx.createLinearGradient(46, 0, legendWidth - 46, 0);
         colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
         ctx.fillStyle = lo === hi ? shade(0.5) : grad;
-        ctx.fillRect(46, height - 31, width - 92, 8);
+        ctx.fillRect(46, height - 31, legendWidth - 92, 8);
         ctx.fillStyle = ink("mute");
         ctx.textAlign = "left";
         ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
         ctx.textAlign = "right";
-        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), width - 46, height - 6);
+        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), legendWidth - 46, height - 6);
         ctx.textAlign = "center";
-        ctx.fillText((log ? "log · " : "") + field.unit, width / 2, height - 6);
+        ctx.fillText((log ? "log · " : "") + field.unit, legendWidth / 2, height - 6);
+        ctx.restore();
       }
       if (view === "design" && (selected === "boundary" || selected === "physics")) {
         const edges = [

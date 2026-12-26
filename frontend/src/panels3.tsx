@@ -1,3 +1,4 @@
+import { MeshSlot } from "./FloatingInspector";
 import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
@@ -281,9 +282,7 @@ export function Sizing({
           }
         />
         {notice && notice.region === undefined && (
-          <small className="mesh-note" role="status">
-            {notice.message}
-          </small>
+          <MeshSlot><small className="mesh-note" role="status">{notice.message}</small></MeshSlot>
         )}
         {p.physics === "scattering" && (
           <>
@@ -379,7 +378,7 @@ export function Sizing({
             const pending = !solid.meshSize && targets?.[i] === undefined;
             const coarser = Math.min(spacing, target * 1.25);
             const finer = target / 1.25;
-            return (
+            const row = (
               <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
                 <button
                   className="mesh-region"
@@ -438,6 +437,7 @@ export function Sizing({
                 )}
               </div>
             );
+            return selected===i ? <MeshSlot key={i} busy={checking}>{row}</MeshSlot> : row;
           })}
         </section>
       )}

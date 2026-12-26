@@ -1,3 +1,4 @@
+import { CameraTools } from "./CameraTools";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { SceneView, type SceneData } from "./SceneView";
@@ -114,7 +115,7 @@ export function Profile({ profile, reference = [] }: { profile: ProfileData; ref
   );
 }
 
-export function FieldMap({ field, click }: { field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
+export function FieldMap({ field, click, cameraTools }: { cameraTools?: boolean; field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
   const { ref, w, h } = usePlotSize(!!field.surface),
     id = useId();
   const [rig] = useState(() => new StudioCamera("iso"));
@@ -230,7 +231,10 @@ export function FieldMap({ field, click }: { field: FieldMapData; click?: (p: { 
     const v = z[j]?.[i];
     return v != null && Number.isFinite(v) ? { x: x[i], y: y[j], v } : null;
   };
-  if (field.surface) return <SceneView fig={plot.scene} rig={rig} />;
+  if (field.surface) return <>
+    {cameraTools && <CameraTools focus={key=>rig.focus(key)}/>}
+    <SceneView fig={plot.scene} rig={rig} />
+  </>;
   return (
     <div ref={ref} className="chart field-map">
       <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} fill="currentColor" fontSize="11" fontFamily="system-ui">

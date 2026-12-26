@@ -37,7 +37,7 @@ export type Volume = {
   adaptiveTarget?: number;
   hp?: boolean;
   deposition?:{shape:Vec;samples:number[];watts:number};
-  bisections?: {mesh:string; cells:number[] | "all"}[];
+  bisections?: {mesh:string; cells:number[] | "all"; metric?:number[][]}[];
   structural?: {young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
@@ -105,6 +105,7 @@ export type VolumeResult = {
   scaledResidual?: Record<string,number>;
   linearSolve?: { method: string; iterations: number; warnings?: string[]; residualHistory?: number[] };
   sampleIds?: number[];
+  tetrahedronLimit?: number;
   localTargets?: number[];
   primitiveBits?: number[];
   resources?: {
@@ -869,6 +870,9 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Invalid irradiance.");
   if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>8 ||
       p.bisections.some(pass=> !pass || !/^[a-f0-9]{64}$/.test(pass.mesh) ||
+      (pass.metric !== undefined && (pass.cells === "all" || !Array.isArray(pass.cells) || !Array.isArray(pass.metric) ||
+        pass.metric.length !== pass.cells.length || pass.metric.some(row => !Array.isArray(row) || row.length !== 6 ||
+          row.some(value => !Number.isFinite(value) || Math.abs(value)>16)))) ||
       (pass.cells!=="all" && (!Array.isArray(pass.cells) || !pass.cells.length || pass.cells.length>1500 ||
         pass.cells.some(i=>!Number.isSafeInteger(i) || i<0))))))
     throw Error("Invalid element refinement history.");
