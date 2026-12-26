@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-26
+
 - Edit constrained profiles, revolutions and edge treatments and compose scientific figures.
 - Build and package simulation apps, compare inputs and resume batch jobs.
 - Add nonlinear equation sources, detector signals and two-way suspension experiments.
@@ -229,7 +231,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.22.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.23.0
 [0.22.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.2
 [0.22.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.1
 [0.22.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.0
