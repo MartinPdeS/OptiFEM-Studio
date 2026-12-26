@@ -1,3 +1,4 @@
+import contract from "../../optifem_studio/archive.json";
 import { palettes } from "./fieldScale";
 import { prepare } from "./project3";
 import { parse, type Project, type Result, type Point, type View } from "./model";
@@ -38,8 +39,8 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
-  jobs?: Volume[];
-  logs?: string[];
+  jobs: Volume[];
+  logs: string[];
   crop?: import("./tetra").Crop;
   timeIndex?:number;
   selected?: number;
@@ -55,6 +56,9 @@ export type VolumeState = {
   options: {
     overlay: boolean;
     cross: boolean;
+    legendTitle?: string;
+    legendField?: string;
+    sections?: number[];
     linked?: boolean;
     resultGrid?: boolean;
     isolines?: boolean;
@@ -100,7 +104,7 @@ type Payload =
   | { kind: "section"; model: Project; state: SectionState }
   | { kind: "volume"; model: Volume; state: VolumeState }
   | { kind: "guided"; model: Study; state: import("./presets").GuidedState };
-const limit = 256 * 1024 * 1024;
+const limit = contract.archiveBytes;
 export const runtime = () =>
   fetch("/api/runtime").then((r) => {
     if (!r.ok) throw Error("Runtime unavailable");
@@ -116,10 +120,10 @@ export function downloadBlob(data: Blob, name: string) {
 }
 export async function saveArchive(payload: Payload, name: string) {
   const meta = await runtime();
-  if (new Blob([JSON.stringify(payload.model)]).size > 131072)
+  if (new Blob([JSON.stringify(payload.model)]).size > contract.modelBytes)
     throw Error("Inputs exceed 128 KiB. Reduce selections before saving.");
   const raw = new Blob([
-    JSON.stringify({ schema: "ofem/1", saved: new Date().toISOString(), runtime: meta, ...payload }),
+    JSON.stringify({ schema: contract.schema, saved: new Date().toISOString(), runtime: meta, ...payload }),
   ]);
   if (raw.size > limit) throw Error("Project exceeds 256 MiB. Remove runs before saving.");
   const compressed = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
@@ -143,11 +147,17 @@ export async function openArchive(file: File): Promise<Payload> {
   }
   const project = JSON.parse(await new Blob(chunks).text());
   if (
-    project.schema !== "ofem/1" ||
+    project?.schema !== contract.schema ||
+    typeof project.saved !== "string" ||
+    typeof project.runtime?.studio !== "string" ||
+    !project.runtime.studio ||
+    !project.runtime.engine ||
+    !project.model || !project.state || typeof project.state !== "object" || Array.isArray(project.state) ||
+    new Blob([JSON.stringify(project.model)]).size > contract.modelBytes ||
     typeof project.runtime?.engine !== "string" ||
     !["guided", "section", "volume"].includes(project.kind)
   )
-    throw Error("Unsupported archive.");
+    throw Error("Unsupported or damaged project. Open an " + contract.schema + " archive.");
   const payload = project as Payload;
   if (payload.kind === "guided") {
     const { options, output } = payload.state;
@@ -156,14 +166,11 @@ export async function openArchive(file: File): Promise<Payload> {
       !Array.isArray(options.overlays) ||
       !Number.isInteger(options.mode) ||
       !payload.model?.settings ||
-      payload.model.optifem !== 1
+      payload.model.optifem !== contract.guided
     )
       throw Error("Invalid guided study.");
-    // The model is authoritative. Discard cached pictures without numerical samples.
-    if (output && !Array.isArray(output.field?.z)) {
-      delete payload.state.output;
-      delete payload.state.comparison;
-    } else if (output) {
+    if (output) {
+      if (!Array.isArray(output.field?.z)) throw Error("Missing guided field samples.");
       const {x, y, z, bounds} = output.field;
       if (!Array.isArray(x) || !Array.isArray(y) || !x.length || !y.length ||
           !Array.isArray(bounds) || bounds.length !== 2 ||
@@ -175,16 +182,19 @@ export async function openArchive(file: File): Promise<Payload> {
     }
     return payload;
   }
-  const dimension = payload.kind === "volume" ? 3 : 2;
+  const dimension = contract.dimensions[payload.kind];
+  if (!Array.isArray(payload.state.runs) || !Array.isArray(payload.state.jobs) ||
+      (payload.kind === "volume" && !Array.isArray(payload.state.configs)))
+    throw Error("Invalid study history.");
   const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
   if (payload.kind === "volume") {
-    const {jobs=[],logs=[]}=payload.state;
+    const {jobs,logs}=payload.state;
     if(!Array.isArray(jobs)||!Array.isArray(logs)||logs.some(line=>typeof line!=="string"))throw Error("Invalid solver activity.");
     models.push(...payload.state.configs.map((c) => c.project), ...jobs);
   }
   else models.push(...payload.state.jobs, ...(payload.state.reference ? [payload.state.reference.project] : []));
   for (const model of models) {
-    if (model.format !== dimension || new Blob([JSON.stringify(model)]).size > 131072) throw Error("Invalid model.");
+    if (model.format !== dimension || new Blob([JSON.stringify(model)]).size > contract.modelBytes) throw Error("Invalid model.");
     if (model.format === 2) parse(model);
     else prepare(parseVolume(model));
     if (model.equations) checkEquations(model.equations, dimension);
@@ -208,6 +218,9 @@ export async function openArchive(file: File): Promise<Payload> {
         s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
         s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+      (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
+      (s.options.legendField!==undefined && typeof s.options.legendField!=="string") ||
+      (s.options.legendTitle!==undefined && (typeof s.options.legendTitle!=="string"||s.options.legendTitle.length>70)) ||
       (s.options.shellOpacity!==undefined && (!Number.isFinite(s.options.shellOpacity)||s.options.shellOpacity<0||s.options.shellOpacity>1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||

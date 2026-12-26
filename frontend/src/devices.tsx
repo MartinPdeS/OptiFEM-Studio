@@ -104,13 +104,9 @@ const devices: Device[] = [
 export function Devices({ bend }: { bend: () => void }) {
   const [studies, populate] = useState<Record<string, Study>>({});
   const [active, choose] = useState<string>();
-  const [bands, enableBands] = useState(false);
-  const [ring, enableRing] = useState(false);
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("experiment");
     fetch("/api/devices").then(response => response.json()).then(data => {
-      enableBands(data.bands === true);
-      enableRing(data.ring === true);
       const catalog = data.laboratory ?? {};
       populate(catalog);
       if (requested && Object.prototype.hasOwnProperty.call(catalog, requested)) {
@@ -119,7 +115,7 @@ export function Devices({ bend }: { bend: () => void }) {
       } else {
         choose(catalog.sheath ? "sheath" : Object.keys(catalog)[0]);
       }
-    }).catch(() => enableRing(false));
+    }).catch(() => populate({}));
   }, []);
   const [open, show] = useState(false),
     [index, select] = useState(0);
@@ -138,12 +134,12 @@ export function Devices({ bend }: { bend: () => void }) {
                 <img width="54" height="34" alt="" style={{borderRadius:4}} src={image}/>{studies[id].title}
               </button>)}
               {Object.keys(studies).length > 0 && <p>Digital laboratory</p>}
-              {bands && <button aria-pressed={active==="bands"} onClick={()=>choose("bands")}>3D photonic bands</button>}
+              <button aria-pressed={active==="bands"} onClick={()=>choose("bands")}>3D photonic bands</button>
               {Object.entries(studies).filter(([id])=>!labPreviews[id]).map(([id, study]) => (
                 <button key={id} aria-pressed={active === id} onClick={() => choose(id)}>{study.title}</button>
               ))}
-              {ring && <><p>Coupled FEM study</p>
-              <button aria-pressed={!active && index === -1} onClick={() => {choose(undefined); select(-1)}}>Heated microring</button></>}
+              <p>Coupled FEM study</p>
+              <button aria-pressed={!active && index === -1} onClick={() => {choose(undefined); select(-1)}}>Heated microring</button>
               <p>Analytical models</p>
               {devices.map((d, i) => (
                 <button key={d[0]} aria-pressed={!active && i === index} onClick={() => {choose(undefined); select(i)}}>

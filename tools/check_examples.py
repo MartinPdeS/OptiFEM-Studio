@@ -4,7 +4,9 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import numpy as np
+from optifem_studio.batch import solve_archive
 from optifem_studio.builder import calculate
 
 frontend = Path(__file__).resolve().parents[1] / "frontend"
@@ -26,7 +28,27 @@ reference_cases = {"Twin bead capacitor", "Insulated microheater", "Self-heating
 coarse = [dict(deepcopy(model), grid=[16, 12, 10]) for model in cases["models"] if model["name"] in reference_cases]
 for model in [*coarse, *cases["models"]]:
     baseline = model["name"] in reference_cases and model["grid"] == [16,12,10]
-    result = calculate(project=model, solve=True)
+    if not baseline and model["name"] in ("Twin bead capacitor", "Heat capacity race"):
+        # Exercise the actual browser reader against the batch writer on both dimensions.
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "study.ofem"
+            result = solve_archive(project=model, output=output)
+            reader = """
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { openArchive } from "./tests/api.mjs";
+const payload = await openArchive(new File([readFileSync(process.argv[1])], "study.ofem"));
+assert.equal(payload.model.name, process.argv[2]);
+assert.deepEqual(payload.state.runs[0].project, payload.model);
+assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
+"""
+            subprocess.run(
+                ["node", "--input-type=module", "-e", reader, str(output), model["name"], str(len(result["fields"]))],
+                cwd=frontend,
+                check=True,
+            )
+    else:
+        result = calculate(project=model, solve=True)
     fields = {field["name"]: np.asarray(field["values"]) for field in result["fields"]}
     name = model["name"]
     if name in cases["additions"]:

@@ -561,7 +561,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     const optical = p.physics.optical && !p.equations;
     const budget = result?.opticalBudget;
     const resolutions = optical
-      ? study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
+      ? study.order === 3 ? [8, 16, 24, 36] : study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
       : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
     return (
       <>
@@ -690,8 +690,8 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             />
             <Choice
               label="Field order"
-              help="Quadratic elements use more unknowns to represent variation within each element."
-              choices={{ 1: "Linear", 2: "Quadratic" }}
+              help="Higher orders resolve smoother fields with more unknowns per triangle. Check mode splitting on successive meshes."
+              choices={result?.opticalOrders?.includes(3) || study.order===3 ? {1:"Linear",2:"Quadratic",3:"Cubic"} : {1:"Linear",2:"Quadratic"}}
               value={String(study.order)}
               onChange={(v) => edit((d) => (d.study.order = Number(v)))}
             />

@@ -14,6 +14,47 @@ from . import __version__
 from .builder import calculate
 from .refinement import refine_study
 
+_CONTRACT = json.loads(Path(__file__).with_name("archive.json").read_text(encoding="utf-8"))
+
+
+def _validate_model(*, model: object) -> dict:
+    """Check the dimensional discriminator and encoded project size before solving."""
+    if (
+        not isinstance(model, dict)
+        or type(model.get("format")) is not int
+        or model["format"] not in _CONTRACT["dimensions"].values()
+    ):
+        raise ValueError("Expected a section or volume model")
+    if (
+        len(json.dumps(model, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
+        > _CONTRACT["modelBytes"]
+    ):
+        raise ValueError("Model exceeds the Studio input limit")
+    return model
+
+
+def _read_archive(*, path: Path) -> dict:
+    """Read the same bounded envelope for batch input and resumption."""
+    with gzip.open(path, "rb") as stream:
+        raw = stream.read(_CONTRACT["archiveBytes"] + 1)
+    if len(raw) > _CONTRACT["archiveBytes"]:
+        raise ValueError("Archive exceeds 256 MiB")
+    document = json.loads(raw.decode("utf-8"))
+    if not isinstance(document, dict) or document.get("schema") != _CONTRACT["schema"]:
+        raise ValueError("Unsupported archive. Open an ofem/2 project.")
+    model = _validate_model(model=document.get("model"))
+    runtime = document.get("runtime")
+    if (
+        not isinstance(runtime, dict)
+        or not all(isinstance(runtime.get(key), str) and runtime[key] for key in ("engine", "studio"))
+        or not isinstance(document.get("state"), dict)
+        or not isinstance(document.get("saved"), str)
+        or not isinstance(document.get("kind"), str)
+        or _CONTRACT["dimensions"].get(document["kind"]) != model["format"]
+    ):
+        raise ValueError("Invalid archive metadata or mismatched project dimension")
+    return document
+
 
 def read_project(*, path: Path) -> dict:
     """Read resolved section or volume inputs from JSON or a Studio archive.
@@ -26,22 +67,11 @@ def read_project(*, path: Path) -> dict:
     Returns
     -------
     dict
-        Version 2 or 3 project, with geometry in µm.
+        Planar or volume project, with geometry in µm.
     """
     if path.suffix.lower() == ".ofem":
-        with gzip.open(path, "rb") as stream:
-            raw = stream.read(256 * 1024**2 + 1)
-        if len(raw) > 256 * 1024**2:
-            raise ValueError("Archive exceeds 256 MiB")
-        document = json.loads(raw)
-        if document.get("schema") != "ofem/1" or document.get("kind") not in ("section", "volume"):
-            raise ValueError("Expected a Studio section or volume")
-        model = document["model"]
-    else:
-        model = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(model, dict) or model.get("format") not in (2, 3):
-        raise ValueError("Expected a section or volume model")
-    return model
+        return _read_archive(path=path)["model"]
+    return _validate_model(model=json.loads(path.read_text(encoding="utf-8")))
 
 
 def solve_archive(*, project: dict, output: Path, quantity: str | None = None, resume: bool = False) -> dict:
@@ -64,7 +94,8 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     dict
         Numerical results including mesh, fields and metrics.
     """
-    if output.suffix.lower() != ".ofem" or project.get("format") not in (2, 3):
+    _validate_model(model=project)
+    if output.suffix.lower() != ".ofem":
         raise ValueError("Expected a section or volume and an .ofem destination")
     job = dict(
         inputs=json.loads(json.dumps(project, allow_nan=False)),
@@ -76,22 +107,33 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     if output.exists():
         if not resume:
             raise FileExistsError(output)
-        with gzip.open(output, "rb") as stream:
-            content = stream.read(256 * 1024**2 + 1)
-        if len(content) > 256 * 1024**2:
-            raise ValueError("Archive exceeds 256 MiB")
-        document = json.loads(content)
-        if document.get("schema") != "ofem/1" or document.get("job") != job:
+        document = _read_archive(path=output)
+        if document.get("job") != job:
             raise ValueError("Inputs or runtime changed. Choose a new revision directory.")
-        return document["state"]["runs"][0]["data"]
+        runs = document["state"].get("runs")
+        if (
+            not isinstance(runs, list)
+            or len(runs) != 1
+            or not isinstance(runs[0], dict)
+            or runs[0].get("project") != document["model"]
+        ):
+            raise ValueError("Invalid batch result. Choose a new revision directory.")
+        data = runs[0].get("data")
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("fields"), list)
+            or not data["fields"]
+            or not isinstance(data.get("metrics"), list)
+        ):
+            raise ValueError("Missing batch fields or metrics. Choose a new revision directory.")
+        return data
     start = perf_counter()
     if quantity is None:
         data = calculate(project=project, solve=True)
     else:
         study = refine_study(project=project, quantity=quantity, tolerance=project.get("adaptiveTarget", 1))
         project, data = study["model"], study["data"]
-    if len(json.dumps(project).encode()) > 131072:
-        raise ValueError("Model exceeds the Studio input limit")
+    _validate_model(model=project)
     now = datetime.now(timezone.utc).isoformat()
     volume = project["format"] == 3
     run = dict(project=project, data=data)
@@ -112,6 +154,8 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
             revision=0,
         )
         state.update(
+            jobs=[],
+            logs=[],
             view="Surface",
             options=options,
             refId=0,
@@ -152,7 +196,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     payload = dict(
         job=job,
         seconds=perf_counter() - start,
-        schema="ofem/1",
+        schema=_CONTRACT["schema"],
         saved=now,
         runtime=dict(engine=OptiFEM.__version__, studio=__version__),
         kind="volume" if volume else "section",
@@ -160,7 +204,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         state=state,
     )
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-    if len(raw) > 256 * 1024**2:
+    if len(raw) > _CONTRACT["archiveBytes"]:
         raise ValueError("Results exceed the Studio archive limit")
     temporary = output.with_suffix("." + uuid4().hex + ".tmp")
     try:

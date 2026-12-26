@@ -4,6 +4,7 @@ import json
 import sys
 from importlib.util import find_spec
 from optifem_studio.builder import calculate
+from optifem_studio.diagnostics import solver_failure
 from optifem_studio.refinement import refine_study
 
 
@@ -72,9 +73,7 @@ def execute(*, request, cache):
         RecursionError,
     ) as error:
         cache.clear()
-        response = {"error": str(error).strip() or "Invalid solver request."}
-        if getattr(error, "diagnostic", None):
-            response["diagnostic"] = error.diagnostic
+        response = solver_failure(error=error)
         print(json.dumps(response), flush=True)
 
 

@@ -7,8 +7,6 @@ from .builder import _number
 
 def solve_channel(*, space, labels, config, result, progress):
     """Populate velocity, pressure, transport fields and tracer paths in display units."""
-    if not hasattr(fem, "flow_cell"):
-        raise ValueError("Update OptiFEM for fluid flow.")
     if not isinstance(config, dict):
         raise ValueError("Check channel settings.")
     wake = config.get("wake", False)
@@ -35,8 +33,6 @@ def solve_channel(*, space, labels, config, result, progress):
     domain = mesh
     mid = mesh.cells
     if depth:
-        if not hasattr(fem, "extrude_channel"):
-            raise ValueError("Update OptiFEM to model channel depth.")
         layers = config.get("layers", 4)
         if type(layers) is not int or layers not in (2, 4, 6, 8):
             raise ValueError("Use 2, 4, 6 or 8 depth intervals.")
@@ -54,8 +50,6 @@ def solve_channel(*, space, labels, config, result, progress):
     if closure != "newtonian":
         if wake or turbulent or closure not in ("carreau", "mixing_length", "smagorinsky"):
             raise ValueError("Select a viscosity model for finite-element flow only.")
-        if not hasattr(fem, "FlowClosure"):
-            raise ValueError("Update OptiFEM to use variable viscosity.")
         if closure == "carreau":
             scale = _number(value=config.get("relaxation", 10), low=0.001, high=1e6) * 1e-3
             options["closure"] = fem.FlowClosure(model=closure, scale=scale, exponent=_number(value=config.get("index", 0.5), low=0.01, high=1))
@@ -74,19 +68,13 @@ def solve_channel(*, space, labels, config, result, progress):
     if progress:
         progress(stage="Solving channel flow")
     if wake:
-        if not hasattr(fem, "channel_wake"):
-            raise ValueError("Update OptiFEM to use time-resolved wake flow.")
         solved = fem.channel_wake(mesh=mesh, speed=speed, viscosity=viscosity, density=density, duration=duration, resolution=result["resolution"], progress=(lambda done, total: progress(stage=f"Computing wake · {100 * done // total}%")) if progress else None)
         steps = len(solved["times"]) - 1
     elif turbulent:
         if depth or steps or transport != "none" or not fluid.all():
             raise ValueError("Turbulent mean flow requires a clear planar channel, steady flow and no scalar transport.")
-        if not hasattr(fem, "turbulent_channel"):
-            raise ValueError("Update OptiFEM to use turbulent channel flow.")
         friction = _number(value=config.get("frictionRe", 550), low=180, high=5200)
         if config.get("turbulence","cess")!="cess":
-            if not hasattr(fem,"particle_force"):
-                raise ValueError("Update OptiFEM for SST transport.")
             options["model"]=config["turbulence"]
         solved = fem.turbulent_channel(**options,mesh=domain, viscosity=viscosity, density=density, friction_reynolds=friction)
         speed = solved["bulk"]
@@ -151,8 +139,6 @@ def solve_channel(*, space, labels, config, result, progress):
             diameter = _number(value=config.get("diameter", 0), low=0, high=100)
             release = _number(value=config.get("release", 0), low=0, high=90)
             if diameter or release:
-                if not hasattr(fem, "crossing_events"):
-                    raise ValueError("Update OptiFEM to use particle dynamics.")
                 release_frames = np.rint(np.linspace(0, frames_count * release / 100, count)).astype(int)
                 playback["release"] = release_frames.tolist()
                 dynamics["release"] = release_frames * stride
@@ -163,11 +149,7 @@ def solve_channel(*, space, labels, config, result, progress):
                 playback["diameters"]=(sizes*1e6).tolist()
                 forcing=config.get("forcing","none")
                 if forcing!="none":
-                    if not hasattr(fem,"particle_force"):
-                        raise ValueError("Update OptiFEM for particle manipulation.")
                     if forcing in ("helmholtz","electrodes"):
-                        if not hasattr(fem,"particle_force_density"):
-                            raise ValueError("Update OptiFEM to solve the manipulation field.")
                         if forcing=="helmholtz":
                             frequency=_number(value=config.get("frequency",1),low=.001,high=100)*1e6
                             sound=_number(value=config.get("sound",1500),low=100,high=5000)
@@ -202,12 +184,11 @@ def solve_channel(*, space, labels, config, result, progress):
                     seeds[:, 0] += length * 0.01
                     dynamics.update(temperature=293.15, seed=42)
             paths = fem.trace_particles(mesh=domain, velocity=solved["velocity"], seeds=seeds, duration=duration, steps=n, **dynamics)
-            if hasattr(fem, "crossing_events"):
-                plane = mesh.points[:, 0].min() + length * _number(value=config.get("detector", 75), low=2, high=99) / 100
-                readings = fem.crossing_events(paths=paths, plane=plane)
-                playback["detector"] = float(plane * 1e6)
-                playback["events"] = np.column_stack((readings["particle"] + 1, readings["time"] * 1000, readings["position"] * 1e6, readings["velocity"] * 1e3)).tolist()
-                metrics.append(["Detector count", len(readings["particle"])])
+            plane = mesh.points[:, 0].min() + length * _number(value=config.get("detector", 75), low=2, high=99) / 100
+            readings = fem.crossing_events(paths=paths, plane=plane)
+            playback["detector"] = float(plane * 1e6)
+            playback["events"] = np.column_stack((readings["particle"] + 1, readings["time"] * 1000, readings["position"] * 1e6, readings["velocity"] * 1e3)).tolist()
+            metrics.append(["Detector count", len(readings["particle"])])
             trajectories = paths["positions"][::stride]
             playback["positions"] = (trajectories[:, :, :2] * 1e6).tolist()
             if depth:

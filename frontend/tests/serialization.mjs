@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+import { openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
 
 assert.equal(new Set(catalog.map(([name]) => name)).size, catalog.length);
 for (const [name] of catalog) {
@@ -31,4 +31,11 @@ for (const name of examples) {
   assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(volume))), volume);
   assert.equal(volume.name, name);
   assert.ok(volume.grid.reduce((a, b) => a * b, 1) <= (volume.physics === "wave" ? 2000 : 12000));
+}
+
+
+for (const schema of ["ofem/1", "ofem/3", null]) {
+  const raw = new Blob([JSON.stringify({schema,kind:"section",model:project("Heat pulses"),state:{},saved:"2026-12-26",runtime:{studio:"x",engine:"y"}})]);
+  const bytes = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  await assert.rejects(openArchive(new File([bytes],"invalid.ofem")), /ofem\/2/);
 }

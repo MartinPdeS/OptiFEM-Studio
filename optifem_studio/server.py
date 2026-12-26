@@ -4,7 +4,9 @@ import asyncio
 from contextlib import asynccontextmanager
 import numpy as np
 import OptiFEM
+from OptiFEM import laboratory
 from .bands import study_bands
+from .diagnostics import solver_failure
 import subprocess
 from tempfile import TemporaryDirectory
 from ._version import __version__
@@ -26,6 +28,7 @@ _LIMIT = 131072
 def application():
     """Serve the local workspace with at most two simultaneous native jobs."""
     idle = []
+    reaping = set()
     running = False
 
     async def stop(process):
@@ -48,6 +51,8 @@ def application():
             yield
         finally:
             running = False
+            if reaping:
+                await asyncio.gather(*reaping)
             while idle:
                 process, _ = idle.pop()
                 await stop(process)
@@ -68,15 +73,10 @@ def application():
         """Identify the numerical environment for portable study archives."""
         return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
 
-    try:
-        from OptiFEM import laboratory
-    except ImportError:
-        laboratory = None
-
     @app.get("/api/devices")
     async def devices():
-        """Expose optional studies supported by the installed engine."""
-        return {"wake": hasattr(OptiFEM, "channel_wake"), "flow": hasattr(OptiFEM,"flow_cell"), "bands": hasattr(OptiFEM, "solve_bloch_3d"), "ring": hasattr(OptiFEM, "Microring"), "laboratory": laboratory.catalog() if laboratory else {}}
+        """List experiment inputs and default settings."""
+        return {"laboratory": laboratory.catalog()}
 
     @app.get("/api/examples")
     async def presets():
@@ -119,8 +119,8 @@ def application():
                         values = getattr(circuit, key)
                         result[key] = np.stack((values.real, values.imag), axis=-1).tolist()
                 elif action == "focus":
-                    if not hasattr(OptiFEM,"design_focus") or not isinstance(project,dict):
-                        raise ValueError("Choose a matching engine for flow design.")
+                    if not isinstance(project,dict):
+                        raise ValueError("Provide flow design inputs.")
                     for key,low,high in (("sample",2,4),("limit",.1,10),("target",0,100)):
                         if type(project[key]) not in (int,float) or not low<=project[key]<=high:
                             raise ValueError("Invalid focusing parameters.")
@@ -129,14 +129,11 @@ def application():
                 elif action == "bands":
                     result = await run_in_threadpool(study_bands, project=project)
                 elif action == "laboratory":
-                    if laboratory is None or not isinstance(project, dict):
-                        raise ValueError("Provide a study with a laboratory-enabled engine.")
+                    if not isinstance(project, dict):
+                        raise ValueError("Provide a laboratory study.")
                     result = await run_in_threadpool(laboratory.run_experiment, study=project["study"], parameters=project.get("parameters"))
                 elif action == "ring":
-                    try:
-                        from OptiFEM import Microring
-                    except ImportError as error:
-                        raise ValueError("This study requires an OptiFEM build with Microring support.") from error
+                    from OptiFEM import Microring
                     if not isinstance(project, dict):
                         raise ValueError("Provide microring parameters.")
                     for key, low, high in (("radius", 2, 30), ("width", 200, 900), ("gap", 50, 600), ("power", 0, 2), ("tolerance", 0, 45)):
@@ -146,10 +143,7 @@ def application():
                     ring = Microring(radius=project["radius"]*1e-6, width=project["width"]*1e-9, gap=project["gap"]*1e-9)
                     result = await run_in_threadpool(ring.study, power=project["power"]*1e-3, tolerance=project["tolerance"]*1e-9)
                 elif action == "device":
-                    try:
-                        from OptiFEM.experiments import response
-                    except ImportError as error:
-                        raise RuntimeError("Install the matching OptiFEM engine checkout for device experiments.") from error
+                    from OptiFEM.experiments import response
 
                     x, y = (np.asarray(project[key],dtype=float) for key in ("x","y"))
                     if any(axis.ndim != 1 or not 1 <= len(axis) <= 101 for axis in (x,y)):
@@ -161,7 +155,7 @@ def application():
                     result = await run_in_threadpool(calculate, project=project, solve=action == "solve")
                 return JSONResponse(result)
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError, RecursionError) as error:
-            return JSONResponse({"error": str(error)}, status_code=400)
+            return JSONResponse(solver_failure(error=error), status_code=400)
 
     @app.websocket("/api/run")
     async def run(socket: WebSocket):
@@ -223,7 +217,11 @@ def application():
                         if recycle:
                             idle.append((process, completed + 1))
                         else:
-                            await stop(process)
+                            # A second disconnect may cancel this task during pipe draining.
+                            cleanup = asyncio.create_task(stop(process))
+                            reaping.add(cleanup)
+                            cleanup.add_done_callback(reaping.discard)
+                            await asyncio.shield(cleanup)
 
             job = asyncio.create_task(stream())
             disconnect = asyncio.create_task(socket.receive())

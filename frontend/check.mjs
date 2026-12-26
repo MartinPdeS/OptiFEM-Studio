@@ -7,7 +7,7 @@ import {
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
   tolerancePairs, importLayout, designSolid, designBody, cellAt, traceFlow, flowTexture,
-  checks, solveTiming, budgetGuide, previewRefinement, recoverVolume, saveDraft, runJob,
+  checks, solveTiming, budgetGuide, previewRefinement, readDrawings, writeDrawings, recoverVolume, saveDraft, runJob,
   probeTriangle, isosurface, volumeFigure, phaseSamples, companionVector, fieldRange, peakMagnitude,
   recoverCorners, fraction, crossing, levels, automaticPalette, polygonTarget, blank,
   item, referenceSamples, extremePoint, pathSample, onPath, triangleArea, derive,
@@ -26,6 +26,22 @@ import "./tests/selection.mjs";
 import "./tests/renderer.mjs";
 import "./tests/serialization.mjs";
 const snapDrawing = blank();
+const validCopy = {id:"test",date:100,model:snapDrawing};
+assert.deepEqual(readDrawings(JSON.stringify([null,validCopy,{model:{}}]),true),[validCopy]);
+assert.deepEqual(readDrawings(JSON.stringify([{},snapDrawing,null,snapDrawing]),false),[snapDrawing,snapDrawing]);
+assert.throws(()=>readDrawings("{}",false),/collection/);
+for (const original of ["{", JSON.stringify([null,validCopy])]) {
+  const saved = new Map([["studio-copies",original]]);
+  const storage = { getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value) };
+  assert.equal(writeDrawings(storage,"studio-copies",[validCopy]),true);
+  assert.equal(saved.size,2);
+  assert.ok([...saved.values()].includes(original));
+  assert.equal(writeDrawings(storage,"studio-copies",[validCopy]),false);
+  saved.set("studio-copies",original);
+  storage.setItem = () => { throw Error("Full"); };
+  assert.throws(()=>writeDrawings(storage,"studio-copies",[]),/Full/);
+  assert.equal(saved.get("studio-copies"),original);
+}
 const block = item(snapDrawing, "rectangle", 0.1, 0.2, 1, 0.8);
 snapDrawing.items.push(block);
 assert.deepEqual(polygonTarget(snapDrawing, [], [0.64,-0.23], 100, 0.2).point, [0.6,-0.2]);
@@ -647,6 +663,16 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
     await runJob({name:"dynamic"},"mesh",signal,()=>{});
   }
   assert.equal(requests.length, 6);
+  for (const data of ["{", "null", '{"stage":1}', '{"result":{},"error":"bad"}', '{"result":null}', '{"error":"bad","diagnostic":{}}']) {
+    let closed = false;
+    globalThis.WebSocket = class {
+      constructor() { queueMicrotask(() => this.onopen()); }
+      send() { this.onmessage({data}); }
+      close() { closed = true; this.onclose(); }
+    };
+    await assert.rejects(runJob(model,"solve",signal,()=>{}));
+    assert.ok(closed);
+  }
   delete globalThis.WebSocket;
   delete globalThis.location;
 }

@@ -66,6 +66,7 @@ export type Project = {
 export type Result = {
   resolution?: number;
   triangleLimit?: number;
+  opticalOrders?: number[];
   opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
   channel?: {diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};

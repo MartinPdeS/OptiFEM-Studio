@@ -1,0 +1,7 @@
+{
+  "schema": "ofem/2",
+  "archiveBytes": 268435456,
+  "modelBytes": 131072,
+  "dimensions": {"section": 2, "volume": 3},
+  "guided": 1
+}

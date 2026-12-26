@@ -38,8 +38,6 @@ def study_bands(*, project):
         Dimensionless frequencies, sampled path distances, field magnitudes
         in SI and dielectric mask in xyz order. Gamma static modes omit E.
     """
-    if not hasattr(OptiFEM, "solve_bloch_3d"):
-        raise ValueError("Update OptiFEM to run 3D bands.")
     if not isinstance(project, dict):
         raise ValueError("Provide a periodic cell.")
     cell = project.get("cell", "Woodpile")

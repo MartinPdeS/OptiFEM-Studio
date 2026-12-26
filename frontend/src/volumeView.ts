@@ -87,6 +87,7 @@ export function volumeFigure(
     log: boolean;
     overlay: boolean;
     cross: boolean;
+    sections?: number[];
     linked?: boolean;
     arrows: number;
     ghost?: boolean;
@@ -460,7 +461,7 @@ export function volumeFigure(
         });
       if (view === "Slice" && !normal && options.cross)
         for (const d of [0, 1, 2].filter((k) => k !== axis)) {
-          const cut = section(r, values, d, 0, false, [], field?.corner);
+          const cut = section(r, values, d, ((options.sections?.[d]??.5)-.5)*p.size[d], false, [], field?.corner);
           data.push({
             type: "surface",
             points: cut.vertices,

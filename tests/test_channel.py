@@ -3,12 +3,10 @@
 import json
 import numpy as np
 import pytest
-import OptiFEM
 from optifem_studio.builder import calculate
 from optifem_studio.refinement import refine_study
 from optifem_studio.worker import execute
 
-pytestmark = pytest.mark.skipif(not hasattr(OptiFEM, "flow_cell"), reason="Requires flow-cell engine")
 
 
 @pytest.fixture
@@ -55,7 +53,6 @@ def test_bad_injection(channel):
         calculate(project=channel, solve=True)
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "crossing_events"), reason="Requires particle instruments")
 def test_detector(channel):
     """Match release and detection times on both sides of the post."""
     channel["flow"].update(diameter=1, particleDensity=1050, brownian=True, release=20, detector=75)
@@ -68,7 +65,6 @@ def test_detector(channel):
         assert x == pytest.approx(100.0) and vx > 0
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "extrude_channel"), reason="Requires finite depth")
 def test_finite_depth(channel):
     """Retain full depth trajectories while plotting midplane triangles."""
     channel["study"]["res"] = 18
@@ -135,7 +131,6 @@ def test_adaptive_channel(channel, steps):
     assert report["history"][-1]["elements"] > report["history"][0]["elements"]
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "channel_wake"), reason="Requires wake engine")
 def test_cylinder_wake(channel):
     """Check alternating crossflow on two grids, signed curl and one-way tracer transport."""
     channel.update(w=32000, h=10000)
@@ -166,7 +161,6 @@ def test_cylinder_wake(channel):
         calculate(project=channel, solve=False)
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "channel_wake"), reason="Requires wake engine")
 def test_wake_diagnostic(channel, capsys):
     """Preserve the editable setting and measured limits across the worker boundary."""
     channel.update(w=32000, h=10000)
@@ -182,7 +176,6 @@ def test_wake_diagnostic(channel, capsys):
     assert diagnostic["title"] in response["error"]
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "FlowClosure"), reason="Requires variable viscosity")
 @pytest.mark.parametrize("closure", ["carreau", "mixing_length", "smagorinsky"])
 def test_viscosity_models(channel, closure):
     channel.update(items=[], study=dict(res=8))
@@ -195,7 +188,6 @@ def test_viscosity_models(channel, closure):
             calculate(project=channel, solve=True)
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM,"particle_force"), reason="Requires particle forces")
 def test_sst_and_injection(channel):
     channel.update(items=[],study=dict(res=8))
     flow=channel["flow"]
@@ -208,7 +200,6 @@ def test_sst_and_injection(channel):
     assert calculate(project=channel,solve=True)["channel"]["positions"]!=trace["positions"]
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM,"particle_force_density"),reason="Requires field coupling")
 @pytest.mark.parametrize("forcing",["electrodes","helmholtz"])
 def test_solved_manipulation(channel,forcing):
     channel.update(items=[],study=dict(res=8))

@@ -30,8 +30,6 @@ def inspect_assembly(*, items, export=False, study=None):
     """
     if not isinstance(items, list) or not 1 <= len(items) <= 24 or not all(isinstance(item, dict) for item in items):
         raise ValueError("Choose 1–24 solids.")
-    if not hasattr(CAD, "export_step"):
-        raise ValueError("Update the OptiFEM engine for assembly tools.")
     groups = []
     names = []
     try:
@@ -79,8 +77,7 @@ def inspect_assembly(*, items, export=False, study=None):
                     return path.read_bytes()
             volumes = [sum(cad.occ.getMass(3, tag) for tag in group) for group in groups]
             report = dict(names=names, volumes=volumes, overlaps=cad.interferences(groups=groups))
-            if hasattr(cad, "contact_areas"):
-                report["contacts"] = cad.contact_areas(groups=groups)
+            report["contacts"] = cad.contact_areas(groups=groups)
             if study is not None:
                 from OptiFEM.contact import solve_contact
 

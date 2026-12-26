@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Require the 0.33 engine series. Remove older engine branches.
+- **Breaking change** — Studio reads and writes only `ofem/2` archives. Keep the originating Studio version to open older files.
+- Preserve unreadable drawing collections and verify cancellation and worker recycling.
+- Add synchronized cross-sections, camera paths and editable figure legends.
+- Share TEM solver selection and convergence diagnostics with the engine.
+
 ## [0.26.0] - 2026-12-26
 
 - Keep camera controls in a fixed position across tabs, including surface, phase and particle views.

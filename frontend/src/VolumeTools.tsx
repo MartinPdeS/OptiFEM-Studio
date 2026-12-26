@@ -1,6 +1,6 @@
 import {
   Ruler, ScanLine, SlidersHorizontal, X, MousePointer2, Move3d, Scaling, RotateCw, Magnet, Box,
-  Waypoints,
+  Waypoints, BetweenHorizontalStart,
 } from "lucide-react";
 import { palettes } from "./fieldScale";
 import { PlaneControl } from "./plane";
@@ -18,7 +18,7 @@ export function VolumeTools({ state }: { state: Props }) {
     snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
     qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
     show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
-    setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
+    direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
     phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
@@ -58,6 +58,7 @@ export function VolumeTools({ state }: { state: Props }) {
             <Magnet />
             Snap
           </button>
+          {current && <button aria-label="Show dimensions" aria-pressed={dimensionLabels} data-help="Show selected dimensions. Double-click an unbound value to edit it." onClick={()=>setDimensionLabels(!dimensionLabels)}><BetweenHorizontalStart/></button>}
           <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
             onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
           {!!draft.items.length && <button data-help="Check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." onClick={()=>showAssembly(true)}><Box/>Assembly</button>}
@@ -118,10 +119,14 @@ export function VolumeTools({ state }: { state: Props }) {
       )}
     </div>
     </StudioTools>
-    {mode==="Geometry"&&presentation&&<div className="display-tools">
+    {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
+      <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
       <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
       {layers.length>1&&<label>Explode<input type="range" min={0} max={1} step={.01} value={spread} onChange={e=>separate(+e.target.value)}/></label>}
+      {layers.length>1&&spread>0&&<Choice label="Explosion direction" value={direction} choices={{X:"X",Y:"Y",Z:"Z",Radial:"Radial"}} onChange={setDirection}/>}
       <label>Opacity<input type="range" min={.1} max={1} step={.01} value={opacity} onChange={e=>fade(+e.target.value)}/></label>
+      {current&&layers.length>1&&<label><input type="checkbox" checked={inspectPart} onChange={e=>setInspectPart(e.target.checked)}/>Isolate selection</label>}
+      <label data-help="Ambient occlusion adds shadows near contacting surfaces on supported GPUs."><input type="checkbox" checked={shade} onChange={e=>setShade(e.target.checked)}/>Contact shadows</label>
       <label>Cut Z<input type="range" min={0} max={1} step={.01} value={cut} onChange={e=>clip(+e.target.value)}/></label>
     </div>}
     {viewing && field && (
@@ -133,6 +138,7 @@ export function VolumeTools({ state }: { state: Props }) {
           </button>
         </div>
         <div className="group">
+          <label>Figure legend<input aria-label="Figure legend" maxLength={70} placeholder={field.name} value={options.legendField===field.name ? options.legendTitle??"" : ""} onChange={e=>configure({...options,legendTitle:e.target.value,legendField:field.name})}/></label>
           {!signed && (
             <label>
               Color scale

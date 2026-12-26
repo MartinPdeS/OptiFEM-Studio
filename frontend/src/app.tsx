@@ -1,3 +1,4 @@
+import { readDrawings, writeDrawings } from "./recovery";
 import {Application,readApplication,type MiniApp} from "./experiment";
 import { readLightTheme, saveTheme } from "../vendor/scientific-studio";
 import {importLayout} from "./layoutImport";
@@ -10,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { X, HardDrive, Check } from "lucide-react";
 import { Gallery } from "./gallery";
 import { project, ExampleName, catalog, additions } from "./catalog";
-import { blank, parse, Project } from "./model";
+import { blank, Project } from "./model";
 import { Modal } from "./controls";
 import { Workspace } from "./workspace";
 import { Preset, Study, type GuidedState } from "./presets";
@@ -42,25 +43,25 @@ function App() {
   const [id, focus] = useState(1);
   const [copies, remember] = useState<LocalCopy[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("studio-copies") || "[]").filter((copy: LocalCopy) => parse(copy.model));
+      return readDrawings(localStorage.getItem("studio-copies"), true);
     } catch {
       return [];
     }
   });
   const [recover, recovered] = useState<Project[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("recovery") || "[]").map(parse);
+      return readDrawings(localStorage.getItem("recovery"), false);
     } catch {
       return [];
     }
   });
   const touched = useRef(false);
   useEffect(() => {
-    const dirty = tabs.filter((t) => t.dirty && "format" in t.doc).map((t) => t.doc);
+    const dirty = tabs.flatMap((t) => t.dirty && "format" in t.doc ? [t.doc] : []);
     if (!dirty.length && !touched.current) return;
     touched.current = true;
     try {
-      localStorage.setItem("recovery", JSON.stringify([...recover, ...dirty]));
+      if (writeDrawings(localStorage, "recovery", [...recover, ...dirty])) show("Unreadable drawings backed up");
     } catch {
       show("Browser storage full");
     }
@@ -70,7 +71,7 @@ function App() {
     function refresh(e: StorageEvent) {
       if (e.key !== "studio-copies") return;
       try {
-        remember(JSON.parse(e.newValue || "[]").filter((copy: LocalCopy) => parse(copy.model)));
+        remember(readDrawings(e.newValue, true));
       } catch {
         show("Unsupported project file");
       }
@@ -80,7 +81,7 @@ function App() {
   }, []);
   function library(next: LocalCopy[]) {
     try {
-      localStorage.setItem("studio-copies", JSON.stringify(next));
+      if (writeDrawings(localStorage, "studio-copies", next)) show("Unreadable drawings backed up");
       remember(next);
       return true;
     } catch {
@@ -348,6 +349,8 @@ function App() {
         <Modal close={() => show("")} heading={modal === "Examples" ? "Example library" : modal}>
           {modal === "Examples" ? (
             <Gallery catalog={catalog} additions={additions} open={launch} note="Opens in a new tab" />
+          ) : modal === "Unreadable drawings backed up" ? (
+            <p>Some entries could not be opened. The original collection is preserved in browser storage under a key containing “unreadable”. Save your open projects as .ofem files before clearing browser data.</p>
           ) : modal === "Browser storage full" ? (
             <p>Save an .ofem file to keep this model.</p>
           ) : modal === "Keyboard shortcuts" ? (

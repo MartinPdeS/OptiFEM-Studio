@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { GripHorizontal, PanelRightClose, PanelRightOpen, Settings2 } from "lucide-react";
+import { useDesktop } from "./StudioBar";
+import { Pin, PinOff, GripHorizontal, PanelRightClose, PanelRightOpen, Settings2 } from "lucide-react";
 
 const Dock = createContext<{ presets: HTMLElement | null; local: HTMLElement | null; busy:boolean; compact:boolean } | null>(null);
 
@@ -13,16 +14,17 @@ export function MeshSlot({children, presets=false, busy=false}: {children:ReactN
 }
 
 export function usePanelState(dimension:string, mode:string) {
+  const desktop = useDesktop();
   const prefix = "studio.panel." + dimension;
   const [visible, setVisible] = useState(() => ({
     main: localStorage.getItem(prefix + ".main") !== "closed",
-    mesh: localStorage.getItem(prefix + ".mesh") === "open",
+    mesh: localStorage.getItem(prefix + ".mesh"),
   }));
-  const open = mode === "Mesh" ? visible.mesh : visible.main;
+  const open = mode === "Mesh" ? (visible.mesh === null ? desktop : visible.mesh === "open") : visible.main;
   function change(next:boolean, destination=mode) {
     const group = destination === "Mesh" ? "mesh" : "main";
     localStorage.setItem(prefix + "." + group, next ? "open" : "closed");
-    setVisible(previous => ({...previous, [group]: next}));
+    setVisible(previous => group === "mesh" ? {...previous, mesh: next ? "open" : "closed"} : {...previous, main: next});
   }
   return [open,change] as const;
 }
@@ -31,6 +33,10 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
   panel:string;mode:string;open:boolean;toggle:()=>void;children:ReactNode;
   count?:number;limit?:number;busy:boolean;left?:boolean;
 }) {
+  const desktop=useDesktop();
+  const preference="studio.inspector."+panel;
+  const [floating,setFloating]=useState(()=>localStorage.getItem(preference)==="floating");
+  const fixed=desktop && !floating;
   const mesh=mode==="Mesh";
   const [presets,setPresets]=useState<HTMLDivElement|null>(null);
   const [local,setLocal]=useState<HTMLDivElement|null>(null);
@@ -45,6 +51,10 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
   </button>;
   useLayoutEffect(()=>{
     const node=box.current!,host=node.parentElement!;
+    if (fixed || !desktop) {
+      for (const prop of ["left","right","top","width"]) node.style.removeProperty(prop);
+      return;
+    }
     const place=()=>{
       if(dragging.current || !open)return;
       const [x,y,width]=(localStorage.getItem(storage)??"").split(",").map(Number);
@@ -63,9 +73,9 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
     observer.observe(host);
     observer.observe(node);
     return ()=>observer.disconnect();
-  },[storage,open]);
+  },[storage,open,fixed,desktop]);
   function start(e:PointerEvent<HTMLDivElement>,resize=false){
-    if(e.button!==0 || (e.target as Element).closest("button"))return;
+    if(fixed || !desktop || e.button!==0 || (e.target as Element).closest("button"))return;
     const node=box.current!,host=node.parentElement!,handle=e.currentTarget;
     const {offsetLeft:x,offsetTop:y,offsetWidth:w}=node;
     handle.setPointerCapture(e.pointerId);
@@ -87,17 +97,24 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
     };
   }
   return <Dock.Provider value={{presets,local,busy,compact:mesh&&!open}}>
-    <div className="float-panel" data-left={left} ref={box} hidden={!open}>
-      <div className="float-handle" onPointerDown={e=>start(e)} data-help="Drag to move this inspector. Double-click to restore its position."
+    <div className="float-panel" data-fixed={fixed} data-left={left} ref={box} hidden={!open}>
+      <div className="float-handle" onPointerDown={e=>start(e)} data-help={desktop && floating ? "Drag to move this inspector. Double-click to restore its position." : undefined}
         onDoubleClick={e=>{
-          if((e.target as Element).closest("button"))return;
+          if(fixed || !desktop || (e.target as Element).closest("button"))return;
           localStorage.removeItem(storage);
           for(const prop of ["left","right","top","width"])box.current!.style.removeProperty(prop);
         }}>
-        <GripHorizontal/><strong>{mode}</strong>{open&&control}
+        {desktop && floating && <GripHorizontal/>}<strong>{mode}</strong>
+        {desktop && <button type="button" aria-label={fixed?"Unpin sidebar":"Pin sidebar"}
+          data-help={fixed?"Float the inspector to move or resize it.":"Fix the sidebar to the edge across all tabs."}
+          onClick={()=>{
+            localStorage.setItem(preference,fixed?"floating":"fixed");
+            setFloating(fixed);
+          }}>{fixed?<PinOff/>:<Pin/>}</button>}
+        {open&&control}
       </div>
       {children}
-      <div className="float-resize" onPointerDown={e=>start(e,true)} data-help="Drag to resize this inspector."/>
+      {desktop && floating && <div className="float-resize" onPointerDown={e=>start(e,true)} data-help="Drag to resize this inspector."/>}
     </div>
     {!open&&<div className="float-reopen" data-left={left}>{control}
       {mesh && count===undefined && <div className="float-budget">{busy?"Building mesh…":"Geometry preview"}</div>}

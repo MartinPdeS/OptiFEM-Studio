@@ -38,8 +38,6 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     if type(features) is not bool:
         raise ValueError("Choose automatic feature sizing on or off.")
     if scalar and (features or wall is not None):
-        if not hasattr(sample, "feature_sizing"):
-            raise ValueError("Feature sizing and wall layers require an updated OptiFEM engine.")
         if features:
             sample.feature_sizing(3, float(min(spacing)) * 0.04e-6)
         if wall is not None:
@@ -123,7 +121,6 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     if (
         scalar and features and not wall and caps and len(caps) == len(solids)
         and all(item["kind"] == "cylinder" for item in solids)
-        and hasattr(OptiFEM, "inclusion_mesh")
     ):
         # A constrained section can be swept through all cap planes with
         # shared diagonals. Nested or intersecting profiles need Boolean fitting.
@@ -164,12 +161,10 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
-        # Older kernels move z caps during smoothing. Keep Maxwell port
-        # grids unchanged and require protected planes for cut extrusions.
+        # Preserve port grids and smooth only scalar meshes.
         passes = 0
         if scalar and (features or any(targets)):
-            if not (wall or caps) or getattr(sample, "preserves_mesh_planes", False):
-                passes = 2 if features or caps else 1
+            passes = 2 if features or caps else 1
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

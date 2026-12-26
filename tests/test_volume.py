@@ -105,7 +105,7 @@ def test_construction(volume):
         calculate(project=volume, solve=True)
 
 
-@pytest.mark.parametrize("method", ["direct","fgmres","matrix_free"] + (["auxiliary"] if hasattr(fem, "solve_bloch_3d") else []))
+@pytest.mark.parametrize("method", ["direct","fgmres","matrix_free","auxiliary"])
 def test_wave_volume(volume,method):
     """Exclude computational absorber cells from the physical display grid."""
     volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=8, grid=[4, 4, 16],linearSolver=method)
@@ -323,9 +323,8 @@ def test_refine_temperature(volume):
     assert data["refinement"]["reason"] == "Target met"
     assert len(history) >= 3 and all(row["change"] <= 1 for row in history[-2:])
     assert data["currentImbalance"] < 1e-7 and data["heatImbalance"] < 1e-7
-    if hasattr(fem.ThermalSolver, "boundary_error"):
-        assert max(data["boundaryError"].values()) < 1e-8
-        assert max(data["scaledResidual"].values()) < 1e-6
+    assert max(data["boundaryError"].values()) < 1e-8
+    assert max(data["scaledResidual"].values()) < 1e-6
     assert volume["grid"] == [8, 6, 4]
     assert calculate(project=verified["model"], solve=False)["meshId"] == data["meshId"]
 
@@ -485,14 +484,13 @@ def test_element_replay(volume):
     assert accepted["data"]["refinement"]["history"][0]["marking"] == "Peak temperature adjoint"
     assert isinstance(model["bisections"][0]["cells"], list)
     assert model["bisections"][1]["cells"] == "all"
-    if hasattr(fem, "flux_metric"):
-        record = model["bisections"][0]
-        assert np.shape(record["metric"]) == (len(record["cells"]), 6)
-        original = record["metric"][0]
-        record["metric"][0] = [-1,0,0,1,0,1]
-        with pytest.raises(ValueError,match="positive definite"):
-            calculate(project=model, solve=False)
-        record["metric"][0] = original
+    record = model["bisections"][0]
+    assert np.shape(record["metric"]) == (len(record["cells"]), 6)
+    original = record["metric"][0]
+    record["metric"][0] = [-1,0,0,1,0,1]
+    with pytest.raises(ValueError,match="positive definite"):
+        calculate(project=model, solve=False)
+    record["metric"][0] = original
     assert calculate(project=model, solve=False)["meshId"] == accepted["data"]["meshId"]
     model["grid"][0] += 1
     with pytest.raises(ValueError, match="base mesh"):
@@ -624,12 +622,16 @@ def test_extended_cpu_grid(volume, monkeypatch):
 
 
 def test_automatic_wave_plan(volume, monkeypatch):
-    """Select matrix-free above the former direct and per-axis ceilings."""
+    """Use the engine plan for slender guides and memory-bound volumes."""
     monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
     volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=0, grid=[7, 7, 60])
     preview = calculate(project=volume, solve=False)
     assert len(preview["cells"]) == 17640
-    assert preview["solverPlan"] == "Matrix-free GMRES"
+    from importlib.util import find_spec
+
+    assert preview["solverPlan"] == ("auxiliary" if find_spec("scipy") else "direct")
+    volume.update(grid=[14, 14, 20])
+    assert calculate(project=volume, solve=False)["solverPlan"] == "Matrix-free GMRES"
     monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (256, False))
     with pytest.raises(ValueError, match="memory allowance"):
         calculate(project=volume, solve=False)
@@ -673,7 +675,6 @@ def test_volume_snapshot_is_independent(volume):
     assert json.dumps(snapshot, allow_nan=False) == wire
 
 
-@pytest.mark.skipif(not hasattr(fem.MaxwellVolume, "port_derivative"), reason="Requires loaded ports")
 def test_loaded_ends(volume):
     core = dict(name="core", kind="box", center=[-0.1875, 0, 0], size=[0.375, 0.4, 0.6], op="layer", mat=dict(volume["bg"], n=1.05))
     volume.update(physics="wave", size=[0.75, 0.4, 0.6], wavelength=1, pml=0, grid=[4, 4, 6], guidedMode=1, items=[core])
@@ -703,7 +704,6 @@ def test_guided_dispersion(volume):
     assert 2e8 < sweep["velocity"][2][0] < 3e8
 
 
-@pytest.mark.skipif(not hasattr(fem, "inclusion_mesh"), reason="Requires the constrained section mesher")
 def test_swept_cylinder(volume, monkeypatch):
     """Preserve both cap heights and integrate the exact cylinder volume under refinement."""
     # Keep the resolution study independent of concurrent builds and browser sessions.
@@ -727,7 +727,6 @@ def test_swept_cylinder(volume, monkeypatch):
         calculate(project=volume, solve=False)
 
 
-@pytest.mark.skipif(not hasattr(fem, "inclusion_mesh"), reason="Requires the constrained section mesher")
 def test_section_reuse(volume):
     """Reuse the fitted cross section only for compatible axial edits."""
     solid = dict(name="Core", kind="cylinder", op="layer", center=[.2,-.12,.11], size=[1.,1.,.8], mat=volume["bg"])
@@ -742,3 +741,24 @@ def test_section_reuse(volume):
     solid["center"][0]=.12
     calculate(project=volume,solve=False,cache=cache)
     assert first is not cache["sectionMesh"]
+
+
+def test_archive_contract(volume, tmp_path):
+    """Reject obsolete versions, inconsistent dimensions and truncated resume data."""
+    target = tmp_path / "study.ofem"
+    solve_archive(project=volume, output=target)
+    with gzip.open(target) as stream:
+        document = json.load(stream)
+    assert document["schema"] == "ofem/2"
+    for patch in ({"schema": "ofem/1"}, {"kind": "section"}, {"runtime": {}}, {"state": []}):
+        with gzip.open(target, "wt") as stream:
+            json.dump({**document, **patch}, stream)
+        with pytest.raises(ValueError):
+            read_project(path=target)
+        with pytest.raises(ValueError):
+            solve_archive(project=volume, output=target, resume=True)
+    document["state"]["runs"][0]["data"].pop("fields")
+    with gzip.open(target, "wt") as stream:
+        json.dump(document, stream)
+    with pytest.raises(ValueError, match="Missing batch"):
+        solve_archive(project=volume, output=target, resume=True)

@@ -61,6 +61,6 @@ independently. The quantities, renderer and selection scenarios run the same way
 `make frontend` checks TypeScript and all client scenarios before bundling.
 
 The solver and browser share `optifem_studio/limits.json`. Change numerical
-budgets there and rebuild the client. Project files retain the existing
-serialization format. Workspace panels receive their own state and actions
+budgets there and rebuild the client. Both archive readers use `optifem_studio/archive.json`.
+Test earlier schema rejection and round trips when editing the format. Workspace panels receive their own state and actions
 from `usePlanarWorkspace` or `useVolumeWorkspace`.

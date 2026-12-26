@@ -106,7 +106,7 @@ export function Inspector({
     if (group) group.push(warning);
     else groups.set(target, [warning]);
   }
-  const [panels,compose]=useState<{image:string;title:string}[]>([]);
+  const [panels,compose]=useState<{image:string;title:string;legend:string}[]>([]);
   const [columns,layoutColumns]=useState(2);
   const solvedField = data?.fields[field];
   const channel = data && 'channel' in data ? data.channel : undefined;
@@ -383,7 +383,8 @@ export function Inspector({
                         <summary>Figure panels · {panels.length}/6</summary>
                         {panels.map((panel,i)=><div className="spread" key={i}>
                           <img alt={"Panel "+(i+1)} src={panel.image} width={66}/>
-                          <input aria-label={"Panel "+(i+1)+" title"} value={panel.title} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,title:e.target.value}:v))}/>
+                          <div><input aria-label={"Panel "+(i+1)+" title"} value={panel.title} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,title:e.target.value}:v))}/>
+                          <input aria-label={"Panel "+(i+1)+" legend"} placeholder="Legend" value={panel.legend} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,legend:e.target.value}:v))}/></div>
                           <button aria-label={"Remove panel "+(i+1)} onClick={()=>compose(panels.filter((_,j)=>j!==i))}><Trash2/></button>
                         </div>)}
                         <button disabled={panels.length>=6} onClick={async()=>{
@@ -391,7 +392,7 @@ export function Inspector({
                             const blob=await publish(solved??model,data!,field,"panel",22,1800,scale,layout,false,figureTitle);
                             if(!(blob instanceof Blob))throw Error("Select a solved field.");
                             const image=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)});
-                            compose(old=>old.length<6?[...old,{image,title:figureTitle||solvedField.name}]:old);
+                            compose(old=>old.length<6?[...old,{image,title:figureTitle||solvedField.name,legend:""}]:old);
                           }catch(e){fail((e as Error).message)}
                         }}>Capture panel</button>
                         {panels.length>1 && <>
@@ -407,9 +408,10 @@ export function Inspector({
                               for(const [i,panel] of panels.entries()){
                                 const image=new Image();image.src=panel.image;await image.decode();
                                 const x=i%cols*1800,y=Math.floor(i/cols)*1320;
-                                const ratio=Math.min(1750/image.width,1210/image.height);
+                                const ratio=Math.min(1750/image.width,(panel.legend?1130:1210)/image.height);
                                 ctx.fillText(String.fromCharCode(65+i)+"   "+panel.title,x+28,y+54,1730);
-                                ctx.drawImage(image,x+900-image.width*ratio/2,y+686-image.height*ratio/2,image.width*ratio,image.height*ratio);
+                                ctx.drawImage(image,x+900-image.width*ratio/2,y+(panel.legend?646:686)-image.height*ratio/2,image.width*ratio,image.height*ratio);
+                                if(panel.legend){ctx.save();ctx.font="32px system-ui";ctx.fillText(panel.legend,x+28,y+1280,1730);ctx.restore()}
                               }
                               const link=document.createElement("a");link.download="OptiFEM-panels.png";link.href=canvas.toDataURL();link.click();
                             }catch(e){fail((e as Error).message)}

@@ -1,3 +1,4 @@
+import { CameraPath } from "./CameraPath";
 import { CameraTools } from "./CameraTools";
 import { formatQuantity } from "./quantities";
 import { Swipe } from "./ResultTools";
@@ -8,7 +9,7 @@ import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { captureScene } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
-import { Grid3X3, Scan, Camera, Aperture } from "lucide-react";
+import { Grid3X3, Scan, Camera, Aperture, SlidersHorizontal } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { numeric } from "./model";
 import { physicsChoices, activePhysics } from "./solid";
@@ -20,7 +21,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
   const {
     canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
     wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
-    mesh, selected, hidden, light, tool, snap, rig, appearance, assignSurface, presentation, gridVisible,
+    mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
     activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
     otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
     trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
@@ -89,7 +90,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           tool={tool}
           snap={snap}
           rig={rig}
-          appearance={appearance}
+          appearance={appearance} dimensionLabels={dimensionLabels}
           measuring={measuring&&mode==="Geometry"}
           assign={(target,x,y)=>assignSurface({target,x:Math.max(0,Math.min(x,innerWidth-220)),y:Math.max(0,Math.min(y,innerHeight-172))})}
           presentation={mode==="Geometry" && presentation}
@@ -272,7 +273,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                     pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
                     pen.font = "22px system-ui";
                     pen.fillStyle = light ? "#435972" : "#a8c6df";
-                    const quantity = viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
+                    const quantity = viewing && field ? ((options.legendField===field.name && options.legendTitle?.trim()) || field.name) + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
                     const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
                       : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
                       : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
@@ -300,6 +301,8 @@ export function VolumeCanvas({ state }: { state: Props }) {
             {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
               data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
               onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
+            {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
+            {((mode==="Geometry" && presentation) || (viewing && figure)) && <CameraPath rig={rig} canvas={canvas}/>}
         </CameraTools>
       )}
       {viewing && field && figure && <ScaleRange key={fieldIndex}

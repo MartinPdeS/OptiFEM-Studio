@@ -1,7 +1,6 @@
 """Boundary-fitted tetrahedral studies for the three-dimensional Studio editor."""
 
 import json
-from inspect import signature
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
@@ -11,7 +10,7 @@ import numpy as np
 from .builder import _number
 from OptiFEM import FunctionSpace, TetrahedralMesh, solve_scattering_3d
 from ._resources import ScatteringBudget, available_memory
-from OptiFEM.fullwave import solve_maxwell_3d
+from OptiFEM.fullwave import plan_tem_solver, solve_maxwell_3d
 from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
@@ -255,8 +254,6 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         ):
             raise ValueError("Invalid marked tetrahedra")
         if "metric" in record:
-            if "metric" not in signature(TetrahedralMesh.refine).parameters:
-                raise ValueError("Update OptiFEM to load directional refinement.")
             packed = np.asarray(record["metric"])
             if (
                 not isinstance(marked, list)
@@ -285,16 +282,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         """Map one material property to tetrahedral order."""
         return np.array([_number(value=m[key], low=low, high=high) for m in media])[labels]
 
-    if mode == "wave" and solver == "auto" and (len(labels) > 16000 or bricks > 2000):
-        solver = "matrix_free"
+    if mode == "wave" and solver == "auto":
+        solver = plan_tem_solver(mesh=mesh)
     if scattering or (solve and mode == "wave"):
         if solver == "auxiliary":
             from importlib.util import find_spec
 
-            if find_spec("scipy") is None or find_spec("OptiFEM.auxiliary") is None:
-                raise ValueError(
-                    "Auxiliary GMRES requires an updated OptiFEM with SciPy. Choose Automatic or install OptiFEM[scipy]."
-                )
+            if find_spec("scipy") is None:
+                raise ValueError("Auxiliary GMRES requires SciPy. Choose Automatic or install OptiFEM[scipy].")
         index = coefficient(key="n", high=100)
         loss = coefficient(key="loss", low=0, high=50)
     if scattering:
@@ -538,8 +533,6 @@ def _solve_scattering(
         max_iterations=max(4800, min(12000, unknowns // 14)),
     )
     if project.get("particleForces"):
-        if "particles" not in signature(solve_scattering_3d).parameters:
-            raise ValueError("Update OptiFEM to compute particle forces.")
         options["particles"] = labels
     coupled = None
     coupling = project.get("opticalFeedback")
@@ -548,10 +541,8 @@ def _solve_scattering(
     else:
         if not isinstance(coupling, dict) or project.get("irradiance") is None:
             raise ValueError("Optical feedback requires an irradiance.")
-        try:
-            from OptiFEM import solve_photothermal
-        except ImportError as error:
-            raise ValueError("Update OptiFEM to use optical feedback.") from error
+        from OptiFEM import solve_photothermal
+
         bodies = labels != 0
         mechanics = {}
         if "expansion" in coupling:
@@ -562,8 +553,6 @@ def _solve_scattering(
                 poisson=_number(value=coupling["poisson"], low=-0.99, high=0.499),
             )
         if coupling.get("moving"):
-            if "moving_mesh" not in signature(solve_photothermal).parameters:
-                raise ValueError("Update OptiFEM to move the optical mesh.")
             mechanics["moving_mesh"] = True
         coupled = solve_photothermal(
             **options,
@@ -612,7 +601,7 @@ def _solve_scattering(
     result["linearSolve"] = dict(
         method=solution.solver,
         iterations=solution.iterations,
-        residualHistory=list(getattr(solution, "residual_history", ())),
+        residualHistory=list(solution.residual_history),
     )
     # Recover a continuous field only within each material. Retain
     # independent traces at interfaces, including on shared edges.
@@ -681,10 +670,9 @@ def _solve_scattering(
         if progress:
             progress(stage="Optical absorption → steady heat transfer")
         irradiance = _number(value=project["irradiance"], low=0, high=1e16)
-        if hasattr(solution, "radiation_force") and hasattr(solution, "axial_torque"):
-            force = solution.radiation_force(irradiance=irradiance)
-            metrics.extend([[f"Force {axis} (pN)", float(component * 1e12)] for axis, component in zip("xyz", force)])
-            metrics.append(["Axial torque (pN µm)", solution.axial_torque(irradiance=irradiance) * 1e18])
+        force = solution.radiation_force(irradiance=irradiance)
+        metrics.extend([[f"Force {axis} (pN)", float(component * 1e12)] for axis, component in zip("xyz", force)])
+        metrics.append(["Axial torque (pN µm)", solution.axial_torque(irradiance=irradiance) * 1e18])
         # Retain exactly the physical tetrahedra. Optical PML cells
         # have no thermal meaning and must not conduct heat.
         power = solution.cell_absorption * irradiance
@@ -757,13 +745,9 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
         workers=4,
     )
     if guided:
-        try:
-            from OptiFEM import MaxwellVolume, verify_network
-        except ImportError as error:
-            raise ValueError("Update OptiFEM for TE/TM ports.") from error
+        from OptiFEM import MaxwellVolume, verify_network
+
         device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
-        if not hasattr(device, "magnetic"):
-            raise ValueError("Update OptiFEM to use TE/TM port fields.")
         channels = device.ports(wavelength=settings["wavelength"])
         launch = project["guidedMode"] - 1
         if launch >= channels.left_count:
@@ -839,10 +823,8 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
         )
     else:
         if network:
-            try:
-                from OptiFEM import solve_tem_network, verify_network
-            except ImportError as error:
-                raise ValueError("Update OptiFEM for two-port analysis.") from error
+            from OptiFEM import solve_tem_network, verify_network
+
             pair = solve_tem_network(**settings)
             wave = pair.forward
             matrix = pair.scattering
@@ -864,7 +846,7 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
         result["linearSolve"] = dict(
             method=wave.solver,
             iterations=wave.iterations,
-            warnings=list(getattr(wave, "warnings", ())),
+            warnings=list(wave.warnings),
             residualHistory=list(wave.residual_history),
         )
         electric, magnetic = wave.electric, wave.magnetic
@@ -963,8 +945,6 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
     solve_start = perf_counter()
     matrix_free = scalable and backend == "cpu" and len(cells) > 200000
     if matrix_free:
-        if "matrix_free" not in signature(ThermalSolver.solve).parameters:
-            raise ValueError("Update OptiFEM to run matrix-free CPU studies above 200,000 tetrahedra.")
         compute["matrix_free"] = True
         result["matrixFree"] = True
     reusable = cache is not None and scalable and backend in ("direct", "cpu") and mode in ("heat", "joule")
@@ -1062,10 +1042,9 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             ranges=[[float(history.min()), float(history.max())]],
         )
         result["thermalResidual"] = residual
-        if hasattr(heat, "boundary_error"):
-            mismatch = heat.boundary_error(values=history[-1])
-            if mismatch is not None:
-                result.setdefault("boundaryError", {})["K"] = mismatch
+        mismatch = heat.boundary_error(values=history[-1])
+        if mismatch is not None:
+            result.setdefault("boundaryError", {})["K"] = mismatch
         result["compute"] = "CPU · backward Euler"
         display(name="Temperature", unit="K", values=history[-1], nodal=True)
         if deposition is not None:
@@ -1127,10 +1106,9 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(
                 100 * abs(bias.reactions.sum()) / scale
             )
-        if hasattr(electric, "boundary_error"):
-            mismatch = electric.boundary_error(values=bias.values, scale=voltage if reuse_bias else 1.0)
-            if mismatch is not None:
-                result.setdefault("boundaryError", {})["V"] = mismatch
+        mismatch = electric.boundary_error(values=bias.values, scale=voltage if reuse_bias else 1.0)
+        if mismatch is not None:
+            result.setdefault("boundaryError", {})["V"] = mismatch
         reaction_scale = float(np.abs(bias.reactions).sum())
         if reaction_scale > 0:
             result.setdefault("scaledResidual", {})["Electric"] = float(bias.residual / reaction_scale)
@@ -1165,7 +1143,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             if bias is not None:
                 heat.add_joule_heating(current=bias)
             thermal = heat.solve(**compute, reuse=reusable)
-        if peak_goal and mode == "heat" and hasattr(heat, "goal_weights"):
+        if peak_goal and mode == "heat":
             peak = np.flatnonzero(thermal.values == thermal.values.max())
             try:
                 result["_goalWeights"] = heat.goal_weights(nodes=peak)
@@ -1178,10 +1156,9 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
-        if hasattr(heat, "boundary_error"):
-            mismatch = heat.boundary_error(values=thermal.values)
-            if mismatch is not None:
-                result.setdefault("boundaryError", {})["K"] = mismatch
+        mismatch = heat.boundary_error(values=thermal.values)
+        if mismatch is not None:
+            result.setdefault("boundaryError", {})["K"] = mismatch
         reaction_scale = float(np.abs(thermal.reactions).sum())
         if reaction_scale > 0:
             result.setdefault("scaledResidual", {})["Thermal"] = float(thermal.residual / reaction_scale)
@@ -1202,11 +1179,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         if structural is not None:
             import OptiFEM as fem
 
-            if not hasattr(fem, "ElasticSolid"):
-                raise ValueError("Thermal expansion requires an OptiFEM build with ElasticSolid.")
             iterative = len(points) > 5000
-            if iterative and "method" not in signature(fem.ElasticSolid).parameters:
-                raise ValueError("Update OptiFEM for iterative thermal expansion above 5,000 nodes.")
             result["structuralSolver"] = "Block Jacobi CG" if iterative else "Direct"
             if not isinstance(structural, dict) or structural.get("clamp") not in {
                 a + b for a in "xyz" for b in ("_min", "_max")

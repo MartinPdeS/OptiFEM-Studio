@@ -30,7 +30,8 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    to resize. On touchscreens, drag the corner directly.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
-   Press F to fit the view. Drag the inspector by its title and resize
+   Press F to fit the view. The desktop sidebar stays fixed across tabs.
+   Choose **Unpin sidebar** to drag the inspector by its title and resize
    from the inner edge. Double-click the title to restore its position.
    Use the title button or Shift+F to minimize or restore the inspector.
    Mesh remembers its own open state. Click the active measurement tab to
@@ -95,7 +96,7 @@ Inspect the mesh and field
 
 Open **Mesh** and choose **Coarse**, **Medium**, **Fine** or **Extra Fine** under
 the model. Click a triangle to refine its region with **+** and **−**.
-Open **Mesh settings** for resolution, quality and convergence controls.
+Use the sidebar for resolution, quality and convergence controls.
 Studio updates the mesh automatically. Steady 2D heat and electrical presets request 24, 64, 128 or 256 intervals
 on the longer side. In **Current bottleneck** this gives 20,480 triangles
 on Fine and 81,920 on Extra Fine. The fitted geometry determines the actual
@@ -660,3 +661,23 @@ profiles receive sequential layer numbers. Datatype is zero. Boolean
 groups and curves require conversion before export. Reopen the file
 with **Open** to check dimensions. Import recenters the layout and
 creates a fresh model without material or boundary assignments.
+
+Optical precision and figure panels
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Select two modes in **Study** to see the absolute difference in their real
+effective indices and the beat length for resolved pairs. Select **Mode
+splitting** in the accuracy check to refine both fields together. The
+percentage describes a change between meshes. For nearly equal indices
+check the absolute gap in the engine before interpreting relative changes.
+
+With a compatible engine, **Cubic** increases the vector field degree.
+Memory and timing estimates extrapolate from lower orders. Adaptive
+quadratic and cubic optical studies on separated ellipses and circles can
+also use curved interfaces. Check for **Optical interfaces** in the
+metrics. Coupled temperature and bias fields retain the original geometry.
+The display still uses straight triangles for selection.
+
+In **Publish**, capture two to six figure panels. Give each a title and
+an optional legend before choosing the column count and exporting the PNG.
+The legend can describe the sample, wavelength or operating condition.

@@ -157,7 +157,9 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [arrayOpen,openArray]=useState(false);
   const [displayStyle,setDisplayStyle]=useState("Presentation");
   const [spread,separate]=useState(0),[opacity,fade]=useState(1),[cut,clip]=useState(1);
-  const appearance=useMemo(()=>presentation&&mode==="Geometry"?{spread,opacity,cut,paper:displayStyle==="Publication"}:{spread:0,opacity:1,cut:1,paper:false},[presentation,mode,spread,opacity,cut,displayStyle]);
+  const [dimensionLabels,setDimensionLabels]=useState(false);
+  const [direction,setDirection]=useState("Z"),[shade,setShade]=useState(true),[inspectPart,setInspectPart]=useState(false);
+  const appearance=useMemo(()=>presentation&&mode==="Geometry"?{spread,opacity,cut,direction,shade,inspectPart,paper:displayStyle==="Publication"}:{spread:0,opacity:1,cut:1,paper:false,direction:"Z",shade:false,inspectPart:false},[presentation,mode,spread,opacity,cut,displayStyle,direction,shade,inspectPart]);
   const [surfaceMenu,assignSurface]=useState<{target:BoundaryTarget;x:number;y:number}|null>(null);
   useEffect(()=>{present(false);measure(false);assignSurface(null);if(mode!=="Geometry")check(false);},[mode]);
   const [tool, changeTool] = useState<Tool>("select");
@@ -1128,14 +1130,14 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
       qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
-      setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
+      direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
       phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
       supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
     },
     VolumeCanvas: {
       canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
       wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
-      mesh, selected, hidden, light, tool, snap, rig, appearance, assignSurface, presentation, gridVisible,
+      mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
       activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
       trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,

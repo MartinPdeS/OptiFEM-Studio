@@ -3,9 +3,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 from math import gcd
-from inspect import signature
 import OptiFEM
-from OptiFEM.waveguide import Waveguide
 from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
 import numpy as np
@@ -85,6 +83,13 @@ def _planar_scores(*, result, project, quantity):
         samples.extend((fields[0]["values"], fields[1]["values"]))
     elif project.get("equations"):
         samples.extend(field["values"] for field in fields)
+    elif quantity == "Mode splitting":
+        # Both polarizations contribute. Their sum is invariant under a
+        # unitary rotation of an unresolved pair of normalized modes.
+        pair = [np.asarray(field["values"]) for field in fields if field["name"] in ("Mode 1 · |E|²", "Mode 2 · |E|²")]
+        if len(pair) != 2:
+            raise ValueError("Select two optical modes to refine their splitting.")
+        samples.append(pair[0] + pair[1])
     else:
         mode = quantity.split()[1] if quantity.startswith("Mode ") else "1"
         samples.append(next(field["values"] for field in fields if field["name"] == f"Mode {mode} · |E|²"))
@@ -302,7 +307,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 selection = ranking[: min(limit, 1500)].tolist()
                 step = f"Local · {len(selection)} cells"
             record = dict(mesh=result["meshId"], cells=selection)
-            if selection != "all" and hasattr(OptiFEM, "flux_metric"):
+            if selection != "all":
                 flux = _target_flux(result=result, quantity=quantity)
                 if flux:
                     # Store the relative tensors so reload and mesh preview
@@ -318,12 +323,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             continue
         # Re-evaluate the dominant regions after each solve. Alternate with
         # global refinement so untouched background cannot mask sensitivity.
-        if (
-            planar
-            and level % 2 == 0
-            and indicators.sum() > 0
-            and "refinement_seeds" in signature(Waveguide.mesh).parameters
-        ):
+        if planar and level % 2 == 0 and indicators.sum() > 0:
             centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
             strips = model.setdefault("adaptiveStrips", [[], []])
             previous_count = sum(map(len, strips))
@@ -407,6 +407,17 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                     item["meshSize"] *= 0.8
         else:
             resolution = model["study"]["res"]
+            if (
+                optical
+                and model.get("adaptiveMesh")
+                and dict(result["metrics"]).get("Optical interfaces") == "Quadratic"
+            ):
+                # A wavelength-driven mesh can already exceed the nominal
+                # resolution. Advance past the realized background spacing.
+                cells = np.asarray(result["cells"])
+                triangles = np.asarray(result["points"])[cells[np.asarray(result["labels"]) == 0]]
+                edges = np.linalg.norm(triangles - np.roll(triangles, 1, axis=1), axis=2)
+                resolution = max(resolution, max(model["w"], model["h"]) / np.quantile(edges, 0.8))
             maximum = OPTICAL_RESOLUTION_MAX if optical else 256
             if resolution >= maximum:
                 reason = "Resolution limit reached"

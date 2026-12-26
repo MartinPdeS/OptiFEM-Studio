@@ -59,6 +59,7 @@ class OpticalBudget:
     space for modal fields, serialization and the browser. The power laws
     approximate the strip study in tools/optical_benchmark.py and cannot
     predict fill-in or iteration counts for a particular geometry.
+    Cubic estimates extrapolate from quadratic data.
     """
 
     available: int

@@ -1,9 +1,9 @@
 """Studio HTTP and WebSocket integration tests."""
 
+import asyncio
+from time import monotonic, sleep
 from importlib.util import find_spec
-from inspect import signature
 from fastapi.testclient import TestClient
-import OptiFEM
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -61,12 +61,11 @@ def test_quality_pass(blank_project):
     blank_project["physics"] = dict(optical=False, electric="static", heat=False)
     blank_project["items"] = [dict(kind="circle", w=0.45, h=0.45, x=0, y=0, op="layer", mat=blank_project["bg"])]
     original = calculate(project=blank_project, solve=False)
-    if "quality_passes" in signature(OptiFEM.Waveguide.mesh).parameters:
-        assert min(original["quality"]) > 0.2
-        # A more finely sampled, offset circle still needs a local pass.
-        blank_project["study"]["res"] = 48
-        blank_project["items"][0].update(w=0.52, h=0.52, x=0.07, y=-0.04)
-        original = calculate(project=blank_project, solve=False)
+    assert min(original["quality"]) > 0.2
+    # A more finely sampled, offset circle still needs a local pass.
+    blank_project["study"]["res"] = 48
+    blank_project["items"][0].update(w=0.52, h=0.52, x=0.07, y=-0.04)
+    original = calculate(project=blank_project, solve=False)
     assert min(original["quality"]) < 0.1
     blank_project["qualityPasses"] = 1
     refined = calculate(project=blank_project, solve=False)
@@ -266,9 +265,6 @@ def test_worker_session():
 def test_ring_study():
     """Solve a ring, export a spectrum and reject unsafe study dimensions."""
     with TestClient(create_app()) as client:
-        if not client.get("/api/devices").json()["ring"]:
-            assert client.post("/api/section/ring",json={}).status_code==400
-            return
         project = dict(radius=5, width=450, gap=200, power=.2, tolerance=10)
         result=client.post("/api/section/ring", json=project)
         assert result.status_code==200
@@ -286,20 +282,17 @@ def test_laboratory_controls():
         studies = client.get("/api/devices").json()["laboratory"]
         route = "/api/section/laboratory"
         assert client.post(route, json={"study": "missing"}).status_code == 400
-        if studies:
-            assert len(studies) >= 8
-            assert client.post(route, json={"study": "trap", "parameters": {"power": -1}}).status_code == 400
-            result = client.post(route, json={"study": "trap", "parameters": {"power": 30}}).json()
-            assert result["parameters"]["power"] == 30
-            assert result["metrics"]["Depth (kBT)"] == pytest.approx(3.42632, rel=1e-5)
+        assert len(studies) >= 8
+        assert client.post(route, json={"study": "trap", "parameters": {"power": -1}}).status_code == 400
+        result = client.post(route, json={"study": "trap", "parameters": {"power": 30}}).json()
+        assert result["parameters"]["power"] == 30
+        assert result["metrics"]["Depth (kBT)"] == pytest.approx(3.42632, rel=1e-5)
 
 
 def test_periodic_bands():
     """Check cubic dispersion, field shape and bounded inputs."""
     with TestClient(create_app()) as client:
         route = "/api/section/bands"
-        if not client.get("/api/devices").json().get("bands"):
-            pytest.skip("Requires the 3D bands engine")
         for invalid in [{"cell":"missing"}, {"index":-1}, {"point":21}, {"cutoff":20}]:
             assert client.post(route, json=invalid).status_code == 400
         report = client.post(route, json={"index":1}).json()
@@ -312,8 +305,6 @@ def test_assembly_export():
     """Preserve subtraction, physical size and overlapping layers in STEP."""
     if find_spec("gmsh") is None:
         pytest.skip("Optional Gmsh")
-    if not hasattr(OptiFEM.CAD,"export_step"):
-        pytest.skip("Needs the assembly-enabled engine")
     box=dict(name="Plate",op="layer",kind="box",center=[0,0,0],size=[2,2,1])
     hole=dict(box,op="subtract",center=[0,0,0],size=[1,1,2])
     rib=dict(box,name="Rib",center=[1,0,0],size=[1,1,1])
@@ -324,9 +315,8 @@ def test_assembly_export():
         report=client.post(route+"assembly",json=[box,hole,rib]).json()
         assert report["volumes"]==pytest.approx([3.,1.])
         assert report["overlaps"][0]==pytest.approx([0,1,.5])
-        if hasattr(OptiFEM.CAD, "contact_areas"):
-            contact = client.post(route+"assembly", json=[box, dict(rib, center=[1.5, 0, 0])]).json()
-            assert contact["contacts"][0] == pytest.approx([0, 1, 1.0])
+        contact = client.post(route+"assembly", json=[box, dict(rib, center=[1.5, 0, 0])]).json()
+        assert contact["contacts"][0] == pytest.approx([0, 1, 1.0])
         output=client.post(route+"step",json=[box,hole,rib])
         assert output.headers["content-type"]=="model/step"
         assert output.content.startswith(b"ISO-10303-21;")
@@ -335,8 +325,6 @@ def test_assembly_export():
 def test_modal_experiment():
     """Expose the complex port matrix when installed with the new engine."""
     with TestClient(create_app()) as client:
-        if "converter" not in client.get("/api/devices").json()["laboratory"]:
-            pytest.skip("This engine predates the modal experiment.")
         response=client.post("/api/section/laboratory",json={"study":"converter","parameters":{"contrast":0}})
         assert response.status_code==200
         report=response.json()
@@ -349,8 +337,6 @@ def test_modal_experiment():
 def test_add_drop_spectrum():
     """Check that the temperature slice is exported at full resolution."""
     with TestClient(create_app()) as client:
-        if "add_drop" not in client.get("/api/devices").json()["laboratory"]:
-            pytest.skip("This engine predates the add-drop filter.")
         response = client.post("/api/section/laboratory", json={"study": "add_drop", "parameters": {"rise": 12}})
         assert response.status_code == 200
         report = response.json()
@@ -439,7 +425,6 @@ def test_contact_route():
     assert cells[1] > cells[0]
 
 
-@pytest.mark.skipif(not hasattr(OptiFEM, "inclusion_mesh"), reason="Requires the constrained section mesher")
 def test_adaptive_disk(blank_project):
     """Solve on a graded disk mesh and compare with a uniform electrostatic field."""
     blank_project.update(adaptiveMesh=True,physics=dict(optical=False,electric="static",heat=False))
@@ -449,3 +434,90 @@ def test_adaptive_disk(blank_project):
     assert min(result["quality"])>.1
     assert set(result["labels"])=={0,1}
     np.testing.assert_allclose(result["fields"][1]["values"],1e6,rtol=1e-8)
+
+
+def test_curved_splitting(blank_project):
+    """Refine the index gap directly on a two-polarization elliptical guide."""
+    blank_project.update(adaptiveMesh=True, w=6, h=5)
+    blank_project["physics"].update(heat=False, electric="off")
+    blank_project["study"].update(count=2, target=1.47)
+    blank_project["bg"].update(n=1.44)
+    blank_project["items"] = [dict(kind="ellipse", w=2.2, h=1.7, x=0, y=0, op="layer", mat=dict(blank_project["bg"], n=1.5))]
+    run = refine_study(project=blank_project, quantity="Mode splitting", levels=3)
+    result = run["data"]
+    assert dict(result["metrics"])["Optical interfaces"] == "Quadratic"
+    assert 0 < dict(result["observables"])["Mode splitting"] < 0.01
+    assert len(result["refinement"]["history"]) == 3
+
+
+def test_cubic_optical_study(blank_project):
+    """Expose the cubic field option only on capable engines."""
+    blank_project["physics"].update(heat=False, electric="off")
+    blank_project["study"].update(order=3, res=8)
+    result = calculate(project=blank_project, solve=True)
+    assert 3 in result["opticalOrders"]
+    assert dict(result["observables"])["Mode 1 Re(neff)"] == pytest.approx(np.sqrt(1.5**2 - (1.55 / 4)**2), rel=1e-6)
+
+
+def test_worker_recycling_and_cancellation(monkeypatch):
+    """Cross the 32-job lifetime, then disconnect a busy client and check reaping."""
+    created = []
+    spawn = asyncio.create_subprocess_exec
+
+    async def record_process(*args, **kwargs):
+        process = await spawn(*args, **kwargs)
+        created.append(process)
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", record_process)
+    model = dict(format=3, physics="heat", grid=[4, 4, 4], size=[4, 3, 2], items=[],
+                 bg=dict(k=1, q=1e12), temperature=300, sink="z_min")
+    with TestClient(create_app()) as client:
+        for index in range(33):
+            with client.websocket_connect("/api/run") as socket:
+                socket.send_json({"action": "solve", "project": model})
+                message = socket.receive_json()
+                while "stage" in message:
+                    message = socket.receive_json()
+                assert "result" in message
+                assert bool(message["result"].get("reusedThermalSystem")) == (index % 32 != 0)
+                assert socket.receive()["type"] == "websocket.close"
+        assert len(created) == 2 and created[0].returncode is not None
+        with client.websocket_connect("/api/run") as socket:
+            socket.send_json({"action": "solve", "project": dict(model, grid=[24, 24, 24], compute="cpu")})
+            assert "stage" in socket.receive_json()
+            socket.close()
+            deadline = monotonic() + 10
+            while created[-1].returncode is None and monotonic() < deadline:
+                sleep(0.01)
+            assert created[-1].returncode is not None
+        with client.websocket_connect("/api/run") as socket:
+            socket.send_json({"action": "solve", "project": model})
+            message = socket.receive_json()
+            while "stage" in message:
+                message = socket.receive_json()
+            assert "result" in message
+            assert socket.receive()["type"] == "websocket.close"
+    assert len(created) == 3
+    assert all(process.returncode is not None for process in created)
+
+
+def test_solver_failure_contract(monkeypatch, capsys):
+    """HTTP and worker clients receive identical guidance on a missed tolerance."""
+    from OptiFEM import ConvergenceError
+    import json
+    from optifem_studio import worker
+
+    def fail(**settings):
+        raise ConvergenceError("Residual 0.02 exceeds 1e-6")
+
+    monkeypatch.setattr("optifem_studio.server.calculate", fail)
+    monkeypatch.setattr(worker, "calculate", fail)
+    with TestClient(create_app()) as client:
+        response = client.post("/api/section/solve", json={"format": 2})
+    assert response.status_code == 400
+    cache = {"key": "discard"}
+    worker.execute(request={"action": "solve", "project": {"format": 2}}, cache=cache)
+    assert not cache
+    assert response.json() == json.loads(capsys.readouterr().out)
+    assert response.json()["diagnostic"]["parameter"] == "resolution"

@@ -110,8 +110,6 @@ def solve_equations(*, space, labels, equations, progress=None):
     operator=mixed.assemble(blocks=blocks)
     load=mixed.load(sources=sources)+surface
     if any(row.get("expression") for row in equations):
-        if not hasattr(fem,"reaction_system"):
-            raise ValueError("Update OptiFEM to use nonlinear equations.")
         if any(row["unit"]!="1" for row in equations):
             raise ValueError("Use unit 1 for dimensionless nonlinear fields.")
         rates={f"k{i+1}":_number(value=row.get("rate",1)) for i,row in enumerate(equations)}

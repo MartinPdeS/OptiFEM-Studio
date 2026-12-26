@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from inspect import signature
 from time import perf_counter
 import numpy as np
 import OptiFEM
@@ -215,8 +214,9 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         triangle_limit = min(triangle_limit, int(HISTORY_SAMPLES / (steps + 1)))
     elif optical:
         order, count = study["order"], study["count"]
-        if type(order) is not int or order not in (1, 2) or type(count) is not int or not 1 <= count <= 6:
-            raise ValueError("Choose optical order 1 or 2 and 1–6 modes.")
+        orders = OptiFEM.MaxwellSolver.supported_orders
+        if type(order) is not int or order not in orders or type(count) is not int or not 1 <= count <= 6:
+            raise ValueError(f"Choose optical order 1–{max(orders)} and 1–6 modes.")
         budget = OpticalBudget(
             available=available,
             fallback=fallback,
@@ -247,8 +247,6 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
             or any(not isinstance(axis, list) or len(axis) > 256 for axis in strips)
         ):
             raise ValueError("Provide up to 256 adaptive strips per axis.")
-        if "refinement_seeds" not in signature(Waveguide.mesh).parameters:
-            raise ValueError("Update OptiFEM or reselect a mesh preset to rebuild the adaptive strips.")
         for axis in strips:
             for coordinate in axis:
                 _number(value=coordinate, low=-0.5, high=0.5)
@@ -256,9 +254,9 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
             np.asarray(axis, dtype=float) * length * 1e-6 for axis, length in zip(strips, size)
         )
     # Repair cut triangles before spending the user's refinement budget.
-    if project["items"] and "quality_passes" in signature(Waveguide.mesh).parameters:
+    if project["items"]:
         sizing["quality_passes"] = 2
-    if project.get("adaptiveMesh") and "unstructured" in signature(Waveguide.mesh).parameters:
+    if project.get("adaptiveMesh"):
         sizing["unstructured"] = True
         if optical:
             sizing["mesh_wavelength"] = _number(value=study["wavelength"], low=1, high=1e8) * 1e-9
@@ -328,6 +326,7 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     )
     if budget:
         result["opticalBudget"] = budget.estimate(cells=len(space.cells))
+        result["opticalOrders"] = list(orders)
     result["quality"] = quality.tolist()
     result["seconds"] = perf_counter() - start
     if not solve:
@@ -439,8 +438,6 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
         _boundaries(solver=thermal, conditions=boundaries["heat"])
         thermal.add_heat_source(power_density=np.array([_number(value=data["q"]) for data in sources])[section.labels])
         if time is not None:
-            if not hasattr(thermal, "transient_problem"):
-                raise ValueError("This study requires an OptiFEM engine with transient heat support.")
             duration = _number(value=time["duration"], low=1e-6, high=1e12)
             steps = time["steps"]
             if len(space.cells) * (steps + 1) > HISTORY_SAMPLES:
@@ -506,10 +503,9 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 thermal.add_joule_heating(current=bias)
             temperature = thermal.solve()
     if bias is not None:
-        if hasattr(electrical, "boundary_error"):
-            mismatch = electrical.boundary_error(values=bias.values)
-            if mismatch is not None:
-                result.setdefault("boundaryError", {})["V"] = mismatch
+        mismatch = electrical.boundary_error(values=bias.values)
+        if mismatch is not None:
+            result.setdefault("boundaryError", {})["V"] = mismatch
         reaction_scale = float(np.abs(bias.reactions).sum())
         if reaction_scale > 0:
             result.setdefault("scaledResidual", {})["Electric"] = float(bias.residual / reaction_scale)
@@ -560,10 +556,9 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             observables.append(("Stored energy (J/m)", energy))
             metrics.append(["Stored energy", f"{energy:.6g} J/m"])
     if temperature is not None:
-        if hasattr(thermal, "boundary_error"):
-            mismatch = thermal.boundary_error(values=temperature.values)
-            if mismatch is not None:
-                result.setdefault("boundaryError", {})["K"] = mismatch
+        mismatch = thermal.boundary_error(values=temperature.values)
+        if mismatch is not None:
+            result.setdefault("boundaryError", {})["K"] = mismatch
         reaction_scale = float(np.abs(temperature.reactions).sum())
         if reaction_scale > 0:
             result.setdefault("scaledResidual", {})["Thermal"] = float(temperature.residual / reaction_scale)
@@ -627,6 +622,26 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
             bend_radius=_number(value=bend["radius"], low=0.001) * 1e-3,
             pml_thickness=_number(value=bend["absorber"], low=1e-4, high=min(size) * 0.49) * 1e-6,
         )
+    # Keep linear vertices for picking and result serialization. The optical
+    # solve can curve the same cell interfaces without reordering fields.
+    items = project["items"]
+    if (
+        order >= 2
+        and project.get("adaptiveMesh")
+        and items
+        and not project.get("qualityPasses")
+        and temperature is None
+        and bias is None
+        and all(item["kind"] in ("circle", "ellipse") and item["op"] == "layer" for item in items)
+        and tuple(section.space.region_names) == ("background", *(f"inclusion{i}" for i in range(len(items))))
+    ):
+        curved = OptiFEM.curve_inclusions(
+            space=section.space,
+            centers=np.array([[item["x"], item["y"]] for item in items]) * 1e-6,
+            radii=np.array([[item["w"], item["h"]] for item in items]) * 5e-7,
+        )
+        section = replace(section, space=curved)
+        metrics.append(["Optical interfaces", "Quadratic"])
     modes = section.solve(
         **options,
         iteration_callback=report_iteration if progress is not None else None,
@@ -682,6 +697,12 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
         fields.append(dict(name=label + " · |E|²", unit="V²/m²", values=np.sum(abs(electric) ** 2, axis=1).tolist()))
         for axis, component in zip("xyz", electric.T):
             fields.append(dict(name=label + " · |E" + axis + "|", unit="V/m", values=abs(component).tolist()))
+    if count == 2 and len(modes.effective_indices) == 2:
+        gap = modes.birefringence
+        metrics.append(["Mode splitting · |Δn|", f"{gap:.7g}"])
+        observables.append(("Mode splitting", gap))
+        if gap > 1e-8:
+            metrics.append(["Beat length", f"{modes.beat_length * 1e3:.6g} mm"])
     if count == 2 and operations == ["layer", "layer"] and len(modes.effective_indices) == 2:
         from OptiFEM.experiments import response
 

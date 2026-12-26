@@ -22,7 +22,8 @@ type Props = {
   tool: Tool;
   snap: boolean;
   presentation: boolean;
-  appearance: { spread: number; opacity: number; cut: number; paper: boolean };
+  dimensionLabels:boolean;
+  appearance: { direction:string;shade:boolean;inspectPart:boolean;spread: number; opacity: number; cut: number; paper: boolean };
   measuring: boolean;
   assign: (value: BoundaryTarget, x: number, y: number) => void;
   rig: StudioCamera;
@@ -81,7 +82,7 @@ export function Cad(props: Props) {
     const gridLines: T.GridHelper[] = [];
     // Only shade the geometry preview. The quantitative renderer never uses this pass.
     const occlusion =
-      props.presentation && renderer.extensions.has("EXT_color_buffer_float")
+      props.presentation && props.appearance.shade && renderer.extensions.has("EXT_color_buffer_float")
         ? new SSAOPass(scene, cam, 1, 1, 16)
         : null;
     if (occlusion) {
@@ -99,8 +100,9 @@ export function Cad(props: Props) {
         el.style.left = (location.x + 1) * 50 + "%";
         el.style.top = (1 - location.y) * 50 + "%";
       }
-      renderer.render(scene, cam);
-      if (occlusion && canvas.width && canvas.height) {
+      // SSAOPass multiplies the shaded color already on screen.
+      renderer.render(scene,cam);
+      if (occlusion && canvas.width && canvas.height && !handlers.current.appearance.inspectPart && handlers.current.appearance.opacity===1) {
         occlusion.setSize(canvas.width, canvas.height);
         // Screen output bypasses the composer buffers.
         occlusion.render(renderer, occlusion.ssaoRenderTarget, occlusion.blurRenderTarget, 0, false);
@@ -228,13 +230,22 @@ export function Cad(props: Props) {
         depthWrite: !ghost,
       });
       const solid = new T.Mesh(g, material);
+      material.shadowSide = T.BackSide;
       solid.castShadow = solid.receiveShadow = mode === "Geometry" && !ghost;
       solid.userData.item = i;
       if (!fittedGroup) {
         solid.position.set(...s.center);
         solid.rotation.z = ((s.angle ?? 0) * Math.PI) / 180;
       }
-      solid.userData.initialZ = solid.position.z;
+      solid.userData.origin = solid.position.clone();
+      // Back faces of the expanded shell leave a continuous silhouette even on smooth solids.
+      if (active && !physics) {
+        const shell=new T.Mesh(g,new T.MeshBasicMaterial({color:light?0x006cb0:0x85e4ff,side:T.BackSide,depthWrite:false}));
+        const extent=new T.Box3().setFromBufferAttribute(g.getAttribute("position") as T.BufferAttribute).getSize(new T.Vector3());
+        shell.scale.set(...extent.toArray().map(length=>1+Math.min(.15,.006*size/Math.max(1e-10,length))) as Vec);
+        shell.raycast=()=>{};
+        solid.add(shell);
+      }
       solid.userData.layer = layer;
       scene.add(solid);
       objects.push(solid);
@@ -249,7 +260,7 @@ export function Cad(props: Props) {
             }),
           ),
         );
-      if (manipulating && tool === "scale") {
+      if (editing && selected === i && (tool === "scale" || props.dimensionLabels)) {
         const round = s.kind === "sphere" || s.kind === "cylinder" || s.revolved;
         for (let k = 0; k < 3; k++) {
           if (round && (k === 1 || (k === 2 && s.kind === "sphere"))) continue;
@@ -1083,15 +1094,22 @@ export function Cad(props: Props) {
     };
     refresh.current = () => {
       if (!handlers.current.presentation) return;
-      const { spread, opacity, cut } = handlers.current.appearance;
+      const { spread, opacity, cut, direction, inspectPart } = handlers.current.appearance;
       renderer.clippingPlanes = cut < 1 ? [new T.Plane(new T.Vector3(0, 0, -1), p.size[2] * (cut - 0.5))] : [];
-      for (const obj of objects) {
+      const center=new T.Vector3();
+      for(const obj of objects)center.add(obj.userData.origin);
+      center.divideScalar(Math.max(1,objects.length));
+      for (const [rank,obj] of objects.entries()) {
         const material = obj.material as T.MeshStandardMaterial;
-        obj.position.z =
-          obj.userData.initialZ + spread * size * ((obj.userData.layer - 1) / Math.max(1, layers.length - 1) - 0.5);
-        material.opacity = opacity;
-        material.transparent = opacity < 1;
-        material.depthWrite = opacity === 1;
+        obj.position.copy(obj.userData.origin);
+        const radial=obj.position.clone().sub(center);
+        const distance=objects.length>1?spread*size*(rank/(objects.length-1)-.5):0;
+        if(direction==="Radial" && radial.lengthSq()>1e-20) obj.position.addScaledVector(radial.normalize(),spread*size*.4);
+        else obj.position.setComponent(direction==="Radial"?2:"XYZ".indexOf(direction),obj.position.getComponent(direction==="Radial"?2:"XYZ".indexOf(direction))+distance);
+        material.opacity = inspectPart && selected>=0 ? obj.userData.item===selected?1:Math.min(.14,opacity) : opacity;
+        material.transparent = material.opacity < 1;
+        material.depthWrite = !material.transparent;
+        obj.castShadow=!material.transparent;
       }
       draw();
     };
@@ -1164,6 +1182,8 @@ export function Cad(props: Props) {
     props.presentation,
     props.measuring,
     props.appearance.paper,
+    props.appearance.shade,
+    props.dimensionLabels,
     !!props.mark,
   ]);
   useLayoutEffect(() => refresh.current(), [props.appearance]);

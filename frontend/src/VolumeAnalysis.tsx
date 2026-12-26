@@ -74,8 +74,12 @@ export function VolumeAnalysis({ state }: { state: Props }) {
               aria-pressed={!cutNormal && axis === i}
               key={a}
               onClick={() => {
+                if(view==="Slice" && options.cross){
+                  const sections=axes.map((_,k)=>k===axis?sample/1000:options.sections?.[k]??.5);
+                  move(sections[i]);
+                  configure({...options,sections,normal:undefined});
+                }else configure({ ...options, normal: undefined });
                 orient(i);
-                configure({ ...options, normal: undefined });
               }}
             >
               {a.toUpperCase()}

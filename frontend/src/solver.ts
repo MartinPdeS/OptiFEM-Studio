@@ -63,6 +63,33 @@ export function solveTiming(model: Project | Volume, cells: number, measured?: n
 const previews = new Map<string, string>();
 const maxCharacters = 4 * 1024 * 1024;
 
+type JobMessage<T> =
+  | { stage: string }
+  | { sample: Result }
+  | { result: T & { resources?: unknown } }
+  | { error: string; diagnostic?: Diagnostic };
+
+function decodeMessage<T>(raw: string): JobMessage<T> {
+  const message = JSON.parse(raw);
+  if (!message || typeof message !== "object" || Array.isArray(message) ||
+      ["result", "stage", "sample", "error"].filter(key => Object.hasOwn(message, key)).length !== 1)
+    throw Error("Invalid solver message.");
+  if ("error" in message) {
+    const d = message.diagnostic;
+    if (typeof message.error !== "string" || !message.error.trim() ||
+        (d !== undefined && (!d || typeof d.title !== "string" || typeof d.detail !== "string" ||
+          (d.advice !== undefined && typeof d.advice !== "string") ||
+          (d.parameter !== undefined && !["duration", "resolution", "model"].includes(d.parameter)))))
+      throw Error("Invalid solver diagnostic.");
+  } else if ("stage" in message) {
+    if (typeof message.stage !== "string") throw Error("Invalid solver progress.");
+  } else {
+    const data = message.sample ?? message.result;
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid solver output.");
+  }
+  return message;
+}
+
 export function runJob<T>(
   project: object,
   action: "solve" | "mesh" | "refine" | "track",
@@ -94,13 +121,21 @@ export function runJob<T>(
     socket.onopen = () => socket.send(request);
     socket.onmessage = (event) => {
       if (signal.aborted) return;
-      const msg = JSON.parse(event.data);
-      if (msg.sample && sample) {
-        try { sample(msg.sample); } catch(error) { reject(error); socket.close(); }
+      let msg: JobMessage<T>;
+      try {
+        msg = decodeMessage<T>(event.data);
+        if ("sample" in msg) {
+          if (!sample || action !== "track") throw Error("Unexpected solver sample.");
+          return sample(msg.sample);
+        }
+        if ("stage" in msg) return progress(msg.stage);
+      } catch (error) {
+        reject(error);
+        socket.close();
+        return;
       }
-      if (msg.stage) progress(msg.stage);
-      if (msg.error) reject(new SolverError(msg.error, msg.diagnostic));
-      if (msg.result) {
+      if ("error" in msg) return reject(new SolverError(msg.error, msg.diagnostic));
+      if ("result" in msg) {
         if (action === "mesh" && !msg.result.resources && event.data.length + request.length <= maxCharacters) {
           previews.set(request, event.data);
           let size = 0;
