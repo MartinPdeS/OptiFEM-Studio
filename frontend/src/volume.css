@@ -193,15 +193,9 @@
 @media (max-width: 800px) {
 }
 .vol {
-  --glass: #16212ee8;
-  --stage: #0a1019;
-  --glow: #1b2b40;
-  --panel: #131b26;
-  --base: #0d141e;
-  --line: #253245;
-  --raised: #1b2737;
-  --mute: #9badc3;
-  --ink: #e0eaf8;
+  --glass: #181c21e8;
+  --stage: #101215;
+  --glow: #303239;
   background: var(--base);
   color: var(--ink);
   font-variant-numeric: tabular-nums;

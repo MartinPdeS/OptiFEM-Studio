@@ -228,7 +228,7 @@ def test_planar_workspace(*, page):
     page.locator('.model2 input[aria-label="Object name"]').wait_for()
     assert page.get_by_label("Object name", exact=True).input_value() == "Neck"
     bounds = section.bounding_box()
-    scale = min((bounds["width"] - 325 - 86) / 3.2, (bounds["height"] - 182) / 2)
+    scale = min((bounds["width"] - 325 - 86) / 3.2, (bounds["height"] - 238) / 2)
     x = bounds["x"] + center["x"] + scale * 0.4
     y = bounds["y"] + center["y"]
     page.mouse.move(x, y, steps=6)
@@ -294,13 +294,13 @@ def test_planar_workspace(*, page):
     assert not page.get_by_role("button", name="Add physics", exact=True).count()
     workspace = page.locator(".work2:visible")
     assert workspace.get_attribute("data-physics") == "joule"
-    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')")
+    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')")
     choices = page.get_by_role("group", name="Available physics")
     assert "Temperature T" in equations.inner_text()
     choices.get_by_role("button", name="Replace DC conduction with Electrostatics").click()
     assert workspace.get_attribute("data-physics") == "coupled"
     assert page.locator(".studio-bar").get_attribute("data-physics") == "coupled"
-    assert workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") != joule_color
+    assert workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')") != joule_color
     assert "ε∇V" in equations.inner_text() and "σ|∇V|²" not in equations.inner_text()
     choices.get_by_role("button", name="Replace Electrostatics with DC conduction").click()
     choices.get_by_role("button", name="Optical modes").press("Space")
@@ -416,7 +416,8 @@ def test_planar_workspace(*, page):
     assert probe_tool.get_attribute("aria-pressed") == "false"
     coordinate = page.locator(".probe-location input").first
     initial_x = coordinate.input_value()
-    target = {"x": bounds["width"] * 0.62, "y": bounds["height"] * 0.5}
+    visible_width = page.locator(".float-panel").bounding_box()["x"] - bounds["x"]
+    target = {"x": visible_width * 0.62, "y": bounds["height"] * 0.5}
     canvas.click(position=target)
     assert coordinate.input_value() == initial_x
     probe_tool.click()
@@ -430,7 +431,7 @@ def test_planar_workspace(*, page):
     page.get_by_text("Draw path", exact=True).click()
     bounds = canvas.bounding_box()
     for horizontal, vertical in [(0.45, 0.4), (0.5, 0.5), (0.55, 0.4)]:
-        canvas.click(position={"x": bounds["width"] * horizontal, "y": bounds["height"] * vertical})
+        canvas.click(position={"x": visible_width * horizontal, "y": bounds["height"] * vertical})
     path_label = page.locator(".profile header small").first.inner_text()
     assert "µm" in path_label, (path_label, bounds)
     with TemporaryDirectory() as folder:
@@ -474,7 +475,7 @@ def test_editor_workflows(*, page):
     page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
     workspace = page.locator(".work2:visible")
     assert workspace.get_attribute("data-physics") == "joule"
-    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--accent')")
+    joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')")
     page.goto(url.split("?")[0])
     for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
         search.fill(example)
@@ -485,7 +486,13 @@ def test_editor_workflows(*, page):
         assert bar.get_by_role("button", name="Workspace home").count() == 1
         for width in (320, 390, 800, 901, 1024, 1366):
             page.set_viewport_size({"width": width, "height": 800})
-            bar.locator(".studio-tools").wait_for(state="visible" if width > 900 else "detached")
+            dock = page.locator('[data-dock="true"]:visible')
+            dock.wait_for()
+            if width > 900:
+                assert dock.bounding_box()["y"] > 400
+                assert dock.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                if width >= 1151:
+                    assert bar.locator(".file-actions span:visible").count() >= 4
             assert bar.evaluate("""header => {
                 const title = header.querySelector(".project-title input").getBoundingClientRect();
                 const solve = header.querySelector(".primary").getBoundingClientRect();
@@ -497,18 +504,18 @@ def test_editor_workflows(*, page):
                     title.right <= solve.left && Math.abs(title.top - solve.top) <= 3 &&
                     solve.right <= innerWidth && header.clientHeight < 85;
             }"""), (example, width)
-            assert bar.evaluate("el => [...el.querySelectorAll('.studio-tools')].every(t => t.scrollWidth <= t.clientWidth + 1)")
             for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
                 assert bar.get_by_role("button", name=action, exact=True).is_visible()
         rail = page.get_by_role("group", name="Workspace", exact=True)
+        assert rail.get_attribute("data-compact") == "true"
+        rail.get_by_role("button", name="Expand navigation").click()
         expanded_width = rail.bounding_box()["width"]
         assert rail.bounding_box()["height"] > expanded_width
         rail.get_by_role("button", name="Collapse navigation").click()
         assert rail.bounding_box()["width"] < expanded_width
         assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
         assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
-        rail.get_by_role("button", name="Expand navigation").click()
-        assert rail.bounding_box()["width"] == expanded_width
+
         for destination in ("Geometry", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
             assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
         assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
@@ -766,7 +773,7 @@ def test_editor_workflows(*, page):
             choices.get_by_role("button", name="Joule heating", exact=True).press("Enter")
             assert "ρ(T)" not in equations.inner_text() and not slope.count()
             assert page.locator(".work3").get_attribute("data-physics") == "joule"
-            assert page.locator(".work3").evaluate("el => getComputedStyle(el).getPropertyValue('--accent')") == joule_color
+            assert page.locator(".work3").evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')") == joule_color
             assert "σ|∇V|²" in equations.inner_text()
             bias = page.get_by_label("Terminal bias", exact=True)
             temperature = page.get_by_label("Heat sink temperature", exact=True)
@@ -1022,7 +1029,7 @@ def test_editor_workflows(*, page):
 def test_picking(*, browser, errors):
     """Exercise picking."""
     # The 1298 px canvas leaves a 325 px safe area in the initial frame.
-    comb = browser.new_page(viewport={"width": 1386, "height": 706})
+    comb = browser.new_page(viewport={"width": 1360, "height": 712})
     comb.on("pageerror", lambda error: errors.append(str(error)))
     comb.goto(url + "&example=Comb%20capacitor")
     viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
@@ -2176,6 +2183,13 @@ def test_floating_inspectors(*, page, query, volume):
     bounds = drawing.bounding_box()
     camera = page.get_by_role("button", name="Reset isometric view" if volume else "Fit view", exact=True)
     camera_bounds = camera.bounding_box()
+    if volume:
+        z_axis = page.locator(".orientation-axes g").last
+        z_axis.wait_for()
+        page.get_by_role("button", name="Look along z", exact=True).click()
+        z_axis.wait_for(state="hidden")
+        camera.click()
+        z_axis.wait_for()
     sidebar = panel.bounding_box()
     assert sidebar["height"] == bounds["height"]
     assert sidebar["x"] + sidebar["width"] == bounds["x"] + bounds["width"]

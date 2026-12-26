@@ -4,7 +4,6 @@ import {
 } from "lucide-react";
 import { palettes } from "./fieldScale";
 import { PlaneControl } from "./plane";
-import { StudioTools } from "./StudioBar";
 import { contactNames } from "./project3";
 import { Check, NumberBox, Choice } from "./controls";
 import { views } from "./volumeView";
@@ -14,7 +13,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeTools"];
 
 export function VolumeTools({ state }: { state: Props }) {
   const {
-    mode, toolbar, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
+    mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
     snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
     qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
     show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
@@ -23,8 +22,7 @@ export function VolumeTools({ state }: { state: Props }) {
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
   return <>
-    <StudioTools target={mode === "Geometry" || mode === "Mesh" ? toolbar : null}>
-    <div className="v-tools" data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
+    <div className="v-tools" data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
         <fieldset className="cad-tools" disabled={presentation}>
           {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
@@ -118,7 +116,6 @@ export function VolumeTools({ state }: { state: Props }) {
         </button>
       )}
     </div>
-    </StudioTools>
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
       <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
       <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>

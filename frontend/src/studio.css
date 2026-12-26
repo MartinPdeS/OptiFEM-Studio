@@ -1,13 +1,4 @@
 :root {
-  --base: #0d1117;
-  --panel: #171d25;
-  --area: #10161e;
-  --line: #2c3542;
-  --raised: #202934;
-  --blue: #83c9ff;
-  --tint: #1d3852;
-  --ink: #e7edf5;
-  --mute: #9aaabc;
   --right: 314px;
 }
 :root.light {

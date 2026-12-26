@@ -1,5 +1,5 @@
 import { CameraPath } from "./CameraPath";
-import { CameraTools } from "./CameraTools";
+import { CameraTools, OrientationAxes } from "./CameraTools";
 import { formatQuantity } from "./quantities";
 import { Swipe } from "./ResultTools";
 import { locate } from "./tetra";
@@ -224,6 +224,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
         </>
       )}
     </div>
+      {webgl && cad && !presentation && <OrientationAxes rig={rig}/>}
       {webgl && (
         <CameraTools focus={key=>rig.focus(key)}>
           <span className="view-separator"/>

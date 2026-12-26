@@ -93,7 +93,6 @@ function refinementMetric(model:Volume){
 export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
   const [sensitivity,check]=useState(false);
   const designListener=useRef<DraftListener>(null);
-  const [toolbar, mountToolbar] = useState<HTMLDivElement | null>(null);
   const session = initial?.state;
   const [draft, set] = useState<Volume>(
     () =>
@@ -1093,7 +1092,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   return {
     shell: {
-      modelKind, left, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
+      modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
       browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1129,7 +1128,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
-      mode, toolbar, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
+      mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
       snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
       qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
@@ -1163,7 +1162,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
   const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
-    modelKind, left, menu, assignSurface, addMenu, mountToolbar, load, orient, move, light,
+    modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
     browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1203,7 +1202,6 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
       {mini && <Application initial={mini} close={()=>launch(undefined)}/>}
       <StudioBar
         dimension="3D"
-        mountActions={mountToolbar}
         onNew={() => {
           if (!window.confirm("Start a blank 3D project? This replaces the current volume and its results.")) return;
           load(preset("Blank volume"));

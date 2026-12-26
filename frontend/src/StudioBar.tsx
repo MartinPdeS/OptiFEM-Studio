@@ -1,5 +1,4 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
-import { createPortal } from "react-dom";
 import type { physicsMarks } from "./modes";
 import { FolderOpen, Keyboard, Library, Moon, Plus, Save, Sun } from "lucide-react";
 
@@ -11,12 +10,6 @@ function subscribeDesktop(notify: () => void) {
 
 export function useDesktop() {
   return useSyncExternalStore(subscribeDesktop, () => desktop.matches);
-}
-
-// Move the same controls between the header and canvas without duplicating actions.
-export function StudioTools({ target, children }: { target: HTMLElement | null; children: ReactNode }) {
-  const wide = useDesktop();
-  return wide && target ? createPortal(<div className="studio-tools">{children}</div>, target) : children;
 }
 
 type BarProps = {
@@ -58,6 +51,7 @@ export function StudioBar({
           <source media="(min-width: 1151px)" srcSet={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} />
           <img src="/assets/favicon.svg" alt="OptiFEM" />
         </picture>
+        <small>Studio</small>
       </button>
       <div className="project-title">
         <span className="dimension" data-dimension={dimension}>{dimension}</span>

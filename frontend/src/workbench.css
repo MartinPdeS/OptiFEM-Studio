@@ -596,21 +596,23 @@
 [data-physics="equations"] { --dark-accent: #a3c6d9; --light-accent: #395e75; }
 
 [data-physics] {
-  --accent: var(--dark-accent, #65c8ff);
+  --physics-accent: var(--dark-accent, #65c8ff);
+  --accent: #ffb079;
   --tint: color-mix(in srgb, var(--accent) 15%, var(--panel));
   --on-accent: #101723;
   accent-color: var(--accent);
 }
 .light [data-physics] {
-  --accent: var(--light-accent, #0260a1);
+  --physics-accent: var(--light-accent, #0260a1);
+  --accent: #a14312;
   --on-accent: #fff;
   --tint: color-mix(in srgb, var(--accent) 11%, var(--panel));
 }
 :is(.work2, .work3) {
-  --blue: #65c8ff;
+  --blue: #ffb079;
 }
 .light :is(.work2, .work3) {
-  --blue: #0260a1;
+  --blue: #a14312;
 }
 .studio-bar .project-title .dimension {
   color: var(--dimension-color, var(--accent, var(--mute)));
@@ -622,7 +624,7 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--physics-accent);
   font-size: 12px;
 }
 .physics-mark svg {
@@ -637,7 +639,7 @@
   background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 .work3 .v-canvas {
-  background: radial-gradient(ellipse at 48% 42%, color-mix(in srgb, var(--accent) 5%, var(--glow)), var(--stage) 77%);
+  background: radial-gradient(ellipse at 40% 47%, var(--glow), var(--stage) 70%);
 }
 .work2 .viewport canvas {
   background-color: color-mix(in srgb, var(--accent) 3%, var(--area));

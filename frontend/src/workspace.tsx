@@ -953,7 +953,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     },
     PlanarTools: {
       dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
-      locked, open, remove, active, toolbar, view, tools, tool, measure, setTool, snap, snapping, result,
+      locked, open, remove, active, view, tools, tool, measure, setTool, snap, snapping, result,
       focus, field, setField, compare, surfaceSupport, phaseAvailable, alternate, display, representation,
       vector, current, vectors, arrows, texture, flowLines, showFlow, overlay, setOverlay, setTexture, map,
       palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
