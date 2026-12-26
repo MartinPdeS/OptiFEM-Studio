@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-26
+
 - Organize 97 examples as editable YAML models with local thumbnails and a validated catalog compiler. Add three guided investigations.
 - Require OptiFEM 0.34 and use its optical tracker for sweeps and mesh refinement. Report measured overlap only after a comparison.
 - Show changes in modal indices and polarization splitting over the last two refinements.
@@ -265,7 +267,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.28.0
 [0.27.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.27.0
 [0.26.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.26.0
 [0.25.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.25.0
