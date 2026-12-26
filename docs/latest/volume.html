@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.25.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.26.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=c0aa8791"></script>
+    <script src="_static/documentation_options.js?v=6dfaf75d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.26.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.25.0" />
+  <meta name="docsearch:version" content="0.26.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -595,12 +595,12 @@ The unit updates when you press Enter or leave the field. Project files
 and solver inputs keep their original units.</p>
 <p>The top bar shows the dimension and editable project name. Click the
 OptiFEM logo to return home. <strong>Open</strong> loads a project and <strong>Save</strong>
-downloads an .ofem file. Use the tabs above the canvas to move between tasks. On a narrow
-screen, scroll below the canvas to edit the current selection.
+downloads an .ofem file. Select a workspace in the navigation rail. On a narrow
+screen the navigation moves above the canvas.
 <strong>Checks</strong> groups findings by destination. Select a finding to open
 the relevant settings. After solving, <strong>Runs</strong> opens saved solutions
 and derived fields. <strong>Publish</strong> is available in <strong>Results</strong>.</p>
-<p>The six workspaces share a resizable panel. Draw the model in
+<p>Inspectors float above the model. Draw the model in
 <strong>Geometry</strong>. Open <strong>Physics</strong> to choose equations and
 boundary conditions. In <strong>Materials</strong>, select a region and open the
 <a class="reference internal" href="materials.html"><span class="doc">material library</span></a> to assign properties. <strong>Mesh</strong> controls resolution, <strong>Study</strong> configures
@@ -992,9 +992,13 @@ The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use <strong>Slice</strong> with
 <strong>Raw elements</strong> to inspect discontinuous cell data.</p>
-<p>Use the chevron at the panel edge or Shift+F to minimize and restore
-the panel without resetting its width. On a phone the same control
-sits below the viewport. The active measurement tab collapses its
+<p>Drag an inspector by its title and resize it from the left edge.
+Studio remembers the position and width for each workspace in this
+browser. Double-click the title to reset them. Use the title button
+or Shift+F to minimize or restore the inspector. Mesh starts with the
+presets on the canvas. In <strong>Elements</strong>, select a solid to adjust its
+spacing directly. Open <strong>Mesh settings</strong> for axis intervals, quality
+and convergence controls. The active measurement tab collapses its
 drawer independently.</p>
 <p>The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
 right-drag to pan. Moving a slice or changing a threshold preserves the
@@ -1030,7 +1034,15 @@ request starts at 958,464 tetrahedra before fitting. For eligible steady
 CPU and automatic studies, Studio measures available RAM and reserves
 two thirds for other work. It checks the remaining allowance before
 meshing and during fitting. CPU solves use matrix-free products above
-200,000 elements. Select <strong>Adaptive</strong> to prioritize geometry and flux jumps.
+200,000 elements. Select <strong>Adaptive</strong> to prioritize geometry and flux jumps.</p>
+<p>With automatic feature sizing, separated vertical cylinders in heat,
+electrostatics, current and Joule studies can share a triangulated
+cross-section. Studio sweeps it through the cylinder ends, preserving the
+interfaces. Changing only axial dimensions or materials can reuse the
+section. Wall layers and more complex solids use the standard volume
+mesher. During scalar refinement, differences in normal flux across faces
+guide the direction of edge splits. Check convergence of the quantity
+you need even when mesh quality looks good.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra.
 Direct scalar solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using

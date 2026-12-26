@@ -50,13 +50,13 @@ and solver inputs keep their original units.
 
 The top bar shows the dimension and editable project name. Click the
 OptiFEM logo to return home. **Open** loads a project and **Save**
-downloads an .ofem file. Use the tabs above the canvas to move between tasks. On a narrow
-screen, scroll below the canvas to edit the current selection.
+downloads an .ofem file. Select a workspace in the navigation rail. On a narrow
+screen the navigation moves above the canvas.
 **Checks** groups findings by destination. Select a finding to open
 the relevant settings. After solving, **Runs** opens saved solutions
 and derived fields. **Publish** is available in **Results**.
 
-The six workspaces share a resizable panel. Draw the model in
+Inspectors float above the model. Draw the model in
 **Geometry**. Open **Physics** to choose equations and
 boundary conditions. In **Materials**, select a region and open the
 :doc:`material library <materials>` to assign properties. **Mesh** controls resolution, **Study** configures
@@ -472,9 +472,13 @@ Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use **Slice** with
 **Raw elements** to inspect discontinuous cell data.
 
-Use the chevron at the panel edge or Shift+F to minimize and restore
-the panel without resetting its width. On a phone the same control
-sits below the viewport. The active measurement tab collapses its
+Drag an inspector by its title and resize it from the left edge.
+Studio remembers the position and width for each workspace in this
+browser. Double-click the title to reset them. Use the title button
+or Shift+F to minimize or restore the inspector. Mesh starts with the
+presets on the canvas. In **Elements**, select a solid to adjust its
+spacing directly. Open **Mesh settings** for axis intervals, quality
+and convergence controls. The active measurement tab collapses its
 drawer independently.
 
 The 3D views share a camera. Drag to orbit, use the wheel to zoom, and
@@ -516,6 +520,15 @@ CPU and automatic studies, Studio measures available RAM and reserves
 two thirds for other work. It checks the remaining allowance before
 meshing and during fitting. CPU solves use matrix-free products above
 200,000 elements. Select **Adaptive** to prioritize geometry and flux jumps.
+
+With automatic feature sizing, separated vertical cylinders in heat,
+electrostatics, current and Joule studies can share a triangulated
+cross-section. Studio sweeps it through the cylinder ends, preserving the
+interfaces. Changing only axial dimensions or materials can reuse the
+section. Wall layers and more complex solids use the standard volume
+mesher. During scalar refinement, differences in normal flux across faces
+guide the direction of edge splits. Check convergence of the quantity
+you need even when mesh quality looks good.
 Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra.
 Direct scalar solves, feedback and transient studies keep the 12,000 and
 100,000 limits. The mesh panel compares assembly work with the Medium grid using

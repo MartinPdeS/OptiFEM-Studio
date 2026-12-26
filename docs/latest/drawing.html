@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.25.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.26.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=c0aa8791"></script>
+    <script src="_static/documentation_options.js?v=6dfaf75d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.26.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.25.0" />
+  <meta name="docsearch:version" content="0.26.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -582,10 +582,10 @@ Hold Command on macOS or Ctrl on Windows or Linux and drag a corner
 to resize. On touchscreens, drag the corner directly.
 Center, reflect or rotate the selection with the buttons below its
 name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
-Press F to fit the view. Click the chevron on the panel divider
-or press Shift+F to minimize or restore the panel. On narrow screens
-use the strip below the canvas. The panel stays minimized when
-changing tabs or solving. Click the active measurement tab to
+Press F to fit the view. Drag the inspector by its title and resize
+from the inner edge. Double-click the title to restore its position.
+Use the title button or Shift+F to minimize or restore the inspector.
+Mesh remembers its own open state. Click the active measurement tab to
 collapse its drawer independently.
 <strong>Duplicate</strong> creates a copy and Ctrl/Cmd+Z undoes an edit.</p></li>
 <li><p>Each new layer replaces earlier materials where they overlap.
@@ -643,12 +643,19 @@ peak has no percentage view.</p>
 <section id="inspect-the-mesh-and-field">
 <h2>Inspect the mesh and field<a class="headerlink" href="#inspect-the-mesh-and-field" title="Link to this heading">#</a></h2>
 <p>Open <strong>Mesh</strong> and choose <strong>Coarse</strong>, <strong>Medium</strong>, <strong>Fine</strong> or <strong>Extra Fine</strong> under
-<strong>Resolution</strong>. Studio updates the mesh automatically. Steady 2D heat and electrical presets request 24, 64, 128 or 256 intervals
+the model. Click a triangle to refine its region with <strong>+</strong> and <strong>−</strong>.
+Open <strong>Mesh settings</strong> for resolution, quality and convergence controls.
+Studio updates the mesh automatically. Steady 2D heat and electrical presets request 24, 64, 128 or 256 intervals
 on the longer side. In <strong>Current bottleneck</strong> this gives 20,480 triangles
 on Fine and 81,920 on Extra Fine. The fitted geometry determines the actual
 count. Flow and optical presets use smaller grids. If the requested density
 exceeds the preview budget, Studio shows the reduced resolution before solving.</p>
 <p class="rubric">Adaptive 2D meshes</p>
+<p>For separated circular or elliptical inclusions, <strong>Adaptive</strong> can fit
+triangles directly to sampled outlines and grade the spacing away from
+them. Optical studies also use the wavelength in each material and its
+absorption length scale. Inspect both sides of narrow gaps before solving.
+Overlapping outlines and unsupported shapes retain the fitted grid path.</p>
 <p>Open <strong>Particle flow cell</strong>, select <strong>Mesh → Adaptive</strong>, choose <strong>Standard</strong>
 and press <strong>Solve</strong>. Open <strong>Checks → Adaptive refinement</strong> to compare the
 element count, pressure drop and particle sensitivity. To return to a
@@ -890,7 +897,7 @@ Check mesh sensitivity near the corners.</p></li>
 <section id="working-with-projects">
 <h2>Working with projects<a class="headerlink" href="#working-with-projects" title="Link to this heading">#</a></h2>
 <p>Open projects side by side in separate tabs. Edit the active drawing’s
-name in its tab. Drag a divider to resize a panel. The keyboard button
+name in its tab. The keyboard button
 lists shortcuts. Save each project before refreshing the page.
 Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.</p>
