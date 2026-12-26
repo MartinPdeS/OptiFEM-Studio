@@ -14,9 +14,17 @@ Edit React and TypeScript in `frontend/src`. Commit the rebuilt bundle under
 `optifem_studio/assets` so users can install the wheel without Node.js.
 Keep finite element kernels in the separate OptiFEM engine.
 
-For a new volume, add its catalog entry and model to `frontend/src/solid.ts`.
-Run `make previews` to solve examples and regenerate the thumbnails, then
-`make frontend`. Inspect the results, units and resolution.
+Built-in examples live in `examples/<name>/example.yml`, with their thumbnail
+in the same folder. Copy an existing example of the same kind, assign a unique
+name and catalog order, and update the model, description and caption. Use
+`schema_version: 1`; the field mapping is in `examples/schema-fields.json`.
+Model values use Studio's editor units and project validation rules; see the
+example catalog section of the developer guide before changing inputs.
+
+Run `make previews` to solve examples and regenerate thumbnails, then
+`make frontend`. To refresh one thumbnail, first compile the examples, run
+`cd frontend && python previews.py --example "Directional coupler"`, then
+compile again and build the frontend. Inspect the results, units and resolution.
 
 Run `make serve` in one terminal and `make screenshots` in another to
 refresh the illustrated guide from the local server. Use the same

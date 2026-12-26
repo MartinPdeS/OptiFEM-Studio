@@ -3,6 +3,7 @@
 import json
 import sys
 from importlib.util import find_spec
+from OptiFEM import ModeTracker, ModeSweepError
 from optifem_studio.builder import calculate
 from optifem_studio.diagnostics import solver_failure
 from optifem_studio.refinement import refine_study
@@ -36,12 +37,18 @@ def execute(*, request, cache):
             models = request["project"]
             if not isinstance(models, list) or not 2 <= len(models) <= 41:
                 raise ValueError("Choose 2–41 optical samples.")
-            branch = []
+            branch = ModeTracker(minimum_overlap=0.6)
+            previous = None
             for index, model in enumerate(models):
                 if not isinstance(model, dict) or model.get("format") != 2 or model.get("equations") or not model["physics"]["optical"]:
                     raise ValueError("Tracking requires a 2D optical study.")
                 emit(stage=f"Tracking modes · {index + 1}/{len(models)}")
-                sample = calculate(project=model, solve=True, progress=emit, branch=branch)
+                fixed = dict(model, study={**model["study"], "wavelength": None})
+                try:
+                    sample = calculate(project=model, solve=True, progress=emit, branch=branch, wavelength_sweep=fixed == previous)
+                except ModeSweepError as error:
+                    raise RuntimeError(f"Sample {index + 1} of {len(models)} failed. {index} completed. {error}") from error
+                previous = fixed
                 print(json.dumps({"sample": sample}, allow_nan=False, separators=(",", ":")), flush=True)
                 del sample
             result = measured = {"count": len(models)}

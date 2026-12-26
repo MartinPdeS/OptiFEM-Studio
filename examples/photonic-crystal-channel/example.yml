@@ -1,0 +1,415 @@
+name: Photonic crystal channel
+category: Maxwell
+description: Follow a TEM excitation along a missing row between two arrays of posts.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Solid and |E|
+model:
+  project_format_version: 3
+  name: Photonic crystal channel
+  size_micrometers:
+  - 0.5
+  - 0.2
+  - 0.9
+  grid:
+  - 10
+  - 4
+  - 18
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Post 1
+    center_micrometers:
+    - -0.2
+    - 0
+    - -0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 2
+    center_micrometers:
+    - -0.2
+    - 0
+    - -0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 3
+    center_micrometers:
+    - -0.2
+    - 0
+    - 0
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 4
+    center_micrometers:
+    - -0.2
+    - 0
+    - 0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 5
+    center_micrometers:
+    - -0.2
+    - 0
+    - 0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 6
+    center_micrometers:
+    - -0.1
+    - 0
+    - -0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 7
+    center_micrometers:
+    - -0.1
+    - 0
+    - -0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 8
+    center_micrometers:
+    - -0.1
+    - 0
+    - 0
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 9
+    center_micrometers:
+    - -0.1
+    - 0
+    - 0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 10
+    center_micrometers:
+    - -0.1
+    - 0
+    - 0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 11
+    center_micrometers:
+    - 0.1
+    - 0
+    - -0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 12
+    center_micrometers:
+    - 0.1
+    - 0
+    - -0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 13
+    center_micrometers:
+    - 0.1
+    - 0
+    - 0
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 14
+    center_micrometers:
+    - 0.1
+    - 0
+    - 0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 15
+    center_micrometers:
+    - 0.1
+    - 0
+    - 0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 16
+    center_micrometers:
+    - 0.2
+    - 0
+    - -0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 17
+    center_micrometers:
+    - 0.2
+    - 0
+    - -0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 18
+    center_micrometers:
+    - 0.2
+    - 0
+    - 0
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 19
+    center_micrometers:
+    - 0.2
+    - 0
+    - 0.15
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Post 20
+    center_micrometers:
+    - 0.2
+    - 0
+    - 0.3
+    size_micrometers:
+    - 0.05
+    - 0.2
+    - 0.05
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.05
+schema_version: 1
+catalog_order: 63
+new: true

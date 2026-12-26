@@ -28,7 +28,7 @@ export function Sweep({ project, plan, change, scan, busy }: {
     high = Math.max(...ys);
   const branch = Number(scan?.labels[metric]?.match(/^Mode (\d+) Re/)?.[1]) - 1;
   const matches = scan?.tracking;
-  const score = matches?.length && branch >= 0 ? Math.min(...matches.map(m=>m.confidence[branch])) : undefined;
+  const score = matches && matches.length > 1 && branch >= 0 ? Math.min(...matches.slice(1).map(m => m.confidence[branch])) : undefined;
   const uncertain = score !== undefined && (score < 0.8 || matches?.some(m=>m.degenerate[branch]));
   const dispersion = !busy && scan && scan.rows[0]?.[0] !== scan.rows.at(-1)?.[0] && matches?.length === scan.rows.length && !uncertain && scan.key==="Wavelength" && scan.rows.length>=3 && scan.labels[metric]?.endsWith("Re(neff)")
     ? dispersionRows(scan.rows,metric+1) : [];
@@ -52,7 +52,7 @@ export function Sweep({ project, plan, change, scan, busy }: {
         </Group>
       </fieldset>
       {scan && ys.length > 0 && (
-        <Group name={scan.key === plan.key ? scan.rows.length + " samples" : scan.key}>
+        <Group name={scan.key === plan.key ? scan.rows.length + (scan.rows.length === 1 ? " sample" : " samples") : scan.key}>
           <Options label="Sweep quantity" value={metric} onPick={(nextValue) => setSeries(+nextValue)}>
             {scan.labels.map((text, i) => (
               <option key={text} value={i}>
@@ -60,7 +60,7 @@ export function Sweep({ project, plan, change, scan, busy }: {
               </option>
             ))}
           </Options>
-          <div className="plot">
+          {ys.length === 1 ? <p>{numeric(scan.rows[0][0])} {scan.unit} · {numeric(ys[0], 7)}</p> : <div className="plot">
             <small>{numeric(high, 7)}</small>
             <svg viewBox="0 0 250 120" aria-label="Sweep result">
               <polyline
@@ -96,13 +96,13 @@ export function Sweep({ project, plan, change, scan, busy }: {
               <small>{scan.unit}</small>
               <small>{numeric(scan.rows.at(-1)![0])}</small>
             </div>
-          </div>
+          </div>}
           <button
             onClick={() =>
               download(
                 [
                   ["parameter (" + scan.unit + ")", ...scan.labels, ...(matches?.[0]?.confidence.map((_,i)=>"Mode "+(i+1)+" overlap")??[])].join(","),
-                  ...scan.rows.map((r,i) => [...r,...(matches?.[i]?.confidence??[])].join(",")),
+                  ...scan.rows.map((r,i) => [...r,...(matches?.[i]?.confidence.map(value => i === 0 ? "" : value) ?? [])].join(",")),
                 ].join("\n"),
                 "sweep.csv",
               )

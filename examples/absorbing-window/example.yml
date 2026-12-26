@@ -1,0 +1,54 @@
+name: Absorbing window
+category: Maxwell
+description: Measure how a lossy optical film changes reflection and transmission.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Solid and |E|
+model:
+  project_format_version: 3
+  name: Absorbing window
+  size_micrometers:
+  - 0.4
+  - 0.4
+  - 1.2
+  grid:
+  - 5
+  - 5
+  - 32
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Lossy film
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 0.4
+    - 0.4
+    - 0.3
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0.15
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.3
+schema_version: 1
+catalog_order: 66
+new: true

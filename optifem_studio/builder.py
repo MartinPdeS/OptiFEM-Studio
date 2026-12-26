@@ -5,7 +5,6 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 import numpy as np
 import OptiFEM
-from OptiFEM.tracking import track_modes
 from OptiFEM.materials import AnisotropicMaterial
 from OptiFEM.waveguide import Waveguide
 from OptiFEM.multiphysics import (
@@ -88,7 +87,7 @@ def _boundaries(*, solver, conditions):
             raise ValueError("Unknown boundary condition.")
 
 
-def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_goal=False):
+def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=False, cache=None, peak_goal=False):
     """Mesh or solve a local Studio project.
 
     Parameters
@@ -106,8 +105,10 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
         Worker-local thermal solver and linear voltage response.
     peak_goal : bool
         Request thermal dual weights during an adaptive volume study.
-    branch : list, optional
-        Mutable single-entry history of aligned vector modes for this sweep.
+    branch : OptiFEM.ModeTracker, optional
+        Job-local optical continuation state.
+    wavelength_sweep : bool
+        Allow intermediate wavelengths for a fixed section.
 
     Returns
     -------
@@ -386,8 +387,10 @@ def calculate(*, project, solve, progress=None, branch=None, cache=None, peak_go
     if physics["optical"] is True:
         _solve_modes(
             context=context,
+            budget=budget,
             bias=bias,
             branch=branch,
+            wavelength_sweep=wavelength_sweep,
             coupling=coupling,
             operations=operations,
             study=study,
@@ -587,7 +590,9 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
     return bias, temperature, current if bias is not None else None
 
 
-def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, study, temperature):
+def _solve_modes(
+    *, context: _PlanarStudy, bias, branch, budget, coupling, operations, study, temperature, wavelength_sweep
+):
     """Track optical modes and append field and coupling measurements."""
     project = context.project
     section = context.section
@@ -642,32 +647,41 @@ def _solve_modes(*, context: _PlanarStudy, bias, branch, coupling, operations, s
         )
         section = replace(section, space=curved)
         metrics.append(["Optical interfaces", "Quadratic"])
-    modes = section.solve(
-        **options,
+    options.update(
         iteration_callback=report_iteration if progress is not None else None,
         wavelength=_number(value=study["wavelength"], low=1, high=1e8) * 1e-9,
         target_index=target,
         order=order,
-        count=count,
         temperature=temperature if coupling.get("thermal", True) else None,
         electric_field=bias if has_response and coupling.get("pockels", True) else None,
         symmetry_x=boundaries["left"],
         symmetry_y=boundaries["bottom"],
     )
-    if branch is not None:
-        # Equal connectivity alone is insufficient on a moving geometry.
-        # Reuse the common quadrature path for unchanged physical meshes.
-        if (
-            branch
-            and np.array_equal(branch[0].space.points, modes.space.points)
-            and np.array_equal(branch[0].space.cells, modes.space.cells)
-        ):
-            modes = replace(modes, space=branch[0].space)
-        modes = track_modes(results=[*branch, modes], minimum_overlap=0.6)[-1]
-        branch[:] = [modes]
+    if branch is None:
+        modes = section.solve(count=count, **options)
+    else:
+        cells = len(section.space.cells)
+        limit = min(6, max(4, count + 2))
+        while limit > count and replace(budget, count=limit).triangles < cells:
+            limit -= 1
+        previous = branch.previous
+        fixed = (
+            wavelength_sweep
+            and previous is not None
+            and np.array_equal(previous.space.points, section.space.points)
+            and np.array_equal(previous.space.cells, section.space.cells)
+        )
+        modes = branch.solve(
+            section=section, count=count, candidate_limit=limit, max_depth=3 if fixed else 0, **options
+        )
+        result["opticalBudget"] = replace(budget, count=branch.peak_count).estimate(cells=cells)
+        if branch.attempts > 1:
+            metrics.append(["Mode recovery", f"{branch.attempts} solves · {branch.inserted} intermediate samples"])
         indices = modes.effective_indices
         result["tracking"] = dict(
             confidence=modes.tracking_confidence.tolist(),
+            inserted=branch.inserted,
+            recycled=modes.recycled_vectors,
             degenerate=[bool(np.count_nonzero(abs(indices - n) <= 1e-8) > 1) for n in indices],
         )
     result["diagnostics"] = dict(unknowns=modes.system_size, residuals=modes.residual_history)

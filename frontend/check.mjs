@@ -12,6 +12,7 @@ import {
   recoverCorners, fraction, crossing, levels, automaticPalette, polygonTarget, blank,
   item, referenceSamples, extremePoint, pathSample, onPath, triangleArea, derive,
   parameterInputs, expressions, geometry, bindDimension, constrain, dimensionInput, EditHistory,
+  catalog, examples, previews,
   stretchFace, prepare, scatteringCheck, wavelengthGrid, assign, validate, displayField,
   rescaleGrid, meshSeries, convergenceRows, meshCandidates, meshLimit, difference, exterior,
   indexAt, resolve, project, adaptiveQuantity, parse, captions,
@@ -25,6 +26,22 @@ import "./tests/quantities.mjs";
 import "./tests/selection.mjs";
 import "./tests/renderer.mjs";
 import "./tests/serialization.mjs";
+for (const [name] of catalog) {
+  assert.ok(previews[name] && captions[name], `Missing thumbnail or caption for ${name}`);
+  if (name !== "EME cavity") {
+    const model = project(name);
+    assert.equal(parse(model).name, name);
+    model.name = "Changed";
+    assert.equal(project(name).name, name, `Example ${name} must return a fresh copy`);
+  }
+}
+for (const name of examples) {
+  assert.ok(previews[name] && captions[name], `Missing thumbnail or caption for ${name}`);
+  const model = preset(name);
+  assert.equal(parseVolume(model).name, name);
+  model.name = "Changed";
+  assert.equal(preset(name).name, name, `Example ${name} must return a fresh copy`);
+}
 const snapDrawing = blank();
 const validCopy = {id:"test",date:100,model:snapDrawing};
 assert.deepEqual(readDrawings(JSON.stringify([null,validCopy,{model:{}}]),true),[validCopy]);

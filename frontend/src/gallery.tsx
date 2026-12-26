@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Search, ArrowUpRight, X } from "lucide-react";
-import { previews, captions } from "./previews";
+import { previews, captions } from "./examplePreviews";
 
 type Entry<Name extends string> = readonly [Name, string, string];
 export function exampleTopics(name: string, group: string): string[] {

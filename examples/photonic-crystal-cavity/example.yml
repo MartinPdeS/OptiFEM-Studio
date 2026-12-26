@@ -1,0 +1,111 @@
+name: Photonic crystal cavity
+category: Maxwell
+description: Detune a half-wave defect between two periodic dielectric mirrors.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Electric field magnitude and mesh
+model:
+  project_format_version: 3
+  name: Photonic crystal cavity
+  size_micrometers:
+  - 0.25
+  - 0.25
+  - 2
+  grid:
+  - 4
+  - 4
+  - 48
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Mirror layer 1
+    center_micrometers:
+    - 0
+    - 0
+    - -0.75
+    size_micrometers:
+    - 0.25
+    - 0.25
+    - 0.16666666666666666
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Mirror layer 2
+    center_micrometers:
+    - 0
+    - 0
+    - -0.3333333333333333
+    size_micrometers:
+    - 0.25
+    - 0.25
+    - 0.16666666666666666
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Mirror layer 3
+    center_micrometers:
+    - 0
+    - 0
+    - 0.3333333333333333
+    size_micrometers:
+    - 0.25
+    - 0.25
+    - 0.16666666666666666
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Mirror layer 4
+    center_micrometers:
+    - 0
+    - 0
+    - 0.75
+    size_micrometers:
+    - 0.25
+    - 0.25
+    - 0.16666666666666666
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+schema_version: 1
+catalog_order: 56
+new: false

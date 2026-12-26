@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Box, Search, Shapes, FolderOpen, History, Trash2, ArrowUpRight, PanelsTopLeft, FileBox } from "lucide-react";
 import { volumeCatalog } from "./solid";
 import { catalog, ExampleName } from "./catalog";
-import { captions, previews } from "./previews";
+import { captions, previews } from "./examplePreviews";
 import { Project } from "./model";
 
 export type LocalCopy = { id: string; model: Project; date: number };

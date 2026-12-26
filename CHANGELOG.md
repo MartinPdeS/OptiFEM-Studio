@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Organize 97 examples as editable YAML models with local thumbnails and a validated catalog compiler. Add three guided investigations.
+- Require OptiFEM 0.34 and use its optical tracker for sweeps and mesh refinement. Report measured overlap only after a comparison.
+- Show changes in modal indices and polarization splitting over the last two refinements.
+
 ## [0.27.0] - 2026-12-26
 
 - Require the 0.33 engine series. Remove older engine branches.

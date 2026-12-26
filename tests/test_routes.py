@@ -5,6 +5,7 @@ from time import monotonic, sleep
 from importlib.util import find_spec
 from fastapi.testclient import TestClient
 import numpy as np
+from OptiFEM import ModeTracker
 import pytest
 from optifem_studio.builder import calculate
 from optifem_studio.refinement import refine_study
@@ -219,6 +220,29 @@ def test_verify_section(blank_project):
     assert data["refinement"]["reason"] == "Resolution limit reached"
 
 
+def test_single_mode_dimer_sweep(blank_project):
+    """Follow the initial dimer field even when the nearest index changes."""
+    blank_project.update(w=4, h=3, physics=dict(optical=True, electric="off", heat=False))
+    blank_project["bg"]["n"] = 1.44
+    blank_project["items"] = [
+        dict(kind="circle", w=1.2, h=1.2, x=x, y=0, op="layer", mat={**blank_project["bg"], "n": 3.48})
+        for x in (-0.66, 0.66)
+    ]
+    blank_project["study"].update(res=32, target=0)
+    branch = ModeTracker()
+    for wavelength in (1395, 1472.5):
+        blank_project["study"]["wavelength"] = wavelength
+        result = calculate(project=blank_project, solve=True, branch=branch)
+        assert len(result["phasors"]) == 1
+        assert result["tracking"]["confidence"][0] > 0.99
+    blank_project["study"]["count"] = 4
+    reference = ModeTracker()
+    calculate(project=blank_project, solve=True, branch=reference)
+    indices = reference.previous.effective_indices.real
+    assert indices[0] > indices.min() + 1e-4
+    np.testing.assert_allclose(branch.previous.effective_indices.real, [indices.min()], atol=1e-7)
+
+
 def test_tracked_optical_sweep(blank_project):
     """Repeating one section gives unit field overlap and preserves branch order."""
     blank_project["physics"] = dict(optical=True, electric="off", heat=False)
@@ -236,7 +260,10 @@ def test_tracked_optical_sweep(blank_project):
                 break
         assert socket.receive()["type"] == "websocket.close"
     np.testing.assert_allclose(samples[1]["tracking"]["confidence"], [1, 1], atol=1e-6)
-    np.testing.assert_allclose([v for _, v in samples[0]["observables"]], [v for _, v in samples[1]["observables"]])
+    assert samples[1]["tracking"]["recycled"] == 2
+    for (name, initial), (_, repeated) in zip(samples[0]["observables"], samples[1]["observables"], strict=True):
+        # Nearly degenerate splitting is a difference of two order-one indices.
+        np.testing.assert_allclose(initial, repeated, atol=1e-12 if name == "Mode splitting" else 0)
 
 
 def test_worker_session():
@@ -447,7 +474,12 @@ def test_curved_splitting(blank_project):
     result = run["data"]
     assert dict(result["metrics"])["Optical interfaces"] == "Quadratic"
     assert 0 < dict(result["observables"])["Mode splitting"] < 0.01
-    assert len(result["refinement"]["history"]) == 3
+    history = result["refinement"]["history"]
+    assert len(history) == 3
+    for earlier, later in zip(history, history[1:]):
+        assert later["indexChanges"]["Mode splitting"] == pytest.approx(abs(later["value"] - earlier["value"]))
+        assert "Mode 1 Re(neff)" in later["indexChanges"]
+    assert "Mode splitting · max change over last two refinements" in dict(result["metrics"])
 
 
 def test_cubic_optical_study(blank_project):

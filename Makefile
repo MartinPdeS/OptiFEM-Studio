@@ -22,6 +22,7 @@ editable:
 	npm ci --prefix frontend
 
 frontend:
+	$(PYTHON) tools/compile_examples.py
 	npm --prefix frontend test
 	npm --prefix frontend run build
 
@@ -40,6 +41,7 @@ check: frontend-check quality test release-check
 	$(PYTHON) tools/check_examples.py
 
 quality: readme-check
+	$(PYTHON) tools/compile_examples.py --check
 	$(PYTHON) -m ruff check optifem_studio tests tools
 	$(PYTHON) -m ruff format --check optifem_studio/builder.py optifem_studio/volume.py optifem_studio/refinement.py optifem_studio/limits.py tools/mesh_benchmark.py
 
@@ -59,7 +61,9 @@ flagships:
 	$(PYTHON) tools/check_flagships.py --refine
 
 previews:
+	$(PYTHON) tools/compile_examples.py
 	cd frontend && $(INTERPRETER) previews.py
+	$(PYTHON) tools/compile_examples.py
 
 build: frontend
 	$(PYTHON) -m build

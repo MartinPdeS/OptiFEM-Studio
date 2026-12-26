@@ -23,6 +23,37 @@ After a browser edit, run ``make frontend`` again and reload the page.
 The Python package serves the compiled files in ``optifem_studio/assets/``.
 Edit the sources in ``frontend/src/`` and commit the regenerated bundle.
 
+Example catalog
+---------------
+
+Each built-in example has an ``example.yml`` and its thumbnail under
+``examples/<name>/``. The YAML is the source of the gallery name, category,
+description, ordering, caption and starting model. ``schema_version`` must be
+1; ``kind`` is ``section``, ``volume`` or ``guided``. Each ``catalog_order``
+must be unique, and ``new`` must be a boolean. The thumbnail must be a PNG
+or WebP in the example's own folder. The compiler rejects unknown model field
+names. It translates the readable names to the existing project format;
+``examples/schema-fields.json`` records that mapping.
+
+For sections, lengths and centers are in µm and
+``study.wavelength_nanometers`` is in nm. For volumes, ``size_micrometers``,
+``center_micrometers`` and ``mesh_size_micrometers`` use µm, as does
+``wavelength_micrometers``. Material refractive index and relative
+permittivity are dimensionless. Material conductivity, thermal coefficients,
+source terms and the flow controls use the units and ranges shown in the
+corresponding Studio editor and described in :doc:`materials`, :doc:`drawing`
+and :doc:`volume`; equations use SI coefficients as described in
+:doc:`workspace`. Some fields, such as a boundary ``value`` or ``duration``,
+have units that depend on the physics and study. Check that context before
+copying them. Studio validates supported project values in the section and
+volume parsers and at the solver boundary.
+
+After editing an example, run ``python tools/compile_examples.py`` and
+``make frontend``. ``make previews`` recomputes the original thumbnail style
+from the models and writes the images back to their example folders. Review
+the field, image and caption before committing. The compiled JSON is bundled
+into the installed application, so the gallery works offline.
+
 Follow a solve
 --------------
 

@@ -13,12 +13,12 @@ root = Path(__file__).resolve().parents[1]
 script = """
 const {buildSync} = require("esbuild");
 const source = buildSync({
-    stdin: {contents: 'export {project, catalog} from "./src/catalog"; export {preset, volumeCatalog} from "./src/solid";', resolveDir: process.cwd()},
+    stdin: {contents: 'export {project, catalog} from "./src/catalog"; export {preset, volumeCatalog} from "./src/solid"; export {loadExample} from "./src/exampleData";', resolveDir: process.cwd()},
     bundle: true, format: "cjs", write: false
 }).outputFiles[0].text;
-const {catalog, project, volumeCatalog, preset} = new Function("module", source + ";return module.exports;")({exports:{}});
+const {catalog, project, volumeCatalog, preset, loadExample} = new Function("module", source + ";return module.exports;")({exports:{}});
 console.log(JSON.stringify([
-    ...catalog.map(([name]) => ["2D", name, name === "EME cavity" ? {optifem:1, settings:{preset:name}} : project(name)]),
+    ...catalog.map(([name]) => ["2D", name, name === "EME cavity" ? loadExample(name, "guided") : project(name)]),
     ...volumeCatalog.map(([name]) => ["3D", name, preset(name)])
 ]));
 """

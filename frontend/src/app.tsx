@@ -1,3 +1,4 @@
+import {loadExample} from "./exampleData";
 import { readDrawings, writeDrawings } from "./recovery";
 import {Application,readApplication,type MiniApp} from "./experiment";
 import { readLightTheme, saveTheme } from "../vendor/scientific-studio";
@@ -23,7 +24,7 @@ type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
 const requested = new URLSearchParams(location.search).get("example");
 const example = catalog.find(([name]) => name === requested)?.[0];
-const study: Study = { optifem: 1, settings: { preset: "EME cavity" } };
+const study = loadExample("EME cavity", "guided") as Study;
 const label = (d: Doc) => ("format" in d ? d.name : d.settings.preset);
 for (const edge of ["left", "right"]) {
   const size = Number(localStorage.getItem("optifem-" + edge));

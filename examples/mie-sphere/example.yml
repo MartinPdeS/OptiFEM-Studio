@@ -1,0 +1,61 @@
+name: Mie sphere
+category: Maxwell
+description: Check nanoparticle scattering against the Mie reference of 0.00882 µm².
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Scattered electric field
+model:
+  project_format_version: 3
+  name: Mie sphere
+  size_micrometers:
+  - 1.2
+  - 1.2
+  - 1.2
+  grid:
+  - 8
+  - 8
+  - 8
+  physics: scattering
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: sphere
+    name: Sphere
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 0.4
+    - 0.4
+    - 0.4
+    operation: layer
+    material:
+      refractive_index: 1.2
+      loss: 0.01
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wave_steps: 6.5
+  angles:
+  - 0
+  - 0
+  - 0
+  shell: 2
+  order: 1
+  wavelength_micrometers: 1
+schema_version: 1
+catalog_order: 88
+new: false

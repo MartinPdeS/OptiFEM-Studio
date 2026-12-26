@@ -193,7 +193,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     transient = project.get("transient")
     optical = not volume and not project.get("equations") and project["physics"]["optical"]
     planar = not volume and bool(optical or flow or transient or project.get("equations"))
-    branch = [] if optical else None
+    branch = OptiFEM.ModeTracker(minimum_overlap=0.6) if optical else None
     particles = flow and flow.get("particles", 0) > 0
     stochastic = particles and flow.get("diameter") and flow.get("brownian")
     if flow and quantity not in ("Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"):
@@ -455,6 +455,13 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             ).tolist()
         if not (flow and flow["steps"]):
             data["fields"].append(field)
+    if optical and len(history) >= 3:
+        # Adaptive meshes generally lack a uniform refinement ratio. Report
+        # observed sensitivity instead of extrapolating a continuum limit.
+        recent = history[-2:]
+        for name in recent[-1]["indexChanges"]:
+            change = max(row["indexChanges"][name] for row in recent)
+            accepted["data"]["metrics"].append([f"{name} · max change over last two refinements", f"{change:.3g}"])
     accepted["data"]["refinement"] = dict(
         quantity=quantity,
         tolerance=tolerance,
@@ -579,9 +586,11 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
             else:
                 result = calculate(project=model, solve=True, progress=progress)
             return result, None
-        except ValueError as error:
-            if accepted and optical and "Mode tracking confidence" in str(error):
+        except OptiFEM.ModeSweepError:
+            if accepted and optical:
                 return None, "Optical mode changed"
+            raise
+        except ValueError as error:
             if accepted is None or not any(
                 text in str(error)
                 for text in (
@@ -645,6 +654,13 @@ def _measure_level(*, model, result, target, step, history, accepted):
         row["resolution"] = model["study"]["res"]
         if optical:
             row["overlap"] = min(result["tracking"]["confidence"])
+            if accepted:
+                prior = dict(accepted["data"]["observables"])
+                row["indexChanges"] = {
+                    name: abs(value - prior[name])
+                    for name, value in metrics.items()
+                    if name in prior and (name.endswith(" Re(neff)") or name == "Mode splitting")
+                }
         if flow:
             # The turbulent channel prescribes pressure drop analytically.
             # Always check the velocity actually sampled on the mesh too.

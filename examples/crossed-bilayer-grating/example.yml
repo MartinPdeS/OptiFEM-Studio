@@ -1,0 +1,221 @@
+name: Crossed bilayer grating
+category: Maxwell
+description: Vary the separation of two orthogonal subwavelength gratings and compare
+  transmission.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Solid and |E|
+model:
+  project_format_version: 3
+  name: Crossed bilayer grating
+  size_micrometers:
+  - 0.48
+  - 0.48
+  - 0.4
+  grid:
+  - 12
+  - 12
+  - 10
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Lower rail 1
+    center_micrometers:
+    - -0.18
+    - 0
+    - -0.08
+    size_micrometers:
+    - 0.04
+    - 0.48
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - -spacing / 2
+  - kind: box
+    name: Cross rail 2
+    center_micrometers:
+    - 0
+    - -0.18
+    - 0.08
+    size_micrometers:
+    - 0.48
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - spacing / 2
+  - kind: box
+    name: Lower rail 3
+    center_micrometers:
+    - -0.06
+    - 0
+    - -0.08
+    size_micrometers:
+    - 0.04
+    - 0.48
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - -spacing / 2
+  - kind: box
+    name: Cross rail 4
+    center_micrometers:
+    - 0
+    - -0.06
+    - 0.08
+    size_micrometers:
+    - 0.48
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - spacing / 2
+  - kind: box
+    name: Lower rail 5
+    center_micrometers:
+    - 0.06
+    - 0
+    - -0.08
+    size_micrometers:
+    - 0.04
+    - 0.48
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - -spacing / 2
+  - kind: box
+    name: Cross rail 6
+    center_micrometers:
+    - 0
+    - 0.06
+    - 0.08
+    size_micrometers:
+    - 0.48
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - spacing / 2
+  - kind: box
+    name: Lower rail 7
+    center_micrometers:
+    - 0.18
+    - 0
+    - -0.08
+    size_micrometers:
+    - 0.04
+    - 0.48
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - -spacing / 2
+  - kind: box
+    name: Cross rail 8
+    center_micrometers:
+    - 0
+    - 0.18
+    - 0.08
+    size_micrometers:
+    - 0.48
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - spacing / 2
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  parameters: spacing = 160 nm
+  wavelength_micrometers: 1.2
+schema_version: 1
+catalog_order: 60
+new: true

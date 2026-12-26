@@ -1,0 +1,74 @@
+name: Buried heat source
+category: Thermal
+description: Trace heat from a buried heater through a spreading plate.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Buried heat source
+  size_micrometers:
+  - 4
+  - 3
+  - 2
+  grid:
+  - 24
+  - 18
+  - 16
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Spreader
+    center_micrometers:
+    - 0
+    - 0
+    - 0.1
+    size_micrometers:
+    - 3
+    - 2
+    - 0.2
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 35
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Heater
+    center_micrometers:
+    - 0.25
+    - 0
+    - 0.4
+    size_micrometers:
+    - 1.5
+    - 1
+    - 0.4
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 200000000000000
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 1
+catalog_order: 76
+new: false
