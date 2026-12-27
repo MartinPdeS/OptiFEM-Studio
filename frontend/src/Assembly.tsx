@@ -5,6 +5,8 @@ import { numeric } from "./model";
 import type { Body, Volume, VolumeResult } from "./solid";
 import { checkBoxMesh, importBoxes, stepMaterials, type StepSolid } from "./stepBoxes";
 import { volumeSolver } from "./solver";
+import { openStudy, type StepSettings } from "./stepStudy";
+import { catalog } from "./materials/library";
 import { StepMesh } from "./StepMesh";
 
 type ImportProps = {project: Volume; append: (model: Volume, preview: VolumeResult) => void};
@@ -150,6 +152,7 @@ function StepInspection({project, append}:ImportProps) {
   useEffect(() => () => job.current?.abort(), [project]);
   const choices = stepMaterials(project);
   const unsupported = solids.flatMap((s,i) => s.box ? [] : [i+1]);
+  const [settings, restore] = useState<StepSettings>();
   const [source, setSource] = useState<File>();
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -159,18 +162,25 @@ function StepInspection({project, append}:ImportProps) {
     resize(false);
     setSource(selected);
     fail("");
-    if (!/\.(step|stp)$/i.test(selected.name) || !selected.size || selected.size > limits.stepBytes) {
-      fail("Choose a nonempty .step or .stp file up to 8 MiB.");
-      return;
-    }
+    restore(undefined);
     setBusy(true);
     try {
+      const study=/\.ofstep$/i.test(selected.name) ? await openStudy(selected,choices) : undefined;
+      if(study){selected=study.file;setSource(selected);}
+      if (!/\.(step|stp)$/i.test(selected.name) || !selected.size || selected.size > limits.stepBytes) {
+        throw Error("Choose a nonempty .step or .stp file up to 8 MiB.");
+      }
       const response = await fetch("/api/cad/inspect-step", {
         method:"POST", headers:{"Content-Type":"model/step"}, body:selected,
       });
       if (response.status === 404) throw Error("Update Studio to inspect STEP files.");
       const data = await response.json();
       if (!response.ok) throw Error(data.error || "Update Studio to inspect STEP files.");
+      if(study) {
+        if(JSON.stringify(data.solids)!==JSON.stringify(study.solids))throw Error("STEP study solid identities changed. Reinspect the original STEP file.");
+        choose(study.materials);
+        restore(study.settings);
+      }
       setSolids(data.solids);
     } catch (e) {
       fail((e as Error).message);
@@ -196,8 +206,8 @@ function StepInspection({project, append}:ImportProps) {
   }
   return <section className="assembly-report step-inspection" aria-label="STEP inspection">
     <strong>Inspect a STEP file</strong>
-    <small>Choose a trusted, self-contained file up to 8 MiB. Inspection leaves your project unchanged.</small>
-    <input hidden ref={file} type="file" accept=".step,.stp" aria-label="STEP file" disabled={busy || meshing}
+    <small>Choose a trusted, self-contained file up to 8 MiB. Reopen a saved .ofstep study here too. Inspection leaves your project unchanged.</small>
+    <input hidden ref={file} type="file" accept=".step,.stp,.ofstep" aria-label="STEP file" disabled={busy || meshing}
       onChange={event => {
         const input = event.currentTarget;
         const selected = input.files?.[0];
@@ -222,9 +232,9 @@ function StepInspection({project, append}:ImportProps) {
           <small>Choose a project or library material for each solid. Box sizes and centers use µm in X, Y, Z order.</small>
           {solids.map((solid,i) => <section key={i}>
             <Choice label={"Solid "+(i+1)+" material"} placeholder="Choose material" value={materials[i] ?? ""}
-              choices={choices} onChange={value => choose(previous => {
+              choices={choices} onChange={value => {restore(undefined); choose(previous => {
                 const next = [...previous]; next[i] = value; return next;
-              })}/>
+              });}}/>
             {solid.box && <small>Size {solid.box.size.map(v => numeric(v,6)).join(" × ")} · Center ({solid.box.center.map(v => numeric(v,6)).join(", ")})</small>}
           </section>)}
           {!unsupported.length && <>
@@ -238,7 +248,10 @@ function StepInspection({project, append}:ImportProps) {
           </button>
           </>}
         </fieldset>
-        {source && <StepMesh file={source} solids={solids} materials={solids.map((_,i)=>choices[materials[i]] || "")}/>}
+        {source && <StepMesh settings={settings} conductivity={solids.map((_,i)=>{
+          const key=materials[i]??"";
+          return key.startsWith("library:") ? catalog[Number(key.slice(8))]?.k : project.media?.find(m=>m.id===key.slice(8))?.mat.k;
+        })} file={source} solids={solids} materials={solids.map((_,i)=>choices[materials[i]] || "")}/>}
       </>}
     </>}
   </section>;

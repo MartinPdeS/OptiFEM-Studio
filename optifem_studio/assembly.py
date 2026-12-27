@@ -178,7 +178,7 @@ def _editable_box(cad, part):
     return dict(center=center.tolist(), size=size.tolist())
 
 
-def _mesh_step(model, settings):
+def _mesh_step(model, settings, thermal):
     """Mesh the original OCC solids in millimetres and return labelled SI tetrahedra."""
     from OptiFEM.cad_verification import checked_cad_mesh
 
@@ -223,15 +223,30 @@ def _mesh_step(model, settings):
     if set(labels) != set(ids.values()):
         raise ValueError("Missing or unexpected STEP region. Check the original solids.")
     parts = [result.parts[name] for name in names]
-    return dict(
+    data = dict(
         points=mesh.points.tolist(), cells=mesh.cells.tolist(), labels=labels.tolist(), minimum=result.minimum_ratio,
         contacts=[[ids[a], ids[b], area*1e12] for (a,b), area in result.contact_areas.items()],
         parts=[dict(cells=p.tetrahedra, volume=p.mesh_volume*1e18, error=p.relative_error*100,
                     areaError=p.worst_face_area_error*100, deviation=p.sampled_deviation*1e9) for p in parts],
     )
 
+    if thermal:
+        try:
+            from OptiFEM.cad_conduction import solve_cad_conduction
+        except ImportError as error:
+            raise ValueError("Update OptiFEM to a build with cad_conduction for STEP heat studies.") from error
 
-def inspect_step(*, source, settings=None):
+        if len(thermal["k"]) != len(names):
+            raise ValueError("Supply a conductivity for each solid.")
+        solution = solve_cad_conduction(mesh=mesh, conductivity=dict(zip(names, thermal["k"], strict=True)),
+                                        axis=thermal["axis"], start=thermal["start"], end=thermal["end"])
+        data["thermal"] = dict(values=solution.values.tolist(), heat=float(solution.heat_W),
+                               resistance=float(solution.resistance_K_W), imbalance=float(solution.imbalance),
+                               activeNodes=solution.active_nodes)
+    return data
+
+
+def inspect_step(*, source, settings=None, thermal=None):
     """Report each verified solid separately without repairing or rebinding it."""
     try:
         from OptiFEM.cad_import import checked_import
@@ -246,13 +261,65 @@ def inspect_step(*, source, settings=None):
             ]
             report = dict(solids=solids)
             if settings is not None:
-                report["mesh"] = _mesh_step(model, settings)
+                report["mesh"] = _mesh_step(model, settings, thermal)
             return report
     except (ImportError, OSError) as error:
         raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error
 
 
-def _step_worker(destination, meshing):
+def _study_step(source, options):
+    """Refine the original geometry, requiring two consecutive stable resistance changes."""
+    if not isinstance(options, dict) or set(options) != {"spacing", "curvature", "tolerance", "bonds", "thermal"}:
+        raise ValueError("Supply STEP heat settings.")
+    settings = options.copy()
+    study = settings.pop("thermal")
+    if not isinstance(study, dict) or set(study) != {"axis", "start", "end", "k", "target", "levels"}:
+        raise ValueError("Supply end conditions and conductivities.")
+    levels = study["levels"]
+    if type(levels) is not int or levels not in (1, 3, 4):
+        raise ValueError("Use one mesh or three to four refinement levels.")
+    target = _number(value=study["target"], low=0.001, high=25)
+    if not isinstance(study["k"], list) or not 1 <= len(study["k"]) <= 24:
+        raise ValueError("Supply 1–24 conductivities.")
+    for value in study["k"]:
+        _number(value=value, low=1e-9, high=1e9)
+    history = []
+    report = None
+    stable = 0
+    status = "Single mesh" if levels == 1 else "Level limit reached"
+    for level in range(levels):
+        if level:
+            settings["spacing"] /= 1.35
+            settings["curvature"] = min(96, int(np.ceil(settings["curvature"] * 1.25)))
+        try:
+            candidate = inspect_step(source=source, settings=settings, thermal=study)
+        except ValueError as error:
+            if not history:
+                raise
+            status = f"Stopped before level {level+1}. {error}"
+            break
+        if report is not None and candidate["solids"] != report["solids"]:
+            raise ValueError("Solid identities changed during refinement.")
+        report = candidate
+        mesh = report["mesh"]
+        result = mesh["thermal"]
+        cells = len(mesh["cells"])
+        resistance = result["resistance"]
+        change = abs(resistance-history[-1]["resistance"])/resistance*100 if level else None
+        stable = stable+1 if level and change <= target and cells > history[-1]["cells"] else 0
+        history.append(dict(spacing=settings["spacing"], curvature=settings["curvature"], cells=cells,
+                            nodes=len(mesh["points"]), minimum=mesh["minimum"], resistance=resistance,
+                            heat=result["heat"], imbalance=result["imbalance"], change=change,
+                            geometry=max(max(p["error"], p["areaError"]) for p in mesh["parts"])))
+        print("@level " + json.dumps(history[-1], allow_nan=False), flush=True)
+        if stable == 2:
+            status = "Resistance target met"
+            break
+    result.update(history=history, status=status.replace(str(source), "STEP file")[:350])
+    return report
+
+
+def _step_worker(destination, meshing, heat):
     """Keep native diagnostics out of the HTTP response and discard all files."""
     source = destination.with_suffix(".step")
     source.write_bytes(sys.stdin.buffer.read())
@@ -260,7 +327,7 @@ def _step_worker(destination, meshing):
         settings = json.loads(destination.with_suffix(".options").read_text(encoding="utf-8")) if meshing else None
         if meshing and settings is None:
             raise ValueError("Supply STEP mesh settings.")
-        report = inspect_step(source=source, settings=settings)
+        report = _study_step(source, settings) if heat else inspect_step(source=source, settings=settings)
     except ValueError as error:
         report = dict(error=str(error).replace(str(source), "STEP file")[:350])
     except Exception:
@@ -270,8 +337,8 @@ def _step_worker(destination, meshing):
 
 if __name__ == "__main__":
     destination = Path(sys.argv[1])
-    if sys.argv[2:] in (["--inspect-step"], ["--mesh-step"]):
-        _step_worker(destination, sys.argv[2] == "--mesh-step")
+    if sys.argv[2:] in (["--inspect-step"], ["--mesh-step"], ["--heat-step"]):
+        _step_worker(destination, sys.argv[2] != "--inspect-step", sys.argv[2] == "--heat-step")
         raise SystemExit
     try:
         request = json.load(sys.stdin)

@@ -3575,3 +3575,60 @@ def test_sphere_volume_inspector(page):
             assert exact == pytest.approx(pi / 6, rel=5e-5)
             assert percent == pytest.approx(100 * (volume / (pi / 6) - 1), rel=5e-3)
     assert counts[1] < counts[0]
+
+
+def test_step_heat(*, page, tmp_path):
+    """Save a bonded cylinder study, reopen, solve and inspect exported temperatures."""
+    gmsh = pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_conduction")
+    from OptiFEM import CAD
+
+    source = tmp_path / "cylinder.step"
+    with CAD(unit=1e-3) as cad:
+        for i in range(2):
+            cad.occ.addCylinder(0, 0, i, 0, 0, 1, 0.6)
+        cad.export_step(path=source)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    upload = panel.get_by_label("STEP file", exact=True)
+    upload.set_input_files(source)
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
+    panel.get_by_label("Solid 2 material", exact=True).select_option(label="Fused silica")
+    panel.get_by_label("Bonded faces", exact=True).fill("1-2")
+    panel.get_by_label("Steady heat conduction").check()
+    panel.get_by_label("Upper plane", exact=True).fill("321")
+    panel.get_by_label("k1 · Copper").fill("390")
+    panel.get_by_label("Refine to resistance target").check()
+    with page.expect_download() as save:
+        panel.get_by_role("button", name="Save STEP study").click()
+    study = tmp_path / "thermal.ofstep"
+    save.value.save_as(study)
+    upload.set_input_files(study)
+    assert panel.get_by_label("k1 · Copper").input_value() == "390"
+    assert panel.get_by_label("Upper plane", exact=True).input_value() == "321"
+    panel.get_by_role("button", name="Solve STEP heat").click()
+    panel.get_by_text("Resistance target met", exact=True).wait_for(timeout=60000)
+    assert panel.locator(".step-level").count() == 3
+    with page.expect_download() as progress:
+        panel.get_by_role("button", name="Download convergence CSV").click()
+    rows = list(csv.DictReader(progress.value.path().read_text().splitlines()))
+    assert len(rows) == 3 and float(rows[-1]["change_percent"]) < 1
+    panel.get_by_label("Probe node").fill("10")
+    panel.get_by_label("Probe node").press("Enter")
+    panel.get_by_text("Node 10 ·", exact=False).wait_for()
+    with page.expect_download() as export:
+        panel.get_by_role("button", name="Download Gmsh mesh").click()
+    target = tmp_path / "thermal.msh"
+    export.value.save_as(target)
+    with CAD():
+        gmsh.open(str(target))
+        view, = gmsh.view.getTags()
+        kind, nodes, values, _, _ = gmsh.view.getModelData(view, 0)
+        assert kind == "NodeData" and len(nodes) == len(gmsh.model.mesh.getNodes()[0])
+        assert min(v[0] for v in values) == pytest.approx(300)
+        assert max(v[0] for v in values) == pytest.approx(321)
+    panel.get_by_label("Heat axis").select_option("0")
+    assert not panel.get_by_label("Probe node").count()
+    panel.get_by_role("button", name="Solve STEP heat").click()
+    panel.get_by_text("No complete planar terminal", exact=False).wait_for(timeout=60000)

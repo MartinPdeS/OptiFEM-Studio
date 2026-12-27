@@ -611,3 +611,7 @@
 .network-study td button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor }
 .network-actions { display:flex; flex-wrap:wrap; gap:8px }
 .network-study summary { cursor:pointer; padding:8px 0 }
+.step-level { display:grid; gap:3px; border-left:2px solid #3099ad; padding-left:9px; }
+.step-scale { display:flex; gap:10px; align-items:center; }
+.step-scale i { flex:1; height:7px; border-radius:4px; background:linear-gradient(90deg,#2d69e3,#2bc7d9,#faf3ad,#f9943f,#de3037); }
+.step-mesh progress { width:100%; }

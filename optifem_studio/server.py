@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import sys
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -86,6 +86,34 @@ def application():
         """Use the same preset defaults and reductions as the solver."""
         return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values)), wavelength=1550, order=2, symmetry="Full domain", **{k: v for k, _, v in _COEFFICIENTS}), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
 
+    async def heat_stream(payload, options):
+        """Forward completed refinement levels, then one final mesh and nodal field."""
+        async with slots:
+            with TemporaryDirectory() as folder:
+                output = Path(folder) / "heat.json"
+                output.with_suffix(".options").write_text(options, encoding="utf-8")
+                process = await asyncio.create_subprocess_exec(
+                    sys.executable, "-m", "optifem_studio.assembly", str(output), "--heat-step",
+                    stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                )
+                try:
+                    async with asyncio.timeout(120):
+                        process.stdin.write(payload)
+                        await process.stdin.drain()
+                        process.stdin.close()
+                        while line := await process.stdout.readline():
+                            if line.startswith(b"@level "):
+                                yield b'{"level":' + line[7:].strip() + b'}\n'
+                        if await process.wait() or not output.is_file():
+                            yield b'{"error":"CAD worker failed. Review the assembly and use a coarser mesh."}\n'
+                        else:
+                            yield output.read_bytes() + b"\n"
+                except TimeoutError:
+                    yield b'{"error":"Study exceeded 120 seconds. Increase spacing or use fewer levels."}\n'
+                finally:
+                    await asyncio.shield(stop(process))
+
+    @app.post("/api/cad/heat-step")
     @app.post("/api/cad/mesh-step")
     @app.post("/api/cad/inspect-step")
     async def inspect_step(request: Request):
@@ -109,10 +137,12 @@ def application():
             with TemporaryDirectory() as folder:
                 output = Path(folder) / "inspection.json"
                 action = "--inspect-step"
-                if request.url.path.endswith("/mesh-step"):
+                if request.url.path.endswith(("/mesh-step", "/heat-step")):
                     options = request.headers.get("x-step-options", "")
                     if not options or len(options) > 4096:
                         return JSONResponse({"error": "Supply STEP mesh settings."}, status_code=400)
+                    if request.url.path.endswith("/heat-step"):
+                        return StreamingResponse(heat_stream(payload, options), media_type="application/x-ndjson")
                     output.with_suffix(".options").write_text(options, encoding="utf-8")
                     action = "--mesh-step"
                 try:

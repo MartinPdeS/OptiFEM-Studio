@@ -744,3 +744,60 @@ def test_solver_failure_contract(monkeypatch, capsys):
     assert not cache
     assert response.json() == json.loads(capsys.readouterr().out)
     assert response.json()["diagnostic"]["parameter"] == "resolution"
+
+
+def test_step_thermal_refinement(tmp_path):
+    """Two one-millimetre slabs in series have a known resistance and nodal field."""
+    import json
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_conduction")
+    from OptiFEM import CAD
+
+    source = tmp_path / "slabs.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addBox(0, 0, 0, 1, 1, 1)
+        cad.occ.addBox(1, 0, 0, 1, 1, 1)
+        cad.export_step(path=source)
+    with TestClient(create_app()) as client:
+        def solve(**overrides):
+            thermal = dict(start=300, end=310, axis=0, k=[1, 2], levels=4, target=0.01) | overrides
+            options = dict(spacing=400, curvature=24, tolerance=1, bonds=[[1, 2]], thermal=thermal)
+            response = client.post("/api/cad/heat-step", content=source.read_bytes(),
+                                   headers={"Content-Type": "model/step", "X-Step-Options": json.dumps(options)})
+            return [json.loads(line) for line in response.text.splitlines()]
+
+        for invalid in [dict(levels=42), dict(k=[1]), dict(k=[True, 1]), dict(end=300)]:
+            assert solve(**invalid)[-1]["error"]
+        events = solve()
+        mesh = events[-1]["mesh"]
+        result = mesh["thermal"]
+        assert result["status"] == "Resistance target met"
+        assert len(result["history"]) == 3
+        assert [row["level"] for row in events[:-1]] == result["history"]
+        assert result["resistance"] == pytest.approx(1500)
+        assert result["heat"] == pytest.approx(10/1500)
+        assert result["imbalance"] < 1e-8
+        x = np.asarray(mesh["points"])[:, 0]
+        np.testing.assert_allclose(result["values"], np.interp(x, [0, 0.001, 0.002], [300, 300+20/3, 310]))
+
+
+def test_step_heat_refinement_stops(monkeypatch, tmp_path):
+    """Repeated mesh sizes and a rejected refinement cannot certify convergence."""
+    from optifem_studio import assembly
+    source = tmp_path / "study.step"
+    options = dict(spacing=300, curvature=24, tolerance=1, bonds=[],
+                   thermal=dict(start=300, end=310, axis=0, k=[1], levels=4, target=1))
+    seen = []
+
+    def inspect(**kwargs):
+        seen.append(kwargs["settings"]["spacing"])
+        if len(seen) == 4:
+            raise ValueError(f"{source} exceeds cell limit.")
+        return dict(solids=[1], mesh=dict(cells=[1], points=[0], minimum=1,
+                    parts=[dict(error=0, areaError=0)], thermal=dict(heat=10, resistance=1, imbalance=0)))
+
+    monkeypatch.setattr(assembly, "inspect_step", inspect)
+    result = assembly._study_step(source, options)["mesh"]["thermal"]
+    assert seen == pytest.approx([300/1.35**i for i in range(4)])
+    assert len(result["history"]) == 3
+    assert result["status"] == "Stopped before level 4. STEP file exceeds cell limit."

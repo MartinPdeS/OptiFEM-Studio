@@ -325,6 +325,34 @@ metres with a named physical volume group per solid. The names record
 the selected materials. Set constitutive properties and boundary
 conditions separately in the receiving solver.
 
+**Solve heat flow through STEP solids.** In **Mesh STEP solids**,
+enable **Steady heat conduction**. Check each scalar conductivity in
+W/(m·K). Supply your own values if material defaults are unavailable.
+Choose X, Y or Z and distinct temperatures in kelvin at the minimum
+and maximum coordinate planes. Every connected component must have
+complete boundary triangles on both planes. The model assumes perfect
+bonds, insulated remaining faces and no internal sources. It requires
+an engine with ``OptiFEM.cad_conduction``.
+
+**Solve STEP heat** runs on the checked tetrahedra. Enable **Refine
+to resistance target** for up to four levels within 120 s. Each level
+remeshes the original geometry with spacing divided by 1.35 and 25%
+more segments per circle, rounded up to at most 96. Two consecutive
+resistance changes within target on increasing cell counts signal
+stability. Changes use the finer resistance as denominator. The test
+does not bound the solution error. If a finer level fails validation,
+review the warning before using the last successful result.
+
+Rotate or isolate solids to view interpolated temperature with surface
+shading. **Probe node** reads the actual nodal value. Gmsh export
+includes all temperatures as ``NodeData``. **Download convergence CSV**
+records the mesh and heat metrics per level. **Save STEP study** stores
+the original STEP file, material names, conductivity overrides and
+settings separately from the project. Reopen this ``.ofstep`` file via
+**Choose STEP file** with the same unique material names available.
+Studio reinspects the solids before restoring settings. Run the study
+again to regenerate the field and refinement history.
+
 **Grade a waveguide mesh.** Open **Directional coupler** and select
 **Mesh → Grade horizontal layers**. Rows grow from each horizontal
 interface and outer wall toward the middle of the layer. Compare
