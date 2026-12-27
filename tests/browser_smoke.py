@@ -2861,6 +2861,58 @@ def test_guided_network(*, page):
     assert page.get_by_label("Input mode", exact=True).input_value() == "2"
 
 
+def test_step_mesh_export(*, page, tmp_path):
+    """Generate a curved bonded assembly and open the downloaded mesh in Gmsh."""
+    gmsh = pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_verification")
+    from OptiFEM import CAD
+
+    source = tmp_path / "flange.step"
+    with CAD(unit=1e-3) as cad:
+        plate = cad.occ.addBox(-0.002, -0.0012, -0.00035, 0.004, 0.0024, 0.00035)
+        holes = [cad.occ.addCylinder(x, 0, -0.00045, 0, 0, 0.0006, 0.00033) for x in (-0.00135, 0.00135)]
+        cad.combine(first=[plate], second=holes, operation="difference")
+        tube = cad.occ.addCylinder(0, 0, 0, 0, 0, 0.00115, 0.00074)
+        bore = cad.occ.addCylinder(0, 0, -0.0001, 0, 0, 0.0014, 0.0004)
+        cad.combine(first=[tube], second=[bore], operation="difference")
+        cad.export_step(path=source)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    panel.get_by_label("STEP file", exact=True).set_input_files(source)
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
+    panel.get_by_label("Solid 2 material", exact=True).select_option(label="Fused silica")
+    panel.get_by_label("Target spacing", exact=True).fill("0.28")
+    panel.get_by_label("Bonded faces", exact=True).fill("1-2")
+    generate = panel.get_by_role("button", name="Generate tetrahedra")
+    tolerance = panel.get_by_label("Volume and face area tolerance", exact=True)
+    tolerance.fill("0.001")
+    tolerance.press("Enter")
+    generate.click()
+    panel.get_by_text("Face area error", exact=False).wait_for(timeout=60000)
+    assert not panel.get_by_role("button", name="Download Gmsh mesh").count()
+    tolerance.fill("2")
+    tolerance.press("Enter")
+    generate.click()
+    preview = panel.get_by_label("STEP surface triangles")
+    preview.wait_for(timeout=60000)
+    panel.get_by_label("Show STEP solid").select_option("2")
+    panel.get_by_label("Rotate STEP preview").press("ArrowRight")
+    button = panel.get_by_role("button", name="Download Gmsh mesh")
+    with page.expect_download() as save:
+        button.click()
+    target = tmp_path / "flange.msh"
+    save.value.save_as(target)
+    with CAD():
+        gmsh.open(str(target))
+        assert [gmsh.model.getPhysicalName(3, tag) for tag in (1, 2)] == ["Solid 1 - Copper", "Solid 2 - Fused silica"]
+        for tag in (1, 2):
+            assert len(gmsh.model.mesh.getElementsByType(4, tag)[0]) > 0
+        assert gmsh.model.getBoundingBox(-1, -1)[3] == pytest.approx(2e-6, abs=1e-12)
+    panel.get_by_label("Bonded faces", exact=True).fill("")
+    button.wait_for(state="hidden")
+
+
 def test_editable_step_import(*, page, tmp_path):
     """Import a two-part assembly as editable layers, then solve the reopened project."""
     pytest.importorskip("gmsh")
@@ -2924,7 +2976,7 @@ def test_step_inspection(*, page):
     upload = panel.get_by_label("STEP file", exact=True)
     upload.set_input_files(dict(name="Plate.stp", mimeType="model/step", buffer=payload))
     panel.get_by_text("2 solids · No repairs").wait_for(timeout=30000)
-    assert "Inspection only" in panel.inner_text()
+    assert "Editable import is unavailable" in panel.inner_text()
     assert not panel.get_by_role("button", name="Import boxes").count()
     assert panel.get_by_text("3 µm³", exact=True).is_visible()
     assert panel.get_by_text("1 µm³", exact=True).is_visible()

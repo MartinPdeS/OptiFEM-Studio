@@ -453,6 +453,39 @@ def test_editable_step_boxes(tmp_path):
     assert editable[0]["size"] == pytest.approx(box["size"])
 
 
+def test_checked_step_meshing(tmp_path):
+    """Undeclared contacts and undersized settings cannot become a mesh."""
+    import json
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_verification")
+    from OptiFEM import CAD
+
+    source = tmp_path / "pair.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addBox(0, 0, 0, 1, 1, 1)
+        cad.occ.addBox(1, 0, 0, 1, 1, 1)
+        cad.export_step(path=source)
+    with TestClient(create_app()) as client:
+        def submit(**overrides):
+            options = dict(spacing=400, curvature=24, tolerance=1, bonds=[[1, 2]]) | overrides
+            return client.post("/api/cad/mesh-step", content=source.read_bytes(),
+                               headers={"Content-Type": "model/step", "X-Step-Options": json.dumps(options)})
+
+        for invalid in [dict(spacing=0.01), dict(tolerance=0), dict(curvature=False), dict(bonds=[[1, 1]]),
+                        dict(bonds=[[1, 3]]), dict(bonds=[[1, 2], [2, 1]]), dict(bonds=[])]:
+            reply = submit(**invalid)
+            assert reply.status_code == 400
+            assert reply.json()["error"] and "mesh" not in reply.json()
+        result = submit().json()["mesh"]
+        assert set(result["labels"]) == {1, 2}
+        assert len(result["cells"]) == len(result["labels"])
+        assert result["contacts"][0] == pytest.approx([1, 2, 1e6])
+        vertices = np.asarray(result["points"])[result["cells"]]
+        volumes = np.linalg.det(vertices[:, 1:] - vertices[:, :1]) / 6
+        assert np.all(volumes > 0) and result["minimum"] > 0
+        np.testing.assert_allclose(np.bincount(result["labels"], weights=volumes)[1:], [1e-9, 1e-9])
+
+
 def test_step_reader_unavailable(monkeypatch, tmp_path):
     """Offer installation guidance instead of falling back to unchecked import."""
     import sys

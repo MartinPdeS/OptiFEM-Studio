@@ -86,6 +86,7 @@ def application():
         """Use the same preset defaults and reductions as the solver."""
         return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values)), wavelength=1550, order=2, symmetry="Full domain", **{k: v for k, _, v in _COEFFICIENTS}), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
 
+    @app.post("/api/cad/mesh-step")
     @app.post("/api/cad/inspect-step")
     async def inspect_step(request: Request):
         """Inspect one bounded STEP exchange file without accepting a client path."""
@@ -107,9 +108,16 @@ def application():
                 return JSONResponse({"error": "Export a single self-contained STEP file without external references."}, status_code=400)
             with TemporaryDirectory() as folder:
                 output = Path(folder) / "inspection.json"
+                action = "--inspect-step"
+                if request.url.path.endswith("/mesh-step"):
+                    options = request.headers.get("x-step-options", "")
+                    if not options or len(options) > 4096:
+                        return JSONResponse({"error": "Supply STEP mesh settings."}, status_code=400)
+                    output.with_suffix(".options").write_text(options, encoding="utf-8")
+                    action = "--mesh-step"
                 try:
                     process = await run_in_threadpool(
-                        subprocess.run, [sys.executable, "-m", "optifem_studio.assembly", str(output), "--inspect-step"],
+                        subprocess.run, [sys.executable, "-m", "optifem_studio.assembly", str(output), action],
                         input=bytes(payload), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
                     )
                 except subprocess.TimeoutExpired:

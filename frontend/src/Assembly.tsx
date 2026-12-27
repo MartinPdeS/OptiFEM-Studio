@@ -5,6 +5,7 @@ import { numeric } from "./model";
 import type { Body, Volume, VolumeResult } from "./solid";
 import { checkBoxMesh, importBoxes, stepMaterials, type StepSolid } from "./stepBoxes";
 import { volumeSolver } from "./solver";
+import { StepMesh } from "./StepMesh";
 
 type ImportProps = {project: Volume; append: (model: Volume, preview: VolumeResult) => void};
 
@@ -149,14 +150,14 @@ function StepInspection({project, append}:ImportProps) {
   useEffect(() => () => job.current?.abort(), [project]);
   const choices = stepMaterials(project);
   const unsupported = solids.flatMap((s,i) => s.box ? [] : [i+1]);
-  const [filename, setFilename] = useState("");
+  const [source, setSource] = useState<File>();
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
   async function inspect(selected: File) {
     setSolids([]);
     choose([]);
     resize(false);
-    setFilename(selected.name);
+    setSource(selected);
     fail("");
     if (!/\.(step|stp)$/i.test(selected.name) || !selected.size || selected.size > limits.stepBytes) {
       fail("Choose a nonempty .step or .stp file up to 8 MiB.");
@@ -204,7 +205,7 @@ function StepInspection({project, append}:ImportProps) {
         if (selected) void inspect(selected);
       }}/>
     <button disabled={busy || meshing} onClick={() => file.current?.click()}>{busy ? "Inspecting…" : "Choose STEP file"}</button>
-    {filename && <small>{filename}</small>}
+    {source && <small>{source.name}</small>}
     {error && <p role="alert">{error}</p>}
     {!!solids.length && <>
       <strong role="status">{solids.length} {solids.length === 1 ? "solid" : "solids"} · No repairs</strong>
@@ -214,17 +215,20 @@ function StepInspection({project, append}:ImportProps) {
         </span>
         <b>{numeric(solid.volume, 6)} µm³</b>
       </div>)}
-      {!!unsupported.length ? <p className="warn">Inspection only. Editable import requires every solid to be an axis-aligned box. Unsupported solids · {unsupported.join(", ")}</p> :
+      {!!unsupported.length && <p className="warn">Editable import is unavailable for solids {unsupported.join(", ")}. Use the original surfaces to generate a mesh below.</p>}
+      {solids.length > 24 ? <p>Inspect up to 24 solids at a time for meshing or editable import.</p> : <>
         <fieldset className="step-import" disabled={meshing}>
-          <strong>Import editable boxes</strong>
-          <small>Size and center in µm, in X, Y, Z order. Choose project materials or library properties for the current physics.</small>
+          <strong>Materials</strong>
+          <small>Choose a project or library material for each solid. Box sizes and centers use µm in X, Y, Z order.</small>
           {solids.map((solid,i) => <section key={i}>
             <Choice label={"Solid "+(i+1)+" material"} placeholder="Choose material" value={materials[i] ?? ""}
               choices={choices} onChange={value => choose(previous => {
                 const next = [...previous]; next[i] = value; return next;
               })}/>
-            <small>Size {solid.box!.size.map(v => numeric(v,6)).join(" × ")} · Center ({solid.box!.center.map(v => numeric(v,6)).join(", ")})</small>
+            {solid.box && <small>Size {solid.box.size.map(v => numeric(v,6)).join(" × ")} · Center ({solid.box.center.map(v => numeric(v,6)).join(", ")})</small>}
           </section>)}
+          {!unsupported.length && <>
+          <strong>Import editable boxes</strong>
           {!project.items.length && !project.bindings?.some(Boolean) && !project.deposition &&
             <Check label="Fit empty domain to boxes" value={fit} onChange={resize}
               help="Keep STEP coordinates. Resize the domain around the origin with up to 10% extra span."/>}
@@ -232,7 +236,10 @@ function StepInspection({project, append}:ImportProps) {
           <button className="primary" disabled={!solids.every((_,i) => materials[i])} onClick={apply}>
             {meshing ? "Checking mesh…" : "Import boxes"}
           </button>
-        </fieldset>}
+          </>}
+        </fieldset>
+        {source && <StepMesh file={source} solids={solids} materials={solids.map((_,i)=>choices[materials[i]] || "")}/>}
+      </>}
     </>}
   </section>;
 }

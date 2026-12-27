@@ -178,7 +178,60 @@ def _editable_box(cad, part):
     return dict(center=center.tolist(), size=size.tolist())
 
 
-def inspect_step(*, source):
+def _mesh_step(model, settings):
+    """Mesh the original OCC solids in millimetres and return labelled SI tetrahedra."""
+    from OptiFEM.cad_verification import checked_cad_mesh
+
+    if not isinstance(settings, dict) or set(settings) != {"spacing", "curvature", "tolerance", "bonds"}:
+        raise ValueError("Check STEP mesh settings.")
+    if not 1 <= len(model.tags) <= 24:
+        raise ValueError("Mesh between 1 and 24 STEP solids at a time.")
+    h = _number(value=settings["spacing"], low=1e-6, high=1e8)
+    tolerance = _number(value=settings["tolerance"], low=0.001, high=25)
+    curvature = settings["curvature"]
+    if type(curvature) is not int or not 8 <= curvature <= 96:
+        raise ValueError("Use 8–96 segments per circle.")
+    names = [f"Solid {i}" for i in range(1, len(model.tags)+1)]
+    pairs = settings["bonds"]
+    if not isinstance(pairs, list) or len(pairs) > 276:
+        raise ValueError("List the intended bonded faces as pairs of solids.")
+    bonds = set()
+    for pair in pairs:
+        if not isinstance(pair, list) or len(pair) != 2 or any(type(i) is not int or not 1 <= i <= len(names) for i in pair) or pair[0] == pair[1]:
+            raise ValueError("Each bond needs two different solid numbers from the report.")
+        bond = tuple(sorted(names[i-1] for i in pair))
+        if bond in bonds:
+            raise ValueError("List each bond only once.")
+        bonds.add(bond)
+    # Gmsh's final count is only available after generation. Guard pathological
+    # spacing before native allocation, even for long, narrow or hollow solids.
+    volume = sum(p["volume_m3"] for p in model.after)
+    area = sum(f["area_m2"] for p in model.after for f in p["faces"])
+    length = sum(sum(p["edge_lengths_m"]) for p in model.after)
+    spacing_m = h * 1e-6
+    if volume/spacing_m**3 > 15000 or area/spacing_m**2 > 50000 or length/spacing_m > 100000:
+        raise ValueError("Spacing is too fine for this assembly. Increase the target spacing.")
+    result = checked_cad_mesh(
+        cad=model.cad, regions={name: [tag] for name, tag in zip(names, model.tags, strict=True)},
+        contacts=sorted(bonds), spacing=h * 1e-3, curvature=curvature, volume_rtol=tolerance/100,
+        face_rtol=tolerance/100, max_deviation=spacing_m/4, max_cells=75000,
+    )
+    mesh = result.space
+    ids = {name:i for i, name in enumerate(names, 1)}
+    lookup = np.array([ids.get(name, 0) for name in mesh.region_names])
+    labels = lookup[mesh.cell_labels]
+    if set(labels) != set(ids.values()):
+        raise ValueError("Missing or unexpected STEP region. Check the original solids.")
+    parts = [result.parts[name] for name in names]
+    return dict(
+        points=mesh.points.tolist(), cells=mesh.cells.tolist(), labels=labels.tolist(), minimum=result.minimum_ratio,
+        contacts=[[ids[a], ids[b], area*1e12] for (a,b), area in result.contact_areas.items()],
+        parts=[dict(cells=p.tetrahedra, volume=p.mesh_volume*1e18, error=p.relative_error*100,
+                    areaError=p.worst_face_area_error*100, deviation=p.sampled_deviation*1e9) for p in parts],
+    )
+
+
+def inspect_step(*, source, settings=None):
     """Report each verified solid separately without repairing or rebinding it."""
     try:
         from OptiFEM.cad_import import checked_import
@@ -188,20 +241,26 @@ def inspect_step(*, source):
                 raise ValueError("Solid count changed during inspection. Review the STEP assembly.")
             solids = [
                 dict(name=(part["name"] or "")[:200], volume=float(part["volume_m3"]) * 1e18,
-                     faces=len(part["faces"]), box=_editable_box(model.cad, part))
+                     faces=len(part["faces"]), center=part["center_m"], box=_editable_box(model.cad, part))
                 for part in model.after
             ]
-            return dict(solids=solids)
+            report = dict(solids=solids)
+            if settings is not None:
+                report["mesh"] = _mesh_step(model, settings)
+            return report
     except (ImportError, OSError) as error:
         raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error
 
 
-def _step_worker(destination):
+def _step_worker(destination, meshing):
     """Keep native diagnostics out of the HTTP response and discard all files."""
     source = destination.with_suffix(".step")
     source.write_bytes(sys.stdin.buffer.read())
     try:
-        report = inspect_step(source=source)
+        settings = json.loads(destination.with_suffix(".options").read_text(encoding="utf-8")) if meshing else None
+        if meshing and settings is None:
+            raise ValueError("Supply STEP mesh settings.")
+        report = inspect_step(source=source, settings=settings)
     except ValueError as error:
         report = dict(error=str(error).replace(str(source), "STEP file")[:350])
     except Exception:
@@ -211,8 +270,8 @@ def _step_worker(destination):
 
 if __name__ == "__main__":
     destination = Path(sys.argv[1])
-    if sys.argv[2:] == ["--inspect-step"]:
-        _step_worker(destination)
+    if sys.argv[2:] in (["--inspect-step"], ["--mesh-step"]):
+        _step_worker(destination, sys.argv[2] == "--mesh-step")
         raise SystemExit
     try:
         request = json.load(sys.stdin)

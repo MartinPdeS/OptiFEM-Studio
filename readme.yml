@@ -283,8 +283,31 @@ sections:
     24 solids. Use named surfaces instead of triangle contacts before
     importing. The mesh preview must reproduce each box volume to a
     relative tolerance of 10⁻⁷. The whole import is one undoable edit.
-    Other shapes remain available for inspection only. No STEP materials
-    or boundary assignments are transferred.
+    No STEP materials or boundary assignments are transferred.
+
+    **Mesh a curved STEP assembly.** Choose materials for up to 24 closed
+    solids. Under **Mesh STEP solids**, set the target spacing in µm and
+    curvature resolution in segments per circle. For bonded faces enter
+    every intended solid pair, such as ``1-2, 1-3``. Leave the list empty
+    for separated parts. Choose **Generate tetrahedra**. Missing or
+    undeclared bonds, isolated point and edge contacts, and volume overlaps
+    require review. The mesh uses the original CAD surfaces. This workflow
+    is separate from editable box import and does not change the project.
+
+    Studio checks per-solid volumes, individual face areas and boundary
+    triangulations. The chosen percentage limits relative volume and face
+    area errors. Deviation sampled at triangle centroids and edge midpoints
+    must stay within a quarter of the target spacing. These samples do not
+    bound the maximum error everywhere. The optional exhaustive nonlocal
+    intersection test is off. Rotate the exterior preview or isolate a
+    solid to inspect the triangulation. Increase the curvature resolution
+    or reduce spacing if the geometric fit fails. The worker allows 60 s
+    and checks the 75,000-cell cap after generation.
+
+    **Download Gmsh mesh** exports ASCII MSH 2.2 linear tetrahedra in
+    metres with a named physical volume group per solid. The names record
+    the selected materials. Set constitutive properties and boundary
+    conditions separately in the receiving solver.
 
     **Grade a waveguide mesh.** Open **Directional coupler** and select
     **Mesh → Grade horizontal layers**. Rows grow from each horizontal
