@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-27
+
 - Open Study Designer in a new tab from either editor. Open the dashboard in the same tab, start a run in place and use the Runs panel to revisit results.
 - Open gallery studies and imported files directly in the workspace. Add optional linked sample tables to dashboards.
 
@@ -313,7 +315,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.31.0
 [0.30.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.30.0
 [0.29.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.29.0
 [0.28.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.28.0
