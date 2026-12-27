@@ -264,6 +264,15 @@ sections:
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
        :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
 
+    **Grade a waveguide mesh.** Open **Directional coupler** and select
+    **Mesh → Grade horizontal layers**. Rows grow from each horizontal
+    interface and outer wall toward the middle of the layer. Compare
+    **Row growth** of 1 and 1.3 at the same resolution, then increase
+    resolution and check how the mode splitting changes. **Row heights**
+    shows the measured range in nm. This option requires an OptiFEM build
+    with ``OptiFEM.layer_mesh``, rectangular optical layers and no local
+    refinement. Selecting **Adaptive** switches back to field refinement.
+
     **Resolve a 360 nm gap.** In **Twin bead capacitor**, inspect the
     tetrahedra between two 1 µm electrodes. Choose **Electric field → Slice**
     after solving. Refine both beads and compare the field at the gap

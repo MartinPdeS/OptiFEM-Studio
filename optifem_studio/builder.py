@@ -254,6 +254,34 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         sizing["refinement_seeds"] = tuple(
             np.asarray(axis, dtype=float) * length * 1e-6 for axis, length in zip(strips, size)
         )
+    grading = project.get("layerGrading")
+    if "layerGrading" in project:
+        if not isinstance(grading, dict) or set(grading) != {"growth", "layers"}:
+            raise ValueError("Provide a growth ratio and number of grading steps.")
+        if type(grading["layers"]) is not int or not 1 <= grading["layers"] <= 8:
+            raise ValueError("Choose one to eight grading steps.")
+        _number(value=grading["growth"], low=1, high=2)
+        if (
+            not optical
+            or "flow" in project
+            or any(item["kind"] != "rectangle" or item["op"] != "layer" for item in project["items"])
+        ):
+            raise ValueError(
+                "Grading requires optical modes and rectangular layers. Turn off Grade horizontal layers in Mesh."
+            )
+        if (
+            features > 1
+            or any(v > 1 for v in refinement.values())
+            or "adaptiveStrips" in project
+            or project.get("qualityPasses")
+        ):
+            raise ValueError("Use a fixed density, standard spacing and no local refinement for graded layers.")
+        try:
+            from OptiFEM.layer_mesh import layer_mesh
+        except ImportError as error:
+            raise ValueError(
+                "Install an OptiFEM build with layer_mesh support or turn off Grade horizontal layers in Mesh."
+            ) from error
     # Repair cut triangles before spending the user's refinement budget.
     if project["items"]:
         sizing["quality_passes"] = 2
@@ -264,7 +292,12 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     sizing["max_triangles"] = triangle_limit
     while True:
         try:
-            section = guide.mesh(resolution=resolution, region_operations=operations, fit_interfaces=True, **sizing)
+            if grading:
+                # Match Studio's longest-side resolution, including graded rows.
+                shape = tuple(max(4, round(length * resolution / max(size))) for length in size)
+                section = layer_mesh(guide=guide, shape=shape, max_triangles=triangle_limit, **grading)
+            else:
+                section = guide.mesh(resolution=resolution, region_operations=operations, fit_interfaces=True, **sizing)
             break
         except ValueError as error:
             if solve or project.get("fitDensity") is not True or resolution <= 4 or "triangles" not in str(error):
@@ -325,6 +358,9 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         metrics=metrics,
         observables=observables,
     )
+    if grading:
+        heights = np.diff(np.unique(space.points[:, 1])) * 1e9
+        result["layerMesh"] = dict(shape=shape, minNm=float(heights.min()), maxNm=float(heights.max()))
     if budget:
         result["opticalBudget"] = budget.estimate(cells=len(space.cells))
         result["opticalOrders"] = list(orders)

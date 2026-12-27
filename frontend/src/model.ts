@@ -64,6 +64,7 @@ export type Project = {
   adaptiveTarget?: number;
   adaptiveStrips?: [number[], number[]];
   featureResolution?: number;
+  layerGrading?: { growth: number; layers: number };
   equations?: import("./equations").Equation[];
   w: number;
   h: number;
@@ -79,6 +80,7 @@ export type Result = {
   reading?:[string,number];
   resolution?: number;
   triangleLimit?: number;
+  layerMesh?: { shape: [number, number]; minNm: number; maxNm: number };
   opticalOrders?: number[];
   opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
@@ -253,7 +255,12 @@ export function parse(doc: Project) {
         !Number.isInteger(plan.count) || plan.count < 2 || plan.count > 25)
       throw Error("Invalid workbench study.");
   }
-  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  if (layerGrading !== undefined) {
+    validate(layerGrading, {growth: 1, layers: 1});
+    if (layerGrading.growth < 1 || layerGrading.growth > 2 || !Number.isInteger(layerGrading.layers) ||
+        layerGrading.layers < 1 || layerGrading.layers > 8) throw Error("Invalid layer grading.");
+  }
   if (ramPercent !== undefined && (!Number.isFinite(ramPercent) || ramPercent < 5 || ramPercent > 80))
     throw Error("Choose a RAM share from 5 to 80%.");
   if (qualityPasses !== undefined && (!Number.isInteger(qualityPasses) || qualityPasses < 0 || qualityPasses > 8))

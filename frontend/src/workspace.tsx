@@ -838,7 +838,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     view === "result"
       ? alternate ? representation==="Paths" ? "Orbit to inspect particle depths. Time follows the solved paths. Marker sizes are illustrative." : representation==="Surface" ? "Drag to rotate. Scroll to zoom. Height represents the field value." : "Choose E or H and play the phase or drag the slider." : placingProbe ? "Click the field to place one probe. Escape cancels." : "Hover to read the field. Open Probes to measure a point."
       : view === "mesh"
-        ? "Click a triangle to inspect it and refine its region"
+        ? p.layerGrading ? "Click a triangle to inspect it · Adjust row growth in Mesh" : "Click a triangle to inspect it and refine its region"
         : tool === "polygon"
           ? "Snap to highlighted points and edges. Click the first point to close. Hold Alt for free placement."
           : tool === "pan"

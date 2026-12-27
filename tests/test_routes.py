@@ -184,6 +184,70 @@ def test_transient_section(blank_project):
         calculate(project=project, solve=True)
 
 
+def test_layer_mesh_preview_and_modes(blank_project):
+    """The preview and mode solve must use identical fitted optical layers."""
+    project = blank_project
+    project["physics"] = dict(optical=True, electric="off", heat=False)
+    project["study"].update(res=20, target=2.7)
+    core = dict(kind="rectangle", w=2, h=0.2, x=0, y=0, op="layer", mat=dict(project["bg"], n=3.45))
+    project["items"].append(core)
+    project["layerGrading"] = dict(growth=1.5, layers=3)
+    preview = calculate(project=project, solve=False)
+    solved = calculate(project=project, solve=True)
+    for key in ("points", "cells", "labels", "quality", "layerMesh"):
+        assert solved[key] == preview[key]
+    assert len(solved["cells"]) == 400
+    assert solved["labels"].count(1) == 80
+    assert solved["layerMesh"]["shape"] == (20, 10)
+    heights = np.diff(np.unique(np.asarray(preview["points"])[:, 1]))
+    np.testing.assert_allclose(heights, [0.08, 0.12, 0.12, 0.08, 0.1, 0.1, 0.08, 0.12, 0.12, 0.08])
+    assert solved["layerMesh"]["minNm"] == pytest.approx(80)
+    assert solved["layerMesh"]["maxNm"] == pytest.approx(120)
+    assert 1.5 < dict(solved["observables"])["Mode 1 Re(neff)"] < 3.45
+    assert len(solved["phasors"][0]) == len(solved["cells"])
+    refined = refine_study(project=project, quantity="Mode 1 Re(neff)", levels=3)
+    assert refined["model"]["layerGrading"] == project["layerGrading"]
+    assert refined["data"]["layerMesh"]["shape"][0] > 20
+    assert "adaptiveStrips" not in refined["model"]
+
+
+@pytest.mark.parametrize("grading", [None, {}, dict(growth=0, layers=1), dict(growth=True, layers=4),
+                                     dict(growth=1.2, layers=0), dict(growth=1.5, layers=1.5)])
+def test_invalid_layer_grading(blank_project, grading):
+    with pytest.raises(ValueError):
+        calculate(project=dict(blank_project, layerGrading=grading), solve=False)
+
+
+def test_layer_mesh_preflight(blank_project, monkeypatch):
+    """Only preview may lower a requested density, and only on request."""
+    import sys
+
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (512, False))
+    project = dict(blank_project, layerGrading=dict(growth=1.3, layers=3), fitDensity=True)
+    project["study"]["res"] = 100
+    with pytest.raises(ValueError, match="Optical mesh exceeds"):
+        calculate(project=project, solve=True)
+    preview = calculate(project=project, solve=False)
+    assert preview["resolution"] < 100 and len(preview["cells"]) <= preview["triangleLimit"]
+    assert preview["layerMesh"]["shape"][0] == preview["resolution"]
+    monkeypatch.setitem(sys.modules, "OptiFEM.layer_mesh", None)
+    with pytest.raises(ValueError, match="layer_mesh support"):
+        calculate(project=project, solve=False)
+
+
+def test_incompatible_layer_grading(blank_project):
+    project = dict(blank_project, layerGrading=dict(growth=1.3, layers=3))
+    for setting in (dict(adaptiveMesh=True), dict(qualityPasses=1), dict(featureResolution=2)):
+        with pytest.raises(ValueError, match="fixed density"):
+            calculate(project=dict(project, **setting), solve=False)
+    project["items"] = [dict(kind="circle", w=0.5, h=0.5, x=0, y=0, op="layer", mat=project["bg"])]
+    with pytest.raises(ValueError, match="rectangular layers"):
+        calculate(project=project, solve=False)
+    project["items"][0].update(kind="rectangle", op="subtract")
+    with pytest.raises(ValueError, match="rectangular layers"):
+        calculate(project=project, solve=False)
+
+
 def test_region_refinement(blank_project):
     """Refine the projected grid around a rectangle and reject invalid factors."""
     item = dict(kind="rectangle", w=0.5, h=0.3, x=0, y=0, op="layer", mat=blank_project["bg"])

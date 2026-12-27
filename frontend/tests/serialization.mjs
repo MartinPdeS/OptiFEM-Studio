@@ -70,3 +70,13 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   data.cells[0] = [0,1,2,2];
   await assert.rejects(reopen(), /Invalid result arrays/);
 }
+
+
+// Opt-in row grading round-trips without changing older section files.
+{
+  const model = project("Directional coupler");
+  model.layerGrading = {growth: 1.4, layers: 5};
+  assert.deepEqual(parse(JSON.parse(JSON.stringify(model))), model);
+  for (const layerGrading of [null, {}, {growth: 2.1, layers: 2}, {growth: 1.3, layers: 0.5}])
+    assert.throws(() => parse({...model, layerGrading}));
+}

@@ -48,7 +48,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
   // Measure only opposing faces with overlap in every transverse axis.
   // A Boolean operand or a rotated solid invalidates the box calculation.
   const canSize = model.format === 2
-    ? !model.adaptiveMesh && (model.featureResolution ?? 1) === 1
+    ? !model.layerGrading && !model.adaptiveMesh && (model.featureResolution ?? 1) === 1
     : !model.featureSizing && !model.bisections && !["wave","scattering"].includes(model.physics) &&
       !Object.values(model.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c);
   if (canSize && model.items.every(item => item.op === "layer")) {

@@ -211,7 +211,7 @@ export function PlanarInspector({ state }: { state: Props }) {
         <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
       ) : (
         <>
-          {node === "mesh" && target >= 0 && (
+          {node === "mesh" && !p.layerGrading && target >= 0 && (
             <MeshSlot>
             <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
               <h3>{p.items[target].name}</h3>

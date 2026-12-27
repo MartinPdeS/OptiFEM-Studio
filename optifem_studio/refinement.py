@@ -328,7 +328,9 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             continue
         # Re-evaluate the dominant regions after each solve. Alternate with
         # global refinement so untouched background cannot mask sensitivity.
-        if planar and level % 2 == 0 and indicators.sum() > 0:
+        # Graded layer grids retain all interface planes and grow globally.
+        # Extra field strips would break the selected row progression.
+        if planar and not model.get("layerGrading") and level % 2 == 0 and indicators.sum() > 0:
             centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
             strips = model.setdefault("adaptiveStrips", [[], []])
             previous_count = sum(map(len, strips))

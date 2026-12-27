@@ -560,6 +560,10 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     const subdivisions = p.adaptiveMesh && adaptiveQuantity(p) ? Math.max(2, p.featureResolution ?? 1) : p.featureResolution ?? 1;
     const optical = p.physics.optical && !p.equations;
     const budget = result?.opticalBudget;
+    const canGrade = optical && p.items.every(item => item.kind === "rectangle" && item.op === "layer");
+    const localSizing = p.items.some(item => (item.refinement ?? 1) > 1);
+    const grading = p.layerGrading;
+    const grid = result?.layerMesh;
     const resolutions = optical
       ? study.order === 3 ? [8, 16, 24, 36] : study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
       : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
@@ -573,6 +577,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             apply={(i) => edit((d) => {
               delete d.qualityPasses; delete d.adaptiveStrips;
               if (i===4) {
+                delete d.layerGrading;
                 d.adaptiveMesh = true;
                 d.study.res = Math.min(resolutions[1], Math.max(resolutions[0], d.study.res));
               } else {
@@ -594,13 +599,43 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             value={study.res}
             onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.qualityPasses; delete d.adaptiveStrips; d.study.res = v; })}
           />
-          <Choice
+          {!grading && <Choice
             label="Feature spacing"
             help={`Allow at least ${subdivisions} interval(s) between projected edges and curve anchors. Red cells have quality below 0.1.`}
             value={String(subdivisions)}
             choices={{ 1: "Standard", 2: "Fine", 3: "Extra fine" }}
             onChange={(v) => edit((d) => { delete d.qualityPasses; delete d.adaptiveStrips; if (+v === 1) delete d.adaptiveMesh; d.featureResolution = +v; })}
-          />
+          />}
+          {(grading || (canGrade && !localSizing)) && <Check
+            label="Grade horizontal layers"
+            help="Use a fixed grid with thinner rows at both walls and each horizontal interface. Replaces adaptive refinement and feature spacing."
+            value={!!grading}
+            onChange={enabled => edit(d => {
+              if (enabled) {
+                delete d.qualityPasses;
+                delete d.adaptiveStrips;
+                delete d.adaptiveMesh;
+                delete d.featureResolution;
+                d.layerGrading = {growth: 1.3, layers: 4};
+              } else delete d.layerGrading;
+            })}
+          />}
+          {canGrade && localSizing && !grading && <p>Reset local refinement to 1× to grade horizontal layers.</p>}
+          {grading && (!canGrade || localSizing) && <p className="warn">Turn off grading or use optical modes with rectangular layers and no local refinement.</p>}
+          {grading && <>
+            <NumberBox label="Row growth" min={1} max={2} value={grading.growth}
+              help="Ratio between successive row heights toward the middle of each layer. Use 1 for uniform rows within each layer."
+              onChange={v => edit(d => { d.layerGrading!.growth = v; })}/>
+            <NumberBox label="Steps per side" integer min={1} max={8} value={grading.layers}
+              help="Maximum growth steps from each face. Short layers stop growing when the two sides meet."
+              onChange={v => edit(d => { d.layerGrading!.layers = v; })}/>
+            {grid && <>
+              <div className="metric">Intervals (X × Y)<b>{grid.shape.join(" × ")}</b></div>
+              <div className="metric" data-help="Smallest and largest row heights measured on the generated mesh.">
+                Row heights<b>{numeric(grid.minNm, 3)} – {numeric(grid.maxNm, 3)} nm</b>
+              </div>
+            </>}
+          </>}
         </section>
         {optical && (
           <Group name="Resource limits">
@@ -621,7 +656,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           </Group>
         )}
         {result && <MeshQuality model={p} result={result}
-          unavailable={(p.qualityPasses ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again." : undefined}
+          unavailable={grading ? "Reduce row growth or increase resolution to improve slender triangles." : (p.qualityPasses ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again." : undefined}
           refine={() => edit(d => { d.qualityPasses = (d.qualityPasses ?? 0) + 1; })} />}
         {result?.refinement && <div className="metric" data-help={result.refinement.quantity + " · target " + result.refinement.tolerance + "% over two refinements"}>
           {result.refinement.history.length} meshes<b>{result.refinement.reason}</b>

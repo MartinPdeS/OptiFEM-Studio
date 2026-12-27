@@ -1083,6 +1083,39 @@ def test_home(*, page):
     page.get_by_role("button", name="Clear filters").click()
 
 
+def test_graded_waveguide(*, page):
+    """Edit a graded layer mesh, reopen it and solve the saved model."""
+    base = url.split("?")[0]
+    page.goto(base + "?example=Directional%20coupler")
+    page.locator("[data-view=mesh]").click()
+    grading = page.get_by_label("Grade horizontal layers", exact=True)
+    grading.click()
+    page.get_by_text("24 × 14", exact=True).wait_for(timeout=20000)
+    page.get_by_text("87.7 – 148 nm", exact=True).wait_for()
+    growth = page.get_by_label("Row growth", exact=True)
+    growth.fill("1.5")
+    growth.press("Enter")
+    page.get_by_text("73.7 – 166 nm", exact=True).wait_for()
+    assert grading.is_checked()
+    with TemporaryDirectory() as folder:
+        with page.expect_download() as save:
+            page.get_by_title("Save project", exact=True).click()
+        destination = Path(folder) / "graded.ofem"
+        save.value.save_as(destination)
+        page.goto(base)
+        page.locator("input[type=file]").first.set_input_files(destination)
+        page.locator("[data-view=mesh]").click()
+        page.get_by_text("73.7 – 166 nm", exact=True).wait_for(timeout=20000)
+        assert growth.input_value() == "1.5"
+    page.locator("#solve").click()
+    page.locator('[data-view=result][aria-pressed=true]').wait_for(timeout=60000)
+    page.locator("[data-view=mesh]").click()
+    page.get_by_text("73.7 – 166 nm", exact=True).wait_for()
+    page.get_by_role("group", name="Mesh density").get_by_text("Adaptive", exact=True).click()
+    growth.wait_for(state="hidden", timeout=20000)
+    assert not grading.is_checked()
+
+
 def test_planar_workspace(*, page):
     """Exercise planar workspace."""
     page.goto(url.split("?")[0])
