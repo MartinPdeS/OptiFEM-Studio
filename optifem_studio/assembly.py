@@ -178,11 +178,37 @@ def _editable_box(cad, part):
     return dict(center=center.tolist(), size=size.tolist())
 
 
-def _mesh_step(model, settings, thermal):
-    """Mesh the original OCC solids in millimetres and return labelled SI tetrahedra."""
-    from OptiFEM.cad_verification import checked_cad_mesh
+def _fit_controls(options, spacing_m):
+    """Translate the optional STEP study controls into bounded engine arguments."""
+    if options is None:
+        return {}, 1
+    if not isinstance(options, dict) or set(options) != {"profile", "rim", "trim", "passes", "verification", "witness"}:
+        raise ValueError("Check STEP sizing and verification options.")
+    limits = {"profile": (0, 12), "rim": (0, 100), "trim": (0, 24), "passes": (1, 3)}
+    for name, (low, high) in limits.items():
+        value = options[name]
+        if type(value) is not int or not low <= value <= high:
+            raise ValueError(f"Use an integer from {low} to {high} for {name}.")
+    mode = options["verification"]
+    if mode not in ("sampled", "intersections", "strict"):
+        raise ValueError("Choose sampled, intersections or strict verification.")
+    witness = _number(value=options["witness"], low=0, high=1e10) * 1e-9
+    args = {}
+    if mode == "strict":
+        if not 0 < witness < spacing_m / 4:
+            raise ValueError(f"Set a justified positive CAD error allowance below {spacing_m * 2.5e8:.6g} nm.")
+        args.update(strict=True, witness_error_m=witness)
+    elif mode == "intersections":
+        args.update(intersections=True)
+    for key, name in (("profile", "profile_intervals"), ("rim", "rim_ratio"), ("trim", "trim_intervals")):
+        if options[key]:
+            args[name] = options[key]
+    return args, options["passes"]
 
-    if not isinstance(settings, dict) or set(settings) != {"spacing", "curvature", "tolerance", "bonds"}:
+
+def _mesh_request(model, settings):
+    """Validate identities and sizing before the native generation stage."""
+    if not isinstance(settings, dict) or set(settings) - {"fit"} != {"spacing", "curvature", "tolerance", "bonds"}:
         raise ValueError("Check STEP mesh settings.")
     if not 1 <= len(model.tags) <= 24:
         raise ValueError("Mesh between 1 and 24 STEP solids at a time.")
@@ -211,11 +237,21 @@ def _mesh_step(model, settings, thermal):
     spacing_m = h * 1e-6
     if volume/spacing_m**3 > 15000 or area/spacing_m**2 > 50000 or length/spacing_m > 100000:
         raise ValueError("Spacing is too fine for this assembly. Increase the target spacing.")
-    result = checked_cad_mesh(
-        cad=model.cad, regions={name: [tag] for name, tag in zip(names, model.tags, strict=True)},
-        contacts=sorted(bonds), spacing=h * 1e-3, curvature=curvature, volume_rtol=tolerance/100,
-        face_rtol=tolerance/100, max_deviation=spacing_m/4, max_cells=75000,
-    )
+    if "fit" in settings and not isinstance(settings["fit"], dict):
+        raise ValueError("Check STEP fit options.")
+    controls, passes = _fit_controls(settings.get("fit"), spacing_m)
+    args = dict(contacts=sorted(bonds), curvature=curvature, volume_rtol=tolerance/100,
+                face_rtol=tolerance/100, max_deviation=spacing_m/4, max_cells=75000, **controls)
+    return dict(zip(names, model.tags, strict=True)), args, passes
+
+
+def _mesh_data(result, names, thermal, args, attempts):
+    """Return labelled SI tetrahedra and the checks on the actual mesh."""
+    checked = getattr(result, "intersections_checked", False)
+    if (args.get("strict") or args.get("intersections")) and not checked:
+        raise ValueError("The engine did not confirm global intersection checks.")
+    if args.get("strict") and any(not 0 < (getattr(p, "deviation_bound_m", None) or 0) <= args["max_deviation"] for p in result.parts.values()):
+        raise ValueError("The engine did not confirm the requested trimmed face bounds.")
     mesh = result.space
     ids = {name:i for i, name in enumerate(names, 1)}
     lookup = np.array([ids.get(name, 0) for name in mesh.region_names])
@@ -225,9 +261,11 @@ def _mesh_step(model, settings, thermal):
     parts = [result.parts[name] for name in names]
     data = dict(
         points=mesh.points.tolist(), cells=mesh.cells.tolist(), labels=labels.tolist(), minimum=result.minimum_ratio,
+        attempts=attempts, intersections=checked, limit=args["max_deviation"]*1e9,
         contacts=[[ids[a], ids[b], area*1e12] for (a,b), area in result.contact_areas.items()],
         parts=[dict(cells=p.tetrahedra, volume=p.mesh_volume*1e18, error=p.relative_error*100,
-                    areaError=p.worst_face_area_error*100, deviation=p.sampled_deviation*1e9) for p in parts],
+                    areaError=p.worst_face_area_error*100, deviation=p.sampled_deviation*1e9,
+                    bound=p.deviation_bound_m*1e9 if args.get("strict") else None) for p in parts],
     )
 
     if thermal:
@@ -247,7 +285,7 @@ def _mesh_step(model, settings, thermal):
 
 
 def inspect_step(*, source, settings=None, thermal=None):
-    """Report each verified solid separately without repairing or rebinding it."""
+    """Inspect untouched STEP geometry and optionally fit a fresh, labelled mesh."""
     try:
         from OptiFEM.cad_import import checked_import
 
@@ -260,16 +298,53 @@ def inspect_step(*, source, settings=None, thermal=None):
                 for part in model.after
             ]
             report = dict(solids=solids)
-            if settings is not None:
-                report["mesh"] = _mesh_step(model, settings, thermal)
-            return report
+            if settings is None:
+                return report
+            from OptiFEM.cad_verification import checked_cad_mesh
+            from inspect import signature
+
+            tags, args, passes = _mesh_request(model, settings)
+            if set(args) - set(signature(checked_cad_mesh).parameters):
+                raise ValueError("Update OptiFEM for the selected STEP controls.")
+            if passes == 1:
+                result = checked_cad_mesh(cad=model.cad, regions={n: [tag] for n,tag in tags.items()},
+                                          spacing=settings["spacing"]*1e-3, **args)
+                checks = [result.parts]
+                sizes = [settings["spacing"]]
+                curves = [settings["curvature"]]
+            else:
+                from OptiFEM.cad_selections import capture_selections
+                selections = capture_selections(imported=model, parts=tags, faces={})
+        if passes > 1:
+            # Fitting opens its own fresh CAD sessions. Rebind the inspected
+            # solids and their face signatures on each pass before meshing.
+            from OptiFEM.cad_verification import fit_imported_cad
+            if (set(args) | {"selections", "retry"}) - set(signature(fit_imported_cad).parameters):
+                raise ValueError("Update OptiFEM for the selected STEP retries.")
+            try:
+                fit = fit_imported_cad(path=source, selections=selections, spacing=settings["spacing"]*1e-6,
+                                       retry="profile", max_passes=passes, **args)
+            except ValueError as exc:
+                if "retry=" in str(exc):
+                    raise ValueError("Update OptiFEM for profile retries.") from exc
+                raise
+            result, checks = fit.result, fit.history
+            sizes = [s*1e6 for s in fit.spacing_history_m]
+            curves = fit.curvature_history
+        attempts = [dict(spacing=h, curvature=c, cells=sum(p.tetrahedra for p in row.values()),
+                         deviation=1e9*max(p.sampled_deviation for p in row.values()),
+                         bound=1e9*max(p.deviation_bound_m for p in row.values()) if args.get("strict") else None,
+                         geometry=100*max(max(p.relative_error,p.worst_face_area_error) for p in row.values()))
+                    for h,c,row in zip(sizes,curves,checks,strict=True)]
+        report["mesh"] = _mesh_data(result, list(tags), thermal, args, attempts)
+        return report
     except (ImportError, OSError) as error:
         raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error
 
 
 def _study_step(source, options):
     """Refine the original geometry, requiring two consecutive stable resistance changes."""
-    if not isinstance(options, dict) or set(options) != {"spacing", "curvature", "tolerance", "bonds", "thermal"}:
+    if not isinstance(options, dict) or set(options) - {"fit"} != {"spacing", "curvature", "tolerance", "bonds", "thermal"}:
         raise ValueError("Supply STEP heat settings.")
     settings = options.copy()
     study = settings.pop("thermal")
@@ -307,7 +382,13 @@ def _study_step(source, options):
         resistance = result["resistance"]
         change = abs(resistance-history[-1]["resistance"])/resistance*100 if level else None
         stable = stable+1 if level and change <= target and cells > history[-1]["cells"] else 0
-        history.append(dict(spacing=settings["spacing"], curvature=settings["curvature"], cells=cells,
+        attempts = mesh.get("attempts", [settings])
+        final = attempts[-1]
+        settings["spacing"] = final["spacing"]
+        settings["curvature"] = final["curvature"]
+        history.append(dict(spacing=final["spacing"], curvature=final["curvature"], cells=cells,
+                            passes=len(attempts), intersections=mesh.get("intersections",False),
+                            bound=max((p.get("bound") or 0 for p in mesh["parts"]), default=0) or None,
                             nodes=len(mesh["points"]), minimum=mesh["minimum"], resistance=resistance,
                             heat=result["heat"], imbalance=result["imbalance"], change=change,
                             geometry=max(max(p["error"], p["areaError"]) for p in mesh["parts"])))

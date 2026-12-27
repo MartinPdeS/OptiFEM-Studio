@@ -3632,3 +3632,64 @@ def test_step_heat(*, page, tmp_path):
     assert not panel.get_by_label("Probe node").count()
     panel.get_by_role("button", name="Solve STEP heat").click()
     panel.get_by_text("No complete planar terminal", exact=False).wait_for(timeout=60000)
+
+
+def test_step_profile_fit(*, page, tmp_path):
+    """Retry a cone in a real worker and verify the restored strict study."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_bounds")
+    from OptiFEM import CAD
+
+    source = tmp_path / "taper.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addCone(0, 0, 0, 0, 0, 1, 1, 0.75)
+        cad.export_step(path=source)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    upload = panel.get_by_label("STEP file", exact=True)
+    upload.set_input_files(source)
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
+
+    def change(label, value):
+        control = panel.get_by_label(label, exact=True)
+        control.fill(value)
+        control.press("Enter")
+
+    change("Target spacing", "800")
+    change("Segments per circle", "8")
+    panel.get_by_text("Local sizing and verification", exact=True).click()
+    change("Rim ratio", "12")
+    change("Maximum fit passes", "3")
+    panel.get_by_label("STEP verification").select_option("strict")
+    generate = panel.get_by_role("button", name="Generate tetrahedra")
+    assert generate.is_disabled()
+    change("CAD error allowance", "1")
+    with page.expect_download() as save:
+        panel.get_by_role("button", name="Save STEP study").click()
+    study = tmp_path / "taper.ofstep"
+    save.value.save_as(study)
+    upload.set_input_files(study)
+    assert panel.get_by_label("Rim ratio").input_value() == "12"
+    assert panel.get_by_label("STEP verification").input_value() == "strict"
+    generate.click()
+    panel.get_by_text("Global cell intersection checks passed", exact=True).wait_for(timeout=60000)
+    assert "Geometry fit · 2 passes" in panel.inner_text()
+    assert "Trimmed face bound" in panel.inner_text()
+    change("Profile intervals", "2")
+    assert not panel.get_by_label("STEP surface triangles").count()
+    generate.click()
+    panel.get_by_label("STEP surface triangles").wait_for(timeout=60000)
+    assert "Geometry fit · 2 passes" not in panel.inner_text()
+    invalid = json.loads(study.read_text())
+    assert invalid["format"] == "optifem-step/2"
+    invalid["settings"]["fit"]["profile"] = 100000
+    study.write_text(json.dumps(invalid))
+    upload.set_input_files(study)
+    panel.get_by_text("Invalid STEP study settings.", exact=True).wait_for()
+    del invalid["settings"]["fit"]
+    invalid["format"] = "optifem-step/1"
+    study.write_text(json.dumps(invalid))
+    upload.set_input_files(study)
+    assert panel.get_by_label("STEP verification").input_value() == "sampled"
+    assert panel.get_by_label("Maximum fit passes").input_value() == "1"

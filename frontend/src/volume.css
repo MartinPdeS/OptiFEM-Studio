@@ -615,3 +615,6 @@
 .step-scale { display:flex; gap:10px; align-items:center; }
 .step-scale i { flex:1; height:7px; border-radius:4px; background:linear-gradient(90deg,#2d69e3,#2bc7d9,#faf3ad,#f9943f,#de3037); }
 .step-mesh progress { width:100%; }
+.step-fit { border-block:1px solid var(--line); padding-block:9px; }
+.step-fit summary { cursor:pointer; font-weight:600; }
+.step-fit .step-import { padding-top:10px; }

@@ -801,3 +801,51 @@ def test_step_heat_refinement_stops(monkeypatch, tmp_path):
     assert seen == pytest.approx([300/1.35**i for i in range(4)])
     assert len(result["history"]) == 3
     assert result["status"] == "Stopped before level 4. STEP file exceeds cell limit."
+
+
+def test_step_fit_and_bounds(tmp_path):
+    """A cone requires a real profile retry before any thermal result is valid."""
+    import json
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_bounds")
+    from OptiFEM import CAD
+
+    source = tmp_path / "cone.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addCone(0, 0, 0, 0, 0, 1, 1, 0.75)
+        cad.export_step(path=source)
+    original = source.read_bytes()
+    options = dict(spacing=800, curvature=8, tolerance=2, bonds=[])
+    controls = dict(profile=0, rim=12, trim=0, passes=3, verification="strict", witness=1)
+    with TestClient(create_app()) as client:
+        def submit(action, settings):
+            return client.post("/api/cad/" + action + "-step", content=original,
+                               headers={"Content-Type": "model/step", "X-Step-Options": json.dumps(settings)})
+
+        heat = dict(start=300, end=310, axis=2, k=[10], levels=1, target=1)
+        reply = submit("heat", dict(options, fit=controls, thermal=heat))
+        row, event = [json.loads(line) for line in reply.text.splitlines()]
+        mesh = event["mesh"]
+        assert mesh["intersections"] and 0 < mesh["parts"][0]["bound"] <= mesh["limit"] == pytest.approx(200000)
+        assert row["level"]["passes"] == 2 and row["level"]["bound"] == mesh["parts"][0]["bound"]
+        assert mesh["attempts"][0]["geometry"] > 2 >= mesh["attempts"][1]["geometry"]
+        assert row["level"]["spacing"] == pytest.approx(192)
+        assert len(mesh["thermal"]["values"]) == len(mesh["points"])
+        manual = dict(controls, profile=2, trim=1, passes=1, verification="intersections")
+        mesh = submit("mesh", dict(options, fit=manual)).json()["mesh"]
+        assert mesh["intersections"] and mesh["parts"][0]["bound"] is None
+        assert len(mesh["attempts"]) == 1
+        assert mesh["attempts"][0]["geometry"] <= 2
+    assert source.read_bytes() == original
+
+
+def test_step_fit_validation():
+    """Reject malformed advanced settings without silently reducing verification."""
+    from optifem_studio.assembly import _fit_controls
+
+    controls = dict(profile=0, rim=12, trim=0, passes=3, verification="strict", witness=1)
+    for override in [dict(profile=13), dict(trim=True), dict(rim=-1), dict(passes=4), dict(witness=0),
+                     dict(verification="typo"), dict(witness=250), dict(unrecognized=1)]:
+        with pytest.raises(ValueError):
+            _fit_controls(controls | override, 1e-6)
+    assert _fit_controls(None, 1e-6) == ({}, 1)

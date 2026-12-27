@@ -298,11 +298,25 @@ sections:
     triangulations. The chosen percentage limits relative volume and face
     area errors. Deviation sampled at triangle centroids and edge midpoints
     must stay within a quarter of the target spacing. These samples do not
-    bound the maximum error everywhere. The optional exhaustive nonlocal
-    intersection test is off. Rotate the exterior preview or isolate a
+    bound the maximum error everywhere. Rotate the exterior preview or isolate a
     solid to inspect the triangulation. Increase the curvature resolution
     or reduce spacing if the geometric fit fails. The worker allows 60 s
     and checks the 75,000-cell cap after generation.
+
+    In **Local sizing and verification**, choose profile intervals for
+    cones and surfaces of revolution, trim intervals for curved planar
+    outlines and a rim ratio for narrow planar features. Zero disables a
+    field. Set **Maximum fit passes** to two or three for automatic profile
+    or curvature retries. Review the spacing and errors for each pass.
+
+    Global cell intersection checks are optional. **Strict + intersections**
+    additionally bounds the distance from every triangle point to its own
+    trimmed face. Supply an independently justified CAD error allowance in
+    nm covering representation, classification, evaluation and scaling.
+    The limit is a quarter of the requested spacing, unchanged across fit
+    retries at one heat level. This one-sided check does not bound reverse
+    coverage or solution error. These options require a recent OptiFEM
+    CAD build. Saved STEP studies preserve the selected controls.
 
     **Download Gmsh mesh** exports ASCII MSH 2.2 linear tetrahedra in
     metres with a named physical volume group per solid. The names record

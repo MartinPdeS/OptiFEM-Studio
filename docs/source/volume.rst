@@ -989,6 +989,66 @@ provides these operations in an isolated local process.
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.
 
+Fit and verify an imported STEP assembly
+-------------------------------------------
+
+In **Geometry → Assembly**, choose a trusted STEP file and assign one
+material to each inspected solid. Under **Mesh STEP solids** enter every
+intended bonded face pair. Leave the bond list empty for separated
+parts. This workflow leaves your editable project unchanged.
+
+Open **Local sizing and verification**. Set a local field to zero to
+disable it. Each field can reduce the requested spacing in its region.
+
+* **Profile intervals** resolves the generating curve on a cone or
+  surface of revolution. Higher values request smaller elements.
+* **Trim intervals** resolves planar faces with curved trim edges using
+  the square root of the face area divided by the interval count.
+* **Rim ratio** grades spacing near the contours of planar faces with
+  at least six edges. The local size uses this ratio times twice the
+  area divided by the perimeter. Smaller positive ratios refine more.
+
+**Maximum fit passes** defaults to one. Allow two or three to let
+OptiFEM retry a missed geometry tolerance. Each pass opens the original
+STEP data again and matches the inspected solid and face signatures.
+Ambiguous assignments stop the fit. For a missed cone or revolution
+face area without manual profile sizing, the engine can refine the
+profile and trim and reduce the requested spacing. Other misses can
+change curvature resolution or bulk spacing. The fit history shows
+each pass and its worst area or volume error. Check both this history
+and the final deviation before accepting a result.
+
+For example, try a 1 mm tall truncated cone with radii of 1 mm and
+0.75 mm. Use a spacing of 800 µm, eight segments per circle, 2% volume
+and face area tolerance, and three fit passes. A second fit can use a
+spacing of 192 µm with 21 segments per circle. Compare with two manual
+profile intervals and review the element counts.
+
+**Sampled distances** checks edge midpoints and centroids against their
+supporting CAD surfaces. **Sampled + intersections** adds global checks
+for overlapping tetrahedra and nonconforming contacts. **Strict +
+intersections** also requires a conservative distance bound from every
+point on each linear triangle to its own trimmed CAD face. The limit
+is a quarter of the requested spacing for that heat level, held fixed
+across its geometry retries. The one-sided bound does not establish
+coverage from CAD back to the mesh or solution accuracy.
+
+Strict mode requires a positive **CAD error allowance** in nanometres.
+Justify it from the CAD representation, trim classification, evaluation,
+and conversion to metres. It must remain below the limit for each heat
+level. A failed bound can mean the verification work budget was
+insufficient. Global checks can be expensive. The isolated worker has
+60 seconds for meshing or 120 seconds for the entire thermal study, and
+the mesh limit is 75,000 linear tetrahedra per attempt.
+
+**Save STEP study** includes the original file and all fitting controls.
+Use **Choose STEP file** to reopen a saved study. Version 1 studies
+default to a single sampled fit. Studio writes version 2 so older readers
+cannot silently drop strict verification. The convergence CSV includes
+the accepted spacing,
+angular resolution, fit pass count, intersection status and, when strict
+verification was enabled, the trimmed face bound in nanometres.
+
 Editing and verifying a model
 -----------------------------
 

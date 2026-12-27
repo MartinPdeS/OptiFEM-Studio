@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {downloadBlob} from "./archive";
-import {saveStudy,type StepSettings} from "./stepStudy";
+import {basicFit,saveStudy,type StepSettings} from "./stepStudy";
 import {Check,NumberBox} from "./controls";
 import {color, numeric} from "./model";
 import type {Vec} from "./solid";
@@ -8,17 +8,19 @@ import type {StepSolid} from "./stepBoxes";
 import {drawStepField} from "./stepField";
 import {meshFaces} from "./tetra";
 
-type Level = {spacing:number; curvature:number; cells:number; nodes:number; minimum:number; geometry:number; heat:number; imbalance:number; change:number|null; resistance:number};
+type Attempt={spacing:number;curvature:number;cells:number;geometry:number;deviation:number;bound:number|null};
+type Level = {passes:number;intersections:boolean;bound:number|null;spacing:number; curvature:number; cells:number; nodes:number; minimum:number; geometry:number; heat:number; imbalance:number; change:number|null; resistance:number};
 type Mesh = {
+  attempts:Attempt[]; intersections:boolean; limit:number;
   thermal?:{values:number[]; activeNodes:number[]; status:string; history:Level[]; heat:number; resistance:number; imbalance:number};
   points:Vec[]; cells:number[][]; labels:number[]; minimum:number;
   contacts:[number,number,number][];
-  parts:{cells:number;volume:number;error:number;areaError:number;deviation:number}[];
+  parts:{cells:number;volume:number;error:number;areaError:number;deviation:number;bound:number|null}[];
 };
 
 function saveHistory(rows:Level[]) {
-  const csv=["level,spacing_um,segments_per_circle,cells,nodes,minimum_mean_ratio,worst_geometry_error_percent,resistance_K_W,change_percent,heat_W,relative_imbalance"];
-  rows.forEach((v,i)=>csv.push([i+1,v.spacing,v.curvature,v.cells,v.nodes,v.minimum,v.geometry,v.resistance,v.change,v.heat,v.imbalance].join(",")));
+  const csv=["level,spacing_um,segments_per_circle,cells,nodes,minimum_mean_ratio,worst_geometry_error_percent,resistance_K_W,change_percent,heat_W,relative_imbalance,fit_passes,intersections_checked,trimmed_face_bound_nm"];
+  rows.forEach((v,i)=>csv.push([i+1,v.spacing,v.curvature,v.cells,v.nodes,v.minimum,v.geometry,v.resistance,v.change,v.heat,v.imbalance,v.passes,v.intersections,v.bound].join(",")));
   downloadBlob(new Blob([csv.join("\n")+"\n"],{type:"text/csv"}),"step-convergence.csv");
 }
 
@@ -117,6 +119,9 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
   const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6).toPrecision(4));
   const [curvature,segments]=useState(settings?.curvature??32);
   const [tolerance,limit]=useState(settings?.tolerance??2);
+  const [fit,configure]=useState(settings?.fit??basicFit);
+  const strict=fit.verification==="strict";
+  const validWitness=!strict || (fit.witness>0 && fit.witness<spacing*250);
   const [bonds,pairs]=useState(settings?.bonds??"");
   const [heat,enable]=useState(settings?.heat??false);
   const [axis,direct]=useState(settings?.axis??2);
@@ -152,7 +157,7 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
       }):[];
       controller.current=new AbortController();
       const response=await fetch(heat?"/api/cad/heat-step":"/api/cad/mesh-step", {method:"POST",body:file,signal:controller.current.signal,
-        headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,bonds:links,thermal:heat?thermal:undefined})}});
+        headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,thermal:heat?thermal:undefined})}});
       const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
       if(!response.ok || !data.mesh)throw Error(data.error||"Update Studio and the OptiFEM CAD extra.");
       if(JSON.stringify(data.solids)!==JSON.stringify(solids))throw Error("STEP solids changed. Inspect the file again before assigning materials.");
@@ -162,11 +167,34 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
   }
   return <section className="step-mesh" aria-label="STEP tetrahedral mesh">
     <strong>Mesh STEP solids</strong>
-    <small>Export up to 75,000 linear tetrahedra without changing your project. Sampled surface deviation must stay below a quarter of the target spacing.</small>
+    <small>Export up to 75,000 linear tetrahedra without changing your project. The surface deviation limit is ¼ of the requested spacing.</small>
     <fieldset className="step-import" disabled={busy} onChangeCapture={()=>{show(undefined);fail("");record([]);}}>
       <NumberBox label="Target spacing" unit="µm" fixedUnit min={1e-6} max={1e8} value={spacing} onChange={space}/>
       <NumberBox label="Segments per circle" integer min={8} max={96} value={curvature} onChange={segments}/>
       <NumberBox label="Volume and face area tolerance" unit="%" min={0.001} max={25} value={tolerance} onChange={limit}/>
+      <details className="step-fit" open={settings?.fit && JSON.stringify(settings.fit)!==JSON.stringify(basicFit)}>
+        <summary>Local sizing and verification</summary>
+        <div className="step-import">
+          <small>Zero disables a local field. Higher interval counts request smaller elements.</small>
+          <NumberBox label="Profile intervals" integer min={0} max={12} value={fit.profile} onChange={profile=>configure({...fit,profile})}/>
+          <NumberBox label="Trim intervals" integer min={0} max={24} value={fit.trim} onChange={trim=>configure({...fit,trim})}/>
+          <NumberBox label="Rim ratio" integer min={0} max={100} value={fit.rim} onChange={rim=>configure({...fit,rim})}/>
+          <small>Profiles follow cones and surfaces of revolution. Trims refine curved outlines on planes. Smaller positive rim ratios tighten sizing along narrow planar rims.</small>
+          <NumberBox label="Maximum fit passes" integer min={1} max={3} value={fit.passes} onChange={passes=>configure({...fit,passes})}/>
+          <small>Allow two or three passes to retry a failed fit with profile or curvature refinement. Each heat level has its own budget.</small>
+          <label>Verification<select aria-label="STEP verification" value={fit.verification} onChange={e=>configure({...fit,verification:e.target.value})}>
+            <option value="sampled">Sampled distances</option>
+            <option value="intersections">Sampled + intersections</option>
+            <option value="strict">Strict + intersections</option>
+          </select></label>
+          {fit.verification!=="sampled" && <small>Global cell intersection checks can be slow. Start with a coarse mesh.</small>}
+          {strict && <>
+            <NumberBox label="CAD error allowance" unit="nm" fixedUnit min={0} max={1e10} value={fit.witness} onChange={witness=>configure({...fit,witness})}/>
+            <small>Supply an independently justified allowance for CAD evaluation, classification and unit conversion. The bound runs from all triangle points to their own trimmed face, in one direction.</small>
+          </>}
+        </div>
+      </details>
+      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {numeric(spacing*250,6)} nm under local sizing and verification.</small>}
       {solids.length>1 && <>
         <label>Bonded faces<input aria-label="Bonded faces" value={bonds} maxLength={1700} placeholder="None" onChange={e=>pairs(e.target.value)}/></label>
         <small>List every bonded pair by solid number, e.g. 1-2, 1-3. Leave empty for separated solids.</small>
@@ -190,15 +218,16 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
           <small>Require two consecutive changes within target on larger meshes. Absolute error may be greater.</small>
         </>}
       </>}
-      <button className="primary" disabled={!materials.every(Boolean)} onClick={generate}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
-      <button disabled={!materials.every(Boolean)} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,...thermal})}>Save STEP study</button>
+      <button className="primary" disabled={!materials.every(Boolean)||!validWitness} onClick={generate}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
+      <button disabled={!materials.every(Boolean)||!validWitness} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,fit,...thermal})}>Save STEP study</button>
     </fieldset>
     {busy && <button onClick={()=>controller.current?.abort()}>Cancel job</button>}
     {busy && heat && <progress aria-label="Completed levels" max={levels} value={history.length}/>}
     {result && <strong role="status">{result.status}</strong>}
     {history.map((row,i)=><section key={i} className="step-level">
       <b>{i+1} · {numeric(row.resistance,7)} K/W{row.change!==null && " · Δ "+numeric(row.change,4)+"%"}</b>
-      <small>{row.cells} cells · {row.nodes} nodes · {numeric(row.spacing,4)} µm · {row.curvature} seg/circle</small>
+      <small>{row.cells} cells · {row.nodes} nodes · {numeric(row.spacing,4)} µm · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
+      {row.bound!==null && <small>Trimmed face bound {numeric(row.bound,5)} nm</small>}
       <small>Min mean ratio {numeric(row.minimum,3)} · Worst area or volume error {numeric(row.geometry,3)}%</small>
     </section>)}
     {result && <>
@@ -208,11 +237,20 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
     {error && <p role="alert">{error}</p>}
     {mesh && <>
       <strong role="status">{mesh.cells.length.toLocaleString("en-US")} tetrahedra · {mesh.points.length.toLocaleString("en-US")} nodes</strong>
+      {mesh.attempts.length>1 && <section className="step-level" aria-label="Geometry fit history">
+        <b>Geometry fit · {mesh.attempts.length} passes</b>
+        {mesh.attempts.map((a,i)=><small key={i}>
+          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {numeric(a.spacing,5)} µm · {a.curvature} seg/circle · {a.cells} cells<br/>
+          {numeric(a.geometry,4)}% worst area or volume error · {a.bound===null ? numeric(a.deviation,5)+" nm sampled" : numeric(a.bound,6)+" nm bound"}
+        </small>)}
+      </section>}
+      {mesh.intersections && <strong>Global cell intersection checks passed</strong>}
       <Surface mesh={mesh}/>
       <div className="metric">Minimum mean ratio<b>{numeric(mesh.minimum,4)}</b></div>
       {mesh.parts.map((p,i)=><section key={i}>
         <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {numeric(p.volume,6)} µm³
         <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {numeric(p.deviation,3)} nm</small>
+        {p.bound!==null && <><br/><small>Trimmed face bound {numeric(p.bound,6)} nm · Limit {numeric(mesh.limit,6)} nm · Assumed CAD error ≤ {numeric(fit.witness,6)} nm</small></>}
       </section>)}
       {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {numeric(area,5)} µm²</small>)}
       {result && <button onClick={()=>saveHistory(result.history)}>Download convergence CSV</button>}
