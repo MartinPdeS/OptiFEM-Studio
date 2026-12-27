@@ -3,7 +3,7 @@ import limits from "../../optifem_studio/limits.json";
 import { Check, Choice, Modal, NumberBox } from "./controls";
 import { numeric } from "./model";
 import type { Body, Volume, VolumeResult } from "./solid";
-import { checkBoxMesh, importBoxes, stepMaterials, type StepSolid } from "./stepBoxes";
+import { sameStepSolids, checkBoxMesh, importBoxes, stepMaterials, type StepSolid } from "./stepBoxes";
 import { volumeSolver } from "./solver";
 import { openStudy, type StepSettings } from "./stepStudy";
 import { catalog } from "./materials/library";
@@ -177,7 +177,7 @@ function StepInspection({project, append}:ImportProps) {
       const data = await response.json();
       if (!response.ok) throw Error(data.error || "Update Studio to inspect STEP files.");
       if(study) {
-        if(JSON.stringify(data.solids)!==JSON.stringify(study.solids))throw Error("STEP study solid identities changed. Reinspect the original STEP file.");
+        if(!sameStepSolids(data.solids,study.solids))throw Error("STEP study solid identities changed. Reinspect the original STEP file.");
         choose(study.materials);
         restore(study.settings);
       }

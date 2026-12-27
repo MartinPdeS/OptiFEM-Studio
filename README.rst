@@ -280,6 +280,12 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
    :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
 
+**STEP requirements.** For the full workflow, install the current
+`OptiFEM source <https://github.com/MartinPdeS/OptiFEM>`_ with its
+``cad`` extra. The 0.35.0 wheel lacks the new fitting and heat APIs.
+In a checkout of OptiFEM, run ``python -m pip install -e ".[cad]"``
+in the same environment as Studio.
+
 **Check a STEP assembly.** In the 3D editor, choose **Geometry →
 Assembly → Choose STEP file**. Use trusted, self-contained text
 ``.step`` or ``.stp`` files up to 8 MiB. Compare each solid's face

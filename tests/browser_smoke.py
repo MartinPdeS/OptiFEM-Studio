@@ -3669,6 +3669,9 @@ def test_step_profile_fit(*, page, tmp_path):
         panel.get_by_role("button", name="Save STEP study").click()
     study = tmp_path / "taper.ofstep"
     save.value.save_as(study)
+    portable = json.loads(study.read_text())
+    portable["solids"][0]["center"][1] += 1e-20
+    study.write_text(json.dumps(portable))
     upload.set_input_files(study)
     assert panel.get_by_label("Rim ratio").input_value() == "12"
     assert panel.get_by_label("STEP verification").input_value() == "strict"
@@ -3681,7 +3684,12 @@ def test_step_profile_fit(*, page, tmp_path):
     generate.click()
     panel.get_by_label("STEP surface triangles").wait_for(timeout=60000)
     assert "Geometry fit · 2 passes" not in panel.inner_text()
-    invalid = json.loads(study.read_text())
+    moved = json.loads(study.read_text())
+    moved["solids"][0]["center"][1] += 1e-5
+    study.write_text(json.dumps(moved))
+    upload.set_input_files(study)
+    panel.get_by_text("STEP study solid identities changed.", exact=False).wait_for()
+    invalid = portable
     assert invalid["format"] == "optifem-step/2"
     invalid["settings"]["fit"]["profile"] = 100000
     study.write_text(json.dumps(invalid))

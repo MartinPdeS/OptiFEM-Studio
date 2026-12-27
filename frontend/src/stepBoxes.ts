@@ -7,8 +7,31 @@ export type StepSolid = {
   name:string;
   volume:number;
   faces:number;
+  center:Vec;
   box?: {center:Vec; size:Vec} | null;
 };
+
+// CAD integration can change the last bits of a centroid across platforms.
+// Volume and editable boxes use µm, while inspection reports centroids in m.
+export function sameStepSolids(current:StepSolid[], saved:StepSolid[]):boolean {
+  const close=(a:number,b:number,scale:number)=>Number.isFinite(a) && Number.isFinite(b) &&
+    Math.abs(a-b)<=1e-10*scale+32*Number.EPSILON*Math.max(Math.abs(a),Math.abs(b));
+  const vector=(a:Vec,b:Vec,scale:number)=>Array.isArray(a) && Array.isArray(b) &&
+    a.length===3 && b.length===3 && a.every((v,i)=>close(v,b[i],scale));
+  const matches=(a:StepSolid,b:StepSolid)=>{
+    if(!a || !b || a.name!==b.name || a.faces!==b.faces || !(a.volume>0 && b.volume>0) ||
+       !close(a.volume,b.volume,a.volume))return false;
+    const length=Math.cbrt(a.volume);
+    if(!vector(a.center,b.center,length*1e-6))return false;
+    if(!a.box || !b.box)return a.box===b.box;
+    return vector(a.box.center,b.box.center,length) && vector(a.box.size,b.box.size,length) &&
+      a.box.size.every((v,i)=>v>0 && close(v,b.box!.size[i],v));
+  };
+  // Assignments are positional. Never guess between indistinguishable parts.
+  return Array.isArray(current) && Array.isArray(saved) && current.length>0 &&
+    current.length<=24 && current.length===saved.length &&
+    saved.every((b,i)=>matches(current[i],b) && !current.some((a,j)=>j!==i && matches(a,b)));
+}
 
 export function stepMaterials(project:Volume) {
   const study = materialStudy(project, []);

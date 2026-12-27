@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { pattern, regionStats, alignment } from "./api.mjs";
+import { sameStepSolids, pattern, regionStats, alignment } from "./api.mjs";
 
 // Integrate f(x,y) = 2x + y over a rectangle straddling a diagonal.
 {
@@ -137,4 +137,15 @@ import { sphereVolumes } from "./api.mjs";
   const rows = sphereVolumes(model,mesh);
   assert.ok(Math.abs(rows[0].comparison.percent + 1) < 1e-12);
   assert.ok(Math.abs(rows[1].comparison.percent - 1) < 1e-12);
+}
+
+{
+ const a={name:"foil",faces:6,volume:1e9,center:[0,6.54e-21,0],box:{center:[0,0,0],size:[1000,1000,1000]}};
+ const b={...a,name:"pad"};
+ assert.ok(sameStepSolids([a],[{...a,center:[0,-4.16e-22,0],volume:1e9+1e-5}]));
+ for(const changed of [null,b,{...a,faces:5},{...a,center:[0,1e-8,0]},{...a,volume:1e9+1},
+   {...a,box:null},{...a,box:{...a.box,size:[1000,1000,999]}},{...a,center:[0,null,0]}])
+   assert.equal(sameStepSolids([a],[changed]),false);
+ assert.equal(sameStepSolids([a,b],[b,a]),false);
+ assert.equal(sameStepSolids([a,a],[a,a]),false);
 }

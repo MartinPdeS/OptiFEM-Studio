@@ -1042,7 +1042,12 @@ insufficient. Global checks can be expensive. The isolated worker has
 the mesh limit is 75,000 linear tetrahedra per attempt.
 
 **Save STEP study** includes the original file and all fitting controls.
-Use **Choose STEP file** to reopen a saved study. Version 1 studies
+Use **Choose STEP file** to reopen a saved study. Studio accepts small
+rounding differences across machines. The solid order, names, face counts,
+volumes, centres and editable boxes must still match uniquely. If they
+do not, inspect the original file and check material assignments again.
+
+Version 1 studies
 default to a single sampled fit. Studio writes version 2 so older readers
 cannot silently drop strict verification. The convergence CSV includes
 the accepted spacing,

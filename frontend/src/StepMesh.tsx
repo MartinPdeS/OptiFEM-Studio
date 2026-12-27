@@ -4,7 +4,7 @@ import {basicFit,saveStudy,type StepSettings} from "./stepStudy";
 import {Check,NumberBox} from "./controls";
 import {color, numeric} from "./model";
 import type {Vec} from "./solid";
-import type {StepSolid} from "./stepBoxes";
+import {sameStepSolids, type StepSolid} from "./stepBoxes";
 import {drawStepField} from "./stepField";
 import {meshFaces} from "./tetra";
 
@@ -160,7 +160,7 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
         headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,thermal:heat?thermal:undefined})}});
       const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
       if(!response.ok || !data.mesh)throw Error(data.error||"Update Studio and the OptiFEM CAD extra.");
-      if(JSON.stringify(data.solids)!==JSON.stringify(solids))throw Error("STEP solids changed. Inspect the file again before assigning materials.");
+      if(!sameStepSolids(data.solids,solids))throw Error("STEP solids changed. Inspect the file again before assigning materials.");
       show(data.mesh);
     } catch(e) {fail(controller.current?.signal.aborted?"Job cancelled.":(e as Error).message);}
     finally {working(false);}

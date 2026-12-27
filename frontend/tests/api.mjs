@@ -16,7 +16,7 @@ export const {
   sampledOptimum, designCases, scoreDesign, constrainProfile, validProfile, extendEnd, nextDesign, finishVertex, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout, exportLayout, readNetwork, writeNetwork, polygonBounds,
   designSolid, body: designBody,
   studyReading, appendReading, studyDefaults, cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, openArchive, readDrawings, writeDrawings, recoverVolume, saveDraft, runJob,
-  stepMaterials, importBoxes, checkBoxMesh, sphereVolumes,pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
+  sameStepSolids, stepMaterials, importBoxes, checkBoxMesh, sphereVolumes,pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette,
   polygonTarget, blank, item, frameAtTime, sampleSeries, sectionFrame, referenceSamples,
   extremePoint,
   pathSample,
