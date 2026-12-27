@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.30.0 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.31.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9dfe5add"></script>
+    <script src="_static/documentation_options.js?v=f9318a99"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.30.0" />
+  <meta name="docsearch:version" content="0.31.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -567,13 +567,28 @@ check the wavelength, number of modes, target index and field order.</p></li>
 Choose <strong>Transient</strong> to set the initial temperature, duration and steps.
 Flow studies use their own regime and recording controls.</p></li>
 </ul>
-<p>Open <strong>Studies</strong> for sweeps and optimization. The <a class="reference internal" href="create_study.html"><span class="doc">study builder</span></a> lets you choose inputs, bounds and measurements.
-Under <strong>Advanced editor tools</strong>, choose <strong>Field series</strong> for mode
+<p>Open <strong>Create study</strong> for sweeps and optimization. In the <a class="reference internal" href="create_study.html"><span class="doc">study builder</span></a>, try a short sweep before a large design grid.</p>
+<ol class="arabic simple">
+<li><p>In <strong>Study Designer</strong>, choose the inputs, bounds and measurements. Check the
+distribution of the planned samples. Use <strong>Solve one sample</strong> to
+estimate run time. Mesh checks can add several solves per sample.</p></li>
+<li><p>Choose <strong>Open study</strong>, then <strong>Start run</strong>. In <strong>Runs</strong>, follow progress or pause a run.
+The run keeps its own definition while you edit the next study.</p></li>
+<li><p>Open <strong>Dashboard</strong> to explore the plots. Use <strong>Samples</strong>
+to inspect a particular geometry, field and row of measurements.
+Export the sample table with <strong>Export CSV</strong>.</p></li>
+<li><p>To repeat a study, select the original in <strong>Runs</strong> and choose
+<strong>Reproduce</strong>. Review the copied definition and choose <strong>Open study → Start run</strong>.
+To continue an interrupted calculation, resume the original run.</p></li>
+</ol>
+<p>For editor-specific tools, expand the shortcuts at the bottom of
+<strong>Parameters</strong> and choose
+<strong>Sweep and inspect fields</strong> for mode
 tracking in 2D or for individual field solutions in 3D. In a compatible
 3D TEM guide, choose <strong>Sweep → PML layers</strong> to compare output absorber
 thicknesses. Choose <strong>Optimize → Search</strong> to rank designs or <strong>Slope</strong>
 to compare two endpoints.</p>
-<p>Use <strong>Runs → Configurations</strong> to save 3D inputs before a solve. Use
+<p>In the 3D editor, use <strong>Runs → Configurations</strong> to save inputs before a solve. Use
 <strong>Keep as reference</strong> to retain solved data for comparison. After solving,
 open <strong>Results → Solution quality</strong> to inspect the available evidence or
 <strong>Results → Parameter slider</strong> to try a small change.</p>
@@ -581,7 +596,7 @@ open <strong>Results → Solution quality</strong> to inspect the available evid
 <section id="compare-designs-and-meshes">
 <h2>Compare designs and meshes<a class="headerlink" href="#compare-designs-and-meshes" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>Open <strong>Directional coupler → Studies → Advanced editor tools → Design tools</strong>.
+<li><p>Open <strong>Directional coupler → Create study → Open in the 2D editor → Compare design candidates</strong>.
 Choose <strong>Design grid</strong>. The first two controls vary both rail widths
 together and the edge-to-edge gap. Sliders show a schematic XY
 projection. The preview ignores Boolean clipping and depth.</p></li>
@@ -689,7 +704,11 @@ linear balance defect across accepted steps. History storage allows
 </section>
 <section id="pausing-a-parameter-sweep">
 <h2>Pausing a parameter sweep<a class="headerlink" href="#pausing-a-parameter-sweep" title="Link to this heading">#</a></h2>
-<p>Cancel a running independent sweep and choose <strong>Resume sweep</strong> in 2D
+<p>In the study builder, choose <strong>Runs</strong> to pause or continue a calculation.
+Completed readings are checkpointed in the browser when storage is
+available. See <a class="reference internal" href="create_study.html"><span class="doc">Create a reusable study</span></a> for recovery after a reload.</p>
+<p>In the editor’s sweep tools, cancel a running independent sweep and
+choose <strong>Resume sweep</strong> in 2D
 or <strong>Resume study</strong> in 3D. Completed samples stay in memory until a
 different sweep starts or the workspace closes. The interrupted sample
 restarts. Reloading the browser discards this checkpoint. Results appear

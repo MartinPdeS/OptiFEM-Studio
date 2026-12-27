@@ -30,7 +30,7 @@ to the editing view to measure the original geometry.
 In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
 part of a command and press Enter to run the first match. Search by
 object name, use the arrow keys to select a match or press Escape to
-cancel. Use **Solver** for a single model and **Studies** to vary inputs.
+cancel. Use **Solver** for a single model and **Create study** to vary inputs.
 
 For single solves, **Mesh** can show the previous elapsed time at the
 same element count. A time estimate appears only between nearby measured
@@ -293,7 +293,7 @@ and field palettes keep their own scales.
    WebGL 2.
 
 Use **Runs → Configurations** to keep named input snapshots for this project.
-**Studies → Advanced editor tools → Field series** supports a parameter sweep, a two-point sensitivity slope
+**Create study → Open in the 3D editor → Sweep and inspect fields** supports a parameter sweep, a two-point sensitivity slope
 and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.
 
 For example, open **Perforated bridge**, choose **Fine** in **Mesh**,
@@ -974,7 +974,7 @@ middle threshold.
 Optimization and verification
 -------------------------------
 
-Open **Comb capacitor**, choose **Studies → Advanced editor tools → Field series → Optimize**, voltage and
+Open **Comb capacitor**, choose **Create study → Open in the 3D editor → Sweep and inspect fields → Optimize**, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 **Include adjacent samples** to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -1006,7 +1006,7 @@ In **Geometry**, open **Edit history** after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.
 
-Open **Comb capacitor**, choose **Studies → Advanced editor tools → Field series → Optimize**, and set
+Open **Comb capacitor**, choose **Create study → Open in the 3D editor → Sweep and inspect fields → Optimize**, and set
 **Second parameter** to the first drive finger's x dimension. Run the
 study. Each cell in **Results** opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot

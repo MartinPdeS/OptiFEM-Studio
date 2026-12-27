@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.30.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.31.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9dfe5add"></script>
+    <script src="_static/documentation_options.js?v=f9318a99"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.30.0" />
+  <meta name="docsearch:version" content="0.31.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -558,7 +558,7 @@
 <h1>Verification and design<a class="headerlink" href="#verification-and-design" title="Link to this heading">#</a></h1>
 <section id="explore-a-design-before-solving">
 <h2>Explore a design before solving<a class="headerlink" href="#explore-a-design-before-solving" title="Link to this heading">#</a></h2>
-<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and choose <strong>Studies → Advanced editor tools → Design tools → Sensitivity</strong>.
+<p>Open <strong>Current bottleneck</strong>, select <strong>Neck</strong> and choose <strong>Create study → Open in the 2D editor → Compare design candidates → Sensitivity</strong>.
 Studio returns to Geometry and starts a coarse comparison. Increase its height from 0.25 to 0.30 µm. Compare the original
 and current peak temperatures. Changing the width can open a gap at the
 contacts. Studio uses a bounding-box check to flag possible contact loss
@@ -609,7 +609,7 @@ uses the cylinder diameter and peak inlet speed. The estimate needs two
 complete cycles, at least five samples per cycle and cycle lengths
 within 20% of their mean. Weak signals below 1% of inlet speed are
 rejected. Repeat with a different recording duration to check aliasing.</p></li>
-<li><p>For a 3D wave or scattering study, choose <strong>Studies → Advanced editor tools → Field series → Sweep</strong> and
+<li><p>For a 3D wave or scattering study, choose <strong>Create study → Open in the 3D editor → Sweep and inspect fields → Sweep</strong> and
 <strong>wavelength</strong>. Studio looks for a transmission peak or dip, or a
 scattering peak. It estimates apparent Q as the sampled center wavelength
 divided by the interpolated width at half the excursion from the average
@@ -794,7 +794,7 @@ The test requires improvement with refinement, a final error below
 </section>
 <section id="compare-feasible-designs">
 <h2>Compare feasible designs<a class="headerlink" href="#compare-feasible-designs" title="Link to this heading">#</a></h2>
-<p>In <strong>Studies → Advanced editor tools → Design tools → Design grid</strong>, choose an objective
+<p>In <strong>Create study → Open in the 2D editor → Compare design candidates → Design grid</strong>, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use <strong>Monte Carlo</strong> to sample
@@ -804,7 +804,7 @@ fraction describes those samples under those assumptions.</p>
 </section>
 <section id="track-optical-branches">
 <h2>Track optical branches<a class="headerlink" href="#track-optical-branches" title="Link to this heading">#</a></h2>
-<p>Open <strong>Directional coupler → Studies → Advanced editor tools → Field series</strong>, select <strong>Wavelength</strong>
+<p>Open <strong>Directional coupler → Create study → Open in the 2D editor → Sweep and inspect fields</strong>, select <strong>Wavelength</strong>
 and run five samples. Select <strong>Mode 1 Re(neff)</strong> to see the smallest
 overlap and the dispersion estimate at an interior wavelength.
 <strong>Export dispersion</strong> saves the interior wavelengths, group indices and
@@ -851,7 +851,7 @@ attached to cells or points before comparing values across interfaces.</p>
 </section>
 <section id="optimize-a-design">
 <h2>Optimize a design<a class="headerlink" href="#optimize-a-design" title="Link to this heading">#</a></h2>
-<p>Open <strong>Studies → Advanced editor tools → Design tools</strong>. Choose one or two
+<p>Open <strong>Create study → Open in the 3D editor → Compare design candidates</strong>. Choose one or two
 independent inputs and a half range around each nominal value. Use
 <strong>Maximize</strong>, <strong>Minimize</strong> or <strong>Target</strong>. A target ranks designs by
 absolute deviation from the requested value. An optional limit rejects

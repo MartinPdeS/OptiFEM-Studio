@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.30.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.31.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9dfe5add"></script>
+    <script src="_static/documentation_options.js?v=f9318a99"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.30.0" />
+  <meta name="docsearch:version" content="0.31.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -581,7 +581,7 @@ to the editing view to measure the original geometry.</p>
 <p>In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
 part of a command and press Enter to run the first match. Search by
 object name, use the arrow keys to select a match or press Escape to
-cancel. Use <strong>Solver</strong> for a single model and <strong>Studies</strong> to vary inputs.</p>
+cancel. Use <strong>Solver</strong> for a single model and <strong>Create study</strong> to vary inputs.</p>
 <p>For single solves, <strong>Mesh</strong> can show the previous elapsed time at the
 same element count. A time estimate appears only between nearby measured
 sizes for the same model in this session. Times include queueing and data
@@ -831,7 +831,7 @@ follow interpolated vectors in both directions. The renderer needs
 WebGL 2.</p></li>
 </ol>
 <p>Use <strong>Runs → Configurations</strong> to keep named input snapshots for this project.
-<strong>Studies → Advanced editor tools → Field series</strong> supports a parameter sweep, a two-point sensitivity slope
+<strong>Create study → Open in the 3D editor → Sweep and inspect fields</strong> supports a parameter sweep, a two-point sensitivity slope
 and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.</p>
 <p>For example, open <strong>Perforated bridge</strong>, choose <strong>Fine</strong> in <strong>Mesh</strong>,
 then <strong>Compare three grids</strong>. The three levels
@@ -1455,7 +1455,7 @@ middle threshold.</p>
 </section>
 <section id="optimization-and-verification">
 <h3>Optimization and verification<a class="headerlink" href="#optimization-and-verification" title="Link to this heading">#</a></h3>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Studies → Advanced editor tools → Field series → Optimize</strong>, voltage and
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Create study → Open in the 3D editor → Sweep and inspect fields → Optimize</strong>, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 <strong>Include adjacent samples</strong> to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -1481,7 +1481,7 @@ not repeat the optimization or adaptive search.</p>
 <p>In <strong>Geometry</strong>, open <strong>Edit history</strong> after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.</p>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Studies → Advanced editor tools → Field series → Optimize</strong>, and set
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Create study → Open in the 3D editor → Sweep and inspect fields → Optimize</strong>, and set
 <strong>Second parameter</strong> to the first drive finger’s x dimension. Run the
 study. Each cell in <strong>Results</strong> opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Create a reusable study &#8212; OptiFEM Studio 0.30.0 documentation</title>
+    <title>Create a reusable study &#8212; OptiFEM Studio 0.31.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9dfe5add"></script>
+    <script src="_static/documentation_options.js?v=f9318a99"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.30.0" />
+  <meta name="docsearch:version" content="0.31.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -556,16 +556,31 @@
   
   <section id="create-a-reusable-study">
 <h1>Create a reusable study<a class="headerlink" href="#create-a-reusable-study" title="Link to this heading">#</a></h1>
-<p>Open a drawing or a volume and choose <strong>Studies</strong> on the workspace
-rail, or in the top row on small screens. The builder starts from a copy
-of the active model. Choose <strong>Back to 2D editor</strong> or <strong>Back to 3D editor</strong>
-to return to the same editor tab. Save the setup with <strong>Keep in project</strong>
-before leaving and export readings with <strong>Export CSV</strong>. Only <strong>Apply
-inputs to model</strong> replaces the editor inputs.</p>
+<p>Choose <strong>Create study</strong> in the 2D or 3D editor. Studio opens a copy of
+your model in a new browser tab, leaving the editor available. If your
+browser blocks the new tab, the designer opens over the editor.</p>
+<ol class="arabic simple">
+<li><p>In <strong>Study Designer</strong>, set the inputs, sampling method,
+measurements and checks. <strong>Solve one sample</strong> tests one combination.</p></li>
+<li><p>In <strong>Dashboard</strong>, choose the plots, model view, readings and table.
+<strong>Keep in project</strong> sends the definition back to the original editor.
+Save the project there to write the changes to disk.</p></li>
+<li><p>Choose <strong>Open study</strong> to enter the <strong>Study Workspace</strong> in the same
+tab. This step does not run the solver.</p></li>
+<li><p>Choose <strong>Start run</strong> when ready. The dashboard fills in place. Select
+a point or row to inspect that sample, or open <strong>Samples</strong> for details.
+<strong>Runs</strong> opens the history panel for progress, pause, resume and comparison.</p></li>
+<li><p><strong>Edit study</strong> returns to the designer in this tab. The running job
+keeps a separate copy of the inputs. Keep the study tab open during
+execution. Use <strong>Back to 2D editor</strong> or <strong>Back to 3D editor</strong> when
+finished. Only <strong>Apply inputs to model</strong> replaces the editor inputs.</p></li>
+</ol>
+<p>Gallery examples and imported study files open directly in the workspace.
+Choose <strong>Edit study</strong> to customize them.</p>
 <section id="choose-the-model-view">
 <h2>Choose the model view<a class="headerlink" href="#choose-the-model-view" title="Link to this heading">#</a></h2>
 <p><strong>Solver</strong> holds the settings used by the editor’s Solve button.
-<strong>Studies</strong> opens the full workspace for varying inputs and recording
+<strong>Create study</strong> opens the designer for varying inputs and recording
 measurements. The model view and the monitored quantity are independent.
 For example, display heat flux while tracking peak temperature.</p>
 <ul class="simple">
@@ -581,7 +596,7 @@ needed, then select the quantity to display. In 3D, choose <strong>Surface</stro
 clip, choose the normal and move the plane. <strong>Mesh overlay</strong> shows
 element boundaries in 2D and on 3D cuts.</p></li>
 </ul>
-<p>After a run, select a chart point, grid cell or row. The arrows above
+<p>In <strong>Samples</strong>, select a chart point, grid cell or row. The arrows above
 the view step between samples. The parameter sliders select the nearest
 computed input combination, using the axis ranges to scale distances. The study keeps the most recent full solution
 and all scalar readings. Inspecting an earlier field may require another
@@ -592,15 +607,35 @@ mesh or field. Interactive 3D views use WebGL.</p>
 </section>
 <section id="preview-the-run-and-compare-samples">
 <h2>Preview the run and compare samples<a class="headerlink" href="#preview-the-run-and-compare-samples" title="Link to this heading">#</a></h2>
-<p>Before solving, inspect <strong>Run plan</strong> beneath the model. The markers show
+<p>In the designer, inspect <strong>Run plan</strong> beneath the dashboard. The markers show
 the actual inputs, including the seeded draws for Monte Carlo studies.
 Select a marker or use <strong>Preview inputs</strong> for an exact sample. A custom
 slider position can fall between planned samples. Previewing that value
 leaves the run plan unchanged.</p>
+<p><strong>Sample distribution</strong> shows the planned values for each independent
+input. Each bar counts samples within an equal-width interval in the
+displayed units. Hover over a bar to see its bounds and count. The
+heights are scaled separately for each input. A grid can repeat a value
+many times as other inputs change. For adaptive sweeps and sequential
+optimization, <strong>Initial distribution</strong> shows only the starting points.
+Later points depend on the readings collected during the run.</p>
+<p><strong>Estimated work</strong> counts samples, solver calls and workers. A 5 × 5
+grid has 25 samples. With two refinement levels per sample, it can use
+up to 75 solves. Passing the mesh check early or reusing readings can
+reduce that count. Each adjoint design solve includes multiple steps.</p>
+<p>Use <strong>Solve one sample</strong> for a time estimate based on a measured
+evaluation, including any mesh checks. With two workers, 25 samples
+require 13 batches if every pair can run concurrently. At two seconds
+per batch the estimate is about 26 seconds. Before a timed sample,
+supported meshes can supply a base estimate that excludes refinement.
+Worker RAM refers to one process and can reflect earlier solves in
+that process. Treat these numbers as planning estimates. A change in
+mesh size or solver behavior can substantially change the cost.</p>
 <p>For example, open <strong>Voltage and bridge temperature</strong> and choose seven
-samples. Select sample 4 to inspect the zero-bias model. Run the study
-and choose <strong>Lowest</strong> to locate the coolest sample. <strong>Compare samples</strong>
-shows each input and monitored output alongside a reference. The signed
+samples. Select sample 4 to inspect the zero-bias model. Choose
+<strong>Start run</strong>. In <strong>Samples</strong>, choose <strong>Lowest</strong> to locate the
+coolest sample. <strong>Compare samples</strong> shows each input and monitored
+output alongside a reference. The signed
 change is the selected reading minus the reference reading. Use <strong>Swap
 samples</strong> to reverse the comparison. The reference starts at sample 1.</p>
 <p><strong>Lowest</strong> and <strong>Highest</strong> select the first occurrence of a tied extreme.
@@ -625,7 +660,7 @@ very small differences.</p>
 <h2>Compare thermal vias<a class="headerlink" href="#compare-thermal-vias" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
 <li><p>Search the 3D examples for <strong>Thermal vias</strong>. Open the example and
-select <strong>Studies</strong>. Name the study <em>Via width</em>.</p></li>
+select <strong>Create study</strong>. Name the study <em>Via width</em>.</p></li>
 <li><p>Choose <strong>Via 1 · X</strong> for the first parameter. Keep the initial bounds
 and choose five samples. The endpoints are included. Check the unit
 beside each bound before typing a new length.</p></li>
@@ -635,38 +670,131 @@ stays visible and updates the model without starting a solve.
 Drag the model to rotate it and scroll to zoom. <strong>Solve one sample</strong>
 evaluates one combination and lists the available measurements.</p></li>
 <li><p>Choose <strong>Peak temperature (K)</strong> as the monitor. Expand <strong>More
-monitors</strong> to include additional columns. Choose <strong>Run study</strong>.</p></li>
-<li><p>Select a marker or table row to inspect that sample’s geometry and
-readings. Choose <strong>Export CSV</strong> for the numerical table. For a full
+monitors</strong> to include additional columns. Choose <strong>Open study</strong> and then <strong>Start run</strong>.</p></li>
+<li><p>Open <strong>Samples</strong>. Select a marker or table row to inspect
+that sample’s geometry and readings. Choose <strong>Export CSV</strong> for the
+numerical table. For a full
 field plot, apply the selected inputs and solve in the editor.</p></li>
 </ol>
 </section>
 <section id="choose-a-method">
 <h2>Choose a method<a class="headerlink" href="#choose-a-method" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Sweep</strong> samples one input with linear or logarithmic spacing.
-Use positive bounds for logarithmic spacing.</p></li>
-<li><p><strong>Design grid</strong> evaluates all combinations of two distinct inputs.
-The first input runs across the columns, the second down the rows.</p></li>
-<li><p><strong>Optimize</strong> ranks one or two sampled inputs by minimum, maximum
-or absolute distance to a target. Optionally require a second measurement
-to satisfy an upper or lower limit. Refine the bounds to investigate
-the best feasible sample.</p></li>
+<li><p><strong>Sweep</strong> samples one input. Choose <strong>Linear</strong>, <strong>Log</strong> (positive
+bounds) or <strong>Custom</strong>. Enter increasing comma-separated values such
+as <code class="docutils literal notranslate"><span class="pre">450</span> <span class="pre">nm,</span> <span class="pre">0.5</span> <span class="pre">µm,</span> <span class="pre">560</span> <span class="pre">nm</span></code> and leave the field to apply them.
+<strong>Adaptive sweep</strong> starts with a linear grid and adds midpoints,
+favoring wide intervals with large changes. Increase the initial
+density if a narrow peak might fall between samples.</p></li>
+<li><p><strong>Design grid</strong> evaluates the Cartesian product of the selected axes.
+Input 1 changes fastest. For two inputs, grid columns follow input 1
+and rows follow input 2. Add further parameters with <strong>Add parameter</strong>.
+The preview projects higher-dimensional plans onto the first two axes.</p></li>
+<li><p><strong>Optimize</strong> ranks feasible designs by minimum, maximum or absolute
+distance from a target. Choose <strong>Grid</strong> for exhaustive sampling.
+<strong>Gradient</strong> uses one-sided finite differences in normalized coordinates
+and projects trial steps into the bounds. <strong>Evolutionary</strong> mixes and
+mutates selected parents. <strong>Bayesian</strong> uses a Gaussian process with a
+fixed radial kernel and scores 64 candidates per step by a lower
+confidence bound, retaining up to 64 leading observations in the fit.
+Sequential searches use a seeded initial design and a budget of at
+most 500 evaluations. They require continuous linear axes.</p></li>
 <li><p><strong>Sensitivity</strong> divides the difference in the selected quantity by the
 input interval. This gives a secant slope over the chosen bounds.</p></li>
-<li><p><strong>Monte Carlo</strong> draws independent uniform samples of one or two
-bounded inputs. Record the seed to repeat the draws.</p></li>
-<li><p><strong>Mesh convergence</strong> compares resolution factors relative to a 2D
-or 3D editor model. Check element counts as well as changes in the
-monitor. Rounding can give repeated meshes. Small changes alone
-cannot establish absolute accuracy.</p></li>
+<li><p><strong>Monte Carlo</strong> offers pseudorandom draws, Latin hypercube sampling or
+a digitally shifted Sobol sequence (up to six inputs). Choose uniform,
+symmetric triangular or log-uniform marginals. Use a power of two for
+Sobol draws and record the seed. Stratified and Sobol samples are
+dependent, so independent-sample error formulas need separate justification.</p></li>
+<li><p><strong>Mesh convergence</strong> varies resolution relative to the editor model.
+Compare element counts as well as readings. Rounding can give repeated
+meshes. For domain sensitivity in 2D, vary <strong>Domain width</strong> and
+<strong>Domain height</strong> while controlling mesh spacing separately.</p></li>
 </ul>
-<p>Each run supports up to 100 samples. <strong>Stop study</strong> retains completed
-rows. Choose <strong>Resume study</strong> in Monitors to continue from the first
-unfinished sample while the study stays open. <strong>Run study</strong> starts over.
-Changing ranges, sampling settings or the field calculation clears the
-table. Export results before changing the setup. A mode index follows solver
-order at each sample. Inspect mode character near crossings.</p>
+<p>Drag parameter headings to reorder independent axes before defining
+<strong>Linked inputs</strong>. For example, vary width as the first axis and set a
+linked height to <code class="docutils literal notranslate"><span class="pre">p1</span> <span class="pre">/</span> <span class="pre">2</span></code>. Expressions can reference earlier values
+with compatible units. A link adds no extra samples. Check links after
+changing an axis. The first input is <code class="docutils literal notranslate"><span class="pre">p1</span></code> and linked inputs follow the
+independent axes in order. A fixed plan can contain up to 10,000 points.
+Use a smaller trial first to check memory, mesh size and solve time.</p>
+</section>
+<section id="set-goals-and-check-results">
+<h2>Set goals and check results<a class="headerlink" href="#set-goals-and-check-results" title="Link to this heading">#</a></h2>
+<p>For a two-objective search, select <strong>Second objective</strong>, its direction
+and a positive weight. Studio minimizes the signed weighted sum. Maximized
+quantities enter with a negative sign. Target error is absolute. A weight
+of 100 K/W makes 10 mW count as 1 K of temperature. Inspect a <strong>Pareto</strong>
+plot of the two raw quantities to see non-dominated sampled designs.
+Set each plot direction explicitly. Target matching requires plotting
+absolute error as a derived quantity if that is the intended objective.</p>
+<p>Use <strong>Verification → Add limit</strong> to require an upper bound, a lower bound
+or an absolute tolerance about a reference. Solve a sample to discover
+available residuals, conservation errors and modal powers. Check limits
+in the displayed units. Failed readings stay in the table for inspection.</p>
+<p><strong>Mesh check per sample</strong> reruns the same inputs at resolution factors
+1.5, 2.25 and 3.375, up to the selected level count. The check stops
+at the first relative change within tolerance. The denominator is the
+magnitude of the preceding reading. Zero denominators or a mesh that
+does not increase the element count give an unchecked result. The
+plotted value remains the original reading. This check assesses local
+mesh sensitivity. For port design use the frozen-layout check in
+<a class="reference internal" href="workbench.html"><span class="doc">2D Workbench</span></a> to separate discretization from reoptimization.</p>
+</section>
+<section id="help-and-solver-activity">
+<h2>Help and solver activity<a class="headerlink" href="#help-and-solver-activity" title="Link to this heading">#</a></h2>
+<p>Hover over a control or focus it with the keyboard to read its hint in
+the footer. Move over a solved field to read local values and coordinates.
+The footer stays available as you move between study tabs.</p>
+<ul class="simple">
+<li><p><strong>Console</strong> lists timestamped solver messages for the open study.</p></li>
+<li><p><strong>Queue</strong> shows running and waiting studies in this browser tab.
+Choose <strong>Pause</strong> to stop a job and review it in <strong>Runs</strong>.</p></li>
+<li><p><strong>Diagnostics</strong> shows model issues and counts passed, failed and
+unchecked samples when verification is enabled. Choose <strong>Inspect next
+failed sample</strong> to review its readings. The mesh quality histogram
+and residual history use the selected sample’s loaded solver output.
+If only scalar readings are available, choose <strong>Solve selected sample</strong>.</p></li>
+</ul>
+<p>Drag the panel’s top edge to resize it. Press Escape to minimize it
+without leaving the study.</p>
+</section>
+<section id="runs-and-recovery">
+<h2>Runs and recovery<a class="headerlink" href="#runs-and-recovery" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Execution</strong> offers one or two parallel solves. Sequential searches
+need the preceding reading and use one worker. Runs queue in the
+current tab. The remaining time estimate uses completed samples.</p></li>
+<li><p>In <strong>Runs</strong>, use <strong>Inspect</strong> to review a run’s input ranges, latest
+readings and solver versions. Choose <strong>Analyze</strong> on that same run to
+open the dashboard. Use the start time and short ID to distinguish
+several runs of the same study.</p></li>
+<li><p>Leave the study to edit another model without interrupting the queue.
+Keep the Studio tab and server open. A reload or closing the tab stops
+calculations. <strong>Runs</strong> lists snapshots stored in IndexedDB for the
+current browser and server address. The gallery can restore a different
+model. In an editor, restore a run of that editor’s unchanged model.</p></li>
+<li><p><strong>Pause</strong> retains the completed samples in run order. In <strong>Runs</strong>, use
+<strong>Resume</strong> after a pause or interruption and <strong>Retry</strong> after a failure.
+Both start at the first unfinished sample with the original settings.
+For runs of 200 or more samples, checkpoints
+are written in groups of ten. An abrupt shutdown can lose the current
+group. A normal stop flushes pending readings. An environment change
+can require a new run. If browser storage is unavailable, the run
+stays in the current tab only. Export the readings before leaving.</p></li>
+<li><p><strong>Reproduce</strong> copies the selected run’s setup into the designer. Save
+your current draft before confirming the replacement. Review the
+original inputs, seed and checks. Choose <strong>Open study</strong> and then <strong>Start run</strong> for a new
+evaluation. The original run and its readings stay unchanged.</p></li>
+<li><p><strong>Reuse matching readings</strong> looks up the latest completed run with the
+same source, fixed settings, measurements, checks and runtime versions.
+Reuse requires identical sample inputs. Full fields are recomputed
+on demand. Leave reuse off for timing measurements.</p></li>
+<li><p>Under <strong>Files</strong>, <strong>Export setup</strong> saves the original definition as an
+<code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file. <strong>Export readings</strong> saves the run and its completed
+samples as JSON. Export important results before clearing site data
+or using <strong>Delete</strong> to remove a checkpoint.</p></li>
+</ul>
 </section>
 <section id="measure-a-field">
 <h2>Measure a field<a class="headerlink" href="#measure-a-field" title="Link to this heading">#</a></h2>
@@ -683,18 +811,88 @@ interpolant with tetrahedral volume weights. Extrema refer to the reported
 samples. The output unit is a user label. Verify the expression’s units
 and field order. For line integrals and per-region measurements in 2D,
 see <a class="reference internal" href="workbench.html"><span class="doc">2D Workbench</span></a>.</p>
+<p><strong>Integral</strong> uses triangle areas in µm² or tetrahedron volumes in µm³.
+<strong>Standard deviation</strong> is the spatial population deviation about the
+weighted mean. <strong>Line integral</strong> uses a straight path inside the 2D
+model. In 3D, <strong>Surface integral</strong> integrates a scalar over an axis-aligned
+section. <strong>Flux</strong> projects a single vector field onto the indicated
+positive normal and integrates over that section in µm². Multiply
+a flux density in W/m² integrated this way by 10⁻¹² to obtain watts.
+<strong>Scalar overlap</strong> evaluates the squared normalized inner product of
+real display fields. For electromagnetic port power use the modal
+readings returned by the solver.</p>
+<p>In <strong>Derived measurements</strong>, choose operands in order and enter a formula
+such as <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">-</span> <span class="pre">293.15</span></code> for a temperature rise in K or <code class="docutils literal notranslate"><span class="pre">-10</span> <span class="pre">*</span> <span class="pre">log10(f1)</span></code>
+for insertion loss in dB from a positive power ratio. These operands
+refer to scalar measurements. The separate field expression uses the
+field list. Provide unit labels and verify dimensional consistency.</p>
 </section>
-<section id="advanced-editor-tools">
-<h2>Advanced editor tools<a class="headerlink" href="#advanced-editor-tools" title="Link to this heading">#</a></h2>
+<section id="plots-comparisons-and-reports">
+<h2>Plots, comparisons and reports<a class="headerlink" href="#plots-comparisons-and-reports" title="Link to this heading">#</a></h2>
+<p>The designer shows the dashboard between <strong>Parameters</strong> and <strong>Monitors</strong>.
+A new study starts with a model and a metric chart. Choose <strong>Add plot</strong>
+in either free position to add a model view, a field, a chart, a sample
+table or numerical readings. Optimization studies also offer the best
+feasible design and objective history. The objective score uses the same
+weights and sign convention as the search, with lower scores ranked first.</p>
+<p>Choose <strong>Layout</strong> to switch between the two-by-two grid, a single panel,
+a horizontal or vertical pair, or a large panel beside two smaller ones.
+Returning to the grid restores hidden panels. Narrow windows stack the
+panels. Drag a handle to swap positions, or use the arrows in <strong>Panel
+settings</strong>. Use <strong>Duplicate</strong> to copy a panel into a free position.
+Each model panel keeps its own camera, field and color scale. Choose
+<strong>Fullscreen</strong> to inspect a panel and press Escape to return.</p>
+<p>For example, open <strong>Microbridge heating map</strong> and choose <strong>Start run</strong>.
+The temperature surface fills in as each group of four adjacent readings
+becomes available. Select a point in the power heatmap to inspect the
+corresponding geometry and temperature field. Studio retains the most
+recent full solution. A field panel can trigger a new solve when you
+select an earlier sample. Open <strong>Samples</strong> for the detailed table.</p>
+<p>To compare two fields, open <strong>Edit study</strong> and choose <strong>Replace plot</strong>
+on the heatmap. Choose <strong>Slice</strong> and <strong>Solve one sample</strong> if needed.
+Choose a field and section position. Use <strong>Open study</strong> to return to the
+workspace. Export the study to keep your arrangement.</p>
+<p>Choose from lines, scatter
+plots, histograms, box plots, Pareto fronts, successive absolute changes,
+parallel coordinates or a rectangular heatmap, contour plot or projected
+surface. A complete grid needs one reading at each combination of two
+axes. Change the X and Y selections and add a second curve with a common
+scale. Select a marker to change the inspected sample. Drag a zoomed plot
+to pan. Save a dashboard prepared before the run with the study definition.
+Adjusting the layout while viewing a run leaves its original definition intact.
+Use <strong>Plot controls</strong> to explore the displayed values. <strong>Edit study</strong> carries
+those view changes back when the definition still matches the run. Save the definition to reuse them.
+For a display-only conversion, expand <strong>Plot formula</strong>. For a temperature
+reading in kelvin, enter <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">-</span> <span class="pre">273.15</span></code> with unit <code class="docutils literal notranslate"><span class="pre">°C</span></code>. The sample table
+and exported raw readings retain their original values.</p>
+<p>In <strong>Runs</strong>, choose <strong>Inspect</strong> on the run you want to analyze, then
+<strong>Compare</strong> on another run with readings. Compatible line
+and scatter plots overlay the comparison points in blue. Signed and
+relative changes use matching parameter values. To subtract scalar
+fields, <strong>Pin field</strong>, open another field on the same coordinates and
+cells and select <strong>Subtract</strong>. Playback in Field mode solves missing
+fields on demand. Check the mode character near crossings, since a
+mode index follows solver order at each sample.</p>
+<p><strong>Report</strong> combines notes, readings, configuration, available runtime
+versions and custom figures. HTML works offline. Use the print dialog
+to save a PDF, or export individual plots as SVG or PNG. JSON includes
+the study inputs and readings. LaTeX exports a summary. Python and notebook
+exports replay the base model for each completed sample in order using
+the Studio package. They print solver outputs. Use the JSON report for
+client-side formulas and verification results.</p>
+</section>
+<section id="editor-shortcuts">
+<h2>Editor shortcuts<a class="headerlink" href="#editor-shortcuts" title="Link to this heading">#</a></h2>
 <p>For a sweep or optimization, start with <strong>Study type</strong>. To use the
 specialized editor workflows, select <strong>New from current model</strong> and
-expand <strong>Advanced editor tools</strong> in Parameters. These actions leave the
+expand <strong>Open in the 2D editor</strong> or <strong>Open in the 3D editor</strong> at the
+bottom of Parameters. These actions leave the
 builder and use the original editor inputs. Save any changes first.</p>
 <ul class="simple">
-<li><p><strong>Field series</strong> opens the editor controls for a tracked optical sweep
+<li><p><strong>Sweep and inspect fields</strong> opens the editor controls for a tracked optical sweep
 in 2D or a series of field solutions in 3D. Choose <strong>Solver</strong> to return
 to a single solve.</p></li>
-<li><p><strong>Design tools</strong> opens adaptive searches, constraint comparisons and,
+<li><p><strong>Compare design candidates</strong> opens adaptive searches, constraint comparisons and,
 for supported models, sensitivity analysis.</p></li>
 </ul>
 </section>
@@ -702,14 +900,14 @@ for supported models, sensitivity analysis.</p></li>
 <h2>Keep, publish and share<a class="headerlink" href="#keep-publish-and-share" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Keep in project</strong> stores up to twelve named study snapshots. Save the
-project as an <code class="docutils literal notranslate"><span class="pre">.ofem</span></code> file. Open <strong>Studies → Project studies</strong> to
+project as an <code class="docutils literal notranslate"><span class="pre">.ofem</span></code> file. Open <strong>Create study → Project studies</strong> to
 restore one. Change the name to keep a separate version. Each snapshot
 retains its original model even when the editor geometry changes.</p></li>
 <li><p><strong>Publish to gallery</strong> adds a private copy to <strong>Studies → My studies</strong>
 in this browser on this server address. Choose <strong>Open study</strong> to
 change the setup or <strong>Save a copy</strong> to keep an alternative.</p></li>
 <li><p><strong>Export study</strong> writes an <code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file. In another Studio session,
-choose <strong>Import study</strong> on the home page, review it and choose <strong>Save study</strong>.
+choose <strong>Import study</strong> on the home page and select <strong>Edit study</strong> to save a copy.
 Study files contain inputs and measurement definitions. Export computed
 values separately with <strong>Export CSV</strong>.</p></li>
 </ul>
@@ -718,13 +916,12 @@ values separately with <strong>Export CSV</strong>.</p></li>
 <h2>Built-in studies<a class="headerlink" href="#built-in-studies" title="Link to this heading">#</a></h2>
 <p>Select <strong>Studies</strong> on the home page. Filter by method or physics and
 search for a model, input or monitor. Each card shows the method,
-sample count and primary monitor. It opens the same builder used in
-the 2D and 3D editors.
-Use <strong>Solve one sample</strong> to check one model or <strong>Run study</strong> in the top
-right to compute the full series. Select a chart point, grid cell or
-table row to inspect its geometry and readings.</p>
-<p>The left toolbar shows or hides <strong>Parameters</strong> and <strong>Monitors</strong>.
-The model and results share one workspace. Use the expand icon beside
+sample count and primary monitor. It opens the workspace directly.
+Use <strong>Edit study → Solve one sample</strong> to check one model or <strong>Start run</strong> in the top
+right to compute the full series. Open <strong>Samples</strong> and select
+a chart point, grid cell or table row to inspect its geometry and readings.</p>
+<p>In the designer, the left toolbar shows or hides <strong>Parameters</strong> and <strong>Monitors</strong>.
+In <strong>Samples</strong>, the model and results share one workspace. Use the expand icon beside
 the model name or the plotted measurement to give that section more room.
 The results icon appears once a sample has been solved. Select the restore
 icon or press Escape to return to the combined view with the same sample.
@@ -801,6 +998,42 @@ Compare absorbed power and peak temperature for fixed wall temperatures.</p></td
 height and wavelength. Check the mode shapes before assigning
 polarization labels.</p></td>
 </tr>
+<tr class="row-odd"><td><p>Adjoint splitter design</p></td>
+<td><p>17</p></td>
+<td><p>Optimize each fill cap with the port adjoint and compare worst target miss.</p></td>
+</tr>
+<tr class="row-even"><td><p>Resolve a defect resonance</p></td>
+<td><p>33</p></td>
+<td><p>Inspect the adaptive wavelength distribution around the cavity response.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Thermo-optic bias search</p></td>
+<td><p>21</p></td>
+<td><p>Seek a bias that produces 295 K while tracking the first mode.</p></td>
+</tr>
+<tr class="row-even"><td><p>Detector throughput</p></td>
+<td><p>25</p></td>
+<td><p>Count particles crossing the detector as inlet speed increases.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Optical tuning by a ring heater</p></td>
+<td><p>21</p></td>
+<td><p>Inspect the mode index as the heater load increases.</p></td>
+</tr>
+<tr class="row-even"><td><p>Push-pull voltage symmetry</p></td>
+<td><p>33</p></td>
+<td><p>Compare opposite bias voltages on the two domains.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Light-driven expansion</p></td>
+<td><p>19</p></td>
+<td><p>Compare peak displacement and temperature versus irradiance.</p></td>
+</tr>
+<tr class="row-even"><td><p>Cooling a buried die</p></td>
+<td><p>21</p></td>
+<td><p>Follow die temperature under increasing volumetric heating.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sphere scattering and energy balance</p></td>
+<td><p>17</p></td>
+<td><p>Inspect the cross section alongside an energy mismatch threshold of 1%.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -861,8 +1094,12 @@ polarization labels.</p></td>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#read-small-variations">Read small variations</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-thermal-vias">Compare thermal vias</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-a-method">Choose a method</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#set-goals-and-check-results">Set goals and check results</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#help-and-solver-activity">Help and solver activity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runs-and-recovery">Runs and recovery</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#measure-a-field">Measure a field</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#advanced-editor-tools">Advanced editor tools</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plots-comparisons-and-reports">Plots, comparisons and reports</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#editor-shortcuts">Editor shortcuts</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#keep-publish-and-share">Keep, publish and share</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-studies">Built-in studies</a></li>
 </ul>

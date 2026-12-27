@@ -13,15 +13,30 @@ the model is solved. The available controls depend on the physics.
   Choose **Transient** to set the initial temperature, duration and steps.
   Flow studies use their own regime and recording controls.
 
-Open **Studies** for sweeps and optimization. The :doc:`study builder
-<create_study>` lets you choose inputs, bounds and measurements.
-Under **Advanced editor tools**, choose **Field series** for mode
+Open **Create study** for sweeps and optimization. In the :doc:`study builder
+<create_study>`, try a short sweep before a large design grid.
+
+#. In **Study Designer**, choose the inputs, bounds and measurements. Check the
+   distribution of the planned samples. Use **Solve one sample** to
+   estimate run time. Mesh checks can add several solves per sample.
+#. Choose **Open study**, then **Start run**. In **Runs**, follow progress or pause a run.
+   The run keeps its own definition while you edit the next study.
+#. Open **Dashboard** to explore the plots. Use **Samples**
+   to inspect a particular geometry, field and row of measurements.
+   Export the sample table with **Export CSV**.
+#. To repeat a study, select the original in **Runs** and choose
+   **Reproduce**. Review the copied definition and choose **Open study → Start run**.
+   To continue an interrupted calculation, resume the original run.
+
+For editor-specific tools, expand the shortcuts at the bottom of
+**Parameters** and choose
+**Sweep and inspect fields** for mode
 tracking in 2D or for individual field solutions in 3D. In a compatible
 3D TEM guide, choose **Sweep → PML layers** to compare output absorber
 thicknesses. Choose **Optimize → Search** to rank designs or **Slope**
 to compare two endpoints.
 
-Use **Runs → Configurations** to save 3D inputs before a solve. Use
+In the 3D editor, use **Runs → Configurations** to save inputs before a solve. Use
 **Keep as reference** to retain solved data for comparison. After solving,
 open **Results → Solution quality** to inspect the available evidence or
 **Results → Parameter slider** to try a small change.
@@ -29,7 +44,7 @@ open **Results → Solution quality** to inspect the available evidence or
 Compare designs and meshes
 --------------------------
 
-#. Open **Directional coupler → Studies → Advanced editor tools → Design tools**.
+#. Open **Directional coupler → Create study → Open in the 2D editor → Compare design candidates**.
    Choose **Design grid**. The first two controls vary both rail widths
    together and the edge-to-edge gap. Sliders show a schematic XY
    projection. The preview ignores Boolean clipping and depth.
@@ -141,7 +156,12 @@ linear balance defect across accepted steps. History storage allows
 Pausing a parameter sweep
 -------------------------
 
-Cancel a running independent sweep and choose **Resume sweep** in 2D
+In the study builder, choose **Runs** to pause or continue a calculation.
+Completed readings are checkpointed in the browser when storage is
+available. See :doc:`create_study` for recovery after a reload.
+
+In the editor's sweep tools, cancel a running independent sweep and
+choose **Resume sweep** in 2D
 or **Resume study** in 3D. Completed samples stay in memory until a
 different sweep starts or the workspace closes. The interrupted sample
 restarts. Reloading the browser discards this checkpoint. Results appear
