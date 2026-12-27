@@ -1,15 +1,9 @@
 Eight engineering studies
 =========================
 
-For studies with adjustable targets, see :doc:`flagship_workflows`.
-
 Search **flagship** on the home screen. Open a model and choose
-**Experiments**. Select a setting under the plot, predict the response,
-then click **Run experiment**. The filled points are rounded reference
-calculations. Rings mark your own solves while the dialog stays open.
-Choose another setting to compare, or **Open in Results** to load the
-latest solved inputs into the editor. Close the dialog to keep your draft.
-Experiments always start from the original example.
+**Studies** to compare inputs and measurements. For changes to
+the geometry or material library, edit the model first.
 
 For a separate mesh comparison, solve the example and open
 **Checks → Original example**. The numbers there describe the supplied preset.
@@ -25,7 +19,7 @@ the accuracy of a material law, boundary treatment or geometry approximation.
 Gold nanorods · which polarization drives the gap?
 ---------------------------------------------------
 
-Open **Plasmonic nanorod dimer → Experiments**. Try these five tests.
+Open **Plasmonic nanorod dimer**. Try these five tests.
 
 * **Narrow the gap** from 40 to 20 nm. The interpolated total electric
   amplitude at the center rises from about 9.63 to 10.64 V/m, even as

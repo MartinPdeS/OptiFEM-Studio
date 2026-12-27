@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+- Keep editor navigation labels visible. Use Solver for one model and Studies for sweeps and optimization, with a labeled return to the originating editor.
+
+- Filter studies by method, preview exact sample inputs, resume interrupted runs and compare monitored values against a reference. Sorting samples preserves the original CSV order.
+
+- Keep nearly constant study readings in proportion, distinguish close axis labels and offer a plot of changes from the first sample.
+
+- Fold each parameter's settings independently while keeping its slider and live model preview visible. Choose **Solve one sample** to check measurements before running the full study.
+
+- Inspect geometry, meshes and fields in the study workspace, save the camera and field settings, and step through computed samples without clearing the series.
+
+- Add thirteen editable gallery studies with 17 to 49 samples each, including Bragg reflection, cylinder flow, electro-optic bias and laser heating. Expand the model or results in place and press Escape to restore the combined view. Share the editor logo, navigation layout and run controls across study workspaces.
+
+- Create reusable studies from 2D and 3D models. Inspect the model at each sample, compare measurements and save studies in projects, the local gallery or portable .ofstudy files.
+
+- Open built-in and saved studies in the same full-page editor. The specialized demo gallery and guided lessons remain available in the isolated browser test build.
+
+- Add a planar Workbench for coupling, expression measurements, constrained parameter searches and port optimization over a drawn layer. Save the settings and chosen design with the project.
+- Check transmission on a refined mesh with the optimized permittivity held fixed. Report target error and mesh change separately.
+
 ## [0.29.0] - 2026-12-26
 
 - Add five engineering workflows with verification targets, pinned comparisons, router checkpoints and HTML, CSV, Python and JSON exports. Studio now requires OptiFEM 0.35.

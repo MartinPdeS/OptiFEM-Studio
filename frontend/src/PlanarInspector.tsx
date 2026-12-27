@@ -30,7 +30,7 @@ export function PlanarInspector({ state }: { state: Props }) {
     timeNs, compare, other, sweep, setSweep, scan, sizeMesh, cell, error, failure, calculate, duplicate,
     remove, blocked, update
   } = state;
-  const [lab, openLab] = useState<"mesh" | "design">();
+  const {lab, openLab} = state.book;
   const [sensitivity, check] = useState(false);
   const previousTime = useRef(p.transient);
   const runParameter = useParameterRun(p, () => { if (!blocked && !busy) void calculate("solve"); });
@@ -41,6 +41,9 @@ export function PlanarInspector({ state }: { state: Props }) {
   return <>
   <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
     <nav>
+      <button className="wb-entry" disabled={busy || locked} onClick={()=>open("Workbench")}>
+        Workbench <small>{p.workbench?.kind==="ports"?"Port design":p.workbench?.kind==="search"?"Parameter search":"Configure"} ↗</small>
+      </button>
       {mode === "Physics" &&
         !p.equations &&
         (node === "boundary" || p.physics.heat || p.physics.optical || p.physics.electric !== "off") && (
@@ -105,17 +108,11 @@ export function PlanarInspector({ state }: { state: Props }) {
           {p.items.length > 0 && <div className="tree">{regions}</div>}
         </>
       )}
-      {mode === "Study" && !p.flow && (
+      {mode === "Study" && !p.flow && time && (
         <div className="study-choice">
-          <StudyModes choices={{
-            single: time ? "Steady" : "Single",
-            ...(time ? {time:"Transient"} : {}),
-            ...(canVary ? {sweep:"Sweep", optimization:"Optimize"} : {})
-          }} value={node === "sweep" ? "sweep" : p.transient ? "time" : "single"}
+          <StudyModes choices={{single: "Steady", time: "Transient"}} value={p.transient ? "time" : "single"}
           onChange={value => {
-            if (value === "optimization") return openLab("design");
-            if (value === "sweep") return choose("sweep");
-            if (time && (value === "time") !== !!p.transient) {
+            if ((value === "time") !== !!p.transient) {
               if (p.transient) previousTime.current = p.transient;
               const next = structuredClone(p);
               if (value === "time") next.transient = previousTime.current ?? {duration:20,steps:40,initial:293.15,profile:"uniform"};
@@ -137,7 +134,7 @@ export function PlanarInspector({ state }: { state: Props }) {
     </nav>
     <aside>
       {mode === "Results" && result && current && <>
-        <ResultCheck data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
+        <ResultCheck plan={p.workbench} data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
         {canVary && <ExperimentControls busy={busy} run={runParameter}
           variables={parameterList(p).map(v => ({...v, set:(value:number)=>edit(d=>v.set(d,value))}))}/>}
       </>}

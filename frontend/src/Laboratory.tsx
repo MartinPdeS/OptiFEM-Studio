@@ -1,3 +1,4 @@
+import { TemplateButton, type CreateProject } from "./TemplateButton";
 import {formatQuantity} from "./quantities";
 import {SheathView,FocusDesign,type FocusReport} from "./SheathView";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -241,7 +242,7 @@ function Field({report, layer, id, inputs, step, range, study}:{report:Report;la
   </div>;
 }
 
-export function Laboratory({id,study}:{id:string;study:Study}) {
+export function Laboratory({id,study,createProject}:{id:string;study:Study;createProject?:CreateProject}) {
   const controls=Object.entries(study.controls);
   const defaults=Object.fromEntries(controls.map(([key,spec])=>[key,spec[5]]));
   const [group,selectGroup]=useState(0);
@@ -303,6 +304,7 @@ export function Laboratory({id,study}:{id:string;study:Study}) {
       <button className="primary" onClick={()=>setInputs({...defaults,...study.preset})}>{study.experiment}</button>
       <button onClick={()=>{editLaw("k*u*(1-u)");setInputs(defaults)}}>Reset</button>
       <button disabled={busy} onClick={()=>download(JSON.stringify(report),id+".json")}>Export JSON</button>
+      {createProject && <TemplateButton id={id} inputs={inputs} createProject={createProject} />}
     </div>
     {id==="equation" && <label data-help="Use u, time t in seconds and k in inverse seconds. Use ** for powers. Boundaries are insulated.">∂u/∂t = D ∇²u + <input aria-label="Reaction" maxLength={200} value={law} onChange={e=>{editLaw(e.target.value);setInputs({...inputs})}}/></label>}
     {instrument && <div className="lab-toolbar" role="group" aria-label="Instrument settings">

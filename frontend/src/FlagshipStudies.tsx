@@ -1,3 +1,4 @@
+import { TemplateButton, type CreateProject } from "./TemplateButton";
 import { useEffect, useRef, useState } from "react";
 import { download } from "./model";
 import { runJob } from "./solver";
@@ -101,8 +102,7 @@ function Layout({ grid }: { grid: number[][] }) {
   );
 }
 
-export function Flagships({ catalog }: { catalog: FlagshipCatalog }) {
-  const [id, select] = useState("phase");
+export function Flagships({ catalog, createProject,id,select }: { catalog: FlagshipCatalog; createProject: CreateProject;id:string;select:(id:string)=>void }) {
   return (
     <section className="flagship">
       <h2>Flagship studies</h2>
@@ -116,12 +116,12 @@ export function Flagships({ catalog }: { catalog: FlagshipCatalog }) {
           ))}
         </select>
       </label>
-      {catalog[id] && <Experiment key={id} id={id} spec={catalog[id]} />}
+      {catalog[id] && <Experiment createProject={createProject} key={id} id={id} spec={catalog[id]} />}
     </section>
   );
 }
 
-function Experiment({ id, spec }: { id: string; spec: Spec }) {
+function Experiment({ id, spec, createProject }: { id: string; spec: Spec; createProject: CreateProject }) {
   const [value, set] = useState(spec.default),
     [target, aim] = useState(spec.target);
   const [report, show] = useState<Report>(),
@@ -202,6 +202,7 @@ function Experiment({ id, spec }: { id: string; spec: Spec }) {
           <button className="primary" disabled={target < 0.001 || target > 50} onClick={() => run()}>
             Run study
           </button>
+          <TemplateButton id={id} inputs={{value,target}} createProject={createProject} />
           {router && snapshot && (
             <button disabled={target < 0.001 || target > 50} onClick={() => run(snapshot)}>
               Resume design

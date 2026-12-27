@@ -1,8 +1,28 @@
-import type { Result } from "./model";
+import type { Project, Result } from "./model";
 import type { VolumeResult } from "./solid";
 
-export function assessSolution(data:Result|VolumeResult,findings=0){
+export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project["workbench"]){
   const checks:{label:string;value:string;pass:boolean}[]=[];
+  if(plan?.kind==="ports" && "observables" in data){
+    const values=new Map(data.observables);
+    const missing:string[]=[];
+    for(const [label,limit] of [
+      ["Worst target miss (pp)",plan.accuracy],["Frozen mesh change (pp)",plan.meshLimit],["Refined target miss (pp)",plan.accuracy]
+    ] as const){
+      const error=values.get(label);
+      if(error===undefined)missing.push(label);
+      else checks.push({label,value:error.toPrecision(4)+" / "+limit,pass:error>=0&&error<=limit});
+    }
+    const balance=data.observables.filter(([name])=>name.endsWith(" power defect")).map(([,v])=>v);
+    if(balance.length===plan.samples){
+      const worst=Math.max(...balance);
+      checks.push({label:"Worst power defect",value:(100*worst).toPrecision(3)+"%",pass:worst>=0&&worst<=1e-4});
+    }else missing.push("port balance");
+    const mesh=values.has("Frozen mesh change (pp)")?"One nominal refinement with fixed permittivity.":"Frozen layout unchecked. Reduce the initial node count.";
+    const failed=checks.some(c=>!c.pass);
+    return {checks,findings,missing,mesh,status:failed||findings?"Review":missing.length?"Partial":"One refinement",
+      guidance:failed?["Inspect the nominal and refined powers. Resolve the leads and adjust the design layer or optimization budget."]:[]};
+  }
   const relative=data.metrics.find(([name])=>name==="Relative residual");
   const residuals=Object.entries(data.scaledResidual??{});
   if(relative) residuals.push(["Relative",Number(relative[1])]);

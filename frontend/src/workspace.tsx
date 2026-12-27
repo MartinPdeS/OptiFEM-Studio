@@ -1,3 +1,6 @@
+import {StudyEntry,useStudyBook} from "./StudyBuilder";
+import { appendReading } from "./measureStudy";
+import { Workbench } from "./Workbench";
 import { ZoomButtons } from "./CameraTools";
 import {useEM} from "./results/EMControls";
 import { restoredSelection } from "./geometry";
@@ -142,8 +145,10 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     studies.pin(entry?.run ?? 0, solution?.fields.length ? runId : 0);
     setReference(entry);
   }
+  const book=useStudyBook(session?.plans);
   useEffect(() => {
     register(() => ({
+      plans:book.plans,
       path,
       profile,
       contours, smoothMap, scaleBar, contourLabels,
@@ -180,7 +185,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         ? "Results"
         : node === "physics" || node === "boundary"
           ? "Physics"
-          : node === "study" || node === "sweep"
+          : node === "sweep" ? "Series" : node === "study"
             ? "Study"
             : media
               ? "Materials"
@@ -310,6 +315,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     open("Commands");
   }
   const actions: Record<string, () => void> = {
+    Workbench: () => open("Workbench"),
     Parameters: () => open("Parameters"),
     Materials: () => go("Materials"),
     Boundaries: () => choose("boundary"),
@@ -606,6 +612,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         });
         const record = (out: import("./model").Result) => {
           const {v,copy} = models[series.rows.length];
+          appendReading(copy,out);
           studies.record(copy, out, series.rows.length > 0);
           if (!out.observables.length) throw Error("No numeric observables for this model.");
           if (out.tracking) (series.tracking ??= []).push(out.tracking);
@@ -613,7 +620,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
           series.rows.push([v, ...out.observables.map(([, n]) => n)]);
           setScan({ ...series, rows: series.rows.slice(), tracking:series.tracking?.slice() });
         };
-        if (p.physics.optical && !p.equations) {
+        if (p.physics.optical && !p.equations && p.workbench?.kind!=="ports") {
           await runJob(models.map(m=>m.copy),"track",job.signal,setProgress,record);
         } else {
           const results=await sweepQueue.execute(sweepKey,models.length,!p.transient,job.signal,
@@ -629,6 +636,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const quantity = p.adaptiveMesh && action === "solve" && adaptiveQuantity(p);
       const refined = quantity ? await planarSolver.refine(p, quantity, p.adaptiveTarget ?? 1, job.signal, status) : null;
       const started = performance.now();
+      if(refined)appendReading(refined.model,refined.data);
       const out = refined?.data ?? await planarSolver.run(p, action, job.signal, status);
       if (job.signal.aborted) return;
       const dest = action === "solve" ? "result" : "mesh";
@@ -936,14 +944,14 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const docked = desktop;
   return {
     shell: {
-      active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
+      book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
       sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
       assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
       panel, issues
     },
-    PlanarInspector: {
+    PlanarInspector: {book,
       optics, go, findings,
       active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
       designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution,
@@ -981,7 +989,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
 export function Workspace(props: Props) {
   const panels = usePlanarWorkspace(props);
   const {
-    active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
+    book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
     sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
@@ -993,6 +1001,9 @@ export function Workspace(props: Props) {
       <div className="studio-body">
       <div className="workflow">
         <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
+          <StudyEntry book={book} seriesActive={node === "sweep"}
+            openSeries={!p.flow && parameterList(p).length ? () => { choose("sweep"); expand(false); } : undefined}
+            busy={busy||locked} source={p} apply={m=>{if(m.format===2)update(m,"study")}}/>
           <Inspector
             locate={locate}
             ref={inspector}
@@ -1048,7 +1059,7 @@ export function Workspace(props: Props) {
             id="solve"
             busy={busy}
             blocked={blocked || (node === "sweep" && sweep?.start === sweep?.end)}
-            label={node === "sweep" ? sweepQueue.resumable(sweepKey) ? "Resume sweep" : "Run sweep" : p.equations ? "Solve equations" : "Solve"}
+            label={node === "sweep" ? sweepQueue.resumable(sweepKey) ? "Resume sweep" : "Run sweep" : p.workbench?.kind==="ports" ? "Optimize ports" : p.equations ? "Solve equations" : "Solve"}
             action={busy ? cancel : runStudy}
           />
         </>, toolbar)}
@@ -1089,6 +1100,10 @@ export function Workspace(props: Props) {
           close={() => open("")} apply={next => update(next)}/>
       ) : dialog && (
         <Modal heading={dialog} close={() => open("")}>
+          {dialog === "Workbench" && <Workbench model={p} result={result} selected={typeof node==="number"?node:-1}
+            apply={next=>{update(next,"domain");open("")}}
+            accept={({model,data})=>{restore({project:model,data,run:studies.record(model,data)});open("")}}
+          />}
           {dialog === "Shortcuts" && (
             <div className="commands">
               <p>Assign a single letter or digit to override a shortcut.</p>
@@ -1151,7 +1166,7 @@ export function Workspace(props: Props) {
                 ? "Select a domain edge to edit its boundary conditions."
                 : "Review the governing equations and field settings."
               : mode === "Study"
-                ? "Configure a single solve or parameter sweep."
+                ? "Configure the current model. Use Studies for parameter sweeps and optimization."
                 : hint
         }
       >

@@ -1,0 +1,172 @@
+"""Translate a resolved Studio drawing into an OptiFEM two-port design."""
+
+import numpy as np
+import OptiFEM as fem
+
+
+def design_ports(*, project, result, space, progress=None):
+    """Populate ordinary Studio mesh fields and observables from a port optimization."""
+    plan = project["workbench"]
+    if (
+        project["physics"] != {"optical": True, "electric": "off", "heat": False}
+        or any(k in project for k in ("equations", "flow", "bend", "transient"))
+        or project["bc"].get("left")
+        or project["bc"].get("bottom")
+    ):
+        raise ValueError("Port design requires optical physics alone on a full rectangular section without symmetry.")
+    if len(space.points) > 1400:
+        raise ValueError("Reduce mesh resolution to stay within the 1,400-node dense port solve budget.")
+    for key, low, high in (
+        ("incident", 1, 16),
+        ("modeA", 1, 16),
+        ("modeB", 1, 16),
+        ("steps", 0, 24),
+        ("samples", 1, 7),
+        ("end", 1, 1e7),
+        ("first", 0, 100),
+        ("last", 0, 100),
+        ("radius", 0, 1e5),
+        ("fill", 1, 100),
+        ("offset", 0, 10),
+        ("accuracy", 0.0001, 100),
+        ("meshLimit", 0.0001, 100),
+    ):
+        value = plan[key]
+        if (
+            type(value) not in (int, float)
+            or not low <= value <= high
+            or (key in ("incident", "modeA", "modeB", "steps", "samples") and type(value) is not int)
+        ):
+            raise ValueError(f"Choose {key} between {low} and {high}.")
+    if plan["modeA"] == plan["modeB"]:
+        raise ValueError("Select two distinct output modes.")
+    start = project["study"]["wavelength"]
+    if type(start) not in (float, int) or not 1 <= start <= 1e7 or (plan["samples"] > 1 and start >= plan["end"]):
+        raise ValueError("Use a positive wavelength and an increasing band for multiple samples.")
+    materials = [project["bg"], *(s["mat"] for s in project["items"])]
+    if any(m.get("loss") or m.get("tensor") or m.get("model") or m.get("spectrum") for m in materials):
+        raise ValueError("Use constant, real scalar indices for port optimization.")
+    matches = [i for i, s in enumerate(project["items"], 1) if s["name"] == plan["region"] and s["op"] == "layer"]
+    if len(matches) != 1:
+        raise ValueError("Select one uniquely named material layer in Workbench.")
+    region = matches[0]
+    labels = np.asarray(result["labels"])
+    mask = labels == region
+    if not mask.any() or mask.sum() > 1800:
+        raise ValueError("Resolve the design layer with 1–1,800 triangles.")
+    x = space.points[:, 0]
+    if np.any(np.isin(space.cells[mask], np.flatnonzero((x == x.min()) | (x == x.max())))):
+        raise ValueError("Leave a fixed lead between the design region and each port.")
+    eps = np.square([m["n"] for m in materials])
+    background = eps[labels]
+    background[mask] = eps[0]
+    if eps[region] == eps[0] or eps[region] <= plan["offset"]:
+        raise ValueError("Choose distinct material and background indices and a smaller offset.")
+    waves = np.linspace(start, plan["end"], plan["samples"]) * 1e-9
+    targets = np.linspace(plan["first"], plan["last"], len(waves)) / 100
+    ports = fem.PlanarMaxwell(mesh=space, permittivity=background)
+    incoming = plan["incident"] - 1
+    counts = []
+    for wave in waves:
+        lead = ports.ports(wavelength=wave)
+        counts.append(lead.left_count)
+        if incoming >= lead.left_count or max(plan["modeA"], plan["modeB"]) > len(lead.beta) - lead.left_count:
+            raise ValueError("A selected mode is below cutoff. Change mode numbers, guide height or wavelength.")
+    if len(set(counts)) != 1:
+        raise ValueError("The left mode count changes across the band. Narrow the wavelength range.")
+    a, b = (counts[0] + plan[key] - 1 for key in ("modeA", "modeB"))
+    delta = plan["offset"]
+    scenarios = (0, -delta, delta) if delta else (0,)
+    solver = fem.PortOptimizer(
+        mesh=space,
+        design=mask,
+        background=background,
+        material=eps[region],
+        wavelengths=waves,
+        incident=incoming,
+        targets={a: targets, b: 1 - targets},
+        radius=plan["radius"] * 1e-9,
+        variations=scenarios,
+        aggregation="rms",
+    )
+
+    def accepted(state):
+        if progress:
+            progress(stage=f"Adjoint step {len(state.history) - 1} · loss {state.history[-1]:.5g}")
+
+    end = solver.optimize(
+        initial=np.full(mask.sum(), 0.37), iterations=plan["steps"], max_fill=plan["fill"] / 100, checkpoint=accepted
+    )
+    density = np.zeros(len(labels))
+    density[mask] = end.density
+    final = background + density * (eps[region] - eps[0])
+    result["fields"].extend(
+        [
+            dict(name="Design fill", unit="%", values=(100 * density).tolist()),
+            dict(name="Relative permittivity", unit="1", values=final.tolist()),
+        ]
+    )
+    power = end.powers.reshape(len(waves), len(scenarios), 2)
+    error = 100 * np.abs(power - np.stack([targets, 1 - targets], axis=1)[:, None, :]).max()
+    fill = 100 * np.average(end.density, weights=space.measures[mask])
+    result["observables"].extend(
+        [
+            ["Initial loss", end.history[0]],
+            ["Final loss", end.history[-1]],
+            ["Mean fill (%)", fill],
+            ["Worst target miss (pp)", error],
+        ]
+    )
+    if progress:
+        progress(stage="Checking the frozen layout on a refined mesh")
+    fine = space.refine(marked=np.ones(len(labels), dtype=bool))
+    comparison = None
+    if len(fine.points) <= 1800:
+        comparison = fem.PlanarMaxwell(mesh=fine, permittivity=final[fine.parent_cells])
+    change = 0.0
+    refined_error = 0.0
+    device = fem.PlanarMaxwell(mesh=space, permittivity=final)
+    for i, wave in enumerate(waves):
+        tag = f"{wave * 1e9:.8g} nm"
+        solved = device.ports(wavelength=wave)
+        if comparison is not None:
+            checked = comparison.ports(wavelength=wave)
+            if checked.left_count != counts[0] or len(checked.beta) != len(solved.beta):
+                raise ValueError("Mode count changes under refinement. Resolve the leads or avoid a cutoff.")
+            refined = abs(checked.scattering[[a, b], incoming]) ** 2
+            change = max(change, 100 * np.max(abs(refined - power[i, 0])))
+            refined_error = max(refined_error, 100 * np.max(abs(refined - [targets[i], 1 - targets[i]])))
+        intensity = np.abs(solved.fields[space.cells, incoming].mean(axis=1))
+        result["fields"].append(dict(name=f"|Ez| · {tag}", unit="V/m", values=intensity.tolist()))
+        for j, key in enumerate(("modeA", "modeB")):
+            label = f"{tag} → mode {plan[key]} (%)"
+            value = 100 * power[i, 0, j]
+            result["observables"].append([label, value])
+            result["metrics"].append([label, f"{value:.5g}"])
+        result["observables"].append([f"{tag} power defect", abs(np.sum(abs(solved.scattering[:, incoming]) ** 2) - 1)])
+    result["metrics"].insert(
+        0,
+        [
+            "Design targets · all offsets",
+            f"{'PASS' if error <= plan['accuracy'] else 'FAIL'} · {error:.4g} pp / {plan['accuracy']:g} pp",
+        ],
+    )
+    if comparison is not None:
+        result["observables"].extend([["Frozen mesh change (pp)", change], ["Refined target miss (pp)", refined_error]])
+        result["metrics"].insert(
+            1,
+            [
+                "Frozen mesh · nominal",
+                f"{'PASS' if change <= plan['meshLimit'] else 'FAIL'} · {change:.4g} pp / {plan['meshLimit']:g} pp",
+            ],
+        )
+        result["metrics"].insert(
+            2,
+            [
+                "Refined targets · nominal",
+                f"{'PASS' if refined_error <= plan['accuracy'] else 'FAIL'} · {refined_error:.4g} pp / {plan['accuracy']:g} pp",
+            ],
+        )
+    else:
+        result["metrics"].insert(1, ["Frozen mesh", "Unchecked · refined grid exceeds 1,800 nodes"])
+    result["metrics"].extend([["Mean fill", f"{fill:.4g}%"], ["Loss", f"{end.history[0]:.4g} → {end.history[-1]:.4g}"]])

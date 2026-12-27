@@ -25,6 +25,7 @@ import {
 } from "./model";
 
 type Props = {
+  embedded?: boolean;
   channelFrame?:number;
   streamlines:boolean;
   texture?:boolean;
@@ -582,7 +583,7 @@ export function Drawing(props: Props) {
       cx = (width + side*reserve) / 2 + 6 + panX;
       cy = height / 2 - 15 + panY;
       // Keep fit bounds stable across tabs and clear of the desktop tool dock.
-      const verticalInset = matchMedia("(min-width: 901px)").matches ? 238 : 182;
+      const verticalInset = props.embedded ? 94 : matchMedia("(min-width: 901px)").matches ? 238 : 182;
       scale = Math.min((width - reserve - 86) / p.w, (height - verticalInset) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
@@ -907,7 +908,7 @@ export function Drawing(props: Props) {
         }
         ctx.restore();
       }
-      if (results && modelData) {
+      if (results && modelData && !props.embedded) {
         const field = modelData.fields[fieldIndex],
           lo = floor,
           hi = high;
@@ -1529,7 +1530,7 @@ export function Drawing(props: Props) {
       <canvas
         ref={node}
         aria-label="Cross section in micrometers"
-        id={props.active && !props.reference ? "canvas" : undefined}
+        id={!props.embedded && props.active && !props.reference ? "canvas" : undefined}
         tabIndex={0}
       />
       {vectors && <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>}

@@ -2,7 +2,7 @@ import "./sync-shared.mjs";
 import { Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
+  studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -21,6 +21,24 @@ import {
   curvedSurface, roundLayers,
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
+
+// The twin-bead electrode is held at 1 V. Numerical jitter must not fill the plot.
+{
+  const readings = [1.0000000000003753, 1.00000000000165];
+  const scale = studyScale(readings);
+  assert(scale.padded);
+  assert(scale.fraction(readings[1]) - scale.fraction(readings[0]) < 1e-6);
+  assert.deepEqual(studyLabels(scale.ticks), ["1.00005", "1", "0.99995"]);
+  assert.deepEqual(studyScale([1,1]).ticks, [1]);
+  assert.equal(studyScale([0,0]).fraction(0), 0.5);
+  assert.deepEqual(studyScale([-2e-12,0,1e-12], true).ticks, [2e-12,0,-2e-12]);
+  assert.equal(studyScale([-1.000000001,-1]).padded, true);
+  assert.equal(studyScale([1e-17,2e-17]).padded, false);
+  assert.deepEqual(studyLabels([0.8,0.9,1,1.1,1.2]), ["0.8","0.9","1","1.1","1.2"]);
+  assert.equal(new Set(studyLabels([1, 1.00000001, 1.00000002])).size, 3);
+  assert.equal(new Set(studyLabels(studyScale([0,scale.span]).ticks)).size, 3);
+}
+
 import "./tests/electromagnetics.mjs";
 import "./tests/quantities.mjs";
 import "./tests/selection.mjs";
@@ -1027,4 +1045,37 @@ assert.deepEqual(assessSolution(accurate).guidance,[]);
   assert.deepEqual(tangent.point,[.5,Math.sqrt(3)/4]);
   assert.equal(polygonBounds([[0,0],[1,1],[1,0],[0,1]]),undefined);
   assert.throws(()=>constrainProfile({points:[[0,0],[1,0],[1,1],[0,1]],size:[1,1,1],lockAxes:true,edgeLengths:[1,null,.5,null]}),/Opposite/);
+}
+
+// Two cells of unequal area catch accidental unweighted averaging.
+{
+  const p=blank();
+  p.items=[item(p,"rectangle",0,0,1,1)];
+  const data={points:[[0,0],[2,0],[0,1],[0,-2]],cells:[[0,1,2],[0,3,1]],labels:[0,1],
+    fields:[{name:"Signal",unit:"K",values:[2,5]}],metrics:[],observables:[]};
+  const plan=p.workbench={...studyDefaults};
+  assert.equal(studyReading(p,data)[1],4);
+  plan.reduction="integral";
+  assert.equal(studyReading(p,data)[1],12);
+  plan.scope=p.items[0].name;
+  assert.equal(studyReading(p,data)[1],10);
+  Object.assign(plan,{reduction:"probe",x:.25,y:.25,expression:"f1^2"});
+  assert.equal(studyReading(p,data)[1],4);
+  plan.x=3;
+  assert.throws(()=>studyReading(p,data),/inside/);
+  Object.assign(plan,{reduction:"line",expression:"f1",x:.25,y:-1,x2:.25,y2:.5});
+  appendReading(p,data);
+  appendReading(p,data);
+  assert.equal(data.observables.length,1);
+  assert.equal(data.reading[1],6);
+  plan.kind="ports";
+  assert.throws(()=>appendReading(p,{...data,reading:undefined}),/different study/);
+}
+
+{
+  const plan={...studyDefaults,kind:"ports"};
+  const observables=[["Worst target miss (pp)",3],["Frozen mesh change (pp)",2],["Refined target miss (pp)",4],["1000 nm power defect",1e-12]];
+  assert.equal(assessSolution({observables},0,plan).status,"One refinement");
+  assert.equal(assessSolution({observables},0,{...plan,meshLimit:1}).status,"Review");
+  assert.equal(assessSolution({observables:observables.slice(0,1)},0,plan).status,"Partial");
 }

@@ -1,3 +1,4 @@
+import { appendReading } from "./measureStudy";
 import type { Volume, VolumeResult } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
@@ -30,7 +31,15 @@ function simulation<Model extends object, Output>(prepare: (project: Model) => M
   };
 }
 
-export const planarSolver = simulation<Project, Result>(model => resolve(structuredClone(model)));
+const sectionSolver = simulation<Project, Result>(model => resolve(structuredClone(model)));
+export const planarSolver = {
+  ...sectionSolver,
+  async run(project: Project, action:"mesh"|"solve", signal:AbortSignal, progress:Progress) {
+    const data=await sectionSolver.run(project,action,signal,progress);
+    if(action==="solve")appendReading(project,data);
+    return data;
+  },
+};
 // The volume editor has already evaluated its parametric draft.
 export const volumeSolver = simulation<Volume, VolumeResult>(model => model);
 

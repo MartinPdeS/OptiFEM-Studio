@@ -32,6 +32,22 @@ type BarProps = {
   children: ReactNode;
 };
 
+export function StudioHome({light, onHome, label = "Workspace home"}: {
+  light: boolean;
+  onHome: () => void;
+  label?: string;
+}) {
+  return (
+      <button className="studio-home" title={label} aria-label={label} onClick={onHome}>
+        <picture>
+          <source media="(min-width: 1151px)" srcSet={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} />
+          <img src="/assets/favicon.svg" alt="OptiFEM" />
+        </picture>
+        <small>Studio</small>
+      </button>
+  );
+}
+
 export function StudioBar({
   home, dimension, physics, light, onHome, onTheme, onShortcuts, onNew, onExamples, onOpen, onSave,
   disableExamples, disableSave, localCopy, actions, mountActions, children,
@@ -46,13 +62,7 @@ export function StudioBar({
   if (home) return <header className="bar">{logo}<span className="studio-mark">Studio</span><div className="grow" />{settings}</header>;
   return (
     <header className="bar studio-bar" data-physics={physics}>
-      <button className="studio-home" title="Workspace home" aria-label="Workspace home" onClick={onHome}>
-        <picture>
-          <source media="(min-width: 1151px)" srcSet={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} />
-          <img src="/assets/favicon.svg" alt="OptiFEM" />
-        </picture>
-        <small>Studio</small>
-      </button>
+      <StudioHome light={light} onHome={onHome} />
       <div className="project-title">
         <span className="dimension" data-dimension={dimension}>{dimension}</span>
         {children}

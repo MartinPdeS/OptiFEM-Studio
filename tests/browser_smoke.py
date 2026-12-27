@@ -1,6 +1,7 @@
 """Independent Studio browser scenarios. Run this file with -k to select a workflow."""
 
 import base64
+import os
 import gzip
 import json
 from pathlib import Path
@@ -55,55 +56,410 @@ def page(*, browser, errors):
         yield page
 
 
-def test_home_and_laboratory(*, page):
-    """Exercise home and laboratory."""
+@pytest.fixture(scope="session")
+def demo_bundle(tmp_path_factory):
+    """Build the archived demos separately, without changing the shipped assets."""
+    output = tmp_path_factory.mktemp("demo-assets")
+    subprocess.run(
+        ["node", "build.mjs", "--demo-tests"], cwd="frontend", check=True,
+        env={**os.environ, "STUDIO_OUT": str(output)},
+    )
+    return output
+
+
+@pytest.fixture
+def demo_assets(page, demo_bundle):
+    """Serve the demo bundle only to the browser context exercising archived features."""
+    page.context.route("**/assets/app.js", lambda route: route.fulfill(path=demo_bundle / "app.js"))
+    page.context.route("**/assets/app.css", lambda route: route.fulfill(path=demo_bundle / "app.css"))
+
+
+def test_study_gallery(*, page):
+    """Every public study opens in the editor builder, including after following an old link."""
+    base = url.split("?")[0]
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto(base + "?experiment=sheath")
+    page.wait_for_url(base + "?gallery=studies")
+    key = "ofem:saved-study:archived"
+    payload = json.dumps({"source": {"format": "preset", "id": "sheath", "name": "Archived"}})
+    page.evaluate("([key,value]) => localStorage.setItem(key,value)", [key, payload])
+    page.reload()
+    cards = page.locator(".study-card")
+    cards.first.wait_for()
+    assert cards.count() == 13
+    assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
+    for card in cards.all():
+        caption = card.locator(".caption").inner_text()
+        samples = int(caption.split()[-2])
+        assert 17 <= samples <= 100
+        card.click()
+        builder = page.get_by_role("dialog", name="Study builder")
+        builder.get_by_text(f"· {samples} samples", exact=False).wait_for()
+        assert builder.locator(".studio-home img").evaluate("img => img.decode().then(() => img.naturalWidth > 0)")
+        assert builder.get_by_role("button", name="Run study").is_enabled()
+        builder.get_by_role("heading", name="Monitors", exact=True).wait_for()
+        builder.locator(".cad canvas" if "3D" in caption else ".variant-preview").wait_for()
+        assert not builder.locator(".system-figure").count()
+        builder.get_by_role("button", name="Return to gallery").click()
+        builder.wait_for(state="hidden")
+    assert not any(path.endswith("/api/devices") for path in requests)
+    page.get_by_label("Import study file").set_input_files(
+        {"name": "old.ofstudy", "mimeType": "application/json", "buffer": payload.encode()}
+    )
+    page.get_by_text("Open a study created from a 2D or 3D editor model.").wait_for()
+    assert page.evaluate("key => localStorage.getItem(key)", key) == payload
+    page.goto(base + "?study=thermal-vias")
+    assert builder.locator(".study-rail button").count() == 2
+    results = builder.get_by_role("button", name="Expand results", exact=True)
+    model = builder.get_by_role("button", name="Expand model", exact=True)
+    model.wait_for()
+    assert not results.count()
+    assert builder.locator(".run-plan").is_visible()
+    model.click()
+    assert not builder.locator(".run-plan").is_visible()
+    page.keyboard.press("Escape")
+    builder.locator(".run-plan").wait_for()
+    builder.locator(".study-cad").wait_for()
+    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_text("Completed 21 samples").wait_for(timeout=90000)
+    assert builder.locator(".study-series circle").count() == 21
+    builder.get_by_label("Via 1 · X preview").fill("0.5")
+    builder.get_by_text("Sample 11 / 21").wait_for()
+    builder.get_by_role("button", name="Previous sample").click()
+    builder.get_by_text("Sample 10 / 21").wait_for()
+    builder.get_by_role("button", name="Next sample").click()
+    assert builder.locator("tbody tr").count() == 21
+    for panel in ("Parameters", "Monitors"):
+        button = builder.get_by_role("button", name=panel, exact=True)
+        button.click()
+        assert not builder.get_by_role("heading", name=panel, exact=True).is_visible()
+        button.click()
+    for width in (320, 390, 740, 950, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert builder.evaluate("el => el.scrollWidth <= el.clientWidth")
+        results.click()
+        assert not builder.locator(".study-cad").is_visible()
+        assert builder.locator(".study-table").is_visible()
+        builder.get_by_role("button", name="Restore results", exact=True).click()
+        model.click()
+        assert builder.locator(".study-cad").is_visible()
+        assert not builder.locator(".study-table").is_visible()
+        builder.get_by_role("button", name="Restore model", exact=True).click()
+        assert builder.locator(".study-cad").is_visible()
+        assert builder.locator(".study-table").is_visible()
+        assert builder.get_by_text("Sample 11 / 21").is_visible()
+
+
+def test_study_insights(*, page):
+    """Preview real inputs, resume a partial sweep and compare readings by original sample ID."""
+    base = url.split("?")[0]
+    page.goto(base + "?gallery=studies")
+    page.get_by_label("Study filter").select_option(label="Design grid")
+    assert page.locator(".study-card").count() == 3
+    page.get_by_label("Search examples").fill("joule power")
+    page.locator(".study-card").click()
+    builder = page.locator(".study-builder")
+    headers = builder.locator(".parameter-heading")
+    assert headers.first.get_attribute("aria-expanded") == "true"
+    assert headers.last.get_attribute("aria-expanded") == "false"
+    headers.first.press("Enter")
+    assert builder.get_by_role("combobox", name="Parameter 1", exact=True).count() == 0
+    assert builder.get_by_role("button", name="Preview study").count() == 0
+    planned = builder.get_by_label("Planned sample", exact=True)
+    planned.select_option("24")
+    assert planned.locator("option").count() == 25
+    assert builder.get_by_role("slider").evaluate_all("els => els.map(el => +el.value)") == [0.7, 3]
+    page.goto(base + "?study=strip-tolerance")
+    draws = planned.locator("option").all_text_contents()
+    page.reload()
+    planned.wait_for()
+    assert draws == planned.locator("option").all_text_contents()
+    page.goto(base + "?study=current-bottleneck")
+    builder.get_by_label("Samples", exact=True).fill("5")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_label("Planned sample positions").click()
+    assert planned.input_value() == "2"
+    assert builder.get_by_role("slider").input_value() == "0"
+    builder.get_by_role("button", name="Run study").click()
+    builder.locator("tbody tr").first.wait_for(timeout=30000)
+    builder.get_by_role("button", name="Stop study").click()
+    resume = builder.get_by_role("button", name="Resume study")
+    resume.wait_for()
+    retained = builder.locator("tbody tr").all_inner_texts()
+    sockets = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    resume.click()
+    builder.get_by_text("Completed 5 samples").wait_for(timeout=60000)
+    assert len(sockets) == 5 - len(retained)
+    original = builder.locator("tbody tr").all_inner_texts()
+    assert original[:len(retained)] == retained
+    builder.get_by_role("button", name="Lowest", exact=False).click()
+    builder.get_by_text("Sample 3 / 5").wait_for()
+    builder.locator(".sample-comparison summary").click()
+    builder.get_by_role("button", name="Expand model").click()
+    builder.get_by_role("button", name="Restore model").click()
+    changes = builder.locator(".comparison-grid b")
+    assert changes.first.is_visible()
+    assert float(changes.first.inner_text()) == 2
+    delta = float(changes.nth(1).inner_text())
+    assert delta < 0
+    builder.get_by_role("button", name="Swap samples").click()
+    assert float(changes.nth(1).inner_text()) == pytest.approx(-delta)
+    page.set_viewport_size({"width": 320, "height": 780})
+    assert builder.locator(".comparison-grid").evaluate("el => el.scrollWidth <= el.clientWidth")
+    builder.get_by_label("Sort samples").select_option("low")
+    assert builder.locator("tbody tr").first.inner_text() == original[2]
+    builder.locator("tbody button").first.click()
+    assert builder.locator("tbody tr").first.get_attribute("aria-selected") == "true"
+    with page.expect_download() as exported:
+        builder.get_by_text("Export CSV").click()
+    assert [float(line.split(",")[0]) for line in exported.value.path().read_text().splitlines()[1:]] == [-2, -1, 0, 1, 2]
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    assert not resume.count() and not builder.locator("tbody").count()
+    assert planned.locator("option").count() == 3
+
+
+def test_small_study_variations(*, page):
+    """Keep tiny changes near a nonzero offset in proportion and preserve the original readings."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.get_by_role("dialog", name="Study builder")
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("checkbox", name="Field monitor", exact=True).check()
+    builder.get_by_label("Expression", exact=True).fill("1 + f1 * 1e-12")
+    builder.get_by_role("combobox", name="Measure", exact=True).select_option("Maximum")
+    builder.get_by_role("combobox", name="Monitor", exact=True).select_option("Field monitor")
+    builder.get_by_role("button", name="Solve one sample").click()
+    builder.get_by_text("Sample solved · Choose measurements").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_text("Completed 3 samples").wait_for(timeout=60000)
+    ticks = builder.locator('.study-series text[text-anchor="end"]')
+    assert len(set(ticks.all_text_contents())) == 3
+    points = builder.locator(".study-series circle")
+    y = points.evaluate_all("nodes => nodes.map(n => n.cy.baseVal.value)")
+    assert max(y) - min(y) < 1
+    table = builder.locator("tbody").inner_text()
+    builder.get_by_text("Show changes from sample 1").click()
+    y = points.evaluate_all("nodes => nodes.map(n => n.cy.baseVal.value)")
+    assert max(y) - min(y) > 100
+    assert builder.locator("tbody").inner_text() == table
+    builder.get_by_text("Show absolute values").click()
+    assert len(set(ticks.all_text_contents())) == 3
+
+
+@pytest.mark.parametrize("dimension", [2, 3])
+def test_study_builder(*, page, dimension):
+    """Preserve sampled inputs in independent project and gallery copies."""
+    base = url.split("?")[0]
+    page.goto(base + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
+    page.get_by_role("group", name="Workspace", exact=True).get_by_role("button", name="Studies", exact=True).click()
+    builder = page.get_by_role("dialog", name="Study builder")
+    builder.get_by_label("Study name").fill("Probe sweep")
+    if dimension == 3:
+        canvas = builder.locator(".cad canvas")
+        assert canvas.evaluate("el => el.clientWidth > 300 && el.clientHeight > 160")
+        builder.get_by_role("combobox", name="Parameter 1", exact=True).select_option(label="Via 1 · X")
+    else:
+        builder.locator(".variant-preview").wait_for()
+    views = builder.get_by_role("group", name="Model view")
+    views.get_by_role("button", name="Mesh").click()
+    builder.get_by_role("button", name="Build mesh").click()
+    builder.get_by_text("tetrahedra" if dimension == 3 else "triangles", exact=False).wait_for(timeout=30000)
+    if dimension == 3:
+        builder.get_by_title("Look along z", exact=True).click()
+    else:
+        builder.get_by_role("button", name="Zoom in").click()
+    views.get_by_role("button", name="Geometry").click()
+    builder.get_by_label("Samples", exact=True).fill("2")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("checkbox", name="Field monitor", exact=True).check()
+    builder.get_by_label("Expression", exact=True).fill("f1 * 0 + 2")
+    builder.get_by_role("combobox", name="Measure", exact=True).select_option("Mean")
+    builder.get_by_role("combobox", name="Monitor", exact=True).select_option("Field monitor")
+    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_text("Completed 2 samples").wait_for(timeout=60000)
+    assert builder.locator("tbody tr").count() == 2
+    assert float(builder.locator("tbody td").last.inner_text()) == pytest.approx(2)
+    views.get_by_role("button", name="Field").click()
+    field = builder.get_by_label("Displayed field")
+    field.wait_for()
+    assert field.locator("option").count() >= 1
+    field.select_option(index=0)
+    builder.get_by_label("Mesh overlay").check()
+    if dimension == 3:
+        builder.get_by_label("Section normal").select_option(label="Y")
+        builder.get_by_label("Section position").fill("0.4")
+        builder.locator(".scene-view canvas").wait_for()
+    else:
+        builder.locator(".study-legend").wait_for()
+    builder.locator("tbody button").first.click()
+    assert builder.locator("tbody tr").first.get_attribute("aria-selected") == "true"
+    builder.get_by_role("button", name="Solve for field").click()
+    field.wait_for(timeout=30000)
+    assert builder.locator("tbody tr").count() == 2
+    builder.get_by_role("button", name="Keep in project").click()
+    builder.get_by_text("Study kept", exact=False).wait_for()
+    builder.get_by_role("button", name="Publish to gallery").click()
+    builder.get_by_text("Saved in this browser", exact=False).wait_for()
+    with page.expect_download() as exported:
+        builder.get_by_role("button", name="Export study").click()
+    with TemporaryDirectory() as folder:
+        study = Path(folder) / "probe.ofstudy"
+        exported.value.save_as(study)
+        builder.get_by_role("button", name=f"Back to {dimension}D editor").click()
+        assert page.locator("[data-view=design]").get_attribute("aria-pressed") == "true"
+        with page.expect_download() as save:
+            page.get_by_title("Save project" if dimension == 2 else "Save 3D project", exact=True).click()
+        archive = Path(folder) / "probe.ofem"
+        save.value.save_as(archive)
+        payload = json.loads(gzip.decompress(archive.read_bytes()))
+        assert payload["state"]["plans"][0]["title"] == "Probe sweep"
+        view = payload["state"]["plans"][0]["view"]
+        assert view["mode"] == "Field" and view["overlay"]
+        if dimension == 3:
+            assert view["camera"] == "z" and view["axis"] == 1 and view["position"] == 0.4
+            assert view["pose"]["eye"]["z"] > 2
+        else:
+            assert view["zoom"] == 1.25
+        page.goto(base)
+        page.locator("input[type=file]").first.set_input_files(archive)
+        page.get_by_role("group", name="Workspace", exact=True).get_by_role("button", name="Studies", exact=True).click()
+        builder.get_by_label("Project studies").select_option(label="Probe sweep")
+        assert builder.get_by_label("Samples", exact=True).input_value() == "2"
+        page.goto(base + "?gallery=studies")
+        page.locator(".saved-study").get_by_text("Open study").click()
+        assert builder.get_by_label("Expression", exact=True).input_value() == "f1 * 0 + 2"
+        builder.get_by_role("button", name="← Back").click()
+        page.get_by_label("Import study file").set_input_files(study)
+        assert builder.get_by_label("Study name").input_value() == "Probe sweep"
+        assert views.get_by_role("button", name="Field").get_attribute("aria-pressed") == "true"
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_study_preset(*, page):
+    """Run a bounded design grid, verify its exported readings and reject invalid bounds."""
+    page.goto(url.split("?")[0] + "?gallery=studies")
+    page.get_by_role("button", name="Edit study · Mach–Zehnder interferometer").click()
+    builder = page.locator(".study-builder")
+    builder.get_by_text("Fixed inputs", exact=False).click()
+    builder.get_by_label("Wavelength · nm", exact=True).fill("1510")
+    builder.get_by_label("Wavelength · nm", exact=True).blur()
+    with page.expect_download() as exported:
+        builder.get_by_role("button", name="Export study").click()
+    assert json.loads(exported.value.path().read_text())["fixed"]["y"] == 1510
+    builder.get_by_role("combobox", name="Study type", exact=True).select_option("Design grid")
+    builder.locator(".parameter-heading").last.click()
+    assert builder.get_by_role("combobox", name="Parameter 2", exact=True).is_visible()
+    for box in builder.get_by_label("Samples", exact=True).all():
+        box.fill("2")
+        box.blur()
+    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_text("Completed 4 samples").wait_for()
+    header = builder.locator(".parameter-heading").last
+    header.click()
+    assert "2 samples · Linear" in builder.locator(".parameter-scale").last.inner_text()
+    header.click()
+    assert builder.get_by_label("Samples", exact=True).last.input_value() == "2"
+    assert builder.locator(".matrix button").count() == 4
+    with page.expect_download() as csv:
+        builder.get_by_text("Export CSV").click()
+    assert len(csv.value.path().read_text().splitlines()) == 5
+    for method in ("Optimize", "Sensitivity", "Monte Carlo"):
+        builder.get_by_role("combobox", name="Study type", exact=True).select_option(method)
+        builder.get_by_role("button", name="Run study").click()
+        builder.get_by_text("Completed ", exact=False).wait_for()
+        if method == "Optimize":
+            builder.get_by_text("Best feasible sample", exact=False).click()
+        elif method == "Sensitivity":
+            builder.get_by_text("Endpoint slope", exact=False).wait_for()
+        else:
+            samples = builder.locator("tbody").inner_text()
+            builder.get_by_role("button", name="Run study").click()
+            builder.get_by_text("Completed 12 samples").wait_for()
+            assert builder.locator("tbody").inner_text() == samples
+    builder.get_by_label("Maximum", exact=True).first.fill("0")
+    builder.get_by_label("Maximum", exact=True).first.blur()
+    assert builder.get_by_role("button", name="Run study").is_disabled()
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_system_figures(*, page):
+    """Check all gallery studies and each switchable specimen before a solve is needed."""
+    page.goto(url.split("?")[0] + "?gallery=experiments")
+    cards = page.locator(".experiment-card")
+    cards.first.wait_for()
+    ids = cards.evaluate_all("cards => cards.map(c => new URL(c.href).searchParams.get('experiment'))")
+    assert len(ids) == 48
+    cards.first.click()
+    picker = page.get_by_label("Switch experiment")
+    figure = page.locator(".system-figure")
+    for index, key in enumerate(ids):
+        if index:
+            page.locator(".experiment-nav button").nth(index).click()
+        assert picker.input_value() == key
+        figure.get_by_role("img").wait_for()
+        assert figure.locator("figcaption b").count() == 2, key
+        assert figure.locator("svg").evaluate("svg => svg.getBBox().width > 30 && svg.getBBox().height > 10"), key
+        if key in ("inverse", "bands"):
+            select = page.get_by_role("combobox", name="Specimen" if key == "inverse" else "Periodic cell")
+            variants = set()
+            for value in select.locator("option").evaluate_all("opts => opts.map(opt => opt.value)"):
+                select.select_option(value)
+                variants.add(figure.inner_text())
+            assert len(variants) == (4 if key == "inverse" else 3)
+        page.set_viewport_size({"width": 390, "height": 780})
+        assert figure.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth"), key
+        page.set_viewport_size({"width": 1280, "height": 800})
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_experiment_gallery(*, page):
+    """Keep filtered results when navigating between full-page studies and the gallery."""
     page.goto(url.split("?")[0])
-    page.set_viewport_size({"width": 1920, "height": 900})
-    new_drawing = page.get_by_role("button", name="New 2D drawing")
-    new_drawing.click()
-    page.locator("#canvas").wait_for()
-    assert not page.get_by_text("Start a cross section", exact=True).count()
-    close_project = page.get_by_title("Close project", exact=True)
-    close_project.click()
-    new_drawing.wait_for()
-    assert not page.get_by_role("button", name="Return to editor").count()
-    new_drawing.click()
-    assert close_project.count() == 1
+    page.get_by_role("button", name="New 2D drawing").click()
     project_name = page.get_by_label("Project name", exact=True)
-    project_name.fill("Keep this drawing")
-    page.get_by_role("button", name="New project", exact=True).click()
-    assert close_project.count() == 2
-    close_project.last.click()
-    assert project_name.input_value() == "Keep this drawing"
-    page.once("dialog", lambda dialog: dialog.dismiss())
-    close_project.click()
-    assert project_name.input_value() == "Keep this drawing"
-    page.once("dialog", lambda dialog: dialog.accept())
-    close_project.click()
-    new_drawing.wait_for()
-    assert not page.get_by_role("button", name="Return to editor").count()
-    layout = page.locator(".home-layout")
-    assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
-    assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
-    for width in (390, 820, 1280):
-        page.set_viewport_size({"width": width, "height": 720})
-        assert page.locator(".home").evaluate("el => el.scrollWidth <= el.clientWidth")
-    dimensions = page.get_by_role("group", name="Model dimension")
-    for theme in ("dark", "light"):
-        colors = []
-        for dimension in ("2D", "3D"):
-            dimensions.get_by_role("button", name=dimension, exact=True).click()
-            cards = page.locator(".home-grid .model")
-            assert cards.count() > 0
-            assert cards.evaluate_all("(cards, dim) => cards.every(card => card.dataset.dimension === dim)", dimension)
-            color = cards.first.locator(".caption b").evaluate("el => getComputedStyle(el).color")
-            launch = page.locator(f'.home-create[data-dimension="{dimension}"] .home-diagram')
-            assert launch.evaluate("el => getComputedStyle(el).color") == color
-            colors.append(color)
-        assert colors[0] != colors[1]
-        page.get_by_role("button", name="Switch theme").click()
-    dimensions.get_by_role("button", name="All", exact=True).click()
-    page.get_by_text("Device experiments").click()
+    project_name.fill("Drawing in progress")
+    page.get_by_role("button", name="Workspace home").click()
+    page.get_by_role("button", name="Studies", exact=True).click()
+    cards = page.locator(".experiment-card")
+    cards.first.wait_for()
+    links = cards.evaluate_all("cards => cards.map(card => card.href)")
+    assert len(set(links)) == len(links) == 48
+    search = page.get_by_label("Search examples")
+    search.fill("splitter")
+    page.locator('a[href="/?experiment=splitter"]').click()
+    page.locator(".experiment-content canvas").first.wait_for(timeout=30000)
+    assert not page.locator("dialog[open]").count()
+    with page.context.expect_page() as opened:
+        page.get_by_role("link", name="Open experiment in new tab").click()
+    other = opened.value
+    other.locator(".experiment-content canvas").first.wait_for(timeout=30000)
+    assert other.url == page.url
+    other.close()
+    page.go_back()
+    assert search.input_value() == "splitter"
+    assert page.get_by_role("button", name="Studies", exact=True).get_attribute("aria-pressed") == "true"
+    page.go_forward()
+    page.set_viewport_size({"width": 390, "height": 720})
+    picker = page.get_by_label("Switch experiment")
+    picker.select_option("analytical-mzi")
+    page.locator(".response-chart").wait_for()
+    assert page.url.endswith("experiment=analytical-mzi")
+    assert page.locator(".experiment-page").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.get_by_role("button", name="Back to gallery").click()
+    assert search.input_value() == "splitter"
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.get_by_role("button", name="Return to editor").click()
+    assert project_name.input_value() == "Drawing in progress"
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_archived_laboratory(*, page):
+    """Exercise archived solver demos."""
+    page.goto(url.split("?")[0] + "?gallery=studies")
+    page.locator('a[href="/?experiment=sheath"]').click()
     capabilities = page.request.get(url.split("?")[0] + "api/devices").json()
     linked = page.context.new_page()
     linked.goto(url.split("?")[0] + "?experiment=sheath")
@@ -181,19 +537,84 @@ def test_home_and_laboratory(*, page):
     page.get_by_role("button", name="Zoom to resonance").click(timeout=30000)
     page.get_by_role("button", name="Apply optimized gap").click()
     page.get_by_role("button", name="Solve spectrum").wait_for()
-    page.get_by_text("Mach–Zehnder interferometer").first.click()
+    page.get_by_role("button", name="Mach–Zehnder interferometer", exact=True).click()
     page.locator(".response-chart").wait_for()
-    page.get_by_label("Close dialog").click()
+    page.get_by_role("button", name="Back to gallery").click()
+
+
+def test_home(*, page):
+    """Exercise the public gallery and project navigation."""
+    page.goto(url.split("?")[0])
+    page.set_viewport_size({"width": 1920, "height": 900})
+    new_drawing = page.get_by_role("button", name="New 2D drawing")
+    new_drawing.click()
+    page.locator("#canvas").wait_for()
+    assert not page.get_by_text("Start a cross section", exact=True).count()
+    close_project = page.get_by_title("Close project", exact=True)
+    close_project.click()
+    new_drawing.wait_for()
+    assert not page.get_by_role("button", name="Return to editor").count()
+    new_drawing.click()
+    assert close_project.count() == 1
+    project_name = page.get_by_label("Project name", exact=True)
+    project_name.fill("Keep this drawing")
+    page.get_by_role("button", name="New project", exact=True).click()
+    assert close_project.count() == 2
+    close_project.last.click()
+    assert project_name.input_value() == "Keep this drawing"
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    close_project.click()
+    assert project_name.input_value() == "Keep this drawing"
+    page.once("dialog", lambda dialog: dialog.accept())
+    close_project.click()
+    new_drawing.wait_for()
+    assert not page.get_by_role("button", name="Return to editor").count()
+    layout = page.locator(".home-layout")
+    assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
+    assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
+    dimensions = page.get_by_role("group", name="Model dimension")
+    for width in (320, 390, 820, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        sizes = page.locator(".home-create").evaluate_all("els => els.map(el => [el.offsetWidth, el.offsetHeight])")
+        assert len(sizes) == 3 and all(abs(w - sizes[0][0]) <= 1 and h == sizes[0][1] for w, h in sizes)
+        top = page.locator(".home-grid").evaluate("el => el.offsetTop")
+        for tab in ("2D", "3D", "Studies"):
+            dimensions.get_by_role("button", name=tab, exact=True).click()
+            assert page.url.endswith("?gallery=" + tab.lower())
+            assert page.locator(".home-grid").evaluate("el => el.offsetTop") == top
+            assert page.locator(".home").evaluate("el => el.scrollWidth <= el.clientWidth")
+    for theme in ("dark", "light"):
+        colors = []
+        for dimension in ("2D", "3D", "Studies"):
+            tab = dimensions.get_by_role("button", name=dimension, exact=True)
+            tab.click()
+            page.reload()
+            assert tab.get_attribute("aria-pressed") == "true"
+            cards = page.locator(".home-grid .model")
+            assert cards.count() > 0
+            assert cards.evaluate_all("(cards, dim) => cards.every(card => card.dataset.dimension === dim)", dimension)
+            color = cards.first.locator(".caption b").evaluate("el => getComputedStyle(el).color")
+            launch = page.locator(f'.home-create[data-dimension="{dimension}"] .home-diagram')
+            assert launch.evaluate("el => getComputedStyle(el).color") == color
+            colors.append(color)
+        assert len(set(colors)) == 3
+        page.get_by_role("button", name="Switch theme").click()
+    dimensions.get_by_role("button", name="All", exact=True).click()
+    page.get_by_text("Browse studies").click()
+    assert dimensions.get_by_role("button", name="Studies").get_attribute("aria-pressed") == "true"
+    dimensions.get_by_role("button", name="All", exact=True).click()
     search = page.get_by_label("Search examples")
     topic = page.get_by_label("Physics topic")
     topic.select_option(label="Metamaterials")
-    assert page.locator(".home-grid .model").count() == 6
+    assert page.locator(".home-grid .model:not(.experiment-card)").count() == 6
+    assert not page.locator(".experiment-card").count()
     search.fill("ring")
     page.get_by_text("Split-ring metamaterial", exact=True).wait_for()
     assert page.locator(".home-grid .model img").first.evaluate("img => img.decode().then(() => img.naturalWidth === 480)")
     topic.select_option(value="")
     search.fill("flagship")
-    assert page.locator(".home-grid .model").count() == 8
+    assert page.locator(".home-grid .model:not(.experiment-card)").count() == 8
+    assert not page.locator(".home-grid .experiment-card").count()
     search.fill("photonic crystals")
     page.get_by_role("button", name="3D", exact=True).click()
     topic = page.get_by_label("Physics topic")
@@ -460,6 +881,14 @@ def test_planar_workspace(*, page):
     page.get_by_label("Close dialog").click()
 
 
+def open_editor_tool(page, name):
+    page.locator("[data-view=create-study]").click()
+    builder = page.get_by_role("dialog", name="Study builder")
+    builder.get_by_text("Advanced editor tools").click()
+    builder.get_by_role("button", name=name, exact=True).click()
+    builder.wait_for(state="hidden")
+
+
 def test_editor_workflows(*, page):
     """Exercise editor workflows."""
     search = page.get_by_label("Search examples")
@@ -507,16 +936,13 @@ def test_editor_workflows(*, page):
             for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
                 assert bar.get_by_role("button", name=action, exact=True).is_visible()
         rail = page.get_by_role("group", name="Workspace", exact=True)
-        assert rail.get_attribute("data-compact") == "true"
-        rail.get_by_role("button", name="Expand navigation").click()
-        expanded_width = rail.bounding_box()["width"]
-        assert rail.bounding_box()["height"] > expanded_width
-        rail.get_by_role("button", name="Collapse navigation").click()
-        assert rail.bounding_box()["width"] < expanded_width
+        assert not rail.locator(".rail-toggle").count()
+        assert rail.bounding_box()["height"] > rail.bounding_box()["width"]
+        assert rail.locator("button[data-view] span").evaluate_all("labels => labels.every(el => el.offsetWidth > 0)")
         assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
         assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
 
-        for destination in ("Geometry", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
+        for destination in ("Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Checks"):
             assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
         assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
         assert page.locator("[data-view=result]").is_disabled()
@@ -828,8 +1254,7 @@ def test_editor_workflows(*, page):
             page.locator(".study-lab .primary").wait_for(timeout=30000)
             assert not page.locator(".study-lab .design-methods").count()
             page.get_by_label("Close dialog").click()
-            page.locator(".work-modes [data-view=study]").click()
-            page.get_by_role("group", name="Study type").get_by_text("Optimize", exact=True).click()
+            open_editor_tool(page, "Design tools")
             page.get_by_text("Design grid", exact=True).click()
             page.get_by_text("Run 9 designs").click()
             page.locator(".study-lab .sample-list button").nth(8).wait_for(timeout=60000)
@@ -1016,9 +1441,9 @@ def test_editor_workflows(*, page):
         page.set_viewport_size({"width": 320, "height": 800})
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
-        assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].every(button =>
+        assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
             button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
-        assert tabs.locator("[data-view]").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"]
+        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Studies"]
         page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
     page.get_by_role("button", name="Resume 3D draft").click()
@@ -1028,8 +1453,8 @@ def test_editor_workflows(*, page):
 
 def test_picking(*, browser, errors):
     """Exercise picking."""
-    # The 1298 px canvas leaves a 325 px safe area in the initial frame.
-    comb = browser.new_page(viewport={"width": 1360, "height": 712})
+    # Keep the calibrated 1298 px canvas beside the 88 px labeled navigation.
+    comb = browser.new_page(viewport={"width": 1298 + 88, "height": 712})
     comb.on("pageerror", lambda error: errors.append(str(error)))
     comb.goto(url + "&example=Comb%20capacitor")
     viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
@@ -1143,8 +1568,7 @@ def test_microbridge(*, browser, errors):
         frames.wait_for()
         assert frames.input_value() == "7"
     bridge.goto(url.split("?")[0] + "?example=Directional%20coupler")
-    bridge.locator("[data-view=study]").click()
-    bridge.get_by_role("group", name="Study type").get_by_text("Sweep", exact=True).click()
+    open_editor_tool(bridge, "Field series")
     bridge.locator("#solve").click()
     export = bridge.get_by_text("Export dispersion", exact=True)
     export.wait_for(timeout=90000)
@@ -1205,7 +1629,7 @@ def test_scattering_post(*, browser, errors):
     assert cylinder.locator("output").inner_text() == spacing
     assert more.is_disabled() and post.locator(".bar .primary").is_enabled()
     assert not post.get_by_text("Fit mesh to budget").count()
-    cylinder.get_by_role("button", name="Study → Linear solver").click()
+    cylinder.get_by_role("button", name="Solver → Linear solver").click()
     solver_choice = post.get_by_role("combobox", name="Linear solver")
     solver_choice.wait_for()
     assert solver_choice.evaluate("field => field === document.activeElement")
@@ -1454,8 +1878,7 @@ def test_live_preview(*, page):
     page.locator(".tree").get_by_text("Neck", exact=True).click()
     preview = page.locator(".live-design")
     assert not preview.count()
-    page.locator("[data-view=study]").click()
-    page.get_by_role("group", name="Study type").get_by_text("Optimize", exact=True).click()
+    open_editor_tool(page, "Design tools")
     page.get_by_text("Sensitivity ↗", exact=True).click()
     preview.locator(".design-rank").wait_for(timeout=30000)
     assert "Possible contact loss" in preview.inner_text()
@@ -1481,7 +1904,7 @@ def test_live_preview(*, page):
 def test_fluidics(*, page):
     """Exercise fluidics."""
     page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
-    page.get_by_role("button", name="Study", exact=True).click()
+    page.get_by_role("button", name="Solver", exact=True).click()
     duration = page.get_by_label("Duration", exact=True)
     duration.fill("10 µs")
     duration.press("Tab")
@@ -1493,7 +1916,7 @@ def test_fluidics(*, page):
     assert "cells per step" in report.inner_text()
     assert "Recording window" not in page.locator("footer").inner_text()
     assert "cells per step" not in page.locator("footer").inner_text()
-    report.get_by_role("button", name="Study → Duration").click()
+    report.get_by_role("button", name="Solver → Duration").click()
     page.locator('input[aria-label="Duration"]:focus').wait_for()
     duration.fill("210 ms")
     duration.press("Tab")
@@ -1509,7 +1932,7 @@ def test_fluidics(*, page):
     page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
     page.locator("#solve").click()
     page.get_by_text("Eddy viscosity ratio", exact=True).first.wait_for()
-    page.get_by_role("button", name="Study", exact=True).click()
+    page.get_by_role("button", name="Solver", exact=True).click()
     page.get_by_label("Duration", exact=True).wait_for()
     page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
     page.locator("[data-view=mesh]").click()
@@ -1609,14 +2032,14 @@ def test_commands_and_layout(*, page):
 def test_optimization(*, page):
     """Exercise optimization."""
     page.goto(url + "&example=Comb%20capacitor")
-    page.locator("[data-view=study]").click()
+    open_editor_tool(page, "Field series")
     page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimize", exact=True).click()
     page.get_by_text("Include adjacent samples", exact=True).click()
     page.get_by_role("button", name="Run study", exact=True).click()
     page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
     assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
     page.goto(url + "&example=Comb%20capacitor")
-    page.locator("[data-view=study]").click()
+    open_editor_tool(page, "Field series")
     page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimize", exact=True).click()
     page.get_by_label("Second parameter", exact=True).select_option("size1")
     page.get_by_role("button", name="Run study", exact=True).click()
@@ -1631,6 +2054,15 @@ def test_optimization(*, page):
         const c = document.querySelector("canvas.stream-overlay");
         return c && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some(v=>v>0);
     }""")
+    page.goto(url + "&example=Comb%20capacitor")
+    assert not page.get_by_role("button", name="Experiments", exact=True).count()
+    page.get_by_role("button", name="Solve", exact=True).click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for()
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_archived_tutorial(*, page):
+    """Keep the original guided lesson reproducible."""
     page.goto(url + "&example=Comb%20capacitor")
     page.get_by_role("button", name="Experiments", exact=True).click()
     page.get_by_text("Halve the voltage", exact=True).click()
@@ -1687,9 +2119,8 @@ def test_sweeps(*, page):
     """Exercise sweeps."""
     page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
     page.locator("[data-view=study]").click()
-    study = page.get_by_role("group", name="Study type")
-    study.get_by_role("button", name="Sweep", exact=True).click()
-    assert study.get_by_role("button", name="Sweep", exact=True).get_attribute("aria-pressed") == "true"
+    assert not page.locator(".study-modes button").count()
+    open_editor_tool(page, "Field series")
     run_sweep = page.get_by_role("button", name="Run sweep", exact=True)
     assert run_sweep.count() == 1 and run_sweep.get_attribute("id") == "solve"
     start = page.get_by_label("Start", exact=True)
@@ -1705,7 +2136,7 @@ def test_sweeps(*, page):
     samples.press("Enter")
     run_sweep.click()
     page.locator('[aria-label="Sweep result"] circle').nth(1).wait_for(timeout=30000)
-    study.get_by_role("button", name="Single").click()
+    page.locator("[data-view=study]").click()
     assert page.locator("#solve").inner_text() == "Solve"
 
 
@@ -2147,7 +2578,7 @@ def test_study_destinations(*, page):
     study = page.locator("[data-view=study]")
     study.click()
     panel = page.locator(".v-left")
-    assert panel.locator(".study-modes button").all_inner_texts() == ["Steady", "Transient", "Sweep", "Optimize"]
+    assert panel.locator(".study-modes button").all_inner_texts() == ["Steady", "Transient"]
     assert not panel.locator(".quick-study, .experiment-open, .config3, .study-link").count()
     panel.get_by_text("Transient", exact=True).click()
     duration = panel.get_by_label("Duration", exact=True)
@@ -2163,12 +2594,16 @@ def test_study_destinations(*, page):
     page.get_by_role("button", name="Runs", exact=True).click()
     page.get_by_title("Restore study inputs").click()
     assert duration.input_value() == saved
+    open_editor_tool(page, "Field series")
     panel.get_by_text("Sweep", exact=True).click()
     page.locator("[data-view=mesh]").click()
     page.get_by_text("Compare three grids", exact=True).click()
     panel.locator(".result-check").wait_for(timeout=60000)
     assert page.get_by_role("button", name="Checks", exact=True).count() == 1
     study.click()
+    assert page.get_by_role("button", name="Solve", exact=True).is_visible()
+    assert panel.locator(".study-modes button").all_inner_texts() == ["Steady", "Transient"]
+    open_editor_tool(page, "Field series")
     assert panel.locator(".study-modes [aria-pressed=true]").inner_text() == "Sweep"
 
 
@@ -2310,6 +2745,7 @@ def test_tracked_indices(*, page):
     assert "target 5%" in study.inner_text()
 
 
+@pytest.mark.usefixtures("demo_assets")
 def test_inverse_workspace(*, page):
     """Check design, export, calibration and the photonic workflow link."""
     page.goto(url.split("?")[0] + "?experiment=inverse")
@@ -2338,6 +2774,7 @@ def test_inverse_workspace(*, page):
     page.get_by_text("Target a 70/30 split", exact=False).first.wait_for()
 
 
+@pytest.mark.usefixtures("demo_assets")
 def test_flagship_studies(*, page):
     """Audit the solver, refine a comparison and resume a wavelength design."""
     pytest.importorskip("OptiFEM.engineering")
@@ -2369,3 +2806,101 @@ def test_flagship_studies(*, page):
     panel.get_by_label("Load router checkpoint").set_input_files(checkpoint.value.path())
     panel.get_by_text("Resume design").click()
     panel.get_by_text("Python script").wait_for(timeout=60000)
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_editable_splitter(*, page):
+    """Edit a preset, optimize the drawn insert and recover its study and fields."""
+    page.goto(url.split("?")[0] + "?experiment=splitter")
+    page.get_by_text("Target a 70/30 split", exact=True).click()
+    page.get_by_text("Open as editable project", exact=True).click()
+    page.locator(".wb-entry").click()
+    panel = page.locator(".wb-study")
+    assert panel.get_by_label("Start A").input_value() == "70"
+    panel.get_by_label("Start A").fill("65")
+    panel.get_by_label("Step budget").fill("3")
+    panel.get_by_text("Optimize ports", exact=True).click()
+    panel.get_by_text("Open in Results").click(timeout=30000)
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+    with TemporaryDirectory() as folder:
+        with page.expect_download() as save:
+            page.get_by_title("Save project", exact=True).click()
+        destination = Path(folder) / "design.ofem"
+        save.value.save_as(destination)
+        state = json.loads(gzip.decompress(destination.read_bytes()))["state"]
+        data = next(r["data"] for r in state["runs"] if r["run"] == state["runId"])
+        assert data["fields"][0]["name"] == "Design fill"
+        assert "Frozen mesh change (pp)" in dict(data["observables"])
+        page.goto(url.split("?")[0])
+        page.locator("input[type=file]").first.set_input_files(destination)
+        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+        page.locator(".wb-entry").click()
+        assert panel.get_by_label("Start A").input_value() == "65"
+        assert panel.get_by_label("Step budget").input_value() == "3"
+
+
+@pytest.mark.usefixtures("demo_assets")
+def test_workbench_heat(*, page):
+    """Search the heater bias and evaluate a line integral on the selected drawing."""
+    page.goto(url.split("?")[0] + "?experiment=flagships")
+    page.get_by_text("Open as editable project", exact=True).click()
+    page.locator(".wb-entry").click()
+    panel = page.locator(".wb-study")
+    panel.get_by_label("Uniform samples").fill("3")
+    panel.get_by_text("Run search").click()
+    panel.get_by_text("Apply best design").wait_for(timeout=30000)
+    assert panel.locator("tbody tr").count() == 3
+    panel.get_by_text("Apply best design").click()
+    with page.expect_download() as save:
+        page.get_by_title("Save project", exact=True).click()
+    with TemporaryDirectory() as folder:
+        destination = Path(folder) / "search.ofem"
+        save.value.save_as(destination)
+        page.goto(url.split("?")[0])
+        page.locator("input[type=file]").first.set_input_files(destination)
+        page.locator(".wb-entry").click()
+        assert panel.locator("tbody tr").count() == 3
+    panel.get_by_role("button", name="Measure", exact=True).click()
+    panel.get_by_label("Readout").select_option("line")
+    panel.get_by_label("Field expression").fill("abs(f1)")
+    panel.get_by_text("Measure current result").click()
+    assert "line abs(f1)" in panel.get_by_role("status").inner_text()
+    panel.get_by_text("Solve and measure").click()
+    panel.get_by_text("Open in Results").wait_for()
+    assert "line abs(f1)" in panel.get_by_role("status").inner_text()
+
+
+@pytest.mark.parametrize("study", ["particle", "flow", "phase", "taper", "router", "mzi"])
+@pytest.mark.usefixtures("demo_assets")
+def test_editable_templates(*, page, study):
+    """Check editor transfers, operating points and the native project reader."""
+    experiment = "mzi" if study == "mzi" else "flagships"
+    page.goto(url.split("?")[0] + "?experiment=" + experiment)
+    if experiment == "flagships":
+        page.locator(".flagship select").first.select_option(study)
+    else:
+        page.get_by_text("Double the bias", exact=True).click()
+    page.get_by_text("Open as editable project", exact=True).click()
+    label = "Save 3D project" if study == "particle" else "Save project"
+    with TemporaryDirectory() as folder:
+        with page.expect_download() as save:
+            page.get_by_title(label, exact=True).click()
+        destination = Path(folder) / (study + ".ofem")
+        save.value.save_as(destination)
+        doc = json.loads(gzip.decompress(destination.read_bytes()))["model"]
+        if study == "particle":
+            assert doc["wavelength"] == 0.532 and doc["irradiance"] == 5e8
+            assert doc["items"][0]["size"] == [0.03]*3
+        elif study == "flow":
+            assert doc["flow"]["speed"] == pytest.approx(1.875)
+        elif study == "phase":
+            assert doc["bc"]["electric"][0]["value"] == 0.5
+        elif study == "taper":
+            assert doc["items"][0]["w"] == 6.8
+        elif study == "router":
+            assert doc["workbench"]["end"] == 1100
+        else:
+            assert doc["bc"]["electric"][0]["value"] == 4
+        page.goto(url.split("?")[0])
+        page.locator("input[type=file]").first.set_input_files(destination)
+        page.get_by_title(label, exact=True).wait_for()

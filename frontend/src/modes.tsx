@@ -1,9 +1,9 @@
+import { modeLabel } from "./modeLabel";
 import { ActivityTabs } from "./studies";
-import { useState } from "react";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  Play, Square, Waves, PanelLeftClose, PanelLeftOpen,
+  Play, Square, Waves,
   Zap,
   Flame,
   Cable,
@@ -18,7 +18,7 @@ import {
   ChartSpline,
 } from "lucide-react";
 export const modes = ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"] as const;
-export type Mode = (typeof modes)[number];
+export type Mode = (typeof modes)[number] | "Series";
 const icons = [Box, Activity, Layers, Triangle, SlidersHorizontal, ChartSpline];
 export function Modes({
   mode,
@@ -33,18 +33,16 @@ export function Modes({
   busy?: boolean;
   solved: boolean;
 }) {
-  const [compact, setCompact] = useState(() => localStorage.getItem("studio-rail") !== "expanded");
-  const Toggle = compact ? PanelLeftOpen : PanelLeftClose;
-  const toggleLabel = compact ? "Expand navigation" : "Collapse navigation";
   return (
-    <div data-compact={compact} className="work-modes" role="group" aria-label="Workspace">
+    <div className="work-modes" role="group" aria-label="Workspace">
       {modes.map((name, i) => {
         const Icon = icons[i];
+        const label = modeLabel(name);
         return (
           <button
             key={name}
-            aria-label={name}
-            title={name}
+            aria-label={label}
+            title={label}
             data-view={name === "Geometry" ? "design" : name === "Results" ? "result" : name.toLowerCase()}
             disabled={busy || (name === "Results" && !solved)}
             data-help={
@@ -53,7 +51,7 @@ export function Modes({
                 Physics: "Choose the equations, coupling and boundary conditions.",
                 Materials: "Assign materials to regions. Define their properties in Material library.",
                 Mesh: "Set element sizes and inspect the mesh before solving.",
-                Study: "Configure a solve or vary parameters across multiple runs.",
+                Study: "Configure the current model. Use Studies to vary parameters across runs.",
                 Results: solved ? "Inspect solved fields and measurements." : "Solve or restore a run first.",
               }[name]
             }
@@ -64,18 +62,11 @@ export function Modes({
             }}
           >
             <Icon aria-hidden="true" />
-            <span>{name}</span>
+            <span>{label}</span>
           </button>
         );
       })}
       {children}
-      <button className="rail-toggle" title={toggleLabel} aria-label={toggleLabel} aria-expanded={!compact}
-        onClick={() => {
-          localStorage.setItem("studio-rail", compact ? "expanded" : "compact");
-          setCompact(!compact);
-        }}>
-        <Toggle />
-      </button>
     </div>
   );
 }

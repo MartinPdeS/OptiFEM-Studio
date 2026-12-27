@@ -1,3 +1,4 @@
+import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
 import { Activity } from "lucide-react";
 import { assessSolution } from "./quality";
@@ -42,8 +43,8 @@ type Props = {
   remove: (i: number) => void;
 };
 
-export function ResultCheck({data, warnings, open}: {data: Result | VolumeResult; warnings: number; open: () => void}) {
-  const assessment = assessSolution(data, warnings);
+export function ResultCheck({data, warnings, open, plan}: {plan?:Project["workbench"]; data: Result | VolumeResult; warnings: number; open: () => void}) {
+  const assessment = assessSolution(data, warnings,plan);
   return <button className="result-check" data-action="checks" aria-label="Checks" onClick={open}
     data-help="Inspect convergence, balance checks and mesh sensitivity.">
     <Activity size={15}/> Solution quality <strong>{assessment.status}</strong>
@@ -110,11 +111,11 @@ export function Inspector({
   const [columns,layoutColumns]=useState(2);
   const solvedField = data?.fields[field];
   const channel = data && 'channel' in data ? data.channel : undefined;
-  const assessment=data?.fields.length ? assessSolution(data,warnings.length) : null;
+  const assessment=data?.fields.length ? assessSolution(data,warnings.length,inspected.format===2?inspected.workbench:undefined) : null;
   return (
     <>
       <div className="workspace-actions">
-        {benchmark && <button aria-label="Experiments" data-help="Run guided experiments with the original example and compare computed values." onClick={()=>open("Experiments")}>
+        {DEMO_TESTS && benchmark && <button aria-label="Experiments" data-help="Run guided experiments with the original example and compare computed values." onClick={()=>open("Experiments")}>
           <FlaskConical/><span>Experiments</span>
         </button>}
         {!reviewing && <button
@@ -157,7 +158,7 @@ export function Inspector({
             onPointerDown={(e) => e.stopPropagation()}
           >
             <fieldset disabled={busy}>
-              {page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
+              {DEMO_TESTS && page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
                 open={entry=>{verified(entry);open(null)}}/>}
               {page === "Equations" && (
                 <Equations
@@ -189,7 +190,7 @@ export function Inspector({
                           {group.map((w, i) => (
                             <span key={i}>
                               <strong>
-                                {w.severity} · {w.boundary ? "Boundaries" : w.mode}
+                                {w.severity} · {w.boundary ? "Boundaries" : modeLabel(w.mode)}
                               </strong>
                               {w.message}
                               {w.resolveGap && <strong>{inspected === model || JSON.stringify(inspected) === JSON.stringify(model) ? "Resolve fine features →" : "Review current mesh →"}</strong>}
@@ -247,7 +248,9 @@ export function Inspector({
                         <p>{assessment.mesh}</p>
                         {assessment.missing.length > 0 && <small>Unreported checks · {assessment.missing.join(", ")}</small>}
                         <small>Mesh change measures sensitivity. It does not bound the error.</small>
-                        <details><summary>Thresholds</summary>Residual ≤ 10⁻⁶ (scalar free-node maximum divided by total absolute reactions, or solver relative residual). Balance error ≤ 1%. Fixed values within 10⁻⁸ K or V. Refinement uses the selected target.</details>
+                        {inspected.format===2 && inspected.workbench?.kind==="ports" ?
+                          <small>Port target and mesh limits are in percentage points. The nominal power defect limit is 0.01%.</small> :
+                        <details><summary>Thresholds</summary>Residual ≤ 10⁻⁶ (scalar free-node maximum divided by total absolute reactions, or solver relative residual). Balance error ≤ 1%. Fixed values within 10⁻⁸ K or V. Refinement uses the selected target.</details>}
                       </section>}
                       {data.fields.length > 0 && <Verification key={current} model={inspected} data={data} disabled={busy || blocked}
                         complete={next=>{verified(next);open(null)}}/>}

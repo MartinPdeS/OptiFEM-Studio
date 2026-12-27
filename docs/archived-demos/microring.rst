@@ -1,7 +1,7 @@
 Tune a heated microring
 =======================
 
-Open **Device experiments** on the home page and select **Heated microring**.
+Open **Studies** on the home page and select **Heated microring**.
 The experiment appears when the installed OptiFEM engine provides
 ``Microring``. Keep the initial 5 µm radius, 450 nm width and 200 nm gap.
 Select **Solve spectrum**.

@@ -4,7 +4,7 @@ Verification and design
 Explore a design before solving
 -------------------------------
 
-Open **Current bottleneck**, select **Neck** and choose **Study → Optimize → Sensitivity**.
+Open **Current bottleneck**, select **Neck** and choose **Studies → Advanced editor tools → Design tools → Sensitivity**.
 Studio returns to Geometry and starts a coarse comparison. Increase its height from 0.25 to 0.30 µm. Compare the original
 and current peak temperatures. Changing the width can open a gap at the
 contacts. Studio uses a bounding-box check to flag possible contact loss
@@ -58,7 +58,7 @@ Interpret periodic signals
   complete cycles, at least five samples per cycle and cycle lengths
   within 20% of their mean. Weak signals below 1% of inlet speed are
   rejected. Repeat with a different recording duration to check aliasing.
-* For a 3D wave or scattering study, choose **Study → Sweep** and
+* For a 3D wave or scattering study, choose **Studies → Advanced editor tools → Field series → Sweep** and
   **wavelength**. Studio looks for a transmission peak or dip, or a
   scattering peak. It estimates apparent Q as the sampled center wavelength
   divided by the interpolated width at half the excursion from the average
@@ -231,7 +231,7 @@ The test requires improvement with refinement, a final error below
 Compare feasible designs
 ------------------------
 
-In **Study → Optimize → Design grid**, choose an objective
+In **Studies → Advanced editor tools → Design tools → Design grid**, choose an objective
 and an optional upper or lower bound on another output. The Pareto
 markers identify feasible samples where improving one objective would
 worsen the other among the sampled points. Use **Monte Carlo** to sample
@@ -242,7 +242,7 @@ fraction describes those samples under those assumptions.
 Track optical branches
 ----------------------
 
-Open **Directional coupler → Study → Sweep**, select **Wavelength**
+Open **Directional coupler → Studies → Advanced editor tools → Field series**, select **Wavelength**
 and run five samples. Select **Mode 1 Re(neff)** to see the smallest
 overlap and the dispersion estimate at an interior wavelength.
 **Export dispersion** saves the interior wavelengths, group indices and
@@ -297,7 +297,7 @@ attached to cells or points before comparing values across interfaces.
 Optimize a design
 -----------------
 
-Open **Study → Optimize**. Choose one or two
+Open **Studies → Advanced editor tools → Design tools**. Choose one or two
 independent inputs and a half range around each nominal value. Use
 **Maximize**, **Minimize** or **Target**. A target ranks designs by
 absolute deviation from the requested value. An optional limit rejects

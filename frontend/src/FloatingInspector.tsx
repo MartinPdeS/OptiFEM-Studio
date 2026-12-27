@@ -1,3 +1,4 @@
+import { modeLabel } from "./modeLabel";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useDesktop } from "./StudioBar";
@@ -37,6 +38,7 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
   const preference="studio.inspector."+panel;
   const [floating,setFloating]=useState(()=>localStorage.getItem(preference)==="floating");
   const fixed=desktop && !floating;
+  const label=modeLabel(mode);
   const mesh=mode==="Mesh";
   const [presets,setPresets]=useState<HTMLDivElement|null>(null);
   const [local,setLocal]=useState<HTMLDivElement|null>(null);
@@ -47,7 +49,7 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
   const control=<button type="button" aria-expanded={open} aria-controls={panel} aria-label={action}
     title={open?action:mesh?"Mesh settings":action} aria-keyshortcuts="Shift+F" onClick={toggle}
     data-help={open?"Minimize inspector · Shift+F":mesh?"Open mesh settings, local sizing and quality checks · Shift+F":"Show inspector · Shift+F"}>
-    {open?<PanelRightClose/>:mesh?<Settings2/>:<PanelRightOpen/>}{!open && <span>{mesh?"Mesh settings":mode}</span>}
+    {open?<PanelRightClose/>:mesh?<Settings2/>:<PanelRightOpen/>}{!open && <span>{mesh?"Mesh settings":label}</span>}
   </button>;
   useLayoutEffect(()=>{
     const node=box.current!,host=node.parentElement!;
@@ -104,7 +106,7 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
           localStorage.removeItem(storage);
           for(const prop of ["left","right","top","width"])box.current!.style.removeProperty(prop);
         }}>
-        {desktop && floating && <GripHorizontal/>}<strong>{mode}</strong>
+        {desktop && floating && <GripHorizontal/>}<strong>{label}</strong>
         {desktop && <button type="button" aria-label={fixed?"Unpin sidebar":"Pin sidebar"}
           data-help={fixed?"Float the inspector to move or resize it.":"Fix the sidebar to the edge across all tabs."}
           onClick={()=>{

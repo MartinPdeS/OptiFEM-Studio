@@ -1,3 +1,4 @@
+import { SystemFigure } from "./SystemFigure";
 import { useState } from "react";
 import { download } from "./model";
 
@@ -87,6 +88,7 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
   if (!available)
     return (
       <section className="inverse">
+        <SystemFigure id={kind === "duct" ? "inverse-duct" : kind} />
         <h2>Inverse design</h2>
         <p>
           Material allocation and measurement fitting require an OptiFEM engine with material_response.
@@ -97,6 +99,7 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
     );
   return (
     <section className="inverse">
+      <SystemFigure id={kind === "duct" ? "inverse-duct" : kind} />
       <h2>Inverse design</h2>
       <div className="inverse-actions">
         <button aria-pressed={!fit} onClick={() => mode(false)}>

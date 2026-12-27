@@ -1,3 +1,4 @@
+import { SystemFigure } from "./SystemFigure";
 import { useEffect, useState } from "react";
 import { download } from "./model";
 import { palettes } from "./fieldScale";
@@ -51,6 +52,7 @@ export function Bands() {
     Math.max(...report.frequency.map(row=>row[i])), Math.min(...report.frequency.map(row=>row[i+1]))
   ]).filter(([a,b]) => b-a > 1e-6);
   return <section className="bands">
+    <SystemFigure id={cell}/>
     <div className="spread"><strong>3D Bloch bands</strong><small>Cubic cell · 1 µm</small></div>
     <div className="band-controls">
       <select aria-label="Periodic cell" value={cell} onChange={e=>setCell(e.target.value)}>

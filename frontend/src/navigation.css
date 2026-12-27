@@ -1,5 +1,4 @@
 .studio-body { display: contents; }
-.work-modes button.rail-toggle { display: none; }
 .bar.studio-bar .studio-home img { width: 29px; }
 .studio-bar .file-actions button span { display: none; }
 .studio-bar .file-actions button { flex: none; }
@@ -28,10 +27,8 @@
     border-right: 1px solid var(--line);
     border-bottom: none;
   }
-  :is(.vol.work3, .workspace.work2) .studio-body .work-modes[data-compact=true] { --rail: 62px; }
   :is(.vol.work3, .workspace.work2) .studio-body .work-modes > button[data-view],
-  :is(.vol.work3, .workspace.work2) .studio-body .workspace-actions button,
-  .studio-body .work-modes button.rail-toggle {
+  :is(.vol.work3, .workspace.work2) .studio-body .workspace-actions button {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -57,10 +54,6 @@
   :is(.vol.work3, .workspace.work2) .studio-body .workspace-actions button { height: 46px; font-size: 11px; }
   .studio-body .workspace-actions span { display: block; }
   .studio-body .workspace-actions b { position: absolute; top: 0; right: 0; font-size: 10px; }
-  .studio-body .work-modes button.rail-toggle { height: 32px; }
-  .work-modes[data-compact=true] > button[data-view] span,
-  .work-modes[data-compact=true] .workspace-actions span { display: none; }
-  :is(.vol.work3, .workspace.work2) .studio-body .work-modes[data-compact=true] > button[data-view] { height: 43px; }
   .bar.studio-bar {
     grid-template-areas: "home files project settings history solve";
     grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;

@@ -585,7 +585,7 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; 
     </Group>
   );
 }
-export function Study3({ p, study, setStudy, edit, openDesign }: { openDesign:()=>void; edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
+export function Study3({ p, study, setStudy, edit, openDesign, series }: { series:boolean; openDesign:()=>void; edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
   const objectives = {
     heat:["Peak above sink (K)","Peak temperature (K)"],
     current:["Joule power (W)","Resistance (Ω)"],
@@ -606,13 +606,9 @@ export function Study3({ p, study, setStudy, edit, openDesign }: { openDesign:()
   }
   return (
     <Group>
-      <StudyModes
+      {(series || timed) && <StudyModes
         value={p.transient ? "time" : study.kind === "pml" ? "sweep" : study.kind === "sensitivity" ? "optimization" : study.kind}
-        choices={{
-          single: timed ? "Steady" : "Single",
-          ...(timed ? {time:"Transient"} : {}),
-          ...(key ? {sweep:"Sweep", optimization:"Optimize"} : {}),
-        }}
+        choices={series ? {sweep:"Sweep", optimization:"Optimize"} : {single:"Steady", time:"Transient"}}
         onChange={k => {
           if(k==="optimization" && p.equations) return openDesign();
           if(k==="time"){
@@ -626,8 +622,9 @@ export function Study3({ p, study, setStudy, edit, openDesign }: { openDesign:()
             update(key,k as StudyKind);
           }
         }}
-      />
-      {study.kind==="single" && !timed && <div className="metric">
+      />}
+      {series && study.kind==="single" && <small>Choose Sweep or Optimize to configure a series of field solutions.</small>}
+      {!series && study.kind==="single" && !timed && <div className="metric">
         Solution <b>{p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
       </div>}
       {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
@@ -638,7 +635,7 @@ export function Study3({ p, study, setStudy, edit, openDesign }: { openDesign:()
         <Choice label="Method" value={study.kind} choices={{optimization:"Search", sensitivity:"Slope"}}
           help="Search ranks sampled settings. Slope uses the change between two endpoints."
           onChange={kind=>update(key,kind as StudyKind)}/>}
-      {p.transient && <>
+      {!series && p.transient && <>
         <NumberBox label="Duration" unit="ns" min={1e-6} max={1e12} value={p.transient.duration}
           onChange={v=>edit(d=>{d.transient!.duration=v})}/>
         <NumberBox label="Time steps" min={1} max={200} integer value={p.transient.steps}

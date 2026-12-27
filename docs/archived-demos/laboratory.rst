@@ -1,7 +1,24 @@
 Digital laboratory
 ==================
 
-Open **Device experiments** on the home page. The device studies use
+Choose **Studies** alongside **2D** and **3D** on the home page.
+Use the search box and physics filter to narrow the list. Select a card
+to open a full page. Switch studies from the sidebar or, on a small
+screen, from the menu above the controls. **Back to gallery** restores
+the search and filters.
+
+Each experiment opens with a system schematic. The color key identifies
+the main components and the caption explains how they interact. The
+schematic is illustrative and keeps its proportions as you adjust
+parameters. In **Inverse design** and **3D photonic bands**, it changes
+with the specimen or periodic cell. Use the computed fields and plots
+below it for quantitative results.
+
+For a side-by-side comparison, choose **Open in new tab** or Ctrl-click
+(Command-click on macOS) a gallery card. The link identifies the study.
+The new tab starts with default inputs and leaves the first run in place.
+
+The device studies use
 the OptiFEM laboratory module. If you see only the older analytical models,
 install matching engine and Studio builds that include the laboratory.
 
@@ -352,7 +369,7 @@ Keep a prescribed value or a linear reaction to anchor steady problems.
 Material allocation and measurement fitting
 -------------------------------------------
 
-Open **Device experiments → Inverse design** with matching development
+Open **Studies → Inverse design** with matching development
 builds that include OptiFEM's ``material_response``. Choose **Photonic
 splitter** for the separate mode-matching study.
 

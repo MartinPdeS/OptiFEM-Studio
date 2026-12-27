@@ -332,6 +332,15 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     result["seconds"] = perf_counter() - start
     if not solve:
         return result
+    plan = project.get("workbench", {})
+    if not isinstance(plan, dict):
+        raise ValueError("Invalid workbench study.")
+    if plan.get("kind") == "ports":
+        from .port_design import design_ports
+
+        design_ports(project=project, result=result, space=space, progress=progress)
+        result["seconds"] = perf_counter() - start
+        return result
     if "flow" in project:
         from .channel import solve_channel
 

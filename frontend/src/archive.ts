@@ -1,3 +1,4 @@
+import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
 import { palettes } from "./fieldScale";
 import { prepare } from "./project3";
@@ -11,6 +12,7 @@ import type { Series } from "./panels3";
 import { checkEquations } from "./equations";
 
 export type SectionState = {
+  plans?: Plan[];
   selected?: number;
   frame?: number;
   path?: Point[] | null;
@@ -39,6 +41,7 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
+  plans?: Plan[];
   jobs: Volume[];
   logs: string[];
   crop?: import("./tetra").Crop;
@@ -186,6 +189,14 @@ export async function openArchive(file: File): Promise<Payload> {
   if (!Array.isArray(payload.state.runs) || !Array.isArray(payload.state.jobs) ||
       (payload.kind === "volume" && !Array.isArray(payload.state.configs)))
     throw Error("Invalid study history.");
+  if(payload.state.plans!==undefined){
+    const {readPlan}=await import("./studyPlan");
+    if(!Array.isArray(payload.state.plans)||payload.state.plans.length>12)throw Error("Invalid saved studies.");
+    payload.state.plans=payload.state.plans.map(plan=>{
+      if(plan.source.format!==dimension)throw Error("Study dimension does not match project.");
+      return readPlan(JSON.stringify(plan));
+    });
+  }
   const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
   if (payload.kind === "volume") {
     const {jobs,logs}=payload.state;
@@ -282,6 +293,13 @@ export async function openArchive(file: File): Promise<Payload> {
   if (payload.state.mesh) results.push(payload.state.mesh);
   if (payload.kind === "section" && payload.state.reference) results.push(payload.state.reference.data);
   for (const r of results) {
+    if("searchRows" in r && (!Array.isArray(r.searchRows) || r.searchRows.length>25 ||
+        r.searchRows.some(row=>!row || !Number.isFinite(row.input) || !Number.isFinite(row.value) ||
+          typeof row.ok!=="boolean" || (row.limit!==undefined && !Number.isFinite(row.limit)))))
+      throw Error("Invalid parameter search.");
+    if("reading" in r && (!Array.isArray(r.reading) || r.reading.length!==2 ||
+        typeof r.reading[0]!=="string" || !Number.isFinite(r.reading[1])))
+      throw Error("Invalid measurement.");
     const study = r.refinement;
     if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
         !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > 5 ||

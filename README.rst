@@ -48,81 +48,65 @@ Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
 Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
 ``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
 
-Run five engineering studies
-----------------------------
+Create a study from your own model
+----------------------------------
 
-Open `Flagship studies <http://127.0.0.1:8050/?experiment=flagships>`__
-in Studio 0.29 with OptiFEM 0.35.
-Tune a heated phase shifter, route two wavelengths into different modes,
-taper an optical fiber, heat a nanoparticle or focus a sample stream.
+Open `Thermal vias <http://127.0.0.1:8050/?volume&example=Thermal%20vias>`__
+and select **Studies**. Vary **Via 1 · X**, drag the preview
+slider and inspect the 3D model. Choose five samples and
+monitor **Peak temperature (K)**. Click a result to inspect the
+corresponding geometry. Switch to **Mesh** to inspect the elements
+or **Field** to display the solution. For a cut through the vias,
+select **Temperature**, **Slice** and the **Y** normal. Use **Iso**
+to reset the camera. The study saves your view settings.
 
-Try **Flow cytometer**. Run with 1.5 nL/s per sheath and a 5% target.
-Choose **Pin comparison**, tighten the target to 1% and run again.
-The pressure drop stays near 1.146 Pa. The last two grid changes reach
-2.61%, so the stricter check fails. Inspect the other checks separately.
+**Solver** configures a single model. Use **Studies** for sweeps and
+optimization. **Back to 3D editor** returns to the same tab.
+**Keep in project** saves a named setup with your next project save.
+**Publish to gallery** keeps a local copy in **My studies**. Exchange
+setups with **Export study** and **Import study**. See the
+`study builder guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__
+for design grids, constraints, field probes and reproducible random draws.
 
-.. code-block:: bash
+Start with a ready-to-run study
+-------------------------------
 
-   python -m optifem_studio.flagships flow --target 1 --output build/strict
-   python -m optifem_studio.flagships router --value 10 --output build/router
-   python -m optifem_studio.flagships all --output build/flagships
+Open the local `Studies gallery <http://127.0.0.1:8050/?gallery=studies>`__
+or choose a model below. Each opens with editable parameter bounds,
+a model preview and a measurement. Select **Run study** to compute the
+samples, then select a point on the plot to inspect its model.
 
-Open the HTML reports locally or use the CSV, JSON and Python files.
-The `five study reports and performance measurements <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__
-list every check, its limit and the assumptions behind the model.
-
-Design a 70/30 mode splitter
-----------------------------
-
-With Studio running from this checkout, open the
-`splitter experiment <http://127.0.0.1:8050/?experiment=splitter>`__
-or choose **Device experiments → Inverse-designed
-splitter**. Select **Target a 70/30 split**. At a wavelength of
-1 µm, the initial design sends 90.00% of input power into mode 1
-and 9.27% into mode 2. After ten optimization steps, the two modes
-carry **69.40% and 29.56%**. The remaining 1.03% is reflected.
-
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/splitter-study.png
-   :alt: Electric field and measured power in each output mode beside its target
-
-   The white markers show the targets. Switch to **Fill fraction**
-   to see where the optimizer placed dielectric material.
-
-Expand **Seed gradient** to compare the adjoint with six centered
-differences. Pin the field, increase **Filter radius** and compare
-the two designs. This is a fixed-mesh model of two modes in one
-channel. A fabricated device would need a separate validation study.
-
-To repeat the gradient check outside the browser, run the following
-from the repository root in an environment with OptiFEM 0.35.
-
-.. code-block:: console
-
-   python -m pip install -e .
-   python tools/splitter_design.py
-
-The script checks three perturbation directions at two step sizes
-before optimizing. Its bounded L-BFGS run reaches **69.83% and
-29.53%**. Studio uses projected descent so you can also cap the
-average fill. Both runs stop at the ten-step budget.
-
-Optimize a material or fit a measurement
-----------------------------------------
-
-Open the local `inverse design workspace <http://127.0.0.1:8050/?experiment=inverse>`__
-with Studio 0.29 and OptiFEM 0.35.
-
-* **Heat spreader.** Set material to 40%, fix one column at each end
-  and choose **Optimize material**. Compare the temperature rise under
-  a 1 W load with the uniform starting plate.
-* **Cantilever.** Choose the same budget and a 3% mesh target.
-  Inspect the refined displacement before accepting the design.
-* **Duct flow restrictor.** Compare volume flow at 1 Pa/m on four
-  grids. Open **Mesh history** for the estimated correction when
-  the observed order stabilizes.
-* **Conductor.** Select **Fit measurements** and replace the synthetic
-  current and voltage rows with your CSV. Reserve at least one test
-  row. Compare its prediction with the measurement and save the JSON.
+* `Bragg reflection peak <http://127.0.0.1:8050/?study=bragg-stopband>`__
+  finds the strongest reflection among 31 wavelengths. Narrow the
+  wavelength bounds around the best sample to refine the search.
+* `Pumping past a cylinder <http://127.0.0.1:8050/?study=cylinder-pressure>`__
+  maps the pressure drop at five inlet speeds and five viscosities.
+* `Reversing the optical bias <http://127.0.0.1:8050/?study=pockels-bias>`__
+  compares the effective index of a Pockels strip at 21 voltages.
+* `Laser heating of an absorbing bead <http://127.0.0.1:8050/?study=bead-heating>`__
+  tracks absorbed power and peak temperature at 20 irradiances.
+* `50:50 optical splitter <http://127.0.0.1:8050/?study=coupler-balance>`__
+  searches 41 wavelengths for the closest match to half the ideal
+  power transfer over 50 µm. Select **Best feasible sample** to inspect it.
+* `Microbridge heating map <http://127.0.0.1:8050/?study=bridge-map>`__
+  compares five neck widths at five voltages. Choose a cell to inspect
+  the 3D geometry, peak temperature and Joule power.
+* `Cavity transmission peaks <http://127.0.0.1:8050/?study=cavity-spectrum>`__
+  compares transmission and reflection at 25 wavelengths.
+* `Fabrication tolerances <http://127.0.0.1:8050/?study=strip-tolerance>`__
+  draws 48 silicon strip geometries. Compare the mean mode index and
+  sample standard deviation after tightening the thickness tolerance.
+* `Shape and polarization splitting <http://127.0.0.1:8050/?study=core-map>`__
+  maps two-mode splitting over 49 elliptical core and wavelength combinations.
+* `Fiber mode dispersion <http://127.0.0.1:8050/?study=fiber-dispersion>`__
+  tracks the first mode’s effective index from 1260 to 1620 nm in 10 nm steps.
+* `Thermal vias <http://127.0.0.1:8050/?study=thermal-vias>`__
+  varies the width of one via from 0.45 to 0.55 µm in 21 samples.
+* `Current bottleneck <http://127.0.0.1:8050/?study=current-bottleneck>`__
+  compares Joule power and peak temperature at 33 voltages from −2 to 2 V.
+* `Electrode gap <http://127.0.0.1:8050/?study=electrode-gap>`__
+  grows the anode through 17 diameters. Refine the mesh near the gap
+  before interpreting changes in the peak electric field.
 
 How accurate is the result?
 ---------------------------
@@ -147,70 +131,11 @@ larger domain to check sensitivity to the outer boundary.
 These comparisons cover the stated meshes and materials. A small
 mesh change alone cannot establish absolute accuracy.
 
-Try a five-minute experiment
-----------------------------
-
-Start with **Examples** or **Device experiments**. With the local
-server running, go straight to the
-`wake <http://127.0.0.1:8050/?experiment=wake>`__,
-`flow cytometer <http://127.0.0.1:8050/?experiment=sheath>`__ or
-`microring <http://127.0.0.1:8050/?experiment=ring>`__.
-Change one input and keep the original run as a reference.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 32 38
-
-   * - Open
-     - Change
-     - Compare
-   * - Directional coupler
-     - Reduce the gap
-     - Mode splitting and transfer length
-   * - Biaxial guide
-     - Change the xy tensor entry
-     - Polarization of the first two modes
-   * - Bragg reflector
-     - Refine the mesh
-     - Transmission and reflection
-   * - Mie sphere
-     - Change the wavelength
-     - Scattering area and energy mismatch
-   * - Thermo-optic microring
-     - Switch off the heater
-     - Residual optical heating
-   * - Heated Mach–Zehnder
-     - Double the bias
-     - Power at each output
-   * - Insulated microheater
-     - Change the heat load
-     - Peak temperature above the sink
-   * - Cylinder wake
-     - Reduce Reynolds number
-     - Vorticity and drag
-
-See the `illustrated catalog <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__
-and the `digital laboratory <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/laboratory.html>`__.
-
-Can two side streams focus a sample?
-------------------------------------
-
-Open **Device experiments → 3D sheath focusing**. Keep the sample at
-2 nL/s and select **Double both sheath flows**. The simulated stream
-narrows from 20.42 to 13.22 µm at the detector. The pressure drop
-rises from 1.18 to 1.80 Pa. Rotate the channel, replay the 27 paths
-and export the crossing times.
-
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/sheath-focusing.png
-   :alt: Three-dimensional sheath focusing with a detector plane and signal trace
-
-   Follow the particles to the detector and check the pressure cost of tighter focusing.
-
 Explore flow from a microchannel to a turbulent duct
 ----------------------------------------------------
 
 Search **Examples** for **Particle flow cell** and click **Solve**.
-Choose **Study → Duration** for a longer observation. The integrator
+Choose **Solver → Duration** for a longer observation. The integrator
 takes extra steps automatically while keeping playback compact.
 
 .. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/particle-flow-cell.png

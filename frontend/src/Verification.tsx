@@ -39,6 +39,7 @@ export function Verification({
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
+  if(model.format===2 && model.workbench?.kind==="ports")return null;
   const scattering=model.format===3 && model.physics==="scattering";
   const wave=model.format===3 && model.physics==="wave";
   const quantities = ("volumes" in data ? data.metrics : data.observables)
@@ -47,6 +48,7 @@ export function Verification({
       model.transient ? ["Final peak temperature (K)", "Peak over time (K)"].includes(name) : true))
     .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"].includes(name))
     .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
+  if ("reading" in data && data.reading && model.format===2 && model.workbench?.reduction!=="observable" && quantities.at(-1)===data.reading[0]) quantities.pop();
   if (!quantities.length) return null;
   const quantity = quantities.includes(selected)
     ? selected

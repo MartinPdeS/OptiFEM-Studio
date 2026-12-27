@@ -177,6 +177,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     volume = project["format"] == 3
     wave = volume and project["physics"] == "wave"
     scattering = volume and project["physics"] == "scattering"
+    if not volume and project.get("workbench", {}).get("kind") == "ports":
+        raise ValueError("Use the frozen mesh check in the port design report.")
     if scattering and quantity != "Scattering (µm²)":
         raise ValueError("Monitor Scattering (µm²) to check optical cross sections.")
     if wave and quantity != "Transmission":

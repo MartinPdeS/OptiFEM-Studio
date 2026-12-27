@@ -2,7 +2,7 @@ Five engineering workflows
 ==========================
 
 Use Studio 0.29 with OptiFEM 0.35.
-Choose **Device experiments → Flagship studies**.
+Choose **Studies** and search for **flagship** to see all five studies.
 
 Compare two settings
 --------------------

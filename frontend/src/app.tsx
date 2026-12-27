@@ -6,6 +6,7 @@ import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
 import { physicsKind } from "./modes";
 import { StudioBar } from "./StudioBar";
+import { prepare } from "./project3";
 import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -35,7 +36,7 @@ function App() {
   const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
   const snapshots = useRef(new Map<number, () => SectionState>());
   const [mini,launchApp]=useState<MiniApp>();
-  const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
+  const [volume, openVolume] = useState<{ model: import("./solid").Volume; state?: VolumeState }>();
 
   const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
   const [tabs, update] = useState<Tab[]>(() => home ? [] : [
@@ -98,6 +99,7 @@ function App() {
     mark(active.doc);
   }
   function enter() {
+    if(new URLSearchParams(location.search).has("experiment"))history.replaceState(null,"","/");
     goHome(false);
   }
   const seq = useRef(1),
@@ -289,6 +291,11 @@ function App() {
       )}
       {home && (
         <Home
+          createProject={model => {
+            if(model.format===2) add(model);
+            else if(!tabs.length || confirm("Open the volume and close all section tabs? Save any runs you want to keep first."))
+              {enter();openVolume({model:prepare(model)});}
+          }}
           newDrawing={() => add(blank())}
           bend={() => {
             const fiber = project("Step-index fiber");

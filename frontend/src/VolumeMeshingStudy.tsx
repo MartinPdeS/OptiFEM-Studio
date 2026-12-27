@@ -1,7 +1,6 @@
 import type { Volume } from "./solid";
 import { AccuracyTarget, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
-import { useState } from "react";
 import { supportsSensitivity } from "./LiveDesign";
 import { ExperimentControls } from "./bench";
 import { ResultCheck } from "./inspector";
@@ -21,7 +20,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail,
     check, go, runParameter, run, inspector, displayedFindings, stale
   } = state;
-  const [lab,openLab]=useState<"mesh"|"design">();
+  const {lab,openLab}=state.book;
   return <>
     {mode === "Mesh" && (
       <>
@@ -73,11 +72,12 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
         {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
       </>
     )}
+    {(mode === "Series" || mode === "Study") && (
+      <Study3 series={mode === "Series"} openDesign={()=>openLab("design")} edit={edit} p={draft}
+        study={mode === "Series" ? study : {...study, kind:"single", second:undefined}} setStudy={setStudy} />
+    )}
     {mode === "Study" && (
       <>
-        <Study3 openDesign={()=>openLab("design")} edit={edit} p={draft} study={study} setStudy={setStudy} />
-        {["optimization","sensitivity"].includes(study.kind) &&
-          <button className="study-link" onClick={()=>openLab("design")} data-help="Search a design space, compare a grid or sample manufacturing variations.">Design experiments ↗</button>}
         {!p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
           {!wave && !scattering && (
             <>
@@ -182,7 +182,7 @@ export function Configurations({state,close}:{state:Props; close:()=>void}) {
                   setStudy(config.study);
                   setPicking(null);
                   hide([]);
-                  go("Study");
+                  go(config.study.kind === "single" ? "Study" : "Series");
                   close();
                 }}
               >

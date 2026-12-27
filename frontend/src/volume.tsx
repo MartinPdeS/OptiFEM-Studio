@@ -1,3 +1,5 @@
+import { modeLabel } from "./modeLabel";
+import {StudyEntry,useStudyBook} from "./StudyBuilder";
 import {useEM} from "./results/EMControls";
 import {Application,readApplication,type MiniApp} from "./experiment";
 import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
@@ -90,10 +92,11 @@ function refinementMetric(model:Volume){
           current:"Joule power (W)",wave:"Transmission",scattering:"Scattering (µm²)"}[model.physics];
 }
 
-export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
+export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state?: VolumeState } }) {
   const [sensitivity,check]=useState(false);
   const designListener=useRef<DraftListener>(null);
   const session = initial?.state;
+  const book=useStudyBook(session?.plans);
   const [draft, set] = useState<Volume>(
     () =>
       initial?.model ??
@@ -606,6 +609,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     go("Geometry");
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
+    book.store([]);
     titleConfig("");
     reset([]);
     summary([]);
@@ -964,7 +968,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       }
       if (control && k === "enter") {
         e.preventDefault();
-        calculate(true, { batch: mode === "Study" });
+        calculate(true, { batch: mode === "Series" });
         return;
       }
       if (mode !== "Geometry") return;
@@ -1084,7 +1088,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
               field?.scrollIntoView({ block: "center" });
             });
           }}>
-            {destination} → {setting}
+            {modeLabel(destination)} → {setting}
           </button>
         )}
       </>
@@ -1092,7 +1096,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   return {
     shell: {
-      modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+      book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
       browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1114,7 +1118,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
       activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
     },
-    VolumeMeshingStudy: {
+    VolumeMeshingStudy: {book,
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
@@ -1158,11 +1162,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   };
 }
 
-export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeState } }) {
+export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeState } }) {
   const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
-    modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+    book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
     browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1237,7 +1241,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
                 hidden,
                 quality,
                 meshView,
-                configs,
+                plans:book.plans, configs,
                 study,
                 report,
                 mesh: mesh && !run ? mesh : null,
@@ -1264,8 +1268,8 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
             </button>
           </div>
           <SolveAction busy={solving} blocked={blocked}
-            label={mode === "Study" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.equations ? "Solve equations" : "Solve"}
-            action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Study"})} />
+            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.equations ? "Solve equations" : "Solve"}
+            action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Series"})} />
         </>}
       >
         <input
@@ -1331,6 +1335,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
             qualityMode(meshDisplay(state.quality));
             setMeshView(state.meshView);
             saveConfigs(state.configs);
+            book.store(state.plans??[]);
             setStudy(state.study);
             summary(state.report);
             setResult(state.mesh);
@@ -1355,7 +1360,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state: VolumeSt
       />
       <div className="studio-body">
       <Modes solved={!!runs.length} mode={mode} go={go}>
-        <Inspector
+        <StudyEntry book={book} seriesActive={mode === "Series"}
+          openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
+          busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
+          <Inspector
           locate={jump}
           ref={inspector}
           model={draft}

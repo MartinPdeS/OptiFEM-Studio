@@ -37,7 +37,17 @@ export type Shape = {
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
 export const channelDefaults = {turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const studyDefaults = {
+  kind: "measure", region: "", incident: 1, modeA: 1, modeB: 2,
+  steps: 10, samples: 1, end: 1100, first: 70, last: 30, radius: 130,
+  fill: 60, offset: 0, accuracy: 5, meshLimit: 5,
+  axis: "", low: 0, high: 1, count: 5, goal: "min", target: 0,
+  expression: "f1", unit: "", reduction: "mean", x: 0, y: 0, x2: 1, y2: 0,
+  limit: "", ceiling: 0, observable: "", scope: "",
+};
+export type Recipe = typeof studyDefaults;
 export type Project = {
+  workbench?: Recipe;
   flow?: typeof channelDefaults;
   name: string;
   parameters?: string;
@@ -63,7 +73,10 @@ export type Project = {
   bc: { electric: Condition[]; heat: Condition[]; left: null | "magnetic"; bottom: null | "magnetic" };
   study: { wavelength: number; target: number; res: number; order: number; count: number };
 };
+export type SearchRow = {input:number;value:number;limit?:number;ok:boolean};
 export type Result = {
+  searchRows?:SearchRow[];
+  reading?:[string,number];
   resolution?: number;
   triangleLimit?: number;
   opticalOrders?: number[];
@@ -101,7 +114,7 @@ export function download(data: string, name: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([data], {
-      type: name.endsWith(".html") ? "text/html;charset=utf-8" : name.endsWith(".json")
+      type: name.endsWith(".html") ? "text/html;charset=utf-8" : (name.endsWith(".json") || name.endsWith(".ofstudy"))
         ? "application/json"
         : name.endsWith(".py")
           ? "text/x-python"
@@ -231,7 +244,16 @@ export function parse(doc: Project) {
       ]);
     return plain;
   };
-  const { ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
+  if (doc.workbench !== undefined) {
+    validate(doc.workbench, studyDefaults);
+    const plan = doc.workbench;
+    if (!["measure","search","ports"].includes(plan.kind) ||
+        !["min","max","match"].includes(plan.goal) ||
+        !["mean","min","max","integral","probe","line","observable"].includes(plan.reduction) ||
+        !Number.isInteger(plan.count) || plan.count < 2 || plan.count > 25)
+      throw Error("Invalid workbench study.");
+  }
+  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, transient, flow, ...base } = doc;
   if (ramPercent !== undefined && (!Number.isFinite(ramPercent) || ramPercent < 5 || ramPercent > 80))
     throw Error("Choose a RAM share from 5 to 80%.");
   if (qualityPasses !== undefined && (!Number.isInteger(qualityPasses) || qualityPasses < 0 || qualityPasses > 8))
@@ -424,6 +446,7 @@ export function referenceSamples(mesh: Result, reference: Result, values: number
 }
 
 export function adaptiveQuantity(p: Project) {
+  if(p.workbench?.kind==="ports")return "";
   if (p.equations?.length) return "Mean " + p.equations[0].name + " (" + p.equations[0].unit + ")";
   if (p.flow) return "Pressure drop (Pa)";
   if (p.transient) return "Final peak temperature (K)";

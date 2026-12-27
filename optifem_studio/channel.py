@@ -57,7 +57,7 @@ def solve_channel(*, space, labels, config, result, progress):
             options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get("mixLength", 2), low=0.001, high=1e5) * 1e-6)
         else:
             if not depth or not steps:
-                raise ValueError("For LES select Finite depth in Physics and Startup in Study.")
+                raise ValueError("For LES select Finite depth in Physics and Startup in Solver.")
             options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get("smagorinsky", 0.15), low=0.001, high=1))
     if transport != "none":
         options["diffusivity"] = _number(value=config["diffusivity"], low=0.0001, high=1e4) * 1e-6
@@ -132,7 +132,7 @@ def solve_channel(*, space, labels, config, result, progress):
             limit = min(32000, 1000000 // count)
             if n > limit:
                 maximum_ms = 1000 * (limit // frames_count) * frames_count * span / (4 * peak_speed)
-                raise ValueError(f"Particle tracking needs {n:,} steps. In Study → Duration, use at most {maximum_ms * 0.99:.3g} ms, or disable Track particles in Physics.")
+                raise ValueError(f"Particle tracking needs {n:,} steps. In Solver → Duration, use at most {maximum_ms * 0.99:.3g} ms, or disable Track particles in Physics.")
             playback["integrationSteps"] = n
             metrics.append(["Tracking steps", n])
             dynamics = {}

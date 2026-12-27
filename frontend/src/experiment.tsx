@@ -1,3 +1,4 @@
+import { studyScale, studyLabels } from "./studyScale";
 import studyLimits from "../../optifem_studio/limits.json";
 import {openArchive, runtime} from "./archive";
 import { designCases, scoreDesign, nextDesign, rankDesigns, tolerancePairs } from "./designStudy";
@@ -44,17 +45,17 @@ export function Matrix({
   pick: (i: number) => void;
   selected: number;
 }) {
-  const low = Math.min(...values),
-    high = Math.max(...values);
+  const {fraction} = studyScale(values);
+  const rowLabels = studyLabels(rows, 4), columnLabels = studyLabels(columns, 4);
   return (
     <div className="matrix" style={{ gridTemplateColumns: "auto repeat(" + columns.length + ",minmax(44px,1fr))" }}>
       {rows.map((row, j) => (
         <div key={j} style={{ display: "contents" }}>
-          <small>{numeric(row, 4)}</small>
+          <small>{rowLabels[j]}</small>
           {columns.map((col, i) => {
             const k = j * columns.length + i,
               v = values[k];
-            const scale = high === low ? 0.5 : (v - low) / (high - low);
+            const scale = fraction(v);
             return (
               <button
                 key={i}
@@ -78,8 +79,8 @@ export function Matrix({
         </div>
       ))}
       <span />
-      {columns.map((x, i) => (
-        <small key={i}>{numeric(x, 4)}</small>
+      {columnLabels.map((label, i) => (
+        <small key={i}>{label}</small>
       ))}
     </div>
   );
@@ -93,11 +94,10 @@ export function CurvePlot({
   selected: number;
   pick: (i: number) => void;
 }) {
-  const min = Math.min(...values),
-    max = Math.max(...values);
+  const {fraction} = studyScale(values);
   const points = values.map((v, i) => [
     12 + (476 * i) / Math.max(values.length - 1, 1),
-    max === min ? 80 : 146 - (132 * (v - min)) / (max - min),
+    146 - 132 * fraction(v),
   ]);
   return (
     <svg
@@ -135,7 +135,7 @@ export function CurvePlot({
     </svg>
   );
 }
-function Geometry({ model }: { model: Model }) {
+export function Geometry({ model }: { model: Model }) {
   const [width, height] = model.format === 2 ? [model.w, model.h] : model.size;
   return (
     <svg
@@ -182,7 +182,7 @@ export function Experiment({ close, ...props }: LabProps & { close: () => void }
   );
 }
 
-function studyInputs(base: Model) {
+export function studyInputs(base: Model) {
   const axes: Axis[] =
     base.format === 2
       ? parameterList(base).map((axis) => ({ ...axis, set: (p, n) => axis.set(p as Project, n) }))
@@ -208,6 +208,33 @@ function studyInputs(base: Model) {
     }
   }
   return axes;
+}
+
+export function studyMetrics(base: Model) {
+  const known: string[] = [];
+  if (base.equations) known.push(...base.equations.map((eq) => "Mean " + eq.name + " (" + eq.unit + ")"));
+  else if (base.format === 3) {
+    if (base.physics === "wave") known.push("Transmission", "Reflection");
+    if (base.physics === "scattering") {
+      if (base.irradiance !== undefined) known.push("Peak temperature (K)", "Absorbed power (W)");
+      known.push("Scattering (µm²)", "Absorption (µm²)", "Extinction (µm²)");
+    }
+    if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
+    if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
+    if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
+    if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
+  } else {
+    if (base.physics.optical) {
+      if (base.bend) known.push("Mode 1 attenuation (dB/m)");
+      if (base.study.count === 2 && base.items.length === 2 && base.items.every((item) => item.op === "layer"))
+        known.push("Ideal transfer at 50 µm");
+      known.push("Mode 1 Re(neff)");
+    }
+    if (base.physics.heat) known.push("Peak temperature (K)");
+    if (base.physics.electric === "current") known.push("Joule power (W/m)");
+    if (base.physics.electric !== "off") known.push("Peak electric field (V/m)");
+  }
+  return known;
 }
 
 function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
@@ -277,29 +304,7 @@ function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
       (_, j) => (a?.value ?? 0) + ((Math.abs(a?.value ?? 0) || 1) * ((2 * j) / (count - 1) - 1) * span[i]) / 100,
     ),
   );
-  const known: string[] = [];
-  if (base.equations) known.push(...base.equations.map((eq) => "Mean " + eq.name + " (" + eq.unit + ")"));
-  else if (base.format === 3) {
-    if (base.physics === "wave") known.push("Transmission", "Reflection");
-    if (base.physics === "scattering") {
-      if (base.irradiance !== undefined) known.push("Peak temperature (K)", "Absorbed power (W)");
-      known.push("Scattering (µm²)", "Absorption (µm²)", "Extinction (µm²)");
-    }
-    if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
-    if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
-    if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
-    if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
-  } else {
-    if (base.physics.optical) {
-      if (base.bend) known.push("Mode 1 attenuation (dB/m)");
-      if (base.study.count === 2 && base.items.length === 2 && base.items.every((item) => item.op === "layer"))
-        known.push("Ideal transfer at 50 µm");
-      known.push("Mode 1 Re(neff)");
-    }
-    if (base.physics.heat) known.push("Peak temperature (K)");
-    if (base.physics.electric === "current") known.push("Joule power (W/m)");
-    if (base.physics.electric !== "off") known.push("Peak electric field (V/m)");
-  }
+  const known = studyMetrics(base);
   const offsets = active.map((a,i)=>search && margin && !(one && i===1) ? (Math.abs(a?.value ?? 0)||1)*margin/100 : 0);
   const caseCount=designCases(0,0,offsets).length;
   const labels = samples.length

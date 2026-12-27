@@ -1,0 +1,150 @@
+.template-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+}
+.template-action small {
+  color: var(--mute);
+  line-height: 1.45;
+  flex: 1 1 210px;
+  white-space: normal;
+}
+.work2 .model2 nav .wb-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  color: var(--blue);
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.wb-entry small {
+  color: var(--mute);
+}
+dialog:has(.wb-study) {
+  max-width: 98vw;
+  max-height: 95dvh;
+}
+dialog .modal:has(.wb-study) {
+  width: min(780px, 95vw);
+  padding: 18px;
+}
+.wb-study fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.wb-switch,
+.wb-study footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wb-switch button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  border-color: var(--blue);
+}
+.wb-grid,
+.wb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wb-grid {
+  margin: 14px 0;
+}
+.wb-grid section,
+.wb-output {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--area);
+  border-radius: 10px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.wb-grid section h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.wb-grid section h3:not(:first-child) {
+  margin-top: 16px;
+}
+.wb-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 9px 0;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.wb-grid label :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  flex: 1 0 100%;
+  height: 30px;
+}
+.wb-grid .wb-pair {
+  row-gap: 0;
+}
+.wb-grid p,
+.wb-grid small {
+  line-height: 1.48;
+  color: var(--mute);
+  font-size: 12px;
+}
+.wb-chain > label {
+  padding: 7px;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.wb-chain .wb-link {
+  color: var(--blue);
+  padding: 0 7px;
+  background: none;
+}
+.wb-link:has(:disabled) {
+  color: var(--mute);
+}
+.wb-study footer {
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 10px 0;
+}
+.wb-output {
+  max-height: 190px;
+  overflow: auto;
+  line-height: 1.65;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.wb-output table {
+  width: 100%;
+  text-align: left;
+}
+.wb-study [role="alert"] {
+  color: var(--blue);
+}
+@media (max-width: 620px) {
+  .wb-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-switch button {
+    flex: auto;
+  }
+}
+.wb-chart {
+  display: block;
+  width: 100%;
+  max-height: 90px;
+  margin: 6px 0;
+}

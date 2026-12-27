@@ -1,6 +1,8 @@
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 const outdir = process.env.STUDIO_OUT || "../optifem_studio/assets";
+const demoTests = process.argv.includes("--demo-tests");
+if (demoTests && !process.env.STUDIO_OUT) throw Error("Demo tests require a temporary output directory.");
 await build({
   entryPoints: ["src/app.tsx", "src/flowWorker.ts"],
   bundle: true,
@@ -8,7 +10,7 @@ await build({
   legalComments: "inline",
   outdir,
   target: ["es2022"],
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { DEMO_TESTS: JSON.stringify(demoTests), "process.env.NODE_ENV": '"production"' },
 });
 // Three.js embeds GLSL with trailing tabs and spaces in template strings.
 const bundle = outdir + "/app.js";

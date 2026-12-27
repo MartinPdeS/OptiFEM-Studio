@@ -1,3 +1,4 @@
+import { modeLabel } from "./modeLabel";
 import type { Volume, VolumeResult } from "./solid";
 import { useRunList, useSolverJob } from "./useSimulation";
 import { useRef, useState } from "react";
@@ -229,7 +230,7 @@ export function Dock<Model extends Project | Volume>({
             <p>{failure.advice || failure.detail}</p>
             {target && <button data-help="Focus this setting without changing its value."
               onClick={() => review({mode:target.mode, message:failure.detail, severity:"Error"},target.field)}>
-              {target.mode} → {target.field}
+              {modeLabel(target.mode)} → {target.field}
             </button>}
             {failure.advice && <details>
               <summary>Numerical details</summary>
@@ -241,7 +242,7 @@ export function Dock<Model extends Project | Volume>({
           <section key={index} className="diagnostic-issue">
             <strong>{item.severity}</strong>
             <p>{item.message}</p>
-            <button onClick={() => review(item)}>Review {item.mode}</button>
+            <button onClick={() => review(item)}>Review {modeLabel(item.mode)}</button>
           </section>
         ))}
         {tab === "Diagnostics" &&
