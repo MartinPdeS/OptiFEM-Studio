@@ -392,6 +392,56 @@ def test_periodic_bands():
         assert client.post(route, json={"index":1,"point":0}).json()["fields"] == {}
 
 
+def test_step_upload_validation():
+    """Only self-contained STEP bytes reach the native worker."""
+    headers = {"Content-Type": "model/step"}
+    route = "/api/cad/inspect-step"
+    with TestClient(create_app()) as client:
+        assert client.post(route, json={"path": "model.step"}).status_code == 415
+        for payload in (b"", b"ISO-10303-21;", b"ISO-10303-21;\x00END-ISO-10303-21;",
+                        b"ISO-10303-21;REFERENCE;END-ISO-10303-21;"):
+            assert client.post(route, content=payload, headers=headers).status_code == 400
+        assert client.post(route, content=b"x" * (8 * 1024**2 + 1), headers=headers).status_code == 413
+
+
+def test_checked_step_inspection():
+    """Keep distinct solid records even for repeated names and reject overlap."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_import")
+    from optifem_studio.assembly import inspect_assembly
+
+    box = dict(name="Plate", op="layer", kind="box", center=[0, 0, 0], size=[2, 2, 1])
+    hole = dict(box, op="subtract", size=[1, 1, 2])
+    rib = dict(box, center=[2, 0, 0], size=[1, 1, 1])
+    with TestClient(create_app()) as client:
+        def inspect(items):
+            payload = inspect_assembly(items=items, export=True)
+            return client.post("/api/cad/inspect-step", content=payload, headers={"Content-Type": "model/step"})
+
+        response = inspect([box, hole, rib])
+        assert response.status_code == 200, response.text
+        solids = sorted(response.json()["solids"], key=lambda item: item["volume"])
+        assert [part["volume"] for part in solids] == pytest.approx([1, 3])
+        assert [part["faces"] for part in solids] == [6, 10]
+        response = inspect([box, hole, dict(rib, center=[1, 0, 0])])
+        assert response.status_code == 400 and "overlap" in response.json()["error"]
+        assert "solids" not in response.json()
+        broken = b"ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;"
+        response = client.post("/api/cad/inspect-step", content=broken, headers={"Content-Type": "model/step"})
+        assert response.status_code == 400
+        assert response.json()["error"] and "/tmp/" not in response.json()["error"]
+
+
+def test_step_reader_unavailable(monkeypatch, tmp_path):
+    """Offer installation guidance instead of falling back to unchecked import."""
+    import sys
+    from optifem_studio.assembly import inspect_step
+
+    monkeypatch.setitem(sys.modules, "OptiFEM.cad_import", None)
+    with pytest.raises(ValueError, match="checked_import"):
+        inspect_step(source=tmp_path / "example.step")
+
+
 def test_assembly_export():
     """Preserve subtraction, physical size and overlapping layers in STEP."""
     if find_spec("gmsh") is None:

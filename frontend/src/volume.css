@@ -584,6 +584,10 @@
 .assembly-report { display:grid; gap:12px; width:100%; overflow-wrap:anywhere; }
 .assembly-report>div { padding-bottom:6px; border-bottom:1px solid var(--line); }
 .assembly-report b { white-space:nowrap; }
+.step-inspection { border-top:1px solid var(--line); padding-top:14px; }
+.step-inspection>button { border:1px solid var(--line); background:var(--raised); border-radius:6px; }
+.step-inspection small { line-height:1.4; color:var(--mute); }
+.step-inspection b { font-variant-numeric:tabular-nums; }
 .assembly-hit { color:#eba451; }
 
 .modal:has(.assembly-report) { width:min(520px,94vw); overflow:auto; max-height:86dvh; }

@@ -264,6 +264,16 @@ sections:
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
        :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
 
+    **Check a STEP assembly.** In the 3D editor, choose **Geometry →
+    Assembly → Choose STEP file**. Use trusted, self-contained text
+    ``.step`` or ``.stp`` files up to 8 MiB. Compare each solid's face
+    count and volume in µm³ with the source model. Inspecting a file
+    leaves the current project unchanged. Studio runs the engine's
+    ``checked_import`` with the CAD extra in a separate process, without
+    requesting geometry repair. Open shells, loose faces and overlapping
+    volumes require review in the source CAD application. This inspection
+    does not create editable parts or transfer material and boundary data.
+
     **Grade a waveguide mesh.** Open **Directional coupler** and select
     **Mesh → Grade horizontal layers**. Rows grow from each horizontal
     interface and outer wall toward the middle of the layer. Compare

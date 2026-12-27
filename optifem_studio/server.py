@@ -6,6 +6,7 @@ import numpy as np
 import OptiFEM
 from OptiFEM import laboratory
 from .bands import study_bands
+from .limits import STEP_BYTES
 from .splitter import splitter_report
 from .diagnostics import solver_failure
 import subprocess
@@ -84,6 +85,39 @@ def application():
     async def presets():
         """Use the same preset defaults and reductions as the solver."""
         return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values)), wavelength=1550, order=2, symmetry="Full domain", **{k: v for k, _, v in _COEFFICIENTS}), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
+
+    @app.post("/api/cad/inspect-step")
+    async def inspect_step(request: Request):
+        """Inspect one bounded STEP exchange file without accepting a client path."""
+        if request.headers.get("content-type", "").split(";")[0] != "model/step":
+            return JSONResponse({"error": "Select a STEP file."}, status_code=415)
+        async with slots:
+            payload = bytearray()
+            async for chunk in request.stream():
+                if len(payload) + len(chunk) > STEP_BYTES:
+                    return JSONResponse({"error": "Select a STEP file up to 8 MiB."}, status_code=413)
+                payload.extend(chunk)
+            if not payload.lstrip().startswith(b"ISO-10303-21;") or not payload.rstrip().endswith(b"END-ISO-10303-21;") or b"\0" in payload:
+                return JSONResponse({"error": "Expected a complete text STEP file. Check the file format and export again."}, status_code=400)
+            # Only self-contained exchange files can be reviewed from one upload.
+            content = payload.upper()
+            if content.count(b"ISO-10303-21;") != 2 or any(
+                marker in content for marker in (b"EXTERNAL_SOURCE", b"DOCUMENT_FILE", b"REFERENCE;")
+            ):
+                return JSONResponse({"error": "Export a single self-contained STEP file without external references."}, status_code=400)
+            with TemporaryDirectory() as folder:
+                output = Path(folder) / "inspection.json"
+                try:
+                    process = await run_in_threadpool(
+                        subprocess.run, [sys.executable, "-m", "optifem_studio.assembly", str(output), "--inspect-step"],
+                        input=bytes(payload), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
+                    )
+                except subprocess.TimeoutExpired:
+                    return JSONResponse({"error": "STEP inspection timed out. Export fewer solids and retry."}, status_code=408)
+                if process.returncode or not output.is_file():
+                    return JSONResponse({"error": "The CAD reader failed. Check the file in the source CAD application."}, status_code=400)
+                report = json.loads(output.read_text(encoding="utf-8"))
+                return JSONResponse(report, status_code=400 if "error" in report else 200)
 
     @app.post("/api/section/{action}")
     async def section(action: str, request: Request):

@@ -107,8 +107,41 @@ def inspect_assembly(*, items, export=False, study=None):
         raise ValueError(f"OpenCASCADE could not build the assembly: {error}") from error
 
 
+def inspect_step(*, source):
+    """Report each verified solid separately without repairing or rebinding it."""
+    try:
+        from OptiFEM.cad_import import checked_import
+
+        with checked_import(path=source, unit=1e-3, heal_tolerance=None) as model:
+            if not model.after or len(model.after) != len(model.tags):
+                raise ValueError("Solid count changed during inspection. Review the STEP assembly.")
+            solids = [
+                dict(name=(part["name"] or "")[:200], volume=float(part["volume_m3"]) * 1e18, faces=len(part["faces"]))
+                for part in model.after
+            ]
+            return dict(solids=solids)
+    except (ImportError, OSError) as error:
+        raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error
+
+
+def _step_worker(destination):
+    """Keep native diagnostics out of the HTTP response and discard all files."""
+    source = destination.with_suffix(".step")
+    source.write_bytes(sys.stdin.buffer.read())
+    try:
+        report = inspect_step(source=source)
+    except ValueError as error:
+        report = dict(error=str(error).replace(str(source), "STEP file")[:350])
+    except Exception:
+        report = dict(error="Cannot read the STEP geometry. Export a self-contained assembly of closed solids.")
+    destination.write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
+
+
 if __name__ == "__main__":
     destination = Path(sys.argv[1])
+    if sys.argv[2:] == ["--inspect-step"]:
+        _step_worker(destination)
+        raise SystemExit
     try:
         request = json.load(sys.stdin)
         items, study = (request["items"], request["study"]) if isinstance(request, dict) else (request, None)

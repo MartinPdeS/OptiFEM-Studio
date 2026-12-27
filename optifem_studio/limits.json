@@ -1,5 +1,6 @@
 {
   "opticalResolutionMax": 2048,
   "historySamples": 1500000,
+  "stepBytes": 8388608,
   "poorQuality": 0.1
 }

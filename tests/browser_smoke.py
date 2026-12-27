@@ -2861,6 +2861,32 @@ def test_guided_network(*, page):
     assert page.get_by_label("Input mode", exact=True).input_value() == "2"
 
 
+def test_step_inspection(*, page):
+    """Check a real STEP assembly, then ensure a failed retry clears the previous report."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_import")
+    from optifem_studio.assembly import inspect_assembly
+
+    box = dict(name="Plate", op="layer", kind="box", center=[0, 0, 0], size=[2, 2, 1])
+    hole = dict(box, op="subtract", size=[1, 1, 2])
+    rib = dict(box, name="Rib", center=[2, 0, 0], size=[1, 1, 1])
+    payload = inspect_assembly(items=[box, hole, rib], export=True)
+    page.goto(url + "&example=Thermal%20vias")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    upload = panel.get_by_label("STEP file", exact=True)
+    upload.set_input_files(dict(name="Plate.stp", mimeType="model/step", buffer=payload))
+    panel.get_by_text("2 solids · No repairs").wait_for(timeout=30000)
+    assert panel.get_by_text("3 µm³", exact=True).is_visible()
+    assert panel.get_by_text("1 µm³", exact=True).is_visible()
+    upload.set_input_files(dict(name="Broken.step", mimeType="model/step", buffer=payload[:100]))
+    panel.get_by_role("alert").wait_for()
+    assert "complete text STEP" in panel.inner_text()
+    assert panel.get_by_role("status").count() == 0
+    assert "3 µm³" not in panel.inner_text()
+    page.get_by_text("Simulate interfaces").wait_for(timeout=30000)
+
+
 def test_interface_study(*, page):
     """Run the contact test on a heater supported by three vias."""
     pytest.importorskip("gmsh")

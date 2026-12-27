@@ -14,7 +14,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeTools"];
 export function VolumeTools({ state }: { state: Props }) {
   const {
     mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
-    snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
+    snapping, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
     qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
     show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
     direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
@@ -59,7 +59,7 @@ export function VolumeTools({ state }: { state: Props }) {
           {current && <button aria-label="Show dimensions" aria-pressed={dimensionLabels} data-help="Show selected dimensions. Double-click an unbound value to edit it." onClick={()=>setDimensionLabels(!dimensionLabels)}><BetweenHorizontalStart/></button>}
           <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
             onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
-          {!!draft.items.length && <button data-help="Check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." onClick={()=>showAssembly(true)}><Box/>Assembly</button>}
+          <button data-help="Inspect a STEP file, check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." onClick={()=>showAssembly(true)}><Box/>Assembly</button>
         </fieldset>
       )}
       {boundaries && (

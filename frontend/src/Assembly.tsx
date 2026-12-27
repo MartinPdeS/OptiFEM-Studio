@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import limits from "../../optifem_studio/limits.json";
 import { Check, Choice, Modal, NumberBox } from "./controls";
 import { numeric } from "./model";
 import type { Body, Volume } from "./solid";
@@ -10,6 +11,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
   const [error,fail]=useState("");
   const [writing,save]=useState(false);
   useEffect(()=>{
+    if (!items.length) return;
     const controller=new AbortController();
     fetch("/api/section/assembly", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(items),signal:controller.signal})
       .then(async response=>{
@@ -29,7 +31,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
   return <Modal heading="Assembly" close={close}>
     <section className="assembly-report">
       {error && <p role="alert">{error}</p>}
-      {!report && !error && <p role="status">Checking solid intersections…</p>}
+      {!!items.length && !report && !error && <p role="status">Checking solid intersections…</p>}
       {report && <>
         <strong>{report.names.length} {report.names.length===1?"part":"parts"} · {report.overlaps.length?report.overlaps.length+" overlaps":"No volume overlaps"}</strong>
         {report.overlaps.map(([i,j,value])=><div key={i+"-"+j} className="assembly-hit">
@@ -40,7 +42,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
         </div>)}
         {!!report.contacts?.length && !report.overlaps.length && <ContactStudy items={items} report={report}/>}
         {report.names.map((name,i)=><div key={i}><span>{name}</span><b>{numeric(report.volumes[i],5)} µm³</b></div>)}
-        <small>STEP keeps each Boolean group as a separate part. The background and physics stay in Studio.</small>
+        <small>STEP exports solid geometry only. Studio names, background, materials and boundary assignments stay in this project.</small>
         <button className="primary" disabled={writing} onClick={async()=>{
           save(true); fail("");
           try {
@@ -54,6 +56,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
           } catch(e){fail((e as Error).message)} finally{save(false)}
         }}>{writing?"Exporting…":"Export STEP"}</button>
       </>}
+      <StepInspection/>
       {versions.length>0 && <details>
         <summary>Model history · {versions.length}</summary>
         <p>Restore the entire model at a previous geometry edit. Undo returns to the current model.</p>
@@ -129,4 +132,59 @@ function ContactStudy({items,report}:{items:Body[];report:Report}) {
       {answer.flux.map((value,i)=>value!==null&&<p key={i}>{pairs[i].slice(0,2).map(j=>report.names[j]).join(" → ")} · {solid?"Mean pressure ":""}{numeric(value,5)} {solid?"Pa":heat?"W/m²":"A/m²"}</p>)}
     </section>}
   </details>
+}
+
+function StepInspection() {
+  const file = useRef<HTMLInputElement>(null);
+  const [solids, setSolids] = useState<{name:string; volume:number; faces:number}[]>([]);
+  const [filename, setFilename] = useState("");
+  const [error, fail] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function inspect(selected: File) {
+    setSolids([]);
+    setFilename(selected.name);
+    fail("");
+    if (!/\.(step|stp)$/i.test(selected.name) || !selected.size || selected.size > limits.stepBytes) {
+      fail("Choose a nonempty .step or .stp file up to 8 MiB.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/cad/inspect-step", {
+        method:"POST", headers:{"Content-Type":"model/step"}, body:selected,
+      });
+      if (response.status === 404) throw Error("Update Studio to inspect STEP files.");
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || "Update Studio to inspect STEP files.");
+      setSolids(data.solids);
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="assembly-report step-inspection" aria-label="STEP inspection">
+    <strong>Inspect a STEP file</strong>
+    <small>Read-only check for trusted, self-contained files up to 8 MiB. No repairs or changes to your project.</small>
+    <input hidden ref={file} type="file" accept=".step,.stp" aria-label="STEP file" disabled={busy}
+      onChange={event => {
+        const input = event.currentTarget;
+        const selected = input.files?.[0];
+        input.value = "";
+        if (selected) void inspect(selected);
+      }}/>
+    <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Inspecting…" : "Choose STEP file"}</button>
+    {filename && <small>{filename}</small>}
+    {error && <p role="alert">{error}</p>}
+    {!!solids.length && <>
+      <strong role="status">{solids.length} {solids.length === 1 ? "solid" : "solids"} · No repairs</strong>
+      {solids.map((solid, i) => <div key={i}>
+        <span>Solid {i+1} · {solid.faces} faces<br/>
+          <small title={solid.name}>{solid.name.split("/").at(-1) || "Unnamed solid"}</small>
+        </span>
+        <b>{numeric(solid.volume, 6)} µm³</b>
+      </div>)}
+      <small>Compare the count and volumes with your source. Names can repeat. The file stays separate from Studio materials and boundary assignments.</small>
+    </>}
+  </section>;
 }
