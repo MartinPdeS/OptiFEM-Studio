@@ -4,20 +4,22 @@ Design and convergence
 Choose a study
 --------------
 
-For one solution, use **Solve** directly. Open **Study** to change how
+For one solution, use **Solve** directly. Open **Solver** to change how
 the model is solved. The available controls depend on the physics.
 
-* **Single** solves the current inputs. For an optical mode search,
+* **Solve** uses the current inputs. For an optical mode search,
   check the wavelength, number of modes, target index and field order.
 * **Steady** and **Transient** appear for supported heat problems.
   Choose **Transient** to set the initial temperature, duration and steps.
   Flow studies use their own regime and recording controls.
-* **Sweep** varies a parameter over a range. For a compatible 3D TEM
-  guide, select **PML layers** to compare output absorber thicknesses.
-* **Optimize** opens the design tools in 2D. In 3D, choose **Search**
-  to rank designs or **Slope** to compare two endpoints. Open **Design
-  experiments** for additional methods. Custom 3D equations open the
-  design tools directly.
+
+Open **Studies** for sweeps and optimization. The :doc:`study builder
+<create_study>` lets you choose inputs, bounds and measurements.
+Under **Advanced editor tools**, choose **Field series** for mode
+tracking in 2D or for individual field solutions in 3D. In a compatible
+3D TEM guide, choose **Sweep → PML layers** to compare output absorber
+thicknesses. Choose **Optimize → Search** to rank designs or **Slope**
+to compare two endpoints.
 
 Use **Runs → Configurations** to save 3D inputs before a solve. Use
 **Keep as reference** to retain solved data for comparison. After solving,
@@ -27,7 +29,7 @@ open **Results → Solution quality** to inspect the available evidence or
 Compare designs and meshes
 --------------------------
 
-#. Open **Directional coupler → Study → Optimize**.
+#. Open **Directional coupler → Studies → Advanced editor tools → Design tools**.
    Choose **Design grid**. The first two controls vary both rail widths
    together and the edge-to-edge gap. Sliders show a schematic XY
    projection. The preview ignores Boolean clipping and depth.
@@ -73,9 +75,8 @@ Multiphysics experiments
 * **Heated strip** — Switch the thermal or electro-optic links in
   Physics. A nonzero material response is required for an index change.
   Choose Electric field or Heat flux to inspect directional arrows.
-* **Device experiments → Nanoparticle heating** — The quick estimate
-  assumes a geometric absorption cross section and an infinite bath.
-  Open the 3D FEM example and choose **Solve**. The Maxwell solution
+* **Optical heating** — See :doc:`optical_feedback` for the 3D models.
+  The Maxwell solution
   integrates loss over each tetrahedron. Incident irradiance times
   each cell's absorption cross section gives its deposited power.
   The thermal solve excludes the optical PML, fixes all six physical
@@ -83,18 +84,6 @@ Multiphysics experiments
   the temperature, heat imbalance and absorbed power. Vary the bath
   size. Optical fields retain unit incident amplitude and the index
   stays fixed as temperature changes.
-
-**Device experiments** also covers balanced interferometers, thermo-optic
-switching, a single-resonance photonic crystal cavity, paraxial graded-index
-rays, plug-flow mixing, a single-port absorber, fiber bend clearance,
-stable parallel-plate MEMS deflection and directional coupling. These
-are parameterized reduced models. Each panel states its assumptions.
-The bend study estimates turning-point clearance only. It cannot
-predict attenuation in dB. Use **Open fiber FEM study** for the
-vector bend solver. The PML absorbs outgoing fields. Compare the
-reported total attenuation in dB/m over mesh, domain and PML thickness
-sweeps and verify that the mode stays in the core. The response map subsamples columns.
-The maximum and CSV use all 101 × 9 points.
 
 Publishing a study
 ------------------
@@ -110,7 +99,7 @@ solids** in plot settings to see where the cut crosses the model.
 Time-dependent 3D heating
 -------------------------
 
-#. Open **Self-heating microbridge**. In **Study**, select **Transient**. Set a duration of 1000 ns, 20 steps and an initial
+#. Open **Self-heating microbridge**. In **Solver**, select **Transient**. Set a duration of 1000 ns, 20 steps and an initial
    temperature of 293.15 K. The sink is fixed from the initial frame.
 #. Click **Solve**. Select **Temperature** and scrub the time bar.
    With the example defaults, the peak reaches about 308 K after

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -50,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -482,8 +482,6 @@
 <li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
 </ul></div>
   
@@ -556,8 +554,6 @@ meshes. Check convergence before using a value in a design.</p>
 <li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
 </ul>
 </div>
@@ -654,10 +650,10 @@ drawing, choose <strong>Fluid flow</strong> in the 2D physics selector. This rep
 the existing physics. Use Undo to restore it.</p></li>
 <li><p>In <strong>Materials</strong>, edit viscosity and density. For heat or dye, enter
 the corresponding diffusivity in mm²/s.</p></li>
-<li><p>In <strong>Study</strong>, select <strong>Steady</strong> for a frozen velocity field, or
+<li><p>In <strong>Solver</strong>, select <strong>Steady</strong> for a frozen velocity field, or
 <strong>Startup</strong> for an inlet ramp from rest over half the observation time.
 The first output frame represents rest. Intermediate playback frames
-interpolate the solved fields. Change <strong>Study → Duration</strong> to set
+interpolate the solved fields. Change <strong>Solver → Duration</strong> to set
 the observation time. For example, enter <strong>8000 ms</strong> and solve again.
 The default flow cell now takes 1,600 tracking steps while retaining
 160 playback intervals. The detector uses every internal step.
@@ -706,7 +702,7 @@ one quarter of the smaller channel dimension per integration step.
 This is a sampling heuristic. Check the effect of spatial refinement,
 especially near small gaps. The interactive worker allows up to 32,000
 steps and one million particle steps per run. A larger request reports
-a suggested duration under <strong>Study</strong>. The exported paths use playback
+a suggested duration under <strong>Solver</strong>. The exported paths use playback
 frames. Use <strong>Publish → Detector CSV</strong> for interpolated arrivals.</p>
 </section>
 <section id="turbulent-channel">
@@ -764,7 +760,7 @@ interpolates these snapshots. Particles follow the changing velocity.</p>
 <li><p>Move the cylinder or replace it with a rectangle in <strong>Geometry</strong>.
 Leave the inlet, outlet and a continuous fluid passage open.
 Hiding an obstacle only changes its drawing visibility.</p></li>
-<li><p>In <strong>Physics</strong>, vary the inlet speed. Use <strong>Study → Duration</strong> to
+<li><p>In <strong>Physics</strong>, vary the inlet speed. Use <strong>Solver → Duration</strong> to
 change the recording window. For a new case choose <strong>Wake</strong> on a
 steady planar channel with scalar transport off.</p></li>
 <li><p>Compare mesh resolutions 96 and 120. At the channel center the transverse

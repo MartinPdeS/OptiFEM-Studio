@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Eight engineering studies &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Eight engineering studies &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,12 +58,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Digital laboratory" href="laboratory.html" />
+    <link rel="next" title="Optical heating and feedback" href="optical_feedback.html" />
     <link rel="prev" title="Polarization in a biaxial guide" href="biaxial.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -481,8 +481,6 @@
 <li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Eight engineering studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
 </ul></div>
   
@@ -549,14 +547,9 @@
   
   <section id="eight-engineering-studies">
 <h1>Eight engineering studies<a class="headerlink" href="#eight-engineering-studies" title="Link to this heading">#</a></h1>
-<p>For studies with adjustable targets, see <a class="reference internal" href="flagship_workflows.html"><span class="doc">Five engineering workflows</span></a>.</p>
 <p>Search <strong>flagship</strong> on the home screen. Open a model and choose
-<strong>Experiments</strong>. Select a setting under the plot, predict the response,
-then click <strong>Run experiment</strong>. The filled points are rounded reference
-calculations. Rings mark your own solves while the dialog stays open.
-Choose another setting to compare, or <strong>Open in Results</strong> to load the
-latest solved inputs into the editor. Close the dialog to keep your draft.
-Experiments always start from the original example.</p>
+<strong>Studies</strong> to compare inputs and measurements. For changes to
+the geometry or material library, edit the model first.</p>
 <p>For a separate mesh comparison, solve the example and open
 <strong>Checks → Original example</strong>. The numbers there describe the supplied preset.
 They stay fixed when you edit the model, so you can compare a design change
@@ -568,7 +561,7 @@ measures sensitivity to that particular refinement. It cannot establish
 the accuracy of a material law, boundary treatment or geometry approximation.</p>
 <section id="gold-nanorods-which-polarization-drives-the-gap">
 <h2>Gold nanorods · which polarization drives the gap?<a class="headerlink" href="#gold-nanorods-which-polarization-drives-the-gap" title="Link to this heading">#</a></h2>
-<p>Open <strong>Plasmonic nanorod dimer → Experiments</strong>. Try these five tests.</p>
+<p>Open <strong>Plasmonic nanorod dimer</strong>. Try these five tests.</p>
 <ul class="simple">
 <li><p><strong>Narrow the gap</strong> from 40 to 20 nm. The interpolated total electric
 amplitude at the center rises from about 9.63 to 10.64 V/m, even as
@@ -819,11 +812,11 @@ physical consistency independently of mesh stability.</p>
       </div>
     </a>
     <a class="right-next"
-       href="laboratory.html"
+       href="optical_feedback.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Digital laboratory</p>
+        <p class="prev-next-title">Optical heating and feedback</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

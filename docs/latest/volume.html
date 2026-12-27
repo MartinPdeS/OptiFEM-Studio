@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -479,6 +479,7 @@
   <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">3D geometry and physics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
@@ -486,9 +487,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul></div>
   
@@ -580,7 +581,7 @@ to the editing view to measure the original geometry.</p>
 <p>In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
 part of a command and press Enter to run the first match. Search by
 object name, use the arrow keys to select a match or press Escape to
-cancel. In <strong>Study</strong>, select a visible study type to show its settings.</p>
+cancel. Use <strong>Solver</strong> for a single model and <strong>Studies</strong> to vary inputs.</p>
 <p>For single solves, <strong>Mesh</strong> can show the previous elapsed time at the
 same element count. A time estimate appears only between nearby measured
 sizes for the same model in this session. Times include queueing and data
@@ -604,7 +605,7 @@ and derived fields. <strong>Publish</strong> is available in <strong>Results</st
 <p>The desktop sidebar stays fixed across tabs. Draw the model in
 <strong>Geometry</strong>. Open <strong>Physics</strong> to choose equations and
 boundary conditions. In <strong>Materials</strong>, select a region and open the
-<a class="reference internal" href="materials.html"><span class="doc">material library</span></a> to assign properties. <strong>Mesh</strong> controls resolution, <strong>Study</strong> configures
+<a class="reference internal" href="materials.html"><span class="doc">material library</span></a> to assign properties. <strong>Mesh</strong> controls resolution, <strong>Solver</strong> configures
 runs and <strong>Results</strong> displays solved fields.</p>
 <p>The bottom bar keeps the same layout on every tab. It shows the current
 status, node and element counts, contextual help and the model physics.
@@ -629,7 +630,7 @@ in 1/K for your material. The initial value is 0.0039 1/K at 293.15 K.</p></li>
 </ul>
 <p>Both choices use the same terminals and heat sink under <strong>Boundaries</strong>.
 Switching to <strong>Joule heating</strong> removes the feedback coefficient.
-Choose compute options under <strong>Study → Solver settings</strong>.
+Choose compute options under <strong>Solver → Solver settings</strong>.
 Wave models show their excitation and boundary settings together.
 For your own scalar fields, open <strong>Custom equations</strong> in either editor.
 Use <strong>Edit equations</strong> to revise an existing system.</p>
@@ -830,7 +831,7 @@ follow interpolated vectors in both directions. The renderer needs
 WebGL 2.</p></li>
 </ol>
 <p>Use <strong>Runs → Configurations</strong> to keep named input snapshots for this project.
-<strong>Study</strong> supports a parameter sweep, a two-point sensitivity slope
+<strong>Studies → Advanced editor tools → Field series</strong> supports a parameter sweep, a two-point sensitivity slope
 and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.</p>
 <p>For example, open <strong>Perforated bridge</strong>, choose <strong>Fine</strong> in <strong>Mesh</strong>,
 then <strong>Compare three grids</strong>. The three levels
@@ -1121,7 +1122,7 @@ the basis at the ten sites and averages traces within each material.
 The quadratic interpolation also applies to slice probes. <strong>Raw elements</strong>
 shows the original centroid magnitudes. Reconstruction only affects
 visualization. Cross sections use quadrature on the solved field.</p>
-<p><strong>Study → Solver settings → Linear solver</strong> chooses sparse LU, restarted GMRES or flexible GMRES.
+<p><strong>Solver → Solver settings → Linear solver</strong> chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
 With OptiFEM 0.35, automatic selection uses flexible GMRES
 for first-order meshes with 4,096 to 15,999 free unknowns. Otherwise
@@ -1134,7 +1135,7 @@ Maxwell solvers assemble local matrices with up to four CPU threads
 in Studio. In Python set the workers argument explicitly for parallel
 assembly.</p>
 <p>For scattering, <strong>Mesh</strong> shows the fitted tetrahedron count including PML.
-<strong>Study</strong> summarizes the free degrees of freedom, projected worker memory
+<strong>Solver</strong> summarizes the free degrees of freedom, projected worker memory
 and approximate time per solve. The footer counts the displayed physical
 mesh only. Time estimates use CPU measurements on sphere meshes and
 depend on the machine, material contrast, solver and convergence.
@@ -1454,7 +1455,7 @@ middle threshold.</p>
 </section>
 <section id="optimization-and-verification">
 <h3>Optimization and verification<a class="headerlink" href="#optimization-and-verification" title="Link to this heading">#</a></h3>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Study → Optimize</strong>, voltage and
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Studies → Advanced editor tools → Field series → Optimize</strong>, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 <strong>Include adjacent samples</strong> to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -1480,7 +1481,7 @@ not repeat the optimization or adaptive search.</p>
 <p>In <strong>Geometry</strong>, open <strong>Edit history</strong> after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.</p>
-<p>Open <strong>Comb capacitor</strong>, choose <strong>Study → Optimize</strong>, and set
+<p>Open <strong>Comb capacitor</strong>, choose <strong>Studies → Advanced editor tools → Field series → Optimize</strong>, and set
 <strong>Second parameter</strong> to the first drive finger’s x dimension. Run the
 study. Each cell in <strong>Results</strong> opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot

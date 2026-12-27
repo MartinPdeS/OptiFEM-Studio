@@ -27,7 +27,7 @@ and opens above the footer when space is limited. Saving a project
 includes pending snapshots and recent console entries.
 
 If a 2D solve fails, **Diagnostics** opens with the
-problem and the next step. For a short wake recording, select **Study →
+problem and the next step. For a short wake recording, select **Solver →
 Duration** to focus the input. Enter the suggested time with its unit
 and solve again. Expand **Numerical details** to inspect the failed limits.
 
@@ -152,7 +152,7 @@ normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
 #. Change a material's diffusion, reaction or source to introduce a
    regional override. Region numbers follow material layers in drawing
    order, starting with background 0. Review overrides after reordering
-   or deleting geometry. **Study** can sweep a default coefficient.
+   or deleting geometry. **Studies** can sweep a default coefficient.
    Overrides stay fixed during a sweep.
 #. Choose **Use built-in physics** in the equation editor to return to
    the built-in problem. Custom equations replace the built-in solve.

@@ -30,7 +30,7 @@ to the editing view to measure the original geometry.
 In the 3D workspace, press Command-K (Ctrl-K on Windows or Linux), type
 part of a command and press Enter to run the first match. Search by
 object name, use the arrow keys to select a match or press Escape to
-cancel. In **Study**, select a visible study type to show its settings.
+cancel. Use **Solver** for a single model and **Studies** to vary inputs.
 
 For single solves, **Mesh** can show the previous elapsed time at the
 same element count. A time estimate appears only between nearby measured
@@ -59,7 +59,7 @@ and derived fields. **Publish** is available in **Results**.
 The desktop sidebar stays fixed across tabs. Draw the model in
 **Geometry**. Open **Physics** to choose equations and
 boundary conditions. In **Materials**, select a region and open the
-:doc:`material library <materials>` to assign properties. **Mesh** controls resolution, **Study** configures
+:doc:`material library <materials>` to assign properties. **Mesh** controls resolution, **Solver** configures
 runs and **Results** displays solved fields.
 
 The bottom bar keeps the same layout on every tab. It shows the current
@@ -87,7 +87,7 @@ electrical current and temperature interact.
 
 Both choices use the same terminals and heat sink under **Boundaries**.
 Switching to **Joule heating** removes the feedback coefficient.
-Choose compute options under **Study → Solver settings**.
+Choose compute options under **Solver → Solver settings**.
 Wave models show their excitation and boundary settings together.
 For your own scalar fields, open **Custom equations** in either editor.
 Use **Edit equations** to revise an existing system.
@@ -293,7 +293,7 @@ and field palettes keep their own scales.
    WebGL 2.
 
 Use **Runs → Configurations** to keep named input snapshots for this project.
-**Study** supports a parameter sweep, a two-point sensitivity slope
+**Studies → Advanced editor tools → Field series** supports a parameter sweep, a two-point sensitivity slope
 and a Maxwell output PML sweep. Sweep inputs must satisfy the mesh and material limits.
 
 For example, open **Perforated bridge**, choose **Fine** in **Mesh**,
@@ -615,7 +615,7 @@ The quadratic interpolation also applies to slice probes. **Raw elements**
 shows the original centroid magnitudes. Reconstruction only affects
 visualization. Cross sections use quadrature on the solved field.
 
-**Study → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
+**Solver → Solver settings → Linear solver** chooses sparse LU, restarted GMRES or flexible GMRES.
 Flexible GMRES stores a second search basis and needs additional memory.
 With OptiFEM 0.35, automatic selection uses flexible GMRES
 for first-order meshes with 4,096 to 15,999 free unknowns. Otherwise
@@ -629,7 +629,7 @@ in Studio. In Python set the workers argument explicitly for parallel
 assembly.
 
 For scattering, **Mesh** shows the fitted tetrahedron count including PML.
-**Study** summarizes the free degrees of freedom, projected worker memory
+**Solver** summarizes the free degrees of freedom, projected worker memory
 and approximate time per solve. The footer counts the displayed physical
 mesh only. Time estimates use CPU measurements on sphere meshes and
 depend on the machine, material contrast, solver and convergence.
@@ -974,7 +974,7 @@ middle threshold.
 Optimization and verification
 -------------------------------
 
-Open **Comb capacitor**, choose **Study → Optimize**, voltage and
+Open **Comb capacitor**, choose **Studies → Advanced editor tools → Field series → Optimize**, voltage and
 maximum stored energy. Sample five settings from 0.9 to 1.1 V. Enable
 **Include adjacent samples** to score each interior voltage by the worst
 of three neighboring values. The maximum moves from 1.1 to 1.05 V because
@@ -1006,7 +1006,7 @@ In **Geometry**, open **Edit history** after an edit. Selecting a state
 restores the whole model. Later states stay available until you make
 another change. These snapshots belong to the editing session.
 
-Open **Comb capacitor**, choose **Study → Optimize**, and set
+Open **Comb capacitor**, choose **Studies → Advanced editor tools → Field series → Optimize**, and set
 **Second parameter** to the first drive finger's x dimension. Run the
 study. Each cell in **Results** opens one solved pair. The star marks
 the best sampled pair. The search accepts up to 32 pairs and cannot

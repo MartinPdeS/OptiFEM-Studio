@@ -12,8 +12,6 @@ meshes. Check convergence before using a value in a design.
    Three interactive investigations <investigations>
    Polarization in a biaxial guide <biaxial>
    Eight engineering studies <flagships>
-   Digital laboratory <laboratory>
-   Heated microring <microring>
    Optical heating and feedback <optical_feedback>
 
 Metamaterials and structured light
@@ -105,10 +103,10 @@ edge is truncated to the intersection.
   the existing physics. Use Undo to restore it.
 * In **Materials**, edit viscosity and density. For heat or dye, enter
   the corresponding diffusivity in mm²/s.
-* In **Study**, select **Steady** for a frozen velocity field, or
+* In **Solver**, select **Steady** for a frozen velocity field, or
   **Startup** for an inlet ramp from rest over half the observation time.
   The first output frame represents rest. Intermediate playback frames
-  interpolate the solved fields. Change **Study → Duration** to set
+  interpolate the solved fields. Change **Solver → Duration** to set
   the observation time. For example, enter **8000 ms** and solve again.
   The default flow cell now takes 1,600 tracking steps while retaining
   160 playback intervals. The detector uses every internal step.
@@ -150,7 +148,7 @@ one quarter of the smaller channel dimension per integration step.
 This is a sampling heuristic. Check the effect of spatial refinement,
 especially near small gaps. The interactive worker allows up to 32,000
 steps and one million particle steps per run. A larger request reports
-a suggested duration under **Study**. The exported paths use playback
+a suggested duration under **Solver**. The exported paths use playback
 frames. Use **Publish → Detector CSV** for interpolated arrivals.
 
 .. _turbulent-flow-study:
@@ -211,7 +209,7 @@ interpolates these snapshots. Particles follow the changing velocity.
 * Move the cylinder or replace it with a rectangle in **Geometry**.
   Leave the inlet, outlet and a continuous fluid passage open.
   Hiding an obstacle only changes its drawing visibility.
-* In **Physics**, vary the inlet speed. Use **Study → Duration** to
+* In **Physics**, vary the inlet speed. Use **Solver → Duration** to
   change the recording window. For a new case choose **Wake** on a
   steady planar channel with scalar transport off.
 * Compare mesh resolutions 96 and 120. At the channel center the transverse

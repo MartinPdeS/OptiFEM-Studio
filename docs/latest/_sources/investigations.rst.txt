@@ -43,24 +43,10 @@ comparison: the surface peak is sensitive to mesh resolution and averaging.
 The outer domain uses zero normal electric flux, so changing the domain can
 also change the result.
 
-How much pressure buys a narrower stream?
------------------------------------------
+How does via width affect cooling?
+----------------------------------
 
-.. figure:: _static/sheath-focusing.png
-   :alt: Computed particle paths narrowing through a flow channel, with a dashed detector line
-
-   Simulated particle trajectories through the channel and a downstream
-   detector at x = 225 µm.
-
-Open **Device experiments → 3D sheath focusing**. Keep the sample flow at
-2 nL/s and record the sample width and pressure drop. Choose **Double both
-sheath flows**, changing both side flows from 1.5 to 3 nL/s. Compare the
-width, pressure drop and number of detected particles. Play the paths and
-export **Crossings CSV** to inspect individual crossings.
-
-On the documented finest grid, the span of the 27 seeded trajectories falls
-from 20.42 to 13.22 µm while the pressure drop rises from 1.18 to 1.80 Pa.
-These are model results, not experimental measurements. Check the refinement
-curve and arrival count before interpreting a narrow span. See the
-:doc:`laboratory guide <laboratory>` guide for detector and optical
-assumptions.
+Open **Studies → Via width and peak temperature**. Inspect the 3D model,
+then run the 21 samples. Select the first and last points on the plot.
+Which width has the lower peak temperature? Compare the difference to
+the change you see when refining the mesh. See :doc:`create_study`.

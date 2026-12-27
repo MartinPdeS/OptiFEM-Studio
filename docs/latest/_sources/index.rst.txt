@@ -18,7 +18,7 @@ Choose a starting point
    <nav class="study-paths" aria-label="Featured simulations">
      <a href="biaxial.html"><img src="_static/biaxial-field.png" alt="Signed electric field and polarization arrows in a crystal guide"><span>2D · Photonics</span><strong>Rotate a guided mode</strong>Change the crystal tensor and compare polarization in two modes.</a>
      <a href="optical_feedback.html"><img src="_static/laser-heated-bead.png" alt="Heated bead and a section of its tetrahedral mesh"><span>3D · Optical heating</span><strong>Heat a nanoparticle</strong>Halve the light intensity and predict the temperature rise.</a>
-     <a href="laboratory.html"><img src="_static/wake-laboratory.png" alt="Alternating vorticity in the wake of a cylinder"><span>Laboratory · Fluidics</span><strong>Follow a cylinder wake</strong>Compare velocity fields and check drag across three resolutions.</a>
+     <a href="investigations.html"><img src="_static/investigation-capacitor.webp" alt="Electric field between spherical electrodes"><span>3D · Electrostatics</span><strong>Move two electrodes closer</strong>Compare the electric field at the center of the gap.</a>
    </nav>
 
 Build your own study

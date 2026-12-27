@@ -48,7 +48,7 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    to a template leave existing copies unchanged.
    In **Physics → Boundaries**, set the conditions on the four outer sides.
 #. Choose **Mesh** to inspect fitted triangles. Refine the resolution
-   until curved interfaces and gaps are resolved. **Study** sets the
+   until curved interfaces and gaps are resolved. **Solver** sets the
    optical wavelength, number of modes, target index and field order.
 #. Choose **Solve**. Switch quantities in **Results** and click a
    triangle to inspect its cell value. **Pin profile** retains a comparison
@@ -143,7 +143,7 @@ discretization. They do not bound the error against a physical reference.
 * Transient heat uses final peak temperature. For heat and startup flow,
   Studio also tests smaller time steps on the last accepted mesh. The
   original playback is preserved. If the time check fails, increase the
-  step count in **Study** and solve again.
+  step count in **Solver** and solve again.
 
 For optics, flow, transient heat and custom equations, Studio alternates
 local strip bisection and global refinement when the engine supports
@@ -382,7 +382,7 @@ lists shortcuts. Save each project before refreshing the page.
 Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.
 
-Select **Sweep**, choose a variable, start, stop and sample count, then
+Choose **Studies → Advanced editor tools → Field series**. Set a variable, start, stop and sample count, then
 click **Run sweep** in the top bar. Each sample solves a copy of the drawing. During an optical sweep, Studio
 :doc:`tracks modal branches by field overlap <engineering>`. Check the
 field shapes when two effective indices approach one another.
@@ -412,7 +412,7 @@ mm and m.
 
 You can also bind the domain width to ``10 * pitch``. Extruding preserves
 the expressions for width, height and both center coordinates. Set the
-third center coordinate in 3D using a length expression. In **Study**,
+third center coordinate in 3D using a length expression. In **Studies**,
 select **Parameter · gap** for a sweep. Each step recalculates pitch,
 rail positions and domain width. Only independent literal lengths appear
 as sweep inputs.
@@ -538,7 +538,7 @@ time for each field. Domain limits and probes follow the current frame.
 Saving an .ofem archive keeps the time history and selected frame.
 
 To use another 2D heat model, enable heat transfer alone and choose
-**Study → Transient**. Set the duration in ns and adjust the number
+**Solver → Transient**. Set the duration in ns and adjust the number
 of equal steps. In **Physics**, set the initial temperature in K.
 **Two pulses** adds Gaussian peaks of 100 K and 60 K to that baseline.
 The spots scale with the domain. In the 6 × 3 µm example their centres
@@ -643,7 +643,7 @@ For finite-element channels, open **Materials → Viscosity model**.
 **Carreau** uses the zero-shear viscosity, relaxation time and flow
 index with a zero high-shear limit. **Mixing length** adds an algebraic
 eddy viscosity using a constant length. For **LES · Smagorinsky**,
-choose **Finite depth** in Physics and **Startup** in Study first.
+choose **Finite depth** in Physics and **Startup** in Solver first.
 Changing back to steady or planar flow resets LES to constant viscosity.
 The wake and turbulent mean solvers have their own closures.
 Check time and grid resolution before interpreting turbulent structures.
@@ -672,7 +672,7 @@ creates a fresh model without material or boundary assignments.
 Optical precision and figure panels
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Select two modes in **Study** to see the absolute difference in their real
+Select two modes in **Solver** to see the absolute difference in their real
 effective indices and the beat length for resolved pairs. Select **Mode
 splitting** in the accuracy check to refine both fields together. The
 percentage describes a change between meshes. For nearly equal indices

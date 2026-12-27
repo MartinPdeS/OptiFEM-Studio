@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -50,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -59,12 +59,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Draw a project from scratch" href="drawing.html" />
+    <link rel="next" title="2D Workbench" href="workbench.html" />
     <link rel="prev" title="User guide" href="guide.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -480,6 +480,7 @@
   <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
@@ -487,9 +488,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul></div>
   
@@ -580,7 +581,7 @@ upper edge to resize. The panel shares the settings column on desktop
 and opens above the footer when space is limited. Saving a project
 includes pending snapshots and recent console entries.</p>
 <p>If a 2D solve fails, <strong>Diagnostics</strong> opens with the
-problem and the next step. For a short wake recording, select <strong>Study →
+problem and the next step. For a short wake recording, select <strong>Solver →
 Duration</strong> to focus the input. Enter the suggested time with its unit
 and solve again. Expand <strong>Numerical details</strong> to inspect the failed limits.</p>
 <p>In a decimal input, enter an expression such as <code class="docutils literal notranslate"><span class="pre">(2</span> <span class="pre">+</span> <span class="pre">3)</span> <span class="pre">/</span> <span class="pre">4</span></code> to calculate
@@ -692,7 +693,7 @@ and the relative residual in <strong>Solution quality</strong>.</p></li>
 <li><p>Change a material’s diffusion, reaction or source to introduce a
 regional override. Region numbers follow material layers in drawing
 order, starting with background 0. Review overrides after reordering
-or deleting geometry. <strong>Study</strong> can sweep a default coefficient.
+or deleting geometry. <strong>Studies</strong> can sweep a default coefficient.
 Overrides stay fixed during a sweep.</p></li>
 <li><p>Choose <strong>Use built-in physics</strong> in the equation editor to return to
 the built-in problem. Custom equations replace the built-in solve.
@@ -755,11 +756,11 @@ rasterized WebGL plot. Image width and title size are configurable.</p></li>
       </div>
     </a>
     <a class="right-next"
-       href="drawing.html"
+       href="workbench.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Draw a project from scratch</p>
+        <p class="prev-next-title">2D Workbench</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -3,13 +3,14 @@ User guide
 
 For a first solve, follow :doc:`getting_started`. To try a change to an
 existing model, start with the :doc:`biaxial guide <biaxial>` or the
-:doc:`heated microring <microring>`.
+:doc:`thermal via study <create_study>`.
 
 .. toctree::
    :maxdepth: 1
    :caption: Build a model
 
    Workspace and project files <workspace>
+   2D Workbench <workbench>
    2D geometry and physics <drawing>
    3D geometry and physics <volume>
    Materials and dispersion <materials>
@@ -19,9 +20,9 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
    :maxdepth: 1
    :caption: Solve and assess
 
+   Create a reusable study <create_study>
    Design sweeps and convergence <studies>
    Verification and design sensitivity <engineering>
-   Five engineering workflows <flagship_workflows>
    Capabilities and evidence <capabilities>
 
 When a result looks wrong

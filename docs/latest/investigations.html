@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Three investigations &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Three investigations &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -481,8 +481,6 @@
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
-<li class="toctree-l1"><a class="reference internal" href="laboratory.html">Digital laboratory</a></li>
-<li class="toctree-l1"><a class="reference internal" href="microring.html">Heated microring</a></li>
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
 </ul></div>
   
@@ -588,26 +586,12 @@ comparison: the surface peak is sensitive to mesh resolution and averaging.
 The outer domain uses zero normal electric flux, so changing the domain can
 also change the result.</p>
 </section>
-<section id="how-much-pressure-buys-a-narrower-stream">
-<h2>How much pressure buys a narrower stream?<a class="headerlink" href="#how-much-pressure-buys-a-narrower-stream" title="Link to this heading">#</a></h2>
-<figure class="align-default" id="id3">
-<img alt="Computed particle paths narrowing through a flow channel, with a dashed detector line" src="_images/sheath-focusing.png" />
-<figcaption>
-<p><span class="caption-text">Simulated particle trajectories through the channel and a downstream
-detector at x = 225 µm.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
-</figcaption>
-</figure>
-<p>Open <strong>Device experiments → 3D sheath focusing</strong>. Keep the sample flow at
-2 nL/s and record the sample width and pressure drop. Choose <strong>Double both
-sheath flows</strong>, changing both side flows from 1.5 to 3 nL/s. Compare the
-width, pressure drop and number of detected particles. Play the paths and
-export <strong>Crossings CSV</strong> to inspect individual crossings.</p>
-<p>On the documented finest grid, the span of the 27 seeded trajectories falls
-from 20.42 to 13.22 µm while the pressure drop rises from 1.18 to 1.80 Pa.
-These are model results, not experimental measurements. Check the refinement
-curve and arrival count before interpreting a narrow span. See the
-<a class="reference internal" href="laboratory.html"><span class="doc">laboratory guide</span></a> guide for detector and optical
-assumptions.</p>
+<section id="how-does-via-width-affect-cooling">
+<h2>How does via width affect cooling?<a class="headerlink" href="#how-does-via-width-affect-cooling" title="Link to this heading">#</a></h2>
+<p>Open <strong>Studies → Via width and peak temperature</strong>. Inspect the 3D model,
+then run the 21 samples. Select the first and last points on the plot.
+Which width has the lower peak temperature? Compare the difference to
+the change you see when refining the mesh. See <a class="reference internal" href="create_study.html"><span class="doc">Create a reusable study</span></a>.</p>
 </section>
 </section>
 
@@ -662,7 +646,7 @@ assumptions.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#can-light-couple-between-two-waveguides">Can light couple between two waveguides?</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-is-the-electric-field-strongest">Where is the electric field strongest?</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-pressure-buys-a-narrower-stream">How much pressure buys a narrower stream?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-does-via-width-affect-cooling">How does via width affect cooling?</a></li>
 </ul>
   </nav></div>
 

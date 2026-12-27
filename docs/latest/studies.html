@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Design and convergence &#8212; OptiFEM Studio 0.29.0 documentation</title>
+    <title>Design and convergence &#8212; OptiFEM Studio 0.30.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=18784e62"></script>
+    <script src="_static/documentation_options.js?v=9dfe5add"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.29.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.30.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -59,11 +59,11 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Verification and design" href="engineering.html" />
-    <link rel="prev" title="Preset studio" href="presets.html" />
+    <link rel="prev" title="Create a reusable study" href="create_study.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.29.0" />
+  <meta name="docsearch:version" content="0.30.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -479,6 +479,7 @@
   <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
@@ -486,9 +487,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="flagship_workflows.html">Five engineering workflows</a></li>
 <li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul></div>
   
@@ -557,21 +558,21 @@
 <h1>Design and convergence<a class="headerlink" href="#design-and-convergence" title="Link to this heading">#</a></h1>
 <section id="choose-a-study">
 <h2>Choose a study<a class="headerlink" href="#choose-a-study" title="Link to this heading">#</a></h2>
-<p>For one solution, use <strong>Solve</strong> directly. Open <strong>Study</strong> to change how
+<p>For one solution, use <strong>Solve</strong> directly. Open <strong>Solver</strong> to change how
 the model is solved. The available controls depend on the physics.</p>
 <ul class="simple">
-<li><p><strong>Single</strong> solves the current inputs. For an optical mode search,
+<li><p><strong>Solve</strong> uses the current inputs. For an optical mode search,
 check the wavelength, number of modes, target index and field order.</p></li>
 <li><p><strong>Steady</strong> and <strong>Transient</strong> appear for supported heat problems.
 Choose <strong>Transient</strong> to set the initial temperature, duration and steps.
 Flow studies use their own regime and recording controls.</p></li>
-<li><p><strong>Sweep</strong> varies a parameter over a range. For a compatible 3D TEM
-guide, select <strong>PML layers</strong> to compare output absorber thicknesses.</p></li>
-<li><p><strong>Optimize</strong> opens the design tools in 2D. In 3D, choose <strong>Search</strong>
-to rank designs or <strong>Slope</strong> to compare two endpoints. Open <strong>Design
-experiments</strong> for additional methods. Custom 3D equations open the
-design tools directly.</p></li>
 </ul>
+<p>Open <strong>Studies</strong> for sweeps and optimization. The <a class="reference internal" href="create_study.html"><span class="doc">study builder</span></a> lets you choose inputs, bounds and measurements.
+Under <strong>Advanced editor tools</strong>, choose <strong>Field series</strong> for mode
+tracking in 2D or for individual field solutions in 3D. In a compatible
+3D TEM guide, choose <strong>Sweep → PML layers</strong> to compare output absorber
+thicknesses. Choose <strong>Optimize → Search</strong> to rank designs or <strong>Slope</strong>
+to compare two endpoints.</p>
 <p>Use <strong>Runs → Configurations</strong> to save 3D inputs before a solve. Use
 <strong>Keep as reference</strong> to retain solved data for comparison. After solving,
 open <strong>Results → Solution quality</strong> to inspect the available evidence or
@@ -580,7 +581,7 @@ open <strong>Results → Solution quality</strong> to inspect the available evid
 <section id="compare-designs-and-meshes">
 <h2>Compare designs and meshes<a class="headerlink" href="#compare-designs-and-meshes" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>Open <strong>Directional coupler → Study → Optimize</strong>.
+<li><p>Open <strong>Directional coupler → Studies → Advanced editor tools → Design tools</strong>.
 Choose <strong>Design grid</strong>. The first two controls vary both rail widths
 together and the edge-to-edge gap. Sliders show a schematic XY
 projection. The preview ignores Boolean clipping and depth.</p></li>
@@ -626,9 +627,8 @@ when resistivity leaves its physical range. Check material validity.</p></li>
 <li><p><strong>Heated strip</strong> — Switch the thermal or electro-optic links in
 Physics. A nonzero material response is required for an index change.
 Choose Electric field or Heat flux to inspect directional arrows.</p></li>
-<li><p><strong>Device experiments → Nanoparticle heating</strong> — The quick estimate
-assumes a geometric absorption cross section and an infinite bath.
-Open the 3D FEM example and choose <strong>Solve</strong>. The Maxwell solution
+<li><p><strong>Optical heating</strong> — See <a class="reference internal" href="optical_feedback.html"><span class="doc">Optical heating and feedback</span></a> for the 3D models.
+The Maxwell solution
 integrates loss over each tetrahedron. Incident irradiance times
 each cell’s absorption cross section gives its deposited power.
 The thermal solve excludes the optical PML, fixes all six physical
@@ -637,17 +637,6 @@ the temperature, heat imbalance and absorbed power. Vary the bath
 size. Optical fields retain unit incident amplitude and the index
 stays fixed as temperature changes.</p></li>
 </ul>
-<p><strong>Device experiments</strong> also covers balanced interferometers, thermo-optic
-switching, a single-resonance photonic crystal cavity, paraxial graded-index
-rays, plug-flow mixing, a single-port absorber, fiber bend clearance,
-stable parallel-plate MEMS deflection and directional coupling. These
-are parameterized reduced models. Each panel states its assumptions.
-The bend study estimates turning-point clearance only. It cannot
-predict attenuation in dB. Use <strong>Open fiber FEM study</strong> for the
-vector bend solver. The PML absorbs outgoing fields. Compare the
-reported total attenuation in dB/m over mesh, domain and PML thickness
-sweeps and verify that the mode stays in the core. The response map subsamples columns.
-The maximum and CSV use all 101 × 9 points.</p>
 </section>
 <section id="publishing-a-study">
 <h2>Publishing a study<a class="headerlink" href="#publishing-a-study" title="Link to this heading">#</a></h2>
@@ -661,7 +650,7 @@ solids</strong> in plot settings to see where the cut crosses the model.</p>
 <section id="time-dependent-3d-heating">
 <h2>Time-dependent 3D heating<a class="headerlink" href="#time-dependent-3d-heating" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>Open <strong>Self-heating microbridge</strong>. In <strong>Study</strong>, select <strong>Transient</strong>. Set a duration of 1000 ns, 20 steps and an initial
+<li><p>Open <strong>Self-heating microbridge</strong>. In <strong>Solver</strong>, select <strong>Transient</strong>. Set a duration of 1000 ns, 20 steps and an initial
 temperature of 293.15 K. The sink is fixed from the initial frame.</p></li>
 <li><p>Click <strong>Solve</strong>. Select <strong>Temperature</strong> and scrub the time bar.
 With the example defaults, the peak reaches about 308 K after
@@ -777,12 +766,12 @@ Use a fresh revision after local source changes with identical versions.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="presets.html"
+       href="create_study.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Preset studio</p>
+        <p class="prev-next-title">Create a reusable study</p>
       </div>
     </a>
     <a class="right-next"
