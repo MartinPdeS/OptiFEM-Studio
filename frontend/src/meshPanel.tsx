@@ -55,11 +55,18 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
     const values = [...result.quality].sort((a, b) => a - b);
     const histogram = Array<number>(10).fill(0);
     for (const value of values) histogram[Math.max(0, Math.min(9, Math.floor(value * 10)))]++;
-    const middle = Math.floor(values.length / 2);
+    const percentile = (fraction: number) => {
+      const rank = (values.length - 1) * fraction;
+      const lo = Math.floor(rank);
+      return values[lo] + (rank - lo) * (values[Math.ceil(rank)] - values[lo]);
+    };
     return {
       histogram,
       minimum: values[0],
-      median: values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2,
+      median: percentile(0.5),
+      p1: percentile(0.01),
+      p5: percentile(0.05),
+      mean: values.reduce((sum, value) => sum + value, 0) / values.length,
       aspect: undefined,
     };
   }, [result]);
@@ -127,6 +134,15 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
               {numeric(quality.minimum, 3)} / {numeric(quality.median, 3)}
             </b>
           </div>
+          {quality.p1 !== undefined && quality.p5 !== undefined && (
+            <div className="quality-row" data-help="Mean-ratio values at the first and fifth percentiles. Low values indicate a tail of poorly shaped elements.">
+              <span>1st / 5th percentile</span>
+              <b>{numeric(quality.p1, 3)} / {numeric(quality.p5, 3)}</b>
+            </div>
+          )}
+          {quality.mean !== undefined && <div className="quality-row">
+            <span>Mean quality</span><b>{numeric(quality.mean, 3)}</b>
+          </div>}
           {before?.pass === passes && <div role="status" className="quality-row"
             data-help="Lower values mean worse element shapes. Undo the pass if needed. Shape quality does not measure solution accuracy.">
             Minimum change

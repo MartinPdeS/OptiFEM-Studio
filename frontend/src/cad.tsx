@@ -8,7 +8,7 @@ import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
 import { bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
-import { namedPlanes, boundary, contacts, exterior } from "./project3";
+import { namedPlanes, boundary, contacts, contactLayer, exterior } from "./project3";
 import { color, numeric } from "./model";
 import type { Mode } from "./modes";
 export type Tool = "select" | "translate" | "scale" | "rotate";
@@ -536,12 +536,14 @@ export function Cad(props: Props) {
       for (const key of contacts(p)) {
         const patch = boundary(p, key);
         if (typeof patch === "string" || !r) continue;
+        const layer = "body" in patch ? contactLayer(p, patch) : undefined;
+        if ("body" in patch && !layer) continue;
         const assigned = "body" in patch ? r.selections?.[key] : patch.meshId === r.meshId ? patch.faces : undefined;
         if (!assigned || assigned.some((f) => f.some((i) => !r.points[i]))) continue;
         // A fitted FEM skin intersects curved CAD surfaces. Whole-body
         // assignments can use the visible solid itself for shading and picking.
-        if ("surface" in patch) {
-          const index = p.items.findIndex((body) => body.name === patch.body && body.op === "layer");
+        if ("surface" in patch && layer) {
+          const index = p.items.indexOf(layer);
           const solid = objects.find((object) => object.userData.item === index);
           if (solid) {
             const previous = solid.userData.contact;

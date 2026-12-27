@@ -3360,3 +3360,22 @@ def test_editable_templates(*, page, study):
         page.goto(url.split("?")[0])
         page.locator("input[type=file]").first.set_input_files(destination)
         page.get_by_title(label, exact=True).wait_for()
+
+
+def test_fitted_boundary_diagnostics(page):
+    """Check remeshed named contacts and navigate to the correct condition."""
+    page.goto(url + "&example=Twin%20bead%20capacitor")
+    page.locator("[data-view=mesh]").click()
+    panel = page.get_by_role("region", name="Boundary assignments")
+    terminal = panel.get_by_role("button", name="Terminal")
+    terminal.get_by_text("triangles").wait_for(timeout=30000)
+    assert "Anode" in terminal.inner_text()
+    page.get_by_role("button", name="Quality", exact=True).click()
+    legend = page.locator(".v-center .flow-scale").bounding_box()
+    assert legend["y"] + legend["height"] <= page.locator(".v-tools[data-dock=true]").bounding_box()["y"]
+    assert "1st / 5th percentile" in page.get_by_role("region", name="Mesh quality").inner_text()
+    page.get_by_role("group", name="Mesh density").get_by_text("Coarse", exact=True).click()
+    page.locator(".mesh-sizing:not([disabled])").wait_for(timeout=30000)
+    terminal.get_by_text("triangles").wait_for()
+    panel.get_by_role("button", name="Ground").click()
+    page.locator(".bc3[data-active=true]").get_by_text("Cathode · Entire surface").wait_for()

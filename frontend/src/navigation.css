@@ -124,6 +124,11 @@
   .float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
     margin-bottom: 90px;
   }
+  /* Leave room for both the mesh display controls and density presets. */
+  .float-host:has(.mesh-dock:not(:empty)) > .v-center .flow-scale {
+    bottom: 144px;
+    left: var(--center);
+  }
   .float-host [data-dock=true] .grow { display: none; }
   .float-host [data-dock=true] button {
     display: inline-flex;

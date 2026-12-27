@@ -1,7 +1,7 @@
 import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
 import { palettes } from "./fieldScale";
-import { prepare } from "./project3";
+import { bindContacts, prepare } from "./project3";
 import { parse, type Project, type Result, type Point, type View } from "./model";
 import { parseVolume, type Volume, type Vec, type VolumeResult } from "./solid";
 import type { Study } from "./presets";
@@ -251,6 +251,15 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
     )
       throw Error("Invalid volume settings.");
+    // Migrate matching legacy snapshots together. A fresh ID per snapshot
+    // would mark the solution stale immediately after reopening the file.
+    if (Object.values(payload.model.contacts ?? {}).some(t => typeof t !== "string" && "body" in t && !t.bodyId)) {
+      const snapshot = JSON.stringify(payload.model);
+      payload.model = bindContacts(payload.model);
+      for (const run of s.runs) {
+        if (JSON.stringify(run.project) === snapshot) run.project = structuredClone(payload.model);
+      }
+    }
     const run = s.runs.find((r) => r.id === s.runId);
     if(s.view==="Deformation" && !run?.data.displacementNm) throw Error("Missing displacement field.");
     if(s.timeIndex !== undefined && (!Number.isInteger(s.timeIndex) || s.timeIndex<0 || s.timeIndex>= (run?.data.timeline?.samples[0].length??1))) throw Error("Invalid time frame.");
@@ -325,16 +334,24 @@ export async function openArchive(file: File): Promise<Payload> {
       dimension === 3 &&
       (!("volumes" in r) ||
         r.volumes.length !== r.cells.length ||
+        r.volumes.some(value => !Number.isFinite(value) || value <= 0) ||
         r.ratios.length !== r.cells.length ||
+        r.ratios.some(value => !Number.isFinite(value) || value <= 0) ||
         (r.primitiveBits !== undefined && (!Array.isArray(r.primitiveBits) || r.primitiveBits.length !== r.cells.length ||
           r.primitiveBits.some(mask => !Number.isInteger(mask) || mask < 0 || mask >= 2 ** 24))) ||
         !r.quality ||
-        !Array.isArray(r.quality.histogram))
+        !Array.isArray(r.quality.histogram) ||
+        [r.quality.mean, r.quality.p1, r.quality.p5].some(value => value !== undefined && !Number.isFinite(value)) ||
+        (r.selections !== undefined && Object.values(r.selections).some(faces =>
+          !Array.isArray(faces) || !faces.length || faces.some(face => !Array.isArray(face) ||
+            face.length !== 3 || new Set(face).size !== 3 ||
+            face.some(i => !Number.isInteger(i) || i < 0 || i >= r.points.length)))))
     )
       throw Error("Invalid tetrahedral mesh.");
     if (
       dimension === 2 &&
-      (!("observables" in r) || !Array.isArray(r.observables) || r.quality.length !== r.cells.length)
+      (!("observables" in r) || !Array.isArray(r.observables) || r.quality.length !== r.cells.length ||
+        r.quality.some(value => !Number.isFinite(value) || value <= 0))
     )
       throw Error("Invalid triangular mesh.");
     if (
@@ -345,7 +362,7 @@ export async function openArchive(file: File): Promise<Payload> {
       !r.cells.length ||
       r.points.some((p) => p.length !== dimension || !p.every(Number.isFinite)) ||
       r.cells.some(
-        (c) => c.length !== dimension + 1 || !c.every((i) => Number.isInteger(i) && i >= 0 && i < r.points.length),
+        (c) => c.length !== dimension + 1 || !c.every((i, j) => Number.isInteger(i) && i >= 0 && i < r.points.length && c.indexOf(i) === j),
       ) ||
       r.labels.length !== r.cells.length ||
       !Array.isArray(r.metrics) ||

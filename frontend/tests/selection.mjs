@@ -55,3 +55,39 @@ assert.throws(()=>cornerProfile([2,3,1],.25,true,0));
   assert.equal(finishVertex(outline,[4,2,1],0,.2,false).length,5);
   assert.throws(()=>finishVertex(outline,[4,2,1],0,2,true));
 }
+
+import { parseVolume, prepare, preset, validate } from "./api.mjs";
+
+// A body name can be reused after deletion. Only an explicit reassignment
+// should attach the boundary condition to its replacement.
+{
+  const original = preset("Twin bead capacitor");
+  const model = prepare(original);
+  const anode = model.items.find(s => s.name === "Anode");
+  const target = model.contacts.terminal;
+  assert.ok(target.bodyId && target.bodyId === anode.selectionId);
+  assert.equal(original.contacts.terminal.bodyId, undefined);
+  const roundTrip = prepare(parseVolume(JSON.parse(JSON.stringify(model))));
+  assert.equal(roundTrip.contacts.terminal.bodyId, target.bodyId);
+  roundTrip.items.reverse();
+  roundTrip.grid[0]++;
+  assert.deepEqual(validate(roundTrip), []);
+  const copy = pattern(model, model.items.indexOf(anode), 2, 1, 0, 0.1, false, [0,0]).copies[0];
+  assert.equal(copy.selectionId, undefined);
+  const rejected = p => validate(prepare(p)).some(i => i.mode === "Physics" && i.message.includes("Terminal"));
+  model.items.push({...anode, name:"Another"});
+  assert.ok(rejected(model));
+  model.items.pop();
+  delete anode.selectionId;
+  assert.ok(rejected(model));
+  delete target.bodyId;
+  const rebound = prepare(model);
+  assert.notEqual(rebound.contacts.terminal.bodyId, roundTrip.contacts.terminal.bodyId);
+  assert.ok(!rejected(rebound));
+  target.bodyId = "";
+  assert.throws(() => parseVolume(model), /Invalid contacts/);
+
+  const missing = prepare({...original, items: []});
+  missing.items = original.items;
+  assert.ok(rejected(missing));
+}

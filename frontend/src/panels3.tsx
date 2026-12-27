@@ -24,6 +24,7 @@ import {
   exterior,
   boundary,
   contactNames,
+  contactLayer,
   contacts,
   namedPlanes,
   faces,
@@ -64,7 +65,7 @@ export function Boundaries({
   const planes = layer ? (unique ? namedPlanes(layer) : {}) : faces;
   const value = boundary(p, contact);
   const side =
-    typeof value === "string" ? !layer && value : "plane" in value && value.body === layer?.name && value.plane;
+    typeof value === "string" ? !layer && value : "plane" in value && layer && contactLayer(p, value) === layer && value.plane;
   const keys = contacts(p);
   return (
     <Group>
@@ -74,7 +75,7 @@ export function Boundaries({
           typeof target === "string"
             ? "Domain · " + faces[target as keyof typeof faces]
             : "body" in target
-              ? target.body +
+              ? !contactLayer(p, target) ? "Reselect · " + target.body : target.body +
                 " · " +
                 ("surface" in target ? "Entire surface" : faces[target.plane as keyof typeof faces])
               : target.meshId === r?.meshId

@@ -778,3 +778,31 @@ def test_adaptive_transient_volume(volume):
     volume["transient"]["steps"]=101
     study=refine_study(project=volume,quantity="Final peak temperature (K)",tolerance=25,levels=3)["data"]["refinement"]
     assert not study["passed"] and study["reason"]=="Time check exceeds budget"
+
+
+def test_contact_identity_across_remesh(volume):
+    """Tie a named face to its original layer even when another layer reuses the name."""
+    plate = dict(name="Plate", selectionId="A", kind="box", op="layer", center=[-1, 0, 0], size=[1, 1, 1], mat=volume["bg"])
+    other = dict(plate, name="Support", selectionId="B", center=[1, 0, 0])
+    sink = dict(body="Plate", bodyId="A", plane="z_max")
+    volume.update(physics="heat", items=[plate, other], contacts={"sink": sink})
+    for grid in ([8, 6, 4], [12, 9, 8]):
+        volume["items"].reverse()
+        result = calculate(project=dict(volume, grid=grid), solve=True)
+        nodes = np.unique(result["selections"]["sink"])
+        assert np.all(np.asarray(result["points"])[nodes, 0] < 0)
+        np.testing.assert_allclose(np.asarray(result["fields"][0]["values"])[nodes], 300)
+        ratios = np.asarray(result["ratios"])
+        assert result["quality"]["mean"] == pytest.approx(ratios.mean())
+        for q in (1, 5):
+            assert result["quality"][f"p{q}"] == pytest.approx(np.percentile(ratios, q))
+    other["selectionId"] = "A"
+    with pytest.raises(ValueError, match="Reselect sink"):
+        calculate(project=volume, solve=False)
+    plate["selectionId"] = "B"
+    with pytest.raises(ValueError, match="Reselect sink"):
+        calculate(project=volume, solve=True)
+    sink["bodyId"] = "B"
+    sink["meshId"] = "stale"
+    with pytest.raises(ValueError, match="either a solid or a triangle"):
+        calculate(project=volume, solve=False)

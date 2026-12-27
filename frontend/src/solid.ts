@@ -4,11 +4,12 @@ import { Project, Point } from "./model";
 export type Vec = [number, number, number];
 export type Medium = { capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
-export type NamedPlane = { body: string; plane: string };
+export type NamedPlane = { body: string; bodyId?: string; plane: string };
 export type Patch = { meshId: string; region?: number; faces: Vec[] };
-export type BoundaryTarget = string | Patch | NamedPlane | { body: string; surface: true };
+export type BoundaryTarget = string | Patch | NamedPlane | { body: string; bodyId?: string; surface: true };
 export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
+  selectionId?: string;
   revolved?: boolean;
   originalY?:number;
   originalAngle?:number;
@@ -127,7 +128,7 @@ export type VolumeResult = {
   cells: number[][];
   labels: number[];
   volumes: number[];
-  quality: { minimum: number; median: number; aspect: number; histogram: number[]; total: number };
+  quality: { minimum: number; median: number; p1?: number; p5?: number; mean?: number; aspect: number; histogram: number[]; total: number };
   fields: Scalar[];
   compute?: string;
   studySeconds?: number;
@@ -311,6 +312,8 @@ export function parseVolume(input: unknown): Volume {
           : t && typeof t === "object" && "body" in t
             ? typeof t.body !== "string" ||
               !t.body ||
+              (t.bodyId !== undefined && (typeof t.bodyId !== "string" || !t.bodyId.trim())) ||
+              "meshId" in t ||
               ("surface" in t ? t.surface !== true || "plane" in t : !/^[xyz]_(min|max)$/.test(t.plane))
             : !t ||
               typeof t.meshId !== "string" ||
@@ -354,6 +357,7 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Choose a 3D Studio project.");
   for (const s of p.items)
     if (
+      (s.selectionId !== undefined && (typeof s.selectionId !== "string" || !s.selectionId.trim())) ||
       (s.meshSize !== undefined && (!Number.isFinite(s.meshSize) || s.meshSize < 0)) ||
       (s.angle !== undefined && (!Number.isFinite(s.angle) || Math.abs(s.angle) > 360)) ||
       !vector(s.center) ||

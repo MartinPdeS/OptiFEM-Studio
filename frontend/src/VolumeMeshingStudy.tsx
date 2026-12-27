@@ -5,13 +5,43 @@ import { supportsSensitivity } from "./LiveDesign";
 import { ExperimentControls } from "./bench";
 import { ResultCheck } from "./inspector";
 import { Experiment } from "./experiment";
-import { largeScalarMesh } from "./project3";
+import { boundary, contactLayer, contactNames, contacts, faces, largeScalarMesh, namedPlanes } from "./project3";
 import { Sizing, Study3, ResourcePanel, variants, parameters } from "./panels3";
 import { Plus, Trash2 } from "lucide-react";
 import { numeric } from "./model";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeMeshingStudy"];
+
+function MeshContacts({ draft, mesh, inspectContact }: Props) {
+  if (draft.equations) return null;
+  const keys = contacts(draft).filter(key => typeof boundary(draft, key) !== "string");
+  if (!keys.length) return null;
+  return <section className="mesh-block mesh-contacts" aria-label="Boundary assignments">
+    <h3>Boundary assignments</h3>
+    {keys.map(key => {
+      const target = boundary(draft, key);
+      if (typeof target === "string") return null;
+      const layer = "body" in target && contactLayer(draft, target);
+      const invalid = "body" in target
+        ? !layer || ("plane" in target && !Object.hasOwn(namedPlanes(layer), target.plane))
+        : mesh && target.meshId !== mesh.meshId;
+      const label = "body" in target
+        ? target.body + ("plane" in target ? " · " + faces[target.plane as keyof typeof faces] : "")
+        : "Mesh only";
+      const count = "body" in target ? mesh?.selections?.[key]?.length : mesh && target.faces.length;
+      return <button key={key} type="button" onClick={() => inspectContact(key)}
+          data-help={"body" in target
+            ? "Inspect the fitted surface in Physics. The triangle count follows the current mesh."
+            : "This patch uses triangle IDs. Choose a named surface to keep the assignment across meshes."}>
+        <span>{contactNames[key]}<small>{label}</small></span>
+        {invalid ? <b className="warn">Reselect</b> : count
+          ? <b>{count.toLocaleString("en-US")} {count === 1 ? "triangle" : "triangles"}</b>
+          : <b>Unverified</b>}
+      </button>;
+    })}
+  </section>;
+}
 
 export function VolumeMeshingStudy({ state }: { state: Props }) {
   const {
@@ -37,6 +67,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           }}
           targets={mesh?.localTargets}
         />
+        <MeshContacts {...state} />
         {adaptiveMetric && draft.adaptiveTarget && <Group help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
           <small>{draft.physics==="wave"?(draft.guidedMode ? "Reflected and transmitted power" : draft.twoPort ? "Full complex TEM matrix" : "Complex S11 and S21 · incident amplitude"):scattering?"Cross sections and energy balance":adaptiveMetric}</small>
           <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>

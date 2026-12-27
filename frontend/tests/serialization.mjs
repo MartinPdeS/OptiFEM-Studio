@@ -39,3 +39,34 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   const bytes = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
   await assert.rejects(openArchive(new File([bytes],"invalid.ofem")), /ofem\/2/);
 }
+
+// A legacy matching run stays current after the browser assigns solid IDs.
+{
+  const model = preset("Twin bead capacitor");
+  const data = {
+    points:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]], cells:[[0,1,2,3]], labels:[1],
+    volumes:[1/6], ratios:[0.84], quality:{histogram:[1]}, metrics:[], fields:[],
+    selections:{terminal:[[1,2,3]]},
+  };
+  const state = {
+    jobs:[], logs:[], configs:[], runId:0, runs:[{id:1,project:model,data}], view:"Mesh", axis:2,
+    options:{palette:"Auto"}, probes:[], hidden:[], quality:"wire", meshView:"Full mesh",
+    report:[], study:{count:4}, position:0, level:0.5, low:0, high:1,
+  };
+  async function reopen() {
+    const raw = new Blob([JSON.stringify({schema:"ofem/2",kind:"volume",model,state,saved:"2026-12-26",runtime:{studio:"x",engine:"y"}})]);
+    const bytes = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    return openArchive(new File([bytes],"legacy.ofem"));
+  }
+  const archive = await reopen();
+  assert.ok(archive.model.contacts.terminal.bodyId);
+  assert.deepEqual(archive.model, archive.state.runs[0].project);
+  data.volumes[0] = 0;
+  await assert.rejects(reopen(), /Invalid tetrahedral mesh/);
+  data.volumes[0] = 1/6;
+  data.selections.terminal[0] = [1,2,4];
+  await assert.rejects(reopen(), /Invalid tetrahedral mesh/);
+  data.selections.terminal[0] = [1,2,3];
+  data.cells[0] = [0,1,2,2];
+  await assert.rejects(reopen(), /Invalid result arrays/);
+}

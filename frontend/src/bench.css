@@ -381,6 +381,21 @@
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+.mesh-contacts button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  padding: 6px 9px;
+  margin-top: 5px;
+  height: auto;
+  gap: 8px;
+}
+.mesh-contacts span {min-width: 0}
+.mesh-contacts small {display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.mesh-contacts b {font-weight: 500; white-space: nowrap; color: var(--accent)}
+.mesh-contacts b.warn {color: var(--warn, #e6984e)}
 .mesh-stats strong {
   display: block;
   color: var(--ink);

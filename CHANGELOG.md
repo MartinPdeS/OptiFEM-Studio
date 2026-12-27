@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep 3D contacts tied to the original solid across remeshing and warn when another solid reuses its name. Inspect fitted triangle counts from Mesh.
+- Show the mean and lower percentiles of element quality in both editors.
+
 ## [0.31.0] - 2026-12-27
 
 - Open Study Designer in a new tab from either editor. Open the dashboard in the same tab, start a run in place and use the Runs panel to revisit results.

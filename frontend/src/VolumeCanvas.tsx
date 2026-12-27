@@ -102,6 +102,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           choose={choose}
           editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
           insert={body => {
+            delete body.selectionId;
             if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
           }}
           commit={(i, s) => edit((d) => (d.items[i] = s), i)}

@@ -1,6 +1,6 @@
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
-import { constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
+import { type BoundaryTarget, constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { resolveGeometry } from "./geometry";
 import { indexAt, solids } from "./parameters";
 import type { Mode } from "./modes";
@@ -40,8 +40,20 @@ export function wavelengthGrid(p: Volume, steps: number): Vec {
   // material wavelength and curvature limits inside the physical volume.
   return p.size.map((length) => Math.max(2, Math.ceil((length * p.bg.n * steps) / p.wavelength - 1e-10))) as Vec;
 }
-export function prepare(input: Volume): Volume {
+// Upgrade name-only projects once, before the first edit. Give an unresolved
+// contact its own unmatched ID so a later name reuse cannot silently bind it.
+export function bindContacts(input: Volume): Volume {
   const p = structuredClone(input);
+  for (const target of Object.values(p.contacts ?? {})) {
+    if (typeof target === "string" || !("body" in target) || target.bodyId !== undefined) continue;
+    const matches = p.items.filter(s => s.op === "layer" && s.name === target.body);
+    target.bodyId = matches.length === 1 ? (matches[0].selectionId ??= crypto.randomUUID()) : crypto.randomUUID();
+  }
+  return p;
+}
+
+export function prepare(input: Volume): Volume {
+  const p = bindContacts(input);
   resolveGeometry(p);
   for(const body of p.items){
     if(body.edgeFeature){
@@ -155,6 +167,14 @@ export function contacts(p: Volume): Contact[] {
   if (["joule", "heat"].includes(p.physics)) keys.push("sink");
   return keys;
 }
+export function contactLayer(p: Volume, target: Extract<BoundaryTarget, {body: string}>) {
+  const matches = p.items.filter(item => item.op === "layer" && item.name === target.body);
+  if (matches.length !== 1) return;
+  if (target.bodyId !== undefined && (matches[0].selectionId !== target.bodyId ||
+      p.items.filter(item => item.selectionId === target.bodyId).length !== 1)) return;
+  return matches[0];
+}
+
 export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
@@ -218,11 +238,11 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   for (const key of contacts(p)) {
     const b = boundary(p, key);
     if (typeof b !== "string" && "body" in b) {
-      const layers = p.items.filter((item) => item.op === "layer" && item.name === b.body);
-      if (layers.length !== 1 || ("plane" in b && !(b.plane in namedPlanes(layers[0]))))
+      const layer = contactLayer(p, b);
+      if (!layer || ("plane" in b && !(b.plane in namedPlanes(layer))))
         issues.push({
           mode: "Physics",
-          message: "Reassign " + contactNames[key] + " to a valid surface on a uniquely named solid.",
+          message: "Reassign " + contactNames[key] + " in Boundaries. Check the original solid “" + b.body + "” and its face.",
         });
     } else if (r && typeof b !== "string" && b.meshId !== r.meshId)
       issues.push({ mode: "Physics", message: "Reselect " + contactNames[key] + " after remeshing." });

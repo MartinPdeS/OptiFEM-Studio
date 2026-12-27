@@ -31,6 +31,7 @@ export function pattern(
   const [x, y, z] = source.center;
   for (let i = 1; i < total; i++) {
     const copy = structuredClone(source);
+    delete copy.selectionId;
     let suffix = i + 1;
     const prefix = source.name.slice(0, 46);
     while (names.has(prefix + " " + suffix)) suffix++;

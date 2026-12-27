@@ -283,7 +283,10 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 **Resolve a 360 nm gap.** In **Twin bead capacitor**, inspect the
 tetrahedra between two 1 µm electrodes. Choose **Electric field → Slice**
 after solving. Refine both beads and compare the field at the gap
-center with a point probe.
+center with a point probe. In **Mesh → Boundary assignments**, check
+the fitted triangle counts for Anode and Cathode. Select either row
+to inspect its physical surface in **Physics**. Replacing a solid
+with another of the same name requires a new assignment.
 
 .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor-mesh.png
    :alt: Fitted tetrahedral mesh around two spherical electrodes

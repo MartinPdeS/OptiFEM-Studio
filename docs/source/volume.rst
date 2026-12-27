@@ -200,7 +200,21 @@ and field palettes keep their own scales.
    Domain faces, entire named surfaces, axis-aligned box sides and
    cylinder caps follow mesh changes. Reselect mesh triangles after
    remeshing, including flat faces picked on rotated boxes or extrusions.
-   Named contacts follow unique solid renames. Fixed values apply to
+   Named contacts follow unique solid renames. Each assigned solid
+   carries an identifier in the project file. When opening older models,
+   Studio binds each name to a single matching layer. Missing or ambiguous
+   matches require a new selection. Copies get separate identities. Deleting
+   the original and giving a new solid its name leaves the contact unresolved.
+
+   In **Mesh → Boundary assignments**, inspect the fitted triangle count
+   for each named contact. **Mesh only** marks a patch of individual
+   triangles. **Unverified** means the mesh has no available count.
+   Select a row to open its condition in **Physics → Boundaries**. If it
+   says **Reselect**, choose the intended region and surface before solving.
+   Check the actual coverage after Boolean operations, since a whole surface
+   includes every exposed interface of the resulting region.
+
+   Fixed values apply to
    all vertices of the selection. Shared vertices cannot take conflicting
    values. Full-wave ports remain on the two z planes.
 #. In **Mesh**, use a preset or enter a target spacing. Edit X, Y and Z
@@ -251,7 +265,13 @@ and field palettes keep their own scales.
    chords on isolated cylinders. Check volume convergence separately
    because a better element shape does not guarantee a closer fit.
    **Mesh quality** bins the physical tetrahedra by mean ratio, from
-   zero (degenerate) to one (regular). The aspect ratio is the longest
+   zero (degenerate) to one (regular). In both editors the first and fifth
+   percentiles use linear interpolation between sorted element qualities
+   at zero-based ranks ``0.01 × (N − 1)`` and ``0.05 × (N − 1)``, where
+   ``N`` is the number of elements. The mean weights every
+   element equally. Compare these values with the minimum to distinguish
+   isolated defects from a larger population of distorted cells.
+   The aspect ratio is the longest
    edge divided by the shortest altitude, scaled to one for a regular
    tetrahedron. In **Elements → Full mesh**, red marks tetrahedra
    below 0.1, including those inside solids. **Refine highlighted**

@@ -45,7 +45,7 @@ import { StudioBar, useDesktop } from "./StudioBar";
 import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
 import { Tool } from "./cad";
 import {
-  Run, contacts, contactNames, boundary, prepare, validate, difference, meshLimit,
+  Run, contacts, contactNames, boundary, bindContacts, contactLayer, prepare, validate, difference, meshLimit,
   meshCandidates,
 } from "./project3";
 import { Series, variants, parameters } from "./panels3";
@@ -99,7 +99,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const book=useStudyBook(session?.plans);
   const [draft, set] = useState<Volume>(
     () =>
-      initial?.model ??
+      initial?.model ? bindContacts(initial.model) :
       prepare(
         (() => {
           try {
@@ -257,7 +257,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     (typeof assignment === "string"
       ? 0
       : "body" in assignment
-        ? layers.findIndex((s) => s.name === assignment.body) + 1
+        ? layers.findIndex(layer => layer === contactLayer(p, assignment)) + 1
         : (assignment.region ?? 0));
   const scope = layers[selectedRegion - 1] ? selectedRegion : 0;
   const faceMode: FaceMode | null = picking
@@ -642,6 +642,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   function duplicate() {
     if (!current || p.items.length >= 24) return;
     const copy = structuredClone(current);
+    delete copy.selectionId;
     copy.name += " copy";
     copy.op = "layer";
     const k = p.size.findIndex((v, i) => v > current.size[i] * 1.25);
@@ -1119,6 +1120,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
     },
     VolumeMeshingStudy: {book,
+      inspectContact: (key: Contact) => { go("Physics"); chooseContact(key); setEditingFaces(true); },
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,

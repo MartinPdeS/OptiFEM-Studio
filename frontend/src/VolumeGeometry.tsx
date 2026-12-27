@@ -108,7 +108,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
                     }
                     if (name !== current.name) edit(d=>{
                       if (current.op==="layer") for (const contact of Object.values(d.contacts??{}))
-                        if (typeof contact==="object" && "body" in contact && contact.body===current.name) contact.body=name;
+                        if (typeof contact==="object" && "body" in contact && contact.body===current.name && contact.bodyId===current.selectionId) contact.body=name;
                       d.items[selected].name=name;
                     });
                   }}

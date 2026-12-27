@@ -321,6 +321,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     aspect = longest * area / (6 * volumes) * np.sqrt(2 / 3)
     fields = []
     metrics = []
+    p1, p5, median = np.percentile(quality, [1, 5, 50])
     digest = sha256(mesh.points.tobytes())
     digest.update(mesh.cells.tobytes())
     digest.update(labels.tobytes())
@@ -335,7 +336,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         volumes=volumes.tolist(),
         quality=dict(
             minimum=float(quality.min()),
-            median=float(np.median(quality)),
+            median=float(median),
+            p1=float(p1),
+            p5=float(p5),
+            mean=float(quality.mean()),
             aspect=float(aspect.max()),
             histogram=np.histogram(quality, bins=10, range=(0, 1))[0].tolist(),
             total=len(labels),
@@ -358,6 +362,19 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             if len(matches) != 1 or not isinstance(target["body"], str) or not target["body"]:
                 raise ValueError(f"Choose a unique named solid for {key}.")
             label, body = matches[0]
+            if "meshId" in target:
+                raise ValueError(f"Choose either a solid or a triangle patch for {key}.")
+            if "bodyId" in target:
+                identity = target["bodyId"]
+                if (
+                    not isinstance(identity, str)
+                    or not identity.strip()
+                    or body.get("selectionId") != identity
+                    or sum(item.get("selectionId") == identity for item in solids) != 1
+                ):
+                    raise ValueError(
+                        f"Reselect {key} in Physics. The original solid '{target['body']}' changed or is ambiguous."
+                    )
             plane = target.get("plane")
             entire = target.get("surface") is True
             if "surface" in target and (not entire or "plane" in target):
