@@ -2,11 +2,16 @@ import { useState, useEffect, useRef } from "react";
 import limits from "../../optifem_studio/limits.json";
 import { Check, Choice, Modal, NumberBox } from "./controls";
 import { numeric } from "./model";
-import type { Body, Volume } from "./solid";
+import type { Body, Volume, VolumeResult } from "./solid";
+import { checkBoxMesh, importBoxes, stepMaterials, type StepSolid } from "./stepBoxes";
+import { volumeSolver } from "./solver";
+
+type ImportProps = {project: Volume; append: (model: Volume, preview: VolumeResult) => void};
 
 type Report = {names:string[];volumes:number[];overlaps:[number,number,number][];contacts?:[number,number,number][]};
 
-export function Assembly({items,close,history,restore}:{items:Body[];close:()=>void;history:Volume[];restore:(model:Volume)=>void}) {
+export function Assembly({project,append,close,history,restore}:ImportProps & {close:()=>void;history:Volume[];restore:(model:Volume)=>void}) {
+  const items = project.items;
   const [report,show]=useState<Report>();
   const [error,fail]=useState("");
   const [writing,save]=useState(false);
@@ -56,7 +61,7 @@ export function Assembly({items,close,history,restore}:{items:Body[];close:()=>v
           } catch(e){fail((e as Error).message)} finally{save(false)}
         }}>{writing?"Exporting…":"Export STEP"}</button>
       </>}
-      <StepInspection/>
+      <StepInspection project={project} append={append}/>
       {versions.length>0 && <details>
         <summary>Model history · {versions.length}</summary>
         <p>Restore the entire model at a previous geometry edit. Undo returns to the current model.</p>
@@ -134,14 +139,23 @@ function ContactStudy({items,report}:{items:Body[];report:Report}) {
   </details>
 }
 
-function StepInspection() {
+function StepInspection({project, append}:ImportProps) {
   const file = useRef<HTMLInputElement>(null);
-  const [solids, setSolids] = useState<{name:string; volume:number; faces:number}[]>([]);
+  const [solids, setSolids] = useState<StepSolid[]>([]);
+  const [materials, choose] = useState<string[]>([]);
+  const [fit, resize] = useState(false);
+  const [meshing, setMeshing] = useState(false);
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), [project]);
+  const choices = stepMaterials(project);
+  const unsupported = solids.flatMap((s,i) => s.box ? [] : [i+1]);
   const [filename, setFilename] = useState("");
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
   async function inspect(selected: File) {
     setSolids([]);
+    choose([]);
+    resize(false);
     setFilename(selected.name);
     fail("");
     if (!/\.(step|stp)$/i.test(selected.name) || !selected.size || selected.size > limits.stepBytes) {
@@ -163,17 +177,33 @@ function StepInspection() {
       setBusy(false);
     }
   }
+  async function apply() {
+    fail("");
+    setMeshing(true);
+    const controller = job.current = new AbortController();
+    try {
+      const next = importBoxes(project, solids, materials, fit);
+      const preview = await volumeSolver.run(next, "mesh", controller.signal, () => {});
+      if (controller.signal.aborted) return;
+      checkBoxMesh(project, solids, preview);
+      append(next, preview);
+    } catch (e) {
+      if (!controller.signal.aborted) fail((e as Error).message);
+    } finally {
+      setMeshing(false);
+    }
+  }
   return <section className="assembly-report step-inspection" aria-label="STEP inspection">
     <strong>Inspect a STEP file</strong>
-    <small>Read-only check for trusted, self-contained files up to 8 MiB. No repairs or changes to your project.</small>
-    <input hidden ref={file} type="file" accept=".step,.stp" aria-label="STEP file" disabled={busy}
+    <small>Choose a trusted, self-contained file up to 8 MiB. Inspection leaves your project unchanged.</small>
+    <input hidden ref={file} type="file" accept=".step,.stp" aria-label="STEP file" disabled={busy || meshing}
       onChange={event => {
         const input = event.currentTarget;
         const selected = input.files?.[0];
         input.value = "";
         if (selected) void inspect(selected);
       }}/>
-    <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Inspecting…" : "Choose STEP file"}</button>
+    <button disabled={busy || meshing} onClick={() => file.current?.click()}>{busy ? "Inspecting…" : "Choose STEP file"}</button>
     {filename && <small>{filename}</small>}
     {error && <p role="alert">{error}</p>}
     {!!solids.length && <>
@@ -184,7 +214,25 @@ function StepInspection() {
         </span>
         <b>{numeric(solid.volume, 6)} µm³</b>
       </div>)}
-      <small>Compare the count and volumes with your source. Names can repeat. The file stays separate from Studio materials and boundary assignments.</small>
+      {!!unsupported.length ? <p className="warn">Inspection only. Editable import requires every solid to be an axis-aligned box. Unsupported solids · {unsupported.join(", ")}</p> :
+        <fieldset className="step-import" disabled={meshing}>
+          <strong>Import editable boxes</strong>
+          <small>Size and center in µm, in X, Y, Z order. Choose project materials or library properties for the current physics.</small>
+          {solids.map((solid,i) => <section key={i}>
+            <Choice label={"Solid "+(i+1)+" material"} placeholder="Choose material" value={materials[i] ?? ""}
+              choices={choices} onChange={value => choose(previous => {
+                const next = [...previous]; next[i] = value; return next;
+              })}/>
+            <small>Size {solid.box!.size.map(v => numeric(v,6)).join(" × ")} · Center ({solid.box!.center.map(v => numeric(v,6)).join(", ")})</small>
+          </section>)}
+          {!project.items.length && !project.bindings?.some(Boolean) && !project.deposition &&
+            <Check label="Fit empty domain to boxes" value={fit} onChange={resize}
+              help="Keep STEP coordinates. Resize the domain around the origin with up to 10% extra span."/>}
+          <small>Studio checks the mesh volume of every box before adding them together. Undo removes the import.</small>
+          <button className="primary" disabled={!solids.every((_,i) => materials[i])} onClick={apply}>
+            {meshing ? "Checking mesh…" : "Import boxes"}
+          </button>
+        </fieldset>}
     </>}
   </section>;
 }

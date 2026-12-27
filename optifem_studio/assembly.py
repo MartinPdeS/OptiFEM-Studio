@@ -107,6 +107,77 @@ def inspect_assembly(*, items, export=False, study=None):
         raise ValueError(f"OpenCASCADE could not build the assembly: {error}") from error
 
 
+def _editable_box(cad, part):
+    """Recognize the complete edge graph of a Cartesian cuboid without fitting.
+
+    OCC bounding boxes include a modeling tolerance, so read actual vertices.
+    The only coordinate tolerance below covers floating-point roundoff.
+    """
+    faces = part["faces"]
+    if len(faces) != 6 or any(face["kind"] not in ("Plane", "BSpline surface") or face["edge_count"] != 4 for face in faces):
+        return None
+    model = cad.model
+    edges = set(model.getBoundary([(2, face["tag"]) for face in faces], combined=False, oriented=False))
+    if len(edges) != 12 or any(model.getType(*edge) not in ("Line", "BSpline") for edge in edges):
+        return None
+    links = [model.getBoundary([edge], combined=False, oriented=False) for edge in edges]
+    vertices = sorted({point for link in links for point in link})
+    if len(vertices) != 8 or any(len(link) != 2 for link in links):
+        return None
+    points = np.asarray([model.getValue(*point, []) for point in vertices], float) * (cad.unit * 1e6)
+    if not np.all(np.isfinite(points)):
+        return None
+    low, high = points.min(axis=0), points.max(axis=0)
+    size = high - low
+    center = low + size / 2
+    tol = 64 * np.finfo(float).eps * np.max(abs(points))
+    if np.min(size) <= 2 * tol:
+        return None
+    bits = points > center
+    if np.any(abs(points - np.where(bits, high, low)) > tol):
+        return None
+    corners = dict(zip(vertices, bits @ [1, 2, 4], strict=True))
+    if len(set(corners.values())) != 8:
+        return None
+    pairs = {tuple(sorted((corners[a], corners[b]))) for a, b in links}
+    if len(pairs) != 12 or any(a ^ b not in (1, 2, 4) for a, b in pairs):
+        return None
+    # OCC unit conversion can write straight lines and planes as splines.
+    # Require chord-length edges and the planar area of each rectangular loop.
+    for edge, (a, b) in zip(edges, links, strict=True):
+        axis = int(corners[a] ^ corners[b]).bit_length() - 1
+        length = cad.occ.getMass(*edge) * (cad.unit * 1e6)
+        if not np.isclose(length, size[axis], rtol=1e-11, atol=tol):
+            return None
+    planes = set()
+    for face in faces:
+        tag = face["tag"]
+        boundary = model.getBoundary([(2, tag)], combined=False, oriented=False)
+        loop = {corners[v] for edge in boundary for v in model.getBoundary([edge], combined=False, oriented=False)}
+        if len(loop) != 4:
+            return None
+        fixed = [axis for axis in range(3) if len({(v >> axis) & 1 for v in loop}) == 1]
+        if len(fixed) != 1:
+            return None
+        axis = fixed[0]
+        planes.add((axis, (min(loop) >> axis) & 1))
+        if not np.isclose(face["area_m2"] * 1e12, size.prod() / size[axis], rtol=1e-11, atol=0):
+            return None
+        if face["kind"] != "Plane":
+            u, v = np.linspace(*model.getParametrizationBounds(2, tag), 5).T
+            uv = np.stack(np.meshgrid(u, v), axis=-1).ravel()
+            normals = np.asarray(model.getNormal(tag, uv)).reshape(-1, 3)
+            if not np.allclose(abs(normals), np.eye(3)[axis], rtol=0, atol=1e-11):
+                return None
+    if len(planes) != 6:
+        return None
+    if not np.isclose(size.prod(), part["volume_m3"] * 1e18, rtol=1e-9, atol=0):
+        return None
+    if np.any(abs(center - np.asarray(part["center_m"]) * 1e6) > tol + 1e-9 * size):
+        return None
+    return dict(center=center.tolist(), size=size.tolist())
+
+
 def inspect_step(*, source):
     """Report each verified solid separately without repairing or rebinding it."""
     try:
@@ -116,7 +187,8 @@ def inspect_step(*, source):
             if not model.after or len(model.after) != len(model.tags):
                 raise ValueError("Solid count changed during inspection. Review the STEP assembly.")
             solids = [
-                dict(name=(part["name"] or "")[:200], volume=float(part["volume_m3"]) * 1e18, faces=len(part["faces"]))
+                dict(name=(part["name"] or "")[:200], volume=float(part["volume_m3"]) * 1e18,
+                     faces=len(part["faces"]), box=_editable_box(model.cad, part))
                 for part in model.after
             ]
             return dict(solids=solids)

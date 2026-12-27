@@ -1433,7 +1433,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
       </div>
       {parameterDialog && <ParameterDialog model={draft} initial={selected} busy={solving}
         close={() => showParameters(false)} apply={next => replace(next)}/>}
-      {assembly && <Assembly items={draft.items} history={edits.past} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
+      {assembly && <Assembly project={draft} append={(next,preview)=>{replace(next,-1,true,preview);showAssembly(false)}} history={edits.past} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
       {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
         onPointerDown={e=>e.stopPropagation()}>

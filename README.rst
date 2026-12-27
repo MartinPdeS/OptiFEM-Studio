@@ -287,8 +287,20 @@ count and volume in µm³ with the source model. Inspecting a file
 leaves the current project unchanged. Studio runs the engine's
 ``checked_import`` with the CAD extra in a separate process, without
 requesting geometry repair. Open shells, loose faces and overlapping
-volumes require review in the source CAD application. This inspection
-does not create editable parts or transfer material and boundary data.
+volumes require review in the source CAD application.
+
+**Import editable boxes.** If every solid is an axis-aligned box,
+choose each material and select **Import boxes**. Library values
+apply to the active physics. Check material properties again before
+changing physics. Studio keeps the STEP coordinates. In a blank
+volume, **Fit empty domain to boxes** resizes the domain around the
+origin. Otherwise the new boxes must fit inside the current domain
+without overlapping existing solid bounds. The project limit is
+24 solids. Use named surfaces instead of triangle contacts before
+importing. The mesh preview must reproduce each box volume to a
+relative tolerance of 10⁻⁷. The whole import is one undoable edit.
+Other shapes remain available for inspection only. No STEP materials
+or boundary assignments are transferred.
 
 **Grade a waveguide mesh.** Open **Directional coupler** and select
 **Mesh → Grade horizontal layers**. Rows grow from each horizontal

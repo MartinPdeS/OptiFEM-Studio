@@ -423,6 +423,8 @@ def test_checked_step_inspection():
         solids = sorted(response.json()["solids"], key=lambda item: item["volume"])
         assert [part["volume"] for part in solids] == pytest.approx([1, 3])
         assert [part["faces"] for part in solids] == [6, 10]
+        assert solids[0]["box"] == {"center": [2, 0, 0], "size": [1, 1, 1]}
+        assert solids[1]["box"] is None
         response = inspect([box, hole, dict(rib, center=[1, 0, 0])])
         assert response.status_code == 400 and "overlap" in response.json()["error"]
         assert "solids" not in response.json()
@@ -430,6 +432,25 @@ def test_checked_step_inspection():
         response = client.post("/api/cad/inspect-step", content=broken, headers={"Content-Type": "model/step"})
         assert response.status_code == 400
         assert response.json()["error"] and "/tmp/" not in response.json()["error"]
+
+
+def test_editable_step_boxes(tmp_path):
+    """Use actual vertices, including scaled B-splines, but reject rotated or curved parts."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_import")
+    from optifem_studio.assembly import inspect_assembly, inspect_step
+
+    box = dict(name="Box", op="layer", kind="box", center=[-0.65, 0, 0], size=[1, 1.5, 0.8])
+    source = tmp_path / "parts.stp"
+    source.write_bytes(inspect_assembly(items=[
+        box, dict(box, center=[2, 0, 0], angle=11), dict(box, kind="cylinder", center=[4, 0, 0], size=[1, 1, 1]),
+    ], export=True))
+    solids = inspect_step(source=source)["solids"]
+    assert len(solids) == 3
+    editable = [s["box"] for s in solids if s["box"] is not None]
+    assert len(editable) == 1
+    assert editable[0]["center"] == pytest.approx(box["center"])
+    assert editable[0]["size"] == pytest.approx(box["size"])
 
 
 def test_step_reader_unavailable(monkeypatch, tmp_path):

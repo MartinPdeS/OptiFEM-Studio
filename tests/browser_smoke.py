@@ -2861,6 +2861,53 @@ def test_guided_network(*, page):
     assert page.get_by_label("Input mode", exact=True).input_value() == "2"
 
 
+def test_editable_step_import(*, page, tmp_path):
+    """Import a two-part assembly as editable layers, then solve the reopened project."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_import")
+    from optifem_studio.assembly import inspect_assembly
+
+    box = dict(name="A", kind="box", op="layer", center=[-0.65, 0, 0], size=[1, 1.5, 0.8])
+    second = dict(box, name="B", center=[0.6, 0.25, 0], size=[0.5, 1, 1.5])
+    payload = inspect_assembly(items=[box, second], export=True)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    panel.get_by_label("STEP file", exact=True).set_input_files(dict(name="Pair.step", mimeType="model/step", buffer=payload))
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
+    panel.get_by_label("Solid 2 material", exact=True).select_option(label="Fused silica")
+    panel.get_by_role("button", name="Import boxes").click()
+    first = page.locator(".tree3").get_by_text("STEP box 1", exact=True)
+    first.wait_for(timeout=30000)
+    page.get_by_role("button", name="Undo", exact=True).click()
+    first.wait_for(state="hidden")
+    page.get_by_role("button", name="Redo", exact=True).click()
+    first.wait_for()
+    page.locator("[data-view=physics]").click()
+    source = page.get_by_label("STEP box 1", exact=True)
+    source.fill("1e15")
+    source.press("Enter")
+    destination = tmp_path / "pair.ofem"
+    with page.expect_download() as save:
+        page.get_by_title("Save 3D project", exact=True).click()
+    save.value.save_as(destination)
+    page.goto(url.split("?")[0])
+    page.locator("input[type=file]").first.set_input_files(destination)
+    page.locator("[data-view=mesh]").click()
+    page.get_by_role("region", name="Mesh quality").wait_for(timeout=30000)
+    page.get_by_role("button", name="Solve", exact=True).click()
+    page.locator('[data-view=result][aria-pressed=true]').wait_for(timeout=60000)
+    with page.expect_download() as save:
+        page.get_by_title("Save 3D project", exact=True).click()
+    archive = json.loads(gzip.decompress(save.value.path().read_bytes()))
+    assert [s["mat"]["k"] for s in archive["model"]["items"]] == [401, 1.38]
+    data = archive["state"]["runs"][0]["data"]
+    assert dict(data["metrics"])["Peak temperature (K)"] > 300
+    for target, volume in [(1, 1.2), (2, 0.75)]:
+        measured = sum(v for i, v in zip(data["labels"], data["volumes"]) if i == target)
+        assert measured == pytest.approx(volume, rel=1e-7)
+
+
 def test_step_inspection(*, page):
     """Check a real STEP assembly, then ensure a failed retry clears the previous report."""
     pytest.importorskip("gmsh")
@@ -2877,6 +2924,8 @@ def test_step_inspection(*, page):
     upload = panel.get_by_label("STEP file", exact=True)
     upload.set_input_files(dict(name="Plate.stp", mimeType="model/step", buffer=payload))
     panel.get_by_text("2 solids · No repairs").wait_for(timeout=30000)
+    assert "Inspection only" in panel.inner_text()
+    assert not panel.get_by_role("button", name="Import boxes").count()
     assert panel.get_by_text("3 µm³", exact=True).is_visible()
     assert panel.get_by_text("1 µm³", exact=True).is_visible()
     upload.set_input_files(dict(name="Broken.step", mimeType="model/step", buffer=payload[:100]))

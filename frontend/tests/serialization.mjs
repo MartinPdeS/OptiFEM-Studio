@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+import { prepare, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
 
 assert.equal(new Set(catalog.map(([name]) => name)).size, catalog.length);
 for (const [name] of catalog) {
@@ -79,4 +79,27 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   assert.deepEqual(parse(JSON.parse(JSON.stringify(model))), model);
   for (const layerGrading of [null, {}, {growth: 2.1, layers: 2}, {growth: 1.3, layers: 0.5}])
     assert.throws(() => parse({...model, layerGrading}));
+}
+
+// Import is one project edit. An invalid solid must leave all prior assignments intact.
+{
+  const original = prepare(preset("Blank volume"));
+  const before = structuredClone(original);
+  const a = {name:"Parts/Fin", box:{center:[-0.5,0,0],size:[1,1,1]},volume:1};
+  const b = {...a, box:{...a.box,center:[0.5,0,0]}};
+  const medium = "project:"+original.background;
+  const pair = importBoxes(original, [a,b], [medium,medium], false);
+  assert.deepEqual(pair.items.map(item => item.name), ["Fin","Fin · 2"]);
+  assert.deepEqual(pair.items.map(item => item.medium), [original.background,original.background]);
+  assert.notEqual(pair.items[0].selectionId,pair.items[1].selectionId);
+  assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(pair))),pair);
+  assert.throws(() => importBoxes(original,[a,{...b,box:null}],[medium,medium],false), /axis-aligned/);
+  assert.throws(() => importBoxes(original,[a,b],[medium],false), /material/);
+  assert.throws(() => importBoxes(pair,[a],[medium],false), /intersects/);
+  const remote = {...a,box:{...a.box,center:[10,0,0]}};
+  assert.throws(() => importBoxes(original,[remote],[medium],false), /exceed/);
+  assert.equal(importBoxes(original,[remote],[medium],true).size[0],21*1.1);
+  assert.deepEqual(original,before);
+  checkBoxMesh(original,[a,b],{labels:[0,1,2],volumes:[22,1,1]});
+  assert.throws(() => checkBoxMesh(original,[a,b],{labels:[0,1,1],volumes:[22,.5,.5]}), /solid 2/);
 }
