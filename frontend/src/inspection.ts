@@ -194,3 +194,48 @@ export function probeTriangle(mesh:VolumeResult,field:DisplayField,points:Vec[])
   });
   return area ? {area,integral,flux:field.vectors?flux:undefined} : undefined;
 }
+
+// Volumes and lengths arrive in µm³ and µm. Label zero is the background.
+// Each material layer advances the label, while Boolean operands do not.
+export function sphereVolumes(model: Volume, mesh: Pick<VolumeResult, "labels" | "volumes" | "cells">) {
+  const layers = model.items.filter(body => body.op === "layer");
+  if (!layers.some(layer => layer.kind === "sphere")) return [];
+  const sums = new Float64Array(layers.length + 1);
+  let valid = mesh.labels.length === mesh.cells.length && mesh.volumes.length === mesh.cells.length;
+  for (let i = 0; valid && i < mesh.cells.length; i++) {
+    const label = mesh.labels[i], volume = mesh.volumes[i];
+    valid = Number.isInteger(label) && label >= 0 && label <= layers.length && Number.isFinite(volume) && volume > 0;
+    if (valid) sums[label] += volume;
+  }
+
+  return layers.flatMap((body, index) => {
+    if (body.kind !== "sphere") return [];
+    const radius = body.size[0] / 2;
+    const label = index + 1;
+    const next = model.items[model.items.indexOf(body) + 1];
+    // Require a strictly positive clearance. For other solids the rotated
+    // bounding box gives a conservative lower bound on distance to the body.
+    const margin = 32 * Number.EPSILON * Math.max(...model.size);
+    const contained = body.center.every((v, k) => Math.abs(v) + radius + margin < model.size[k] / 2);
+    const isolated = model.items.every(other => {
+      if (other === body) return true;
+      const offset = body.center.map((v, k) => Math.abs(v - other.center[k]));
+      if (other.kind === "sphere" && other.size.every(d => d === other.size[0]))
+        return Math.hypot(...offset) > radius + other.size[0] / 2 + margin;
+      const bounds = dimensions(other);
+      return Math.hypot(...offset.map((v, k) => Math.max(0, v - bounds[k] / 2))) > radius + margin;
+    });
+    const measured = sums[label];
+    const exact = 4 * Math.PI * radius ** 3 / 3;
+    const reason = next && next.op !== "layer" ? "Boolean region"
+      : !body.size.every(d => d === body.size[0]) || !(radius > 0) ? "Unequal or invalid diameters"
+      : !contained ? "Touches or crosses the domain"
+      : !isolated ? "Separation unconfirmed"
+      : !valid || !Number.isFinite(measured) || !measured ? "Check mesh labels and volumes"
+      : undefined;
+    return [{
+      name: body.name, label, reason,
+      comparison: reason ? undefined : { measured, exact, percent: 100 * (measured - exact) / exact },
+    }];
+  });
+}

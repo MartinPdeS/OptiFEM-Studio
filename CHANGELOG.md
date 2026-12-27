@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare fitted and analytic volumes for isolated spherical material layers in the Mesh inspector.
+
 - Keep 3D contacts tied to the original solid across remeshing and warn when another solid reuses its name. Inspect fitted triangle counts from Mesh.
 - Show the mean and lower percentiles of element quality in both editors.
 

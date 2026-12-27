@@ -287,6 +287,9 @@ center with a point probe. In **Mesh → Boundary assignments**, check
 the fitted triangle counts for Anode and Cathode. Select either row
 to inspect its physical surface in **Physics**. Replacing a solid
 with another of the same name requires a new assignment.
+**Sphere volumes** compares each electrode’s fitted volume in µm³
+with the analytic volume. Change the mesh density to see how the
+signed difference changes.
 
 .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor-mesh.png
    :alt: Fitted tetrahedral mesh around two spherical electrodes

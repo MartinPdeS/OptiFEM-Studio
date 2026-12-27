@@ -3385,3 +3385,33 @@ def test_fitted_boundary_diagnostics(page):
     terminal.get_by_text("triangles").wait_for()
     panel.get_by_role("button", name="Ground").click()
     page.locator(".bc3[data-active=true]").get_by_text("Cathode · Entire surface").wait_for()
+
+
+def test_sphere_volume_inspector(page):
+    """Compare every displayed electrode with the exported physical tetrahedra on two grids."""
+    from math import fsum, pi
+
+    page.goto(url + "&example=Twin%20bead%20capacitor")
+    page.locator("[data-view=mesh]").click()
+    panel = page.get_by_role("region", name="Sphere volumes")
+    counts = []
+    for coarse in (False, True):
+        if coarse:
+            page.get_by_role("group", name="Mesh density").get_by_text("Coarse", exact=True).click()
+        page.locator(".mesh-sizing:not([disabled])").wait_for(timeout=30000)
+        panel.wait_for(timeout=30000)
+        with page.expect_download() as save:
+            page.get_by_title("Save 3D project", exact=True).click()
+        mesh = json.loads(gzip.decompress(save.value.path().read_bytes()))["state"]["mesh"]
+        counts.append(len(mesh["cells"]))
+        rows = panel.locator("tbody tr")
+        assert rows.count() == 2
+        for label, name in enumerate(("Anode", "Cathode"), 1):
+            row = rows.nth(label - 1)
+            assert name in row.inner_text()
+            measured, exact, percent = map(float, row.locator("td").all_inner_texts())
+            volume = fsum(v for k, v in zip(mesh["labels"], mesh["volumes"], strict=True) if k == label)
+            assert measured == pytest.approx(volume, rel=5e-5)
+            assert exact == pytest.approx(pi / 6, rel=5e-5)
+            assert percent == pytest.approx(100 * (volume / (pi / 6) - 1), rel=5e-3)
+    assert counts[1] < counts[0]

@@ -91,3 +91,50 @@ import { parseVolume, prepare, preset, validate } from "./api.mjs";
   missing.items = original.items;
   assert.ok(rejected(missing));
 }
+
+import { sphereVolumes } from "./api.mjs";
+
+// A Boolean operand consumes an item index but no material label.
+{
+  const model = preset("Twin bead capacitor");
+  const [a,b] = model.items;
+  const exact = Math.PI / 6;
+  const mesh = {cells:[[],[],[],[]], labels:[1,0,2,1], volumes:[0.5*exact,2,1.01*exact,0.49*exact]};
+  const rows = sphereVolumes(model,mesh);
+  assert.equal(rows[0].comparison.exact,exact);
+  assert.ok(Math.abs(rows[0].comparison.percent + 1) < 1e-12);
+  assert.ok(Math.abs(rows[1].comparison.percent - 1) < 1e-12);
+  assert.equal(rows[1].comparison.measured,mesh.volumes[2]);
+  const missing = sphereVolumes(model,{...mesh,labels:[1,0,0,1]});
+  assert.equal(missing[1].comparison,undefined);
+  assert.equal(sphereVolumes(model,{...mesh,volumes:[NaN,2,3,4]})[0].comparison,undefined);
+  assert.equal(sphereVolumes(model,{...mesh,labels:[1,0,3,1]})[0].comparison,undefined);
+  const csg = sphereVolumes({...model,items:[a,{...a,op:"subtract"},b]},mesh);
+  assert.equal(csg[0].comparison,undefined);
+  assert.equal(csg[1].label,2);
+  assert.equal(csg[1].comparison.measured,mesh.volumes[2]);
+  for (const center of [[0,0,0],[0.32,0,0]]) {
+    const touching = sphereVolumes({...model,items:[a,{...b,center}]},mesh);
+    assert.ok(touching.every(row=>!row.comparison));
+  }
+  for (const center of [[1.5,0,0],[1.51,0,0]])
+    assert.equal(sphereVolumes({...model,items:[a,{...b,center}]},mesh)[1].comparison,undefined);
+  const blocker = {...b,kind:"box",center:[0.2,0,0],size:[0.1,1.8,1],angle:90};
+  assert.equal(sphereVolumes({...model,items:[a,blocker]},mesh)[0].comparison,undefined);
+  assert.equal(sphereVolumes({...model,items:[a,{...b,size:[1,0.9,1]}]},mesh)[1].comparison,undefined);
+}
+
+// Scaling all lengths from 1 µm to 1 nm should leave percentage errors unchanged.
+{
+  const model = preset("Twin bead capacitor");
+  for (const body of model.items) {
+    body.size = body.size.map(x => x / 1000);
+    body.center = body.center.map(x => x / 1000);
+  }
+  model.size = model.size.map(x => x / 1000);
+  const exact = Math.PI / 6 * 1e-9;
+  const mesh = {cells:[[],[]], labels:[1,2], volumes:[0.99*exact,1.01*exact]};
+  const rows = sphereVolumes(model,mesh);
+  assert.ok(Math.abs(rows[0].comparison.percent + 1) < 1e-12);
+  assert.ok(Math.abs(rows[1].comparison.percent - 1) < 1e-12);
+}

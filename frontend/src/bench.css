@@ -381,6 +381,22 @@
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+.sphere-volumes table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.sphere-volumes :is(th,td) {
+  text-align: right;
+  font-weight: 400;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.sphere-volumes th:first-child {text-align: left; width: 30%}
+.sphere-volumes thead th {color: var(--mute); border-bottom: 1px solid var(--line)}
+.sphere-volumes tbody th {font-weight: 550}
+.sphere-volumes .mesh-note {margin: 6px 0 0}
 .mesh-contacts button {
   width: 100%;
   display: flex;

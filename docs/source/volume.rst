@@ -264,6 +264,24 @@ and field palettes keep their own scales.
    circular walls the mesher can move vertices radially and split long
    chords on isolated cylinders. Check volume convergence separately
    because a better element shape does not guarantee a closer fit.
+   In **Twin bead capacitor**, open **Mesh → Sphere volumes** to check
+   the two electrodes. **Mesh** sums the volumes of all physical
+   tetrahedra with the indicated region label, even when viewing a
+   section. **Exact** uses the design radius in µm and the formula
+   ``4πr³/3``. The signed difference is
+   ``Δ (%) = 100 × (Mesh − Exact) / Exact``. A negative value means
+   the fitted region has too little volume. Compare **Coarse** with
+   **Medium**, then change **Local refinement** for one electrode.
+   Check the field separately because volume agreement alone cannot
+   establish local surface accuracy or solution convergence.
+
+   The comparison requires an isolated, spherical material layer
+   strictly inside the domain. Boolean groups, clipping, contact and
+   possible overlap suppress the comparison for that region. Studio
+   checks sphere pairs by center distance and conservatively uses
+   enclosing boxes for other shapes. A nearby shape can therefore
+   produce **Separation unconfirmed** even when a small gap exists.
+
    **Mesh quality** bins the physical tetrahedra by mean ratio, from
    zero (degenerate) to one (regular). In both editors the first and fifth
    percentiles use linear interpolation between sorted element qualities

@@ -1,4 +1,6 @@
-import type { Volume } from "./solid";
+import { useMemo } from "react";
+import type { Volume, VolumeResult } from "./solid";
+import { sphereVolumes } from "./inspection";
 import { AccuracyTarget, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
 import { supportsSensitivity } from "./LiveDesign";
@@ -12,6 +14,29 @@ import { numeric } from "./model";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeMeshingStudy"];
+
+function SphereVolumes({ model, mesh }: { model: Volume; mesh: VolumeResult }) {
+  const rows = useMemo(() => sphereVolumes(model, mesh), [model, mesh]);
+  if (!rows.length) return null;
+  const measured = rows.some(row => row.comparison);
+  return <section className="mesh-block sphere-volumes" aria-label="Sphere volumes">
+    <h3>Sphere volumes <span>µm³</span></h3>
+    <table data-help="The mesh column sums all physical tetrahedra in each region. The signed difference is relative to the exact sphere volume, 4πr³/3.">
+      {measured && <thead><tr><th>Region</th><th>Mesh</th><th>Exact</th><th>Δ (%)</th></tr></thead>}
+      <tbody>{rows.map(({ label, name, reason, comparison }) =>
+        <tr key={label}>
+          <th scope="row">{label} · {name}</th>
+          {comparison ? <>
+            <td>{numeric(comparison.measured, 5)}</td>
+            <td>{numeric(comparison.exact, 5)}</td>
+            <td>{comparison.percent > 0 && "+"}{numeric(comparison.percent, 3)}</td>
+          </> : <td colSpan={3}>{reason}</td>}
+        </tr>)}</tbody>
+    </table>
+    {measured && <small className="mesh-note">Negative Δ means the mesh underestimates volume. Refine the region and compare again.</small>}
+    {rows.some(row => row.reason) && <small className="mesh-note">Only isolated spheres entirely inside the domain can be compared.</small>}
+  </section>;
+}
 
 function MeshContacts({ draft, mesh, inspectContact }: Props) {
   if (draft.equations) return null;
@@ -68,6 +93,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           targets={mesh?.localTargets}
         />
         <MeshContacts {...state} />
+        {mesh && <SphereVolumes model={draft} mesh={mesh} />}
         {adaptiveMetric && draft.adaptiveTarget && <Group help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
           <small>{draft.physics==="wave"?(draft.guidedMode ? "Reflected and transmitted power" : draft.twoPort ? "Full complex TEM matrix" : "Complex S11 and S21 · incident amplitude"):scattering?"Cross sections and energy balance":adaptiveMetric}</small>
           <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
