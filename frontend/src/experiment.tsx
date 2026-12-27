@@ -48,7 +48,7 @@ export function Matrix({
   const {fraction} = studyScale(values);
   const rowLabels = studyLabels(rows, 4), columnLabels = studyLabels(columns, 4);
   return (
-    <div className="matrix" style={{ gridTemplateColumns: "auto repeat(" + columns.length + ",minmax(44px,1fr))" }}>
+    <div className="matrix" style={{ gridTemplateColumns: "max-content repeat(" + columns.length + ",minmax(max-content,1fr))" }}>
       {rows.map((row, j) => (
         <div key={j} style={{ display: "contents" }}>
           <small>{rowLabels[j]}</small>

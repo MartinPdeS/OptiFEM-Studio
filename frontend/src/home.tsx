@@ -48,7 +48,7 @@ const gallery = [
 const useDemoGallery = DEMO_TESTS ? useExperiments : () => undefined;
 
 const starters = studyExamples.map((study) => ({
-  ...gallery.find((item) => item.name === study.model)!,
+  ...(study.id==="adjoint-splitter"?{dimension:"2D",group:"Photonics"}:gallery.find((item) => item.name === study.model)!),
   ...study,
   samples: study.method === "Monte Carlo" ? study.draws : study.axes.reduce((n, axis) => n * axis[3], 1),
 }));
@@ -717,7 +717,12 @@ export function Home({
                     openBuilder(starterFromURL());
                   }}
                 >
-                  <img loading="lazy" src={previews[model]} alt={captions[model]} title={captions[model]} />
+                  {id==="adjoint-splitter"?<svg role="img" aria-label="Two-mode splitter, rectangular design layer between two ports" viewBox="0 0 300 150" style={{width:"100%",height:"auto"}}>
+                    <rect width="300" height="150" fill="#122638"/>
+                    <path d="M22 18H278V132H22Z" fill="#163a55" stroke="#92b9d1"/>
+                    <rect x="93" y="18" width="114" height="72" fill="#dc9359" stroke="#ffd0ad"/>
+                    <path d="M22 77H64M54 68L64 77L54 86M225 47H276M266 38L276 47L266 56M225 104H276M266 95L276 104L266 113" stroke="#70d7dd" strokeWidth="4" fill="none"/>
+                  </svg>:<img loading="lazy" src={previews[model]} alt={captions[model]} title={captions[model]} />}
                   <span className="caption">
                     <b>
                       <FlaskConical />

@@ -13,202 +13,294 @@ OptiFEM-Studio
 
 |mps-conda| |mps-conda-downloads| |mps-conda-release|
 
-Draw a waveguide, split light between two modes, or follow a particle
-through a flow cell. OptiFEM Studio includes 97 examples for optics,
-electromagnetics, heat transfer and fluid flow. Edit geometry and
-materials in the browser, solve locally and save a complete study
-with its fields. The numerical work runs in the open-source
-`OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__.
+**Draw a device, solve its fields and explore how the design changes the result.**
+OptiFEM Studio is a local, browser-based finite element workspace for
+photonics, electromagnetics, heat transfer and fluid flow. Start with
+**97 editable examples** or take your own 2D drawing or 3D model into
+a parameter study. The open-source
+`OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
-`Five Studio studies <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Optical benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md>`__ · `CPU, Metal and MPI <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/scaling-development.md>`__ · `Solver performance <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__ · `Illustrated examples <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `First study <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html>`__
+`Documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ · `Example gallery <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `Study builder <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
 
 |mps-docs| |mps-python|
 
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/examples-gallery.png
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/images/microbridge-study.png
 
-   Eight engineering examples, each illustrated with a computed 2D or 3D field.
+   **Which microbridge runs hottest?** The temperature surface and power map share 25 separate 3D solves.
+   The field panel shows the selected sample with a 0.7 µm neck at 3 V.
 
-
-Documentation
--------------
-
-Use the `OptiFEM-Studio documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ to work through
-examples and look up the inputs and return values of individual functions.
 
 Installation
 ------------
 
-Use a Python 3.12–3.14 environment. The wheel includes the browser interface.
+With Python 3.12–3.14, install Studio and start the local server.
+The wheel includes the browser interface.
 
-.. code-block:: console
+.. code-block:: bash
 
    python -m pip install OptiFEM-Studio
    OptiFEM-Studio
 
-Open `localhost:8050 <http://127.0.0.1:8050/>`__. Use
-``OptiFEM-Studio --port 8051`` if that port is busy. Press Ctrl+C to stop.
+Open `Studio <http://127.0.0.1:8050/>`__ in your browser.
+The study links below use port 8050. If you start Studio with
+``OptiFEM-Studio --port 8051``, use that port in the links too.
+Press Ctrl+C in the terminal to stop the server.
 
-Create a study from your own model
-----------------------------------
+Reproduce the microbridge result
+--------------------------------
 
-Open `Thermal vias <http://127.0.0.1:8050/?volume&example=Thermal%20vias>`__
-and select **Studies**. Vary **Via 1 · X**, drag the preview
-slider and inspect the 3D model. Choose five samples and
-monitor **Peak temperature (K)**. Click a result to inspect the
-corresponding geometry. Switch to **Mesh** to inspect the elements
-or **Field** to display the solution. For a cut through the vias,
-select **Temperature**, **Slice** and the **Y** normal. Use **Iso**
-to reset the camera. The study saves your view settings.
+Does a wider bridge run cooler at fixed voltage? Open the
+`microbridge heating map <http://127.0.0.1:8050/?study=bridge-map>`__
+to test five neck widths from 0.3 to 0.7 µm at five voltages from 1 to 3 V.
 
-**Solver** configures a single model. Use **Studies** for sweeps and
-optimization. **Back to 3D editor** returns to the same tab.
-**Keep in project** saves a named setup with your next project save.
-**Publish to gallery** keeps a local copy in **My studies**. Exchange
-setups with **Export study** and **Import study**. See the
-`study builder guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__
-for design grids, constraints, field probes and reproducible random draws.
+1. Drag **Neck · Y** to see the change in geometry. Open **Edit study**
+   to inspect the bounds, sampling plan and dashboard layout.
+2. Choose **Solve one sample** to check the current inputs, then
+   **Open study → Start run** to compute all 25 combinations.
+3. Open **Samples**. Select **Highest** and choose **Field → Temperature (K) → Surface**.
+   Compare the two ends of the 3 V row. Choose **Solve for field** if
+   Studio needs to recompute an earlier field.
 
-Start with a ready-to-run study
--------------------------------
+.. list-table:: Default mesh at 3 V
+   :header-rows: 1
 
-Open the local `Studies gallery <http://127.0.0.1:8050/?gallery=studies>`__
-or choose a model below. Each opens with editable parameter bounds,
-a model preview and a measurement. Select **Run study** to compute the
-samples, then select a point on the plot to inspect its model.
+   * - Sample
+     - Neck width
+     - Joule power
+     - Peak temperature
+   * - 21
+     - 0.3 µm
+     - 152.3 µW
+     - 311.60 K
+   * - 25
+     - 0.7 µm
+     - 254.9 µW
+     - 314.71 K
 
-* `Bragg reflection peak <http://127.0.0.1:8050/?study=bragg-stopband>`__
-  finds the strongest reflection among 31 wavelengths. Narrow the
-  wavelength bounds around the best sample to refine the search.
-* `Pumping past a cylinder <http://127.0.0.1:8050/?study=cylinder-pressure>`__
-  maps the pressure drop at five inlet speeds and five viscosities.
-* `Reversing the optical bias <http://127.0.0.1:8050/?study=pockels-bias>`__
-  compares the effective index of a Pockels strip at 21 voltages.
-* `Laser heating of an absorbing bead <http://127.0.0.1:8050/?study=bead-heating>`__
-  tracks absorbed power and peak temperature at 20 irradiances.
-* `50:50 optical splitter <http://127.0.0.1:8050/?study=coupler-balance>`__
-  searches 41 wavelengths for the closest match to half the ideal
-  power transfer over 50 µm. Select **Best feasible sample** to inspect it.
-* `Microbridge heating map <http://127.0.0.1:8050/?study=bridge-map>`__
-  compares five neck widths at five voltages. Choose a cell to inspect
-  the 3D geometry, peak temperature and Joule power.
-* `Cavity transmission peaks <http://127.0.0.1:8050/?study=cavity-spectrum>`__
-  compares transmission and reflection at 25 wavelengths.
-* `Fabrication tolerances <http://127.0.0.1:8050/?study=strip-tolerance>`__
-  draws 48 silicon strip geometries. Compare the mean mode index and
-  sample standard deviation after tightening the thickness tolerance.
-* `Shape and polarization splitting <http://127.0.0.1:8050/?study=core-map>`__
-  maps two-mode splitting over 49 elliptical core and wavelength combinations.
-* `Fiber mode dispersion <http://127.0.0.1:8050/?study=fiber-dispersion>`__
-  tracks the first mode’s effective index from 1260 to 1620 nm in 10 nm steps.
-* `Thermal vias <http://127.0.0.1:8050/?study=thermal-vias>`__
-  varies the width of one via from 0.45 to 0.55 µm in 21 samples.
-* `Current bottleneck <http://127.0.0.1:8050/?study=current-bottleneck>`__
-  compares Joule power and peak temperature at 33 voltages from −2 to 2 V.
-* `Electrode gap <http://127.0.0.1:8050/?study=electrode-gap>`__
-  grows the anode through 17 diameters. Refine the mesh near the gap
-  before interpreting changes in the peak electric field.
+**The wider bridge ran 3.11 K hotter.** At the same applied voltage it
+dissipated about 67% more power. These readings come from the example's
+default mesh with OptiFEM 0.35.0. Repeat both widths on a finer mesh
+to check how much the temperature difference changes.
 
-How accurate is the result?
----------------------------
-
-Choose **Mesh → Adaptive** and set a percentage target. Open
-**Solution quality → Adaptive refinement → Breakdown** after solving.
-Look for two successive changes below your target. Repeat with a
-larger domain to check sensitivity to the outer boundary.
-
-* **Guided modes.** Each tracked real index must meet the target.
-  The largest absolute difference from SuPyMode on the finer grid
-  was 2.79 × 10⁻⁵ across ten step-index fiber sections.
-* **Sphere scattering.** Studio checks scattering, absorption,
-  extinction, energy balance and linear residual. On the finer
-  meshes, scattering differed from PyMieSim by 0.82% to 3.63%.
-  See the `measurements and reproduction steps <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md>`__.
-* **Solve time.** On the largest measured Maxwell grid, flexible
-  GMRES reduced total time from 4.09 s to 0.69 s and peak process
-  memory from 422 to 146 MiB. Compare
-  `all six solver runs <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__ before choosing a solver.
-
-These comparisons cover the stated meshes and materials. A small
-mesh change alone cannot establish absolute accuracy.
-
-Explore flow from a microchannel to a turbulent duct
-----------------------------------------------------
-
-Search **Examples** for **Particle flow cell** and click **Solve**.
-Choose **Solver → Duration** for a longer observation. The integrator
-takes extra steps automatically while keeping playback compact.
-
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/particle-flow-cell.png
-   :alt: Particle tracks passing through a constriction in the velocity field
-
-   Change the inlet speed and compare detector arrival times.
-
-Open **Cylinder wake**, choose **Solve** and press **Play** in Results.
-Watch vortices peel away from alternating sides of the cylinder.
-
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/cylinder-wake.gif
-   :alt: Red and blue vortices alternate behind a cylinder as particles pass a dashed detector line.
-
-   The loop shows 210 ms of simulated flow in slow motion. Red marks
-   counterclockwise rotation and blue marks clockwise rotation.
-
-Open **Turbulent channel** for a fully developed mean-flow study.
-Explore wall shear, pressure loss and eddy viscosity between smooth
-parallel walls. The model omits instantaneous turbulent fluctuations.
-See the `illustrated flow studies <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html#turbulent-channel>`__.
-
-How does laser heating change a particle’s refractive index?
-------------------------------------------------------------
-
-Open **Thermo-optic pair**, choose **Solve** and display **Index shift**.
-Reverse the sign of **dn/dT** and compare the scattering cross sections.
-The host keeps its original index.
-
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
-   :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
-
-   The larger bead has a stronger index shift in this example.
-
-See the `three optical heating experiments <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/optical_feedback.html>`__
-for one-way heating, index feedback and strain feedback.
-
-Where does a current-carrying bridge get hottest?
+Choose a study by the question you want to answer
 -------------------------------------------------
 
-Open **Self-heating microbridge**, choose **Solve**, then select
-**Temperature → Surface**. The narrow neck carries current between
-the wide pads. As it heats up, its resistivity changes.
+Each link opens an editable setup in the local
+`Studies gallery <http://127.0.0.1:8050/?gallery=studies>`__.
+Change the bounds, select a monitor or run the supplied plan.
 
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/bridge.png
-   :alt: Surface temperature of a microbridge with a hot central neck
+.. list-table:: Photonics and optical materials
+   :header-rows: 1
+   :widths: 28 24 48
 
-   The 3 V microbridge reaches about 314 K on this mesh with a 293.15 K heat sink.
+   * - Study
+     - Run plan
+     - What to look for
+   * - `50:50 splitter <http://127.0.0.1:8050/?study=coupler-balance>`__
+     - 41 wavelengths
+     - Find the wavelength closest to 50% ideal power transfer after 50 µm.
+   * - `Bragg reflector <http://127.0.0.1:8050/?study=bragg-stopband>`__
+     - 31 wavelengths
+     - Find the reflection peak, then narrow the search around it.
+   * - `Fabry–Pérot cavity <http://127.0.0.1:8050/?study=cavity-spectrum>`__
+     - 25 wavelengths
+     - Compare transmission peaks with reflection minima.
+   * - `Fiber dispersion <http://127.0.0.1:8050/?study=fiber-dispersion>`__
+     - 1260–1620 nm, 37 points
+     - Track the fundamental mode's effective index across the telecom bands.
+   * - `Elliptical core <http://127.0.0.1:8050/?study=core-map>`__
+     - 7 heights × 7 wavelengths
+     - Locate the largest index separation between the first two modes.
+   * - `Fabrication tolerances <http://127.0.0.1:8050/?study=strip-tolerance>`__
+     - 48 Monte Carlo draws
+     - Tighten the thickness tolerance and compare the spread in mode index.
+   * - `Pockels strip <http://127.0.0.1:8050/?study=pockels-bias>`__
+     - −10 to 10 V, 21 points
+     - Compare the mode index under equal and opposite bias.
 
-From geometry to a field map
-----------------------------
+.. list-table:: Heat, electricity and flow
+   :header-rows: 1
+   :widths: 28 24 48
 
-In **Twin bead capacitor**, two 1 µm electrodes face each other across
-a 360 nm gap. Inspect the tetrahedra in **Mesh**, then solve and choose
-**Electric field → Slice**. Refine both beads and compare the field
-at the gap center with a point probe.
+   * - Study
+     - Run plan
+     - What to look for
+   * - `Microbridge <http://127.0.0.1:8050/?study=bridge-map>`__
+     - 5 widths × 5 voltages
+     - Compare the hot spot and dissipated power at fixed voltage.
+   * - `Thermal vias <http://127.0.0.1:8050/?study=thermal-vias>`__
+     - 0.45–0.55 µm, 21 widths
+     - Measure the cooling gained by widening a single via.
+   * - `Current bottleneck <http://127.0.0.1:8050/?study=current-bottleneck>`__
+     - −2 to 2 V, 33 points
+     - Check whether reversing the current changes the peak temperature.
+   * - `Electrode gap <http://127.0.0.1:8050/?study=electrode-gap>`__
+     - 17 anode diameters
+     - Track the peak electric field as two spherical electrodes approach.
+   * - `Laser-heated bead <http://127.0.0.1:8050/?study=bead-heating>`__
+     - 20 irradiances
+     - Compare absorbed optical power with the rise in peak temperature.
+   * - `Flow past a cylinder <http://127.0.0.1:8050/?study=cylinder-pressure>`__
+     - 5 speeds × 5 viscosities
+     - Find the pressure drop needed to maintain a given inlet speed.
+
+.. list-table:: Design, calibration and verification
+   :header-rows: 1
+   :widths: 28 24 48
+
+   * - Study
+     - Run plan
+     - What to look for
+   * - `Adjoint splitter <http://127.0.0.1:8050/?study=adjoint-splitter>`__
+     - 17 fill caps
+     - Optimize a layer for 50:50 modal power at 1 µm and inspect the design fill.
+   * - `Defect resonance <http://127.0.0.1:8050/?study=defect-resonance>`__
+     - 33 adaptive samples
+     - See where the wavelength grid becomes denser around a cavity resonance.
+   * - `Thermo-optic bias <http://127.0.0.1:8050/?study=heater-target>`__
+     - 21 Bayesian trials
+     - Find a voltage that brings the heater close to 295 K.
+   * - `Particle detector <http://127.0.0.1:8050/?study=particle-detector>`__
+     - 25 inlet speeds
+     - Count particles crossing the detector during a fixed observation window.
+   * - `Ring heater <http://127.0.0.1:8050/?study=thermo-tuning>`__
+     - 21 heater loads
+     - Plot effective index against peak temperature.
+   * - `Push-pull modulator <http://127.0.0.1:8050/?study=bias-symmetry>`__
+     - 33 bias settings
+     - Compare the optical response of oppositely biased domains.
+   * - `Photonic pillar <http://127.0.0.1:8050/?study=pillar-strain>`__
+     - 19 irradiances
+     - Track the displacement of an expanding optical device.
+   * - `Pin-fin cooling <http://127.0.0.1:8050/?study=die-load>`__
+     - 21 heat loads
+     - Measure the temperature rise as a buried die dissipates more heat.
+   * - `Mie sphere <http://127.0.0.1:8050/?study=sphere-spectrum>`__
+     - 17 wavelengths
+     - Check which samples exceed 1% energy mismatch alongside the scattering cross section.
+
+**Study Designer** lets you prepare a study and preview the sampling distribution.
+Each **Start run** takes a snapshot, so editing the definition leaves
+earlier runs intact. **Runs** keeps checkpoints in the browser so you can leave the builder,
+compare runs or resume an interrupted study. Keep the tab open for
+background computation. Choose **Edit study** to arrange a 2 × 2 dashboard
+alongside the study inputs. Use **Add plot** to combine model views,
+solved fields, charts, readings and tables. Drag panels to swap them.
+Each model view has its own camera and field settings. Selecting an
+earlier sample with a field visible can trigger another solve.
+Select **Open study → Start run** to follow the results as they arrive.
+**Report** exports results, figures and Python replay scripts.
+
+Turn your own model into a study
+--------------------------------
+
+Use **Solver** for a single geometry. Choose **Create study** in either editor
+to open a designer tab while keeping the original model available.
+
+1. Open `Thermal vias in 3D <http://127.0.0.1:8050/?volume&example=Thermal%20vias>`__
+   and select **Create study → Sweep**. Choose **Via 1 · X** and five samples.
+2. Monitor **Peak temperature (K)**. Inspect the planned inputs beneath
+   the model and choose **Open study → Start run**. Open **Samples** and select a point to see its geometry.
+3. Switch between **Geometry**, **Mesh** and **Field**. Choose **Slice**
+   with a **Y** normal to look through the vias. Use **Compare samples**
+   to read changes relative to a reference.
+4. Choose **Edit study**, then **Keep in project**, return with **Back to 3D editor** and
+   save the project. **Publish to gallery** saves a copy in this browser.
+
+The `study guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__
+covers constraints, field probes, seeded random draws and resuming an interrupted run.
+
+**For photonic inverse design**, draw a design layer and open
+**Workbench → Port design** in the 2D editor. Set the desired output
+mode powers and choose **Optimize ports**. The reciprocal adjoint
+guides the material distribution. Check both the target error and the
+change in power when the mesh is refined with permittivity held fixed.
+See the `two-mode design guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/workbench.html#design-a-two-mode-device>`__
+for port assumptions and size limits.
+
+Check accuracy and performance
+------------------------------
+
+For guided modes and sphere scattering, set a percentage target under
+**Mesh → Adaptive**. Inspect **Solution quality → Adaptive refinement → Breakdown**
+for two successive changes below the target. Repeat with a larger
+domain to check sensitivity to the outer boundary.
+
+The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
+publishes the test inputs, limits and measurements. The following
+snapshot covers **OptiFEM 0.34.0**. Studio 0.30 uses the 0.35 engine series.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Evidence
+     - Reported result
+   * - `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/91add3845c48b24b56de133dbf3c24e3daa215fe/STATUS.md>`__
+     - ✅ **92 of 92** cases passed their specified checks. Each row gives the final error and limit.
+   * - `SuPyMode comparison <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#fiber-modes>`__
+     - Maximum absolute difference in scalar effective index of **2.79 × 10⁻⁵** across ten fiber sections on the finer grid.
+   * - `PyMieSim comparison <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#sphere-scattering>`__
+     - Scattering cross sections differed by **0.82–3.63%** on the finer meshes. Refinement increased the difference for two of the three spheres.
+   * - `Maxwell solver timings <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/optics-0.34.0/README.md#maxwell-performance>`__
+     - At 10,836 unknowns, switching from LU to FGMRES reduced total time from **4.09 to 0.69 s** and peak process memory from **422 to 146 MiB**.
+
+Use the `five Studio benchmark reports <https://github.com/MartinPdeS/OptiFEM-Benchmarks/tree/main/results/studio-flagships>`__
+to replay individual workflows with Python. The separate
+`CPU, Metal and MPI measurements <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/results/scaling-development.md>`__
+cover hardware scaling. Check the mesh, material and solver settings
+before applying a published result to a new device.
+
+Explore the example gallery
+---------------------------
+
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/examples-gallery.png
+   :alt: Eight Studio examples with computed fields in two and three dimensions
+   :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html
+
+**Follow a particle through a flow cell.** Open **Particle flow cell**
+and choose **Solve**. Change the inlet speed and compare detector arrival
+times. Increase **Solver → Duration** if the particle needs more time.
+
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/particle-flow-cell.png
+   :alt: Particle tracks passing through a constriction in the velocity field
+
+**Watch a vortex wake form.** Open **Cylinder wake**, choose **Solve**
+and press **Play** in Results. Red marks counterclockwise rotation
+and blue marks clockwise rotation. The loop covers 210 ms of simulated flow.
+
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/cylinder-wake.gif
+   :alt: Alternating vortices behind a cylinder as particles pass a dashed detector line
+
+**Compare optical heating in two beads.** Open **Thermo-optic pair**,
+solve and display **Index shift**. Reverse the sign of **dn/dT** and
+compare the scattering cross sections. The host keeps its original index.
+Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/optical_feedback.html>`__.
+
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
+   :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
+
+**Resolve a 360 nm gap.** In **Twin bead capacitor**, inspect the
+tetrahedra between two 1 µm electrodes. Choose **Electric field → Slice**
+after solving. Refine both beads and compare the field at the gap
+center with a point probe.
 
 .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor-mesh.png
    :alt: Fitted tetrahedral mesh around two spherical electrodes
-
+   :width: 48%
 .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/capacitor.png
-   :alt: Electric field concentrated between two spherical electrodes
+   :alt: Electric field concentrated between the electrodes
+   :width: 48%
 
-Explore and share
------------------
+Save and share your work
+------------------------
 
-* Compare a 2D directional coupler, a 3D insulated heater or the scattering pattern of a dielectric sphere.
-* Inspect governing equations in **Physics**. Assign voltages, temperatures and surfaces under **Boundaries**.
-* Run a parameter sweep or convergence study. Check the mesh and boundary assumptions before interpreting a peak.
-* Save inputs and solved fields together in an **.ofem** archive. **Publish** exports figures, data and Python scripts.
-
-Studio has its own file format and does not import COMSOL projects.
-See the `developer guide <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/CONTRIBUTING.md>`__
-for source builds and screenshot generation.
+* **Project** (``.ofem``) saves the model, project studies and any
+  included solution fields. Studio cannot import COMSOL projects.
+* **Export study** (``.ofstudy``) shares the setup, parameter bounds and
+  monitors. Choose **Import study** on the home page to run it elsewhere.
+* **Export CSV** saves computed readings in their original sample order.
+  Send it alongside the study file so others can compare their run with yours.
 
 Contributing
 ------------

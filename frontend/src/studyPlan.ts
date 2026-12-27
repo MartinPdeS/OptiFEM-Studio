@@ -1,16 +1,19 @@
+import { palettes, type Palette } from "./fieldScale";
 import type { Pose } from "../vendor/scientific-renderer";
 import { studyInputs, studyMetrics, refined } from "./experiment";
 import type { Catalog } from "./devices";
 import { devices } from "./analyticalDevices";
 import { derive } from "./derived";
 import { cellAt } from "./planarIndex";
-import { interpolate } from "./tetra";
-import { parse, triangleArea, type Project, type Result } from "./model";
+import { sliceIntegral } from "./inspection";
+import { interpolate, section } from "./tetra";
+import { pathSample, parse, triangleArea, type Project, type Result } from "./model";
 import { parseVolume, type Volume, type VolumeResult } from "./solid";
-import { prepare, validate } from "./project3";
+import { checks } from "./checks";
+import { prepare } from "./project3";
 import { resolve } from "./parameters";
 import { planarSolver, volumeSolver, runJob } from "./solver";
-import { tolerancePairs } from "./designStudy";
+import { budget, checkSettings, linkInputs, samples, sequential, type Settings } from "./studyAlgorithms";
 
 export type Source = Project | Volume | { format: "preset"; id: string; name: string };
 export type Axis = {
@@ -22,7 +25,15 @@ export type Axis = {
   max: number;
   integer?: boolean;
 };
-export type Range = { key: string; low: number; high: number; count: number; spacing: "Linear" | "Log" };
+export type Range = {
+  key: string;
+  low: number;
+  high: number;
+  count: number;
+  spacing: "Linear" | "Log" | "Custom";
+  values?: number[];
+  distribution?: "Uniform" | "Triangular" | "Log uniform";
+};
 export const methods = [
   "Sweep",
   "Design grid",
@@ -33,6 +44,9 @@ export const methods = [
 ] as const;
 export const previewModes = ["Geometry", "Mesh", "Field"] as const;
 export type StudyView = {
+  palette?: Palette;
+  vectors?: boolean;
+  materials?: boolean;
   mode: (typeof previewModes)[number];
   camera: string;
   pose?: Pose;
@@ -52,7 +66,7 @@ export const defaultView: StudyView = {
   position: 0.5,
   overlay: false,
 };
-export type Plan = {
+export type Plan = Settings & {
   view?: StudyView;
   version: 1;
   title: string;
@@ -67,7 +81,20 @@ export type Plan = {
   field?: {
     expression: string;
     unit: string;
-    mode: "Point" | "Mean" | "Minimum" | "Maximum";
+    mode:
+      | "Point"
+      | "Mean"
+      | "Minimum"
+      | "Maximum"
+      | "Integral"
+      | "Standard deviation"
+      | "Line integral"
+      | "Surface integral"
+      | "Flux"
+      | "Scalar overlap";
+    end?: [number, number];
+    normal?: number;
+    reference?: number;
     point: [number, number, number];
   };
   constraint: string;
@@ -94,6 +121,23 @@ export type StudyAdapter = {
 export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
   if (source.format !== "preset") {
     const inputs = studyInputs(source);
+    if (source.format === 2 && source.workbench?.kind === "ports") {
+      for (const [key, label, unit] of [
+        ["fill", "Fill cap", "%"],
+        ["first", "Mode A target", "%"],
+        ["radius", "Filter radius", "nm"],
+        ["offset", "Permittivity offset", ""],
+      ] as const) {
+        inputs.push({
+          key: label,
+          unit,
+          value: source.workbench[key],
+          set: (p, n) => {
+            if (p.format === 2) p.workbench![key] = n;
+          },
+        });
+      }
+    }
     if (!source.equations) {
       const optical =
         source.format === 2
@@ -127,7 +171,8 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
         } else
           source.media?.forEach((medium) => {
             if (key === "n" && (medium.model || medium.spectrum)) return;
-            if (source.background !== medium.id && !source.items.some((body) => body.medium === medium.id)) return;
+            if (source.background !== medium.id && !source.items.some((body) => body.medium === medium.id))
+              return;
             inputs.push({
               key: medium.name + " · " + label,
               unit,
@@ -176,19 +221,24 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
     };
     return {
       axes,
-      metrics: studyMetrics(source),
+      metrics:
+        source.format === 2 && source.workbench?.kind === "ports"
+          ? ["Worst target miss (pp)", "Initial loss", "Final loss", "Mean fill (%)"]
+          : studyMetrics(source),
       model,
       async solve(values, signal, status, monitor, describe, capture) {
         const p = model(values);
-        if (p.format === 3) {
-          const issues = validate(p);
-          if (issues.length) throw Error(issues[0].message);
-        }
+        const issue = checks(p, null).find((f) => f.severity === "Error");
+        if (issue) throw Error(issue.message);
+        if (p.format === 2 && (p.w <= 0 || p.h <= 0 || p.items.some((item) => item.w <= 0 || item.h <= 0)))
+          throw Error("Choose positive model dimensions.");
         const data =
           p.format === 2
             ? await planarSolver.run(p, "solve", signal, status)
             : await volumeSolver.run(p, "solve", signal, status);
-        const readings: Readings = Object.fromEntries("observables" in data ? data.observables : data.metrics);
+        const readings: Readings = Object.fromEntries(
+          "observables" in data ? data.observables : data.metrics,
+        );
         for (const field of data.fields) {
           const samples = ("cellValues" in field && field.cellValues) || field.values;
           readings["Peak |" + field.name + "| (" + field.unit + ")"] = samples.reduce(
@@ -203,21 +253,108 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
           let result = 0;
           if (monitor.mode === "Point") {
             const [x, y] = monitor.point;
-            result = "volumes" in data ? interpolate(data, samples, monitor.point) : samples[cellAt(data, [x, y])];
-          } else if (monitor.mode === "Mean") {
+            result =
+              "volumes" in data ? interpolate(data, samples, monitor.point) : samples[cellAt(data, [x, y])];
+          } else if (monitor.mode === "Line integral" && !("volumes" in data)) {
+            const path = pathSample({ ...data, fields: [field] }, 0, [
+              [monitor.point[0], monitor.point[1]],
+              monitor.end!,
+            ]);
+            let length = 0;
+            for (const [a, b, v] of path.segments) {
+              length += b - a;
+              result += v * (b - a);
+            }
+            if (!path.length || Math.abs(length - path.length) > 1e-6 * path.length)
+              throw Error("Keep the full line inside the model.");
+          } else if (["Surface integral", "Flux"].includes(monitor.mode) && "volumes" in data) {
+            const axis = monitor.normal ?? 2;
+            const cut = section(data, samples, axis, monitor.point[axis], false);
+            const exact = /^f([1-9]\d*)$/.exec(monitor.expression.trim());
+            const vectors = exact ? data.fields[+exact[1] - 1]?.vectors : undefined;
+            const reading = sliceIntegral(cut, [+(axis === 0), +(axis === 1), +(axis === 2)], vectors);
+            if (!reading.area) throw Error("Choose a plane through the interior of the mesh.");
+            if (monitor.mode === "Flux" && reading.flux === undefined)
+              throw Error("Select a single vector field, e.g. f2.");
+            result = monitor.mode === "Flux" ? reading.flux! : reading.integral;
+          } else if (monitor.mode === "Scalar overlap") {
+            const ref = data.fields[(monitor.reference ?? 1) - 1];
+            if (!ref) throw Error("Select a valid reference field index.");
+            let aa = 0,
+              bb = 0,
+              ab = 0;
+            for (let i = 0; i < data.cells.length; i++) {
+              if ("volumes" in data) {
+                const a = data.cells[i].map((j) => samples[j]),
+                  b = data.cells[i].map((j) => ref.values[j]);
+                const inner = (x: number[], y: number[]) =>
+                  (data.volumes[i] / 20) *
+                  (x.reduce((s, v) => s + v, 0) * y.reduce((s, v) => s + v, 0) +
+                    x.reduce((s, v, j) => s + v * y[j], 0));
+                aa += inner(a, a);
+                bb += inner(b, b);
+                ab += inner(a, b);
+              } else {
+                const w = triangleArea(data, i);
+                aa += samples[i] ** 2 * w;
+                bb += ref.values[i] ** 2 * w;
+                ab += samples[i] * ref.values[i] * w;
+              }
+            }
+            result = ab ** 2 / (aa * bb);
+          } else if (["Mean", "Integral", "Standard deviation"].includes(monitor.mode)) {
             let weight = 0;
             for (let i = 0; i < data.cells.length; i++) {
               const size = "volumes" in data ? data.volumes[i] : triangleArea(data, i);
               const value =
-                "volumes" in data ? data.cells[i].reduce((total, j) => total + samples[j], 0) / 4 : samples[i];
+                "volumes" in data
+                  ? data.cells[i].reduce((total, j) => total + samples[j], 0) / 4
+                  : samples[i];
               result += size * value;
               weight += size;
             }
-            result /= weight;
-          } else result = samples.reduce((a, b) => (monitor.mode === "Minimum" ? Math.min(a, b) : Math.max(a, b)));
+            if (monitor.mode !== "Integral") result /= weight;
+            if (monitor.mode === "Standard deviation") {
+              let variance = 0;
+              for (let i = 0; i < data.cells.length; i++) {
+                if ("volumes" in data) {
+                  const delta = data.cells[i].map((j) => samples[j] - result);
+                  variance +=
+                    (data.volumes[i] *
+                      (delta.reduce((a, b) => a + b, 0) ** 2 + delta.reduce((a, b) => a + b * b, 0))) /
+                    20;
+                } else variance += triangleArea(data, i) * (samples[i] - result) ** 2;
+              }
+              result = Math.sqrt(variance / weight);
+            }
+          } else
+            result = samples.reduce((a, b) => (monitor.mode === "Minimum" ? Math.min(a, b) : Math.max(a, b)));
           if (!Number.isFinite(result)) throw Error("Check the field expression and probe location.");
           readings["Field monitor"] = result;
         }
+        for (const [key, value] of Object.entries(data.scaledResidual ?? {}))
+          readings[key + " residual"] = value;
+        for (const [key, value] of Object.entries({
+          Heat: data.heatImbalance,
+          Charge: data.chargeImbalance,
+          Current: data.currentImbalance,
+        }))
+          if (value !== undefined) readings[key + " imbalance (%)"] = value;
+        if ("modal" in data && data.modal) {
+          const { left, outgoing } = data.modal;
+          outgoing.forEach(
+            ([re, im], i) =>
+              (readings[
+                (i < left ? "Reflected" : "Transmitted") +
+                  " mode " +
+                  (i < left ? i + 1 : i - left + 1) +
+                  " power"
+              ] = re ** 2 + im ** 2),
+          );
+        }
+        if (data.peakBytes) readings["Peak process memory (MiB)"] = data.peakBytes / 1048576;
+        if ("resources" in data && data.resources)
+          readings["Estimated memory (MiB)"] = data.resources.peakMiB;
         readings["Elements"] = data.cells.length;
         capture?.(data);
         return readings;
@@ -308,7 +445,15 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
             : id === "inverse"
               ? [
                   "inverse",
-                  { kind: "thermal", fill: inputs.fill, margin: 1, radius: 1, bias: 10, iterations: 8, target: 3 },
+                  {
+                    kind: "thermal",
+                    fill: inputs.fill,
+                    margin: 1,
+                    radius: 1,
+                    bias: 10,
+                    iterations: 8,
+                    target: 3,
+                  },
                 ]
               : ["ring", inputs];
       const response = await fetch("/api/section/" + route, {
@@ -338,7 +483,13 @@ export function defaultRange(axis: Axis): Range {
     : Math.abs(axis.value) * 0.1 || 1;
   const low = Math.max(axis.min, axis.value - delta),
     high = Math.min(axis.max, axis.value + delta);
-  return { key: axis.key, low, high, count: axis.integer ? Math.min(5, high - low + 1) : 5, spacing: "Linear" };
+  return {
+    key: axis.key,
+    low,
+    high,
+    count: axis.integer ? Math.min(5, high - low + 1) : 5,
+    spacing: "Linear",
+  };
 }
 
 export function newPlan(source: Source, adapter: StudyAdapter): Plan {
@@ -349,7 +500,8 @@ export function newPlan(source: Source, adapter: StudyAdapter): Plan {
     source,
     method: first.key === "$mesh" ? "Mesh convergence" : "Sweep",
     axes: [defaultRange(first)],
-    fixed: source.format === "preset" ? Object.fromEntries(adapter.axes.map((a) => [a.key, a.value])) : undefined,
+    fixed:
+      source.format === "preset" ? Object.fromEntries(adapter.axes.map((a) => [a.key, a.value])) : undefined,
     metric: adapter.metrics[0] ?? "",
     monitors: [],
     goal: "Minimize",
@@ -363,34 +515,39 @@ export function newPlan(source: Source, adapter: StudyAdapter): Plan {
 }
 
 export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
-  const { method, axes, draws, seed, field, view } = plan;
-  if (
-    view !== undefined &&
-    (!view ||
-      !previewModes.includes(view.mode) ||
-      (view.zoom !== undefined && (!Number.isFinite(view.zoom) || view.zoom < 0.5 || view.zoom > 6)) ||
-      (view.pose !== undefined &&
-        (!view.pose ||
-          ![view.pose.eye, view.pose.center, view.pose.up].every(
-            (p) => p && [p.x, p.y, p.z].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6),
-          ) ||
-          Math.hypot(
-            view.pose.eye.x - view.pose.center.x,
-            view.pose.eye.y - view.pose.center.y,
-            view.pose.eye.z - view.pose.center.z,
-          ) < 1e-6 ||
-          Math.hypot(view.pose.up.x, view.pose.up.y, view.pose.up.z) < 1e-6)) ||
-      !["iso", "x", "y", "z"].includes(view.camera) ||
-      !["Slice", "Surface", "Clip", "Isosurface", "Volume"].includes(view.display) ||
-      ![0, 1, 2].includes(view.axis) ||
-      !Number.isFinite(view.position) ||
-      view.position < 0 ||
-      view.position > 1 ||
-      typeof view.field !== "string" ||
-      view.field.length > 256 ||
-      typeof view.overlay !== "boolean")
-  )
-    throw Error("Invalid model view.");
+  checkSettings(plan);
+  const { method, axes, draws, seed, field } = plan;
+  for (const view of [plan.view, ...(plan.plots ?? []).map((p) => p.view)])
+    if (
+      view !== undefined &&
+      (!view ||
+        (view.palette !== undefined &&
+          (typeof view.palette !== "string" || !Object.hasOwn(palettes, view.palette))) ||
+        [view.vectors, view.materials].some((v) => v !== undefined && typeof v !== "boolean") ||
+        !previewModes.includes(view.mode) ||
+        (view.zoom !== undefined && (!Number.isFinite(view.zoom) || view.zoom < 0.5 || view.zoom > 6)) ||
+        (view.pose !== undefined &&
+          (!view.pose ||
+            ![view.pose.eye, view.pose.center, view.pose.up].every(
+              (p) => p && [p.x, p.y, p.z].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6),
+            ) ||
+            Math.hypot(
+              view.pose.eye.x - view.pose.center.x,
+              view.pose.eye.y - view.pose.center.y,
+              view.pose.eye.z - view.pose.center.z,
+            ) < 1e-6 ||
+            Math.hypot(view.pose.up.x, view.pose.up.y, view.pose.up.z) < 1e-6)) ||
+        !["iso", "x", "y", "z"].includes(view.camera) ||
+        !["Slice", "Surface", "Clip", "Isosurface", "Volume"].includes(view.display) ||
+        ![0, 1, 2].includes(view.axis) ||
+        !Number.isFinite(view.position) ||
+        view.position < 0 ||
+        view.position > 1 ||
+        typeof view.field !== "string" ||
+        view.field.length > 256 ||
+        typeof view.overlay !== "boolean")
+    )
+      throw Error("Invalid model view.");
   if (plan.fixed !== undefined) {
     if (
       plan.source.format !== "preset" ||
@@ -420,7 +577,27 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
       field.expression.length > 180 ||
       typeof field.unit !== "string" ||
       field.unit.length > 32 ||
-      !["Point", "Mean", "Minimum", "Maximum"].includes(field.mode) ||
+      ![
+        "Point",
+        "Mean",
+        "Minimum",
+        "Maximum",
+        "Integral",
+        "Standard deviation",
+        "Line integral",
+        "Surface integral",
+        "Flux",
+        "Scalar overlap",
+      ].includes(field.mode) ||
+      (field.mode === "Line integral" &&
+        (plan.source.format !== 2 ||
+          !Array.isArray(field.end) ||
+          field.end.length !== 2 ||
+          !field.end.every(Number.isFinite))) ||
+      (["Surface integral", "Flux"].includes(field.mode) &&
+        (plan.source.format !== 3 || ![0, 1, 2].includes(field.normal ?? 2))) ||
+      (field.mode === "Scalar overlap" &&
+        (!Number.isInteger(field.reference ?? 1) || (field.reference ?? 1) < 1)) ||
       !Array.isArray(field.point) ||
       field.point.length !== 3 ||
       !field.point.every(Number.isFinite))
@@ -440,7 +617,7 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
     ![plan.metric, plan.constraint, ...plan.monitors].every((k) => typeof k === "string" && k.length < 256) ||
     !Number.isInteger(draws) ||
     draws < 2 ||
-    draws > 100 ||
+    draws > budget ||
     !Number.isInteger(seed) ||
     seed < 0 ||
     seed > 4294967295
@@ -449,9 +626,9 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
   if (
     !Array.isArray(axes) ||
     axes.length < 1 ||
-    axes.length > 2 ||
+    axes.length > adapter.axes.length ||
     new Set(axes.map((a) => a.key)).size !== axes.length ||
-    (method === "Design grid" && axes.length !== 2) ||
+    (method === "Design grid" && axes.length < 2) ||
     (!["Design grid", "Optimize", "Monte Carlo"].includes(method) && axes.length !== 1)
   )
     throw Error("Choose distinct inputs for each axis.");
@@ -460,10 +637,11 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
     if (
       !axis ||
       (method === "Mesh convergence") !== (a.key === "$mesh") ||
-      !["Linear", "Log"].includes(a.spacing) ||
+      !["Linear", "Log", "Custom"].includes(a.spacing) ||
+      (a.distribution !== undefined && !["Uniform", "Triangular", "Log uniform"].includes(a.distribution)) ||
       !Number.isInteger(a.count) ||
       a.count < 2 ||
-      a.count > 100 ||
+      a.count > budget ||
       ![a.low, a.high].every(Number.isFinite) ||
       a.low >= a.high ||
       a.low < axis.min ||
@@ -471,8 +649,24 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
       (axis.integer && (!Number.isInteger(a.low) || !Number.isInteger(a.high)))
     )
       throw Error("Choose valid bounds with minimum below maximum.");
-    if (method !== "Monte Carlo" && a.spacing === "Log" && a.low <= 0)
-      throw Error("Log spacing requires positive bounds.");
+    if (sequential(plan) && (axis.integer || a.spacing !== "Linear" || !plan.metric))
+      throw Error("Adaptive searches require continuous linear axes and a monitor.");
+    if (method === "Monte Carlo" || (sequential(plan) && method === "Optimize")) return [];
+    if (a.spacing === "Custom" && method !== "Sensitivity") {
+      if (
+        !Array.isArray(a.values) ||
+        a.values.length !== a.count ||
+        a.values[0] !== a.low ||
+        a.values.at(-1) !== a.high ||
+        a.values.some(
+          (v, i, list) =>
+            !Number.isFinite(v) || (axis.integer && !Number.isInteger(v)) || (i > 0 && v <= list[i - 1]),
+        )
+      )
+        throw Error("Check custom samples.");
+      return a.values;
+    }
+    if (a.spacing === "Log" && a.low <= 0) throw Error("Log spacing requires positive bounds.");
     const n = method === "Sensitivity" ? 2 : a.count;
     const points = Array.from({ length: n }, (_, i) => {
       const t = i / (n - 1);
@@ -481,34 +675,31 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
           ? a.low
           : i === n - 1
             ? a.high
-            : method !== "Monte Carlo" && a.spacing === "Log"
+            : a.spacing === "Log"
               ? Math.exp(Math.log(a.low) * (1 - t) + Math.log(a.high) * t)
               : a.low + (a.high - a.low) * t;
       return axis.integer ? Math.round(v) : v;
     });
-    if (method !== "Monte Carlo" && new Set(points).size !== n)
-      throw Error("Reduce samples to avoid repeated settings.");
+    if (new Set(points).size !== n) throw Error("Reduce samples to avoid repeated settings.");
     return points;
   });
-  if (method === "Monte Carlo")
-    return tolerancePairs(
-      axes.map(() => [0, 1]),
-      draws,
-      seed,
-    ).map((pair) =>
-      Object.fromEntries(
-        axes.map((a, i) => [
-          a.key,
-          adapter.axes.find((axis) => axis.key === a.key)?.integer
-            ? a.low + Math.floor(pair[i] * (a.high - a.low + 1))
-            : a.low + pair[i] * (a.high - a.low),
-        ]),
-      ),
+  let points: Readings[] = [{}];
+  if (method === "Monte Carlo" || (sequential(plan) && method === "Optimize")) {
+    points = samples(
+      plan,
+      adapter.axes,
+      method === "Monte Carlo" ? draws : Math.min(draws, Math.max(3, axes.length + 1)),
     );
-  if (lists[0].length * (lists[1]?.length ?? 1) > 100) throw Error("Choose at most 100 combinations.");
-  return (lists[1] ?? [0]).flatMap((y) =>
-    lists[0].map((x) => (axes.length === 2 ? { [axes[0].key]: x, [axes[1].key]: y } : { [axes[0].key]: x })),
-  );
+  } else {
+    if (lists.reduce((n, list) => n * list.length, 1) > budget)
+      throw Error("Choose at most 10,000 combinations.");
+    lists.forEach((list, i) => {
+      points = list.flatMap((v) => points.map((point) => ({ ...point, [axes[i].key]: v })));
+    });
+  }
+  if (sequential(plan) && (draws <= points.length || draws > 500))
+    throw Error("Choose a budget above the initial sample count and at most 500.");
+  return points.map((point) => linkInputs(plan, adapter.axes, point));
 }
 
 export function readPlan(text: string, catalog?: Catalog): Plan {

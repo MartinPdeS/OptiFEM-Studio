@@ -6,7 +6,7 @@ import { numeric, triangleArea, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
 export function sampleAt(host: Element, text = "", value?: number, position?: number[]) {
-  host.closest(".work2,.work3")?.dispatchEvent(
+  host.closest(".work2,.work3,.study-builder")?.dispatchEvent(
     new CustomEvent("field-sample", {
       detail: { text, value, position },
     }),

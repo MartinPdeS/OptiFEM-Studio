@@ -9,6 +9,7 @@ export function derive(fields: Scalar[], expression: string, name: string, unit:
     abs: Math.abs,
     sqrt: Math.sqrt,
     log: Math.log,
+    log10: Math.log10,
     exp: Math.exp,
     sin: Math.sin,
     cos: Math.cos,

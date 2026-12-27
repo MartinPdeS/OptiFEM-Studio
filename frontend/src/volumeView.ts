@@ -69,6 +69,7 @@ export function volumeFigure(
     grid: boolean;
     frame: boolean;
     palette: string;
+    useSelectedPalette?: boolean;
     paths: boolean;
     sliceFlow?: boolean;
     isolines?: boolean;
@@ -124,7 +125,7 @@ export function volumeFigure(
     !!field?.name.startsWith("Δ ") ||
     (!!options.range && options.range[0] < 0 && options.range[1] > 0);
   const limit = Math.max(Math.abs(low), Math.abs(high));
-  const palette = signed
+  const palette = signed && !options.useSelectedPalette
     ? automaticPalette(field?.name ?? "",true)
     : Object.hasOwn(palettes, options.palette)
       ? (options.palette as Palette)

@@ -1,6 +1,7 @@
 """Independent Studio browser scenarios. Run this file with -k to select a workflow."""
 
 import base64
+import csv
 import os
 import gzip
 import json
@@ -13,13 +14,14 @@ from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 import pytest
 
-url = "http://127.0.0.1:8052/?volume"
+port = int(os.environ.get("STUDIO_TEST_PORT", "8052"))
+url = f"http://127.0.0.1:{port}/?volume"
 
 
 @pytest.fixture(scope="session")
 def browser():
     """Launch a local Studio server and browser for the selected scenarios."""
-    server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", "8052"])
+    server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", str(port)])
     try:
         for attempt in range(60):
             assert server.poll() is None
@@ -87,7 +89,7 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 13
+    assert cards.count() == 22
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
@@ -97,8 +99,8 @@ def test_study_gallery(*, page):
         builder = page.get_by_role("dialog", name="Study builder")
         builder.get_by_text(f"· {samples} samples", exact=False).wait_for()
         assert builder.locator(".studio-home img").evaluate("img => img.decode().then(() => img.naturalWidth > 0)")
-        assert builder.get_by_role("button", name="Run study").is_enabled()
-        builder.get_by_role("heading", name="Monitors", exact=True).wait_for()
+        assert builder.get_by_role("button", name="Start run").is_enabled()
+        builder.get_by_role("heading", name="Measurements", exact=True).wait_for()
         builder.locator(".cad canvas" if "3D" in caption else ".variant-preview").wait_for()
         assert not builder.locator(".system-figure").count()
         builder.get_by_role("button", name="Return to gallery").click()
@@ -110,19 +112,26 @@ def test_study_gallery(*, page):
     page.get_by_text("Open a study created from a 2D or 3D editor model.").wait_for()
     assert page.evaluate("key => localStorage.getItem(key)", key) == payload
     page.goto(base + "?study=thermal-vias")
-    assert builder.locator(".study-rail button").count() == 2
+    assert builder.locator(".study-inspector").is_visible()
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     results = builder.get_by_role("button", name="Expand results", exact=True)
     model = builder.get_by_role("button", name="Expand model", exact=True)
-    model.wait_for()
-    assert not results.count()
-    assert builder.locator(".run-plan").is_visible()
-    model.click()
-    assert not builder.locator(".run-plan").is_visible()
+    slot = builder.locator(".plot-slot").first
+    slot.get_by_title("Fullscreen").click()
+    assert slot.get_attribute("data-full") == "true"
     page.keyboard.press("Escape")
+    assert slot.get_attribute("data-full") == "false"
     builder.locator(".run-plan").wait_for()
     builder.locator(".study-cad").wait_for()
-    builder.get_by_role("button", name="Run study").click()
+    for panel in ("Parameters", "Monitors"):
+        button = builder.get_by_role("button", name=panel, exact=True)
+        button.click()
+        assert not builder.get_by_role("heading", name=panel, exact=True).is_visible()
+        button.click()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 21 samples").wait_for(timeout=90000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
     assert builder.locator(".study-series circle").count() == 21
     builder.get_by_label("Via 1 · X preview").fill("0.5")
     builder.get_by_text("Sample 11 / 21").wait_for()
@@ -130,11 +139,6 @@ def test_study_gallery(*, page):
     builder.get_by_text("Sample 10 / 21").wait_for()
     builder.get_by_role("button", name="Next sample").click()
     assert builder.locator("tbody tr").count() == 21
-    for panel in ("Parameters", "Monitors"):
-        button = builder.get_by_role("button", name=panel, exact=True)
-        button.click()
-        assert not builder.get_by_role("heading", name=panel, exact=True).is_visible()
-        button.click()
     for width in (320, 390, 740, 950, 1280):
         page.set_viewport_size({"width": width, "height": 800})
         assert builder.evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -151,6 +155,407 @@ def test_study_gallery(*, page):
         assert builder.get_by_text("Sample 11 / 21").is_visible()
 
 
+def test_study_jobs(*, page):
+    """Continue outside the editor, compare runs, reuse readings and apply a failure threshold."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("4")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_role("button", name="Return to gallery").click()
+    page.locator('[href="/?study=current-bottleneck"]').click()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.get_by_text("Completed · 4/4").wait_for(timeout=60000)
+    page.once("dialog", lambda dialog: dialog.accept())
+    builder.get_by_role("button", name="Reproduce").click()
+    assert builder.get_by_label("Samples", exact=True).input_value() == "4"
+    builder.get_by_text("Execution ·", exact=False).first.click()
+    builder.get_by_label("Reuse matching readings").check()
+    sockets = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.locator(".run-inspection").get_by_text("Reused 4 readings").wait_for()
+    assert not sockets
+    builder.get_by_role("button", name="Compare with selected run", exact=True).last.click()
+    builder.get_by_text("Matching inputs · Δ 0", exact=False).wait_for()
+    assert builder.locator(".study-dashboard").is_visible()
+    builder.get_by_role("button", name="Clear", exact=True).click()
+    page.goto(url.split("?")[0] + "?study=sphere-spectrum")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_role("button", name="Solve one sample").click()
+    builder.get_by_text("Sample solved · Choose measurements").wait_for(timeout=60000)
+    mismatch = float(builder.locator("tbody td").last.inner_text())
+    assert ("Failed" in builder.locator("tbody").inner_text()) == (mismatch > 1)
+
+
+def test_study_snapshots(*, page):
+    """Queue two different definitions, then inspect each without replacing the draft."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    pending = []
+    page.route("**/api/runtime", lambda route: pending.append(route))
+    for title, count in (("Coarse", 2), ("Fine", 3)):
+        builder.get_by_role("button", name="Edit study", exact=True).click()
+        builder.get_by_label("Study name").fill(title)
+        box = builder.get_by_label("Samples", exact=True)
+        box.fill(str(count))
+        box.blur()
+        builder.get_by_role("button", name="Open study", exact=True).click()
+        builder.get_by_role("button", name="Start run").click()
+        assert builder.locator(".study-inspector").is_visible()
+        assert not box.count()
+        assert builder.get_by_label("Run progress").get_attribute("max") == str(count)
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Study name").fill("Next draft")
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    assert len(pending) == 1
+    pending[0].continue_()
+    page.unroute("**/api/runtime")
+    for title, count in (("Coarse", 2), ("Fine", 3)):
+        entry = builder.get_by_role("article", name=title)
+        entry.get_by_text(f"Completed · {count}/{count}").wait_for(timeout=60000)
+        entry.get_by_role("button", name="Analyze", exact=True).click()
+        builder.get_by_role("button", name="Samples", exact=True).click()
+        assert builder.locator("tbody tr").count() == count
+        assert not builder.get_by_label("Samples", exact=True).count()
+        builder.get_by_role("button", name="Runs", exact=True).click()
+
+    builder.get_by_role("dialog", name="Runs").get_by_role("button", name="Close", exact=True).click()
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    assert builder.get_by_label("Study name").input_value() == "Next draft"
+    assert builder.get_by_label("Samples", exact=True).input_value() == "3"
+
+
+def test_study_adjoint(*, page):
+    """Check that the 2D study drives a genuine port optimization and preserves its fields."""
+    page.goto(url.split("?")[0] + "?study=adjoint-splitter")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("2")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 2 samples").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
+    with page.expect_download() as exported:
+        builder.get_by_role("button", name="Export CSV", exact=True).click()
+    rows = list(csv.DictReader(exported.value.path().read_text().splitlines()))
+    assert len(rows) == 2
+    for row in rows:
+        assert float(row["Final loss"]) < float(row["Initial loss"])
+        assert float(row["Mean fill (%)"]) <= float(row["Fill cap %"]) + 1e-6
+    builder.get_by_role("button", name="Field", exact=True).click()
+    builder.get_by_role("button", name="Pin field", exact=True).click()
+    builder.get_by_role("button", name="Previous sample").click()
+    builder.get_by_role("button", name="Solve for field").click()
+    builder.get_by_label("Subtract", exact=False).check(timeout=60000)
+    builder.get_by_text("Field difference", exact=False).wait_for()
+
+
+def test_study_grid_axes(*, page):
+    """Inspect locked input definitions and transpose completed grid plots."""
+    page.goto(url.split("?")[0] + "?study=bridge-map")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    cards = builder.locator(".study-parameter")
+    second = cards.nth(1).locator(".parameter-heading")
+    second.click()
+    for box in builder.get_by_label("Samples", exact=True).all():
+        box.fill("2")
+        box.blur()
+    builder.get_by_label("Samples", exact=True).last.fill("3")
+    builder.get_by_label("Samples", exact=True).last.blur()
+    second.click()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.evaluate("""root => {
+        window.gridFrames = {};
+        new MutationObserver(() => {
+            const panel = root.querySelector(".plot-panel");
+            const progress = root.querySelector(".analysis-tools");
+            if (!panel || !progress) return;
+            const count = progress.dataset.count;
+            window.gridFrames[count] = [panel.dataset.kind,
+                                        panel.querySelectorAll("svg polygon").length];
+        }).observe(root, {childList:true, subtree:true, attributes:true});
+    }""")
+    pending = []
+    page.route("**/api/runtime", lambda route: pending.append(route))
+    output = builder.locator(".study-output")
+    scroll = output.evaluate("el => {el.scrollTop = 90; return el.scrollTop}")
+    with page.expect_request("**/api/runtime"):
+        builder.get_by_role("button", name="Start run").click()
+    assert builder.locator(".study-inspector").is_visible()
+    assert output.evaluate("el => el.scrollTop") == scroll
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    second.click()
+    assert second.get_attribute("aria-expanded") == "true"
+    samples = cards.nth(1).get_by_label("Samples", exact=True)
+    assert samples.is_enabled()
+    samples.fill("5")
+    samples.blur()
+    assert builder.get_by_label("Planned sample", exact=True).locator("option:enabled").count() == 10
+    second.press("Enter")
+    assert second.get_attribute("aria-expanded") == "false"
+    footer = builder.locator(".studio-footer")
+    footer.get_by_role("button", name="Queue").click()
+    footer.get_by_role("region", name="Queue").get_by_text("Queued · 0 / 6").wait_for()
+    page.keyboard.press("Escape")
+    assert builder.is_visible() and not footer.locator(".console").count()
+    second.click()
+    builder.get_by_label("Samples", exact=True).last.fill("3")
+    builder.get_by_label("Samples", exact=True).last.blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.locator(".plot-panel").first.wait_for()
+    assert pending
+    for route in pending:
+        route.continue_()
+    page.unroute("**/api/runtime")
+    builder.locator('.analysis-tools[data-count="6"]').get_by_text("Completed", exact=False).wait_for(timeout=60000)
+    panel = builder.locator(".plot-panel").first
+    frames = page.evaluate("window.gridFrames")
+    assert frames["1"] == ["Surface", 0]
+    assert frames["4"] == frames["5"] == ["Surface", 1]
+    assert frames["6"] == ["Surface", 2]
+    assert panel.locator("svg circle, svg text, svg polyline").count() == 0
+    assert "Peak temperature (K)" in panel.locator("polygon title").first.text_content()
+    footer.get_by_role("button", name="Diagnostics").click()
+    assert "tetrahedra" in footer.get_by_role("region", name="Diagnostics").inner_text()
+    footer.get_by_role("button", name="Minimize Diagnostics").click()
+    panel.locator("polygon").first.hover()
+    assert "Peak temperature (K)" in footer.locator(".context-help").inner_text()
+    with page.expect_download() as exported:
+        panel.get_by_role("button", name="SVG").click()
+    svg = exported.value.path().read_text()
+    assert svg.count("<polygon") == 2 and "<circle" not in svg and "<text" not in svg
+    assert not builder.locator(".study-map").count()
+    assert panel.locator("svg").bounding_box()["height"] <= 220
+    builder.get_by_role("button", name="Plot controls", exact=True).click()
+    panel.get_by_role("button", name="Expand", exact=True).click()
+    assert panel.locator("svg").bounding_box()["height"] > 220
+    panel.get_by_role("button", name="Compact", exact=True).click()
+    x = panel.get_by_label("Plot X")
+    y = panel.get_by_label("Plot Y")
+    assert x.locator("option").count() == y.locator("option").count() == 2
+    for kind in ("Surface", "Heatmap", "Contour"):
+        panel.get_by_label("Plot type").select_option(kind)
+        x.select_option("voltage")
+        assert y.input_value() == "Neck · Y"
+        assert panel.locator("svg polygon" if kind == "Surface" else "svg circle").count() == (2 if kind == "Surface" else 6)
+        y.select_option("voltage")
+        assert x.input_value() == "Neck · Y"
+        panel.get_by_label("Plot reading").select_option("Joule power (W)")
+        assert panel.locator("svg polygon" if kind == "Surface" else "svg circle").count() == (2 if kind == "Surface" else 6)
+
+
+def test_study_activity(*, page):
+    """Use the shared editor footer from both study views."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    footer = builder.locator(".studio-footer")
+    help_text = footer.get_by_role("status", name="Context help")
+    builder.get_by_role("button", name="Start run").hover()
+    assert "planned samples" in help_text.inner_text()
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Dashboard layout").focus()
+    assert "Arrange plots" in help_text.inner_text()
+    assert "Joule heating" in footer.locator(".physics-mark").inner_text()
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_text("Verification ·", exact=False).click()
+    builder.get_by_role("button", name="Add limit").click()
+    builder.get_by_label("Threshold", exact=True).fill("300")
+    builder.get_by_label("Threshold", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
+    assert builder.locator(".study-inspector").is_visible()
+    footer.get_by_role("button", name="Console").click()
+    console = footer.get_by_role("region", name="Console")
+    assert "Completed 3 samples" in console.inner_text()
+    assert console.locator("time").count() >= 2
+    builder.locator(".study-run-status").click()
+    builder.get_by_role("dialog", name="Runs").get_by_role("button", name="Close", exact=True).click()
+    footer.get_by_role("button", name="Diagnostics").click()
+    diagnostics = footer.get_by_role("region", name="Diagnostics")
+    assert "Triangle quality" in diagnostics.inner_text()
+    assert "1 passed · 2 failed · 0 unchecked" in diagnostics.inner_text()
+    diagnostics.get_by_role("button", name="Inspect next failed sample").click()
+    assert "Sample 1" in diagnostics.inner_text() and "Triangle quality" not in diagnostics.inner_text()
+    builder.get_by_role("button", name="Samples", exact=True).click()
+    assert diagnostics.is_visible()
+    page.keyboard.press("Escape")
+    assert not diagnostics.is_visible()
+    assert builder.get_by_role("button", name="Samples", exact=True).get_attribute("aria-pressed") == "true"
+    for width in (320, 390, 960):
+        page.set_viewport_size({"width":width, "height":800})
+        assert footer.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight+1")
+
+
+def test_study_dashboard_layout(*, page):
+    """Design, export and run a two-panel dashboard before any sample is solved."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    layout = builder.get_by_label("Dashboard layout")
+    slots = builder.locator(".plot-slot")
+    assert slots.count() == 4 and builder.locator(".study-parameter").count()
+    for name, count in (("Single", 1), ("Horizontal", 2), ("Vertical", 2), ("Focus", 3), ("Grid", 4)):
+        layout.select_option(name)
+        assert slots.count() == count
+    slots.nth(1).get_by_title("Panel settings").click()
+    builder.get_by_label("Plot title").fill("Temperature")
+    slots.nth(1).get_by_title("Duplicate").click()
+    builder.get_by_label("Plot title").fill("Distribution")
+    builder.get_by_label("Plot type").select_option("Histogram")
+    builder.get_by_title("Move earlier").click()
+    assert builder.get_by_label("Plot title").input_value() == "Distribution"
+    slots.last.get_by_title("Remove plot").click()
+    slots.last.get_by_role("button", name="Add plot").click()
+    picker = builder.locator(".plot-picker")
+    assert not picker.get_by_text("Heatmap", exact=True).count()
+    picker.get_by_text("Solved field").click()
+    slots.last.get_by_role("button", name="Solve for field").click()
+    slots.last.get_by_label("Displayed field").wait_for(timeout=30000)
+    slots.last.get_by_label("Color scale").select_option("Viridis")
+    slots.first.locator(".variant-preview").wait_for()
+    assert slots.last.locator(".study-legend").count()
+    with page.expect_download() as exported:
+        builder.get_by_role("button", name="Export study").click()
+    saved = json.loads(exported.value.path().read_text())
+    assert saved["layout"] == "Grid"
+    assert saved["plots"][3]["view"]["palette"] == "Viridis"
+    assert [plot["title"] for plot in saved["plots"][1:3]] == ["Temperature", "Distribution"]
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
+    assert slots.locator(".plot-panel svg").count() == 2
+    assert slots.last.get_by_label("Color scale").input_value() == "Viridis"
+    assert not slots.get_by_title("Remove plot").count()
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    slots.nth(1).locator("[draggable=true]").drag_to(slots.nth(2).locator(".slot-bar"))
+    assert slots.nth(1).locator(".slot-bar strong").inner_text() == "Distribution"
+    slots.last.get_by_title("Replace plot").click()
+    picker.get_by_text("Sample table").click()
+    assert builder.locator(".study-table tbody tr").count() == 3
+    slots.last.locator("tbody button").first.click()
+    builder.get_by_text("Sample 1 / 3").wait_for()
+    page.set_viewport_size({"width": 390, "height": 780})
+    assert builder.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
+def test_study_dashboard(*, page):
+    """Run a custom sweep, restore a checkpoint and export reproducible results."""
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_role("combobox", name="Spacing", exact=True).select_option("Custom")
+    values = builder.locator(".study-parameter textarea")
+    values.fill("0 V, invalid")
+    values.blur()
+    assert values.input_value() == "0 V, invalid"
+    values.fill("-2 V, 0 V, 500 mV, 2 V")
+    values.blur()
+    assert builder.get_by_label("Planned sample", exact=True).locator("option:enabled").count() == 4
+    builder.get_by_text("Execution ·", exact=False).first.click()
+    builder.get_by_label("Parallel solves").select_option("2")
+    builder.get_by_text("Derived measurements ·", exact=False).click()
+    builder.get_by_role("button", name="Add measurement").click()
+    builder.get_by_label("Measurement name").fill("Offset from 500 K (K)")
+    builder.get_by_label("Measurement formula").fill("f1 - 500")
+    builder.get_by_text("Verification ·", exact=False).click()
+    builder.get_by_role("button", name="Add limit").click()
+    builder.get_by_label("Threshold", exact=True).fill("500")
+    builder.get_by_label("Threshold", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 4 samples").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
+    assert "Passed" in builder.locator("tbody tr").nth(1).inner_text()
+    assert builder.locator("tbody tr").count() == 4
+    page.reload()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.get_by_role("button", name="Analyze", exact=True).first.click()
+    builder.get_by_role("button", name="Samples", exact=True).click()
+    builder.locator("tbody tr").first.wait_for()
+    assert builder.locator("tbody tr").count() == 4
+    builder.get_by_role("button", name="Dashboard", exact=True).click()
+    panel = builder.locator(".plot-panel").first
+    builder.get_by_role("button", name="Plot controls", exact=True).click()
+    assert not {"Surface", "Heatmap", "Contour"}.intersection(panel.locator("option").all_text_contents())
+    panel.get_by_text("Plot formula", exact=True).click()
+    panel.get_by_label("Plot formula", exact=True).fill("f1 - 273.15")
+    panel.get_by_label("Plot unit", exact=True).fill("°C")
+    assert "°C" in panel.locator("svg").text_content()
+    assert not panel.locator("[role=alert]").count()
+    panel.get_by_role("button", name="Clear formula").click()
+    panel.get_by_label("Plot reading").select_option("Offset from 500 K (K)")
+    for kind in ("Histogram", "Box", "Pareto", "Convergence", "Parallel", "Scatter", "Line"):
+        panel.get_by_label("Plot type").select_option(kind)
+        assert panel.locator("svg").is_visible()
+    panel.get_by_text("Overlapping markers", exact=False).wait_for()
+    panel.locator("circle").first.click()
+    builder.get_by_text("Sample 4 / 4").wait_for()
+    panel.locator("circle").first.click()
+    builder.get_by_text("Sample 1 / 4").wait_for()
+    panel.get_by_label("Plot X").select_option("Left voltage")
+    assert panel.locator("circle").count() == 4
+    with page.expect_download() as svg:
+        panel.get_by_role("button", name="SVG").click()
+    assert "<polyline" in svg.value.path().read_text()
+    builder.get_by_role("button", name="Report", exact=True).click()
+    report = page.get_by_role("dialog", name="Study report")
+    report.get_by_label("Report notes").fill("<b>test</b>")
+    with page.expect_download() as html:
+        report.get_by_role("button", name="HTML", exact=True).click()
+    assert "&lt;b&gt;test" in html.value.path().read_text()
+    with page.expect_download() as result:
+        report.get_by_role("button", name="JSON", exact=True).click()
+    snapshot = json.loads(result.value.path().read_text())
+    assert snapshot["run"]["count"] == 4
+    assert snapshot["run"]["runtime"]["engine"]
+    assert snapshot["rows"][2]["point"]["Left voltage"] == 0.5
+    for sample in snapshot["rows"]:
+        metrics = sample["metrics"]
+        assert metrics["Offset from 500 K (K)"] == pytest.approx(metrics["Peak temperature (K)"] - 500)
+    with page.expect_download() as script:
+        report.get_by_role("button", name="Python", exact=True).click()
+    subprocess.run([sys.executable, script.value.path()], check=True, timeout=60)
+
+
+def test_study_sampling(*, page):
+    """Exercise high-dimensional plans, refinement and sequential sampling."""
+    page.goto(url.split("?")[0] + "?study=strip-tolerance")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_role("button", name="Add parameter").click()
+    assert builder.locator(".parameter-heading").count() == 3
+    for design in ("Latin hypercube", "Sobol"):
+        builder.get_by_role("combobox", name="Sampling", exact=True).select_option(design)
+        assert builder.get_by_label("Planned sample", exact=True).locator("option:enabled").count() == 48
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("combobox", name="Sampling", exact=True).select_option("Adaptive sweep")
+    builder.get_by_label("Budget", exact=True).fill("5")
+    builder.get_by_label("Budget", exact=True).blur()
+    builder.get_by_text("Verification ·", exact=False).click()
+    builder.get_by_label("Mesh check per sample").check()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 5 samples").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
+    assert len(set(builder.locator("tbody tr td:nth-child(3)").all_text_contents())) == 5
+    assert "Unchecked" not in builder.locator("tbody").inner_text()
+
+
 def test_study_insights(*, page):
     """Preview real inputs, resume a partial sweep and compare readings by original sample ID."""
     base = url.split("?")[0]
@@ -160,6 +565,7 @@ def test_study_insights(*, page):
     page.get_by_label("Search examples").fill("joule power")
     page.locator(".study-card").click()
     builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     headers = builder.locator(".parameter-heading")
     assert headers.first.get_attribute("aria-expanded") == "true"
     assert headers.last.get_attribute("aria-expanded") == "false"
@@ -171,26 +577,36 @@ def test_study_insights(*, page):
     assert planned.locator("option").count() == 25
     assert builder.get_by_role("slider").evaluate_all("els => els.map(el => +el.value)") == [0.7, 3]
     page.goto(base + "?study=strip-tolerance")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     draws = planned.locator("option").all_text_contents()
     page.reload()
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     planned.wait_for()
     assert draws == planned.locator("option").all_text_contents()
     page.goto(base + "?study=current-bottleneck")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_label("Samples", exact=True).fill("5")
     builder.get_by_label("Samples", exact=True).blur()
     builder.get_by_label("Planned sample positions").click()
     assert planned.input_value() == "2"
     assert builder.get_by_role("slider").input_value() == "0"
-    builder.get_by_role("button", name="Run study").click()
-    builder.locator("tbody tr").first.wait_for(timeout=30000)
-    builder.get_by_role("button", name="Stop study").click()
-    resume = builder.get_by_role("button", name="Resume study")
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.get_by_label("Latest readings").locator("dd").first.wait_for(timeout=30000)
+    builder.locator(".study-runs-view").get_by_role("button", name="Pause").click()
+    resume = builder.get_by_role("button", name="Resume")
     resume.wait_for()
+    builder.get_by_role("dialog", name="Runs").get_by_role("button", name="Close", exact=True).click()
+    builder.get_by_role("button", name="Samples", exact=True).click()
     retained = builder.locator("tbody tr").all_inner_texts()
+    builder.get_by_role("button", name="Runs", exact=True).click()
     sockets = []
     page.on("websocket", lambda socket: sockets.append(socket.url))
     resume.click()
-    builder.get_by_text("Completed 5 samples").wait_for(timeout=60000)
+    builder.locator(".run-inspection").get_by_text("Completed 5 samples").wait_for(timeout=60000)
+    builder.get_by_role("dialog", name="Runs").get_by_role("button", name="Close", exact=True).click()
+    builder.get_by_role("button", name="Samples", exact=True).click()
     assert len(sockets) == 5 - len(retained)
     original = builder.locator("tbody tr").all_inner_texts()
     assert original[:len(retained)] == retained
@@ -215,6 +631,7 @@ def test_study_insights(*, page):
     with page.expect_download() as exported:
         builder.get_by_text("Export CSV").click()
     assert [float(line.split(",")[0]) for line in exported.value.path().read_text().splitlines()[1:]] == [-2, -1, 0, 1, 2]
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_label("Samples", exact=True).fill("3")
     builder.get_by_label("Samples", exact=True).blur()
     assert not resume.count() and not builder.locator("tbody").count()
@@ -225,6 +642,7 @@ def test_small_study_variations(*, page):
     """Keep tiny changes near a nonzero offset in proportion and preserve the original readings."""
     page.goto(url.split("?")[0] + "?study=current-bottleneck")
     builder = page.get_by_role("dialog", name="Study builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_label("Samples", exact=True).fill("3")
     builder.get_by_label("Samples", exact=True).blur()
     builder.get_by_role("checkbox", name="Field monitor", exact=True).check()
@@ -233,8 +651,10 @@ def test_small_study_variations(*, page):
     builder.get_by_role("combobox", name="Monitor", exact=True).select_option("Field monitor")
     builder.get_by_role("button", name="Solve one sample").click()
     builder.get_by_text("Sample solved · Choose measurements").wait_for(timeout=60000)
-    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 3 samples").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
     ticks = builder.locator('.study-series text[text-anchor="end"]')
     assert len(set(ticks.all_text_contents())) == 3
     points = builder.locator(".study-series circle")
@@ -254,8 +674,13 @@ def test_study_builder(*, page, dimension):
     """Preserve sampled inputs in independent project and gallery copies."""
     base = url.split("?")[0]
     page.goto(base + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
-    page.get_by_role("group", name="Workspace", exact=True).get_by_role("button", name="Studies", exact=True).click()
-    builder = page.get_by_role("dialog", name="Study builder")
+    with page.expect_popup() as popup:
+        page.get_by_role("button", name="Create study", exact=True).click()
+    designer = popup.value
+    assert not page.locator(".study-builder").count()
+    builder = designer.locator(".study-builder")
+    builder.get_by_role("button", name="Open study", exact=True).wait_for()
+    assert not builder.get_by_role("button", name="Start run").count()
     builder.get_by_label("Study name").fill("Probe sweep")
     if dimension == 3:
         canvas = builder.locator(".cad canvas")
@@ -266,7 +691,8 @@ def test_study_builder(*, page, dimension):
     views = builder.get_by_role("group", name="Model view")
     views.get_by_role("button", name="Mesh").click()
     builder.get_by_role("button", name="Build mesh").click()
-    builder.get_by_text("tetrahedra" if dimension == 3 else "triangles", exact=False).wait_for(timeout=30000)
+    cells = "tetrahedra" if dimension == 3 else "triangles"
+    builder.locator("small").filter(has_text="nodes ·").filter(has_text=cells).wait_for(timeout=30000)
     if dimension == 3:
         builder.get_by_title("Look along z", exact=True).click()
     else:
@@ -278,8 +704,10 @@ def test_study_builder(*, page, dimension):
     builder.get_by_label("Expression", exact=True).fill("f1 * 0 + 2")
     builder.get_by_role("combobox", name="Measure", exact=True).select_option("Mean")
     builder.get_by_role("combobox", name="Monitor", exact=True).select_option("Field monitor")
-    builder.get_by_role("button", name="Run study").click()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 2 samples").wait_for(timeout=60000)
+    builder.get_by_role("button", name="Samples", exact=True).click()
     assert builder.locator("tbody tr").count() == 2
     assert float(builder.locator("tbody td").last.inner_text()) == pytest.approx(2)
     views.get_by_role("button", name="Field").click()
@@ -299,11 +727,12 @@ def test_study_builder(*, page, dimension):
     builder.get_by_role("button", name="Solve for field").click()
     field.wait_for(timeout=30000)
     assert builder.locator("tbody tr").count() == 2
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_role("button", name="Keep in project").click()
     builder.get_by_text("Study kept", exact=False).wait_for()
     builder.get_by_role("button", name="Publish to gallery").click()
     builder.get_by_text("Saved in this browser", exact=False).wait_for()
-    with page.expect_download() as exported:
+    with designer.expect_download() as exported:
         builder.get_by_role("button", name="Export study").click()
     with TemporaryDirectory() as folder:
         study = Path(folder) / "probe.ofstudy"
@@ -325,11 +754,21 @@ def test_study_builder(*, page, dimension):
             assert view["zoom"] == 1.25
         page.goto(base)
         page.locator("input[type=file]").first.set_input_files(archive)
-        page.get_by_role("group", name="Workspace", exact=True).get_by_role("button", name="Studies", exact=True).click()
+        with page.expect_popup() as popup:
+            page.get_by_role("button", name="Create study", exact=True).click()
+        designer = popup.value
+        assert not page.locator(".study-builder").count()
+        builder = designer.locator(".study-builder")
+        builder.get_by_role("button", name="Open study", exact=True).wait_for()
+        assert not builder.get_by_role("button", name="Start run").count()
         builder.get_by_label("Project studies").select_option(label="Probe sweep")
         assert builder.get_by_label("Samples", exact=True).input_value() == "2"
+        designer.close()
+        builder = page.locator(".study-builder")
+        views = builder.get_by_role("group", name="Model view")
         page.goto(base + "?gallery=studies")
         page.locator(".saved-study").get_by_text("Open study").click()
+        builder.get_by_role("button", name="Edit study", exact=True).click()
         assert builder.get_by_label("Expression", exact=True).input_value() == "f1 * 0 + 2"
         builder.get_by_role("button", name="← Back").click()
         page.get_by_label("Import study file").set_input_files(study)
@@ -355,33 +794,47 @@ def test_study_preset(*, page):
     for box in builder.get_by_label("Samples", exact=True).all():
         box.fill("2")
         box.blur()
-    builder.get_by_role("button", name="Run study").click()
-    builder.get_by_text("Completed 4 samples").wait_for()
     header = builder.locator(".parameter-heading").last
     header.click()
     assert "2 samples · Linear" in builder.locator(".parameter-scale").last.inner_text()
     header.click()
     assert builder.get_by_label("Samples", exact=True).last.input_value() == "2"
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 4 samples").wait_for()
+    builder.get_by_role("button", name="Samples", exact=True).click()
     assert builder.locator(".matrix button").count() == 4
+    page.set_viewport_size({"width": 320, "height": 780})
+    assert builder.locator(".matrix small").evaluate_all(
+        "labels => labels.length === 4 && labels.every(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))"
+    )
+    page.set_viewport_size({"width": 1280, "height": 800})
     with page.expect_download() as csv:
         builder.get_by_text("Export CSV").click()
     assert len(csv.value.path().read_text().splitlines()) == 5
     for method in ("Optimize", "Sensitivity", "Monte Carlo"):
+        builder.get_by_role("button", name="Edit study", exact=True).click()
         builder.get_by_role("combobox", name="Study type", exact=True).select_option(method)
-        builder.get_by_role("button", name="Run study").click()
-        builder.get_by_text("Completed ", exact=False).wait_for()
+        builder.get_by_role("button", name="Open study", exact=True).click()
+        builder.get_by_role("button", name="Start run").click()
+        builder.locator(".study-run-status").filter(has_text="Completed ").wait_for()
+        builder.get_by_role("button", name="Samples", exact=True).click()
         if method == "Optimize":
             builder.get_by_text("Best feasible sample", exact=False).click()
         elif method == "Sensitivity":
             builder.get_by_text("Endpoint slope", exact=False).wait_for()
         else:
             samples = builder.locator("tbody").inner_text()
-            builder.get_by_role("button", name="Run study").click()
+            builder.get_by_role("button", name="Edit study", exact=True).click()
+            builder.get_by_role("button", name="Open study", exact=True).click()
+            builder.get_by_role("button", name="Start run").click()
             builder.get_by_text("Completed 12 samples").wait_for()
+            builder.get_by_role("button", name="Samples", exact=True).click()
             assert builder.locator("tbody").inner_text() == samples
+    builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_label("Maximum", exact=True).first.fill("0")
     builder.get_by_label("Maximum", exact=True).first.blur()
-    assert builder.get_by_role("button", name="Run study").is_disabled()
+    assert builder.get_by_role("button", name="Open study", exact=True).is_disabled()
 
 
 @pytest.mark.usefixtures("demo_assets")
@@ -882,11 +1335,13 @@ def test_planar_workspace(*, page):
 
 
 def open_editor_tool(page, name):
-    page.locator("[data-view=create-study]").click()
-    builder = page.get_by_role("dialog", name="Study builder")
-    builder.get_by_text("Advanced editor tools").click()
+    with page.expect_popup() as popup:
+        page.locator("[data-view=create-study]").click()
+    builder = popup.value.locator(".study-builder")
+    builder.locator(".editor-study-tools summary").click()
     builder.get_by_role("button", name=name, exact=True).click()
-    builder.wait_for(state="hidden")
+    if not popup.value.is_closed():
+        popup.value.wait_for_event("close")
 
 
 def test_editor_workflows(*, page):
@@ -1254,7 +1709,7 @@ def test_editor_workflows(*, page):
             page.locator(".study-lab .primary").wait_for(timeout=30000)
             assert not page.locator(".study-lab .design-methods").count()
             page.get_by_label("Close dialog").click()
-            open_editor_tool(page, "Design tools")
+            open_editor_tool(page, "Compare design candidates")
             page.get_by_text("Design grid", exact=True).click()
             page.get_by_text("Run 9 designs").click()
             page.locator(".study-lab .sample-list button").nth(8).wait_for(timeout=60000)
@@ -1443,7 +1898,7 @@ def test_editor_workflows(*, page):
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
             button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
-        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Studies"]
+        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Study"]
         page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
     page.get_by_role("button", name="Resume 3D draft").click()
@@ -1568,7 +2023,7 @@ def test_microbridge(*, browser, errors):
         frames.wait_for()
         assert frames.input_value() == "7"
     bridge.goto(url.split("?")[0] + "?example=Directional%20coupler")
-    open_editor_tool(bridge, "Field series")
+    open_editor_tool(bridge, "Sweep and inspect fields")
     bridge.locator("#solve").click()
     export = bridge.get_by_text("Export dispersion", exact=True)
     export.wait_for(timeout=90000)
@@ -1878,7 +2333,7 @@ def test_live_preview(*, page):
     page.locator(".tree").get_by_text("Neck", exact=True).click()
     preview = page.locator(".live-design")
     assert not preview.count()
-    open_editor_tool(page, "Design tools")
+    open_editor_tool(page, "Compare design candidates")
     page.get_by_text("Sensitivity ↗", exact=True).click()
     preview.locator(".design-rank").wait_for(timeout=30000)
     assert "Possible contact loss" in preview.inner_text()
@@ -2032,14 +2487,14 @@ def test_commands_and_layout(*, page):
 def test_optimization(*, page):
     """Exercise optimization."""
     page.goto(url + "&example=Comb%20capacitor")
-    open_editor_tool(page, "Field series")
+    open_editor_tool(page, "Sweep and inspect fields")
     page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimize", exact=True).click()
     page.get_by_text("Include adjacent samples", exact=True).click()
     page.get_by_role("button", name="Run study", exact=True).click()
     page.locator('[aria-label="Sampled objective"]').wait_for(timeout=40000)
     assert page.get_by_text("★ 1.05 V", exact=True).count() == 1
     page.goto(url + "&example=Comb%20capacitor")
-    open_editor_tool(page, "Field series")
+    open_editor_tool(page, "Sweep and inspect fields")
     page.get_by_role("group", name="Study type", exact=True).get_by_role("button", name="Optimize", exact=True).click()
     page.get_by_label("Second parameter", exact=True).select_option("size1")
     page.get_by_role("button", name="Run study", exact=True).click()
@@ -2120,8 +2575,9 @@ def test_sweeps(*, page):
     page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
     page.locator("[data-view=study]").click()
     assert not page.locator(".study-modes button").count()
-    open_editor_tool(page, "Field series")
+    open_editor_tool(page, "Sweep and inspect fields")
     run_sweep = page.get_by_role("button", name="Run sweep", exact=True)
+    run_sweep.wait_for()
     assert run_sweep.count() == 1 and run_sweep.get_attribute("id") == "solve"
     start = page.get_by_label("Start", exact=True)
     stop = page.get_by_label("Stop", exact=True)
@@ -2594,7 +3050,7 @@ def test_study_destinations(*, page):
     page.get_by_role("button", name="Runs", exact=True).click()
     page.get_by_title("Restore study inputs").click()
     assert duration.input_value() == saved
-    open_editor_tool(page, "Field series")
+    open_editor_tool(page, "Sweep and inspect fields")
     panel.get_by_text("Sweep", exact=True).click()
     page.locator("[data-view=mesh]").click()
     page.get_by_text("Compare three grids", exact=True).click()
@@ -2603,7 +3059,7 @@ def test_study_destinations(*, page):
     study.click()
     assert page.get_by_role("button", name="Solve", exact=True).is_visible()
     assert panel.locator(".study-modes button").all_inner_texts() == ["Steady", "Transient"]
-    open_editor_tool(page, "Field series")
+    open_editor_tool(page, "Sweep and inspect fields")
     assert panel.locator(".study-modes [aria-pressed=true]").inner_text() == "Sweep"
 
 

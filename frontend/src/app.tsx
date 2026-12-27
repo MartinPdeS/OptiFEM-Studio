@@ -1,3 +1,4 @@
+import {StudyDesigner} from "./StudyBuilder";
 import {loadExample} from "./exampleData";
 import { readDrawings, writeDrawings } from "./recovery";
 import {Application,readApplication,type MiniApp} from "./experiment";
@@ -405,6 +406,7 @@ function PackagedApplication(){
   return app?<Application initial={app} close={()=>{launch(undefined);notify("Simulation closed. Reload to restart.")}}/>:<p>{message}</p>;
 }
 createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).has("designer") ? <StudyDesigner/> :
   new URLSearchParams(location.search).has("application") ? <PackagedApplication/> :
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
 );

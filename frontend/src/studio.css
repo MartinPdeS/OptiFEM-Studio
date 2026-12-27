@@ -1000,8 +1000,16 @@ button.primary {
   align-items: center;
   text-align: center;
   padding: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.study-lab .matrix small {
+  white-space: nowrap;
+  padding-inline: 4px;
 }
 .study-lab .matrix button {
+  min-width: 44px;
+  white-space: nowrap;
   padding: 0 2px;
   font:
     11px ui-monospace,

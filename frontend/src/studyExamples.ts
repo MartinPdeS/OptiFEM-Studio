@@ -1,10 +1,12 @@
+import { portProject } from "./TemplateButton";
 import { project } from "./catalog";
 import { prepare } from "./project3";
 import { preset, volumeCatalog } from "./solid";
-import { newPlan, studyAdapter } from "./studyPlan";
+import { defaultView, newPlan, studyAdapter } from "./studyPlan";
 
 type Sweep = [key: string, minimum: number, maximum: number, samples: number];
 type Example = {
+  adaptive?: "Adaptive sweep" | "Bayesian";
   id: string;
   model: string;
   name: string;
@@ -161,15 +163,110 @@ export const studyExamples: Example[] = [
     metric: "Mode splitting",
     monitors: ["Mode 1 Re(neff)"],
   },
+  {
+    id: "defect-resonance",
+    model: "Photonic crystal cavity",
+    name: "Resolve a defect resonance",
+    hint: "Refine the transmission spectrum near its steepest slopes after nine initial wavelengths.",
+    method: "Sweep",
+    adaptive: "Adaptive sweep",
+    axes: [["wavelength", 0.9, 1.1, 33]],
+    metric: "Transmission",
+    monitors: ["Reflection"],
+  },
+  {
+    id: "heater-target",
+    model: "Heated strip",
+    name: "Thermo-optic bias search",
+    hint: "Seek a bias near 295 K and inspect the resulting mode index.",
+    method: "Optimize",
+    adaptive: "Bayesian",
+    target: 295,
+    axes: [["Left voltage", 0, 2, 21]],
+    metric: "Peak temperature (K)",
+    monitors: ["Mode 1 Re(neff)"],
+  },
+  {
+    id: "particle-detector",
+    model: "Particle flow cell",
+    name: "Detector throughput",
+    hint: "Count crossings during the observation window as inlet speed increases.",
+    method: "Sweep",
+    axes: [["Inlet speed", 1, 4, 25]],
+    metric: "Detector count",
+  },
+  {
+    id: "thermo-tuning",
+    model: "Ring-heated guide",
+    name: "Optical tuning by a ring heater",
+    hint: "Relate fundamental mode index to peak temperature at 21 heater loads.",
+    method: "Sweep",
+    axes: [["1 · Heater · Heat source", 0, 6e13, 21]],
+    metric: "Mode 1 Re(neff)",
+    monitors: ["Peak temperature (K)"],
+  },
+  {
+    id: "bias-symmetry",
+    model: "Push-pull modulator",
+    name: "Push-pull voltage symmetry",
+    hint: "Compare the first mode at 33 opposite and zero bias settings.",
+    method: "Sweep",
+    axes: [["Left voltage", -8, 8, 33]],
+    metric: "Mode 1 Re(neff)",
+  },
+  {
+    id: "pillar-strain",
+    model: "Expanding photonic pillar",
+    name: "Light-driven expansion",
+    hint: "Trace displacement and peak temperature as the optical load increases.",
+    method: "Sweep",
+    axes: [["irradiance", 2e8, 2e9, 19]],
+    metric: "Peak displacement (nm)",
+    monitors: ["Peak temperature (K)"],
+  },
+  {
+    id: "die-load",
+    model: "Pin-fin heat sink",
+    name: "Cooling a buried die",
+    hint: "Track peak temperature as the heat generated in the die increases.",
+    method: "Sweep",
+    axes: [["1 · Die · Heat source", 5e13, 2e14, 21]],
+    metric: "Peak temperature (K)",
+  },
+  {
+    id: "sphere-spectrum",
+    model: "Mie sphere",
+    name: "Sphere scattering and energy balance",
+    hint: "Measure cross section and energy mismatch across 17 wavelengths around 1 µm.",
+    method: "Sweep",
+    axes: [["wavelength", 0.95, 1.05, 17]],
+    metric: "Scattering (µm²)",
+    monitors: ["Energy mismatch (%)"],
+  },
+  {
+    id: "adjoint-splitter",
+    model: "Two-mode splitter",
+    name: "Adjoint splitter design",
+    hint: "Optimize a drawn layer for a 50:50 split between output modes 1 and 2 at 1 µm. Compare 17 fill caps.",
+    method: "Optimize",
+    goal: "Minimize",
+    axes: [["Fill cap", 40, 80, 17]],
+    metric: "Worst target miss (pp)",
+    monitors: ["Final loss", "Mean fill (%)"],
+  },
 ];
 
 export function starterFromURL() {
   const id = new URLSearchParams(location.search).get("study");
   const study = studyExamples.find((item) => item.id === id);
   if (!study) return;
-  const source = volumeCatalog.some(([name]) => name === study.model)
-    ? prepare(preset(study.model))
-    : project(study.model);
+  const source =
+    study.id === "adjoint-splitter"
+      ? portProject("splitter", { target: 50, steps: 6, tolerance: 0, fill: 60, smoothing: 90 })
+      : volumeCatalog.some(([name]) => name === study.model)
+        ? prepare(preset(study.model))
+        : project(study.model);
+  if (study.id === "adjoint-splitter" && source.format === 2) source.study.res = 14;
   const initial = newPlan(source, studyAdapter(source));
   initial.title = study.name;
   initial.method = study.method;
@@ -181,5 +278,44 @@ export function starterFromURL() {
     if ("target" in study) initial.target = study.target;
   }
   if (study.method === "Monte Carlo") initial.draws = study.draws;
+  if (study.adaptive) {
+    initial.strategy = study.adaptive;
+    initial.draws = initial.axes[0].count;
+    initial.axes[0].count = 9;
+  }
+  if (study.id === "sphere-spectrum")
+    initial.checks = [{ key: "Energy mismatch (%)", direction: "≤", bound: 1, tolerance: 0 }];
+  if (study.id === "strip-tolerance") initial.plots = [{ kind: "Histogram", x: "#Sample", y: study.metric }];
+  if (study.id === "bridge-map")
+    initial.plots = [{ kind: "Surface", x: "Neck · Y", second: "voltage", y: study.metric }];
+  if (study.monitors?.length && study.id !== "bridge-map")
+    initial.plots = [{ kind: "Scatter", x: study.monitors[0], y: study.metric }];
+  if (study.adaptive) initial.plots = [{ kind: "Line", x: study.axes[0][0], y: study.metric }];
+  if (
+    initial.plots &&
+    ["bridge-map", "heater-target", "pillar-strain", "defect-resonance"].includes(study.id)
+  ) {
+    const base = { kind: "Line" as const, x: study.axes[0][0], y: study.metric };
+    initial.layout = "Grid";
+    initial.plots = [
+      { ...base, widget: "Model" },
+      initial.plots[0],
+      {
+        ...base,
+        widget: "Model",
+        view: {
+          ...defaultView,
+          mode: "Field",
+          display: "Surface",
+          palette: study.id === "bridge-map" ? "Thermal" : undefined,
+        },
+      },
+      study.method === "Optimize"
+        ? { ...base, widget: "Best" }
+        : study.id === "bridge-map"
+          ? { ...base, kind: "Heatmap", second: "voltage", y: study.monitors![0] }
+          : { ...base, y: study.monitors![0] },
+    ];
+  }
   return { source, initial };
 }

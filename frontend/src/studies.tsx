@@ -115,13 +115,14 @@ const panels = [
   {name: "Diagnostics", icon: Activity, help: "Inspect model issues, mesh quality and solver accuracy."},
 ];
 
-export function ActivityTabs({tab, open, count, running, issue}: {
+export function ActivityTabs({tab, open, count, running, issue, hints}: {
+  hints?: Record<string, string>;
   tab: string; open: (name: string) => void; count: number; running: boolean; issue: boolean;
 }) {
   return (
     <div className="activity-tabs" role="group" aria-label="Solver activity">
       {panels.map(({name, icon: Icon, help}) => (
-        <button key={name} aria-expanded={tab === name} data-help={tab === name ? "Minimize this panel and keep the current view." : help}
+        <button key={name} aria-expanded={tab === name} data-help={tab === name ? "Minimize this panel and keep the current view." : hints?.[name] ?? help}
           onClick={() => open(tab === name ? "" : name)}>
           <Icon aria-hidden="true" size={15}/>{name}
           {name === "Queue" && (count > 0 || running) && <b>{running ? "Running" : count}</b>}
@@ -129,6 +130,130 @@ export function ActivityTabs({tab, open, count, running, issue}: {
         </button>
       ))}
     </div>
+  );
+}
+
+export function ActivityPanel({tab, open, logs, progress, children}: {
+  tab: string;
+  open: (tab: string) => void;
+  logs: string[];
+  progress: string;
+  children: React.ReactNode;
+}) {
+  const [height, size] = useState(Number(localStorage.getItem("console-height")) || 242);
+  return (
+    <div className="console">
+      <div className="grab"
+        onPointerDown={(event) => {
+          const handle = event.currentTarget;
+          handle.setPointerCapture(event.pointerId);
+          handle.dataset.bottom = String(handle.parentElement!.getBoundingClientRect().bottom);
+        }}
+        onPointerMove={(event) => {
+          const handle = event.currentTarget;
+          if (!handle.hasPointerCapture(event.pointerId)) return;
+          const next = Math.max(140, Math.min(innerHeight * 0.48, Number(handle.dataset.bottom) - event.clientY - 36));
+          size(next);
+          localStorage.setItem("console-height", String(next));
+        }}
+      />
+      <div className="row">
+        <strong>{tab}</strong>
+        <small>{progress}</small>
+        <button aria-label={"Minimize " + tab} onClick={() => open("")}><ChevronDown size={16}/></button>
+      </div>
+      <div key={tab} role="region" aria-label={tab} className="report" style={{ height }}>
+        {tab === "Console" && (logs.length ? (
+          <ol className="solver-events">
+            {logs.map((entry, index) => {
+              const split = entry.indexOf("  ");
+              return <li key={logs.length - index}>
+                <span>{entry.slice(split < 0 ? 0 : split + 2)}</span>
+                {split > 0 && <time>{entry.slice(0, split)}</time>}
+              </li>;
+            })}
+          </ol>
+        ) : <p>{progress || "Ready"}</p>)}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function NumericalDiagnostics({data, inspect}: {data: Result | VolumeResult; inspect?: () => void}) {
+  const volume = data && "volumes" in data ? data : null;
+  const residuals = "volumes" in data ? data.linearSolve?.residualHistory ?? [] : data?.diagnostics?.residuals ?? [];
+  const bins:number[]=volume?.quality.histogram??Array(10).fill(0);
+  if(!("volumes" in data))for (const q of data.quality) bins[Math.min(9, Math.floor(q * 10))]++;
+  const logValues = residuals.map((v) => Math.log10(Math.max(v, 1e-16)));
+  const lo = logValues.reduce((a,b)=>Math.min(a,b),Infinity),
+    hi = logValues.reduce((a,b)=>Math.max(a,b),-Infinity);
+  return (
+            <div className="diagnose">
+              {"volumes" in data ? <>
+                <section>
+                  {data.cells.length.toLocaleString("en-US")} tetrahedra · {data.points.length.toLocaleString("en-US")} nodes
+                  {data.linearSolve && <p>{data.linearSolve.method} · {data.linearSolve.iterations} iterations</p>}
+                  {data.peakBytes!==undefined && <p>{(data.peakBytes/1048576).toFixed(1)} MiB peak worker RSS</p>}
+                  {data.heatImbalance!==undefined && <p>Heat imbalance · {numeric(data.heatImbalance,4)}%</p>}
+                  {data.chargeImbalance!==undefined && <p>Charge imbalance · {numeric(data.chargeImbalance,4)}%</p>}
+                  {data.currentImbalance!==undefined && <p>Current imbalance · {numeric(data.currentImbalance,4)}%</p>}
+                  {data.metrics.filter(([name])=>/residual/i.test(name)).map(([name,value])=><p key={name}>{name} · {numeric(value,4)}</p>)}
+                </section>
+              </> : <>
+              <section>
+                {data.volumeCounts
+                  ? data.volumeCounts.tetrahedra + " tetrahedra · " + data.volumeCounts.nodes + " nodes"
+                  : data.cells.length + " triangles · " + data.points.length + " nodes"}
+                <p>
+                  {data.diagnostics?.unknowns !== undefined && data.diagnostics.unknowns + " optical unknowns · "}{data.seconds.toFixed(3)} s
+                </p>
+                <p>
+                  {data.peakBytes
+                    ? (data.peakBytes / 1048576).toFixed(1) + " MiB peak worker RSS"
+                    : "Peak worker RSS unavailable"}
+                </p>
+                {data.quality.reduce((a,b)=>Math.min(a,b), Infinity) < 0.05 && (
+                  <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
+                )}
+              </section>
+              </>}
+              <section>
+                {"volumes" in data
+                  ? "Tetrahedron quality · minimum "+numeric(data.quality.minimum,4)+" · median "+numeric(data.quality.median,4)
+                  : "Triangle quality · minimum "+numeric(data.quality.reduce((a,b)=>Math.min(a,b),Infinity),4)}
+                <div className="bins">
+                  {bins.map((count,i) => (
+                    <span key={i} style={{height:Math.max(1,count/Math.max(1,...bins)*100)+"%"}}
+                      title={i/bins.length+"–"+(i+1)/bins.length+" · "+count+" cells"}/>
+                  ))}
+                </div>
+                <div className="spread">0 <span>1</span></div>
+                {volume && inspect && <button onClick={inspect}>Inspect mesh quality</button>}
+              </section>
+              {residuals.length > 0 && (
+                <section>
+                  {volume?"Solver residual":"Maximum relative residual"} · log₁₀
+                  <svg viewBox="0 0 280 84">
+                    <polyline
+                      stroke="var(--blue)"
+                      fill="none"
+                      strokeWidth="2"
+                      points={logValues
+                        .map((v, i) =>
+                          [
+                            3 + (274 * i) / Math.max(1, residuals.length - 1),
+                            5 + (74 * (hi - v)) / (hi - lo || 1),
+                          ].join(","),
+                        )
+                        .join(" ")}
+                    />
+                  </svg>
+                  {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} ·{" "}
+                  {numeric(residuals.at(-1)!)}
+                </section>
+              )}
+            </div>
   );
 }
 
@@ -158,41 +283,13 @@ export function Dock<Model extends Project | Volume>({
   progress: string;
 }) {
   const { queue, jobs, stage, start, stop, logs } = studies;
-  const [height, size] = useState(Number(localStorage.getItem("console-height")) || 242);
   const target = failure?.parameter && ({
     duration: {mode:"Study", field:"Duration"},
     resolution: {mode:"Mesh", field:"Resolution"},
     model: {mode:"Physics", field:"Flow model"},
   } as const)[failure.parameter];
-  const volume = data && "volumes" in data ? data : null;
-  const residuals = tab!=="Diagnostics" ? [] : data && "volumes" in data ? data.linearSolve?.residualHistory ?? [] : data?.diagnostics?.residuals ?? [];
-  const bins:number[]=volume?.quality.histogram??Array(10).fill(0);
-  if(tab==="Diagnostics" && data && !("volumes" in data))for (const q of data.quality) bins[Math.min(9, Math.floor(q * 10))]++;
-  const logValues = residuals.map((v) => Math.log10(Math.max(v, 1e-16)));
-  const lo = logValues.reduce((a,b)=>Math.min(a,b),Infinity),
-    hi = logValues.reduce((a,b)=>Math.max(a,b),-Infinity);
   return (
-    <div className="console">
-      <div className="grab"
-        onPointerDown={(event) => {
-          const handle = event.currentTarget;
-          handle.setPointerCapture(event.pointerId);
-          handle.dataset.bottom = String(handle.parentElement!.getBoundingClientRect().bottom);
-        }}
-        onPointerMove={(event) => {
-          const handle = event.currentTarget;
-          if (!handle.hasPointerCapture(event.pointerId)) return;
-          const next = Math.max(140, Math.min(innerHeight * 0.48, Number(handle.dataset.bottom) - event.clientY - 36));
-          size(next);
-          localStorage.setItem("console-height", String(next));
-        }}
-      />
-      <div className="row">
-        <strong>{tab}</strong>
-        <small>{stage || progress}</small>
-        <button aria-label={"Minimize " + tab} onClick={() => open("")}><ChevronDown size={16}/></button>
-      </div>
-      <div key={tab} role="region" aria-label={tab} className="report" style={{ height }}>
+    <ActivityPanel tab={tab} open={open} logs={logs} progress={stage || progress}>
         {tab === "Queue" && (
           <>
             <div className="row">
@@ -247,85 +344,10 @@ export function Dock<Model extends Project | Volume>({
         ))}
         {tab === "Diagnostics" &&
           (data ? (
-            <div className="diagnose">
-              {"volumes" in data ? <>
-                <section>
-                  {data.cells.length.toLocaleString("en-US")} tetrahedra · {data.points.length.toLocaleString("en-US")} nodes
-                  {data.linearSolve && <p>{data.linearSolve.method} · {data.linearSolve.iterations} iterations</p>}
-                  {data.peakBytes!==undefined && <p>{(data.peakBytes/1048576).toFixed(1)} MiB peak worker RSS</p>}
-                  {data.heatImbalance!==undefined && <p>Heat imbalance · {numeric(data.heatImbalance,4)}%</p>}
-                  {data.chargeImbalance!==undefined && <p>Charge imbalance · {numeric(data.chargeImbalance,4)}%</p>}
-                  {data.currentImbalance!==undefined && <p>Current imbalance · {numeric(data.currentImbalance,4)}%</p>}
-                  {data.metrics.filter(([name])=>/residual/i.test(name)).map(([name,value])=><p key={name}>{name} · {numeric(value,4)}</p>)}
-                </section>
-              </> : <>
-              <section>
-                {data.volumeCounts
-                  ? data.volumeCounts.tetrahedra + " tetrahedra · " + data.volumeCounts.nodes + " nodes"
-                  : data.cells.length + " triangles · " + data.points.length + " nodes"}
-                <p>
-                  {data.diagnostics?.unknowns !== undefined && data.diagnostics.unknowns + " optical unknowns · "}{data.seconds.toFixed(3)} s
-                </p>
-                <p>
-                  {data.peakBytes
-                    ? (data.peakBytes / 1048576).toFixed(1) + " MiB peak worker RSS"
-                    : "Peak worker RSS unavailable"}
-                </p>
-                {data.quality.reduce((a,b)=>Math.min(a,b), Infinity) < 0.05 && (
-                  <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
-                )}
-              </section>
-              </>}
-              <section>
-                {"volumes" in data
-                  ? "Tetrahedron quality · minimum "+numeric(data.quality.minimum,4)+" · median "+numeric(data.quality.median,4)
-                  : "Triangle quality · minimum "+numeric(data.quality.reduce((a,b)=>Math.min(a,b),Infinity),4)}
-                <div className="bins">
-                  {bins.map((count,i) => (
-                    <span key={i} style={{height:Math.max(1,count/Math.max(1,...bins)*100)+"%"}}
-                      title={i/bins.length+"–"+(i+1)/bins.length+" · "+count+" cells"}/>
-                  ))}
-                </div>
-                <div className="spread">0 <span>1</span></div>
-                {volume && <button onClick={()=>review({mode:"Mesh",message:"Inspect mesh quality",severity:"Tip"})}>Inspect mesh quality</button>}
-              </section>
-              {residuals.length > 0 && (
-                <section>
-                  {volume?"Solver residual":"Maximum relative residual"} · log₁₀
-                  <svg viewBox="0 0 280 84">
-                    <polyline
-                      stroke="var(--blue)"
-                      fill="none"
-                      strokeWidth="2"
-                      points={logValues
-                        .map((v, i) =>
-                          [
-                            3 + (274 * i) / Math.max(1, residuals.length - 1),
-                            5 + (74 * (hi - v)) / (hi - lo || 1),
-                          ].join(","),
-                        )
-                        .join(" ")}
-                    />
-                  </svg>
-                  {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} ·{" "}
-                  {numeric(residuals.at(-1)!)}
-                </section>
-              )}
-            </div>
+            <NumericalDiagnostics data={data} inspect={()=>review({mode:"Mesh",message:"Inspect mesh quality",severity:"Tip"})}/>
           ) : (
             !failure && !studies.queueError && !issues.length && <p>No model issues found. Build a mesh or solve for numerical checks.</p>
           ))}
-        {tab === "Console" && (logs.length ? (
-          <ol className="solver-events">
-            {logs.map((entry, index) => {
-              const split = entry.indexOf("  ");
-              return <li key={logs.length - index}>
-                <span>{entry.slice(split < 0 ? 0 : split + 2)}</span>
-                {split > 0 && <time>{entry.slice(0, split)}</time>}
-              </li>;
-            })}
-          </ol>
-        ) : <p>{progress || "Ready"}</p>)}
         {tab === "Undo history" &&
           (!undo.length ? (
             <p>No edits yet.</p>
@@ -338,7 +360,6 @@ export function Dock<Model extends Project | Volume>({
               ))
               .reverse()
           ))}
-      </div>
-    </div>
+    </ActivityPanel>
   );
 }

@@ -382,7 +382,7 @@ lists shortcuts. Save each project before refreshing the page.
 Studio serves the compiled React application and plots locally. Node.js
 is only needed to rebuild the frontend.
 
-Choose **Studies → Advanced editor tools → Field series**. Set a variable, start, stop and sample count, then
+Choose **Create study → Open in the 2D editor → Sweep and inspect fields**. Set a variable, start, stop and sample count, then
 click **Run sweep** in the top bar. Each sample solves a copy of the drawing. During an optical sweep, Studio
 :doc:`tracks modal branches by field overlap <engineering>`. Check the
 field shapes when two effective indices approach one another.

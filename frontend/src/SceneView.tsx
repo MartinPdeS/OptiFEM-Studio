@@ -376,6 +376,7 @@ export function SceneView({
       if (hit) onPick.current?.(hit);
     };
     const scope=root.closest(".work3");
+    const study = root.closest(".study-builder");
     const dot=document.createElement("span");
     dot.className="trace-dot";
     dot.hidden=true;
@@ -395,7 +396,7 @@ export function SceneView({
     const inspectPointer = (e: PointerEvent) => {
       pending = 0;
       const hit = pick(e);
-      if(actions.current || comparison){
+      if(actions.current || comparison || study){
         if(!hit)sampleAt(root);
         else {
           const point:Vec=[hit.x,hit.y,hit.z];

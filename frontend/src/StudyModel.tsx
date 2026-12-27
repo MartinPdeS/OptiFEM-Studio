@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
-import type { StudioCamera } from "../vendor/scientific-renderer";
+import { useMemo, useState, useEffect, useRef } from "react";
+import { StudioCamera } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
 import { Drawing } from "./drawing";
 import { Geometry } from "./experiment";
-import { automaticPalette, palettes, fieldRange } from "./fieldScale";
+import { automaticPalette, companionVector, palettes, fieldRange } from "./fieldScale";
 import { numeric, type Project, type Result } from "./model";
 import { SceneView } from "./SceneView";
 import type { Volume, VolumeResult } from "./solid";
@@ -40,7 +40,9 @@ export function StudyModel({
   busy: boolean;
   load: (action: "mesh" | "solve") => void;
 }) {
-  const [webgl] = useState(() => model.format === 3 && !!document.createElement("canvas").getContext("webgl2"));
+  const [webgl] = useState(
+    () => model.format === 3 && !!document.createElement("canvas").getContext("webgl2"),
+  );
   const zoom = view.zoom ?? 1;
   const zoomTo = (zoom: number) => update({ ...view, zoom });
   const light = document.documentElement.classList.contains("light");
@@ -70,20 +72,35 @@ export function StudyModel({
         local: false,
         revision: 0,
         quality: "wire",
-        palette: "Auto",
+        palette: view.palette ?? "Auto",
+        useSelectedPalette: !!view.palette,
         log: false,
         overlay: view.overlay,
         cross: false,
-        arrows: 0,
+        arrows: view.vectors ? 16 : 0,
       },
       [],
     );
-  }, [model, data, webgl, field, fieldIndex, mesh, light, view.axis, view.position, view.display, view.overlay]);
+  }, [
+    model,
+    data,
+    webgl,
+    field,
+    fieldIndex,
+    mesh,
+    light,
+    view.axis,
+    view.position,
+    view.display,
+    view.overlay,
+    view.palette,
+    view.vectors,
+  ]);
   const [low, high] = useMemo(
     () => (field && model.format === 2 ? fieldRange(field.values) : [0, 1]),
     [field, model],
   );
-  const palette = automaticPalette(field?.name ?? "", low < 0 && high > 0);
+  const palette = view.palette ?? automaticPalette(field?.name ?? "", low < 0 && high > 0);
   return (
     <>
       <div className="study-view-tools">
@@ -91,6 +108,13 @@ export function StudyModel({
           {previewModes.map((mode) => (
             <button
               key={mode}
+              data-help={
+                {
+                  Geometry: "Inspect the geometry at the selected inputs.",
+                  Mesh: "Inspect the finite elements used to solve this sample.",
+                  Field: "Inspect a solved field for the selected sample.",
+                }[mode]
+              }
               aria-pressed={view.mode === mode}
               disabled={model.format === 3 && !webgl && mode !== "Geometry"}
               onClick={() => update({ ...view, mode })}
@@ -184,6 +208,35 @@ export function StudyModel({
               )}
             </>
           )}
+          <select
+            aria-label="Color scale"
+            value={view.palette ?? ""}
+            onChange={(e) =>
+              update({ ...view, palette: (e.target.value || undefined) as StudyView["palette"] })
+            }
+          >
+            <option value="">Auto colors</option>
+            {Object.keys(palettes).map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          {field &&
+            data &&
+            ("observables" in data
+              ? companionVector(
+                  data.fields.filter((f) => f.planar),
+                  field.name,
+                )?.planar
+              : view.display === "Slice" && data.fields[fieldIndex].vectors) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!view.vectors}
+                  onChange={(e) => update({ ...view, vectors: e.target.checked })}
+                />
+                Vector arrows
+              </label>
+            )}
           {(model.format === 2 || section) && (
             <label>
               <input
@@ -246,13 +299,13 @@ export function StudyModel({
               smoothMap={false}
               contourLabels={false}
               scaleBar={false}
-              materialsOnly={false}
+              materialsOnly={view.mode === "Geometry" && !!view.materials}
               ids={hidden}
               face={-1}
               measure={false}
               log={false}
               labels={false}
-              vectors={false}
+              vectors={!!view.vectors}
               point={null}
               vertical={false}
               placingProbe={false}
@@ -324,4 +377,20 @@ export function StudyModel({
       )}
     </>
   );
+}
+
+export function IndependentModel(props: Omit<React.ComponentProps<typeof StudyModel>, "camera">) {
+  const { view, update } = props;
+  const [camera] = useState(() => new StudioCamera(view.camera, view.pose));
+  const latest = useRef({ view, update });
+  latest.current = { view, update };
+  useEffect(() => camera.dispose, [camera]);
+  useEffect(
+    () =>
+      camera.subscribe((pose, final) => {
+        if (final) latest.current.update({ ...latest.current.view, pose });
+      }),
+    [camera],
+  );
+  return <StudyModel {...props} camera={camera} update={(next) => update({ ...next, pose: camera.pose })} />;
 }

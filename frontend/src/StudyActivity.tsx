@@ -1,0 +1,244 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { checks } from "./checks";
+import { StudioFooter, physicsKind } from "./modes";
+import { numeric, type Result } from "./model";
+import { activePhysics, type VolumeResult } from "./solid";
+import { ActivityPanel, NumericalDiagnostics } from "./studies";
+import { subscribeQueue, queueSnapshot, type Run } from "./studyRuns";
+import type { Sample } from "./studyAlgorithms";
+import type { Plan, Source } from "./studyPlan";
+
+export function StudyActivity({
+  tab,
+  open,
+  plan,
+  model,
+  data,
+  rows,
+  index,
+  pick,
+  run,
+  total,
+  stage,
+  notice,
+  error,
+  warning,
+  issue,
+  designing,
+  managing,
+  history,
+}: {
+  tab: string;
+  open: (tab: string) => void;
+  plan: Plan;
+  model: Source | null;
+  data?: Result | VolumeResult;
+  rows: Sample[];
+  index: number;
+  pick: (i: number) => void;
+  run?: Run;
+  total: number;
+  stage: string;
+  notice: string;
+  error: string;
+  warning: string;
+  issue: string;
+  designing: boolean;
+  managing: boolean;
+  history: () => void;
+}) {
+  const queue = useSyncExternalStore(subscribeQueue, queueSnapshot);
+  const [logs, write] = useState<string[]>([]);
+  const message = error || stage || notice || warning;
+  useEffect(() => {
+    if (!message) return;
+    const entry = new Date().toLocaleTimeString() + "  " + message;
+    write((previous) => [entry, ...previous].slice(0, 200));
+  }, [message]);
+  const source = model ?? plan.source;
+  const kind =
+    source.format === 2
+      ? physicsKind(source)
+      : source.format === 3
+        ? source.equations
+          ? "equations"
+          : source.physics === "scattering" && source.irradiance !== undefined
+            ? "coupled"
+            : activePhysics(source)
+        : "coupled";
+  const findings = useMemo(
+    () =>
+      model && model.format !== "preset"
+        ? checks(model, data ?? null).filter((f) => f.severity !== "Tip")
+        : [],
+    [model, data],
+  );
+  const problems = [issue, error, warning, ...findings.map((f) => f.message)].filter(Boolean);
+  const checksEnabled = !!(plan.verify || plan.checks?.length);
+  const { failed, unchecked } = useMemo(() => {
+    const failed: number[] = [];
+    let unchecked = 0;
+    rows.forEach(({ metrics }, i) => {
+      const mesh = plan.verify ? metrics["Mesh check"] : 1;
+      const limits = plan.checks?.length ? metrics["Limits passed"] : 1;
+      if (mesh === 0 || limits === 0) failed.push(i);
+      else if (mesh !== 1 || limits !== 1) unchecked++;
+    });
+    return { failed, unchecked };
+  }, [rows, plan.verify, plan.checks]);
+  const attention = !!(problems.length || failed.length || unchecked);
+  const status = stage
+    ? stage.split(" · ")[0]
+    : problems.length
+      ? "Check study"
+      : failed.length
+        ? "Failed checks"
+        : unchecked
+          ? "Unchecked"
+          : (run?.state ?? (rows.length ? "Solved" : data ? "Mesh ready" : "Ready"));
+  const metrics = rows[index]?.metrics;
+  const idle =
+    stage ||
+    (attention
+      ? "Open Diagnostics to review study issues and verification results."
+      : managing
+        ? "Inspect a run, resume a checkpoint or open its dashboard."
+        : designing
+          ? "Explore charts or select a sample to inspect its measurements."
+          : run && !rows.length
+            ? "Open Runs for details or view the selected run on the dashboard."
+            : rows.length
+              ? "Select a sample to inspect its model and readings."
+              : "Choose parameters and monitors, then solve one sample or run the study.");
+  return (
+    <StudioFooter
+      mode={designing ? "Results" : "Study"}
+      kind={kind}
+      status={status}
+      busy={!!stage}
+      issue={attention}
+      idle={idle}
+      detail={
+        stage ||
+        (run
+          ? run.plan.title + " · " + run.count + " of " + run.total + " samples"
+          : plan.method + " · " + total + " planned samples")
+      }
+      activity={{
+        tab,
+        open,
+        issue: attention,
+        count: queue.length,
+        running: queue.some((item) => item.run.state === "Running"),
+        hints: {
+          Queue: "Review active and waiting studies in this browser tab.",
+          Console: "Review this study’s solver progress, errors and completion messages.",
+          Diagnostics: "Inspect the selected model, mesh quality and checks across all samples.",
+        },
+      }}
+    >
+      {tab && (
+        <ActivityPanel tab={tab} open={open} logs={logs} progress={stage || status}>
+          {tab === "Queue" && (
+            <>
+              <div className="row">
+                <button onClick={history} data-help="Restore saved readings or compare a completed study.">
+                  Open Runs
+                </button>
+                <small>Start run adds a job to this tab. Jobs run in order.</small>
+              </div>
+              {!queue.length && <p>No studies queued in this tab.</p>}
+              {queue.map(({ run: job, controller }) => (
+                <div key={job.id} className="row">
+                  <strong>{job.plan.title}</strong>
+                  <span>
+                    {job.state} · {job.count} / {job.total}
+                  </span>
+                  <button
+                    disabled={controller.signal.aborted}
+                    onClick={() => controller.abort()}
+                    data-help="Stop this job and retain completed samples in Runs."
+                  >
+                    Pause
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {tab === "Diagnostics" && (
+            <>
+              {[...new Set(problems)].map((text) => (
+                <section className="diagnostic-issue" key={text}>
+                  {text}
+                </section>
+              ))}
+              {checksEnabled && (
+                <section className={failed.length || unchecked ? "diagnostic-issue" : ""}>
+                  <strong>Verification</strong>
+                  <p>
+                    {rows.length - failed.length - unchecked} passed · {failed.length} failed · {unchecked}{" "}
+                    unchecked
+                  </p>
+                  {failed.length > 0 && (
+                    <button
+                      disabled={!!stage}
+                      onClick={() => pick(failed.find((i) => i > index) ?? failed[0])}
+                    >
+                      Inspect next failed sample
+                    </button>
+                  )}
+                </section>
+              )}
+              {metrics && (
+                <section>
+                  <strong>Sample {index + 1}</strong>
+                  {Object.entries(metrics)
+                    .filter(([name]) =>
+                      /residual|imbalance|mesh change|energy mismatch|elements|memory/i.test(name),
+                    )
+                    .map(([name, value]) => (
+                      <p key={name}>
+                        {name} · {numeric(value, 6)}
+                      </p>
+                    ))}
+                  {plan.verify && (
+                    <p>
+                      Mesh check ·{" "}
+                      {metrics["Mesh check"] === 1
+                        ? "Passed"
+                        : metrics["Mesh check"] === 0
+                          ? "Failed"
+                          : "Unchecked"}{" "}
+                      · tolerance {plan.verify.tolerance}%
+                    </p>
+                  )}
+                  {!!plan.checks?.length && (
+                    <p>
+                      Measurement limits ·{" "}
+                      {metrics["Limits passed"] === 1
+                        ? "Passed"
+                        : metrics["Limits passed"] === 0
+                          ? "Failed"
+                          : "Unchecked"}
+                    </p>
+                  )}
+                </section>
+              )}
+              {data ? (
+                <NumericalDiagnostics data={data} />
+              ) : (
+                source.format !== "preset" && (
+                  <p>
+                    {rows.length
+                      ? "Solve the selected sample for mesh quality and solver details."
+                      : "Build a mesh or solve a sample for numerical checks."}
+                  </p>
+                )
+              )}
+            </>
+          )}
+        </ActivityPanel>
+      )}
+    </StudioFooter>
+  );
+}

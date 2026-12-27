@@ -2,7 +2,7 @@ import "./sync-shared.mjs";
 import { Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
+  studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -1078,4 +1078,34 @@ assert.deepEqual(assessSolution(accurate).guidance,[]);
   assert.equal(assessSolution({observables},0,plan).status,"One refinement");
   assert.equal(assessSolution({observables},0,{...plan,meshLimit:1}).status,"Review");
   assert.equal(assessSolution({observables:observables.slice(0,1)},0,plan).status,"Partial");
+}
+
+// Check stratification, physical units, deterministic restarts and bounded optimizers.
+{
+  const axes=["width","height","gap"].map(key=>({key,unit:"µm",low:0,high:1,min:0,max:1}));
+  assert.deepEqual(customList("100 nm, 0.3 µm, 500 nm",axes[0]),[.1,.3,.5]);
+  assert.throws(()=>customList("1 nm, 2 V",axes[0]));
+  assert.throws(()=>customList("100 nm, 100 nm",axes[0]));
+  const linked={axes:[axes[0]],links:[{key:"height",expression:"p1 / 2"}]};
+  assert.deepEqual(linkInputs(linked,axes,{width:.5}),{width:.5,height:.25});
+  assert.throws(()=>linkInputs(linked,[axes[0],{...axes[1],unit:"V"}],{width:.5}));
+  assert(passes({checks:[{key:"v",bound:0,direction:"±",tolerance:.1}]},{v:.05}));
+  assert(!passes({checks:[{key:"v",bound:0,direction:"±",tolerance:.1}]},{v:.12}));
+  for(const strategy of ["Latin hypercube","Sobol"]){
+    const plan={strategy,axes,seed:27};
+    const design=studySamples(plan,axes,64);
+    assert.deepEqual(design,studySamples(plan,axes,64));
+    for (const a of axes) assert.equal(new Set(design.map(p=>Math.floor(64*p[a.key]))).size,64);
+  }
+  for(const strategy of ["Gradient","Evolutionary","Bayesian","Adaptive sweep"]){
+    const plan={axes:[axes[0]],metric:"y",goal:"Minimize",seed:71,strategy};
+    const rows=[0,.5,1].map(width=>({point:{width},metrics:{y:(width-.271)**2}}));
+    for(let i=0;i<32;i++){
+      const point=propose(plan,rows,axes);
+      assert.deepEqual(point,propose(plan,rows,axes));
+      assert(point.width>=0 && point.width<=1);
+      rows.push({point,metrics:{y:(point.width-.271)**2}});
+    }
+    assert(Math.min(...rows.map(r=>r.metrics.y))<.003,strategy);
+  }
 }

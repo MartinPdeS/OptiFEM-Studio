@@ -1,13 +1,15 @@
+import { formatQuantity } from "./quantities";
+import { sequential } from "./studyAlgorithms";
 import { numeric } from "./model";
 import type { Axis, Plan, Readings } from "./studyPlan";
 import { studyLabels } from "./studyScale";
 
 const guidance: Record<Plan["method"], string> = {
   Sweep: "Follow one measurement across a range of input values.",
-  "Design grid": "Test every pair of values and compare the results on a map.",
+  "Design grid": "Test every combination of values and compare the results on a map.",
   Optimize: "Rank the sampled designs by your goal and constraint.",
   Sensitivity: "Estimate the slope from the two endpoints.",
-  "Monte Carlo": "Test independent uniform draws. The seed reproduces the same inputs.",
+  "Monte Carlo": "Sample the selected distributions. The seed reproduces the same inputs.",
   "Mesh convergence": "Check how a finer mesh changes the measurement and element count.",
 };
 
@@ -26,10 +28,10 @@ export function RunPlan({
   select: (point: Readings) => void;
   busy: boolean;
 }) {
-  const format = (p: Readings) => axes.map((a) => numeric(p[a.key], 7) + " " + a.unit).join("  ·  ");
+  const format = (p: Readings) => axes.map((a) => formatQuantity(p[a.key], a.unit, 7)).join("  ·  ");
   const current = points.findIndex((p) => axes.every((a) => point[a.key] === p[a.key]));
   const random = plan.method === "Monte Carlo";
-  const height = axes.length === 2 ? 110 : 36;
+  const height = axes.length >= 2 ? 110 : 36;
   const locations = points.map((p) =>
     plan.axes.map((a) => {
       const value = p[a.key];
@@ -45,7 +47,7 @@ export function RunPlan({
         <span>
           {random
             ? "Seed " + plan.seed
-            : axes.length === 2
+            : axes.length >= 2
               ? plan.axes.map((a) => a.count).join(" × ") + " grid"
               : plan.method === "Sensitivity"
                 ? "Endpoints"
@@ -53,12 +55,15 @@ export function RunPlan({
           · {points.length} solves
         </span>
       </div>
-      <small>{guidance[plan.method]}</small>
+      <small>
+        {sequential(plan) ? "Initial samples · up to " + plan.draws + " solves" : guidance[plan.method]}
+        {axes.length > 2 && " · Preview projects onto the first two axes."}
+      </small>
       <div className="planned-inputs">
         {axes.map((a, i) => (
           <div key={a.key}>
             <small>
-              {axes.length === 2 && (i ? "Y · " : "X · ")}
+              {axes.length >= 2 && i < 2 && (i ? "Y · " : "X · ")}
               {a.label}
             </small>
             <b>

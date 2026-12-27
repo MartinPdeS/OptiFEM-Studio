@@ -62,6 +62,11 @@ by `make frontend`, `make check` and `make browser`. Review the changes to
 
 ## Workspace checks
 
+For quick UI feedback after the first build, run ``make frontend-fast``
+to rebundle the current sources. ``make browser-studies`` runs just the
+study scenarios against that build. Set ``STUDIO_TEST_PORT`` to use a
+different local port. Run ``make frontend`` for a checked build.
+
 Run a focused browser scenario with `python tests/browser_smoke.py -k heat_pulses`.
 Each scenario uses an isolated context. `make browser` runs them all.
 Run `node tests/playback.mjs` from `frontend` to check physical time alignment

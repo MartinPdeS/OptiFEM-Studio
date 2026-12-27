@@ -100,32 +100,7 @@ export function TemplateButton({
             };
             createProject(p);
           } else {
-            const p = blank(),
-              dual = id === "router";
-            p.name = dual ? "Wavelength router" : "Two-mode splitter";
-            p.w = 2;
-            p.h = 1.2;
-            p.bg.n = 1;
-            p.study.res = 24;
-            p.study.wavelength = dual ? 920 : 1000;
-            const region = item(p, "rectangle", 0, dual ? 0 : 0.225, dual ? 1.28 : 0.9, dual ? 1.2 : 0.75);
-            region.name = "Design region";
-            region.mat.n = Math.sqrt(dual ? 3 : 2);
-            p.items.push(region);
-            p.workbench = {
-              ...studyDefaults,
-              kind: "ports",
-              region: region.name,
-              first: dual ? 100 : inputs.target,
-              last: 0,
-              samples: dual ? 2 : 1,
-              steps: dual ? inputs.value : inputs.steps,
-              meshLimit: dual ? inputs.target : 5,
-              offset: dual ? 0.03 : inputs.tolerance,
-              fill: dual ? 60 : inputs.fill,
-              radius: dual ? 130 : inputs.smoothing,
-            };
-            createProject(p);
+            createProject(portProject(id, inputs));
           }
         }}
       >
@@ -134,4 +109,33 @@ export function TemplateButton({
       <small>{scope[id]}</small>
     </div>
   );
+}
+
+export function portProject(id: string, inputs: Record<string, number>) {
+  const p = blank(),
+    dual = id === "router";
+  p.name = dual ? "Wavelength router" : "Two-mode splitter";
+  p.w = 2;
+  p.h = 1.2;
+  p.bg.n = 1;
+  p.study.res = 24;
+  p.study.wavelength = dual ? 920 : 1000;
+  const region = item(p, "rectangle", 0, dual ? 0 : 0.225, dual ? 1.28 : 0.9, dual ? 1.2 : 0.75);
+  region.name = "Design region";
+  region.mat.n = Math.sqrt(dual ? 3 : 2);
+  p.items.push(region);
+  p.workbench = {
+    ...studyDefaults,
+    kind: "ports",
+    region: region.name,
+    first: dual ? 100 : inputs.target,
+    last: 0,
+    samples: dual ? 2 : 1,
+    steps: dual ? inputs.value : inputs.steps,
+    meshLimit: dual ? inputs.target : 5,
+    offset: dual ? 0.03 : inputs.tolerance,
+    fill: dual ? 60 : inputs.fill,
+    radius: dual ? 130 : inputs.smoothing,
+  };
+  return p;
 }

@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Open Study Designer in a new tab from either editor. Open the dashboard in the same tab, start a run in place and use the Runs panel to revisit results.
+- Open gallery studies and imported files directly in the workspace. Add optional linked sample tables to dashboards.
+
+- Share editor hover help, solver status, console, queue and diagnostics in the study designer and workspace.
+- Edit a study while its independent snapshots run in the background. Preview sampling and cost, inspect checkpoints and compare results.
+- Keep numeric grid labels on one line on narrow screens.
+
+- Arrange model views, fields, charts and data together in the Study Designer. Save a 2 × 2 grid or choose one of four other layouts. All panels follow the selected sample.
+- Move the shortcuts for field sweeps and design comparisons to the bottom of Parameters and identify the destination editor.
+
+- Add nine editable studies, including a two-mode adjoint splitter, an adaptive cavity sweep and a Bayesian bias search.
+- Support custom values, linked parameters, multidimensional grids, Latin hypercube and Sobol sampling, and bounded sequential optimization.
+- Queue runs in the current tab, checkpoint readings in browser storage, restore interrupted runs and compare fields on identical meshes.
+- Add measurement formulas, verification limits, per-sample mesh checks, configurable plots and report exports.
+
 ## [0.30.0] - 2026-12-27
 
 - Keep editor navigation labels visible. Use Solver for one model and Studies for sweeps and optimization, with a labeled return to the originating editor.

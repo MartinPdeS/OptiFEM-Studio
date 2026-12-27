@@ -20,6 +20,11 @@ export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?:
         target.closest("dialog") !== scope.closest("dialog")
       )
         return "";
+      if (workspace.matches(".study-builder") && target instanceof SVGElement) {
+        const sample = target.closest("g,polygon,circle,rect,line")?.querySelector(":scope > title")
+          ?? target.closest("g")?.querySelector(":scope > title");
+        if (sample?.textContent) return sample.textContent.trim().replace(/\s+/g," ");
+      }
       const source = target.closest<HTMLElement>("[data-help],button[aria-label],button[title]");
       if (!source) return "";
       if (source.dataset.help) return source.dataset.help;
