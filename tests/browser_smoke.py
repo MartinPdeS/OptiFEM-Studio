@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 from urllib.request import urlopen
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 import pytest
 
 port = int(os.environ.get("STUDIO_TEST_PORT", "8052"))
@@ -1339,9 +1339,15 @@ def open_editor_tool(page, name):
         page.locator("[data-view=create-study]").click()
     builder = popup.value.locator(".study-builder")
     builder.locator(".editor-study-tools summary").click()
-    builder.get_by_role("button", name=name, exact=True).click()
-    if not popup.value.is_closed():
-        popup.value.wait_for_event("close")
+    # The tool calls window.close() synchronously. Chromium can destroy the
+    # popup before Playwright acknowledges the click. Observe closure first
+    # and keep the caller's checks of the requested tool in the parent tab.
+    with popup.value.expect_event("close"):
+        try:
+            builder.get_by_role("button", name=name, exact=True).click(no_wait_after=True)
+        except PlaywrightError as error:
+            if not popup.value.is_closed() or "Target page, context or browser has been closed" not in str(error):
+                raise
 
 
 def test_editor_workflows(*, page):
