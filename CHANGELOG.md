@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-27
+
 - Keep editor navigation labels visible. Use Solver for one model and Studies for sweeps and optimization, with a labeled return to the originating editor.
 
 - Filter studies by method, preview exact sample inputs, resume interrupted runs and compare monitored values against a reference. Sorting samples preserves the original CSV order.
@@ -296,7 +298,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.30.0
 [0.29.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.29.0
 [0.28.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.28.0
 [0.27.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.27.0
