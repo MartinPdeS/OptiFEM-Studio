@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-28
+
 - Group editor and study controls in collapsible sections. Inspect the selected run’s inputs in Results and vary parameters in Studies.
 - Require OptiFEM 0.36 for the new solver and material design tools.
 - Share model snapshots, reusable studies and replayable results across editor, worker and batch execution.
@@ -327,7 +329,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.32.0
 [0.31.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.31.0
 [0.30.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.30.0
 [0.29.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.29.0
