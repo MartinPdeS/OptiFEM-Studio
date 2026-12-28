@@ -1,3 +1,4 @@
+import { PlanePlayer } from "../vendor/scientific-studio/components";
 import { useMemo } from "react";
 import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
@@ -31,11 +32,22 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     fields[fieldIndex]=state.sourceField;
     return {...run.data,fields};
   },[run,state.sourceField,fieldIndex]);
+  const spatial = viewing && view==="Slice" && !timeline && !cutNormal && !boxed;
+  const selectAxis = (i:number) => {
+    if(view==="Slice" && options.cross){
+      const sections=axes.map((_,k)=>k===axis?sample/1000:options.sections?.[k]??.5);
+      move(sections[i]);
+      configure({...options,sections,normal:undefined});
+    }else configure({ ...options, normal: undefined });
+    orient(i);
+  };
   return <>
     {viewing && run?.data.timeline && (timeline ?
       <Timeline key={run.id} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
       <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
-    <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
+    {spatial && <div className="plane-controls"><PlanePlayer axis={axis} index={sample} last={1000} increment={10}
+      size={p.size[axis]} unit="µm" offset={-p.size[axis]/2} orient={selectAxis} seek={value=>move(value/1000)}/></div>}
+    <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={spatial && !expanded && !imaginary || view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
       {expanded && viewing && (
         <Options
           label="3D field"
@@ -65,19 +77,14 @@ export function VolumeAnalysis({ state }: { state: Props }) {
       {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
         data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
         onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
-      {(view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
+      {!spatial && (view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
         <div className={view === "Mesh" ? "studio-mesh-section" : "plane-controls"}>
           {view!=="Volume" && axes.map((a, i) => (
             <button
               aria-pressed={!cutNormal && axis === i}
               key={a}
               onClick={() => {
-                if(view==="Slice" && options.cross){
-                  const sections=axes.map((_,k)=>k===axis?sample/1000:options.sections?.[k]??.5);
-                  move(sections[i]);
-                  configure({...options,sections,normal:undefined});
-                }else configure({ ...options, normal: undefined });
-                orient(i);
+                selectAxis(i);
               }}
             >
               {a.toUpperCase()}

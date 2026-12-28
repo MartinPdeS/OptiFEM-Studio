@@ -37,8 +37,7 @@ export function Modes({
   solved: boolean;
 }) {
   return (
-    <div className="work-modes" role="group" aria-label="Workspace">
-      <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
+    <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
         items={modes.map((name):NavigationItem=>({
           ...views[name], label:modeLabel(name),
           disabled:busy || (name==="Results"&&!solved),
@@ -54,9 +53,9 @@ export function Modes({
         select={key=>{
           const next=modes.find(name=>views[name].key===key);
           if(next && next!==mode) go(next);
-        }} />
+        }}>
       {children}
-    </div>
+    </WorkspaceNavigation>
   );
 }
 

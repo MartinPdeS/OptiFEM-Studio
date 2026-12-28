@@ -1,7 +1,6 @@
-import { FieldViews } from "../vendor/scientific-studio/components";
+import { FieldViews, GeometryButton, PlotSettingsButton, PlotSettingsHeading } from "../vendor/scientific-studio/components";
 import {
-  Ruler, ScanLine, SlidersHorizontal, X, MousePointer2, Move3d, Scaling, RotateCw, Magnet, Box,
-  Waypoints, BetweenHorizontalStart,
+  ScanLine, X, Waypoints,
 } from "lucide-react";
 import { MeshStyleEditor } from "./MeshStyle";
 import { palettes } from "./fieldScale";
@@ -24,44 +23,31 @@ export function VolumeTools({ state }: { state: Props }) {
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
   return <>
-    <div className="v-tools" data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
+    <div className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "v-tools studio-results-bar" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
         <fieldset className="cad-tools" disabled={presentation}>
           {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
             if (i > 0 && (!current || multi >= 0 || (i === 3 && !["box", "extrusion"].includes(current.kind)))) return null;
-            const Icon = [MousePointer2, Move3d, Scaling, RotateCw][i];
             return (
-              <button
-                key={t}
-                aria-label={["Select", "Move", "Scale", "Rotate Z"][i]}
-                data-help={
-                  [
-                    "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
-                    "Drag an arrow to move. Click a face and drag to resize. Shift + Ctrl or ⌘ drag extrudes a box face. Alt-drag copies.",
-                    "Drag a handle or double-click a dimension to type its size.",
-                    "Rotate a box or extrusion around the z axis.",
-                  ][i]
-                }
-                aria-pressed={!measuring&&tool === t}
-                onClick={() => {measure(false);changeTool(t)}}
-              >
-                <Icon />
-                {["Select", "Move", "Scale", "Rotate Z"][i]}
-              </button>
+              <GeometryButton key={t} name={(["Select", "Move", "Scale", "Rotate Z"] as const)[i]}
+                help={[
+                  "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
+                  "Drag an arrow to move. Click a face and drag to resize. Shift + Ctrl or ⌘ drag extrudes a box face. Alt-drag copies.",
+                  "Drag a handle or double-click a dimension to type its size.",
+                  "Rotate a box or extrusion around the z axis.",
+                ][i]}
+                pressed={!measuring && tool === t}
+                onClick={() => {measure(false);changeTool(t)}} />
             );
           })}
-          <button
-            aria-pressed={snap}
-            data-help="Align centres and bounding faces with other solids or the domain. Snap measurements to box corners and edge midpoints."
-            onClick={() => snapping(!snap)}
-          >
-            <Magnet />
-            Snap
-          </button>
-          {current && <button aria-label="Show dimensions" aria-pressed={dimensionLabels} data-help="Show selected dimensions. Double-click an unbound value to edit it." onClick={()=>setDimensionLabels(!dimensionLabels)}><BetweenHorizontalStart/></button>}
-          <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
-            onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
-          <button data-help="Inspect a STEP file, check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." onClick={()=>showAssembly(true)}><Box/>Assembly</button>
+          <GeometryButton name="Snap" pressed={snap} onClick={() => snapping(!snap)}
+            help="Align centres and bounding faces with other solids or the domain. Snap measurements to box corners and edge midpoints." />
+          {current && <GeometryButton name="Show dimensions" pressed={dimensionLabels}
+            help="Show selected dimensions. Double-click an unbound value to edit it." onClick={()=>setDimensionLabels(!dimensionLabels)} />}
+          <GeometryButton name="Measure" pressed={measuring} onClick={()=>measure(!measuring)}
+            help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement." />
+          <GeometryButton name="Assembly" onClick={()=>showAssembly(true)}
+            help="Inspect a STEP file, check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." />
         </fieldset>
       )}
       {boundaries && (
@@ -78,8 +64,7 @@ export function VolumeTools({ state }: { state: Props }) {
           .slice(2)
           .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Streamlines" || (flow && !reference)))
           .map((v) => {
-            const [Icon,help] = fieldViews[v];
-            return {label:v,icon:<Icon/>,help,active:view===v,run:()=>{
+            return {label:v,help:fieldViews[v],active:view===v,run:()=>{
                 if (v==="Deformation") {
                   pick(result!.fields.findIndex(f=>f.name==="Displacement"));
                   range(false);
@@ -100,14 +85,7 @@ export function VolumeTools({ state }: { state: Props }) {
           aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
       <span className="grow" />
       {viewing && field && (
-        <button
-          className="plot-trigger"
-          popoverTarget="plot-settings"
-          aria-label="Plot settings"
-          data-help="Adjust the color scale and options for this view."
-        >
-          <SlidersHorizontal />
-        </button>
+        <PlotSettingsButton />
       )}
     </div>
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
@@ -122,14 +100,8 @@ export function VolumeTools({ state }: { state: Props }) {
     </div>}
     {viewing && field && (
       <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-        <div className="spread">
-          <strong>Plot settings</strong>
-          <button popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings">
-            <X />
-          </button>
-        </div>
+        <PlotSettingsHeading />
         <div className="group">
-          <label>Figure legend<input aria-label="Figure legend" maxLength={70} placeholder={field.name} value={options.legendField===field.name ? options.legendTitle??"" : ""} onChange={e=>configure({...options,legendTitle:e.target.value,legendField:field.name})}/></label>
           {!signed && (
             <label>
               Color scale

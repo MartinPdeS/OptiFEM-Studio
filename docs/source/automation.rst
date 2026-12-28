@@ -85,8 +85,9 @@ to reproduce the editor's unit parsing, parameter links or sampling
 algorithm. It accepts fixed sample sets from 2D and 3D editors, including
 seeded Monte Carlo. Use Studio for adaptive proposals, preset devices,
 port design, field expression monitors and per-sample mesh verification.
-Limits are 10,000 samples, 128 KiB per model and 64 MiB per interchange
-JSON file. Use smaller studies for detailed models. Existing project,
+Default limits are 10,000 samples, 128 KiB per model and 64 MiB per interchange
+JSON file. Set ``OPTIFEM_MAX_CASES`` to adjust the Python case limit.
+Use smaller studies for detailed models. Existing project,
 report and study files remain readable in their original workflows.
 
 Analyze a saved table

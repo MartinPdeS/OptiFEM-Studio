@@ -4,6 +4,7 @@ import json
 import sys
 from importlib.util import find_spec
 from OptiFEM import ModeTracker, ModeSweepError
+from optifem_studio.limits import SWEEP_MAX
 from optifem_studio.execution import Model, Study
 from optifem_studio.diagnostics import solver_failure
 
@@ -42,8 +43,8 @@ def execute(*, request, cache):
             result["files"]=export_study(report=result)
         elif request["action"] == "track":
             models = request["project"]
-            if not isinstance(models, list) or not 2 <= len(models) <= 41:
-                raise ValueError("Choose 2–41 optical samples.")
+            if not isinstance(models, list) or not 2 <= len(models) <= SWEEP_MAX:
+                raise ValueError(f"Choose 2–{SWEEP_MAX} optical samples.")
             branch = ModeTracker(minimum_overlap=0.6)
             previous = None
             for index, model in enumerate(models):

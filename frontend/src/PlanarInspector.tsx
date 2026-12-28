@@ -1,4 +1,4 @@
-import { MeshSlot } from "./FloatingInspector";
+import { MeshSlot } from "./StudioInspector";
 import { useState, useRef, useEffect } from "react";
 import { ResultCheck } from "./inspector";
 import { LiveDesign, supportsSensitivity } from "./LiveDesign";
@@ -38,7 +38,7 @@ export function PlanarInspector({ state }: { state: Props }) {
   const time = supportsTime(p);
 
   return <>
-  <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
+  <div className="model2 dock inspector-scroll" id={active ? "section-panel" : undefined} key={mode}>
     <nav>
       <button className="wb-entry" disabled={busy || locked} onClick={()=>open("Workbench")}>
         Workbench <small>{p.workbench?.kind==="ports"?"Port design":p.workbench?.kind==="search"?"Parameter search":"Configure"} ↗</small>

@@ -8,7 +8,7 @@ from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
 import numpy as np
 from .builder import calculate
-from .limits import OPTICAL_RESOLUTION_MAX
+from .limits import OPTICAL_RESOLUTION_MAX, SCALAR_RESOLUTION_MAX, REFINEMENT_MAX
 
 
 def _cell_scores(*, result, field):
@@ -156,7 +156,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         Maximum successive change in percent. Index studies check every tracked
         real index. Scattering checks each area against its own larger magnitude.
     levels : int
-        Number of solves including the baseline, between three and five.
+        Number of solves including the baseline, between three and ten.
     progress : callable, optional
         Receives solver stages as keyword arguments.
 
@@ -169,11 +169,11 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     """
     if (
         type(levels) is not int
-        or not 3 <= levels <= 5
+        or not 3 <= levels <= REFINEMENT_MAX
         or type(tolerance) not in (int, float)
         or not 0 < tolerance <= 25
     ):
-        raise ValueError("Choose 3–5 levels and a change target above 0 and at most 25%.")
+        raise ValueError(f"Choose 3–{REFINEMENT_MAX} levels and a change target above 0 and at most 25%.")
     volume = project["format"] == 3
     wave = volume and project["physics"] == "wave"
     scattering = volume and project["physics"] == "scattering"
@@ -265,15 +265,19 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             and (not scattering or history[-3]["order"] == row["order"])
             and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:])
         ):
-            if scattering and any(
-                level_row["mismatch"] > tolerance or 100 * level_row["residual"] > tolerance
+            if (wave or scattering) and any(
+                (scattering and level_row["mismatch"] > tolerance) or 100 * level_row["residual"] > tolerance
                 for level_row in history[-2:]
             ):
                 if level == levels - 1:
-                    reason = "Optical balance or residual above target"
+                    reason = "Port residual above target" if wave else "Optical balance or residual above target"
+                    break
+            elif wave and any(level_row["warnings"] for level_row in history[-2:]):
+                if level == levels - 1:
+                    reason = "Check port modes"
                     break
             else:
-                reason = "Check port modes" if wave and row["warnings"] else "Target met"
+                reason = "Target met"
                 break
         if level == levels - 1:
             break
@@ -305,7 +309,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             and not model.get("equations")
             and (model.get("adaptiveTarget") or model.get("bisections"))
         ):
-            if len(model.get("bisections", [])) >= 8:
+            if len(model.get("bisections", [])) >= REFINEMENT_MAX - 1:
                 reason = "Level limit reached"
                 break
             selection = "all"
@@ -429,7 +433,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
                 triangles = np.asarray(result["points"])[cells[np.asarray(result["labels"]) == 0]]
                 edges = np.linalg.norm(triangles - np.roll(triangles, 1, axis=1), axis=2)
                 resolution = max(resolution, max(model["w"], model["h"]) / np.quantile(edges, 0.8))
-            maximum = OPTICAL_RESOLUTION_MAX if optical else 256
+            maximum = OPTICAL_RESOLUTION_MAX if optical else SCALAR_RESOLUTION_MAX
             if resolution >= maximum:
                 reason = "Resolution limit reached"
                 break
@@ -496,7 +500,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         else "Peak change relative to excursion from initial temperature (%)"
         if volume and transient and quantity in ("Final peak temperature (K)", "Peak over time (K)")
         else "Maximum relative mean change and equation residual (%)"
-        if volume and project.get("equations")
+        if project.get("equations")
         else "Relative observable change (%)",
         versions=dict(engine=engine_version, studio=studio_version),
         passed=reason == "Target met",
@@ -633,7 +637,7 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                     "budget",
                     "anchors",
                     "reduce the resolution",
-                    "40,000 custom scalar",
+                    "Custom scalar RAM budget",
                     "Reduce mesh resolution",
                     "reduce mesh resolution",
                 )
@@ -732,17 +736,24 @@ def _measure_level(*, model, result, target, step, history, accepted):
         initial = model["transient"]["initial"]
         scale = max(abs(value - initial), abs(previous - initial))
         row["change"] = 100 * abs(value - previous) / scale if scale else None
-    if volume and model.get("equations"):
-        row["residual"] = float(metrics["Relative residual"])
-        if not np.isfinite(row["residual"]):
+    if model.get("equations"):
+        # Planar display metrics are rounded to three significant digits.
+        residual = metrics["Relative residual"] if volume else result["diagnostics"]["residuals"][0]
+        row["residual"] = float(residual)
+        if not np.isfinite(row["residual"]) or row["residual"] < 0:
             raise ValueError("Invalid equation residual.")
         if history and row["change"] is not None:
             row["change"] = max(row["change"], 100 * row["residual"])
     if wave:
+        residuals = [metrics["Relative residual"]]
+        if model.get("twoPort"):
+            residuals.append(metrics["Reverse residual"])
+        if not np.isfinite(residuals).all() or min(residuals) < 0:
+            raise ValueError("Invalid port residual.")
         row.update(
             ports=result.get("ports"),
             pml=model["pml"],
-            residual=metrics["Relative residual"],
+            residual=max(residuals),
             warnings=result["linearSolve"].get("warnings", []),
         )
         if result.get("networkCheck"):

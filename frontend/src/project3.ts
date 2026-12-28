@@ -103,7 +103,7 @@ export function prepare(input: Volume): Volume {
 }
 
 export const meshLimit = (message: string) =>
-  /Mesh preview (needs|exceeds)|RAM estimate|Estimated solve .*budget|Reduce mesh intervals or increase local spacing|Reduce the mesh to .*bricks/.test(
+  /Mesh preview (needs|exceeds)|RAM estimate|configured RAM budget|Estimated solve .*budget|Reduce mesh intervals or increase local spacing|Reduce the mesh to .*bricks/.test(
     message,
   );
 
@@ -113,6 +113,7 @@ export function largeScalarMesh(p: Volume) {
 }
 
 export function memorySized(p: Volume) {
+  if (p.equations) return true;
   if (p.physics === "scattering") return true;
   if (p.physics === "wave") return !!p.guidedMode || ["auto", "matrix_free", "auxiliary"].includes(p.linearSolver ?? "auto");
   return ["cpu", "auto"].includes(p.compute ?? "cpu") && !p.transient && !p.equations && p.feedback === undefined;

@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { dispersionRows } from "./designStudy";
 import { Options } from "./options";
 import { useState } from "react";
@@ -47,7 +48,7 @@ export function Sweep({ project, plan, change, scan, busy }: {
           </Options>
           <NumberBox label="Start" unit={param.unit} scaleWith={plan.end} value={plan.start} onChange={(start) => change({ ...plan, start })} />
           <NumberBox label="Stop" unit={param.unit} scaleWith={plan.start} value={plan.end} onChange={(end) => change({ ...plan, end })} />
-          <NumberBox label="Samples" value={plan.count} min={2} max={41} integer onChange={(count) => change({ ...plan, count })} />
+          <NumberBox label="Samples" value={plan.count} min={2} max={studyLimits.sweepMax} integer onChange={(count) => change({ ...plan, count })} />
           {plan.start === plan.end && <p role="alert">Choose different start and stop values.</p>}
         </Group>
       </fieldset>

@@ -1,7 +1,3 @@
-.bar.studio-bar .studio-home img { width: 29px; }
-.studio-bar .file-actions button span { display: none; }
-.studio-bar .file-actions button { flex: none; }
-
 .studio-body {
   flex: 1;
   display: flex;
@@ -9,124 +5,29 @@
   min-height: 0;
 }
 .workspace.work2 .studio-body .workflow {display:contents}
-.studio-body .work-modes .workspace-actions {
-  display:flex;
-  flex-direction:column;
-  flex:none;
-  margin:auto 0 0;
-  padding:6px 0 0;
-  border:0;
-  border-top:1px solid var(--line);
-}
-.studio-body .workspace-actions b {position:absolute;top:0;right:0;font-size:10px}
-
 @media (min-width: 901px) {
-  .bar.studio-bar {
-    grid-template-areas: "home files project settings history solve";
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-    padding: 0 14px;
-    min-height: 56px;
-  }
-  .bar.studio-bar .studio-home { width: 60px; justify-content: center; }
-  .bar.studio-bar .file-actions {
-    background: none;
-    padding: 0 0 0 9px;
-    margin-left: 13px;
-    border-radius: 0;
-    border-left: 1px solid var(--line);
-  }
-  .studio-bar .project-title { margin: 0 8px; padding-left: 12px; }
-}
-
-@media (min-width: 901px) and (max-width: 1150px) {
-  .bar.studio-bar { padding: 0 8px; }
-  .bar.studio-bar .studio-home { width: 40px; }
-  .bar.studio-bar .file-actions { padding-left: 4px; margin-left: 4px; }
-  .bar.studio-bar button:not(.studio-home, .primary, .stop) { padding-inline: 5px; }
-  .bar.studio-bar .solve-detail { display: none; }
-}
-.studio-home small { display: none; }
-.studio-mark, .studio-home small {
-  color: var(--ink);
-  text-transform: uppercase;
-  letter-spacing: 1.4px;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-@media (min-width: 1151px) {
-  .bar.studio-bar { min-height: 62px; padding-inline: 18px; }
-  .bar.studio-bar .studio-home { width: auto; gap: 7px; }
-  .bar.studio-bar .studio-home img { width: 106px; }
-  .studio-bar .studio-home small, .studio-bar .file-actions button span { display: inline; }
-  .bar.studio-bar .project-title {
-    justify-self: center;
-    border: 0;
-    padding: 0;
-    width: min(94%, 320px);
-  }
-  .studio-bar .model-actions .primary { height: 35px; border-radius: 8px; }
-}
-
-@media (min-width: 901px) {
-  /* Geometry shares the canvas with bottom controls such as 2D measurement.
-     Flex layout keeps the dock clear of those controls without resizing the canvas. */
-  .float-host > :is(.stage,.v-center) > [data-dock=true]:not([hidden]) {
-    position: relative;
-    align-self: center;
-    width: max-content;
-    max-width: calc(100% - 24px);
-    height: auto;
-    margin: 0 auto 20px;
-    padding: 6px;
-    gap: 3px;
-    z-index: 3;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 13px;
-    box-shadow: 0 10px 24px #0003;
-    scrollbar-width: thin;
-  }
   .float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
-    margin-bottom: 90px;
+    --tool-dock-bottom: 90px;
   }
   /* Leave room for both the mesh display controls and density presets. */
   .float-host:has(.mesh-dock:not(:empty)) > .v-center .flow-scale {
     bottom: 144px;
     left: var(--center);
   }
-  .float-host [data-dock=true] .grow { display: none; }
-  .float-host [data-dock=true] button {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    white-space: nowrap;
-    height: 31px;
-    font-size: 12px;
-    gap: 6px;
-    padding: 0 8px;
-    background: transparent;
-    border: none;
-    color: var(--mute);
-  }
-  .float-host [data-dock=true] button svg { width: 16px; height: 16px; }
-  .float-host [data-dock=true] button:is(.active,[aria-pressed=true]) {
-    background: var(--tint);
-    color: var(--accent);
-  }
-  .float-host [data-dock=true] button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--line); }
   .work3 .tree3 button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
-  .float-panel .float-handle { height: 50px; background: var(--panel); }
-  .float-panel .float-handle strong { font-size: 15px; font-weight: 600; }
   .work3 .tree3 button { min-height: 35px; font-size: 13px; }
 }
 
-@media (min-width:901px) and (max-width:1099px) {
-  .float-host [data-dock=true] button { padding-inline: 5px; gap: 4px; }
-  .float-host [data-dock=true] button span { display: none; }
-  .float-host [data-dock=true] .cad-tools button { font-size: 0; gap: 0; }
+.v-center > .studio-results-bar:not([hidden]) {
+  anchor-name: --volume-results;
 }
-
+.v-center:has(.studio-mesh-row) .orientation-axes,
+.v-center > .studio-results-bar:not([hidden]) ~ .orientation-axes {
+  top: 58px;
+}
+.v-center > .studio-results-bar:not([hidden]) ~ .orientation-axes {
+  top: calc(anchor(--volume-results bottom, 42px) + 16px);
+}
 .orientation-axes {
   position: absolute;
   top: 16px;

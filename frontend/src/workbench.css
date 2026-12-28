@@ -1,33 +1,3 @@
-.work-modes button,
-.vol .work-modes button[aria-pressed] {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-  border: 0;
-  border-radius: 0;
-  height: 100%;
-  min-height: 0;
-  padding: 0 14px;
-  color: var(--mute);
-  background: transparent;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.work-modes button:hover {
-  color: var(--ink);
-  background: var(--raised);
-}
-.work-modes svg {
-  width: 16px;
-  height: 16px;
-}
-.work-modes button[aria-pressed="true"],
-.vol .work-modes button[aria-pressed="true"] {
-  color: var(--accent, var(--blue));
-  box-shadow: inset 0 -2px currentColor;
-}
 .work3 .cad {
   position: absolute;
   inset: 0;
@@ -315,7 +285,6 @@
 .plane-controls { display: contents; }
 .work3 .v-controls[data-mesh] {display:contents}
 .vol .v-controls[data-mesh] input[type="range"] {margin:0;height:27px;min-width:80px}
-.float-host .v-center:has(.studio-mesh-row) .orientation-axes {top:58px}
 .work3 .v-left .row {
   display: flex;
   gap: 5px;
@@ -536,57 +505,12 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.work2, .work3, .tabs)
-    :is(.physics-mark, .work-modes button, button.primary, button[aria-pressed], .tree-row, .spark) {
+    :is(.physics-mark, button.primary, button[aria-pressed]:not([data-view]), .tree-row, .spark) {
     transition:
       color 0.2s,
       background-color 0.2s,
       box-shadow 0.2s;
   }
-}
-:is(.work3 .v-tools, .work2 .tools) .plot-trigger {
-  anchor-name: --plot-trigger;
-  color: var(--ink);
-  gap: 6px;
-  border: 1px solid var(--line);
-  margin-right: 6px;
-}
-:is(.work3 .v-center, .work2 .stage):has(#plot-settings:popover-open) .plot-trigger {
-  background: var(--tint);
-  color: var(--accent);
-}
-#plot-settings {
-  position: fixed;
-  inset: 132px 16px auto auto;
-  margin: 0;
-  width: min(300px, calc(100vw - 20px));
-  max-height: calc(100dvh - 154px);
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow:
-    0 12px 36px #0004,
-    0 2px 6px #0002;
-  padding: 8px 15px 12px;
-  font-size: 12px;
-}
-@supports (position-area: bottom span-left) {
-  #plot-settings {
-    position-anchor: --plot-trigger;
-    position-area: bottom span-left;
-    inset: auto;
-    justify-self: end;
-    margin-top: 7px;
-    max-height: min(65dvh, calc(100% - 14px));
-  }
-}
-#plot-settings .spread {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  padding: 0 0 7px;
 }
 #plot-settings .group {
   border: 0;
@@ -651,18 +575,6 @@
   justify-content: center;
   background: var(--raised);
   margin-top: 14px;
-}
-@media (max-width: 900px) {
-  .work3 .v-tools .plot-trigger {
-    position: sticky;
-    right: 0;
-    background: var(--panel);
-    margin: 0 7px 0 4px;
-    box-shadow: -6px 0 6px var(--panel);
-  }
-  .work3 .v-tools .plot-trigger span {
-    display: none;
-  }
 }
 .work3 .gallery .models {
   height: auto;
@@ -930,21 +842,6 @@ label.number > div > input:not([type="checkbox"]) {
   cursor: crosshair !important;
 }
 
-.scale-range { position:relative; margin:4px 8px 12px; color:var(--mute); }
-.scale-range svg {display:block;width:100%;height:55px;overflow:visible}
-.live-scale .scale-range input {
-  position:absolute; top:39px; left:-7px; width:calc(100% + 14px); height:18px;
-  pointer-events:none; appearance:none; padding:0; margin:0; border:none; background:none;
-}
-.scale-range input::-webkit-slider-thumb {
-  appearance:none; cursor:ew-resize; pointer-events:auto; background:var(--panel);
-  border:2px solid var(--ink); width:14px; height:18px; border-radius:4px;
-}
-.scale-range input::-moz-range-thumb {
-  cursor:ew-resize; pointer-events:auto; background:var(--panel);
-  border:2px solid var(--ink); width:11px; height:15px; border-radius:4px;
-}
-.scale-range small { display:block; text-align:center; margin-top:7px; color:var(--warn); }
 .cut-map,.flow-scene canvas {position:absolute;inset:0;width:100%;height:100%;color:var(--mute)}
 .flow-scene {overflow:hidden}
 @media (max-width: 720px) {
@@ -1006,24 +903,6 @@ label.number > div > input:not([type="checkbox"]) {
 /* The interactive scale covers the static legend retained for image exports. */
 .work2 .plots { position:relative }
 .work3 .v-canvas:has(.live-scale) .flow-scale {visibility:hidden;pointer-events:none}
-.live-scale {
-  display:flex; align-items:center; gap:9px; position:absolute; z-index:5;
-  inset:auto 0 0; height:40px; padding:0 12px; background:var(--area);
-  color:var(--ink); font-size:12px; font-variant-numeric:tabular-nums;
-}
-.live-scale small {color:var(--mute);white-space:nowrap;font-size:12px}
-.live-scale button {min-width:0;padding:0 5px;color:var(--ink);white-space:nowrap}
-.live-scale button:not(:last-child),.live-scale .scale-entry {width:10ch;text-align:center;padding:0;font:inherit}
-.live-scale .scale-entry {min-width:0; height:28px}
-.live-scale button:last-child svg {width:14px}
-.live-scale .scale-range {flex:1;min-width:34px;margin:0 7px;height:32px;cursor:crosshair}
-.live-scale .scale-range svg {height:28px;opacity:.5}
-.live-scale .scale-range span {position:absolute;bottom:5px;height:8px;border-radius:4px}
-.live-scale .scale-range input {top:14px;width:calc(100% + 14px)}
-.live-scale .scale-range i {
-  position:absolute;pointer-events:none;top:2px;bottom:1px;
-  width:2px;background:white;box-shadow:0 0 2px 1px #0e162a;
-}
 .results-drawer {border-top:1px solid var(--line);background:var(--panel);flex:none;font-size:12px}
 .results-drawer nav {display:flex;gap:4px;overflow:auto;padding:2px 8px;align-items:center}
 .results-drawer nav button {padding:0 10px;white-space:nowrap;color:var(--mute);font-size:12px;height:30px}
@@ -1054,9 +933,6 @@ label.number > div > input:not([type="checkbox"]) {
 .split-line input::-moz-range-thumb {background:var(--blue);border:2px solid white;width:20px;height:30px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
 .vol .plane-grip {position:absolute;left:10px;z-index:3;background:var(--panel);border:1px solid var(--line);color:var(--blue);cursor:ns-resize;touch-action:none;transform:translateY(-50%);height:34px;width:24px;padding:0}
 @media(max-width:650px){
- .live-scale {padding:0 4px;gap:2px;font-size:10px}
- .live-scale small {font-size:10px}
- .live-scale button:not(:last-child),.live-scale .scale-entry {width:8ch}
  .results-drawer nav button {padding:0 6px}
 }
 
@@ -1084,13 +960,11 @@ label.number > div > input:not([type="checkbox"]) {
 .domain-range strong {font-size:14px;line-height:1.55}
 .work3 .field-summary,.work2 .field-summary {padding-inline:10px}
 .work2 .swiping .run-label {top:2px;max-width:33%}
-.work3 .time-strip, .work3 .time-final {
+.work3 .time-final {
   display:flex; align-items:center; flex:0 0 42px; gap:5px; padding:0 12px;
   overflow-x:auto; border-top:1px solid var(--line); font-variant-numeric:tabular-nums;
 }
-.work3 .time-strip input { flex:1; min-width:90px; accent-color:var(--accent); }
-.work3 .time-strip button[aria-pressed=true] { color:var(--accent);background:var(--tint) }
-.work3 .time-strip output,.work3 .v-controls output { white-space:nowrap; font-size:12px; }
+.work3 .v-controls output { white-space:nowrap; font-size:12px; }
 .work3 .time-final {color:var(--mute);flex-basis:26px}
 
 .domain-range strong { white-space: normal; }
@@ -1121,22 +995,6 @@ label.number > div > input:not([type="checkbox"]) {
 }
 
 /* Result tools respond to the canvas width as the inspector moves. */
-:is(.workspace.work2 .stage .tools,.vol.work3 .v-tools)[data-results] {
-  container: result-tools / inline-size;
-  flex: none;
-  flex-wrap: nowrap;
-  min-height: 38px;
-  padding: 4px 8px;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-[data-results] .result-group {
-  display:flex;
-  align-items:center;
-  gap:2px;
-  flex:none;
-}
 :is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:not([type=button]) {
   flex:none;
   border:0;
@@ -1156,19 +1014,11 @@ label.number > div > input:not([type="checkbox"]) {
   border-radius:5px;
 }
 :is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:hover {color:var(--ink);background:var(--raised)}
-:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button[aria-pressed=true],
-:is(.work2 .stage,.work3 .v-center):has(#plot-settings:popover-open) [data-results] button.plot-trigger {
+:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button[aria-pressed=true] {
   background:var(--tint);
   color:var(--accent);
 }
-:is(.work2 .tools,.vol.work3 .v-tools)[data-results] button.plot-trigger {
-  margin-left:auto;
-  position:static;
-  padding:0 6px;
-}
-[data-results] button svg {width:15px;height:15px;flex:none}
 [data-results] .overlays {padding-left:6px;border-left:1px solid var(--line)}
-[data-results] .result-group button span {display:inline}
 .work2 .plots[hidden] {display:none}
 .work2 .stage > .field-lab {flex:1; min-height:0; height:auto; min-width:0; background:var(--area)}
 .field-lab .lab-tools {order:3; border-top:1px solid var(--line); padding:4px 8px; background:var(--panel); gap:5px}
@@ -1211,22 +1061,14 @@ label.number > div > input:not([type="checkbox"]) {
 .field-lab .field-caption {padding:6px 12px;color:var(--mute)}
 .particle-exports {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .work2 .compare-fields {flex-wrap:wrap}
-@container result-tools (max-width: 805px) {
-  .v-tools[data-results] .view-choices button svg {display:none}
-}
 @container result-tools (max-width: 660px) {
   .tools[data-results] .overlays button svg {display:none}
-}
-@container result-tools (max-width: 540px) {
-  .v-tools[data-results] .view-choices button svg {display:block}
-  .v-tools[data-results] .view-choices button span {display:none}
 }
 @container result-tools (max-width: 510px) {
   .tools[data-results] .overlays button svg {display:block}
   .tools[data-results] .overlays button span {display:none}
 }
 @container result-tools (max-width: 390px) {
-  .tools[data-results] .view-choices button span {display:none}
   :is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:not([type=button]) {padding:0 4px}
 }
 @media print {

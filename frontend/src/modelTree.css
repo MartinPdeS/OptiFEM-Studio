@@ -1,6 +1,11 @@
 .model-tree {
-  flex: none;
-  border-bottom: 1px solid var(--line);
+  position:absolute;
+  z-index:12;
+  inset:12px auto auto 12px;
+  width:min(360px, calc(100% - 24px));
+  border:1px solid var(--line);
+  border-radius:10px;
+  box-shadow:0 6px 24px #0003;
   font-size: 12px;
   background: var(--panel);
   min-width: 0;

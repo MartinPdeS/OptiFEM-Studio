@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { physicsMarks } from "./modes";
-import { FileActions, ThemeButton } from "../vendor/scientific-studio/components";
-import { Keyboard } from "lucide-react";
+import { FileActions, StudioLogo, ThemeButton } from "../vendor/scientific-studio/components";
+import { Keyboard, Search } from "lucide-react";
 
 const desktop = matchMedia("(min-width: 901px)");
 function subscribeDesktop(notify: () => void) {
@@ -19,6 +19,7 @@ type BarProps = {
   dimension: "2D" | "3D" | "Guided";
   light: boolean;
   onHome: () => void;
+  onCommands?: () => void;
   onShortcuts?: () => void;
   onNew?: () => void;
   onExamples: () => void;
@@ -39,17 +40,13 @@ export function StudioHome({light, onHome, label = "Workspace home"}: {
 }) {
   return (
       <button className="studio-home" title={label} aria-label={label} onClick={onHome}>
-        <picture>
-          <source media="(min-width: 1151px)" srcSet={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} />
-          <img src="/assets/favicon.svg" alt="OptiFEM" />
-        </picture>
-        <small>Studio</small>
+        <StudioLogo name="OptiFEM" assets="/assets/" icon="favicon.svg" light={light} />
       </button>
   );
 }
 
 export function StudioBar({
-  home, dimension, physics, light, onHome, onShortcuts, onNew, onExamples, onOpen, onSave,
+  home, dimension, physics, light, onHome, onCommands, onShortcuts, onNew, onExamples, onOpen, onSave,
   disableExamples, disableSave, localCopy, actions, mountActions, children,
 }: BarProps) {
   const logo = <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />;
@@ -71,6 +68,7 @@ export function StudioBar({
         <FileActions onExamples={onExamples} onNew={onNew} onOpen={onOpen} onSave={onSave}
           disableExamples={disableExamples} disableSave={disableSave} volume={dimension==="3D"} />
         {localCopy}
+        {onCommands && <button aria-label="Search model commands" title="Search commands" onClick={onCommands}><Search /></button>}
       </div>
       <div className="bar-settings">{settings}</div>
       <div className="model-actions" ref={mountActions}>{actions}</div>

@@ -1,0 +1,1334 @@
+{
+  "catalog": [
+    {
+      "name": "Vacuum",
+      "formula": "",
+      "family": "Ideal media",
+      "n": 1,
+      "eps": 1,
+      "sources": {}
+    },
+    {
+      "name": "Air",
+      "formula": "",
+      "family": "Fluids",
+      "n": 1,
+      "eps": 1.00059,
+      "k": 0.0263,
+      "capacity": 1169.5298,
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity",
+        "Thermal · 300 K": "https://ntaconf.org/publicdataweb/Thermodynamics/ThermodynamicTables2020.pdf#page=104"
+      },
+      "rho": 1.1614,
+      "cp": 1007
+    },
+    {
+      "name": "Fused silica",
+      "formula": "SiO2",
+      "family": "Dielectrics",
+      "model": "silica",
+      "eps": 3.9,
+      "k": 1.38,
+      "capacity": 1548709,
+      "sources": {
+        "Thermal": "https://www.crystran.com/optical-materials/fused-silica-sio2/",
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=SiO2&page=Malitson"
+      },
+      "rho": 2203,
+      "cp": 703
+    },
+    {
+      "name": "Silicon nitride",
+      "formula": "Si3N4",
+      "family": "Dielectrics",
+      "model": "nitride",
+      "eps": 7.5,
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=Si3N4&page=Luke"
+      }
+    },
+    {
+      "name": "Teflon",
+      "formula": "PTFE",
+      "eps": 2.1,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Polyethylene",
+      "formula": "PE",
+      "eps": 2.25,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Polyimide",
+      "formula": "PI",
+      "eps": 3.4,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Polypropylene",
+      "formula": "PP",
+      "eps": 2.28,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Polystyrene",
+      "formula": "PS",
+      "eps": 2.55,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Borosilicate glass",
+      "formula": "Pyrex",
+      "eps": 4.7,
+      "family": "Dielectrics",
+      "sources": {
+        "Permittivity": "https://en.wikipedia.org/wiki/Relative_permittivity"
+      }
+    },
+    {
+      "name": "Silicon",
+      "formula": "Si",
+      "k": 130,
+      "capacity": 1630300,
+      "eps": 11.7,
+      "model": "silicon",
+      "family": "Semiconductors",
+      "sources": {
+        "Ioffe · basic": "https://www.ioffe.ru/SVA/NSM/Semicond/Si/basic.html",
+        "Thermal": "https://www.ioffe.ru/SVA/NSM/Semicond/Si/thermal.html",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=Si&page=Salzberg",
+        "Cubic elasticity": "https://www.ioffe.ru/SVA/NSM/Semicond/Si/mechanic.html",
+        "Intrinsic resistivity": "https://www.ioffe.ru/SVA/NSM/Semicond/Si/bandstr.html",
+        "Thermal expansion": "https://www.ioffe.ru/SVA/NSM/Semicond/Si/thermal.html"
+      },
+      "rho": 2329,
+      "cp": 700,
+      "c11": 166000000000.0,
+      "c12": 64000000000.0,
+      "c44": 79600000000.0,
+      "young": 130000000000.0,
+      "poisson": 0.28,
+      "sigma": 0.0003125,
+      "expansion": 2.6e-06,
+      "note": "Intrinsic conductivity at 300 K. Doped samples require separate electrical data.",
+      "stiffnessFit": {
+        "openRange": [
+          400,
+          873
+        ],
+        "pa": [
+          [
+            163800000000.0,
+            -12800000.0
+          ],
+          [
+            59200000000.0,
+            -4800000.0
+          ],
+          [
+            81700000000.0,
+            -5900000.0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "Gallium arsenide",
+      "formula": "GaAs",
+      "k": 55,
+      "capacity": 1755600,
+      "eps": 12.9,
+      "model": "GaAs",
+      "family": "Semiconductors",
+      "sources": {
+        "Ioffe · basic": "https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/basic.html",
+        "Thermal": "https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=GaAs&page=Skauli",
+        "Cubic elasticity": "https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/mechanic.html",
+        "Intrinsic resistivity": "https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/bandstr.html",
+        "Thermal expansion": "https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html"
+      },
+      "rho": 5320,
+      "cp": 330,
+      "c11": 119000000000.0,
+      "c12": 53400000000.0,
+      "c44": 59600000000.0,
+      "young": 85900000000.0,
+      "poisson": 0.31,
+      "sigma": 3.0303030303030305e-07,
+      "expansion": 5.73e-06,
+      "note": "Intrinsic conductivity at 300 K. Doped samples require separate electrical data."
+    },
+    {
+      "name": "Indium phosphide",
+      "formula": "InP",
+      "k": 68,
+      "capacity": 1491100,
+      "eps": 12.5,
+      "model": "InP",
+      "family": "Semiconductors",
+      "sources": {
+        "Ioffe · basic": "https://www.ioffe.ru/SVA/NSM/Semicond/InP/basic.html",
+        "Thermal": "https://www.ioffe.ru/SVA/NSM/Semicond/InP/thermal.html",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=InP&page=Pettit",
+        "Cubic elasticity": "https://www.ioffe.ru/SVA/NSM/Semicond/InP/mechanic.html",
+        "Intrinsic resistivity": "https://www.ioffe.ru/SVA/NSM/Semicond/InP/bandstr.html",
+        "Thermal expansion": "https://www.ioffe.ru/SVA/NSM/Semicond/InP/thermal.html"
+      },
+      "rho": 4810,
+      "cp": 310,
+      "c11": 101100000000.0,
+      "c12": 56100000000.0,
+      "c44": 45600000000.0,
+      "young": 61100000000.0,
+      "poisson": 0.36,
+      "sigma": 1.1627906976744186e-06,
+      "expansion": 4.6e-06,
+      "note": "Intrinsic conductivity at 300 K. Doped samples require separate electrical data."
+    },
+    {
+      "name": "Germanium",
+      "formula": "Ge",
+      "k": 58,
+      "capacity": 1650254,
+      "eps": 16.2,
+      "model": "Ge",
+      "family": "Semiconductors",
+      "sources": {
+        "Ioffe · basic": "https://www.ioffe.ru/SVA/NSM/Semicond/Ge/basic.html",
+        "Thermal": "https://www.ioffe.ru/SVA/NSM/Semicond/Ge/thermal.html",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=Ge&page=Burnett",
+        "Cubic elasticity": "https://www.ioffe.ru/SVA/NSM/Semicond/Ge/mechanic.html",
+        "Intrinsic resistivity": "https://www.ioffe.ru/SVA/NSM/Semicond/Ge/bandstr.html",
+        "Thermal expansion": "https://www.ioffe.ru/SVA/NSM/Semicond/Ge/thermal.html"
+      },
+      "rho": 5323.4,
+      "cp": 310,
+      "c11": 126000000000.0,
+      "c12": 44000000000.0,
+      "c44": 67700000000.0,
+      "young": 103000000000.0,
+      "poisson": 0.26,
+      "sigma": 2.1739130434782608,
+      "expansion": 5.9e-06,
+      "note": "Intrinsic conductivity at 300 K. Doped samples require separate electrical data."
+    },
+    {
+      "name": "Gallium nitride · wurtzite",
+      "formula": "GaN",
+      "k": 130,
+      "capacity": 3013500,
+      "eps": 8.9,
+      "family": "Semiconductors",
+      "sources": {
+        "Ioffe · basic": "https://www.ioffe.ru/SVA/NSM/Semicond/GaN/basic.html",
+        "Thermal": "https://www.ioffe.ru/SVA/NSM/Semicond/GaN/thermal.html"
+      },
+      "rho": 6150,
+      "cp": 490
+    },
+    {
+      "name": "Aluminium",
+      "formula": "Al",
+      "k": 237,
+      "capacity": 2421900,
+      "sigma": 35500000,
+      "alpha": 0.0039,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 2700,
+      "cp": 897
+    },
+    {
+      "name": "Chromium",
+      "formula": "Cr",
+      "k": 93.7,
+      "capacity": 3210350,
+      "spectrum": {
+        "source": "Cr · Johnson & Christy",
+        "rows": [
+          [188, 1.28, 1.64],
+          [192, 1.31, 1.65],
+          [195, 1.35, 1.68],
+          [199, 1.39, 1.7],
+          [203, 1.43, 1.7],
+          [207, 1.46, 1.71],
+          [212, 1.46, 1.72],
+          [216, 1.47, 1.72],
+          [221, 1.45, 1.73],
+          [226, 1.43, 1.74],
+          [231, 1.4, 1.77],
+          [237, 1.38, 1.8],
+          [243, 1.36, 1.85],
+          [249, 1.36, 1.91],
+          [255, 1.37, 1.97],
+          [262, 1.38, 2.03],
+          [269, 1.39, 2.08],
+          [276, 1.43, 2.15],
+          [284, 1.45, 2.21],
+          [292, 1.48, 2.28],
+          [301, 1.53, 2.34],
+          [311, 1.58, 2.4],
+          [320, 1.65, 2.47],
+          [332, 1.69, 2.53],
+          [342, 1.76, 2.58],
+          [354, 1.84, 2.64],
+          [368, 1.87, 2.69],
+          [381, 1.92, 2.74],
+          [397, 2, 2.83],
+          [413, 2.08, 2.93],
+          [431, 2.19, 3.04],
+          [451, 2.33, 3.14],
+          [471, 2.51, 3.24],
+          [496, 2.75, 3.3],
+          [521, 2.94, 3.33],
+          [549, 3.18, 3.33],
+          [582, 3.22, 3.3],
+          [617, 3.17, 3.3],
+          [659, 3.09, 3.34],
+          [704, 3.05, 3.39],
+          [756, 3.08, 3.42],
+          [821, 3.2, 3.48],
+          [892, 3.3, 3.52],
+          [984, 3.41, 3.57],
+          [1088, 3.58, 3.58],
+          [1216, 3.67, 3.6],
+          [1393, 3.69, 3.84],
+          [1610, 3.66, 4.31],
+          [1937, 3.71, 5.04]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Cr&page=Johnson"
+      },
+      "rho": 7150,
+      "cp": 449
+    },
+    {
+      "name": "Cobalt",
+      "formula": "Co",
+      "k": 100,
+      "capacity": 3746900,
+      "sigma": 16000000,
+      "alpha": 0.007,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 8900,
+      "cp": 421
+    },
+    {
+      "name": "Copper",
+      "formula": "Cu",
+      "k": 401,
+      "capacity": 3449600,
+      "sigma": 59600000,
+      "alpha": 0.00404,
+      "spectrum": {
+        "source": "Cu · Johnson & Christy",
+        "rows": [
+          [187.9, 0.94, 1.337],
+          [191.6, 0.95, 1.388],
+          [195.3, 0.97, 1.44],
+          [199.3, 0.98, 1.493],
+          [203.3, 0.99, 1.55],
+          [207.3, 1.01, 1.599],
+          [211.9, 1.04, 1.651],
+          [216.4, 1.08, 1.699],
+          [221.4, 1.13, 1.737],
+          [226.2, 1.18, 1.768],
+          [231.3, 1.23, 1.792],
+          [237.1, 1.28, 1.802],
+          [242.6, 1.34, 1.799],
+          [249, 1.37, 1.783],
+          [255.1, 1.41, 1.741],
+          [261.6, 1.41, 1.691],
+          [268.9, 1.45, 1.668],
+          [276.1, 1.46, 1.646],
+          [284.4, 1.45, 1.633],
+          [292.4, 1.42, 1.633],
+          [300.9, 1.4, 1.679],
+          [310.7, 1.38, 1.729],
+          [320.4, 1.38, 1.783],
+          [331.5, 1.34, 1.821],
+          [342.5, 1.36, 1.864],
+          [354.2, 1.37, 1.916],
+          [367.9, 1.36, 1.975],
+          [381.5, 1.33, 2.045],
+          [397.4, 1.32, 2.116],
+          [413.3, 1.28, 2.207],
+          [430.5, 1.25, 2.305],
+          [450.9, 1.24, 2.397],
+          [471.4, 1.25, 2.483],
+          [495.9, 1.22, 2.564],
+          [520.9, 1.18, 2.608],
+          [548.6, 1.02, 2.577],
+          [582.1, 0.7, 2.704],
+          [616.8, 0.3, 3.205],
+          [659.5, 0.22, 3.747],
+          [704.5, 0.21, 4.205],
+          [756, 0.24, 4.665],
+          [821.1, 0.26, 5.18],
+          [892, 0.3, 5.768],
+          [984, 0.32, 6.421],
+          [1088, 0.36, 7.217],
+          [1216, 0.48, 8.245],
+          [1393, 0.6, 9.439],
+          [1610, 0.76, 11.12],
+          [1937, 1.09, 13.43]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Cu&page=Johnson"
+      },
+      "rho": 8960,
+      "cp": 385
+    },
+    {
+      "name": "Gold",
+      "formula": "Au",
+      "k": 317,
+      "capacity": 2492280,
+      "sigma": 41100000,
+      "alpha": 0.0034,
+      "spectrum": {
+        "source": "Au · Johnson & Christy",
+        "rows": [
+          [187.9, 1.28, 1.188],
+          [191.6, 1.32, 1.203],
+          [195.3, 1.34, 1.226],
+          [199.3, 1.33, 1.251],
+          [203.3, 1.33, 1.277],
+          [207.3, 1.3, 1.304],
+          [211.9, 1.3, 1.35],
+          [216.4, 1.3, 1.387],
+          [221.4, 1.3, 1.427],
+          [226.2, 1.31, 1.46],
+          [231.3, 1.3, 1.497],
+          [237.1, 1.32, 1.536],
+          [242.6, 1.32, 1.577],
+          [249, 1.33, 1.631],
+          [255.1, 1.33, 1.688],
+          [261.6, 1.35, 1.749],
+          [268.9, 1.38, 1.803],
+          [276.1, 1.43, 1.847],
+          [284.4, 1.47, 1.869],
+          [292.4, 1.49, 1.878],
+          [300.9, 1.53, 1.889],
+          [310.7, 1.53, 1.893],
+          [320.4, 1.54, 1.898],
+          [331.5, 1.48, 1.883],
+          [342.5, 1.48, 1.871],
+          [354.2, 1.5, 1.866],
+          [367.9, 1.48, 1.895],
+          [381.5, 1.46, 1.933],
+          [397.4, 1.47, 1.952],
+          [413.3, 1.46, 1.958],
+          [430.5, 1.45, 1.948],
+          [450.9, 1.38, 1.914],
+          [471.4, 1.31, 1.849],
+          [495.9, 1.04, 1.833],
+          [520.9, 0.62, 2.081],
+          [548.6, 0.43, 2.455],
+          [582.1, 0.29, 2.863],
+          [616.8, 0.21, 3.272],
+          [659.5, 0.14, 3.697],
+          [704.5, 0.13, 4.103],
+          [756, 0.14, 4.542],
+          [821.1, 0.16, 5.083],
+          [892, 0.17, 5.663],
+          [984, 0.22, 6.35],
+          [1088, 0.27, 7.15],
+          [1216, 0.35, 8.145],
+          [1393, 0.43, 9.519],
+          [1610, 0.56, 11.21],
+          [1937, 0.92, 13.78]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Au&page=Johnson"
+      },
+      "rho": 19320,
+      "cp": 129
+    },
+    {
+      "name": "Iron",
+      "formula": "Fe",
+      "k": 80.2,
+      "capacity": 3535426,
+      "sigma": 10300000,
+      "alpha": 0.005,
+      "spectrum": {
+        "source": "Fe · Johnson & Christy",
+        "rows": [
+          [188, 1.29, 1.35],
+          [192, 1.35, 1.37],
+          [195, 1.42, 1.39],
+          [199, 1.45, 1.4],
+          [203, 1.47, 1.4],
+          [207, 1.49, 1.41],
+          [212, 1.47, 1.43],
+          [216, 1.47, 1.44],
+          [221, 1.47, 1.47],
+          [226, 1.47, 1.49],
+          [231, 1.48, 1.53],
+          [237, 1.48, 1.57],
+          [243, 1.5, 1.61],
+          [249, 1.51, 1.66],
+          [255, 1.53, 1.7],
+          [262, 1.56, 1.75],
+          [269, 1.59, 1.79],
+          [276, 1.62, 1.84],
+          [284, 1.64, 1.88],
+          [292, 1.65, 1.94],
+          [301, 1.67, 2],
+          [311, 1.69, 2.06],
+          [320, 1.74, 2.12],
+          [332, 1.78, 2.19],
+          [342, 1.85, 2.27],
+          [354, 1.93, 2.35],
+          [368, 2.02, 2.43],
+          [381, 2.12, 2.5],
+          [397, 2.24, 2.58],
+          [413, 2.35, 2.65],
+          [431, 2.48, 2.71],
+          [451, 2.59, 2.77],
+          [471, 2.67, 2.82],
+          [496, 2.74, 2.88],
+          [521, 2.86, 2.91],
+          [549, 2.95, 2.93],
+          [582, 2.94, 2.99],
+          [617, 2.88, 3.05],
+          [659, 2.92, 3.1],
+          [704, 2.86, 3.19],
+          [756, 2.87, 3.28],
+          [821, 2.94, 3.39],
+          [892, 2.96, 3.56],
+          [984, 2.92, 3.79],
+          [1088, 2.97, 4.06],
+          [1216, 3.03, 4.39],
+          [1393, 3.09, 4.83],
+          [1610, 3.11, 5.39],
+          [1937, 3.17, 6.12]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Fe&page=Johnson"
+      },
+      "rho": 7874,
+      "cp": 449
+    },
+    {
+      "name": "Lead",
+      "formula": "Pb",
+      "k": 35.3,
+      "capacity": 1475500,
+      "sigma": 4550000,
+      "alpha": 0.0039,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 11350,
+      "cp": 130
+    },
+    {
+      "name": "Molybdenum",
+      "formula": "Mo",
+      "k": 138,
+      "capacity": 2565220,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html"
+      },
+      "rho": 10220,
+      "cp": 251
+    },
+    {
+      "name": "Nickel",
+      "formula": "Ni",
+      "k": 90.7,
+      "capacity": 3951600,
+      "sigma": 14300000,
+      "alpha": 0.006,
+      "spectrum": {
+        "source": "Ni · Johnson & Christy",
+        "rows": [
+          [188, 1.26, 1.6],
+          [192, 1.29, 1.64],
+          [195, 1.29, 1.69],
+          [199, 1.28, 1.75],
+          [203, 1.28, 1.82],
+          [207, 1.29, 1.89],
+          [212, 1.32, 1.96],
+          [216, 1.34, 2.02],
+          [221, 1.38, 2.09],
+          [226, 1.43, 2.15],
+          [231, 1.49, 2.2],
+          [237, 1.57, 2.25],
+          [243, 1.65, 2.29],
+          [249, 1.73, 2.31],
+          [255, 1.82, 2.32],
+          [262, 1.89, 2.3],
+          [269, 1.96, 2.29],
+          [276, 2.01, 2.26],
+          [284, 2.03, 2.23],
+          [292, 2.03, 2.2],
+          [301, 2.02, 2.18],
+          [311, 2.01, 2.18],
+          [320, 1.93, 2.19],
+          [332, 1.84, 2.22],
+          [342, 1.78, 2.26],
+          [354, 1.74, 2.32],
+          [368, 1.7, 2.4],
+          [381, 1.72, 2.48],
+          [397, 1.72, 2.57],
+          [413, 1.7, 2.69],
+          [431, 1.71, 2.82],
+          [451, 1.73, 2.95],
+          [471, 1.78, 3.09],
+          [496, 1.82, 3.25],
+          [521, 1.85, 3.42],
+          [549, 1.92, 3.61],
+          [582, 1.96, 3.8],
+          [617, 1.99, 4.02],
+          [659, 1.99, 4.26],
+          [704, 2.06, 4.5],
+          [756, 2.13, 4.73],
+          [821, 2.26, 4.97],
+          [892, 2.4, 5.23],
+          [984, 2.48, 5.55],
+          [1088, 2.65, 5.93],
+          [1216, 2.79, 6.43],
+          [1393, 2.96, 7.08],
+          [1610, 3.14, 7.96],
+          [1937, 3.47, 9.09]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Ni&page=Johnson"
+      },
+      "rho": 8900,
+      "cp": 444
+    },
+    {
+      "name": "Palladium",
+      "formula": "Pd",
+      "k": 71.8,
+      "capacity": 2932880,
+      "spectrum": {
+        "source": "Pd · Johnson & Christy",
+        "rows": [
+          [188, 0.84, 1.38],
+          [192, 0.85, 1.42],
+          [195, 0.85, 1.46],
+          [199, 0.85, 1.5],
+          [203, 0.86, 1.55],
+          [207, 0.87, 1.6],
+          [212, 0.89, 1.65],
+          [216, 0.91, 1.7],
+          [221, 0.92, 1.76],
+          [226, 0.94, 1.81],
+          [231, 0.97, 1.86],
+          [237, 1, 1.91],
+          [243, 1.04, 1.95],
+          [249, 1.08, 1.99],
+          [255, 1.11, 2.03],
+          [262, 1.13, 2.07],
+          [269, 1.16, 2.1],
+          [276, 1.19, 2.13],
+          [284, 1.18, 2.18],
+          [292, 1.18, 2.23],
+          [301, 1.2, 2.29],
+          [311, 1.21, 2.35],
+          [320, 1.21, 2.42],
+          [332, 1.2, 2.5],
+          [342, 1.22, 2.57],
+          [354, 1.23, 2.65],
+          [368, 1.24, 2.74],
+          [381, 1.26, 2.83],
+          [397, 1.3, 2.93],
+          [413, 1.33, 3.03],
+          [431, 1.37, 3.14],
+          [451, 1.41, 3.26],
+          [471, 1.46, 3.39],
+          [496, 1.52, 3.54],
+          [521, 1.57, 3.68],
+          [549, 1.64, 3.84],
+          [582, 1.68, 4.02],
+          [617, 1.75, 4.21],
+          [659, 1.8, 4.42],
+          [704, 1.86, 4.65],
+          [756, 1.95, 4.89],
+          [821, 2.06, 5.19],
+          [892, 2.23, 5.5],
+          [984, 2.34, 5.89],
+          [1088, 2.52, 6.33],
+          [1216, 2.66, 6.9],
+          [1393, 2.8, 7.65],
+          [1610, 3.01, 8.59],
+          [1937, 3.34, 9.89]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Pd&page=Johnson"
+      },
+      "rho": 12020,
+      "cp": 244
+    },
+    {
+      "name": "Platinum",
+      "formula": "Pt",
+      "k": 71.6,
+      "capacity": 2852850,
+      "sigma": 9430000,
+      "alpha": 0.00392,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 21450,
+      "cp": 133
+    },
+    {
+      "name": "Silver",
+      "formula": "Ag",
+      "k": 429,
+      "capacity": 2465150,
+      "sigma": 63000000,
+      "alpha": 0.0038,
+      "spectrum": {
+        "source": "Ag · Johnson & Christy",
+        "rows": [
+          [187.9, 1.07, 1.212],
+          [191.6, 1.1, 1.232],
+          [195.3, 1.12, 1.255],
+          [199.3, 1.14, 1.277],
+          [203.3, 1.15, 1.296],
+          [207.3, 1.18, 1.312],
+          [211.9, 1.2, 1.325],
+          [216.4, 1.22, 1.336],
+          [221.4, 1.25, 1.342],
+          [226.2, 1.26, 1.344],
+          [231.3, 1.28, 1.357],
+          [237.1, 1.28, 1.367],
+          [242.6, 1.3, 1.378],
+          [249, 1.31, 1.389],
+          [255.1, 1.33, 1.393],
+          [261.6, 1.35, 1.387],
+          [268.9, 1.38, 1.372],
+          [276.1, 1.41, 1.331],
+          [284.4, 1.41, 1.264],
+          [292.4, 1.39, 1.161],
+          [300.9, 1.34, 0.964],
+          [310.7, 1.13, 0.616],
+          [320.4, 0.81, 0.392],
+          [331.5, 0.17, 0.829],
+          [342.5, 0.14, 1.142],
+          [354.2, 0.1, 1.419],
+          [367.9, 0.07, 1.657],
+          [381.5, 0.05, 1.864],
+          [397.4, 0.05, 2.07],
+          [413.3, 0.05, 2.275],
+          [430.5, 0.04, 2.462],
+          [450.9, 0.04, 2.657],
+          [471.4, 0.05, 2.869],
+          [495.9, 0.05, 3.093],
+          [520.9, 0.05, 3.324],
+          [548.6, 0.06, 3.586],
+          [582.1, 0.05, 3.858],
+          [616.8, 0.06, 4.152],
+          [659.5, 0.05, 4.483],
+          [704.5, 0.04, 4.838],
+          [756, 0.03, 5.242],
+          [821.1, 0.04, 5.727],
+          [892, 0.04, 6.312],
+          [984, 0.04, 6.992],
+          [1088, 0.04, 7.795],
+          [1216, 0.09, 8.828],
+          [1393, 0.13, 10.1],
+          [1610, 0.15, 11.85],
+          [1937, 0.24, 14.08]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Ag&page=Johnson"
+      },
+      "rho": 10490,
+      "cp": 235
+    },
+    {
+      "name": "Tin",
+      "formula": "Sn",
+      "k": 66.6,
+      "capacity": 1654830,
+      "sigma": 9170000,
+      "alpha": 0.0045,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 7290,
+      "cp": 227
+    },
+    {
+      "name": "Titanium",
+      "formula": "Ti",
+      "k": 21.9,
+      "capacity": 2361144,
+      "sigma": 2380000,
+      "alpha": 0.0038,
+      "spectrum": {
+        "source": "Ti · Johnson & Christy",
+        "rows": [
+          [188, 1.1, 1.62],
+          [192, 1.16, 1.64],
+          [195, 1.22, 1.66],
+          [199, 1.25, 1.68],
+          [203, 1.27, 1.69],
+          [207, 1.31, 1.69],
+          [212, 1.31, 1.68],
+          [216, 1.32, 1.67],
+          [221, 1.32, 1.66],
+          [226, 1.32, 1.66],
+          [231, 1.31, 1.68],
+          [237, 1.3, 1.72],
+          [243, 1.28, 1.77],
+          [249, 1.27, 1.83],
+          [255, 1.26, 1.91],
+          [262, 1.27, 1.99],
+          [269, 1.27, 2.07],
+          [276, 1.3, 2.17],
+          [284, 1.35, 2.26],
+          [292, 1.4, 2.36],
+          [301, 1.45, 2.46],
+          [311, 1.5, 2.57],
+          [320, 1.55, 2.66],
+          [332, 1.61, 2.74],
+          [342, 1.72, 2.82],
+          [354, 1.82, 2.87],
+          [368, 1.9, 2.9],
+          [381, 1.99, 2.93],
+          [397, 2.08, 2.95],
+          [413, 2.14, 2.98],
+          [431, 2.21, 3.01],
+          [451, 2.27, 3.04],
+          [471, 2.32, 3.1],
+          [496, 2.36, 3.19],
+          [521, 2.44, 3.3],
+          [549, 2.54, 3.43],
+          [582, 2.6, 3.58],
+          [617, 2.67, 3.72],
+          [659, 2.76, 3.84],
+          [704, 2.86, 3.96],
+          [756, 3, 4.01],
+          [821, 3.21, 4.01],
+          [892, 3.29, 3.96],
+          [984, 3.35, 3.97],
+          [1088, 3.5, 4.02],
+          [1216, 3.62, 4.15],
+          [1393, 3.67, 4.37],
+          [1610, 3.69, 4.7],
+          [1937, 3.51, 5.19]
+        ]
+      },
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity",
+        "Johnson & Christy": "https://refractiveindex.info/?shelf=main&book=Ti&page=Johnson"
+      },
+      "rho": 4506,
+      "cp": 524
+    },
+    {
+      "name": "Tungsten",
+      "formula": "W",
+      "k": 174,
+      "capacity": 2547600,
+      "sigma": 17900000,
+      "alpha": 0.0045,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 19300,
+      "cp": 132
+    },
+    {
+      "name": "Zinc",
+      "formula": "Zn",
+      "k": 116,
+      "capacity": 2770320,
+      "sigma": 16900000,
+      "alpha": 0.0037,
+      "family": "Metals",
+      "sources": {
+        "Thermal": "https://matmake.com/properties/thermal-conductivity-of-metals.html",
+        "Density": "https://matmake.com/properties/density-of-metals.html",
+        "Heat capacity": "https://matmake.com/properties/specific-heat-capacity-of-metals.html",
+        "Electrical": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity"
+      },
+      "rho": 7140,
+      "cp": 388
+    },
+    {
+      "name": "Water · 20 °C",
+      "formula": "H2O",
+      "family": "Fluids",
+      "model": "H2O",
+      "k": 0.598,
+      "capacity": 4174472.4000000004,
+      "sources": {
+        "Thermal · Appendix G": "https://www.academia.edu/181544596/BASIC_APPLIED_AND_THERMAL_ENGINEERING_TEXTBOOK",
+        "Optics": "https://refractiveindex.info/?shelf=main&book=H2O&page=Daimon-20.0C"
+      },
+      "rho": 998.2,
+      "cp": 4182
+    },
+    {
+      "name": "Sapphire · ordinary",
+      "formula": "Al2O3",
+      "model": "Al2O3",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=Al2O3&page=Malitson-o"
+      }
+    },
+    {
+      "name": "Barium fluoride",
+      "formula": "BaF2",
+      "model": "BaF2",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=BaF2&page=Malitson"
+      }
+    },
+    {
+      "name": "Calcium fluoride",
+      "formula": "CaF2",
+      "model": "CaF2",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=CaF2&page=Malitson"
+      }
+    },
+    {
+      "name": "Lithium fluoride",
+      "formula": "LiF",
+      "model": "LiF",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=LiF&page=Li"
+      }
+    },
+    {
+      "name": "Magnesium fluoride · ordinary",
+      "formula": "MgF2",
+      "model": "MgF2",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=MgF2&page=Dodge-o"
+      }
+    },
+    {
+      "name": "Sodium chloride",
+      "formula": "NaCl",
+      "model": "NaCl",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=NaCl&page=Li"
+      }
+    },
+    {
+      "name": "Zinc selenide",
+      "formula": "ZnSe",
+      "model": "ZnSe",
+      "family": "Optical crystals",
+      "sources": {
+        "Optics": "https://refractiveindex.info/?shelf=main&book=ZnSe&page=Connolly"
+      }
+    }
+  ],
+  "solids": {
+    "silica": [
+      "Fused silica",
+      210,
+      6700,
+      0,
+      [
+        [
+          0.6961663,
+          0.0684043
+        ],
+        [
+          0.4079426,
+          0.1162414
+        ],
+        [
+          0.8974794,
+          9.896161
+        ]
+      ],
+      "SiO2&page=Malitson"
+    ],
+    "silicon": [
+      "Silicon",
+      1360,
+      11000,
+      0,
+      [
+        [
+          10.6684293,
+          0.301516485
+        ],
+        [
+          0.0030434748,
+          1.13475115
+        ],
+        [
+          1.54133408,
+          1104
+        ]
+      ],
+      "Si&page=Salzberg"
+    ],
+    "nitride": [
+      "Si₃N₄",
+      310,
+      5504,
+      0,
+      [
+        [
+          3.0249,
+          0.1353406
+        ],
+        [
+          40314,
+          1239.842
+        ]
+      ],
+      "Si3N4&page=Luke"
+    ],
+    "InP": [
+      "InP",
+      950,
+      10000,
+      6.255,
+      [
+        [
+          2.316,
+          0.6263
+        ],
+        [
+          2.765,
+          32.935
+        ]
+      ],
+      "InP&page=Pettit"
+    ],
+    "GaAs": [
+      "GaAs",
+      970,
+      17000,
+      4.372514,
+      [
+        [
+          5.466742,
+          0.4431307
+        ],
+        [
+          0.0242996,
+          0.8746453
+        ],
+        [
+          1.957522,
+          36.9166
+        ]
+      ],
+      "GaAs&page=Skauli"
+    ],
+    "CaF2": [
+      "Calcium fluoride",
+      230,
+      9700,
+      0,
+      [
+        [
+          0.5675888,
+          0.050263605
+        ],
+        [
+          0.4710914,
+          0.1003909
+        ],
+        [
+          3.8484723,
+          34.64904
+        ]
+      ],
+      "CaF2&page=Malitson"
+    ],
+    "BaF2": [
+      "Barium fluoride",
+      265.2,
+      10346,
+      0,
+      [
+        [
+          0.643356,
+          0.057789
+        ],
+        [
+          0.506762,
+          0.10968
+        ],
+        [
+          3.8261,
+          46.3864
+        ]
+      ],
+      "BaF2&page=Malitson"
+    ],
+    "Al2O3": [
+      "Sapphire · ordinary",
+      200,
+      5000,
+      0,
+      [
+        [
+          1.4313493,
+          0.0726631
+        ],
+        [
+          0.65054713,
+          0.1193242
+        ],
+        [
+          5.3414021,
+          18.028251
+        ]
+      ],
+      "Al2O3&page=Malitson-o"
+    ],
+    "MgF2": [
+      "Magnesium fluoride · ordinary",
+      200,
+      7000,
+      0,
+      [
+        [
+          0.48755108,
+          0.04338408
+        ],
+        [
+          0.39875031,
+          0.09461442
+        ],
+        [
+          2.3120353,
+          23.793604
+        ]
+      ],
+      "MgF2&page=Dodge-o"
+    ],
+    "LiF": [
+      "Lithium fluoride",
+      100,
+      11000,
+      0,
+      [
+        [
+          0.92549,
+          0.07376
+        ],
+        [
+          6.96747,
+          32.79
+        ]
+      ],
+      "LiF&page=Li"
+    ],
+    "NaCl": [
+      "Sodium chloride",
+      200,
+      30000,
+      0.00055,
+      [
+        [
+          0.198,
+          0.05
+        ],
+        [
+          0.48398,
+          0.1
+        ],
+        [
+          0.38696,
+          0.128
+        ],
+        [
+          0.25998,
+          0.158
+        ],
+        [
+          0.08796,
+          40.5
+        ],
+        [
+          3.17064,
+          60.98
+        ],
+        [
+          0.30038,
+          120.34
+        ]
+      ],
+      "NaCl&page=Li"
+    ],
+    "ZnSe": [
+      "Zinc selenide",
+      540,
+      18200,
+      0,
+      [
+        [
+          4.45813734,
+          0.200859853
+        ],
+        [
+          0.467216334,
+          0.391371166
+        ],
+        [
+          2.8956629,
+          47.1362108
+        ]
+      ],
+      "ZnSe&page=Connolly"
+    ],
+    "Ge": [
+      "Germanium",
+      2000,
+      14000,
+      0,
+      [
+        [
+          0.4886331,
+          1.1806604084155612
+        ],
+        [
+          14.5142535,
+          0.4032898461404651
+        ],
+        [
+          0.0091224,
+          27.426082476358157
+        ]
+      ],
+      "Ge&page=Burnett"
+    ],
+    "H2O": [
+      "Water · 20 °C",
+      182,
+      1129,
+      0,
+      [
+        [
+          0.5684027565,
+          0.0714270936829996
+        ],
+        [
+          0.1726177391,
+          0.13495013656903057
+        ],
+        [
+          0.02086189578,
+          0.1618864507301337
+        ],
+        [
+          0.1130748688,
+          3.270768596217103
+        ]
+      ],
+      "H2O&page=Daimon-20.0C"
+    ]
+  }
+}

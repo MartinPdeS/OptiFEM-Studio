@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from time import perf_counter
 import numpy as np
+from .storage import destination, samples as output_samples
 import OptiFEM
 from OptiFEM.materials import AnisotropicMaterial
 from OptiFEM.waveguide import Waveguide
@@ -15,7 +16,7 @@ from OptiFEM.multiphysics import (
     ThermalProperties,
     ThermalSolver,
 )
-from .limits import HISTORY_SAMPLES, OPTICAL_RESOLUTION_MAX, POOR_QUALITY
+from .limits import HISTORY_SAMPLES, OPTICAL_RESOLUTION_MAX, POOR_QUALITY, MODE_MAX, SCALAR_RESOLUTION_MAX
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -133,7 +134,7 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     study = project["study"]
     resolution = study["res"]
     optical = "equations" not in project and project["physics"]["optical"]
-    maximum = OPTICAL_RESOLUTION_MAX if optical else 256
+    maximum = OPTICAL_RESOLUTION_MAX if optical else SCALAR_RESOLUTION_MAX
     if type(resolution) is not int or not 4 <= resolution <= maximum:
         raise ValueError(f"Choose a mesh resolution from 4 to {maximum}.")
     size = np.array([_number(value=project[key], low=0.001, high=1e5) for key in ("w", "h")])
@@ -173,7 +174,7 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         raise ValueError("Choose one to three subdivisions per feature.")
     if project.get("adaptiveMesh"):
         features = max(features, 2)
-    from ._resources import OpticalBudget, available_memory
+    from ._resources import OpticalBudget, available_memory, working_memory, scalar_capacity, scalar_memory
 
     time = project.get("transient")
     if time is not None and (
@@ -184,8 +185,9 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         raise ValueError("Time-dependent studies require heat transfer alone.")
     available, fallback = available_memory()
     budget = None
-    # Reserve two thirds for the browser, other processes and solver overhead.
-    triangle_limit = min(180000, max(0, available // 3 - 96) * 256)
+    memory = working_memory(available, project.get("ramPercent", 40))
+    components = max(1, len(project.get("equations") or []))
+    triangle_limit = min((2**31 - 1) // 9, 2 * scalar_capacity(memory, components))
     if project.get("flow"):
         flow = project["flow"]
         if type(flow.get("wake", False)) is not bool:
@@ -212,12 +214,13 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         steps = time["steps"]
         if type(steps) is not int or not 1 <= steps <= 200:
             raise ValueError("Choose 1 to 200 time steps.")
-        triangle_limit = min(triangle_limit, int(HISTORY_SAMPLES / (steps + 1)))
+        if destination.get() is None:
+            triangle_limit = min(triangle_limit, int(HISTORY_SAMPLES / (steps + 1)))
     elif optical:
         order, count = study["order"], study["count"]
         orders = OptiFEM.MaxwellSolver.supported_orders
-        if type(order) is not int or order not in orders or type(count) is not int or not 1 <= count <= 6:
-            raise ValueError(f"Choose optical order 1–{max(orders)} and 1–6 modes.")
+        if type(order) is not int or order not in orders or type(count) is not int or not 1 <= count <= MODE_MAX:
+            raise ValueError(f"Choose optical order 1–{max(orders)} and 1–{MODE_MAX} modes.")
         budget = OpticalBudget(
             available=available,
             fallback=fallback,
@@ -351,9 +354,9 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         resolution=resolution,
         triangleLimit=triangle_limit,
         engine=OptiFEM.__version__,
-        points=(space.points * 1e6).tolist(),
-        cells=space.cells.tolist(),
-        labels=labels.tolist(),
+        points=output_samples(space.points * 1e6),
+        cells=output_samples(space.cells),
+        labels=output_samples(labels),
         fields=fields,
         metrics=metrics,
         observables=observables,
@@ -364,7 +367,22 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     if budget:
         result["opticalBudget"] = budget.estimate(cells=len(space.cells))
         result["opticalOrders"] = list(orders)
-    result["quality"] = quality.tolist()
+    elif not project.get("flow"):
+        peak = scalar_memory(len(space.points), components)
+        if time is not None and destination.get() is None:
+            peak += (len(space.cells) * (steps + 1) * 32 + 1048575) // 1048576
+        result["scalarBudget"] = dict(
+            estimatedMiB=peak,
+            limitMiB=memory,
+            availableMiB=available,
+            fallback=fallback,
+            unknowns=len(space.points) * components,
+        )
+        if solve and peak > memory:
+            raise ValueError(
+                f"Scalar RAM estimate of {peak:,} MiB exceeds budget of {memory:,} MiB. Reduce the mesh or increase Available RAM share."
+            )
+    result["quality"] = output_samples(quality)
     result["seconds"] = perf_counter() - start
     if not solve:
         return result
@@ -396,10 +414,14 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         # are numbered by material layers in both editors.
         layer_numbers = np.cumsum([0, *(op == "layer" for op in operations)])
         solved, means, residual = solve_equations(
-            space=space, labels=layer_numbers[section.labels], equations=project["equations"], progress=progress
+            space=space,
+            labels=layer_numbers[section.labels],
+            equations=project["equations"],
+            progress=progress,
+            memory=memory,
         )
         for name, unit, values in solved:
-            fields.append(dict(name=name, unit=unit, values=values[space.cells].mean(axis=1).tolist()))
+            fields.append(dict(name=name, unit=unit, values=output_samples(values[space.cells].mean(axis=1))))
         observables.extend(means)
         metrics.extend([[key, f"{value:.8g}"] for key, value in means])
         metrics.append(["Relative residual", f"{residual:.3g}"])
@@ -447,8 +469,8 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
             dict(
                 name="Current density" if current else "Electric displacement",
                 unit="A/m²" if current else "C/m²",
-                planar=flux.tolist(),
-                values=np.linalg.norm(flux, axis=1).tolist(),
+                planar=output_samples(flux),
+                values=output_samples(np.linalg.norm(flux, axis=1)),
             )
         )
     if not fields:
@@ -488,7 +510,7 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
         if time is not None:
             duration = _number(value=time["duration"], low=1e-6, high=1e12)
             steps = time["steps"]
-            if len(space.cells) * (steps + 1) > HISTORY_SAMPLES:
+            if destination.get() is None and len(space.cells) * (steps + 1) > HISTORY_SAMPLES:
                 raise ValueError("Reduce the number of time steps or mesh resolution to store this history.")
             capacity = np.array([_number(value=data.get("capacity", 2e6), low=1) for data in sources])[section.labels]
             problem = thermal.transient_problem(heat_capacity=capacity)
@@ -505,21 +527,30 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 progress(stage="Integrating heat transfer")
             # Backward Euler damps abrupt boundary changes for uniform starts.
             theta = 0.5 if time["profile"] == "pulses" and all(c["type"] == "free" for c in boundaries["heat"]) else 1
-            history = [initial]
-            history.extend(state.values for state in problem.integrate(initial=initial, times=times, theta=theta))
+            from itertools import chain
+
+            store = destination.get()
             basis = OptiFEM.AffineElements(space=space)
-            temperatures = np.array([values[space.cells].mean(axis=1) for values in history])
-            flux = np.array(
-                [thermal.coefficient * np.linalg.norm(basis.gradient(values=values), axis=1) for values in history]
-            )
-            for name, unit, samples in (("Temperature", "K", temperatures), ("Heat flux", "W/m²", flux)):
-                fields.append(dict(name=name, unit=unit, values=samples[-1].tolist()))
-            result["timeline"] = dict(
-                duration=duration,
-                samples=[temperatures.tolist(), flux.tolist()],
-                ranges=[[float(a.min()), float(a.max())] for a in (temperatures, flux)],
-            )
-            peak = float(history[-1].max())
+            series = [[], []]
+            ranges = [[float("inf"), float("-inf")] for _ in series]
+            descriptors = (("Temperature", "K"), ("Heat flux", "W/m²"))
+            states = problem.integrate(initial=initial, times=times, theta=theta)
+            for instant, values in zip(times, chain([initial], (state.values for state in states)), strict=True):
+                current = (
+                    values[space.cells].mean(axis=1),
+                    thermal.coefficient * np.linalg.norm(basis.gradient(values=values), axis=1),
+                )
+                for i, frame in enumerate(current):
+                    ranges[i][0] = min(ranges[i][0], float(frame.min()))
+                    ranges[i][1] = max(ranges[i][1], float(frame.max()))
+                    if store is None:
+                        series[i].append(frame.tolist())
+                    else:
+                        store.append(f"history-{i}", instant, frame, unit=descriptors[i][1])
+            for (name, unit), frame in zip(descriptors, current, strict=True):
+                fields.append(dict(name=name, unit=unit, values=output_samples(frame)))
+            result["timeline"] = dict(duration=duration, samples=series if store is None else [], ranges=ranges)
+            peak = float(values.max())
             observables.append(("Final peak temperature (K)", peak))
             metrics.extend(
                 [
@@ -569,12 +600,12 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
         )
         fields.extend(
             [
-                dict(name="Potential", unit="V", values=bias.cell_values.tolist()),
+                dict(name="Potential", unit="V", values=output_samples(bias.cell_values)),
                 dict(
                     name="Electric field",
                     unit="V/m",
-                    planar=bias.electric_field.tolist(),
-                    values=np.linalg.norm(bias.electric_field, axis=1).tolist(),
+                    planar=output_samples(bias.electric_field),
+                    values=output_samples(np.linalg.norm(bias.electric_field, axis=1)),
                 ),
             ]
         )
@@ -582,8 +613,8 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             dict(
                 name="Current density" if current else "Electric displacement",
                 unit="A/m²" if current else "C/m²",
-                planar=bias.flux.tolist(),
-                values=np.linalg.norm(bias.flux, axis=1).tolist(),
+                planar=output_samples(bias.flux),
+                values=output_samples(np.linalg.norm(bias.flux, axis=1)),
             )
         )
         observables.append(("Peak electric field (V/m)", float(np.max(np.linalg.norm(bias.electric_field, axis=1)))))
@@ -597,7 +628,7 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             ):
                 resistance_depth = (max(voltages) - min(voltages)) ** 2 / bias.dissipated_power
                 metrics.append(["Resistance × depth", f"{resistance_depth:.6g} Ω m"])
-            fields.append(dict(name="Joule heating", unit="W/m³", values=bias.joule_heating.tolist()))
+            fields.append(dict(name="Joule heating", unit="W/m³", values=output_samples(bias.joule_heating)))
             metrics.append(["Joule power", f"{bias.dissipated_power:.5g} W/m"])
         else:
             energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ space.measures)
@@ -615,8 +646,8 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             dict(
                 name="Heat flux",
                 unit="W/m²",
-                values=np.linalg.norm(temperature.flux, axis=1).tolist(),
-                planar=temperature.flux.tolist(),
+                values=output_samples(np.linalg.norm(temperature.flux, axis=1)),
+                planar=output_samples(temperature.flux),
             )
         )
         if all(side["type"] in ("free", "fixed") for side in boundaries["heat"]):
@@ -625,7 +656,7 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 generated += bias.dissipated_power
             if generated:
                 result["heatImbalance"] = 100 * abs(generated + temperature.reactions.sum()) / abs(generated)
-        fields.insert(0, dict(name="Temperature", unit="K", values=temperature.cell_values.tolist()))
+        fields.insert(0, dict(name="Temperature", unit="K", values=output_samples(temperature.cell_values)))
         observables.append(("Peak temperature (K)", float(temperature.values.max())))
         walls = project["bc"]["heat"]
         exterior = section.labels == 0
@@ -717,7 +748,7 @@ def _solve_modes(
         modes = section.solve(count=count, **options)
     else:
         cells = len(section.space.cells)
-        limit = min(6, max(4, count + 2))
+        limit = min(MODE_MAX, max(4, count + 2))
         while limit > count and replace(budget, count=limit).triangles < cells:
             limit -= 1
         previous = branch.previous
@@ -750,7 +781,9 @@ def _solve_modes(
             metrics.append([label + " attenuation", f"{attenuation:.6g} dB/m"])
         electric = modes.electric[:, :, index]
         magnetic = modes.magnetic[:, :, index]
-        result["phasors"].append(np.column_stack((electric.real, electric.imag, magnetic.real, magnetic.imag)).tolist())
+        result["phasors"].append(
+            output_samples(np.column_stack((electric.real, electric.imag, magnetic.real, magnetic.imag)))
+        )
         metrics.append([label + " · Im(nₑff)", f"{neff.imag:.5g}"])
         observables[2 * index : 2 * index] = [
             (label + " Re(neff)", float(neff.real)),
@@ -764,9 +797,11 @@ def _solve_modes(
                 [label + " · residual", f"{modes.residuals[index]:.2e}"],
             ]
         )
-        fields.append(dict(name=label + " · |E|²", unit="V²/m²", values=np.sum(abs(electric) ** 2, axis=1).tolist()))
+        fields.append(
+            dict(name=label + " · |E|²", unit="V²/m²", values=output_samples(np.sum(abs(electric) ** 2, axis=1)))
+        )
         for axis, component in zip("xyz", electric.T):
-            fields.append(dict(name=label + " · |E" + axis + "|", unit="V/m", values=abs(component).tolist()))
+            fields.append(dict(name=label + " · |E" + axis + "|", unit="V/m", values=output_samples(abs(component))))
     if count == 2 and len(modes.effective_indices) == 2:
         gap = modes.birefringence
         metrics.append(["Mode splitting · |Δn|", f"{gap:.7g}"])

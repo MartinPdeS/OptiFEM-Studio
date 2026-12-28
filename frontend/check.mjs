@@ -206,8 +206,22 @@ for (const item of references) {
     assert.throws(()=>sample(item,limits[1]+1));
   }
   if (item.k) assert.ok(item.k>0 && item.capacity>0);
-  if (item.sigma) assert.ok(item.sigma>0 && item.alpha>0);
+  if (item.sigma) assert.ok(item.sigma>0);
+  if (item.alpha !== undefined) assert.ok(item.sigma>0 && item.alpha>0);
+  if (item.cp) assert.equal(item.capacity,item.cp*item.rho);
 }
+const silicon = references.find(item => item.formula === "Si");
+const wafer = applyReference({alpha:.01,q:12}, silicon, {fields:["n","k","sigma","eps"],nm:1550});
+assert.equal(wafer.model,"silicon");
+assert.equal(wafer.n,indexAt("silicon",1550));
+assert.deepEqual([wafer.k,wafer.capacity,wafer.sigma,wafer.eps,wafer.alpha,wafer.q],[130,2329*700,.0003125,11.7,undefined,12]);
+const crystal = {name:"Lab",tensor:[[2,.1,0],[.1,3,0],[0,0,4]]};
+assert.ok(unavailable(crystal,{fields:["n"],nm:1550}));
+assert.deepEqual(applyReference({n:1,loss:.1},crystal,{planar:true,fields:["n"],nm:1550}).tensor,crystal.tensor);
+const solidStudy = prepare(preset("Buried heat source"));
+solidStudy.structural = {young:70,poisson:.33,expansion:20,clamp:"z_min"};
+assignVolume(solidStudy,[0],silicon,{fields:["k"],nm:1550},true);
+assert.deepEqual(solidStudy.structural,{young:130,poisson:.28,expansion:2.6,clamp:"z_min"});
 const copper = references.find(item=>item.formula==="Cu");
 const gold = references.find(item=>item.formula==="Au");
 const light = {fields:["n"],nm:520.9};

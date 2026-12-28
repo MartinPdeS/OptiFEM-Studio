@@ -56,7 +56,7 @@ const rayShader = `
  uniform vec4 cutPlane;
  varying vec3 local;
  void main(){
-  vec3 direction=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+  vec3 direction=isOrthographic ? -vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]) : normalize(local-cameraPosition);
   vec3 start=local/span+.5;
   vec3 stepDir=direction/span;
   vec3 distances=(step(.0,stepDir)-start)/(stepDir+vec3(1.e-15));

@@ -65,7 +65,7 @@ export function SaveExample({ snapshot, disabled }: { snapshot: () => Payload; d
           ctx.drawImage(canvas, 0, 0, image.width, image.height);
           const view =
             canvas.closest<HTMLElement>("[data-result-field]")?.dataset.resultField ??
-            (document.querySelector(".work-modes [data-view=mesh][aria-pressed=true]") ? "Mesh" : "Geometry");
+            (document.querySelector(".studio-navigation [data-view=mesh][aria-pressed=true]") ? "Mesh" : "Geometry");
           warn("");
           set({
             card: {

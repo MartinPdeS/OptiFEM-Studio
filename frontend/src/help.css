@@ -1,29 +1,3 @@
-.context-help {
-  min-width: 0;
-  flex: 1;
-  font: 13px/18px system-ui;
-  color: var(--mute);
-}
-.context-help > div {
-  display: flex;
-  align-items: center;
-  min-height: 42px;
-  padding: 3px 10px;
-  gap: 9px;
-  border-radius: 6px;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.context-help svg {
-  color: var(--accent, var(--blue));
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.context-help[data-active="true"] > div {
-  color: var(--ink);
-  background: var(--tint);
-}
 .modal:has(> .dialog-content) {
   display: flex;
   flex-direction: column;
@@ -79,53 +53,6 @@
   }
 }
 
-/* Reserve the same slots while the mesh builds, tools change and help wraps. */
-.studio-footer {
-  --help-height: 36px;
-  display: grid;
-  grid-template-areas: "status help activity model";
-  grid-template-columns: 118px minmax(0, 1fr) auto auto;
-  align-items: center;
-  position: relative;
-  flex: none;
-  gap: 0;
-  padding: 4px 12px;
-  font: 12px/16px system-ui;
-  font-variant-numeric: tabular-nums;
-  background: var(--base);
-}
-
-.studio-status {
-  grid-area: status;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  min-width: 0;
-}
-.studio-status > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.studio-status::before {
-  content: "";
-  flex: none;
-  width: 6px;
-  height: 6px;
-  background: #4bd1ab;
-  border-radius: 50%;
-}
-.studio-status.busy::before { background: #6bbcf9; }
-.studio-status.issue::before { background: #ee9651; }
-.activity-tabs {
-  grid-area: activity;
-  display: flex;
-  gap: 2px;
-  margin: 0 14px;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
-}
 :is(.workspace.work2,.vol.work3) .studio-footer > .console {
   max-width:calc(100% - var(--studio-sidebar-width));
   overflow:auto;
@@ -147,46 +74,7 @@
   :is(.workspace.work2,.vol.work3):has(.inspector-toggle[aria-expanded=false]) .studio-footer > .console {right:32px}
 }
 @media(min-width:741px) and (max-width:900px) {
-  :is(.workspace.work2,.vol.work3):has(.float-panel[data-fixed=true]:not([hidden])) .studio-footer > .console {max-width:278px}
-}
-.studio-footer .physics-mark {
-  grid-area: model;
-  justify-self: end;
-  font-size: inherit;
-}
-.studio-footer .context-help {
-  grid-area: help;
-  height: var(--help-height);
-}
-.studio-footer .context-help > div {
-  height: 100%;
-  min-height: 0;
-}
-.studio-footer .context-help span {
-  max-height: 100%;
-  overflow-y: auto;
-}
-@media (max-width: 1050px) {
-  .studio-footer {
-    grid-template-areas: "status . activity model" "help help help help";
-    --help-height: 44px;
-    font-size: 11px;
-  }
-  .studio-footer .context-help { font: 12px/16px system-ui; }
-}
-@media (max-width: 690px) {
-  .studio-footer {
-    grid-template-areas: "status model" "help help" "activity activity";
-    grid-template-columns: minmax(0,1fr) auto;
-    --help-height: 56px;
-    padding: 3px 8px;
-  }
-
-  .activity-tabs {margin:0; padding:0; border:0; justify-content:space-between}
-  .studio-footer .activity-tabs button {font-size:11px; padding:0 4px}
-}
-@media (max-width: 380px) {
-  .activity-tabs button svg {display:none}
+  :is(.workspace.work2,.vol.work3):has(.studio-inspector:not([hidden])) .studio-footer > .console {max-width:278px}
 }
 .studio-footer .footer-notice {
   color: var(--ink);

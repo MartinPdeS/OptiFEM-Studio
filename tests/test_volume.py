@@ -457,6 +457,8 @@ def test_large_steady_budget(volume, monkeypatch):
     monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (1024, False))
     with pytest.raises(ValueError, match="available RAM"):
         calculate(project=volume, solve=True)
+    preview = calculate(project=dict(volume,ramPercent=70),solve=False)
+    assert preview["tetrahedronLimit"] == (1024*70//100-128)*256
     with pytest.raises(ValueError, match="bricks"):
         calculate(project=dict(volume, compute="direct"), solve=False)
 
@@ -715,7 +717,7 @@ def test_swept_cylinder(volume, monkeypatch):
     for n in (10,20,40):
         volume["grid"]=[n,n,n//2]
         data=calculate(project=volume,solve=False)
-        assert data["quality"]["total"] <= data["tetrahedronLimit"] == (8000 // 3 - 128) * 256
+        assert data["quality"]["total"] <= data["tetrahedronLimit"] == (8000 * 40 // 100 - 128) * 256
         z=np.array(data["points"])[np.array(data["cells"]),2]
         for cap in (-.29,.51):
             assert not np.any((z.min(axis=1)<cap-1e-10)&(z.max(axis=1)>cap+1e-10))
@@ -1057,3 +1059,25 @@ def test_filtered_compliance(volume, physics):
     assert metrics["Compliance reduction (%)"] > 5
     assert metrics["Seed gradient max absolute error"] < 1e-6
     assert np.ptp(data["fields"][0]["cellValues"]) > 1
+
+
+def test_wave_residual(volume, monkeypatch):
+    """The penultimate solve must also resolve the two-port response."""
+    volume.update(physics="wave", size=[0.25, 0.2, 0.5], wavelength=1.5, pml=0, twoPort=True, grid=[3, 3, 8], adaptiveTarget=5)
+    calls = 0
+
+    def poor_second_solve(**kwargs):
+        nonlocal calls
+        calls += 1
+        data = calculate(**kwargs)
+        if calls == 2:
+            data["networkCheck"]["reverseResidual"] = 0.06
+            for entry in data["metrics"]:
+                if entry[0] == "Reverse residual":
+                    entry[1] = 0.06
+        return data
+
+    monkeypatch.setattr("optifem_studio.refinement.calculate", poor_second_solve)
+    report = refine_study(project=volume, quantity="Transmission", tolerance=5, levels=3)["data"]["refinement"]
+    assert not report["passed"]
+    assert report["history"][1]["residual"] == pytest.approx(0.06)

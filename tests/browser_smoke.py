@@ -1243,7 +1243,7 @@ def test_planar_workspace(*, page):
     quality.get_by_text("20,480", exact=True).wait_for()
     page.locator("[data-view=design]").click()
     help_box = page.locator("footer").get_by_role("status", name="Context help")
-    page.locator(".work-modes [data-view=physics]").hover()
+    page.locator(".studio-navigation [data-view=physics]").hover()
     assert "boundary conditions" in help_box.inner_text()
     assert page.locator("main").bounding_box()["y"] + page.locator("main").bounding_box()["height"] <= help_box.bounding_box()["y"] + 1
     page.get_by_role("button", name="Parameters", exact=True).click()
@@ -1260,7 +1260,7 @@ def test_planar_workspace(*, page):
     dialog.get_by_label("Size expression x").fill("neck * neck")
     assert dialog.get_by_role("button", name="Apply parameters").is_disabled()
     page.keyboard.press("Escape")
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     assert not page.get_by_role("group", name="Canvas tools").count()
     equations = page.get_by_role("region", name="Governing equations")
     assert "σ|∇V|²" in equations.inner_text()
@@ -1290,7 +1290,7 @@ def test_planar_workspace(*, page):
     assert "∇T" in equations.inner_text()
     edges.get_by_role("button", name="All").click()
     assert page.locator(".face:visible").count() == 8
-    page.locator(".work-modes [data-view=design]").click()
+    page.locator(".studio-navigation [data-view=design]").click()
     page.keyboard.press("Control+k")
     page.get_by_label("Search commands").fill("Neck select")
     page.keyboard.press("ArrowDown")
@@ -1336,7 +1336,7 @@ def test_planar_workspace(*, page):
     page.locator("[data-view=design]").click()
     page.get_by_label("Promote dimension to parameter").select_option(index=3)
     page.locator("#solve").click()
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
     fields = page.get_by_role("group", name="Field", exact=True)
     assert not page.get_by_role("combobox", name="Field", exact=True).count()
     fields.get_by_role("button", name="Potential").click()
@@ -1389,7 +1389,7 @@ def test_planar_workspace(*, page):
     assert probe_tool.get_attribute("aria-pressed") == "false"
     coordinate = page.locator(".probe-location input").first
     initial_x = coordinate.input_value()
-    visible_width = page.locator(".float-panel").bounding_box()["x"] - bounds["x"]
+    visible_width = page.locator(".studio-inspector").bounding_box()["x"] - bounds["x"]
     target = {"x": visible_width * 0.62, "y": bounds["height"] * 0.5}
     canvas.click(position=target)
     assert coordinate.input_value() == initial_x
@@ -1417,11 +1417,11 @@ def test_planar_workspace(*, page):
         page.locator(".profile .graph").wait_for()
         assert page.locator(".profile header small").first.inner_text() == path_label
     page.get_by_role("button", name="Keep as reference").click()
-    page.locator(".work-modes [data-view=study]").click()
+    page.locator(".studio-navigation [data-view=study]").click()
     assert "Study setup" not in page.locator(".model2").inner_text()
     assert "Study settings" not in page.locator(".model2").inner_text()
     assert not page.locator(".quick-study").count()
-    page.locator(".work-modes [data-view=result]").click()
+    page.locator(".studio-navigation [data-view=result]").click()
     assert not page.locator(".quick-study").count()
     inputs = page.locator(".run-inputs")
     inputs.locator("summary").click()
@@ -1471,7 +1471,7 @@ def test_editor_workflows(*, page):
     for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
         search.fill(example)
         page.locator(".home-grid .model").click()
-        page.locator(".work-modes [data-view=design][aria-pressed=true]").wait_for()
+        page.locator(".studio-navigation [data-view=design][aria-pressed=true]").wait_for()
         bar = page.locator("header.studio-bar")
         assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
         assert bar.get_by_role("button", name="Workspace home").count() == 1
@@ -1606,7 +1606,7 @@ def test_editor_workflows(*, page):
             assert page.get_by_label("Center x", exact=True).input_value() == "-1"
             assert page.get_by_label("Size x", exact=True).input_value() == "0.5"
             page.locator(".tree3").get_by_text("Domain", exact=False).first.click()
-        page.locator(".work-modes [data-view=materials]").click()
+        page.locator(".studio-navigation [data-view=materials]").click()
         assert library.count() == (0 if example == "Drifting plume" else 1)
         if example == "Drifting plume":
             regions.get_by_role("button", name="Injector").click()
@@ -1645,7 +1645,7 @@ def test_editor_workflows(*, page):
             assert page.locator(".material-values").get_by_label("Thermal k").input_value() == "80"
             regions.get_by_role("button", name="Via 1").click()
             material.select_option(label="Via 1 material")
-        page.locator(".work-modes [data-view=physics]").click()
+        page.locator(".studio-navigation [data-view=physics]").click()
         equations.wait_for()
         assert ("b·∇" if example == "Drifting plume" else "∇T") in equations.inner_text()
         if example == "Thermal vias":
@@ -1817,7 +1817,7 @@ def test_editor_workflows(*, page):
             page.get_by_role("button", name="Edit equations").click()
             page.get_by_text("Apply equations", exact=True).wait_for()
             page.get_by_label("Close dialog").click()
-            page.locator(".work-modes [data-view=mesh]").click()
+            page.locator(".studio-navigation [data-view=mesh]").click()
             page.get_by_text("Refine to target", exact=False).click()
             page.get_by_text("Run refinement").click()
             page.locator(".study-lab .sample-list button").nth(2).wait_for(timeout=30000)
@@ -1837,11 +1837,11 @@ def test_editor_workflows(*, page):
             page.locator(".study-lab .primary").wait_for()
             assert page.locator(".study-lab .sample-list button[aria-pressed=true]").count() == 1
             page.get_by_label("Close dialog").click()
-            page.locator(".work-modes [data-view=design]").click()
-        page.locator(".work-modes [data-view=mesh]").click()
-        page.locator(".work-modes [data-view=mesh][aria-pressed=true]").wait_for()
+            page.locator(".studio-navigation [data-view=design]").click()
+        page.locator(".studio-navigation [data-view=mesh]").click()
+        page.locator(".studio-navigation [data-view=mesh][aria-pressed=true]").wait_for()
         page.locator(button).click(timeout=30000)
-        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+        page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
         footer = page.locator("footer.studio-footer:visible")
         slots = footer.locator(".studio-status, .context-help, .physics-mark")
         assert slots.count() == 3
@@ -1851,7 +1851,7 @@ def test_editor_workflows(*, page):
             page.set_viewport_size({"width": width, "height": 800})
             baseline = None
             for destination in ("design", "physics", "materials", "mesh", "study", "result"):
-                page.locator(f".work-modes [data-view={destination}]").click()
+                page.locator(f".studio-navigation [data-view={destination}]").click()
                 layout = slots.evaluate_all("""items => items.map(el => {
                     const {x, y, width, height} = el.getBoundingClientRect();
                     return [x, y, width, height, el.matches('.context-help') ? null : el.innerText];
@@ -2239,7 +2239,7 @@ def test_volume_physics(*, page):
     page.get_by_role("button", name="Animate deformation").click()
     page.get_by_role("button", name="Stop deformation").click()
     page.goto(url + "&example=Twin%20bead%20capacitor")
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     labels = page.locator(".cad-contact")
     labels.nth(1).wait_for()
     assert labels.all_inner_texts() == ["1 V", "⏚ 0 V"]
@@ -2272,7 +2272,7 @@ def test_volume_physics(*, page):
     page.goto(url)
     page.get_by_role("button", name="Examples", exact=True).click()
     page.locator("dialog .model").filter(has_text="Expanding photonic pillar").click()
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     page.get_by_text("Index / strain", exact=True).first.wait_for()
     assert "∇·u" in page.locator(".governing").first.inner_text()
     page.locator(".bar .primary").click()
@@ -2292,7 +2292,7 @@ def test_equation_archives(*, page):
     with TemporaryDirectory() as folder:
         for dimension in (2, 3):
             page.goto(url.split("?")[0] + ("?editor" if dimension == 2 else "?volume"))
-            page.locator(".work-modes [data-view=physics]").click()
+            page.locator(".studio-navigation [data-view=physics]").click()
             page.locator(".physics-actions > button").last.click()
             pane = page.get_by_role("dialog")
             face = pane.get_by_label("Boundary condition −X", exact=True)
@@ -2308,7 +2308,7 @@ def test_equation_archives(*, page):
             assert boundary.input_value() == "1.0"
             pane.get_by_text("Apply equations", exact=True).click()
             page.locator("#solve" if dimension == 2 else ".bar .primary").click()
-            page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+            page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
             field = page.get_by_role("group", name="Field" if dimension == 2 else "3D field", exact=True)
             assert field.is_visible() and field.get_by_role("button").count() == 0
             assert not page.locator(".domain-range button").count()
@@ -2334,7 +2334,7 @@ def test_equation_archives(*, page):
             assert len(result["fields"]) == 2
             page.goto(url.split("?")[0])
             page.locator("input[type=file]").first.set_input_files(destination)
-            page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+            page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
 
 
 def test_heat_pulses(*, page):
@@ -2395,7 +2395,7 @@ def test_heat_pulses(*, page):
         timeline.wait_for()
         assert timeline.input_value() == "0"
     page.get_by_role("button", name="Keep as reference").click()
-    page.locator(".work-modes [data-view=study]").click()
+    page.locator(".studio-navigation [data-view=study]").click()
     page.get_by_role("button", name="More time steps").click()
     page.get_by_text("Steady", exact=True).click()
     assert not page.get_by_label("Duration", exact=True).count()
@@ -2576,7 +2576,7 @@ def test_commands_and_layout(*, page):
     assert not page.locator(".region-editor strong").count()
     for query, panel in [("?volume&example=Blank%20volume", ".v-left"), ("?editor", ".model2")]:
         page.goto(url.split("?")[0] + query)
-        page.locator(".work-modes [data-view=materials]").click()
+        page.locator(".studio-navigation [data-view=materials]").click()
         regions.get_by_text("Background", exact=True).wait_for()
         assert page.locator(panel).inner_text().count("Background") == 1
         assert not regions.get_by_role("button").count()
@@ -2600,7 +2600,7 @@ def test_commands_and_layout(*, page):
             minimize.click()
             assert visible_panel.is_hidden()
             assert reopen.get_attribute("aria-expanded") == "false"
-            page.locator(".work-modes [data-view=physics]").click()
+            page.locator(".studio-navigation [data-view=physics]").click()
             assert visible_panel.is_hidden()
             reopen.click()
             assert visible_panel.is_visible()
@@ -2677,7 +2677,7 @@ def test_materials(*, page):
     manager = page.get_by_role("dialog")
     regions = page.get_by_role("region", name="Material regions")
     page.goto(url + "&example=Mie%20sphere")
-    page.locator(".work-modes [data-view=materials]").click()
+    page.locator(".studio-navigation [data-view=materials]").click()
     page.get_by_role("button", name="Checks", exact=True).click()
     page.locator(".example-reference summary").click()
     assert "0.0088216" in page.locator(".example-reference").inner_text()
@@ -2811,14 +2811,14 @@ def test_background_solves(*, page):
     for address in (url + "&example=Thermal%20vias", url.split("?")[0] + "?example=Current%20bottleneck"):
         page.goto(address)
         page.get_by_role("button", name="Solve", exact=True).click()
-        page.locator(".work-modes [data-view=physics]").click()
+        page.locator(".studio-navigation [data-view=physics]").click()
         if "volume" in address:
             page.locator("[data-action=runs]").wait_for(timeout=30000)
             name = page.get_by_label("Volume name")
             name.fill("Revised vias")
             name.press("Enter")
         page.locator("[data-action=runs]").wait_for(timeout=30000)
-        assert page.locator(".work-modes [data-view=physics]").get_attribute("aria-pressed") == "true"
+        assert page.locator(".studio-navigation [data-view=physics]").get_attribute("aria-pressed") == "true"
         if "volume" in address:
             assert name.input_value() == "Revised vias"
             page.locator("[data-action=runs]").click()
@@ -3257,7 +3257,7 @@ def test_inline_properties(*, page):
     """Check that edits survive region switches and respect shared project materials."""
     regions = page.get_by_role("region", name="Material regions")
     page.goto(url.split("?")[0] + "?example=Biaxial%20guide")
-    page.locator(".work-modes [data-view=materials]").click()
+    page.locator(".studio-navigation [data-view=materials]").click()
     regions.get_by_text("Background", exact=True).click()
     index = page.get_by_label("Refractive index", exact=True)
     index.fill("1.37")
@@ -3266,7 +3266,7 @@ def test_inline_properties(*, page):
     regions.get_by_text("Background", exact=True).click()
     assert index.input_value() == "1.37"
     page.goto(url + "&example=Thermal%20vias")
-    page.locator(".work-modes [data-view=materials]").click()
+    page.locator(".studio-navigation [data-view=materials]").click()
     regions.get_by_role("button", name="Via 1").click()
     page.get_by_label("Assigned material", exact=True).select_option(label="Via 2 material")
     page.get_by_text("Shared by 2 regions").wait_for()
@@ -3276,7 +3276,7 @@ def test_inline_properties(*, page):
     regions.get_by_role("button", name="Via 2").last.click()
     assert conductivity.input_value() == "74"
     page.goto(url + "&example=Mie%20sphere")
-    page.locator(".work-modes [data-view=materials]").click()
+    page.locator(".studio-navigation [data-view=materials]").click()
     regions.get_by_text("Sphere", exact=True).click()
     page.get_by_role("button", name="Material library", exact=True).click()
     page.get_by_label("Search materials").fill("Au")
@@ -3328,13 +3328,13 @@ def test_study_destinations(*, page):
 
 
 @pytest.mark.parametrize("query, volume", [("?example=Current%20bottleneck", False), ("?volume&example=Thermal%20vias", True)])
-def test_floating_inspectors(*, page, query, volume):
+def test_pinned_inspectors(*, page, query, volume):
     """Check inspector persistence and compact mesh controls against the same canvas bounds."""
     page.set_viewport_size({"width": 1380, "height": 870})
     page.goto(url.split("?")[0] + query)
     drawing = page.locator('.cad canvas' if volume else "#canvas")
-    panel = page.locator(".float-panel")
-    handle = panel.locator(".float-handle")
+    panel = page.locator(".studio-inspector")
+    assert not panel.locator(".float-handle, .model-tree").count()
     bounds = drawing.bounding_box()
     camera = page.get_by_role("button", name="Reset isometric view" if volume else "Fit view", exact=True)
     camera_bounds = camera.bounding_box()
@@ -3348,7 +3348,7 @@ def test_floating_inspectors(*, page, query, volume):
     sidebar = panel.bounding_box()
     assert sidebar["height"] == bounds["height"]
     assert sidebar["x"] + sidebar["width"] == bounds["x"] + bounds["width"]
-    edge = panel.locator(".float-resize")
+    edge = panel.locator(".inspector-resize")
     for delta in (-90, 45):
         start = edge.bounding_box()
         edge.hover()
@@ -3357,7 +3357,7 @@ def test_floating_inspectors(*, page, query, volume):
         page.mouse.up()
         assert panel.bounding_box()["width"] == sidebar["width"] + (90 if delta < 0 else 45)
     page.reload()
-    handle.wait_for()
+    panel.wait_for()
     for width in (800, 390, 1380):
         page.set_viewport_size({"width": width, "height": 870})
         assert panel.bounding_box()["width"] == sidebar["width"] + 45
@@ -3365,28 +3365,12 @@ def test_floating_inspectors(*, page, query, volume):
         assert edge.is_visible()
     edge.dblclick()
     assert panel.bounding_box() == sidebar
-    page.get_by_role("button", name="Unpin sidebar").click()
-    page.wait_for_timeout(250)
-    initial = handle.bounding_box()
-    handle.hover()
-    page.mouse.down()
-    page.mouse.move(initial["x"] + initial["width"] / 2 - 80, initial["y"] + 85, steps=6)
-    page.mouse.up()
-    moved = handle.bounding_box()
-    assert moved["x"] < initial["x"] - 60
-    assert drawing.bounding_box() == bounds
-    page.reload()
-    handle.wait_for()
-    page.wait_for_timeout(250)
-    assert abs(handle.bounding_box()["x"] - moved["x"]) <= 1
-    handle.dblclick()
-    page.get_by_role("button", name="Pin sidebar").click()
-    assert panel.bounding_box() == sidebar
+    assert not page.locator('[aria-label="Pin sidebar"], [aria-label="Unpin sidebar"]').count()
     page.get_by_role("button", name="Minimize panel", exact=True).click()
     assert drawing.bounding_box() == bounds
     page.get_by_role("button", name="Show panel", exact=True).click()
     for tab in ("physics", "materials", "study", "design", "mesh"):
-        page.locator(f".work-modes [data-view={tab}]").click()
+        page.locator(f".studio-navigation [data-view={tab}]").click()
         canvas = page.locator('.v-canvas canvas' if volume else "#canvas")
         assert panel.bounding_box() == sidebar
         # Mesh choices share the camera row without shifting the camera buttons.
@@ -3469,10 +3453,15 @@ def test_section_positions(*, page):
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Slice", exact=True).click()
     page.get_by_role("button", name="Plot settings", exact=True).click()
-    page.get_by_label("Figure legend").fill("Temperature rise")
+    assert page.get_by_label("Figure legend").count() == 0
     page.get_by_label("Three planes").check()
     page.keyboard.press("Escape")
     controls = page.locator(".plane-controls")
+    controls.get_by_role("slider").fill("0")
+    controls.get_by_role("button", name="Play", exact=True).click()
+    page.wait_for_function("document.querySelector('.plane-controls input').valueAsNumber > 0")
+    controls.get_by_role("button", name="Pause", exact=True).click()
+    assert "µm" in controls.locator("output").inner_text()
     for axis, value in zip("XYZ", ["245","650","810"]):
         controls.get_by_text(axis, exact=True).click()
         controls.get_by_role("slider").fill(value)
@@ -3584,7 +3573,7 @@ def test_editable_splitter(*, page):
     panel.get_by_label("Step budget").fill("3")
     panel.get_by_text("Optimize ports", exact=True).click()
     panel.get_by_text("Open in Results").click(timeout=30000)
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
     with TemporaryDirectory() as folder:
         with page.expect_download() as save:
             page.get_by_title("Save project", exact=True).click()
@@ -3596,7 +3585,7 @@ def test_editable_splitter(*, page):
         assert "Frozen mesh change (pp)" in dict(data["observables"])
         page.goto(url.split("?")[0])
         page.locator("input[type=file]").first.set_input_files(destination)
-        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for()
+        page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
         page.locator(".wb-entry").click()
         assert panel.get_by_label("Start A").input_value() == "65"
         assert panel.get_by_label("Step budget").input_value() == "3"
@@ -3962,7 +3951,7 @@ def test_study_camera_link(page):
 def test_physics_builder(*, page):
     """Edit a transient pair and verify the linear link in the saved draft."""
     page.goto(url.split("?")[0] + "?example=Two-stage%20signal%20spread")
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     page.locator(".physics-actions > button").last.click()
     pane = page.get_by_role("dialog")
     pane.get_by_label("Physics template").select_option("transfer")
@@ -3975,22 +3964,22 @@ def test_physics_builder(*, page):
         assert pane.evaluate("(el)=>el.scrollWidth <= el.clientWidth+2")
     pane.get_by_text("Apply equations", exact=True).click()
     page.locator("#solve").click()
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
 
 
 def test_turbulent_and_melting_examples(*, page):
     """Inspect heat transfer settings and solve both examples in Studio."""
     page.goto(url.split("?")[0] + "?example=Turbulent%20cooling%20plate")
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     assert page.get_by_label("Wall heat transfer", exact=True).is_checked()
     page.locator("#solve").click()
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
     page.goto(url + "&example=Melting%20fuse%20film")
-    page.locator(".work-modes [data-view=materials]").click()
+    page.locator(".studio-navigation [data-view=materials]").click()
     page.get_by_role("region", name="Material regions").get_by_role("button", name="Resistive film", exact=True).click()
     assert page.get_by_label("Thermal transition", exact=True).is_checked()
     page.locator(".bar .primary").click()
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=60000)
 
 
 def test_ac_wall_loading(*, page):
@@ -4079,7 +4068,7 @@ def test_device_gallery(*, page):
     cards = page.locator('.home-grid[data-list=true] .model')
     assert cards.count() == 1
     cards.click()
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     assert page.get_by_label("Launch face", exact=True).input_value() == "z_min"
     page.locator(".bar .primary").click()
     page.get_by_role("button", name="Scattering matrix").click(timeout=60000)
@@ -4096,7 +4085,7 @@ def test_device_gallery(*, page):
 ])
 def test_device_editor(*, page, name, setting, quantity):
     page.goto(url + "&example=" + name.replace(" ", "%20"))
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     page.get_by_label(setting, exact=True).wait_for()
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
@@ -4104,12 +4093,22 @@ def test_device_editor(*, page, name, setting, quantity):
     page.locator(".scene-view canvas").first.wait_for()
 
 
+def open_model_tree(page):
+    """Open the optional model tree from the active editor."""
+    assert not page.locator(".studio-inspector .model-tree").count()
+    page.get_by_label("Search model commands", exact=True).first.click()
+    page.get_by_label("Search commands").fill("Model tree")
+    page.keyboard.press("Enter")
+    tree = page.locator(".model-tree").first
+    tree.wait_for()
+    return tree
+
+
 @pytest.mark.parametrize("dimension", [2, 3])
 def test_model_tree(*, page, dimension):
     """Organize model parts without reordering constructive solids."""
     page.goto(url.split("?")[0] + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
-    tree = page.locator(".model-tree").first
-    tree.get_by_label("Model tree", exact=True).click()
+    tree = open_model_tree(page)
     parts = tree.locator(".tree-part")
     parts.first.get_by_role("button").first.click(button="right")
     page.once("dialog", lambda dialog: dialog.accept("Active area"))
@@ -4134,6 +4133,9 @@ def test_compare_plot_library(*, page):
     page.goto(url + "&example=Elastic%20travel%20stop")
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    page.keyboard.press("Control+k")
+    page.get_by_label("Search commands").fill("Model tree")
+    page.keyboard.press("Enter")
     page.get_by_label("Compare models and fields").click()
     panel = page.locator(".compare-models")
     panel.get_by_label("Model B").select_option("0")
@@ -4161,8 +4163,7 @@ def test_tree_archive(*, page, tmp_path, dimension):
     """Reopen a project with a named selection and a pending redo."""
     base = url.split("?")[0]
     page.goto(base + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
-    tree = page.locator(".model-tree").first
-    tree.get_by_label("Model tree", exact=True).click()
+    tree = open_model_tree(page)
     item = tree.locator(".tree-part").first.get_by_role("button").first
     for label, value in [("Assign selection", "Cladding"), ("Rename", "Test component")]:
         item.click(button="right")
@@ -4179,7 +4180,8 @@ def test_tree_archive(*, page, tmp_path, dimension):
     page.goto(base)
     page.locator("input[type=file]").first.set_input_files(file)
     page.get_by_label("Redo", exact=True).first.click()
-    tree.locator(".tree-part").get_by_text("Test component", exact=True).wait_for()
+    assert not tree.is_visible()
+    open_model_tree(page).locator(".tree-part").get_by_text("Test component", exact=True).wait_for()
 
 
 def test_step_device_physics(*, page, tmp_path):
@@ -4261,7 +4263,23 @@ def test_field_tools(page, volume):
     """Measure a normalized solution and inspect the mesh on both editor canvases."""
     page.goto(url + "&example=Thermal%20vias" if volume else url.split("?")[0] + "?example=Directional%20coupler")
     page.locator(".bar .primary" if volume else "#solve").click()
-    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=90000)
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=90000)
+    toolbar = page.locator(".studio-results-bar:visible")
+    assert toolbar.locator(".view-choices button svg").count() >= 2
+    if volume:
+        projection = page.get_by_role("switch", name="Perspective projection")
+        canvas = page.locator(".plots3 canvas").first
+        initial = canvas.screenshot()
+        projection.click()
+        assert projection.is_checked()
+        assert canvas.screenshot() != initial
+        projection.click()
+        assert not projection.is_checked()
+        axes = page.locator(".orientation-axes")
+        for height in ("80px", ""):
+            toolbar.evaluate("(el, height) => el.style.minHeight = height", height)
+            bar = toolbar.bounding_box()
+            assert axes.bounding_box()["y"] >= bar["y"] + bar["height"] + 12
     page.get_by_role("button", name="Plot settings", exact=True).click()
     panel = page.locator("#plot-settings:visible")
     panel.get_by_label("Mesh opacity").fill("0.27")
@@ -4291,8 +4309,7 @@ def test_field_tools(page, volume):
 
 def test_selection_bindings(page):
     page.goto(url.split("?")[0] + "?example=Directional%20coupler")
-    tree = page.locator(".model-tree").first
-    tree.get_by_label("Model tree", exact=True).click()
+    tree = open_model_tree(page)
     tree.get_by_text("Parametric selection", exact=True).click()
     editor = tree.locator(".selection-edit")
     editor.get_by_label("Selection name").fill("Pair")
@@ -4327,7 +4344,7 @@ def test_sample_ranking(page):
 def test_regional_exchange(page):
     """Changing the local field matrix preserves the global coefficient."""
     page.goto(url.split("?")[0] + "?example=Directional%20coupler")
-    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".studio-navigation [data-view=physics]").click()
     page.get_by_role("button", name="Custom equations…").click()
     pane = page.get_by_role("dialog")
     pane.get_by_label("Physics template").select_option("transfer")

@@ -20,7 +20,7 @@ import { physicsKind } from "./modes";
 import { StudioHome, useDesktop } from "./StudioBar";
 import {
   ArrowLeft,
-  ListPlus,
+  FlaskConical,
   Square,
   Save,
   Copy,
@@ -187,7 +187,7 @@ export function StudyEntry({
         data-help="Design a study in a new tab using a copy of this model."
         onClick={() => book.launch.current(-1)}
       >
-        <ListPlus />
+        <FlaskConical />
         <span>Create study</span>
       </button>
       {fallback && <StudyDesigner connection={fallback} dismiss={() => show(undefined)} />}

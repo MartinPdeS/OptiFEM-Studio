@@ -66,7 +66,7 @@ with sync_playwright() as pw:
                     if mode == "solution":
                         if not auto:
                             page.locator(".bar .primary" if volume else "#solve").click()
-                        page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=260000)
+                        page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=260000)
                         actual = page.locator("[data-result-field]:visible").first.get_attribute("data-result-field")
                         plot = item["visualization"]
                         if actual != plot["plots"][plot["default"]]["field"]:
@@ -74,8 +74,8 @@ with sync_playwright() as pw:
                     elif mode == "geometry" and auto:
                         page.get_by_role("button", name="Geometry", exact=True).first.click()
                     elif mode == "mesh":
-                        page.locator(".work-modes [data-view=mesh]").click()
-                        page.locator(".work-modes [data-view=mesh][aria-pressed=true]").wait_for()
+                        page.locator(".studio-navigation [data-view=mesh]").click()
+                        page.locator(".studio-navigation [data-view=mesh][aria-pressed=true]").wait_for()
                     target = page.locator(
                         (".cad canvas" if mode == "geometry" else ".plots3 canvas") if volume else "#canvas"
                     ).first

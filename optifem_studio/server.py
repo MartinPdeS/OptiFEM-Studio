@@ -1,12 +1,13 @@
 """Loopback HTTP and WebSocket transport for the packaged Studio application."""
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 import numpy as np
 import OptiFEM
 from OptiFEM import laboratory
 from .bands import study_bands
-from .limits import STEP_BYTES
+from .limits import STEP_BYTES, SWEEP_MAX, setting
 from .splitter import splitter_report
 from .diagnostics import solver_failure
 import subprocess
@@ -28,7 +29,7 @@ _LIMIT = 131072
 
 
 def application():
-    """Serve the local workspace with at most two simultaneous native jobs."""
+    """Serve the local workspace with a configurable native job pool."""
     idle = []
     reaping = set()
     running = False
@@ -62,7 +63,43 @@ def application():
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     app.mount("/assets", StaticFiles(directory=_ASSETS), name="assets")
-    slots = asyncio.Semaphore(2)
+    maximum = setting("MAX_JOBS", 2, 64)
+    condition = asyncio.Condition()
+    active = reserved = 0
+
+    @asynccontextmanager
+    async def slot(share=40):
+        """Keep combined admission requests within 80 percent, including tracked sweeps."""
+        nonlocal active, reserved
+        async with condition:
+            await condition.wait_for(lambda: active < maximum and reserved + share <= 80)
+            active += 1
+            reserved += share
+        try:
+            yield
+        finally:
+            async with condition:
+                active -= 1
+                reserved = 0 if not active else reserved - share
+                condition.notify_all()
+
+    study_timeout = setting("CAD_STUDY_SECONDS", 120, 86400)
+    cad_timeout = setting("CAD_SECONDS", 60, 86400)
+    response_bytes = setting("BROWSER_MIB", 256, 2048) * 1024**2
+    from .materials import catalog
+    path = os.environ.get("OPTIFEM_MATERIAL_LIBRARY")
+    extra = catalog(path)[len(catalog()):] if path else []
+
+    result_path = os.environ.get("OPTIFEM_RESULT_FILE")
+    if result_path:
+        from .storage import result_router
+        app.include_router(result_router(Path(result_path).resolve(strict=True)))
+
+    @app.get("/api/materials")
+    async def materials():
+        """Serve the validated institutional records without exposing paths."""
+        return extra
+
 
     @app.get("/")
     @app.get("/examples")
@@ -92,7 +129,7 @@ def application():
 
     async def heat_stream(payload, options):
         """Forward completed refinement levels, then one final mesh and nodal field."""
-        async with slots:
+        async with slot():
             with TemporaryDirectory() as folder:
                 output = Path(folder) / "heat.json"
                 output.with_suffix(".options").write_text(options, encoding="utf-8")
@@ -101,7 +138,7 @@ def application():
                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 )
                 try:
-                    async with asyncio.timeout(120):
+                    async with asyncio.timeout(study_timeout):
                         process.stdin.write(payload)
                         await process.stdin.drain()
                         process.stdin.close()
@@ -113,7 +150,7 @@ def application():
                         else:
                             yield output.read_bytes() + b"\n"
                 except TimeoutError:
-                    yield b'{"error":"Study exceeded 120 seconds. Increase spacing or use fewer levels."}\n'
+                    yield json.dumps({"error": f"Study exceeded {study_timeout} seconds. Increase spacing or use fewer levels."}).encode() + b"\n"
                 finally:
                     await asyncio.shield(stop(process))
 
@@ -124,7 +161,7 @@ def application():
         """Inspect one bounded STEP exchange file without accepting a client path."""
         if request.headers.get("content-type", "").split(";")[0] != "model/step":
             return JSONResponse({"error": "Select a STEP file."}, status_code=415)
-        async with slots:
+        async with slot():
             payload = bytearray()
             async for chunk in request.stream():
                 if len(payload) + len(chunk) > STEP_BYTES:
@@ -152,7 +189,7 @@ def application():
                 try:
                     process = await run_in_threadpool(
                         subprocess.run, [sys.executable, "-m", "optifem_studio.assembly", str(output), action],
-                        input=bytes(payload), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
+                        input=bytes(payload), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=cad_timeout,
                     )
                 except subprocess.TimeoutExpired:
                     return JSONResponse({"error": "STEP inspection timed out. Export fewer solids and retry."}, status_code=408)
@@ -168,13 +205,13 @@ def application():
             if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
-            async with slots:
+            async with slot():
                 if action in ("assembly","step"):
                     # Gmsh owns process-global native state and requires the main thread.
                     with TemporaryDirectory() as folder:
                         output=Path(folder)/("model.step" if action=="step" else "report.json")
                         try:
-                            process = await run_in_threadpool(subprocess.run,[sys.executable,"-m","optifem_studio.assembly",str(output)],input=json.dumps(project),text=True,capture_output=True,timeout=60)
+                            process = await run_in_threadpool(subprocess.run,[sys.executable,"-m","optifem_studio.assembly",str(output)],input=json.dumps(project),text=True,capture_output=True,timeout=cad_timeout)
                         except subprocess.TimeoutExpired as error:
                             raise ValueError("Geometry processing timed out. Simplify the assembly.") from error
                         if process.returncode:
@@ -265,9 +302,9 @@ def application():
             payload = await socket.receive_text()
             if len(payload.encode()) > _LIMIT:
                 try:
-                    request = json.loads(payload) if len(payload.encode()) <= 41 * _LIMIT else {}
+                    request = json.loads(payload) if len(payload.encode()) <= SWEEP_MAX * _LIMIT else {}
                     batch = request["project"]
-                    if (request["action"] != "track" or not isinstance(batch, list) or not 2 <= len(batch) <= 41
+                    if (request["action"] != "track" or not isinstance(batch, list) or not 2 <= len(batch) <= SWEEP_MAX
                             or any(len(json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()) > _LIMIT for m in batch)):
                         raise ValueError
                 except (KeyError, ValueError, TypeError, RecursionError):
@@ -276,13 +313,22 @@ def application():
 
             async def stream():
                 """Isolate a calculation so a native factorization can be interrupted."""
-                async with slots:
-                    try:
-                        # Re-encode to prevent embedded newlines becoming extra jobs.
-                        frame = json.dumps(json.loads(payload), separators=(",", ":"), allow_nan=False).encode() + b"\n"
-                    except (ValueError, RecursionError):
-                        await socket.send_json({"error": "Invalid JSON solver request."})
-                        return
+                try:
+                    # Re-encode to prevent embedded newlines becoming extra jobs.
+                    job_data = json.loads(payload)
+                    frame = json.dumps(job_data, separators=(",", ":"), allow_nan=False).encode() + b"\n"
+                    models = job_data["project"]
+                    if job_data["action"] == "refine":
+                        models = models["model"]
+                    if not isinstance(models,list):
+                        models = [models]
+                    shares = [m.get("ramPercent",40) for m in models if isinstance(m,dict)]
+                    if any(type(s) not in (int,float) or not 5 <= s <= 80 for s in shares):
+                        raise ValueError
+                except (KeyError, TypeError, ValueError, RecursionError):
+                    await socket.send_json({"error": "Invalid JSON solver request or RAM share."})
+                    return
+                async with slot(max(shares,default=40)):
                     while idle and idle[-1][0].returncode is not None:
                         await stop(idle.pop()[0])
                     if idle:
@@ -298,10 +344,15 @@ def application():
                         process.stdin.write(frame)
                         await process.stdin.drain()
                         pending = bytearray()
+                        remaining = response_bytes
                         while chunk := await process.stdout.read(1024 * 1024):
                             *frames, remainder = chunk.split(b"\n")
                             for part in frames:
                                 pending.extend(part)
+                                if len(pending) > remaining:
+                                    await socket.send_json({"error": "Result exceeds OPTIFEM_BROWSER_MIB. Reduce output or run the study in Python."})
+                                    return
+                                remaining -= len(pending)
                                 await socket.send_text(pending.decode())
                                 # Only a complete terminal message releases a worker.
                                 if pending.startswith((b'{"result":', b'{"error":')):
@@ -309,6 +360,9 @@ def application():
                                     return
                                 pending.clear()
                             pending.extend(remainder)
+                            if len(pending) > remaining:
+                                await socket.send_json({"error": "Result exceeds OPTIFEM_BROWSER_MIB. Reduce output or run the study in Python."})
+                                return
                         await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
                     finally:
                         if recycle:

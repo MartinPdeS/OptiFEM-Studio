@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass, replace
 from functools import lru_cache
 import numpy as np
+from .limits import MODE_MAX
 from OptiFEM.eme import eigenmode_expansion
 from OptiFEM.geometries import DirectionalCoupler, StepIndexFiber, StripWaveguide
 from OptiFEM.maxwell import MaxwellSolver
@@ -122,8 +123,8 @@ def _simulate(*, preset, width, height, gap, core, cladding, target, resolution,
         raise ValueError("Enter positive permittivity and a Pockels coefficient in Coupling.")
     if preset == "Step-index fiber" and height <= width:
         raise ValueError("Outer radius must exceed core radius.")
-    if not 1 <= count <= 6 or int(count) != count or not 2 <= resolution <= (10 if preset == "Step-index fiber" else 48) or int(resolution) != resolution:
-        raise ValueError("Use 1–6 modes and resolution 2–48 (2–10 for fibers).")
+    if not 1 <= count <= MODE_MAX or int(count) != count or not 2 <= resolution <= (10 if preset == "Step-index fiber" else 48) or int(resolution) != resolution:
+        raise ValueError(f"Use 1–{MODE_MAX} modes and resolution 2–48 (2–10 for fibers).")
     width, height = width * 1e-6, height * 1e-6
     settings = dict(wavelength=wavelength * 1e-9, target_index=target, order=order, count=int(count))
     if symmetry == "C4 · m = 1":

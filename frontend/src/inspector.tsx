@@ -1,14 +1,13 @@
-import { ExportActions } from "../vendor/scientific-studio/components";
+import { WorkspaceActions } from "../vendor/scientific-studio/components";
 import { InspectorCard } from "./InspectorCard";
 import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
-import { Activity } from "lucide-react";
 import { auditRun } from "./evaluation";
 import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
-import { FlaskConical, History, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
+import { FlaskConical, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import { download, type Project, type Result } from "./model";
@@ -128,36 +127,25 @@ export function Inspector({
   const assessment=useMemo(()=>data?.fields.length ? auditRun(data,warnings.length,plan) : null,[data,warnings.length,plan]);
   return (
     <>
-      <div className="workspace-actions">
+      <WorkspaceActions
+        checks={reviewing ? undefined : {
+          open: () => open("Checks"), blocked, count: warnings.length, label: assessment?.status,
+          review: assessment?.status === "Review",
+          help: assessment ? "Solution quality · "+assessment.status+". Open for measured checks and refinement."
+            : blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings."
+            : "No model checks flagged. Check convergence before relying on a result.",
+        }}
+        runs={{
+          open: () => open("Runs"),
+          disabled: !configurations && !runs.length,
+          title: configurations ? "Configurations and run history" : runs.length ? "Run history and derived fields" : "Solve the model to view run history.",
+        }}
+        python={() => setPython(pythonExport(model).script)} publish={() => open("Publish")}
+        publishHelp={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Build a simulation app or export figures, data, code and reports."}>
         {DEMO_TESTS && benchmark && <button aria-label="Experiments" data-help="Run guided experiments with the original example and compare computed values." onClick={()=>open("Experiments")}>
           <FlaskConical/><span>Experiments</span>
         </button>}
-        {!reviewing && <button
-          data-action="checks"
-          aria-label="Checks"
-          data-help={assessment ? "Solution quality · "+assessment.status+". Open for measured checks and refinement." : blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings." : "No model checks flagged. Check convergence before relying on a result."}
-          data-blocked={blocked}
-          className={warnings.length ? "has-findings" : ""}
-          onClick={() => open("Checks")}
-        >
-          {warnings.length || assessment?.status==="Review" ? <TriangleAlert /> : assessment && assessment.status!=="Passed" ? <Activity /> : <CircleCheck />}
-          <span>{assessment?.status??"Checks"}</span>
-          {warnings.length > 0 && <b>{warnings.length}</b>}
-        </button>}
-        {(runs.length > 0 || configurations) && (
-          <button
-            aria-label="Runs"
-            title={configurations ? "Configurations and run history" : "Run history and derived fields"}
-            data-action="runs"
-            onClick={() => open("Runs")}
-          >
-            <History />
-            <span>Runs</span>
-          </button>
-        )}
-        <ExportActions python={() => setPython(pythonExport(model).script)} publish={() => open("Publish")}
-          publishHelp={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Build a simulation app or export figures, data, code and reports."} />
-      </div>
+      </WorkspaceActions>
       {python && <Modal heading="Python" close={() => setPython("")}>
         <button onClick={() => download(python, model.name+".py")}>Download .py</button>
         <pre className="python-preview">{python}</pre>

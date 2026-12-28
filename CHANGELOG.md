@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Switch 3D views between orthographic and perspective projection and play through static slices.
+- Share the editor footer, Results toolbar, field histogram and playback controls with MomentRT Studio.
+- Expand material selection, equation support and solver resource controls. Add optional binary study storage and job automation.
+- Document the scientific audit and include a reproducible cylinder wake showcase.
+
 - Keep inspector visibility independent of window width and place its toggle at the lower edge.
 
 - Share the viewport toolbar and field view selector across both Studios.

@@ -4,7 +4,7 @@ From geometry to a design decision
 Set the spacing of two rails
 ----------------------------
 
-Open **Directional coupler**, expand the model tree and open **Geometry →
+Open **Directional coupler**, press Ctrl/Cmd+K, choose **Model tree** and open **Geometry →
 Parametric selection**. Name the selection *Rails*, check both rails and
 choose **Center x**. Enter ``700 nm * ($i - 0.5)``. The preview should show
 −0.35 µm and +0.35 µm. Choose **Apply selection** to commit both changes in
@@ -99,7 +99,7 @@ retaining its diffusion, source and reaction overrides. The diagonal is
 the reaction coefficient. In a conservative exchange model, update the
 opposite coupling and the two diagonal losses consistently. Changing a
 single coefficient generally changes the total balance. The scalar editor
-supports up to four fields on the same linear mesh. Review material
+supports up to eight fields on the same linear mesh. Review material
 assignments after adding, reordering or removing layers.
 
 Rank existing samples

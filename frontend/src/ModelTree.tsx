@@ -19,6 +19,7 @@ import { CompareModels, type Snapshot } from "./CompareModels";
 import "./modelTree.css";
 
 export function ModelTree({
+  close,
   model,
   selected,
   mode,
@@ -34,6 +35,7 @@ export function ModelTree({
   commands,
   restore,
 }: {
+  close: () => void;
   model: Project | Volume;
   selected: number;
   mode: Mode;
@@ -49,8 +51,6 @@ export function ModelTree({
   commands: () => void;
   restore: (i: number) => void;
 }) {
-  const key = "studio.modelTree." + model.format;
-  const [expanded, toggle] = useState(() => localStorage.getItem(key) === "open");
   const [menu, context] = useState(-1);
   const [compare, show] = useState(false);
   const drag = useRef(-1);
@@ -130,7 +130,7 @@ export function ModelTree({
           <div
             className="tree-actions"
             onKeyDown={(e) => {
-              if (e.key === "Escape") context(-1);
+              if (e.key === "Escape") menu < 0 ? close() : context(-1);
             }}
           >
             <button
@@ -182,13 +182,11 @@ export function ModelTree({
     <div
       className="model-tree"
       onKeyDown={(e) => {
-        if (e.key === "Escape") context(-1);
+        if (e.key === "Escape") menu < 0 ? close() : context(-1);
       }}
     >
-      <TreeHeader name={model.name} expanded={expanded}
-        toggle={()=>{toggle(!expanded);localStorage.setItem(key,expanded?"closed":"open")}}
+      <TreeHeader name={model.name} expanded toggle={close}
         commands={commands} compare={runs.length?()=>show(true):undefined} />
-      {expanded && (
         <div className="tree-content">
           <details>
             <summary>
@@ -316,7 +314,6 @@ export function ModelTree({
             ))}
           </details>
         </div>
-      )}
       {latest && runs.every((r) => r.title.includes("Earlier inputs")) && (
         <small className="tree-stale">Inputs changed · Solve to update</small>
       )}

@@ -94,8 +94,8 @@ export function budgetGuide(p: Volume, reason: string) {
   }
   if (p.structural && /thermal expansion|120,000 tetrahedra/.test(reason))
     return { advice: "Thermal expansion is limited to 120,000 tetrahedra." };
-  if (/one third of available RAM|current memory allowance/i.test(reason))
-    return { advice: "This memory limit is automatic. Free RAM or coarsen the mesh." };
+  if (/configured RAM budget|current memory allowance/i.test(reason))
+    return { advice: "Adjust the available RAM share or coarsen the mesh." };
   if (p.physics === "wave" && p.guidedMode) return { advice: "TE/TM ports use a direct solve. Free RAM or coarsen the mesh." };
   if (p.physics === "wave" && !["auto", "matrix_free", "auxiliary"].includes(p.linearSolver ?? "auto"))
     return { advice: "Choose Automatic to switch solvers as the mesh grows.", setting: "Linear solver" };

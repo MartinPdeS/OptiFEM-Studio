@@ -7,9 +7,11 @@ from hashlib import sha256
 from math import prod
 from time import perf_counter
 import numpy as np
+from .storage import destination, samples as output_samples
 from .builder import _number
 from OptiFEM import FunctionSpace, TetrahedralMesh, solve_scattering_3d
-from ._resources import ScatteringBudget, available_memory
+from .limits import REFINEMENT_MAX
+from ._resources import ScatteringBudget, available_memory, working_memory, scalar_capacity, scalar_memory
 from OptiFEM.fullwave import plan_tem_solver, solve_maxwell_3d
 from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
@@ -108,12 +110,16 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         ):
             raise ValueError("Choose a positive TE/TM mode number with matched ends.")
         solver = "direct"
+    custom = "equations" in project
+    components = max(1, len(project.get("equations") or []))
     guide_plan = mode == "wave" and solver in ("auto", "matrix_free", "auxiliary")
     network = mode == "wave" and project.get("twoPort", False)
     if type(network) is not bool or (network and project["pml"]):
         raise ValueError("Two-port analysis requires matched ends.")
     divisions = triple(
-        values=project["grid"], low=2, high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan else 48)
+        values=project["grid"],
+        low=2,
+        high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan or custom else 48),
     )
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
@@ -141,6 +147,12 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError(
                 f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share."
             )
+    elif custom:
+        memory = working_memory(available_memory()[0], project.get("ramPercent", 40))
+        nodes = scalar_capacity(memory, components, 3)
+        budget = min((2**31 - 1) // 16, nodes * 6)
+        if prod(int(n) + 1 for n in grid) > nodes or bricks * 6 > budget:
+            raise ValueError(f"Mesh preview exceeds the custom scalar budget of {nodes:,} nodes at {memory:,} MiB.")
     elif guide_plan or cpu_plan or guided:
         available, _ = available_memory()
         allowance = 32768 if guide_plan else 6144 if project.get("structural") is not None else 4096
@@ -153,10 +165,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if network:
             allowance += 128
         # The mesh kernel uses signed 32-bit indices. Never pass zero (unbounded).
-        budget = min((2**31 - 1) // 16, max(0, available // 3 - 128) * 1048576 // allowance)
+        budget = min(
+            (2**31 - 1) // 16,
+            max(0, working_memory(available, project.get("ramPercent", 40)) - 128) * 1048576 // allowance,
+        )
         if bricks * 6 > budget:
             raise ValueError(
-                f"Mesh preview exceeds the current memory allowance of {budget:,} tetrahedra (one third of available RAM)."
+                f"Mesh preview exceeds the current memory allowance of {budget:,} tetrahedra (configured share of available RAM)."
             )
     else:
         if mode == "wave":
@@ -247,7 +262,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         raise ValueError("A region vanished after combining solids. Check overlaps and resolution.")
 
     refinement = project.get("bisections", [])
-    if not isinstance(refinement, list) or len(refinement) > 8:
+    if not isinstance(refinement, list) or len(refinement) >= REFINEMENT_MAX:
         raise ValueError("Invalid refinement history")
     for record in refinement:
         if mode not in ("heat", "current", "joule", "static") or not isinstance(record, dict):
@@ -344,11 +359,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         meshId=digest.hexdigest(),
         tetrahedronLimit=budget,
         localTargets=targets,
-        ratios=quality.tolist(),
-        points=points[keep].tolist(),
-        cells=cells.tolist(),
-        labels=labels[physical].tolist(),
-        volumes=volumes.tolist(),
+        ratios=output_samples(quality),
+        points=output_samples(points[keep]),
+        cells=output_samples(cells),
+        labels=output_samples(labels[physical]),
+        volumes=output_samples(volumes),
         quality=dict(
             minimum=float(quality.min()),
             median=float(median),
@@ -363,7 +378,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         metrics=metrics,
     )
     if compound:
-        result["primitiveBits"] = primitive_bits[physical].tolist()
+        result["primitiveBits"] = output_samples(primitive_bits[physical])
     if scattering:
         result["resources"] = estimate
     if mode in ("heat", "current", "static", "joule") and not project.get("equations"):
@@ -431,12 +446,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if project.get("structural") is not None:
             allowance += 2048
         estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
-        if transient and type(transient.get("steps")) is int:
+        if destination.get() is None and transient and type(transient.get("steps")) is int:
             estimate += (len(points) * (max(0, transient["steps"]) + 1) * 32 + 1048575) // 1048576
+        if custom:
+            estimate = max(estimate, scalar_memory(len(points), components, 3))
         result["planningMiB"] = estimate
-        if (solve or len(cells) > 200000) and large and len(cells) > 100000 and estimate > available // 3:
+        if estimate > working_memory(available, project.get("ramPercent", 40)):
             raise ValueError(
-                f"Estimate {estimate} MiB exceeds one third of available RAM. Reduce intervals or local refinement."
+                f"Estimate {estimate} MiB exceeds the configured RAM budget. Reduce intervals or local refinement."
             )
     if not solve:
         return result
@@ -451,11 +468,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             shown = np.bincount(cells.ravel(), weights=np.repeat(samples * volumes, 4)) / np.bincount(
                 cells.ravel(), weights=np.repeat(volumes, 4)
             )
-        field = dict(name=name, unit=unit, values=shown.tolist())
+        field = dict(name=name, unit=unit, values=output_samples(shown))
         if not nodal:
-            field["cellValues"] = samples.tolist()
+            field["cellValues"] = output_samples(samples)
         if vectors is not None:
-            field["vectors"] = vectors[physical].tolist()
+            field["vectors"] = output_samples(vectors[physical])
         fields.append(field)
 
     context = _VolumeStudy(
@@ -528,7 +545,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             display(
                 name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
             )
-            result["displacementNm"] = motion[keep].tolist()
+            result["displacementNm"] = output_samples(motion[keep])
             metrics.extend([["Peak displacement (nm)", float(magnitude.max())], ["Compliance (J)", response.value]])
         else:
             temperature = response.state + project["temperature"]
@@ -686,7 +703,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             display(
                 name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
             )
-            result["displacementNm"] = motion[keep].tolist()
+            result["displacementNm"] = output_samples(motion[keep])
             display(name="Von Mises stress", unit="MPa", values=response.von_mises * 1e-6)
             metrics.extend(
                 [
@@ -730,7 +747,11 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         from .equations import solve_equations
 
         solved, means, residual = solve_equations(
-            space=mesh, labels=labels, equations=project["equations"], progress=progress
+            space=mesh,
+            labels=labels,
+            equations=project["equations"],
+            progress=progress,
+            memory=working_memory(available_memory()[0], project.get("ramPercent", 40)),
         )
         for name, unit, values in solved:
             display(name=name, unit=unit, values=values, nodal=True)
@@ -848,14 +869,16 @@ def _solve_scattering(
     ):
         display(name=f"|E {label}|", unit="V/m", values=np.linalg.norm(vector, axis=1))
         display(name=f"Re E {label} · pol", unit="V/m", values=vector.real @ polarization, vectors=vector.real)
-        fields[-1]["imaginaryVectors"] = vector.imag[physical].tolist()
+        fields[-1]["imaginaryVectors"] = output_samples(vector.imag[physical])
         imaginary = vector.imag[physical] @ polarization
         fields[-1]["imaginary"] = dict(
-            cellValues=imaginary.tolist(),
-            values=(
-                np.bincount(cells.ravel(), weights=np.repeat(imaginary * volumes, 4))
-                / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))
-            ).tolist(),
+            cellValues=output_samples(imaginary),
+            values=output_samples(
+                (
+                    np.bincount(cells.ravel(), weights=np.repeat(imaginary * volumes, 4))
+                    / np.bincount(cells.ravel(), weights=np.repeat(volumes, 4))
+                )
+            ),
         )
     result["linearSolve"] = dict(
         method=solution.solver,
@@ -909,9 +932,9 @@ def _solve_scattering(
     chi = np.deg2rad(project.get("ellipticity", 0))
     phasor = np.cos(chi) * polarization + 1j * np.sin(chi) * np.cross(direction, polarization)
     incoming = np.exp(2j * np.pi * project["bg"]["n"] / wavelength * (sites @ direction))[:, None] * phasor
-    result["sampleIds"] = inverse.tolist()
+    result["sampleIds"] = output_samples(inverse)
     for index_field, vector in ((0, recovered), (2, recovered + incoming)):
-        fields[index_field]["quadratic"] = np.linalg.norm(vector, axis=1).tolist()
+        fields[index_field]["quadratic"] = output_samples(np.linalg.norm(vector, axis=1))
     radiation = solution.scattering + solution.absorption
     mismatch = abs(solution.extinction - radiation) / max(abs(solution.extinction), radiation, 1e-300)
     metrics.extend(
@@ -956,22 +979,22 @@ def _solve_scattering(
                     dict(
                         name="Displacement",
                         unit="nm",
-                        values=magnitude.tolist(),
-                        vectors=motion[cells].mean(axis=1).tolist(),
+                        values=output_samples(magnitude),
+                        vectors=output_samples(motion[cells].mean(axis=1)),
                     )
                 )
                 metrics.append(["Peak displacement (nm)", float(magnitude.max())])
         display(name="Absorbed power density", unit="W/m³", values=density)
-        fields.append(dict(name="Temperature", unit="K", values=temperature.values.tolist()))
+        fields.append(dict(name="Temperature", unit="K", values=output_samples(temperature.values)))
         absorbed = float(power[physical].sum())
         metrics.extend([["Absorbed power (W)", absorbed], ["Peak temperature (K)", float(temperature.values.max())]])
         result["thermalResidual"] = temperature.residual
         if absorbed:
             result["heatImbalance"] = 100 * abs(absorbed + temperature.reactions.sum()) / absorbed
     result["resources"]["elapsedSeconds"] = perf_counter() - started
-    result["farField"] = np.column_stack(
-        (solution.directions, np.sum(abs(solution.amplitude) ** 2, axis=1) * 1e12, solution.weights)
-    ).tolist()
+    result["farField"] = output_samples(
+        np.column_stack((solution.directions, np.sum(abs(solution.amplitude) ** 2, axis=1) * 1e12, solution.weights))
+    )
     return result
 
 
@@ -1397,7 +1420,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=1 if reuse_bias else voltage)
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
-        history, flux, bias, residual, iterations, properties = thermal_history(
+        history, flux, bias, residual, iterations, properties, extrema = thermal_history(
+            keep=keep,
             project=project,
             heat=heat,
             electric=electric if mode == "joule" else None,
@@ -1408,8 +1432,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         )
         result["timeline"] = dict(
             duration=transient["duration"],
-            samples=[history[:, keep].tolist()],
-            ranges=[[float(history.min()), float(history.max())]],
+            samples=[history[:, keep].tolist()] if destination.get() is None else [],
+            ranges=[extrema],
         )
         result["thermalResidual"] = residual
         mismatch = heat.boundary_error(values=history[-1])
@@ -1425,7 +1449,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         metrics.extend(
             [
                 ["Final peak temperature (K)", float(history[-1].max())],
-                ["Peak over time (K)", float(history.max())],
+                ["Peak over time (K)", extrema[1]],
                 ["Max iterations per step", iterations],
             ]
         )
@@ -1590,7 +1614,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             display(
                 name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
             )
-            result["displacementNm"] = motion[keep].tolist()
+            result["displacementNm"] = output_samples(motion[keep])
             if loads:
                 metrics.append(["Clamp reaction (N)", float(np.linalg.norm(deformation.reactions.sum(axis=0)))])
             display(name="Von Mises stress", unit="MPa", values=deformation.von_mises * 1e-6)

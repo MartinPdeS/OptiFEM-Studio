@@ -4,9 +4,11 @@ import re
 import numpy as np
 import OptiFEM as fem
 from .builder import _number
+from .limits import EQUATION_MAX
+from ._resources import available_memory, scalar_capacity, working_memory
 
 
-def solve_equations(*, space, labels, equations, progress=None):
+def solve_equations(*, space, labels, equations, progress=None, memory=None):
     """Solve coupled diffusion, reaction and transport on a shared linear mesh.
 
     Parameters
@@ -16,7 +18,9 @@ def solve_equations(*, space, labels, equations, progress=None):
     labels : array_like
         Material index per cell, zero for the background.
     equations : list of dict
-        One to four scalar fields with SI coefficients and Cartesian face data.
+        One to eight scalar fields with SI coefficients and Cartesian face data.
+    memory : int, optional
+        Per-job budget in MiB.
     progress : callable, optional
         Receives solver stages.
 
@@ -25,8 +29,8 @@ def solve_equations(*, space, labels, equations, progress=None):
     tuple
         Named nodal values, volume means and projected relative residual.
     """
-    if not isinstance(equations, list) or not 1 <= len(equations) <= 4:
-        raise ValueError("Define one to four equations.")
+    if not isinstance(equations, list) or not 1 <= len(equations) <= EQUATION_MAX:
+        raise ValueError(f"Define 1–{EQUATION_MAX} equations.")
     dimension = space.points.shape[1]
     names = []
     for row in equations:
@@ -40,8 +44,11 @@ def solve_equations(*, space, labels, equations, progress=None):
         names.append(row["name"])
     if len(set(names)) != len(names):
         raise ValueError("Each dependent variable needs a unique name.")
-    if len(names) * len(space.points) > 40000:
-        raise ValueError("Reduce the grid to at most 40,000 custom scalar unknowns.")
+    if memory is None:
+        memory = working_memory(available_memory()[0], 40)
+    nodes = scalar_capacity(memory, len(names), dimension)
+    if len(space.points) > nodes:
+        raise ValueError(f"Custom scalar RAM budget of {memory:,} MiB allows approximately {nodes*len(names):,} unknowns for {len(names)} fields.")
     if progress:
         progress(stage="Assembling weak forms")
     mixed = fem.MixedSpace(space=space, fields=dict.fromkeys(names, 1))

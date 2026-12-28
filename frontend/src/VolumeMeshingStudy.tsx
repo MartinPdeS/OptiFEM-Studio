@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { useMemo } from "react";
 import type { Volume, VolumeResult } from "./solid";
 import { sphereVolumes } from "./inspection";
@@ -109,7 +110,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             : quality !== "wire" ? "Choose Elements to see and refine poor cells."
             : !figure?.flaggedCells.length ? "Choose Full mesh to see poor cells outside this view."
             : meshBoundContacts ? "Replace triangle contacts with named boundaries before refining."
-            : (draft.bisections?.length ?? 0) >= 8 ? "Eight passes reached. Change the base mesh density to start again."
+            : (draft.bisections?.length ?? 0) >= studyLimits.refinementMax - 1 ? "Refinement limit reached. Change the base mesh density to start again."
             : undefined}
           refine={() => {
             if (!figure?.flaggedCells.length) return;

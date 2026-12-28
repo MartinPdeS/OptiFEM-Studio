@@ -31,9 +31,8 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
    Press F to fit the view. The desktop sidebar stays fixed across tabs.
-   Choose **Unpin sidebar** to drag the inspector by its title and resize
-   from the inner edge. Double-click the title to restore its position.
-   Use the title button or Shift+F to minimize or restore the inspector.
+   Drag the inner edge to resize it or double-click the edge to reset its width.
+   Use the bottom arrow or Shift+F to minimize or restore the inspector.
    Mesh remembers its own open state. Click the active measurement tab to
    collapse its drawer independently.
    **Duplicate** creates a copy and Ctrl/Cmd+Z undoes an edit.
@@ -120,7 +119,7 @@ and press **Solve**. Open **Checks → Adaptive refinement** to compare the
 element count, pressure drop and particle sensitivity. To return to a
 fixed grid, select Coarse, Medium, Fine or Extra Fine.
 
-Studio tries up to four meshes. Preview (5%), Standard (1%), High (0.1%)
+Studio tries up to four meshes by default. **Maximum meshes** accepts 3–10. Preview (5%), Standard (1%), High (0.1%)
 and Research (0.01%) set the allowed change over two successive refinements.
 Enter another percentage in **Change target** as needed. A smaller target
 can exhaust the mesh budget. These percentages measure sensitivity to
@@ -567,9 +566,9 @@ Optical modes use the same mesh with thermal shifts relative to 293.15 K
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes. Non-optical studies allow 4–256
-long-axis subdivisions and at most 180,000 triangles, subject to available
-memory and physics-specific limits. Curved interfaces use straight segments.
+The editor supports up to 24 shapes. Non-optical studies allow 4–2,048
+long-axis subdivisions. The :doc:`resource budget <resources>` limits
+triangles by available memory and physics. Curved interfaces use straight segments.
 
 Edit a crystal
 ^^^^^^^^^^^^^^

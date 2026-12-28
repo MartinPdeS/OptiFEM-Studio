@@ -121,7 +121,7 @@ export function SectionAssignment({
         study={study}
         editor="My templates"
         target={targets.length > 1 ? targets.length + " regions" : (p.items[targets[0]]?.name ?? "Background")}
-        assign={(item) => apply(current.map((mat) => applyReference(mat, item, study)))}
+        assign={(item, selection) => apply(current.map((mat) => applyReference(mat, item, selection)))}
       >
         <Materials p={p} from={current[0]} custom={custom} refresh={refresh} />
       </Library>

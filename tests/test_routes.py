@@ -261,7 +261,7 @@ def test_region_refinement(blank_project):
         calculate(project=blank_project, solve=False)
 
 
-def test_verify_section(blank_project):
+def test_verify_section(blank_project, monkeypatch):
     """Check the streamed refinement history against the uniform 8 W/m conductor."""
     blank_project["physics"]["optical"] = False
     client = TestClient(create_app())
@@ -277,6 +277,7 @@ def test_verify_section(blank_project):
     assert len(result["fields"][-1]["values"]) == len(result["cells"])
     assert result["refinement"]["reason"] == "Target met"
     assert [row["value"] for row in result["refinement"]["history"]] == pytest.approx([8, 8, 8])
+    monkeypatch.setattr("optifem_studio.refinement.SCALAR_RESOLUTION_MAX", 256)
     blank_project["study"]["res"] = 256
     blank_project["physics"] = dict(heat=False, electric="static", optical=False)
     data = refine_study(project=blank_project, quantity="Stored energy (J/m)")["data"]
@@ -915,3 +916,37 @@ def test_step_physics(tmp_path):
     flow = dict(kind="flow", part=1, inlet="x_min", outlet="x_max", speed=.001, density=1000, viscosity=.001)
     result = inspect_step(source=source, settings=dict(options, analysis=flow))["mesh"]["solution"]
     assert dict(result["metrics"])["Flux imbalance (%)"] < 1e-4
+
+
+def test_expanded_planar_limits(blank_project, monkeypatch):
+    """Check real solver output and preview a scalar mesh beyond the old cap."""
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (128*1024,False))
+    blank_project["physics"].update(heat=False,electric="off")
+    blank_project["study"].update(count=7,order=1,res=16,target=0)
+    assert len(calculate(project=blank_project,solve=True)["phasors"]) == 7
+    blank_project["physics"].update(optical=False,electric="static")
+    blank_project["study"]["res"] = 430
+    preview = calculate(project=blank_project,solve=False)
+    assert len(preview["cells"]) == 430**2 > 180000
+    monkeypatch.setenv("OPTIFEM_MAX_MEMORY_MIB","100")
+    with pytest.raises(ValueError):
+        calculate(project=blank_project,solve=False)
+
+
+def test_browser_response_budget(blank_project, monkeypatch):
+    """Reject an oversized result without constraining a subsequent small preview."""
+    monkeypatch.setenv("OPTIFEM_BROWSER_MIB", "1")
+    blank_project["physics"].update(optical=False)
+    with TestClient(create_app()) as client:
+        for resolution in [200, 8]:
+            blank_project["study"]["res"] = resolution
+            with client.websocket_connect("/api/run") as socket:
+                socket.send_json({"action":"mesh", "project":blank_project})
+                message = socket.receive_json()
+                while "stage" in message:
+                    message = socket.receive_json()
+                assert socket.receive()["type"] == "websocket.close"
+                if resolution == 200:
+                    assert "OPTIFEM_BROWSER_MIB" in message["error"]
+                else:
+                    assert message["result"]["resolution"] == 8

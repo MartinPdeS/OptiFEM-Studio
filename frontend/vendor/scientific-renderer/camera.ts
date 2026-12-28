@@ -1,4 +1,4 @@
-import { Vector2, WebGLRenderer, Matrix4, OrthographicCamera, Quaternion, Vector3 } from "three";
+import { Vector2, WebGLRenderer, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 type Point = { x: number; y: number; z: number };
@@ -150,11 +150,30 @@ export function captureScene(canvas: HTMLCanvasElement, longEdge: number) {
   }
 }
 
-// The saved view stores pan in scene units and zoom as eye distance. Three uses
-// physical coordinates and an explicit orthographic zoom.
+export type ViewCamera = OrthographicCamera | PerspectiveCamera;
+
+// Match both projections at the orbit target. Keep the eye outside the
+// domain when magnifying a field, including during volume ray marching.
+const eyeDistance = 2.4;
+export function viewCamera(size:number, perspective=false): ViewCamera {
+  return perspective ? new PerspectiveCamera(35,1,size*.001,size*100)
+    : new OrthographicCamera(-1,1,1,-1,size*.001,size*100);
+}
+export function fitCamera(camera:ViewCamera,size:number,w:number,h:number,unit:number,inset=0) {
+  if(camera instanceof PerspectiveCamera) {
+    camera.fov=360/Math.PI*Math.atan(h*unit/(size*eyeDistance));
+  } else {
+    camera.left=-w*unit;
+    camera.right=w*unit;
+    camera.top=h*unit;
+    camera.bottom=-h*unit;
+  }
+  camera.setViewOffset(w,h,inset/2,0,w,h);
+}
+
 export function bindOrbit(
   rig: StudioCamera,
-  camera: OrthographicCamera,
+  camera: ViewCamera,
   renderer: WebGLRenderer,
   size: number,
   draw: () => void,
@@ -162,12 +181,13 @@ export function bindOrbit(
   const canvas = renderer.domElement;
   viewports.set(canvas, { renderer, draw });
   const sceneUnit = size / 1.55;
+  const distance=(camera instanceof PerspectiveCamera ? eyeDistance : 5)*size;
   let orbit: OrbitControls;
   const apply: Listener = (pose, final) => {
     const target = vector(pose.center).multiplyScalar(sceneUnit);
     const direction = vector(pose.eye).sub(vector(pose.center));
     camera.zoom = radius / direction.length();
-    camera.position.copy(direction.setLength(5 * size)).add(target);
+    camera.position.copy(direction.setLength(distance)).add(target);
     camera.up.copy(vector(pose.up));
     camera.lookAt(target);
     camera.updateProjectionMatrix();
@@ -189,6 +209,13 @@ export function bindOrbit(
     draw();
   };
   function record() {
+    if(camera instanceof PerspectiveCamera) {
+      // Convert OrbitControls dolly to the same zoom used by linked views.
+      const offset=camera.position.clone().sub(orbit.target);
+      camera.zoom=Math.max(.12,Math.min(80,camera.zoom*distance/offset.length()));
+      camera.position.copy(offset.setLength(distance)).add(orbit.target);
+      camera.updateProjectionMatrix();
+    }
     const center = orbit.target.clone().divideScalar(sceneUnit);
     const eye = camera.position
       .clone()

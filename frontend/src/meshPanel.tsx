@@ -1,5 +1,5 @@
 import { InspectorCard } from "./InspectorCard";
-import { MeshSlot } from "./FloatingInspector";
+import { MeshSlot } from "./StudioInspector";
 import studyLimits from "../../optifem_studio/limits.json";
 import { meshPresets } from "../vendor/scientific-studio";
 import { solveTiming } from "./solver";

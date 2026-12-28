@@ -20,7 +20,7 @@ import { useDesktop } from "./StudioBar";
 import { assignmentCommands, applyReference } from "./materials/library";
 import { EditHistory } from "./geometry";
 import { Commands } from "./ViewportTools";
-import { FloatingInspector, usePanelState } from "./FloatingInspector";
+import { StudioInspector, usePanelState } from "./StudioInspector";
 import {
   adaptiveQuantity, supportsTime, Shape, numeric, Project, Result, Selection, Curve, Point,
   View, Tool, color, title, tidyShape, download,
@@ -58,6 +58,7 @@ const tools = {
   pan: Hand,
 };
 type Props = {
+  commandAction: {current: (()=>void) | null};
   actions: HTMLDivElement | null;
   initial: Project;
   session?: SectionState;
@@ -993,6 +994,12 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
 }
 
 export function Workspace(props: Props) {
+  const [treeOpen, showTree] = useState(false);
+  useEffect(()=>{
+    if (!props.active) return;
+    props.commandAction.current=()=>open("Commands");
+    return ()=>{props.commandAction.current=null};
+  },[props.active,props.commandAction]);
   const panels = usePlanarWorkspace(props);
   const {
     book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
@@ -1068,9 +1075,7 @@ export function Workspace(props: Props) {
         </>, toolbar)}
       </div>
       <main className="float-host">
-        <FloatingInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
-          count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
-          <ModelTree model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
+        {treeOpen && <ModelTree close={()=>showTree(false)} model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
             commit={next=>{if(next.format===2)edit(d=>{d.items=next.items})}}
             group={indices=>pick(indices,false,false)}
             parameters={()=>open("Parameters")} commands={()=>open("Commands")}
@@ -1079,9 +1084,11 @@ export function Workspace(props: Props) {
             apply={(i,name,folder)=>edit(d=>{
              if(d.workbench?.region===d.items[i].name)d.workbench.region=name;
              d.items[i].name=name;d.items[i].folder=folder;
-            })}/>
+            })}/>}
+        <StudioInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
+          count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
           <PlanarInspector state={panels.PlanarInspector} />
-        </FloatingInspector>
+        </StudioInspector>
         <div className="stage">
           <PlanarTools state={panels.PlanarTools} />
           <PlanarCanvas state={panels.PlanarCanvas} />
@@ -1091,6 +1098,7 @@ export function Workspace(props: Props) {
       </main>
       </div>
       {dialog === "Commands" ? <Commands close={()=>open("")} actions={{
+        "Model tree": () => showTree(true),
         ...actions,
         Geometry: () => go("Geometry"),
         ...(!locked && !busy ? assignmentCommands(p,ids,(reference,study)=>{

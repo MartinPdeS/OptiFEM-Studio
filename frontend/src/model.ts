@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { resolve } from "./parameters";
 export type Point = [number, number];
 export type Kind = "rectangle" | "ellipse" | "circle" | "polygon";
@@ -62,6 +63,7 @@ export type Project = {
   coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
   qualityPasses?: number;
   adaptiveMesh?: boolean;
+  adaptiveLevels?: number;
   adaptiveTarget?: number;
   adaptiveStrips?: [number[], number[]];
   featureResolution?: number;
@@ -80,6 +82,7 @@ export type Result = {
   searchRows?:SearchRow[];
   reading?:[string,number];
   resolution?: number;
+  scalarBudget?: {estimatedMiB:number;limitMiB:number;availableMiB:number;fallback:boolean;unknowns:number};
   triangleLimit?: number;
   layerMesh?: { shape: [number, number]; minNm: number; maxNm: number };
   opticalOrders?: number[];
@@ -258,7 +261,7 @@ export function parse(doc: Project) {
         !Number.isInteger(plan.count) || plan.count < 2 || plan.count > 25)
       throw Error("Invalid workbench study.");
   }
-  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
   if (layerGrading !== undefined) {
     validate(layerGrading, {growth: 1, layers: 1});
     if (layerGrading.growth < 1 || layerGrading.growth > 2 || !Number.isInteger(layerGrading.layers) ||
@@ -268,6 +271,7 @@ export function parse(doc: Project) {
     throw Error("Choose a RAM share from 5 to 80%.");
   if (qualityPasses !== undefined && (!Number.isInteger(qualityPasses) || qualityPasses < 0 || qualityPasses > 8))
     throw Error("Invalid mesh quality pass count.");
+  if (adaptiveLevels !== undefined && (!Number.isInteger(adaptiveLevels) || adaptiveLevels < 3 || adaptiveLevels > studyLimits.refinementMax)) throw Error("Invalid refinement level count.");
   if (adaptiveTarget !== undefined && !(Number.isFinite(adaptiveTarget) && adaptiveTarget >= 0.001 && adaptiveTarget <= 25)) throw Error("Invalid adaptive target.");
   if (adaptiveStrips !== undefined && (!Array.isArray(adaptiveStrips) || adaptiveStrips.length !== 2 ||
       adaptiveStrips.some(axis => !Array.isArray(axis) || axis.length > 256 || axis.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)))) throw Error("Invalid adaptive strips.");

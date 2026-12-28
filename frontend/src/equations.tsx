@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { decimalInput, decimalValue } from "./decimal";
 import { Options } from "./options";
 import { useState } from "react";
@@ -17,7 +18,7 @@ export type Equation = Coefficients & {
 };
 function equation(d: number, n: number): Equation {
   return {
-    name: ["u", "v", "w", "s"][n - 1],
+    name: ["u", "v", "w", "s"][n - 1] ?? "u" + n,
     unit: "1",
     diffusion: 1,
     reaction: 0,
@@ -29,8 +30,8 @@ function equation(d: number, n: number): Equation {
   };
 }
 export function checkEquations(rows: Equation[], dimension: number) {
-  if (!Array.isArray(rows) || !rows.length || rows.length > 4 || new Set(rows.map((r) => r.name)).size !== rows.length)
-    throw Error("Use 1–4 unique variable names.");
+  if (!Array.isArray(rows) || !rows.length || rows.length > studyLimits.equationMax || new Set(rows.map((r) => r.name)).size !== rows.length)
+    throw Error(`Use 1–${studyLimits.equationMax} unique variable names.`);
   const time=rows[0].evolution;
   if(time && (!(time.duration>=1e-15 && time.duration<=1e12) || !Number.isInteger(time.steps) || time.steps<1 || time.steps>200))
     throw Error("Set a positive duration and 1–200 time steps.");
@@ -214,7 +215,7 @@ export function Equations({
         ))}
         <button
           type="button"
-          disabled={rows.length === 4}
+          disabled={rows.length >= studyLimits.equationMax}
           onClick={() => {
             const copy=structuredClone(rows);
             for(const r of copy){

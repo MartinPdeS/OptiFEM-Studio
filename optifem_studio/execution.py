@@ -42,6 +42,19 @@ class Model:
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "_snapshot", raw)
 
+    def solve(self, *, output=None, resume=False, study=None, progress=None):
+        """Use the same model for in-memory studies and resumable binary runs."""
+        from .storage import run_to
+
+        if output is not None and not hasattr(OptiFEM, "ResultStore"):
+            raise RuntimeError("Binary runs require the matching OptiFEM checkout with ResultStore.")
+        study = Study() if study is None else study
+        if output is not None:
+            return run_to(self, output, study=study, resume=resume, progress=progress)
+        if resume:
+            raise ValueError("Provide a binary checkpoint path to resume")
+        return study.run(self, progress=progress)
+
     def inputs(self):
         """Return a fresh mutable copy for one execution."""
         return json.loads(self._snapshot)
@@ -101,7 +114,13 @@ class Study:
 
             data = inverse_report(project={**project, **self.controls})
         elif self.operation == "refine":
-            details = refine_study(project=project, quantity=self.quantity, tolerance=self.tolerance, progress=progress)
+            details = refine_study(
+                project=project,
+                quantity=self.quantity,
+                tolerance=self.tolerance,
+                levels=project.get("adaptiveLevels", 4),
+                progress=progress,
+            )
             project = details.pop("model")
             data = details.pop("data")
         else:
@@ -135,6 +154,101 @@ class Result:
                 return {key: self.data[key] for key in ("initial", "final", "refined", "materialFraction")}
             return {key: self.data[key] for key in ("coefficient", "standardError", "holdoutRMSE")}
         return {k: v for k, v in self.data.get("observables", self.data.get("metrics", ())) if type(v) in (float, int)}
+
+    def verify(self, *, limits=None):
+        """Check reported residuals, conservation in percent and adaptive convergence.
+
+        Explicit missing evidence never passes. Boundary errors use their displayed unit.
+        A successful report covers only the quantities listed.
+        """
+        values = {}
+        defaults = {}
+        for name, value in self.data.get("scaledResidual", {}).items():
+            values[name + " residual"] = value
+            defaults[name + " residual"] = 1e-6
+        for key in ("currentImbalance", "heatImbalance", "chargeImbalance"):
+            if key in self.data:
+                values[key] = self.data[key]
+                defaults[key] = 1.0
+        for unit, value in self.data.get("boundaryError", {}).items():
+            values["boundary " + unit] = value
+            defaults["boundary " + unit] = 1e-8
+        network = self.data.get("networkCheck")
+        if network:
+            for key in ("reciprocity", "defect" if network["lossless"] else "excess"):
+                values[key] = network[key]
+                defaults[key] = 1e-3
+            if "reverseResidual" in network:
+                values["reverseResidual"] = network["reverseResidual"]
+                defaults["reverseResidual"] = 1e-6
+        for key in ("Energy mismatch (%)", "Flux mismatch (%)"):
+            reading = dict(self.data.get("metrics", ())).get(key)
+            reading = self.observables.get(key, reading)
+            if type(reading) in (float, int):
+                values[key] = reading
+                defaults[key] = 1.0
+        residuals = self.data.get("diagnostics", {}).get("residuals", ())
+        if len(residuals):
+            values["relative residual"] = residuals[-1]
+        for key, value in self.data.get("metrics", ()):
+            if key == "Relative residual" and type(value) in (float, int):
+                values["relative residual"] = value
+        if "relative residual" in values:
+            defaults["relative residual"] = 1e-6
+        if "refinement" in self.data:
+            values["unconverged"] = int(not self.data["refinement"].get("passed", False))
+            defaults["unconverged"] = 0
+        if self.data.get("linearSolve", {}).get("warnings"):
+            values["solver warnings"] = len(self.data["linearSolve"]["warnings"])
+            defaults["solver warnings"] = 0
+        if limits is None and not defaults:
+            return {"passed": False, "checks": {}, "reason": "No applicable numerical evidence"}
+        report = OptiFEM.verify_checks(values=values, limits=defaults if limits is None else limits)
+        report["meshChecked"] = "refinement" in self.data
+        return report
+
+    def export(self, path):
+        """Write the accepted mesh and fields without duplicating them in JSON."""
+        from .storage import save_result
+
+        with OptiFEM.ResultStore(path, create=True) as store:
+            save_result(self, store)
+
+    def compare(self, reference, *, field, **options):
+        """Compare a named scalar field against CSV rows in SI coordinates."""
+        import numpy as np
+
+        candidates = [row for row in self.data["fields"] if row["name"] == field]
+        if len(candidates) != 1:
+            raise ValueError("Choose one unambiguous scalar field")
+        space = OptiFEM.FunctionSpace(points=np.asarray(self.data["points"]) * 1e-6, cells=self.data["cells"])
+        return OptiFEM.compare(
+            space=space,
+            values=candidates[0]["values"],
+            location="node" if self.source.kind == "volume" else "cell",
+            reference=reference,
+            **options,
+        )
+
+    def gradient(self, *, objective, steps, bounds=None):
+        """Check named scalar readings against two perturbation sizes on fixed study inputs."""
+        from .automation import grid
+
+        parameters = {}
+        for key in steps:
+            current = self.source.inputs()
+            for part in key.split("."):
+                current = current[int(part)] if isinstance(current, list) else current[part]
+            parameters[key] = current
+
+        def evaluate(**inputs):
+            project = grid(self.source, {key: [v] for key, v in inputs.items()})["cases"][0]["model"]
+            readings = self.study.run(Model(project=project)).observables
+            if objective not in readings:
+                raise ValueError("Expected a numerical study observable")
+            return {objective: readings[objective]}
+
+        return OptiFEM.observable_sensitivity(evaluate=evaluate, parameters=parameters, steps=steps, bounds=bounds)
 
     def record(self):
         """Versioned run record. Large field arrays are referenced once."""

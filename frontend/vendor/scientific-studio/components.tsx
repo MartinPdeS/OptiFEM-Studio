@@ -1,7 +1,11 @@
+import {displayQuantity,parseQuantity} from "./index";
+import {useEffect,useMemo,useRef,useState,type Ref} from "react";
+import {RotateCcw,Pause,StepBack,StepForward,Repeat,Rewind} from "lucide-react";
 import { studioDesign } from "./design";
 import { Fragment, useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react";
 import {
   Minus,
+  Ruler, Magnet, MousePointer2, Move3d, Scaling, RotateCw, BetweenHorizontalStart, ChevronDown,
   Camera,
   Scan,
   Tags,
@@ -11,7 +15,7 @@ import {
   FileOutput,
   Columns2,
   FolderTree,
-  Grid3X3,
+  Grid3X3, Blend, Circle, SquareDashed, StretchHorizontal, Wind,
   Search,
   Shapes,
   Star,
@@ -25,7 +29,7 @@ import {
   ChevronRight,
   CircleCheck,
   CircleDot,
-  Clock,
+  TriangleAlert,
   Code,
   FlaskConical,
   FolderOpen,
@@ -58,8 +62,6 @@ const symbols = {
   source: Sun,
   detector: CircleDot,
   inclusion: Layers,
-  checks: CircleCheck,
-  queue: Clock,
 
   lab: Cable,
 };
@@ -70,8 +72,76 @@ export type NavigationItem = {
   icon: keyof typeof symbols;
   help?: string;
   disabled?: boolean;
-  utility?: boolean;
 };
+
+const geometryIcons = {
+  Select: MousePointer2, Move: Move3d, Scale: Scaling, "Rotate Z": RotateCw,
+  Snap: Magnet, "Show dimensions": BetweenHorizontalStart, Measure: Ruler, Assembly: Box,
+};
+
+export function GeometryButton({ name, pressed, help, disabled, onClick }: {
+  name: keyof typeof geometryIcons;
+  pressed?: boolean;
+  help: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const Icon = geometryIcons[name];
+  return (
+    <button type="button" aria-label={name} data-tool={name.toLowerCase()} data-help={help}
+      aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <Icon aria-hidden="true" />
+      {name !== "Show dimensions" && <span>{name}</span>}
+    </button>
+  );
+}
+
+export function GeometryTools({ tools, snap, onSnap }: {
+  tools: Array<Parameters<typeof GeometryButton>[0]>;
+  snap: { value: string; options: string[]; help: string };
+  onSnap: (value: string) => void;
+}) {
+  return <>
+    {tools.map(tool => <GeometryButton key={tool.name} {...tool} />)}
+    <label className="snap-choice" data-active={snap.value !== "Off"} data-help={snap.help}>
+      <Magnet aria-hidden="true" />
+      <span>{snap.value === "Off" ? "Snap" : snap.value}</span>
+      <ChevronDown aria-hidden="true" />
+      <select id="snapping" data-native="true" aria-label="Snap to" value={snap.value}
+        onChange={event => onSnap(event.target.value)}>
+        {snap.options.map(value => <option key={value} value={value}>{value === "Off" ? "Snap off" : value}</option>)}
+      </select>
+    </label>
+  </>;
+}
+
+export function bindInspectorResize(edge: HTMLElement, panel: HTMLElement, host: HTMLElement, widthKey: string) {
+  const saved = Number(localStorage.getItem(widthKey));
+  if (saved >= 270 && saved <= 700) host.style.setProperty("--inspector-width", saved + "px");
+  edge.onpointerdown = event => {
+    if (event.button !== 0) return;
+    const start = panel.offsetWidth;
+    const direction = edge.getBoundingClientRect().left > panel.getBoundingClientRect().left + start / 2 ? 1 : -1;
+    edge.setPointerCapture(event.pointerId);
+    edge.onpointermove = move => {
+      if (!edge.hasPointerCapture(move.pointerId)) return;
+      const width = Math.min(700, Math.max(270, start + direction * (move.clientX - event.clientX)));
+      host.style.setProperty("--inspector-width", width + "px");
+    };
+    edge.onlostpointercapture = () => {
+      edge.onpointermove = null;
+      if (panel.offsetWidth) localStorage.setItem(widthKey, String(panel.offsetWidth));
+    };
+  };
+  edge.ondblclick = () => {
+    localStorage.removeItem(widthKey);
+    host.style.removeProperty("--inspector-width");
+  };
+  return () => {
+    edge.onpointerdown = edge.onpointermove = edge.onlostpointercapture = edge.ondblclick = null;
+    host.style.removeProperty("--inspector-width");
+  };
+}
 
 export function InspectorToggle({
   open,
@@ -145,17 +215,37 @@ export function HistoryButtons({
   );
 }
 
-type ExportProps = { python: () => void; publish: () => void; publishHelp?: string };
-export function ExportActions({
-  python,
-  publish,
+type WorkspaceActionsProps = {
+  checks?: { open: () => void; help: string; count?: number; blocked?: boolean; label?: string; review?: boolean };
+  runs?: { open: () => void; title: string; disabled?: boolean };
+  python: () => void;
+  publish: () => void;
+  publishHelp?: string;
+  children?: ReactNode;
+};
+
+export function WorkspaceActions({
+  checks, runs, python, publish, children,
   publishHelp = "Export the project, figures, code and data.",
-}: ExportProps) {
+}: WorkspaceActionsProps) {
   return (
-    <>
+    <div className="studio-navigation-actions">
+      {children}
+      {checks && (
+        <button type="button" data-action="checks" aria-label="Checks" data-help={checks.help}
+          className={checks.count ? "has-findings" : undefined} data-blocked={checks.blocked} onClick={checks.open}>
+          {checks.count || checks.review ? <TriangleAlert /> : checks.label && checks.label !== "Passed" ? <Activity /> : <CircleCheck />}
+          <span>{checks.label ?? "Checks"}</span>
+          {!!checks.count && <b>{checks.count}</b>}
+        </button>
+      )}
+      {runs && (
+        <button type="button" data-action="runs" disabled={runs.disabled} aria-label="Runs" title={runs.title} data-help={runs.title} onClick={runs.open}>
+          <History /><span>Runs</span>
+        </button>
+      )}
       <button
         type="button"
-        className="railAction"
         id="python"
         data-action="python"
         aria-label="Python"
@@ -168,7 +258,6 @@ export function ExportActions({
       </button>
       <button
         type="button"
-        className="railAction"
         id="publish"
         data-action="publish"
         aria-label="Publish"
@@ -179,28 +268,27 @@ export function ExportActions({
         <FileOutput className="icon" size={16} />
         <span>Publish</span>
       </button>
-    </>
+    </div>
   );
 }
 
 export function WorkspaceNavigation({
-  exports,
-  items,
-  active,
-  select,
+  actions, items, active, select, children,
 }: {
-  exports?: ExportProps;
+  actions?: WorkspaceActionsProps;
   items: NavigationItem[];
   active: string;
   select: (key: string) => void;
+  children?: ReactNode;
 }) {
-  function navigate(event: KeyboardEvent<HTMLButtonElement>) {
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    const host = event.currentTarget.parentElement!;
-    const buttons = Array.from(
-      host.querySelectorAll<HTMLButtonElement>(":scope > button[data-studio-nav]:enabled"),
-    );
-    const index = buttons.indexOf(event.currentTarget);
+    const host = event.currentTarget;
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>(
+      ":scope > button:enabled, :scope > .studio-navigation-actions > button:enabled",
+    ));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
     const positions: Record<string, number> = {
       ArrowDown: index + 1,
       ArrowRight: index + 1,
@@ -215,7 +303,7 @@ export function WorkspaceNavigation({
     buttons[(positions[event.key] + buttons.length) % buttons.length].focus();
   }
   return (
-    <>
+    <div role="group" aria-label="Workspace" className="studio-navigation" onKeyDown={navigate}>
       {items.map((item) => {
         const Icon = symbols[item.icon];
         return (
@@ -223,15 +311,13 @@ export function WorkspaceNavigation({
             {item.section && <small className="waypoint">{item.section}</small>}
             <button
               type="button"
-              className={item.utility ? "railAction" : undefined}
               data-studio-nav=""
-              data-view={item.utility ? undefined : item.key}
-              aria-pressed={item.utility ? undefined : item.key === active}
+              data-view={item.key}
+              aria-pressed={item.key === active}
               aria-label={item.label}
               title={item.label}
               data-help={item.help}
               disabled={item.disabled}
-              onKeyDown={navigate}
               onClick={(event) => {
                 event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                 select(item.key);
@@ -243,8 +329,9 @@ export function WorkspaceNavigation({
           </Fragment>
         );
       })}
-      {exports && <ExportActions {...exports} />}
-    </>
+      {children}
+      {actions && <WorkspaceActions {...actions} />}
+    </div>
   );
 }
 
@@ -484,24 +571,48 @@ export function ViewportToolbar({
   ) : controls;
 }
 
+const fieldIcons: Record<string, typeof Box> = {
+  Surface: Box, Slice: Layers, Slices: Layers, Clip: SquareDashed, Isosurface: Blend,
+  Isosurfaces: Blend, "Single isosurface": Circle, Volume: Grid3X3, Streamlines: Wind,
+  Deformation: StretchHorizontal,
+};
+
+export function PlotSettingsButton({ active = true, help = "Adjust the color scale and options for this view." }: {
+  active?: boolean;
+  help?: string;
+}) {
+  return <button type="button" className="plot-trigger" popoverTarget={active ? "plot-settings" : undefined}
+    aria-label="Plot settings" title="Plot settings" data-help={help}><SlidersHorizontal /></button>;
+}
+
+export function PlotSettingsHeading() {
+  return <div className="studio-plot-heading">
+    <strong>Plot settings</strong>
+    <button type="button" popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings"><X /></button>
+  </div>;
+}
+
 type FieldChoice = { label: string; help: string; active: boolean; run: () => void; icon?: ReactNode };
 export function FieldViews({ choices, label = "Field view" }: { choices: FieldChoice[]; label?: string }) {
   return choices.length ? (
     <div role="group" aria-label={label} className="result-group view-choices">
-      {choices.map(({ label, active, help, icon, run }) => (
-        <button
-          key={label}
-          type="button"
-          aria-label={label}
-          aria-pressed={active}
-          data-help={help}
-          title={help}
-          onClick={run}
-        >
-          {icon}
-          <span>{label}</span>
-        </button>
-      ))}
+      {choices.map(({ label, active, help, icon, run }) => {
+        const Icon = fieldIcons[label];
+        return (
+          <button
+            key={label}
+            type="button"
+            aria-label={label}
+            aria-pressed={active}
+            data-help={help}
+            title={help}
+            onClick={run}
+          >
+            {icon ?? (Icon && <Icon aria-hidden="true" />)}
+            <span>{label}</span>
+          </button>
+        );
+      })}
     </div>
   ) : null;
 }
@@ -599,6 +710,26 @@ export function useStudioLight() {
 function applyTheme(light: boolean) {
   document.documentElement.classList.toggle("light", light);
   window.dispatchEvent(new Event("studio-theme"));
+}
+
+export function StudioLogo({ name, assets, icon, light, gallery = false }: {
+  name: string;
+  assets: string;
+  icon: string;
+  light?: boolean;
+  gallery?: boolean;
+}) {
+  const theme = useStudioLight();
+  const wordmark = assets + "logo-" + ((light ?? theme) ? "light" : "dark") + ".svg";
+  return (
+    <>
+      <picture>
+        <source media="(min-width: 1151px)" srcSet={wordmark} />
+        <img src={gallery ? wordmark : assets + icon} alt={name} />
+      </picture>
+      <small>Studio</small>
+    </>
+  );
 }
 
 export function ThemeButton({ id }: { id?: string }) {
@@ -885,4 +1016,228 @@ export function SolveAction({
       </span>
     </button>
   );
+}
+
+const numeric = (v:number) => String(+v.toPrecision(5));
+export function ScaleRange({
+  values,
+  low,
+  high,
+  colors, scaleFactor, logFloor = 1e-6,
+  log,
+  set,
+  unit,
+  reset,
+  manual,
+  reference,
+}: {
+  values: number[];
+  low: number;
+  high: number;
+  colors: string[]; scaleFactor?: number; logFloor?: number;
+  log: boolean;
+  unit: string;
+  set: (limits: [number, number]) => void;
+  reset: () => void;
+  manual: boolean;
+  reference?: number[];
+}) {
+  const marker = useRef<HTMLElement>(null);
+  const [editing, edit] = useState(-1);
+  const domain = useMemo(() => {
+    let min = Infinity,
+      max = -Infinity;
+    for (const samples of [values, reference ?? []])
+      for (const value of samples) {
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+    return [min, max];
+  }, [values, reference]);
+  const min = Math.min(domain[0], low),
+    max = Math.max(domain[1], high);
+  const floor = Math.max(min, max * logFloor);
+  const map = (v:number) => log && floor > 0 ? Math.log(Math.max(v,floor)) : scaleFactor ? Math.asinh(v/scaleFactor) : v;
+  const start = map(min), span = map(max)-start;
+  const position = (v:number) => span > 0 ? Math.max(0, Math.min(1,(map(v)-start)/span)) : 0.5;
+  const bins = useMemo(() => {
+    const counts = new Uint32Array(60);
+    for (const value of values) counts[Math.min(59, Math.floor(position(value) * 60))]++;
+    const peak = Math.sqrt(Math.max(1, ...counts));
+    return Array.from(counts, (count) => Math.sqrt(count) / peak);
+  }, [values, min, max, log, scaleFactor, logFloor]);
+  useEffect(() => {
+    const node = marker.current!;
+    const root = node.closest(".work2,.work3,#stage") ?? node;
+    const track = (event: Event) => {
+      const value = (event as CustomEvent).detail.value;
+      node.hidden = !Number.isFinite(value);
+      if (!node.hidden) node.style.left = 100 * position(value) + "%";
+    };
+    node.hidden = true;
+    root.addEventListener("field-sample", track);
+    return () => root.removeEventListener("field-sample", track);
+  }, [values, min, max, log, scaleFactor, logFloor]);
+
+  const effectiveLow = log ? Math.max(low, high * logFloor) : low;
+  const a = position(effectiveLow),
+    b = position(high);
+  const largest = Math.max(Math.abs(low), Math.abs(high));
+  const shown = displayQuantity(largest, unit).unit;
+  const ends = [effectiveLow, high].map((stored, i) => {
+    const value = displayQuantity(stored, unit, largest).value;
+    const label = i ? "Maximum" : "Minimum";
+    return editing === i ? (
+      <input
+        key={i}
+        className="scale-entry"
+        aria-label={label}
+        autoFocus
+        defaultValue={String(value)}
+        onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") edit(-1);
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+        onBlur={(e) => {
+          const v = parseQuantity(e.target.value, shown, unit);
+          if (e.target.value.trim() && Number.isFinite(v) && (!log || v > 0) && (i ? v > effectiveLow : v < high))
+            set(i ? [low, v] : [v, high]);
+          edit(-1);
+        }}
+      />
+    ) : (
+      <button
+        key={i}
+        aria-label={"Edit " + label.toLowerCase() + " color limit"}
+        onClick={() => edit(i)}
+        data-help={"Enter the " + label.toLowerCase() + " color limit in " + shown + "."}
+      >
+        {i ? (high < max ? "≥" : "") : effectiveLow > min ? "≤" : ""}
+        {numeric(value)}
+      </button>
+    );
+  });
+  return (
+    <div className="live-scale" role="group" aria-label="Color limits">
+      {ends[0]}
+      <div
+        className="scale-range"
+        onDoubleClick={reset}
+        data-help="Drag a handle to adjust contrast. Double-click to reset. Bars show sample counts on a square-root scale."
+      >
+        <svg viewBox="0 0 240 24" preserveAspectRatio="none" role="img" aria-label="Distribution of field samples">
+          {bins.map((h, i) => (
+            <rect key={i} x={i * 4} y={18 - h * 18} width="3.3" height={h * 18} fill="currentColor" />
+          ))}
+        </svg>
+        <span
+          style={{
+            left: a * 100 + "%",
+            right: (1 - b) * 100 + "%",
+            background:
+              high > low
+                ? "linear-gradient(90deg," + colors.join(",") + ")"
+                : colors[Math.floor(colors.length / 2)],
+          }}
+        />
+        {[a, b].map((p, i) => (
+          <input
+            key={i}
+            type="range"
+            min="0"
+            max="1000"
+            disabled={max <= min}
+            aria-label={i ? "Upper color limit" : "Lower color limit"}
+            aria-valuetext={numeric(i ? high : effectiveLow) + " " + unit}
+            value={Math.round(p * 1000)}
+            onChange={(event) => {
+              const t = +event.target.value / 1000;
+              const v =
+                t === 0 ? min : t === 1 ? max : log && floor > 0 ? Math.exp(start+t*span) : scaleFactor ? scaleFactor*Math.sinh(start+t*span) : min + t * (max - min);
+              if (i ? v > effectiveLow : v < high) set(i ? [low, v] : [v, high]);
+            }}
+          />
+        ))}
+        <i ref={marker} hidden />
+      </div>
+      {ends[1]}
+      <small>
+        {log ? "log · " : scaleFactor ? "asinh · " : ""}
+        {shown}
+      </small>
+      <button aria-label="Auto range" disabled={!manual} onClick={reset}>
+        <RotateCcw />
+      </button>
+    </div>
+  );
+}
+
+
+export function usePlayback() {
+  const [playing, play] = useState(false);
+  const [reverse, backwards] = useState(false);
+  const [loop, repeat] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  return {playing,play,reverse,backwards,loop,repeat,speed,setSpeed};
+}
+
+export function PlaybackBar({controller,strip,recording=false,onEnd,children,prefix,increment=1,label="Time frame",offset=0,duration,last,index,seek,unit}: {
+  controller:ReturnType<typeof usePlayback>; strip?: Ref<HTMLDivElement>; recording?:boolean; onEnd?:()=>void;
+  children?:ReactNode; prefix?:ReactNode; increment?:number; label?:string; offset?:number; duration:number; last:number; index:number; seek:(index:number)=>void; unit:string;
+}) {
+  const {playing,play,reverse,backwards,loop,repeat,speed,setSpeed}=controller;
+  useEffect(() => {
+    if (!playing || last <= 0) return;
+    const end = reverse ? 0 : last;
+    if (index === end && (!loop || recording)) {
+      play(false);
+      onEnd?.();
+      return;
+    }
+    const timer = setTimeout(() => seek(index === end ? last - end : Math.max(0,Math.min(last,index + (reverse ? -increment : increment)))), Math.max(60, Math.min(300, 5000 * increment / last)) / speed);
+    return () => clearTimeout(timer);
+  }, [playing, index, last, seek, speed, reverse, loop, recording, onEnd, increment]);
+  return (
+    <div ref={strip} className="time-strip">{prefix}
+      <button disabled={recording || !index} aria-label="Previous frame" onClick={()=>{play(false);seek(Math.max(0,index-increment))}}><StepBack/></button>
+      <button disabled={recording} aria-label={playing ? "Pause" : "Play"} onClick={() => {
+        if (!playing && index === (reverse ? 0 : last)) seek(reverse ? last : 0);
+        play(!playing);
+      }}>{playing ? <Pause /> : <Play />}</button>
+      <button disabled={recording || index>=last} aria-label="Next frame" onClick={()=>{play(false);seek(Math.min(last,index+increment))}}><StepForward/></button>
+      <button disabled={recording} aria-label="Reverse playback" aria-pressed={reverse} onClick={()=>backwards(!reverse)}><Rewind/></button>
+      <button disabled={recording} aria-label="Loop playback" aria-pressed={loop} onClick={()=>repeat(!loop)}><Repeat/></button>
+      <button disabled={recording} aria-label="Playback speed" data-help="Cycle between 1×, 2× and half speed."
+        onClick={()=>setSpeed(speed === 2 ? 0.5 : speed*2)}>{speed}×</button>
+      <input disabled={recording} aria-label={label} type="range" min={0} max={last} value={index}
+        aria-valuetext={numeric(offset + duration * index / Math.max(1,last)) + " "+unit}
+        onChange={e => {play(false); seek(+e.target.value)}} />
+      <output>{numeric(offset + duration * index / Math.max(1,last))}{!prefix && " / "+numeric(offset + duration)} {unit}</output>
+      {children}
+    </div>
+  );
+}
+
+export function PlanePlayer({axis,index,last,size,unit,offset,orient,seek,increment}: {
+  axis:number; index:number; last:number; size:number; unit:string; offset:number;
+  orient:(axis:number)=>void; seek:(index:number)=>void; increment?:number;
+}) {
+  const controller=usePlayback();
+  return <PlaybackBar controller={controller} label="Plane position" unit={unit} index={index} last={last}
+    duration={size} offset={offset} seek={seek} increment={increment}
+    prefix={<div role="group" aria-label="Slice axis">{["X","Y","Z"].map((name,i)=>
+      <button key={name} aria-pressed={i===axis} onClick={()=>{controller.play(false);orient(i)}}>{name}</button>
+    )}</div>} />;
+}
+
+export function SlicePlayback({shape,size,seek}: {
+  shape:number[]; size:number[]; seek:(axis:number,index:number)=>void;
+}) {
+  const [axis,select]=useState(2);
+  const [indices,show]=useState(()=>shape.map(n=>Math.floor(n/2)));
+  return <PlanePlayer axis={axis} unit="mm" index={indices[axis]} last={shape[axis]-1}
+    size={size[axis]} offset={axis===2?0:-size[axis]/2}
+    seek={next=>{show(indices.map((v,i)=>i===axis?next:v));seek(axis,next)}}
+    orient={next=>{select(next);seek(next,indices[next])}} />;
 }

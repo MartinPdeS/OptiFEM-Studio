@@ -1,8 +1,8 @@
-import { Plane, Vector3, CatmullRomCurve3, TubeGeometry, OrthographicCamera, Scene } from "three";
-import { StudioCamera, bindOrbit } from "./camera";
+import { Plane, Vector3, CatmullRomCurve3, TubeGeometry, Scene } from "three";
+import { StudioCamera, bindOrbit, fitCamera, viewCamera, type ViewCamera } from "./camera";
 import { buildLayer, type Layer, type PackedLayer, type Vec } from "./layers";
 
-export { StudioCamera, bindOrbit, captureScene, type Pose } from "./camera";
+export { StudioCamera, bindOrbit, fitCamera, viewCamera, type ViewCamera, captureScene, type Pose } from "./camera";
 export { buildLayer, type Layer, type PackedLayer, type Scale, type Vec } from "./layers";
 
 type Options = {
@@ -10,17 +10,18 @@ type Options = {
   rig?: StudioCamera;
   label?: string;
   comparison?: boolean;
-  afterDraw?: (camera: OrthographicCamera) => void;
+  perspective?: boolean;
+  afterDraw?: (camera: ViewCamera) => void;
 };
 
-/** Mount an event-driven orthographic viewport. The host supplies its CSS dimensions. */
+/** Mount an event-driven 3D viewport. The host supplies its CSS dimensions. */
 export function mountViewport(host: HTMLElement, options: Options) {
   const { size, rig = new StudioCamera("iso"), afterDraw } = options;
   if (!Number.isFinite(size) || size <= 0) throw RangeError("Expected a positive scene size");
   const gl = rig.attach(host, options.label ?? "3D field", options.comparison);
   const canvas = gl.domElement;
   const scene = new Scene();
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.001 * size, 30 * size);
+  const camera = viewCamera(size,options.perspective);
   const objects: ReturnType<typeof buildLayer>[] = [];
   const linear = gl.extensions.has("OES_texture_float_linear");
   const draw = () => {
@@ -31,11 +32,7 @@ export function mountViewport(host: HTMLElement, options: Options) {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     const span = (0.69 * size) / Math.min(w, h);
-    camera.left = -w * span;
-    camera.right = w * span;
-    camera.top = h * span;
-    camera.bottom = -h * span;
-    camera.updateProjectionMatrix();
+    fitCamera(camera,size,w,h,span);
     gl.setSize(w, h);
     draw();
   };

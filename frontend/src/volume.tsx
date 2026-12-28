@@ -21,7 +21,7 @@ import { frameAtTime, sampleSeries } from "./results/playback";
 import { ParameterDialog } from "./bindings";
 import { EditHistory, restoredSelection } from "./geometry";
 import { assignmentCommands, assignVolume } from "./materials/library";
-import { FloatingInspector, usePanelState } from "./FloatingInspector";
+import { StudioInspector, usePanelState } from "./StudioInspector";
 import { sampledOptimum } from "./designStudy";
 import { useFieldPhase } from "./results/useFieldPhase";
 import { Assembly } from "./Assembly";
@@ -34,7 +34,7 @@ import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
 import { Vector3 } from "three";
 import {
-  Layers, Wind, Blend, SquareDashed, StretchHorizontal, Eye, EyeOff, Box, Grid3X3,
+  Eye, EyeOff, Box,
   CircleDot, Cylinder, Triangle,
 } from "lucide-react";
 import { PatternDialog, Commands } from "./ViewportTools";
@@ -65,14 +65,14 @@ import { roundLayers } from "./surfaces";
 import { volumeFigure } from "./volumeView";
 import "./volume.css";
 
-const fieldViews:Record<string,[typeof Box,string]> = {
-  Surface:[Box,"Inspect the outer faces of the solids."],
-  Slice:[Layers,"Read the field on a plane through the model."],
-  Clip:[SquareDashed,"Remove part of the model to reveal its interior."],
-  Isosurface:[Blend,"Show surfaces of equal field value."],
-  Volume:[Grid3X3,"Look through the field using a transparent volume."],
-  Streamlines:[Wind,"Trace paths through the vector field."],
-  Deformation:[StretchHorizontal,"Inspect motion from the mechanical solution."],
+const fieldViews:Record<string,string> = {
+  Surface:"Inspect the outer faces of the solids.",
+  Slice:"Read the field on a plane through the model.",
+  Clip:"Remove part of the model to reveal its interior.",
+  Isosurface:"Show surfaces of equal field value.",
+  Volume:"Look through the field using a transparent volume.",
+  Streamlines:"Trace paths through the vector field.",
+  Deformation:"Inspect motion from the mechanical solution.",
 };
 const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
 
@@ -1194,6 +1194,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
 }
 
 export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeState } }) {
+  const [treeOpen, showTree] = useState(false);
   const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
@@ -1274,6 +1275,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
       {mini && <Application initial={mini} close={()=>launch(undefined)}/>}
       <StudioBar
         dimension="3D"
+        onCommands={()=>commands(true)}
         onNew={() => {
           if (!window.confirm("Start a blank 3D project? This replaces the current volume and its results.")) return;
           load(preset("Blank volume"));
@@ -1434,9 +1436,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         />
       </Modes>
       <section className="v-layout float-host">
-        <FloatingInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
-          count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
-        <ModelTree model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
+        {treeOpen && <ModelTree close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
           commit={next=>{if(next.format===3)edit(d=>{d.items=next.items})}}
           group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
           parameters={()=>showParameters(true)} commands={()=>commands(true)}
@@ -1450,14 +1450,16 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
                if(contact&&typeof contact==="object"&&"body" in contact&&contact.body===old)contact.body=name;
            }
            d.items[i].name=name;d.items[i].folder=folder;
-          })}/>
-        <aside className="v-left" id="volume-panel" key={mode}>
+          })}/>}
+        <StudioInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+          count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
+        <aside className="v-left inspector-scroll" id="volume-panel" key={mode}>
           <VolumeGeometry state={panels.VolumeGeometry} />
           <VolumePhysics state={panels.VolumePhysics} />
           <VolumeMeshingStudy state={panels.VolumeMeshingStudy} />
           <VolumeResults state={panels.VolumeResults} />
         </aside>
-        </FloatingInspector>
+        </StudioInspector>
         <section className="v-center">
           <VolumeTools state={panels.VolumeTools} />
           <VolumeCanvas state={panels.VolumeCanvas} />
@@ -1504,6 +1506,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         </Modal>
       )}
       {keymap&&<Commands close={()=>commands(false)} actions={{
+        "Model tree": () => showTree(true),
         ...Object.fromEntries(modes.filter(m=>m!==mode&&(m!=="Results"||runs.length)).map(m=>[m,()=>go(m)])),
         ...Object.fromEntries(Object.keys(kinds).map(k=>["Add "+k,()=>create(k as Body["kind"])])),
         "Parameters": () => showParameters(true),

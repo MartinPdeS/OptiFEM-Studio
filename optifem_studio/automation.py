@@ -2,7 +2,7 @@
 
 import argparse
 import csv
-from itertools import product
+from itertools import islice, product
 import json
 from math import isfinite, prod
 import os
@@ -17,6 +17,7 @@ import OptiFEM
 from . import __version__
 from .batch import _read_archive, solve_archive
 from .execution import CONTRACT, Model
+from .limits import setting
 
 MAX_BYTES = 64 * 1024**2
 
@@ -29,10 +30,12 @@ def grid(model: Model, axes: dict, *, title="Python grid"):
     """
     if not axes or not all(isinstance(k, str) and k for k in axes):
         raise ValueError("Provide numeric model paths and their values")
-    values = [list(v) for v in axes.values()]
-    if not 1 <= prod(map(len, values)) <= 10000:
-        raise ValueError("Expected 1 to 10000 samples")
+    maximum = setting("MAX_CASES", 10000, 1000000)
+    values = [list(islice(v, maximum + 1)) for v in axes.values()]
+    if not 1 <= prod(map(len, values)) <= maximum:
+        raise ValueError(f"Expected 1 to {maximum} samples")
     cases = []
+    size = 0
     for coordinates in product(*values):
         project = model.inputs()
         point = dict(zip(axes, coordinates, strict=True))
@@ -53,7 +56,11 @@ def grid(model: Model, axes: dict, *, title="Python grid"):
             except (ValueError, KeyError, IndexError, OverflowError) as error:
                 raise ValueError(f"Invalid numeric input at {path}") from error
             container[key] = value
-        cases.append(dict(point=point, model=project))
+        case = dict(point=point, model=project)
+        size += len(json.dumps(case).encode()) + 2
+        if size > MAX_BYTES:
+            raise ValueError("Split the grid into designs under 64 MiB.")
+        cases.append(case)
     return dict(schema="studio-design/1", title=title, cases=cases)
 
 
@@ -91,9 +98,10 @@ def run_design(design, directory, *, resume=False, progress=None):
     The optional callback receives (one_based_index, total, readings) after
     each durable checkpoint. Raise in the callback to stop between samples.
     """
+    maximum = setting("MAX_CASES", 10000, 1000000)
     cases = design.get("cases")
-    if design.get("schema") != "studio-design/1" or not isinstance(cases, list) or not 1 <= len(cases) <= 10000:
-        raise ValueError("Expected studio-design/1 with 1 to 10000 cases")
+    if design.get("schema") != "studio-design/1" or not isinstance(cases, list) or not 1 <= len(cases) <= maximum:
+        raise ValueError(f"Expected studio-design/1 with 1 to {maximum} cases")
     for case in cases:
         point = case.get("point") if isinstance(case, dict) else None
         if (

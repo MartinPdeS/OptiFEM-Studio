@@ -1,4 +1,4 @@
-"""Per-job memory and runtime estimates for Studio optical studies."""
+"""Per-job memory and runtime estimates for Studio studies."""
 
 from dataclasses import dataclass
 from math import ceil
@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import OptiFEM
 from .builder import _number
+from .limits import setting
 
 _MIB = 1024**2
 
@@ -37,6 +38,29 @@ def available_memory():
             except (OSError, ValueError):
                 continue
     return int(available // _MIB), fallback
+
+
+def working_memory(available, percent):
+    """Per-job MiB, limited by both the share and the administrator ceiling."""
+    share = _number(value=percent, low=5, high=80)
+    return min(int(available * share / 100), setting("MAX_MEMORY_MIB", 2**31-1, 2**31-1))
+
+
+_SCALAR_COST = {2: (400, 1.15), 3: (1600, 1.4)}
+
+
+def scalar_memory(nodes, fields=1, dimension=2):
+    """Estimate sparse solve working memory in MiB for a fitted scalar mesh."""
+    baseline, exponent = _SCALAR_COST[dimension]
+    return ceil(96 + baseline * fields**2 * (nodes/50000)**exponent)
+
+
+def scalar_capacity(memory, fields=1, dimension=2):
+    """Estimated node capacity for scalar sparse LU, with denser 3D fill and coupled blocks."""
+    # Reserve 96 MiB. At 50k nodes allow 8 KiB/node in 2D and 32 KiB/node
+    # in 3D for assembly, fill, field arrays and serialization. Scale dense blocks quadratically.
+    baseline, exponent = _SCALAR_COST[dimension]
+    return int(50000 * (max(0, memory - 96) / (baseline * fields**2)) ** (1 / exponent))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -72,7 +96,7 @@ class OpticalBudget:
     @property
     def limit(self):
         """Return the requested per-job memory allowance in MiB."""
-        return int(self.available * self.percent / 100)
+        return working_memory(self.available, self.percent)
 
     @property
     def scale(self):
@@ -149,7 +173,7 @@ class ScatteringBudget:
         percent = _number(value=project.get("ramPercent", 40), low=5, high=80)
         minutes = _number(value=project.get("maxMinutes", 0), low=0, high=1440)
         available, fallback = available_memory()
-        return cls(available=available, limit=int(available * percent / 100), fallback=fallback, minutes=minutes, order=order)
+        return cls(available=available, limit=working_memory(available, percent), fallback=fallback, minutes=minutes, order=order)
 
     @property
     def mesh_capacity(self):

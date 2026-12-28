@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import {exampleData, loadExample} from "./exampleData";
 import { Project, Point } from "./model";
 
@@ -42,6 +43,7 @@ export type Volume = {
   format: 3;
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
+  adaptiveLevels?: number;
   adaptiveTarget?: number;
   hp?: boolean;
   deposition?:{shape:Vec;samples:number[];watts:number};
@@ -304,6 +306,7 @@ export function parseVolume(input: unknown): Volume {
       !d.samples.every(x=>Number.isFinite(x)&&x>=0)||!d.samples.some(x=>x>0)||!Number.isFinite(d.watts)||d.watts<0||d.watts>1e9)
       throw Error("Invalid absorbed power map.");
   }
+  if (p.adaptiveLevels !== undefined && (!Number.isInteger(p.adaptiveLevels) || p.adaptiveLevels < 3 || p.adaptiveLevels > studyLimits.refinementMax)) throw Error("Invalid refinement level count.");
   if (p.adaptiveTarget !== undefined && !(Number.isFinite(p.adaptiveTarget) && p.adaptiveTarget >= 0.001 && p.adaptiveTarget <= 25))
     throw Error("Invalid adaptive change target.");
   if (p.transient !== undefined) {
@@ -343,7 +346,7 @@ export function parseVolume(input: unknown): Volume {
   }
   if (p.irradiance !== undefined && (!Number.isFinite(p.irradiance) || p.irradiance < 0 || p.irradiance > 1e16))
     throw Error("Invalid irradiance.");
-  if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>8 ||
+  if (p.bisections !== undefined && (!Array.isArray(p.bisections) || p.bisections.length>=studyLimits.refinementMax ||
       p.bisections.some(pass=> !pass || !/^[a-f0-9]{64}$/.test(pass.mesh) ||
       (pass.metric !== undefined && (pass.cells === "all" || !Array.isArray(pass.cells) || !Array.isArray(pass.metric) ||
         pass.metric.length !== pass.cells.length || pass.metric.some(row => !Array.isArray(row) || row.length !== 6 ||

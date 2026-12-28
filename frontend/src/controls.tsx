@@ -586,6 +586,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           />
           {p.adaptiveMesh && adaptiveQuantity(p) && <div data-help="Compare successive meshes. Track modes by overlap, check deterministic paths and detector times, and test transient results on finer time steps.">
             <small>{adaptiveQuantity(p)}</small>
+            <NumberBox label="Maximum meshes" integer min={3} max={studyLimits.refinementMax} value={p.adaptiveLevels ?? 4} onChange={v => edit(d => { d.adaptiveLevels = v; })}/>
             <AccuracyTarget value={p.adaptiveTarget ?? 1} onChange={target => edit(d => { d.adaptiveTarget = target; })}/>
           </div>}
           <NumberBox
@@ -593,7 +594,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             help={p.flow?.wake ? "Sets the number of intervals along the channel. A finer grid resolves smaller gaps and requires more time steps." : "Increase resolution for a finer mesh. Red cells have quality below 0.1."}
             integer
             min={4}
-            max={optical ? studyLimits.opticalResolutionMax : 256}
+            max={optical ? studyLimits.opticalResolutionMax : studyLimits.scalarResolutionMax}
             value={study.res}
             onChange={(v) => edit((d) => { delete d.adaptiveMesh; delete d.qualityPasses; delete d.adaptiveStrips; d.study.res = v; })}
           />
@@ -635,8 +636,14 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             </>}
           </>}
         </InspectorCard>
-        {optical && (
+        {(
           <Group name="Resource limits">
+            {result?.scalarBudget && <>
+              <div className="metric">Scalar unknowns<b>{result.scalarBudget.unknowns.toLocaleString("en-US")}</b></div>
+              <div className="metric">Estimated RAM<b>{result.scalarBudget.estimatedMiB.toLocaleString("en-US")} / {result.scalarBudget.limitMiB.toLocaleString("en-US")} MiB</b></div>
+              <div className="metric">Triangle budget<b>{result.triangleLimit?.toLocaleString("en-US")}</b></div>
+              {result.scalarBudget.fallback && <p>RAM unavailable. Assuming 2 GiB.</p>}
+            </>}
             {budget && <>
               <div className="metric" data-help="Estimated peak memory per job, including room for the solver and field data.">
                 Estimated RAM <b>{budget.estimatedMiB.toLocaleString("en-US")} / {budget.limitMiB.toLocaleString("en-US")} MiB</b>
@@ -708,7 +715,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
             <NumberBox
               label="Modes"
               min={1}
-              max={6}
+              max={studyLimits.modeMax}
               integer
               value={study.count}
               onChange={(v) => edit((d) => (d.study.count = v))}

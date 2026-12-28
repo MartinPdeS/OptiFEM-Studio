@@ -148,3 +148,30 @@ def test_regional_coupling(model):
         local["coupling"] = invalid
         with pytest.raises(ValueError):
             calculate(project=model, solve=True)
+
+
+def test_residual_blocks_convergence(model, monkeypatch):
+    """Stable means cannot hide a residual just above the 1% threshold."""
+    def inaccurate_solve(**kwargs):
+        data = calculate(**kwargs)
+        residual = 0.010001
+        if model["format"] == 2:
+            data["diagnostics"]["residuals"] = [residual]
+        for metric in data["metrics"]:
+            if metric[0] == "Relative residual":
+                metric[1] = residual if model["format"] == 3 else f"{residual:.3g}"
+        return data
+
+    monkeypatch.setattr("optifem_studio.refinement.calculate", inaccurate_solve)
+    report = refine_study(project=model, quantity="Mean u (K)", levels=3)["data"]["refinement"]
+    assert not report["passed"]
+    assert report["history"][-1]["change"] == pytest.approx(1.0001)
+
+
+def test_eight_equations(model):
+    """Verify every returned field on the expanded mixed system."""
+    model["equations"] = [dict(model["equations"][0], name=f"u{i}", coupling=[0]*8) for i in range(8)]
+    result = calculate(project=model, solve=True)
+    assert len(result["fields"]) == 8
+    for field in result["fields"]:
+        np.testing.assert_allclose(field["values"], result["fields"][0]["values"])

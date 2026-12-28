@@ -108,7 +108,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
       )}
       {!p.equations && <Library study={study} editor="Project materials"
         target={targets.length>1 ? targets.length+" regions" : p.items[selected]?.name ?? "Domain"}
-        assign={item=>edit(d=>assignVolume(d,targets,item,study))}>
+        assign={(item,selection,elastic)=>edit(d=>assignVolume(d,targets,item,selection,elastic))}>
         <ProjectMaterials p={p} selected={selected} edit={edit}/>
       </Library>}
       {mixed ? null : p.equations ? (

@@ -512,11 +512,9 @@ Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use **Slice** with
 **Raw elements** to inspect discontinuous cell data.
 
-Choose **Unpin sidebar** to drag the inspector by its title or resize it
-from the left edge. **Pin sidebar** restores the fixed layout.
-Studio remembers the position and width for each workspace in this
-browser. Double-click the title to reset them. Use the title button
-or Shift+F to minimize or restore the inspector. Mesh starts with the
+The inspector stays docked. Drag its inner edge to resize it or double-click
+the edge to reset its width. Use the bottom arrow or Shift+F to minimize or
+restore the inspector. Mesh starts with the
 presets on the canvas. In **Elements**, select a solid to adjust its
 spacing directly. Use the sidebar for axis intervals, quality
 and convergence controls. The active measurement tab collapses its
@@ -577,8 +575,8 @@ the tetrahedron count before the solve. This ratio excludes factorization
 and iteration costs. The scalar working memory estimate includes a
 32-byte allowance per retained temperature per node for transient runs. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
 otherwise. Thermal expansion adds 2 KiB per element. This planning heuristic excludes retained runs and cannot
-predict sparse fill. Beyond 100,000 elements, a solve needs three times
-the iterative allowance in available RAM.
+predict sparse fill. Set **Available RAM share** in Mesh. See
+:doc:`resources` for direct custom equations and deployment controls.
 
 Free-space scattering
 ^^^^^^^^^^^^^^^^^^^^^
@@ -816,7 +814,7 @@ use auxiliary GMRES with SciPy or direct LU without it. Other guides
 above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct and
 assembled iterative choices retain the limits of 2,000 base cells and
 16,000 tetrahedra including the absorber.
-Automatic, matrix-free and auxiliary plans check a third of available RAM
+Automatic, matrix-free and auxiliary plans check the configured share of available RAM
 with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
 guarantee convergence or prevent an allocation failure.
 Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.
@@ -1047,7 +1045,7 @@ Justify it from the CAD representation, trim classification, evaluation,
 and conversion to metres. It must remain below the limit for each heat
 level. A failed bound can mean the verification work budget was
 insufficient. Global checks can be expensive. The isolated worker has
-60 seconds for meshing or 120 seconds for the entire thermal study, and
+default timeouts of 60 seconds for meshing or 120 seconds for the entire thermal study, and
 the mesh limit is 75,000 linear tetrahedra per attempt.
 
 **Save STEP study** includes the original file and all fitting controls.
@@ -1252,8 +1250,12 @@ assemblies. The results renderer preserves the quantitative color scale.
 For three simultaneous cuts, solve and choose **Slice**. Enable **Three
 planes** in **Plot settings**. Select X, Y or Z and move the slider.
 Each plane retains its own position. Linked comparisons share these settings.
-Use **Figure legend** to name the exported 3D quantity. The PNG retains
-the field unit and numerical color scale.
+For a static, axis-aligned slice, press **Play** to scan the selected axis.
+The position is measured in µm from the domain center. For transient fields
+the playback bar follows solution time and the plane slider stays separate.
+Use **Perspective projection** in the camera toolbar to switch between
+perspective and orthographic views without changing the solved field.
+The exported PNG includes the field name, unit and numerical color scale.
 
 In presentation view or a 3D result, open **Camera path** and choose
 **Add view**. Orbit or zoom, reopen the control and add up to eight views.

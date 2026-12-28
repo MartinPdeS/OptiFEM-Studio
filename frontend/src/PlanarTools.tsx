@@ -1,9 +1,9 @@
-import { FieldViews } from "../vendor/scientific-studio/components";
+import { FieldViews, GeometryButton, PlotSettingsButton, PlotSettingsHeading } from "../vendor/scientific-studio/components";
 import { MeshStyleEditor } from "./MeshStyle";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
 import {
-  X, Wind, MoveUpRight, Map as MapIcon, Mountain, Waves, Grid2X2, Magnet, SlidersHorizontal,
+  Wind, MoveUpRight, Map as MapIcon, Mountain, Waves, Grid2X2,
   ScanLine,
 } from "lucide-react";
 import { Tool, title } from "./model";
@@ -66,7 +66,7 @@ export function PlanarTools({ state }: { state: Props }) {
       <button disabled={locked} onClick={()=>{setContext(null);remove()}}>Delete</button>
     </div>}
     <div
-      className="tools" data-results={view==="result" || undefined} data-dock={mode === "Geometry"}
+      className={mode === "Geometry" ? "tools studio-tool-dock" : view === "result" ? "tools studio-results-bar" : "tools"} data-results={view==="result" || undefined} data-dock={mode === "Geometry"}
       hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
       role="group"
       aria-label="Canvas tools"
@@ -105,16 +105,8 @@ export function PlanarTools({ state }: { state: Props }) {
               </button>
             );
           })}
-          <div className="grow" />
-          <button
-            className={snap ? "active" : ""}
-            aria-pressed={snap}
-            data-help="Snap to the grid and polygon targets · Hold Alt to bypass"
-            onClick={() => snapping(!snap)}
-          >
-            <Magnet />
-            Snap
-          </button>
+          <GeometryButton name="Snap" pressed={snap} onClick={() => snapping(!snap)}
+            help="Snap to the grid and polygon targets · Hold Alt to bypass" />
         </>
       ) : view === "mesh" ? null : (
         result && (
@@ -155,8 +147,7 @@ export function PlanarTools({ state }: { state: Props }) {
                   <Grid2X2/><span>Mesh</span>
                 </button>
               </div>
-              <button className="plot-trigger" popoverTarget={active ? "plot-settings" : undefined} aria-label="Plot settings"
-                data-help="Set the color scale, interpolation, contours and display style."><SlidersHorizontal /></button>
+              <PlotSettingsButton active={active} help="Set the color scale, interpolation, contours and display style." />
             </>}
           </>
         )
@@ -164,12 +155,7 @@ export function PlanarTools({ state }: { state: Props }) {
     </div>
     {active && view === "result" && current && (
       <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-        <div className="spread">
-          <strong>Plot settings</strong>
-          <button popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings">
-            <X />
-          </button>
-        </div>
+        <PlotSettingsHeading />
         {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
         {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");showFlow(true)}}>
           <option value="lines">Lines</option><option value="texture">Texture</option>

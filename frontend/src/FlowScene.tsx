@@ -1,7 +1,7 @@
 import { frameVolume } from "./framing";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { streamTube, tubeValue, bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
+import { streamTube, tubeValue, bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
 import { meshFaces } from "./tetra";
 import { palettes, fraction } from "./fieldScale";
@@ -10,7 +10,7 @@ import { formatQuantity } from "./quantities";
 import type { VolumeState } from "./archive";
 
 export function FlowScene({
-  rig,
+  rig, perspective,
   figure,
   options,
   size,
@@ -20,7 +20,7 @@ export function FlowScene({
   log,
   probes,
 }: {
-  rig: StudioCamera;
+  rig: StudioCamera; perspective:boolean;
   figure: ReturnType<typeof volumeFigure>;
   options: VolumeState["options"];
   size: Vec;
@@ -43,7 +43,7 @@ export function FlowScene({
       gl = renderer.current!,
       scene = new T.Scene();
     const length = Math.max(...size);
-    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.001 * length, 20 * length);
+    const cam = viewCamera(length,perspective);
     if (options.frame) {
       const box = new T.BoxGeometry(...size);
       scene.add(
@@ -208,7 +208,7 @@ export function FlowScene({
       markerMaterial.dispose();
       paint.dispose();
     };
-  }, [rig, figure, options, size, data, light, log, colors, probes, unit]);
+  }, [rig, perspective, figure, options, size, data, light, log, colors, probes, unit]);
   return (
     <div
       ref={panel}

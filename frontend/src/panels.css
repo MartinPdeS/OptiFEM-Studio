@@ -2,8 +2,7 @@
    and activity windows are siblings of the stage, outside its layout flow. */
 :is(.workspace.work2,.vol.work3) .studio-body > .float-host {
   --float-margin: 14px;
-  --float-width: 310px;
-  --reserve: var(--pinned-width,325px);
+  --reserve: var(--inspector-width,325px);
   --center: calc(50% - var(--reserve) / 2);
   position:relative;
   display:block;
@@ -13,59 +12,31 @@
   min-width:0;
   flex:1;
 }
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.studio-inspector[hidden]) {--reserve:0px}
 /* Keep the inspector at its chosen width. Scroll the workspace when space runs out. */
 :is(.workspace.work2,.vol.work3) .studio-body {overflow-x:auto}
-:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.float-panel:not([hidden])) {
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.studio-inspector:not([hidden])) {
   min-width:calc(var(--reserve) + 280px);
 }
 .workspace.work2:not(.swapped) .studio-body > .float-host {--center:calc(50% + var(--reserve) / 2)}
 :is(.workspace.work2,.vol.work3) .float-host > :is(.stage,.v-center) {
   position:absolute; inset:0; width:auto; height:auto; min-height:0; min-width:0;
 }
-.float-panel,.float-reopen,.mesh-dock,.mesh-local {
+.float-reopen,.mesh-dock,.mesh-local {
   position:absolute; z-index:6; background:var(--panel); border:1px solid var(--line);
   box-shadow:0 6px 24px #0002,0 1px 5px #0001; border-radius:12px;
 }
-.float-panel,.float-reopen {right:var(--float-margin);top:var(--float-margin)}
-:is(.float-panel,.float-reopen)[data-left=true] {left:var(--float-margin);right:auto}
-.float-panel {
-  width:var(--float-width);
-  max-height:calc(100% - 2 * var(--float-margin));
-  display:flex; flex-direction:column; min-height:0;
-}
-.float-panel[hidden]{display:none}
-.float-handle {
-  display:flex;align-items:center;gap:10px;padding:7px 10px 7px 16px;
-  border-bottom:1px solid var(--line); cursor:grab; touch-action:none;
-  user-select:none;background:color-mix(in srgb,var(--raised) 55%,var(--panel));
-  border-radius:12px 12px 0 0; min-height:43px; flex:none;
-}
-.float-handle:active{cursor:grabbing}
-.float-panel[data-fixed=true] {
-  inset:0 0 0 auto;
-  width:var(--reserve);max-height:none;border:0;border-left:1px solid var(--line);
-  border-radius:0;box-shadow:none;
-}
-.float-panel[data-fixed=true][data-left=true] {inset:0 auto 0 0;border-left:0;border-right:1px solid var(--line)}
-.float-panel[data-fixed=true] .float-handle {cursor:default;border-radius:0;touch-action:auto}
-:is(.workspace.work2,.vol.work3) .float-panel[data-fixed=true] > :is(.model2,.v-left) {
-  flex:1;border-radius:0;
-}
-.float-handle strong{flex:1;font-size:14px;font-weight:600}
-.float-host .float-handle svg{width:17px;height:17px;color:var(--mute)}
-.float-host .float-handle button{
-  display:flex;align-items:center;gap:9px;color:var(--ink);height:30px;font-size:13px;
-  border-radius:7px;padding:0 7px;background:transparent;
-}
-.float-host .float-handle button:hover{background:var(--tint);color:var(--accent)}
-.float-host:has(.live-scale) .inspector-toggle {bottom:58px}
+.float-reopen {right:var(--float-margin);top:var(--float-margin)}
+:is(.float-reopen)[data-left=true] {left:var(--float-margin);right:auto}
+.float-host > .studio-inspector {position:absolute;z-index:6;inset:0 0 0 auto}
+.float-host > .studio-inspector[data-left=true] {inset:0 auto 0 0}
+.float-host:has(.live-scale) .inspector-toggle {bottom: min(45%, 146px)}
+.float-host:has(.live-scale):has(.time-strip) .inspector-toggle {bottom: min(45%, 205px)}
 .float-host:has(.mesh-dock) .inspector-toggle {bottom:86px}
-.float-resize {position:absolute;width:9px;left:-5px;top:15px;bottom:15px;cursor:ew-resize;touch-action:none}
-.float-resize:is(:hover,:active)::before {content:"";position:absolute;inset:0 3px;background:var(--accent);border-radius:3px}
-[data-left=true]>.float-resize{right:-5px;left:auto}
-:is(.workspace.work2,.vol.work3) .float-panel > :is(.model2,.v-left) {
-  display:block;position:static;width:auto;min-width:0;min-height:0;height:auto;
-  border:0;border-radius:0 0 12px 12px;overflow:auto;overscroll-behavior:contain;
+.studio-inspector > .inspector-resize {left:-5px}
+.studio-inspector[data-left=true] > .inspector-resize {right:-5px;left:auto}
+:is(.workspace.work2,.vol.work3) .studio-inspector > .inspector-scroll {
+  display:block;position:static;width:auto;height:auto;border:0;border-radius:0;
 }
 .float-reopen{padding:5px}
 .float-budget{padding:0 8px 8px;display:grid;gap:8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -94,7 +65,7 @@
   .float-host .mesh-dock .mesh-presets button{font-size:10px}
 }
 @media(prefers-reduced-motion:no-preference){
- .float-panel[data-fixed=false]:not([hidden]),.float-reopen,.mesh-dock {animation:float-in .16s ease-out}
+ .float-reopen,.mesh-dock {animation:float-in .16s ease-out}
  @keyframes float-in{from{opacity:0;translate:0 5px}}
 }
 /* The field chooser moves into the toolbar while its panel is hidden. */
@@ -138,7 +109,6 @@
 }
 
 @media(max-width:900px){
-  :is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.float-panel[hidden]) {--reserve:0px}
   .float-host .float-reopen {display:none}
   .float-host .mesh-dock {bottom:55px}
   .float-host .mesh-local {bottom:132px}

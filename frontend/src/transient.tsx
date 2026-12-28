@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Minus, Pause, Play, Plus, Video, Square, StepBack, StepForward, Repeat, Rewind } from "lucide-react";
+import { PlaybackBar, usePlayback } from "../vendor/scientific-studio/components";
+import { Minus, Plus, Video, Square } from "lucide-react";
 import { Group, NumberBox } from "./controls";
 import { volumeFrame } from "./publication";
 import { numeric, type Project } from "./model";
@@ -31,10 +32,8 @@ export function Timeline({ allowExport=true, duration, last, index, seek, unit="
   allowExport?: boolean; unit?: string; volume?:boolean; light?:boolean; title?:string;
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
-  const [playing, play] = useState(false);
-  const [reverse, backwards] = useState(false);
-  const [loop, repeat] = useState(false);
-  const [speed, setSpeed] = useState(1);
+  const controller = usePlayback();
+  const {play, backwards} = controller;
   const [recording, setRecording] = useState(false);
   const [failure, warn] = useState("");
   const capture = useRef<HTMLCanvasElement|null>(null);
@@ -129,36 +128,12 @@ export function Timeline({ allowExport=true, duration, last, index, seek, unit="
       capture.current=null;
     };
   },[recording]);
-  useEffect(() => {
-    if (!playing) return;
-    const end = reverse ? 0 : last;
-    if (index === end && (!loop || recording)) {
-      play(false);
-      if (recorder.current?.state === "recording") {
-        const current=recorder.current;
-        setTimeout(()=>{if(current.state==="recording")current.stop();},100);
-      }
-      return;
-    }
-    const timer = setTimeout(() => seek(index === end ? last - end : index + (reverse ? -1 : 1)), Math.max(60, Math.min(300, 5000 / last)) / speed);
-    return () => clearTimeout(timer);
-  }, [playing, index, last, seek, speed, reverse, loop, recording]);
   return (
-    <div ref={strip} className="time-strip">
-      <button disabled={recording || !index} aria-label="Previous frame" onClick={()=>{play(false);seek(index-1)}}><StepBack/></button>
-      <button disabled={recording} aria-label={playing ? "Pause" : "Play"} onClick={() => {
-        if (!playing && index === (reverse ? 0 : last)) seek(reverse ? last : 0);
-        play(!playing);
-      }}>{playing ? <Pause /> : <Play />}</button>
-      <button disabled={recording || index>=last} aria-label="Next frame" onClick={()=>{play(false);seek(index+1)}}><StepForward/></button>
-      <button disabled={recording} aria-label="Reverse playback" aria-pressed={reverse} onClick={()=>backwards(!reverse)}><Rewind/></button>
-      <button disabled={recording} aria-label="Loop playback" aria-pressed={loop} onClick={()=>repeat(!loop)}><Repeat/></button>
-      <button disabled={recording} aria-label="Playback speed" data-help="Cycle between 1×, 2× and half speed."
-        onClick={()=>setSpeed(speed === 2 ? 0.5 : speed*2)}>{speed}×</button>
-      <input disabled={recording} aria-label="Time frame" type="range" min={0} max={last} value={index}
-        aria-valuetext={numeric(duration * index / last) + " "+unit}
-        onChange={e => {play(false); seek(+e.target.value)}} />
-      <output>{numeric(duration * index / last)} / {numeric(duration)} {unit}</output>
+    <PlaybackBar controller={controller} strip={strip} recording={recording} duration={duration} last={last}
+      index={index} seek={seek} unit={unit} onEnd={()=>{
+        const current=recorder.current;
+        if(current?.state==="recording") setTimeout(()=>{if(current.state==="recording")current.stop();},100);
+      }}>
       {failure || (supported && (allowExport || recording) && <button aria-label={recording ? "Stop recording" : "Export animation"}
         data-help="Record one playback of the active field and save it as a video."
         onClick={()=>{
@@ -166,6 +141,6 @@ export function Timeline({ allowExport=true, duration, last, index, seek, unit="
           if(recording) recorder.current?.stop();
           else {backwards(false);seek(0);setRecording(true);}
         }}>{recording ? <Square/> : <Video/>}</button>)}
-    </div>
+    </PlaybackBar>
   );
 }

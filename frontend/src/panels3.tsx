@@ -1,5 +1,6 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { InspectorCard } from "./InspectorCard";
-import { MeshSlot } from "./FloatingInspector";
+import { MeshSlot } from "./StudioInspector";
 import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
@@ -299,6 +300,9 @@ export function Sizing({
             {!p.waveSteps && <p>Manual grid.</p>}
           </>
         )}
+        {p.adaptiveTarget && <NumberBox label="Maximum meshes" integer min={3} max={studyLimits.refinementMax} value={p.adaptiveLevels ?? 4} onChange={v => edit(d => { d.adaptiveLevels = v; })}/>}
+        {p.physics !== "scattering" && <NumberBox label="Available RAM share" unit="%" min={5} max={80}
+          value={p.ramPercent ?? 40} onChange={v => edit(d => { d.ramPercent = v; })}/>}
         <NumberBox
           label="Target spacing"
           help={p.physics === "wave"
@@ -460,10 +464,12 @@ export function parameters(p: Volume) {
 export function variants(p: Volume, study: Series):Volume[] {
   const { kind, key, count, start, end } = study;
   if (kind === "single") return [p];
+  if ((kind === "sweep" || kind === "optimization") && (!Number.isInteger(count) || count < 2 || count > studyLimits.sweepMax))
+    throw Error(`Choose 2–${studyLimits.sweepMax} samples.`);
   if(kind==="optimization" && study.second){
     const other=study.second;
-    if(!Number.isInteger(count) || count<2 || start===end || ![start,end,other.start,other.end].every(Number.isFinite) || other.key===key || !Object.hasOwn(parameters(p),other.key) || !Number.isInteger(other.count) || other.count<2 || count*other.count>32 || other.start===other.end || study.robust)
-      throw Error("Choose two distinct parameters with nonzero ranges and at most 32 combinations.");
+    if(!Number.isInteger(count) || count<2 || start===end || ![start,end,other.start,other.end].every(Number.isFinite) || other.key===key || !Object.hasOwn(parameters(p),other.key) || !Number.isInteger(other.count) || other.count<2 || count*other.count>studyLimits.sweepMax || other.start===other.end || study.robust)
+      throw Error(`Choose two distinct parameters with nonzero ranges and at most ${studyLimits.sweepMax} combinations.`);
     const rows=variants(p,{...other,kind:"sweep"});
     return rows.flatMap(row=>variants(row,{...study,second:undefined}));
   }
@@ -682,7 +688,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
               label="Samples"
               integer
               min={study.kind==="optimization" && study.robust?4:2}
-              max={study.second?Math.floor(32/study.second.count):32}
+              max={study.second?Math.floor(studyLimits.sweepMax/study.second.count):studyLimits.sweepMax}
               value={study.count}
               onChange={(v) => setStudy({ ...study, count: v })}
             />
@@ -699,7 +705,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
         {study.second && <>
           <NumberBox label="Second start" unit={params[study.second.key][1]} value={study.second.start} onChange={start=>setStudy({...study,second:{...study.second!,start}})}/>
           <NumberBox label="Second end" unit={params[study.second.key][1]} value={study.second.end} onChange={end=>setStudy({...study,second:{...study.second!,end}})}/>
-          <NumberBox label="Rows" integer min={2} max={Math.floor(32/study.count)} value={study.second.count} onChange={count=>setStudy({...study,second:{...study.second!,count}})}/>
+          <NumberBox label="Rows" integer min={2} max={Math.floor(studyLimits.sweepMax/study.count)} value={study.second.count} onChange={count=>setStudy({...study,second:{...study.second!,count}})}/>
           <small>{study.count*study.second.count} combinations</small>
         </>}
       </>}

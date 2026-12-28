@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
 import { palettes } from "./fieldScale";
@@ -62,8 +63,6 @@ export type VolumeState = {
   options: {
     overlay: boolean;
     cross: boolean;
-    legendTitle?: string;
-    legendField?: string;
     sections?: number[];
     linked?: boolean;
     resultGrid?: boolean;
@@ -244,8 +243,6 @@ export async function openArchive(file: File): Promise<Payload> {
         s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
       (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
-      (s.options.legendField!==undefined && typeof s.options.legendField!=="string") ||
-      (s.options.legendTitle!==undefined && (typeof s.options.legendTitle!=="string"||s.options.legendTitle.length>70)) ||
       (s.options.meshColor !== undefined && !/^#[0-9a-f]{6}$/i.test(s.options.meshColor)) ||
       [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
@@ -261,7 +258,7 @@ export async function openArchive(file: File): Promise<Payload> {
       !s.study ||
       !Number.isInteger(s.study.count) ||
       s.study.count < 2 ||
-      s.study.count > 32 ||
+      s.study.count > studyLimits.sweepMax ||
       ![s.position, s.level, s.low, s.high].every(Number.isFinite) ||
       (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
     )
@@ -331,7 +328,7 @@ export async function openArchive(file: File): Promise<Payload> {
       throw Error("Invalid measurement.");
     const study = r.refinement;
     if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
-        !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > 5 ||
+        !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > studyLimits.refinementMax ||
         study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
           (row.residual !== undefined && !Number.isFinite(row.residual)) ||
           (row.changes !== undefined && (!row.changes || typeof row.changes !== "object" || Array.isArray(row.changes) ||

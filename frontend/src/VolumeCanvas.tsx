@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { CameraPath } from "./CameraPath";
 import { OrientationAxes } from "./CameraTools";
@@ -19,6 +20,7 @@ import type { useVolumeWorkspace } from "./volume";
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeCanvas"];
 
 export function VolumeCanvas({ state }: { state: Props }) {
+  const [perspective, project] = useState(false);
   const {
     canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
     wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
@@ -85,7 +87,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
       {!webgl ? (
         <p>Enable WebGL 2 for 3D rendering. Solves and exports remain available.</p>
       ) : cad || (mode === "Mesh" && !figure) ? (
-        <Cad
+        <Cad perspective={perspective}
           preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
           p={draft}
           r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
@@ -122,10 +124,10 @@ export function VolumeCanvas({ state }: { state: Props }) {
         <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
           {otherPlot && swipe && <Swipe/>}
           {view==="Streamlines" && result && field && !otherPlot
-            ? <FlowScene rig={rig} figure={figure} data={result} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
+            ? <FlowScene perspective={perspective} rig={rig} figure={figure} data={result} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
             : <div>
             {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
-            <SceneView
+            <SceneView perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
               fig={figure}
               deformation={view==="Deformation" && motion ? {vectors:motion,factor:trueScale?1:amplification,playing:cycling}:undefined}
@@ -179,7 +181,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           {otherPlot && (
             <div>
               <strong>#{refId}{refTime !== undefined && " · " + numeric(refTime) + " ns"}</strong>
-              <SceneView comparison
+              <SceneView perspective={perspective} comparison
                 fig={otherPlot}
                 rig={rig}
                 click={({ x, y, z, data }) => {
@@ -234,6 +236,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
       {webgl && (cad || figure) && !(mode==="Geometry" && presentation) && <OrientationAxes rig={rig}/>}
       {(webgl || view === "Mesh") && (
         <ViewportToolbar floating
+          perspective={{active:perspective,run:()=>project(!perspective)}}
           mesh={view === "Mesh" ? {
             camera: !!webgl,
             choices: [
@@ -278,7 +281,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                     pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
                     pen.font = "22px system-ui";
                     pen.fillStyle = light ? "#435972" : "#a8c6df";
-                    const quantity = viewing && field ? ((options.legendField===field.name && options.legendTitle?.trim()) || field.name) + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
+                    const quantity = viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
                     const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
                       : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
                       : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";

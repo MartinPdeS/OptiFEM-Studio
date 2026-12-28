@@ -38,6 +38,7 @@ for (const edge of ["left", "right"]) {
   if (size > 150 && size < 650) document.documentElement.style.setProperty("--" + edge, size + "px");
 }
 function App() {
+  const commandAction=useRef<(()=>void)|null>(null);
   const [actions, mountActions] = useState<HTMLDivElement | null>(null);
   const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
   const snapshots = useRef(new Map<number, () => SectionState>());
@@ -229,6 +230,7 @@ function App() {
           </button></>
         )}
         onShortcuts={() => show("Keyboard shortcuts")}
+        onCommands={active && "format" in active.doc ? ()=>commandAction.current?.() : undefined}
         mountActions={mountActions}
       >
         <div className="tabs">
@@ -311,6 +313,7 @@ function App() {
       {tabs.map(({ id: key, doc, state, guided }) =>
         "format" in doc ? (
           <Workspace
+            commandAction={commandAction}
             actions={actions}
             key={key}
             initial={doc}

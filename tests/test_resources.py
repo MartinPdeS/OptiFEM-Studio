@@ -64,3 +64,32 @@ def test_solver_costs():
     assert not auto["warning"] and "GMRES" in direct["warning"]
     enriched = ScatteringBudget(available=4096, limit=1638, minutes=0, order=2, fallback=False)
     assert enriched.estimate(cells=40000, unknowns=45000, solver="auto")["peakMiB"] > auto["peakMiB"]
+
+
+def test_workstation_budgets(monkeypatch):
+    """Simulate different available memory without allocating a large factorization."""
+    from optifem_studio._resources import OpticalBudget, scalar_capacity, working_memory
+    memory = working_memory(128*1024, 60)
+    assert memory == 78643
+    assert scalar_capacity(memory, 4) > 40000
+    assert scalar_capacity(memory, 4, 3) < scalar_capacity(memory, 4)
+    assert scalar_capacity(memory, 4) < scalar_capacity(memory, 1)
+    monkeypatch.setenv("OPTIFEM_MAX_MEMORY_MIB", "512")
+    assert working_memory(128*1024, 60) == 512
+    assert working_memory(512, 40) == 204
+    assert OpticalBudget(available=128*1024, fallback=False, percent=60, order=1, count=8).limit == 512
+    monkeypatch.setenv("OPTIFEM_MAX_MEMORY_MIB", "0")
+    with pytest.raises(ValueError):
+        working_memory(4096, 40)
+
+
+def test_grid_budget(monkeypatch):
+    """Allow explicit larger designs and truncate unbounded axis generators."""
+    from itertools import count
+    from optifem_studio.automation import grid
+    from optifem_studio.execution import Model
+    model = Model(project={"format":2, "w":1})
+    with pytest.raises(ValueError,match="10000"):
+        grid(model,{"w":count()})
+    monkeypatch.setenv("OPTIFEM_MAX_CASES","10001")
+    assert len(grid(model,{"w":range(10001)})["cases"]) == 10001

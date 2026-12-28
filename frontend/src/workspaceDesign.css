@@ -7,8 +7,6 @@
 .home .home-grid .model{transition:border-color .15s,background .15s}
 .home .home-grid .model:hover{border-color:var(--blue)}
 .panel-intro{font-size:12px;color:var(--mute);padding:11px 17px 9px;line-height:1.5;border-bottom:1px solid var(--line)}
-.float-panel .float-handle strong{font-size:16px}
-.float-panel .float-handle{min-height:46px}
 .first-region{position:absolute;z-index:4;left:50%;top:48%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:9px;width:min(90%,420px);text-align:center;pointer-events:none}
 .first-region>svg{color:var(--blue);margin-bottom:4px}
 .first-region strong{font-size:20px;letter-spacing:-.4px}

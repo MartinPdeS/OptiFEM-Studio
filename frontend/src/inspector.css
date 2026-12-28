@@ -1,28 +1,4 @@
-.workspace-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: stretch;
-  border-left: 1px solid var(--line);
-  padding-left: 6px;
-}
-.work2 .workflow .work-modes {
-  flex-grow: 1;
-}
-.work-modes .workspace-actions button.has-findings {
-  color: var(--warn, #e69237);
-}
-.work-modes .workspace-actions button[data-action="checks"]:not(.has-findings) svg {
-  color: #38ad85;
-}
-.work-modes .workspace-actions button[data-blocked="true"] {
-  color: #ef6262;
-}
-.workspace-actions b {
-  border-radius: 8px;
-  padding: 1px 5px;
-  background: var(--base);
-}
-.work-modes dialog .modal:has(.inspector-panel) {
+.studio-navigation dialog .modal:has(.inspector-panel) {
   width: min(540px, calc(100vw - 42px));
   max-height: 85dvh;
   overflow: auto;
@@ -30,14 +6,14 @@
   font-size: 13px;
   white-space: normal;
 }
-.work-modes .modal header button {
+.studio-navigation .modal header button {
   height: 32px;
   min-height: 32px;
 }
 .inspector-panel .branch {
   flex-wrap: wrap;
 }
-.work-modes .inspector-panel button.issue {
+.studio-navigation .inspector-panel button.issue {
   width: 100%;
   align-items: flex-start;
   line-height: 1.55;
@@ -71,8 +47,8 @@
   border: none;
   min-width: 0;
 }
-.work-modes .inspector-panel button,
-.vol .work-modes .inspector-panel button[aria-pressed] {
+.studio-navigation .inspector-panel button,
+.vol .studio-navigation .inspector-panel button[aria-pressed] {
   min-height: 28px;
   height: auto;
   padding: 5px 8px;
@@ -88,9 +64,9 @@
   font-size: 12px;
   color: var(--ink);
 }
-.work-modes .inspector-panel button:hover,
-.work-modes .inspector-panel button[aria-pressed="true"],
-.vol .work-modes .inspector-panel button[aria-pressed="true"] {
+.studio-navigation .inspector-panel button:hover,
+.studio-navigation .inspector-panel button[aria-pressed="true"],
+.vol .studio-navigation .inspector-panel button[aria-pressed="true"] {
   background: var(--tint);
   color: var(--blue);
 }
@@ -140,7 +116,7 @@
 .inspector-panel [role="alert"] {
   color: #e79743;
 }
-.work-modes .inspector-panel button.primary {
+.studio-navigation .inspector-panel button.primary {
   background: var(--blue);
   color: var(--base);
   font-weight: 600;
@@ -155,11 +131,11 @@
   border-radius: 5px;
 }
 
-.work-modes dialog .modal:has(.inspector-panel) header {
+.studio-navigation dialog .modal:has(.inspector-panel) header {
   display: flex;
   justify-content: space-between;
 }
-.work-modes dialog .modal:has(.inspector-panel) header button {
+.studio-navigation dialog .modal:has(.inspector-panel) header button {
   flex: none;
 }
 .inspector-panel .issue span + span {
@@ -204,17 +180,17 @@
 .tutorial small {color:var(--mute)}
 .lesson-options {display:flex;flex-wrap:wrap;gap:6px}
 .lesson-chart {background:var(--area);padding:14px;border:1px solid var(--line);border-radius:8px}
-.work-modes .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
+.studio-navigation .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
 .lesson-chart text {fill:var(--ink);font:13px system-ui;font-variant-numeric:tabular-nums}
 .lesson-chart small {color:var(--blue)}
 .lesson-chart small span,.tutorial output {color:#39c5a1}
 
-.work-modes .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
-.work-modes .tutorial label {min-height:0;color:var(--mute)}
-.work-modes .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
-.work-modes .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
-.work-modes .inspector-panel .tutorial .lesson-options button {transition:none}
-.work-modes .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}
+.studio-navigation .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
+.studio-navigation .tutorial label {min-height:0;color:var(--mute)}
+.studio-navigation .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
+.studio-navigation .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
+.studio-navigation .inspector-panel .tutorial .lesson-options button {transition:none}
+.studio-navigation .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}
 
 .physics-builder {
   padding:12px;

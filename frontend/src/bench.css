@@ -16,8 +16,7 @@
   flex: 0 0 auto;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .physics-sections button,
-  .work-modes button {
+  .physics-sections button {
     transition:
       background-color 0.13s,
       color 0.13s;
@@ -429,7 +428,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"] {
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"] {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -449,11 +448,11 @@
   color: var(--mute);
   box-shadow: none;
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"]:hover {
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"]:hover {
   color: var(--ink);
   background: var(--raised);
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab)
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab)
   .direct-options
   > button[type="button"][aria-pressed="true"] {
   background: var(--tint);
@@ -832,24 +831,12 @@
   margin-top: 14px;
 }
 
-.work2 .tools .plot-trigger {
-  padding-inline: 10px;
-}
-.work2 .tools .plot-trigger + button {
-  gap: 6px;
-}
 .work2 .tools .check {
   white-space: nowrap;
 }
 .work2 #plot-settings .color-controls label.check {
   justify-content: flex-start;
 }
-@media (max-width: 900px) {
-  .work2 .tools .plot-trigger span {
-    display: none;
-  }
-}
-
 .mesh-presets.with-adaptive { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .work3 .mesh-presets.with-adaptive button { font-size:11px; white-space: normal; line-height:1.05; }
 

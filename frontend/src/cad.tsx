@@ -6,7 +6,7 @@ import { dimensionInput, stretchFace } from "./geometry";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
-import { bindOrbit, type StudioCamera } from "../vendor/scientific-renderer";
+import { bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
 import { namedPlanes, boundary, contacts, contactLayer, exterior } from "./project3";
@@ -28,6 +28,7 @@ type Props = {
   measuring: boolean;
   assign: (value: BoundaryTarget, x: number, y: number) => void;
   rig: StudioCamera;
+  perspective?:boolean;
   grid: boolean;
   frame: boolean;
   contact: Contact;
@@ -66,7 +67,8 @@ export function Cad(props: Props) {
     const canvas = renderer.domElement;
     const scene = new T.Scene(),
       size = Math.max(...p.size);
-    const cam = new T.OrthographicCamera(-1, 1, 1, -1, size * 0.001, size * 100);
+    const cam = viewCamera(size,props.perspective);
+    const halfHeight = () => cam instanceof T.OrthographicCamera ? cam.top : 2.4*size*Math.tan(cam.fov*Math.PI/360);
     const body = p.items[selected];
     const { paper } = props.appearance;
     if (paper) scene.background = new T.Color("#ffffff");
@@ -88,7 +90,7 @@ export function Cad(props: Props) {
         : null;
     if (occlusion) {
       occlusion.renderToScreen = true;
-      occlusion.ssaoMaterial.defines.PERSPECTIVE_CAMERA = 0;
+      occlusion.ssaoMaterial.defines.PERSPECTIVE_CAMERA = Number(!!props.perspective);
       occlusion.kernelRadius = size * 0.09;
       occlusion.minDistance = 0.00002;
       occlusion.maxDistance = 0.002;
@@ -357,7 +359,7 @@ export function Cad(props: Props) {
             guides.forEach(({ targets, marker }, k) => {
               if (!a.includes("XYZ"[k])) return;
               const value = solid.position.getComponent(k);
-              const match = alignment(value, extent[k], targets, (7 * 2 * cam.top) / (cam.zoom * canvas.clientHeight));
+              const match = alignment(value, extent[k], targets, (7 * 2 * halfHeight()) / (cam.zoom * canvas.clientHeight));
               solid.position.setComponent(k, match?.position ?? (Math.round((value * 80) / size) * size) / 80);
               marker.visible = !!match;
               if (match) marker.position.setComponent(k, match.guide);
@@ -644,7 +646,7 @@ export function Cad(props: Props) {
       if(!faceEditing||!h||h.item!==h.object.userData.item)return;
       const part=p.items[h.item];
       if(part.kind!=="box"||part.angle||part.op!=="layer"||p.items[h.item+1]&&p.items[h.item+1].op!=="layer")return;
-      const tolerance=2*cam.top*8/(cam.zoom*canvas.clientHeight);
+      const tolerance=2*halfHeight()*8/(cam.zoom*canvas.clientHeight);
       const supports=part.size.map((extent,k)=>{
         const offset=h.point.getComponent(k)-part.center[k];
         return Math.abs(Math.abs(offset)-extent/2)<Math.min(tolerance,extent/4)?Math.sign(offset):0;
@@ -715,7 +717,7 @@ export function Cad(props: Props) {
       const point=new T.Vector3(...part.center.map((v,k)=>v+value.supports[k]*part.size[k]/2));
       if(free<0){
         dot.position.copy(point);
-        dot.scale.setScalar(10*cam.top/(cam.zoom*canvas.clientHeight));
+        dot.scale.setScalar(10*halfHeight()/(cam.zoom*canvas.clientHeight));
         dot.visible=true;
         return "Vertex · "+point.toArray().map(v=>numeric(v,4)).join(", ")+" µm";
       }
@@ -734,7 +736,7 @@ export function Cad(props: Props) {
       selectedFace.current.axis === face.axis && selectedFace.current.sign === face.sign;
     function projectedDirection(axis: number, sign: number) {
       const normal = new T.Vector3().setComponent(axis, sign).transformDirection(cam.matrixWorldInverse);
-      const pixels = (cam.zoom * canvas.clientHeight) / (cam.top - cam.bottom);
+      const pixels = (cam.zoom * canvas.clientHeight) / (2 * halfHeight());
       // A face seen head-on has no projected normal. Drag up to extend it.
       if (Math.hypot(normal.x, normal.y) < 0.1) return [0, -pixels];
       return [normal.x * pixels, -normal.y * pixels];
@@ -992,7 +994,7 @@ export function Cad(props: Props) {
               point.getComponent(k),
               0,
               [mid - half, mid, mid + half],
-              (10 * 2 * cam.top) / (cam.zoom * canvas.clientHeight),
+              (10 * 2 * halfHeight()) / (cam.zoom * canvas.clientHeight),
             );
             if (match) point.setComponent(k, match.position);
           }
@@ -1193,6 +1195,7 @@ export function Cad(props: Props) {
     contact,
     scope,
     method,
+    props.perspective,
     props.presentation,
     props.measuring,
     props.appearance.paper,

@@ -166,8 +166,8 @@ normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
    the built-in problem. Custom equations replace the built-in solve.
    They do not add fields to a Maxwell or thermal study.
 
-Use one to four real fields and up to 40,000 nodal unknowns before
-constraints. The assembler uses continuous linear elements and a direct
+Use one to eight real fields. The :doc:`RAM budget <resources>` accounts
+for nodal unknowns before constraints and coupling between fields. The assembler uses continuous linear elements and a direct
 sparse solve. Avoid unstabilized drift in advection-dominated regimes.
 A small projected residual checks the algebraic system. Repeat on a
 finer mesh and verify physical balance.

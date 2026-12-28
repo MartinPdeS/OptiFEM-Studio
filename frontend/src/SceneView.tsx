@@ -24,6 +24,7 @@ export function SceneView({
   fig,
   rig,
   click,
+  perspective = false,
   comparison = false,
   meshAnchor,
   deformation,
@@ -32,6 +33,7 @@ export function SceneView({
   fig: SceneData;
   rig: StudioCamera;
   click?: (point: Pick) => void;
+  perspective?: boolean;
   comparison?: boolean;
   meshAnchor?:Vec;
   deformation?: {vectors:Vec[]; factor:number; playing:boolean};
@@ -69,7 +71,7 @@ export function SceneView({
     tooltip.className = "field-tip";
     tooltip.hidden = true;
     root.appendChild(tooltip);
-    const positionTags = (camera: T.OrthographicCamera) => {
+    const positionTags = (camera: T.Camera) => {
       if(anchor.current){
         const at=new T.Vector3(...anchor.current).project(camera);
         positionRefinement(root,(at.x+1)*root.clientWidth/2,(1-at.y)*root.clientHeight/2-36);
@@ -86,7 +88,7 @@ export function SceneView({
         node.style.top = 50 - 50 * pos.y + "%";
       }
     };
-    const viewport = mountViewport(root, { rig, size, comparison, afterDraw: positionTags });
+    const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
     const framing = new ResizeObserver(()=>{
       frameVolume(root,camera,size);
@@ -424,8 +426,8 @@ export function SceneView({
       tooltip.remove();
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
-  }, [rig, size, comparison]);
-  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline, deformation?.factor, deformation?.playing]);
+  }, [rig, size, comparison, perspective]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   return (
     <div ref={host} className="chart scene-view">
