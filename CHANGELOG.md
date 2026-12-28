@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- Start with six guided examples or draw a first region or solid directly in a blank project.
+- Group desktop navigation by task, preview material properties in search results, track the mesh budget and filter solved fields by name or unit.
+
+- Design steady or transient scalar systems with field connections, material overrides and exchange boundaries in both editors.
+- Add WALE for 3D channel startup and wall heat transfer in developed turbulent channels.
+- Model latent heat and conductivity relaxation in 3D transient heat and Joule studies. Add five editable examples and new study parameters.
+
+- Refine opposing STEP surfaces by clearance and apply constrained mesh quality passes. Save both settings with the STEP study.
+
+- Explore up to three linked measurements, select intervals and export figures and data. Adjust dashboard panel sizes and link 3D cameras.
+- Inspect weighted field percentiles and threshold coverage in 2D and 3D Results.
+- Run fixed Studio designs from Python with per-sample checkpoints. Import numeric results, export CSV and NumPy tables, and read fields as arrays or VTK XML.
+
 ## [0.32.0] - 2026-12-28
 
 - Group editor and study controls in collapsible sections. Inspect the selected run’s inputs in Results and vary parameters in Studies.

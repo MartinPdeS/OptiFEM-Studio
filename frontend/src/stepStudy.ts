@@ -2,11 +2,12 @@ import {downloadBlob} from "./archive";
 import type {StepSolid} from "./stepBoxes";
 
 export const basicFit={profile:0,rim:0,trim:0,passes:1,verification:"sampled",witness:0};
-type Fit=typeof basicFit;
+type Fit=typeof basicFit & {gap?:number;optimize?:number};
 
 function validFit(f:Fit) {
   const count=(n:number,lo:number,hi:number)=>Number.isInteger(n)&&n>=lo&&n<=hi;
-  return f && Object.keys(f).length===Object.keys(basicFit).length &&
+  return f && Object.keys(f).every(k=>Object.hasOwn(basicFit,k)||k==="gap"||k==="optimize") &&
+    (f.gap===undefined||count(f.gap,0,6))&&(f.optimize===undefined||count(f.optimize,0,5)) &&
     count(f.profile,0,12)&&count(f.rim,0,100)&&count(f.trim,0,24)&&count(f.passes,1,3)&&
     ["sampled","intersections","strict"].includes(f.verification)&&Number.isFinite(f.witness)&&f.witness>=0&&f.witness<=1e10;
 }

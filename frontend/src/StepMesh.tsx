@@ -119,7 +119,7 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
   const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6).toPrecision(4));
   const [curvature,segments]=useState(settings?.curvature??32);
   const [tolerance,limit]=useState(settings?.tolerance??2);
-  const [fit,configure]=useState(settings?.fit??basicFit);
+  const [fit,configure]=useState<NonNullable<StepSettings["fit"]>>(settings?.fit??basicFit);
   const strict=fit.verification==="strict";
   const validWitness=!strict || (fit.witness>0 && fit.witness<spacing*250);
   const [bonds,pairs]=useState(settings?.bonds??"");
@@ -180,6 +180,10 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
           <NumberBox label="Trim intervals" integer min={0} max={24} value={fit.trim} onChange={trim=>configure({...fit,trim})}/>
           <NumberBox label="Rim ratio" integer min={0} max={100} value={fit.rim} onChange={rim=>configure({...fit,rim})}/>
           <small>Profiles follow cones and surfaces of revolution. Trims refine curved outlines on planes. Smaller positive rim ratios tighten sizing along narrow planar rims.</small>
+          <NumberBox label="Gap intervals" integer min={0} max={6} value={fit.gap??0} onChange={gap=>configure({...fit,gap})}/>
+          <small>Refine facing surfaces using the gap width divided by this count. Empty gaps remain unmeshed.</small>
+          <NumberBox label="Quality passes" integer min={0} max={5} value={fit.optimize??0} onChange={optimize=>configure({...fit,optimize})}/>
+          <small>Improve tetrahedra with interior smoothing and face flips before verification.</small>
           <NumberBox label="Maximum fit passes" integer min={1} max={3} value={fit.passes} onChange={passes=>configure({...fit,passes})}/>
           <small>Allow two or three passes to retry a failed fit with profile or curvature refinement. Each heat level has its own budget.</small>
           <label>Verification<select aria-label="STEP verification" value={fit.verification} onChange={e=>configure({...fit,verification:e.target.value})}>

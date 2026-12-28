@@ -1002,6 +1002,13 @@ disable it. Each field can reduce the requested spacing in its region.
 
 * **Profile intervals** resolves the generating curve on a cone or
   surface of revolution. Higher values request smaller elements.
+* **Gap intervals** requests local sizes on opposing solids, using positive
+  clearance divided by the interval count. It does not fill air gaps or
+  create bonds. Studio rejects targets below 1/32 of the global spacing
+  to limit refinement. Set zero to disable this option. Local gap sizing
+  requires an engine with the ``local_gaps`` option.
+* **Quality passes** requests up to five passes of constrained interior
+  smoothing and flips before the mesh checks. Zero skips this stage.
 * **Trim intervals** resolves planar faces with curved trim edges using
   the square root of the face area divided by the interval count.
 * **Rim ratio** grades spacing near the contours of planar faces with

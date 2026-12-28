@@ -197,7 +197,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
     stochastic = particles and flow.get("diameter") and flow.get("brownian")
     if flow and quantity not in ("Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"):
         raise ValueError("Monitor pressure drop or peak speed for channel refinement.")
-    time_study = transient or (flow if flow and flow["steps"] else None)
+    evolution = project["equations"][0].get("evolution") if project.get("equations") else None
+    time_study = evolution or transient or (flow if flow and flow["steps"] else None)
     if not volume and model.get("adaptiveMesh"):
         model["adaptiveTarget"] = tolerance
     target = _RefinementTarget(
@@ -529,38 +530,51 @@ def _check_time_grid(*, accepted, particles, progress, quantity, stochastic, tim
     if time_study:
         # Vary only the time grid on the last accepted mesh. Preserve the
         # requested playback and the spatial history for direct comparison.
+        equations = accepted["model"].get("equations")
         key = "transient" if transient else "flow"
         coarse = accepted["data"]
         steps = time_study["steps"]
-        limit = 200 if transient else 40
+        limit = 200 if transient or equations else 40
         checked = False
         for _ in range(2):
             if 2 * steps > limit:
                 break
             candidate = deepcopy(accepted["model"])
-            candidate[key]["steps"] = 2 * steps
+            if equations:
+                candidate["equations"][0]["evolution"]["steps"] = 2 * steps
+            else:
+                candidate[key]["steps"] = 2 * steps
             if progress:
                 progress(stage=f"Time check · {2 * steps} steps")
             try:
                 fine = calculate(project=candidate, solve=True, progress=progress)
             except ValueError as error:
                 if not any(
-                    term in str(error) for term in ("triangles", "time steps", "startup steps", "mesh resolution")
+                    term in str(error)
+                    for term in ("triangles", "time steps", "startup steps", "mesh resolution", "field samples")
                 ):
                     raise
                 break
             error = 0.0
-            for index in range(1 if transient else len(fine["channel"]["frames"][0])):
-                if transient:
-                    a, b = (np.asarray(run["timeline"]["samples"][0]) for run in (coarse, fine))
-                else:
-                    a, b = (
-                        np.array([frame[index]["values"] for frame in run["channel"]["frames"]])
-                        for run in (coarse, fine)
-                    )
-                scale = np.ptp(b) if transient or index else np.abs(b).max()
-                if scale > 1e-12 * np.abs(b).max():
-                    error = max(error, float(100 * np.max(np.abs(b[::2] - a)) / scale))
+            if equations:
+                # Compare every final field on the same spatial mesh.
+                for field, reference in zip(coarse["fields"], fine["fields"], strict=True):
+                    a, b = np.asarray(field["values"]), np.asarray(reference["values"])
+                    scale = max(np.abs(a).max(), np.abs(b).max())
+                    if scale:
+                        error = max(error, float(100 * np.max(np.abs(b - a)) / scale))
+            else:
+                for index in range(1 if transient else len(fine["channel"]["frames"][0])):
+                    if transient:
+                        a, b = (np.asarray(run["timeline"]["samples"][0]) for run in (coarse, fine))
+                    else:
+                        a, b = (
+                            np.array([frame[index]["values"] for frame in run["channel"]["frames"]])
+                            for run in (coarse, fine)
+                        )
+                    scale = np.ptp(b) if transient or index else np.abs(b).max()
+                    if scale > 1e-12 * np.abs(b).max():
+                        error = max(error, float(100 * np.max(np.abs(b[::2] - a)) / scale))
             if particles and not stochastic:
                 error = max(error, _path_change(coarse=coarse["channel"], fine=fine["channel"], project=candidate))
             metrics = fine["metrics"] if candidate["format"] == 3 else fine["observables"]

@@ -1,3 +1,4 @@
+import { studyLabels } from "./studyScale";
 import { locate } from "./tetra";
 import { useMemo, useState } from "react";
 import { numeric, download, type Result } from "./model";
@@ -13,24 +14,37 @@ function Bars({values,labels,selected,pick}:{values:number[];labels:string[];sel
 }
 
 export function Distribution({data,field}:{data:Result|VolumeResult;field:{values:number[];cellValues?:number[];unit:string}}) {
-  const stats=useMemo(()=>distribution(data,field),[data,field]);
-  const [picked,pick]=useState(0);
+  const [count,resize]=useState<16|32|64>(32);
+  const stats=useMemo(()=>distribution(data,field,count),[data,field,count]);
+  const [input,change]=useState("");
   if(!stats)return <p>No finite field samples.</p>;
-  const {min,max,bins,rms,position}=stats;
-  const index=Math.min(picked,bins.length-1);
-  const threshold=(i:number)=>min+(max-min)*i/bins.length;
+  const {min,max,bins,rms,position,quantiles,values,weights,total}=stats;
+  const threshold=(i:number)=>i===bins.length?max:min+(max-min)*i/bins.length;
   const unit=field.unit;
   const measure="volumes" in data?"volume":"area";
+  const sizeUnit="volumes" in data?"µm³":"µm²";
+  const limit=input.trim()?Number(input):quantiles[2];
+  const above=weights.reduce((sum,w,i)=>sum+(values[i]>=limit?w:0),0);
+  const edges=studyLabels(Array.from({length:bins.length+1},(_,i)=>threshold(i)),6);
+  const labels=studyLabels(quantiles,7);
+  const index=limit>max||limit<min?-1:Math.max(0,bins.findLastIndex((_,i)=>threshold(i)<=limit));
   return <section className="measure-grid">
     <div><strong>Cell distribution · {unit}</strong>
-      <Bars values={bins} selected={index} pick={pick} labels={bins.map((v,i)=>numeric(threshold(i))+" – "+numeric(threshold(i+1))+" · "+numeric(100*v)+"%")}/>
-      <div className="spread"><span>{numeric(min)}</span><span>{numeric(max)}</span></div>
+      <Bars values={bins} selected={index} pick={i=>change(String(threshold(i)))} labels={bins.map((v,i)=>edges[i]+" – "+edges[i+1]+" · "+numeric(100*v)+"%")}/>
+      <div className="spread"><span>{edges[0]}</span><span>{edges.at(-1)}</span></div>
+      <p>P05 {labels[0]} · Median {labels[1]} · P95 {labels[2]} {unit}</p>
+      <select aria-label="Histogram bins" value={count} onChange={e=>resize(Number(e.target.value) as 16|32|64)}>
+        {[16,32,64].map(n=><option key={n} value={n}>{n} bins</option>)}
+      </select>
+      <button onClick={()=>download(["lower,upper,"+measure+"_fraction,"+measure+"_"+sizeUnit,...bins.map((v,i)=>[threshold(i),threshold(i+1),v,v*total].join(","))].join("\n"),"distribution.csv")}>Export distribution</button>
     </div>
     <div>
-      <strong>{numeric(100*bins.slice(index).reduce((a,b)=>a+b,0))}% of {measure} ≥ {numeric(threshold(index))} {unit}</strong>
+      <label>At or above {unit} <input aria-label="Field threshold" type="number" step="any" value={input} placeholder={String(quantiles[2])}
+        onChange={e=>change(e.target.value)}/></label>
+      <p><strong>{numeric(100*above/total)}% of {measure} · {numeric(above)} {sizeUnit}</strong></p>
+      <small>Blank uses P95. Whole elements count by {measure} using {"volumes" in data && !field.cellValues?"nodal averages":"cell values"}.</small>
       <p>RMS · {numeric(rms)} {unit}</p>
       <p>Peak cell center · ({position.map(v=>numeric(v,4)).join(", ")}) µm</p>
-      <button onClick={()=>download(["lower,upper,"+measure+"_fraction",...bins.map((v,i)=>[threshold(i),threshold(i+1),v].join(","))].join("\n"),"distribution.csv")}>Export distribution</button>
     </div>
   </section>;
 }

@@ -51,7 +51,7 @@
   }
 }
 .work-modes dialog .modal:has(.inspector-panel) {
-  width: min(540px, 92vw);
+  width: min(540px, calc(100vw - 42px));
   max-height: 85dvh;
   overflow: auto;
   line-height: 1.55;
@@ -283,3 +283,41 @@
 .work-modes .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
 .work-modes .inspector-panel .tutorial .lesson-options button {transition:none}
 .work-modes .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}
+
+.physics-builder {
+  padding:12px;
+  margin-bottom:10px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--base);
+}
+.eq-title,.eq-links,.eq-start {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-bottom:8px;
+}
+.eq-title small,.physics-builder small {color:var(--mute)}
+.eq-start select {min-width:0; flex:1}
+.eq-links {display:grid;grid-template-columns: minmax(0,1fr) auto minmax(60px,1fr)}
+.eq-links div {display:flex;flex-wrap:wrap;gap:4px}
+.eq-links button,.eq-domain button {overflow-wrap:anywhere;white-space:normal;min-width:0}
+.eq-links span,.eq-domain strong {color:var(--blue)}
+.eq-domain {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  text-align:center;align-items:center;margin:10px 0;
+}
+.eq-domain button:nth-child(1){grid-area:2/1}
+.eq-domain button:nth-child(2){grid-area:2/3}
+.eq-domain button:nth-child(3){grid-area:3/2}
+.eq-domain button:nth-child(4){grid-area:1/2}
+.eq-domain button:nth-child(5){grid-area:3/1}
+.eq-domain button:nth-child(6){grid-area:1/3}
+.eq-domain strong {grid-area:2/2;overflow-wrap:anywhere}
+.eq-active {background:var(--tint);border-radius:6px}
+
+.inspector-panel .eq-domain button {padding-inline:3px}
+.inspector-panel .eq-links button {max-width:100%}
+.inspector-panel .equation-face select {min-width:0;max-width:130px}

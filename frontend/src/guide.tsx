@@ -54,13 +54,13 @@ export function equationRows(model: Project | Volume) {
     for (const [i, field] of model.equations.entries()) {
       const values = [field, ...Object.values(field.regions)];
       const variable = model.equations.length === 1 ? "u" : "u" + "₁₂₃₄"[i];
-      let lhs = "−∇·(D∇" + variable + ")";
+      let lhs = (model.equations[0].evolution ? "c ∂"+variable+"/∂t " : "") + "−∇·(D∇" + variable + ")";
       if (field.drift.some(Boolean)) lhs += " + b·∇" + variable;
       if (values.some((r) => r.reaction)) lhs += " + a" + variable;
       field.coupling.forEach((c, j) => {
         if (j !== i && c) lhs += (c < 0 ? " − " : " + ") + Math.abs(c) + "u" + "₁₂₃₄"[j];
       });
-      rows.push(["equations", field.name + " · " + variable, lhs + (values.some((r) => r.source) ? " = f" : " = 0")]);
+      rows.push(["equations", field.name + " · " + variable, lhs + (values.some((r) => r.source) ? " = f" : " = 0") + (field.expression ? " + ("+field.expression+")" : "")]);
     }
   } else {
     const current =
@@ -111,6 +111,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
   const [choosing, choose] = useState(false);
   if(model.format===2 && model.flow)return <section className="governing active-fields" aria-label="Governing equations"><div>
     <PhysicsMark kind="flow"/>{model.flow.wake ? <span><small>Unsteady wake · Smagorinsky</small>νₜ = (Cₛ Δ)² |S|</span> : model.flow.turbulent ? <span><small>Turbulent mean flow · {model.flow.turbulence==="sst"?"k–ω SST":"Cess"}</small>∂ᵧ[(μ + μₜ) ∂ᵧU] = ∂ₓp</span> : <span><small>{model.flow.depth?"3D flow · Midplane":"Fluid flow"}</small>∇ · u = 0<br/>{!!model.flow.steps && "ρ ∂u/∂t + "}ρ(u · ∇)u = −∇p + {model.flow.closure && model.flow.closure!=="newtonian"?"∇ · (2μₑ S)":"μ∇²u"}</span>}
+    {model.flow.turbulent && model.flow.wallHeating && <span><small>Wall heating</small>ρ cₚ U ∂ₓT = ∂ᵧ(kₑ ∂ᵧT)</span>}
     {editor?.dimension===2 && <button aria-label="Remove fluid flow" onClick={()=>editor.toggle("flow")}><X/></button>}
   </div></section>;
   const rows = equationRows(model);
@@ -196,7 +197,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
           {(choosing || editor.dimension === 2) && !model.equations && (
             <div role="group" aria-label="Available physics">
               {editor.dimension === 2 && additions.length > 0 && <h3>Add physics</h3>}
-              {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>editor.toggle("flow")}><PhysicsMark kind="flow"/><span>Fluid flow</span></button>}
+              {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>editor.toggle("flow")}><PhysicsMark kind="flow"/><span>Fluid flow<small>Velocity and pressure · replaces current physics</small></span></button>}
               {additions.map((kind) => {
                 const label = model.format === 2 && kind === "wave" ? "Optical modes" : physicsChoices[kind];
                 return (
@@ -213,8 +214,8 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
                     <PhysicsMark kind={kind} />
                     <span>
                       <span>{label}</span>
-                      {model.format === 3 &&
-                        kind !== "joule" &&
+                      {model.format === 2 && kind === "wave" && <small>Mode profiles and effective indices</small>}
+                      {kind !== "joule" &&
                         kind !== "electrothermal" &&
                         kind !== "wave" &&
                         kind !== "scattering" && <small>{quantities[kind]}</small>}

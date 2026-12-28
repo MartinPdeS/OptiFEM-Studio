@@ -199,8 +199,33 @@ export function studyInputs(base: Model) {
         set:(model,v)=>{(model as Volume).items[i].size[axis]=v}});
     }
   });
+  if(base.equations){
+    if(base.equations[0].evolution) axes.push({key:"Integration duration",unit:"s",value:base.equations[0].evolution.duration,set:(p,v)=>{p.equations![0].evolution!.duration=v}});
+    base.equations.forEach((eq,i)=>{
+      if(base.equations![0].evolution) axes.push({key:eq.name+" · storage",unit:"SI",value:eq.storage??1,set:(p,v)=>{p.equations![i].storage=v}});
+      eq.faces.forEach((face,j)=>{
+        if(face.kind==="exchange") axes.push({key:eq.name+" · transfer "+["−X","+X","−Y","+Y","−Z","+Z"][j],unit:"SI",value:face.transfer!,set:(p,v)=>{p.equations![i].faces[j].transfer=v}});
+      });
+    });
+  }
+  if(base.format===3 && base.transient) base.media?.forEach((m,i)=>{
+    const law=m.mat.transition;
+    if(!law) return;
+    for(const [key,label,unit] of [["latent_heat","Latent heat","J/m³"],["midpoint","Transition centre","K"],["hot_ratio","Liquid k / solid k",""]] as const){
+      axes.push({key:m.name+" · "+label,unit,value:law[key],set:(p,v)=>{
+        const model=p as Volume;
+        model.media![i].mat.transition![key]=v;
+        if(model.background===m.id) model.bg.transition![key]=v;
+        model.items.forEach(item=>{if(item.medium===m.id) item.mat.transition![key]=v});
+      }});
+    }
+  });
   if(base.format===2 && base.flow){
     const flow={...channelDefaults,...base.flow};
+    if(flow.turbulent && flow.wallHeating){
+      for(const [key,label,unit] of [["wallFlux","Wall flux","W/m²"],["eddyPr","Turbulent Pr",""],["fluidK","Fluid conductivity","W/m K"]] as const)
+        axes.push({key:label,unit,value:flow[key],set:(p,v)=>{(p as Project).flow![key]=v}});
+    }
     const settings=[["speed","Inlet speed","mm/s"],["duration","Duration","ms"],["diameter","Particle diameter","µm"],["detector","Detector position","%"],["viscosity","Viscosity","mPa s"],["depth","Channel depth","µm"],["frictionRe","Friction Reynolds number",""]] as const;
     for(const [key,label,unit] of settings){
       if((key==="speed" && flow.turbulent)||(key==="frictionRe"&&!flow.turbulent)||(key==="depth"&&!flow.depth)||(["detector","diameter"].includes(key)&&!flow.particles)) continue;
@@ -219,7 +244,10 @@ export function studyMetrics(base: Model) {
       if (base.irradiance !== undefined) known.push("Peak temperature (K)", "Absorbed power (W)");
       known.push("Scattering (µm²)", "Absorption (µm²)", "Extinction (µm²)");
     }
-    if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
+    if (base.transient) {
+      known.push("Final peak temperature (K)", "Peak over time (K)");
+      if(base.media?.some(m=>m.mat.transition)) known.push("Peak liquid fraction");
+    } else if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
     if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
     if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
     if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
@@ -230,6 +258,7 @@ export function studyMetrics(base: Model) {
         known.push("Ideal transfer at 50 µm");
       known.push("Mode 1 Re(neff)");
     }
+    if (base.flow?.turbulent && base.flow.wallHeating) known.push("Outlet bulk temperature (K)", "Outlet wall temperature (K)", "Nusselt number");
     if (base.physics.heat) known.push("Peak temperature (K)");
     if (base.physics.electric === "current") known.push("Joule power (W/m)");
     if (base.physics.electric !== "off") known.push("Peak electric field (V/m)");

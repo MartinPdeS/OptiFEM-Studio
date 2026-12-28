@@ -968,6 +968,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       contour, contourLabels, showLabels, scaleBar, showBar
     },
     PlanarCanvas: {
+      locked, tools, measure,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
       smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,

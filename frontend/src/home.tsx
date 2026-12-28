@@ -119,6 +119,15 @@ export function Home({
   });
   const [over, setOver] = useState(false);
   const [query, search] = useState("");
+  const [guided, guide] = useState(false);
+  const lessons:Record<string,string> = {
+    "Step-index fiber":"Find the guided mode and change the core size.",
+    "Melting fuse film":"Play the first 100 ns of heating in a 3D conductor.",
+    "Cylinder wake":"Watch vortices form behind an obstacle.",
+    "Tracer capture wall":"Change how much tracer a surface absorbs.",
+    "Thermal cloak":"Investigate how heat flows around an inclusion.",
+    "Turbulent cooling plate":"Compare the wall and outlet temperatures."
+  };
   const lab = useDemoGallery();
   const params = new URLSearchParams(location.search);
   const galleryTab = params.get("gallery")?.toUpperCase();
@@ -141,6 +150,7 @@ export function Home({
     }
   }, [lab?.active]);
   function filterDimension(value: string) {
+    guide(false);
     const target = new URL(location.href);
     if (value !== "All") target.searchParams.set("gallery", value.toLowerCase());
     else target.searchParams.delete("gallery");
@@ -156,6 +166,7 @@ export function Home({
     .replace(/meta[ -]+material/g, "metamaterial")
     .split(/\s+/);
   const visible = gallery.filter((model) => {
+    if(guided && !lessons[model.name]) return false;
     const categories = exampleTopics(model.name, model.group);
     const text = [
       model.name,
@@ -176,7 +187,7 @@ export function Home({
   visible.sort(
     (a, b) => (priority.get(a.name) ?? featured.length) - (priority.get(b.name) ?? featured.length),
   );
-  const studies = starters.filter(
+  const studies = (guided ? [] : starters).filter(
     (study) =>
       (dimension === "All" || dimension === "Studies") &&
       (method
@@ -302,6 +313,7 @@ export function Home({
     >
       {over && <div className="drop-zone">Drop an .ofem file to open</div>}
       <div className="home-layout">
+        <div className="welcome"><h1>Start a project</h1><span>Choose a workspace or open a saved file.</span></div>
         <section className="home-start" aria-label="Start a project">
           <button
             className="home-create"
@@ -311,7 +323,7 @@ export function Home({
           >
             <Shapes />
             <strong>New 2D drawing</strong>
-            <span>Planar cross sections</span>
+            <span>Draw a cross section</span>
             <svg className="home-diagram" aria-hidden="true" viewBox="0 0 220 160">
               <defs>
                 <radialGradient id="fiber-mode">
@@ -359,7 +371,7 @@ export function Home({
           >
             <Box />
             <strong>New 3D model</strong>
-            <span>Solids and surfaces</span>
+            <span>Build or import solids</span>
             <svg className="home-diagram" aria-hidden="true" viewBox="0 0 220 160">
               <defs>
                 <linearGradient id="fin-face" x2="0" y2="1">
@@ -415,7 +427,7 @@ export function Home({
           >
             <FlaskConical />
             <strong>Browse studies</strong>
-            <span>Parameter sweeps</span>
+            <span>Compare designs</span>
             <svg className="home-diagram" aria-hidden="true" viewBox="0 0 220 160">
               <defs>
                 <linearGradient id="sweep-area" x2="0" y2="1">
@@ -556,7 +568,7 @@ export function Home({
                 <button
                   key={value}
                   data-dimension={value}
-                  aria-pressed={dimension === value}
+                  aria-pressed={!guided && dimension === value}
                   onClick={() => filterDimension(value)}
                 >
                   {value === "2D" ? (
@@ -569,6 +581,7 @@ export function Home({
                   {value}
                 </button>
               ))}
+              <button className="first-filter" aria-pressed={guided} onClick={()=>{filterDimension("All");search("");setTopic("");guide(true)}}>First simulations</button>
             </div>
             <label className="example-search">
               <Search />
@@ -675,6 +688,7 @@ export function Home({
               ))}
             </div>
           )}
+          {guided && <p className="lesson-hint">Open an example and press Solve. Try changing one input and compare the results.</p>}
           <div className="home-grid">
             {visible.map(({ name, group, hint, dimension }) => (
               <div className="example-entry" key={name}>
@@ -695,7 +709,7 @@ export function Home({
                     {name}
                     <ArrowUpRight />
                   </strong>
-                  <span>{hint}</span>
+                  <span>{guided ? lessons[name] : hint}</span>
                 </button>
                 <Benchmark name={name} />
               </div>

@@ -1,3 +1,5 @@
+import { StudyAnalysis } from "./StudyAnalysis";
+import { StudyExchange } from "./StudyExchange";
 import { InspectorCard } from "./InspectorCard";
 import { StudyActivity } from "./StudyActivity";
 import { formatQuantity } from "./quantities";
@@ -7,7 +9,7 @@ import { subscribeRuns, runSnapshot, enqueue, measured, verifySample, type Run }
 import { layouts, budget, linkInputs, passes, sequential, objectiveScores } from "./studyAlgorithms";
 import { CustomSamples, Sampling, Measurements } from "./StudyOptions";
 import { Sheet, Report, Dashboard, gridKinds } from "./StudyDashboard";
-import { History, ChartNoAxesCombined, FileText } from "lucide-react";
+import { History, ChartNoAxesCombined, FileText, Table2, ScanSearch, CodeXml } from "lucide-react";
 import { studyScale, studyLabels } from "./studyScale";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { physicsKind } from "./modes";
@@ -326,6 +328,7 @@ export function StudyBuilder({
   }
   const [setup, showSetup] = useState(true);
   const [defining, design] = useState(!!book || origin.format === "preset");
+  const [tool, openTool] = useState<"Analyze samples" | "Python exchange">();
   const [managing, history] = useState(false);
   const [selected, select] = useState<{ run: Run; rows: Row[] }>();
   const snapshots = useSyncExternalStore(subscribeRuns, runSnapshot);
@@ -1128,7 +1131,10 @@ export function StudyBuilder({
           return (
             <div className="board-model">
               {plot.view && model && model.format !== "preset" ? (
-                <IndependentModel
+                plot.linkCamera && model.format === 3 ? (
+                  <StudyModel camera={camera} model={model} view={plot.view}
+                    update={(view) => patch({ view })} busy={busy} load={loadView} data={currentData}/>
+                ) : <IndependentModel
                   model={model}
                   view={plot.view}
                   update={(view) => patch({ view })}
@@ -1337,8 +1343,12 @@ export function StudyBuilder({
                 Dashboard
               </button>
               <button aria-pressed={!designing} disabled={busy} onClick={() => switchTo(false, false)}>
-                Samples
+                <Table2 size={16} /> Samples
               </button>
+              <button disabled={!rows.length} onClick={() => {play(false);openTool("Analyze samples");}}
+                data-help="Inspect linked measurements, select a range and export figures."><ScanSearch size={16} /> Explore</button>
+              <button disabled={busy || !!issue} onClick={() => {play(false);openTool("Python exchange");}}
+                data-help="Export resolved models or import a completed Python study."><CodeXml size={16} /> Python</button>
               <button disabled={busy} onClick={() => history(true)}>
                 <History size={16} />
                 Runs
@@ -1379,6 +1389,15 @@ export function StudyBuilder({
           </>
         )}
       </div>
+      {tool && <Sheet title={tool} close={() => openTool(undefined)}>
+        {tool === "Analyze samples" ? (rows.length > 0 &&
+          <StudyAnalysis {...{plan, rows, axes, index, pick}}/>) :
+          <StudyExchange {...{plan, adapter, points}} accept={(run,list) => {
+            inspectRun(run,list);
+            switchTo(false);
+            openTool(undefined);
+          }}/>}
+      </Sheet>}
       {managing && (
         <Sheet title="Runs" close={() => history(false)}>
           <div className="study-runs-panel">
@@ -1860,6 +1879,7 @@ export function StudyBuilder({
         <div ref={output} className="study-output" data-focus={focus}>
           <div className="study-heading">
             <strong>{source.name}</strong>
+            {!defining && !rows.length && !busy && !issue && <span className="study-ready">Press Start run to compute {total} {total === 1 ? "sample" : "samples"}</span>}
             {active && rows.length > 1 ? (
               <div className="study-samples" role="group" aria-label="Sample navigation">
                 <button

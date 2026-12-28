@@ -179,7 +179,7 @@ export function StudyRunsView({
           return (
             <article key={r.id} data-selected={same} aria-label={r.plan.title + " · " + r.id.slice(0, 8)}>
               <div className="run-line">
-                <strong>{r.plan.title}</strong>
+                <strong>{r.plan.title}{r.imported && " · Python import"}</strong>
                 <span data-state={state}>
                   {state} · {r.count}/{r.total}
                 </span>

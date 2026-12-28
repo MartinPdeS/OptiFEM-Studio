@@ -4,7 +4,7 @@ introduction: |-
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
   photonics, electromagnetics, heat transfer and fluid flow. Start with
-  **97 editable examples** or take your own 2D drawing or 3D model into
+  **102 editable examples** or take your own 2D drawing or 3D model into
   a parameter study. The open-source
   `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -34,6 +34,30 @@ sections:
     The study links below use port 8050. If you start Studio with
     ``OptiFEM-Studio --port 8051``, use that port in the links too.
     Press Ctrl+C in the terminal to stop the server.
+
+- title: Five experiments to try
+  content: |-
+    Start Studio, then open a model below. Each link uses your local server.
+
+    * `Turbulent cooling plate <http://127.0.0.1:8050/?example=Turbulent%20cooling%20plate>`__
+      extracts 40 kW/m² through each wall. Change the turbulent Prandtl number.
+      How much does wall temperature change at the same bulk flow rate?
+    * `Melting fuse film <http://127.0.0.1:8050/?volume&example=Melting%20fuse%20film>`__
+      heats a resistive film for 100 ns. Compare the temperature and final
+      liquid fraction with latent heat set to zero.
+    * `Two-stage signal spread <http://127.0.0.1:8050/?example=Two-stage%20signal%20spread>`__
+      follows two coupled fields. Open **Physics → Edit equations** and
+      select the Pump input to Signal. Set the coupling to zero and solve again.
+    * `Tracer capture wall <http://127.0.0.1:8050/?example=Tracer%20capture%20wall>`__
+      compares an absorbing surface with an insulated wall. Set the +Y
+      exchange condition to zero flux to stop capture.
+
+    * `Duct closure comparison <http://127.0.0.1:8050/?example=Duct%20closure%20comparison>`__
+      compares WALE and Smagorinsky during 4 ms of startup. Use constant
+      viscosity as the reference for this low-Reynolds-number flow.
+
+    The new WALE, turbulent heat and phase transition examples require an OptiFEM
+    engine with those models available.
 
 - title: Reproduce the microbridge result
   content: |-
@@ -173,10 +197,24 @@ sections:
     background computation. Choose **Edit study** to arrange a 2 × 2 dashboard
     alongside the study inputs. Use **Add plot** to combine model views,
     solved fields, charts, readings and tables. Drag panels to swap them.
-    Each model view has its own camera and field settings. Selecting an
+    Link 3D cameras to inspect geometry and fields from the same angle. Selecting an
     earlier sample with a field visible can trigger another solve.
     Select **Open study → Start run** to follow the results as they arrive.
+    **Explore** aligns up to three readings on one axis. Drag across a region
+    to recompute its statistics and export the visible data, SVG or PNG.
     **Report** exports results, figures and Python replay scripts.
+
+    **Run the same design from Python.** Open a fixed sweep, choose
+    **Python → Download design.json**, then run from the download folder.
+
+    .. code-block:: console
+
+       python -m optifem_studio.automation design.json run --resume
+
+    Import ``run/results.json`` through **Python** to review the samples in Studio.
+    Each sample has an independent ``.ofem`` project. Use the
+    `analysis and automation guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/automation.html>`__
+    for CSV, NumPy and ParaView examples.
 
 - title: Turn your own model into a study
   content: |-
@@ -221,7 +259,7 @@ sections:
 
     The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
     publishes the test inputs, limits and measurements. The following
-    snapshot covers **OptiFEM 0.34.0**. Studio 0.32 uses the 0.36 engine series.
+    snapshot covers **OptiFEM 0.34.0**. Studio 0.33 uses the 0.37 engine series.
 
     .. list-table::
        :header-rows: 1
@@ -274,7 +312,7 @@ sections:
 
     **STEP requirements.** Install the engine's CAD extra in the same
     environment as Studio with
-    ``python -m pip install "OptiFEM[cad]>=0.36.0,<0.37"``.
+    ``python -m pip install "OptiFEM[cad]>=0.37.0,<0.38"``.
 
     **Check a STEP assembly.** In the 3D editor, choose **Geometry →
     Assembly → Choose STEP file**. Use trusted, self-contained text

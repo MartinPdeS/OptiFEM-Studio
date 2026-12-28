@@ -115,6 +115,20 @@ export function FloatingInspector({panel,mode,open,toggle,children,count,limit,b
           }}>{fixed?<PinOff/>:<Pin/>}</button>}
         {open&&control}
       </div>
+      {mesh && count !== undefined ? <div className="panel-intro element-budget">
+        <span>{count.toLocaleString("en-US")} {panel==="volume-panel"?"tetrahedra":"triangles"}</span>
+        {!!limit && <>
+          <span>Limit {limit.toLocaleString("en-US")}</span>
+          <progress aria-label="Mesh budget" value={Math.min(count,limit)} max={limit}/>
+        </>}
+      </div> : mode!=="Results" && <div className="panel-intro">{({
+        Geometry:panel==="section-panel"?"Set the domain and draw regions on the canvas.":"Select a solid to edit its size and position.",
+        Physics:"Choose what to solve and how the boundaries behave.",
+        Materials:panel==="section-panel"?"Select a region to assign or edit its material.":"Select a solid to assign or edit its material.",
+        Mesh:"Check resolution around small features.",
+        Study:"Set up one solve. Use Create study to compare designs.",
+        Series:"Compare saved results."
+      })[mode]}</div>}
       {children}
       {desktop && floating && <div className="float-resize" onPointerDown={e=>start(e,true)} data-help="Drag to resize this inspector."/>}
     </div>

@@ -1,0 +1,67 @@
+name: Melting fuse film
+category: Coupled
+description: Follow a resistive film through a reversible thermal transition. Compare
+  its liquid fraction and final conductivity with a zero latent heat control.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Solid and Temperature
+model:
+  project_format_version: 3
+  name: Melting fuse film
+  size_micrometers:
+  - 4
+  - 3
+  - 2
+  grid:
+  - 12
+  - 8
+  - 10
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Resistive film
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 4
+    - 0.5
+    - 0.2
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 8
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 1600
+      capacity: 2000000
+      transition:
+        midpoint: 298
+        width: 6
+        latent_heat: 8000000.0
+        hot_ratio: 1.6
+        relaxation_time: 60
+        relaxed_ratio: 0.8
+    points: []
+  voltage: 2.6
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  transient:
+    duration: 100
+    steps: 16
+    initial: 293.15
+  wavelength_micrometers: 1
+schema_version: 1
+catalog_order: 98
+new: true

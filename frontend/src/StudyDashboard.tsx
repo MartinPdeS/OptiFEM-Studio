@@ -496,6 +496,15 @@ export function Dashboard({
                   <ChevronRight size={15} />
                 </button>
               </div>
+              <div className="slot-size">
+                <label><input type="checkbox" checked={!!plot.wide} onChange={e => patch({wide:e.target.checked})}/>Full row</label>
+                <label><input type="checkbox" checked={!!plot.tall} onChange={e => patch({tall:e.target.checked})}/>Tall</label>
+                {plot.widget === "Model" && plan.source.format === 3 && <label>
+                  <input type="checkbox" checked={plot.linkCamera ?? !plot.view}
+                    onChange={e => patch({linkCamera:e.target.checked, view:{...view, pose:pose()}})}/>
+                  Link 3D camera
+                </label>}
+              </div>
             </>
           );
           return (
@@ -508,6 +517,7 @@ export function Dashboard({
               data-target={target === i}
               data-full={full}
               data-wide={!!plot.wide}
+              data-tall={!!plot.tall}
               onDragOver={(e) => {
                 if (designing && e.dataTransfer.types.includes("application/x-study-plot")) {
                   e.preventDefault();
@@ -982,11 +992,8 @@ function Panel({
         <small role="alert">Plot formula · {computationError}</small>
       ) : !rows.length ? (
         <div className="board-empty">
-          <strong>{plot.title || kind}</strong>
-          <span>
-            {plot.title ? kind + " · " : ""}
-            {ordinate || "Solve one sample to discover readings"}
-          </span>
+          {map?<Grid2X2 size={26}/>:<ChartLine size={26}/>}
+          <strong>{ordinate || "Solve one sample to discover readings"}</strong>
           <small>{map ? label(x) + " × " + label(zKey) : curves ? label(x) : "Waiting for samples"}</small>
         </div>
       ) : requestedGrid && !map ? (
@@ -1564,7 +1571,7 @@ export function Report({
               key={format}
               onClick={() => {
                 const adapter = studyAdapter(source);
-                const projects = rows.map((r) => adapter.model(r.point));
+                const projects = rows.map((r) => adapter.model({...plan.fixed, ...r.point}));
                 const code = [
                   "import json",
                   "from optifem_studio.builder import calculate",

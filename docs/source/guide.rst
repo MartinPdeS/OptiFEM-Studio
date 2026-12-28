@@ -22,6 +22,7 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
 
    Create a reusable study <create_study>
    Design sweeps and convergence <studies>
+   Analysis and Python automation <automation>
    Verification and design sensitivity <engineering>
    Capabilities and evidence <capabilities>
 

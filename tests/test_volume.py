@@ -837,3 +837,112 @@ def test_schwarz_volume(volume):
         assert "Two-level Schwarz" in result["compute"]
         for key in ("Joule power (W)", "Peak above sink (K)"):
             assert dict(result["metrics"])[key] == pytest.approx(dict(direct["metrics"])[key], rel=1e-7)
+
+
+def test_study_roundtrip(volume, tmp_path):
+    from optifem_studio.automation import grid, read_table, run_design, write_table
+    from optifem_studio.batch import read_project
+    from optifem_studio.execution import Model
+    import csv
+    import numpy as np
+
+    source = Model(project=volume)
+    design = grid(source, {"voltage": [1, 2], "grid.0": [8, 10]})
+    assert source.inputs() == volume
+    write_table(design, tmp_path / "design.json")
+    progress = []
+
+    def stop(i, total, readings):
+        progress.append((i, total))
+        if i == 2:
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        run_design(design, tmp_path, progress=stop)
+    assert progress == [(1, 4), (2, 4)]
+    checkpoint = tmp_path / "sample-00002.ofem"
+    assert read_project(path=checkpoint)["grid"][0] == 10
+    saved = checkpoint.stat().st_mtime_ns
+    table = run_design(read_table(tmp_path / "design.json"), tmp_path, resume=True)
+    assert checkpoint.stat().st_mtime_ns == saved
+    assert len(table["rows"]) == 4
+    first, _, third, _ = table["rows"]
+    assert third["metrics"]["Joule power (W)"] == pytest.approx(4 * first["metrics"]["Joule power (W)"])
+    for ext in ["json", "csv", "npz"]:
+        path = tmp_path / ("results." + ext)
+        write_table(table, path)
+        with pytest.raises(FileExistsError):
+            write_table(table, path)
+    assert read_table(tmp_path / "results.json") == table
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"run": {"plan": {"title": "Test"}}, "rows": table["rows"]}))
+    assert read_table(report)["title"] == "Test"
+    report.write_text(json.dumps({"plan": {"title": "Test"}, "rows": [dict(point={}, metrics={"x": "bad"})]}))
+    with pytest.raises(ValueError, match="finite"):
+        read_table(report)
+    with np.load(tmp_path / "results.npz", allow_pickle=False) as data:
+        assert data["values"][:, 0].tolist() == [1, 1, 2, 2]
+    with (tmp_path / "results.csv").open(encoding="utf-8") as file:
+        assert len(list(csv.DictReader(file))) == 4
+    design["cases"][0]["model"]["voltage"] = 4
+    with pytest.raises(ValueError, match="Inputs or runtime"):
+        run_design(design, tmp_path, resume=True)
+    for path in ["missing", "grid.-1", "physics", "grid.22"]:
+        with pytest.raises(ValueError):
+            grid(source, {path: [2]})
+
+
+def test_portable_fields(volume, tmp_path):
+    from optifem_studio.automation import read_solution, mesh_arrays, write_vtu
+    from xml.etree import ElementTree
+
+    archive = tmp_path / "conductor.ofem"
+    solve_archive(project=volume, output=archive)
+    with pytest.raises(ValueError, match="exactly one"):
+        read_solution(archive, run=5)
+    data = read_solution(archive, run=1)
+    arrays = mesh_arrays(data)
+    assert arrays["point_data"]["Temperature [K]"].shape == (len(data["points"]),)
+    assert arrays["cell_data"]["Volume [µm³]"].sum() == pytest.approx(24)
+    section = dict(points=[[0,0],[1,0],[0,2]],cells=[[0,1,2]],labels=[7],
+                   fields=[dict(name="A & B",unit="V",values=[5],planar=[[2,3]])])
+    path = tmp_path / "section.json"
+    path.write_text(json.dumps(section))
+    for payload, kind in [(data,10),(read_solution(path),5)]:
+        out = tmp_path / f"case-{kind}.vtu"
+        write_vtu(payload, out)
+        piece = ElementTree.parse(out).find("UnstructuredGrid/Piece")
+        assert int(piece.get("NumberOfCells")) == len(payload["cells"])
+        assert set(piece.find("Cells/DataArray[@Name='types']").text.split()) == {str(kind)}
+        assert len(piece.find("Points/DataArray").text.split()) == 3*len(payload["points"])
+        if kind == 5:
+            vector = piece.find("CellData/DataArray[@Name='A & B [V] · vector']")
+            assert list(map(float,vector.text.split())) == [2,3,0]
+        with pytest.raises(FileExistsError):
+            write_vtu(payload, out)
+    section["cells"] = [[0,1,3]]
+    with pytest.raises(ValueError):
+        mesh_arrays(section)
+
+
+
+def test_phase_storage_and_relaxation(volume):
+    """Latent storage delays heating. At one time constant the conductivity is known."""
+    pytest.importorskip("OptiFEM.materials")
+    from OptiFEM import materials
+    if not hasattr(materials,"thermal_transition"):
+        pytest.skip("Requires the thermal transition law")
+    volume.update(physics="heat", transient=dict(initial=300,duration=500,steps=6))
+    law = dict(midpoint=300,width=2,latent_heat=2e6,hot_ratio=1,relaxation_time=500,relaxed_ratio=.5)
+    volume["bg"].update(q=1e12,capacity=2e6,transition=law)
+    data = calculate(project=volume, solve=True)
+    assert data["fields"][0]["name"] == "Temperature"
+    fields = {f["name"]:f for f in data["fields"]}
+    np.testing.assert_allclose(fields["Conductivity"]["cellValues"], .5+.5/np.e)
+    assert 0.5 < max(fields["Liquid fraction"]["cellValues"]) < 1
+    law["latent_heat"] = 0
+    plain = calculate(project=volume, solve=True)
+    assert max(plain["fields"][0]["values"]) > max(fields["Temperature"]["values"])
+    law["width"] = 0
+    with pytest.raises(ValueError):
+        calculate(project=volume, solve=True)

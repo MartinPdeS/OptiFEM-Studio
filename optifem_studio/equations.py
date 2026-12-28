@@ -1,4 +1,4 @@
-"""Compile declarative steady scalar equations into OptiFEM weak forms."""
+"""Compile declarative steady and transient scalar equations into OptiFEM weak forms."""
 
 import re
 import numpy as np
@@ -46,6 +46,17 @@ def solve_equations(*, space, labels, equations, progress=None):
         progress(stage="Assembling weak forms")
     mixed = fem.MixedSpace(space=space, fields=dict.fromkeys(names, 1))
     blocks, sources, fixed = {}, {}, {}
+    timing = equations[0].get("evolution")
+    if timing is not None:
+        if not isinstance(timing, dict) or set(timing) != {"duration", "steps"}:
+            raise ValueError("Set the integration duration and time steps.")
+        duration = _number(value=timing["duration"], low=1e-15, high=1e12)
+        steps = timing["steps"]
+        if type(steps) is not int or not 1 <= steps <= 200 or steps * mixed.size > 1500000:
+            raise ValueError("Use 1–200 steps and at most 1.5 million field samples.")
+    if any("evolution" in row for row in equations[1:]):
+        raise ValueError("Use one shared time interval on the first field.")
+    masses = {}
     surface = np.zeros(mixed.size)
     facets = space.boundary_facets
     vertices = space.points[facets]
@@ -65,6 +76,8 @@ def solve_equations(*, space, labels, equations, progress=None):
             for region, item in regions.items():
                 values[np.asarray(labels) == int(region)] = _number(value=item[key], low=lower)
             coefficients[key] = values
+        if timing is not None:
+            masses[name, name] = space.mass(coefficient=_number(value=row.get("storage", 1), low=1e-30))
         sources[name] = coefficients["source"]
         matrix = space.stiffness(coefficient=coefficients["diffusion"]) + space.mass(coefficient=coefficients["reaction"])
         velocity = [_number(value=v) for v in row["drift"]]
@@ -81,17 +94,17 @@ def solve_equations(*, space, labels, equations, progress=None):
                     raise ValueError("Use reaction for the diagonal term.")
                 blocks[name, other] = space.mass(coefficient=value)
         if (
-            not any(row["coupling"])
+            timing is None and not any(row["coupling"])
             and not np.any(coefficients["reaction"])
             and isinstance(row["faces"], list)
-            and not any(isinstance(c, dict) and c.get("kind") == "fixed" for c in row["faces"])
+            and not any(isinstance(c, dict) and c.get("kind") in ("fixed", "exchange") for c in row["faces"])
         ):
             raise ValueError("Add a reference boundary or reaction for " + name)
         dofs = mixed.dofs(field=name)
         if not isinstance(row["faces"], list) or len(row["faces"]) != 2 * dimension:
             raise ValueError("Set conditions for every outer face.")
         for face, condition in enumerate(row["faces"]):
-            if not isinstance(condition, dict) or condition.get("kind") not in ("fixed", "flux"):
+            if not isinstance(condition, dict) or condition.get("kind") not in ("fixed", "flux", "exchange"):
                 raise ValueError("Choose fixed value or outward normal derivative times diffusivity.")
             axis = face // 2
             coord = space.points[:, axis]
@@ -102,6 +115,10 @@ def solve_equations(*, space, labels, equations, progress=None):
                 for node in dofs[np.unique(facets[mask])]:
                     if fixed.setdefault(node, value) != value:
                         raise ValueError(f"Conflicting prescribed values on {name} at a shared corner.")
+            elif condition["kind"] == "exchange":
+                coefficient = _number(value=condition.get("transfer"), low=1e-30)
+                blocks[name, name] = blocks[name, name] + space.boundary_mass(coefficient=mask * coefficient)
+                surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * (value * coefficient))
             elif value:
                 surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * value)
     if progress:
@@ -109,14 +126,26 @@ def solve_equations(*, space, labels, equations, progress=None):
     problem=dict(dofs=list(fixed),values=list(fixed.values()))
     operator=mixed.assemble(blocks=blocks)
     load=mixed.load(sources=sources)+surface
-    if any(row.get("expression") for row in equations):
+    nonlinear = any(row.get("expression") for row in equations)
+    if timing is not None:
+        problem["mass"] = mixed.assemble(blocks=masses)
+    if nonlinear:
         if any(row["unit"]!="1" for row in equations):
             raise ValueError("Use unit 1 for dimensionless nonlinear fields.")
         rates={f"k{i+1}":_number(value=row.get("rate",1)) for i,row in enumerate(equations)}
         reactions={row["name"]:row.get("expression") or "0*k1" for row in equations}
         system=fem.reaction_system(mesh=space,operator=operator,reactions=reactions,rates=rates,load=load,rtol=1e-10,**problem)
-        result=system.solve(initial=np.repeat([_number(value=row.get("initial",0)) for row in equations],len(space.points)))
-        relative=result.norms[-1]/result.norms[0] if result.norms[0] else 0.
+    elif timing is not None:
+        system = fem.PDEProblem(operator=operator, load=load, **problem)
+    if nonlinear or timing is not None:
+        initial = np.repeat([_number(value=row.get("initial", 0)) for row in equations], len(space.points))
+        if timing is None:
+            result = system.solve(initial=initial)
+        else:
+            for i, result in enumerate(system.integrate(initial=initial, times=np.linspace(0, duration, steps + 1)), 1):
+                if progress:
+                    progress(stage=f"Integrating fields · {i}/{steps}")
+        relative = result.norms[-1] / result.norms[0] if result.norms[0] else 0.
     else:
         system=fem.ConstrainedSystem(matrix=operator,**problem)
         result=system.solve(rhs=load)
@@ -124,4 +153,6 @@ def solve_equations(*, space, labels, equations, progress=None):
     weights = space.integral_weights()
     fields = [(row["name"], row["unit"], result.values[mixed.dofs(field=row["name"])]) for row in equations]
     metrics = [[f"Mean {name} ({unit})", float(weights @ values / weights.sum())] for name, unit, values in fields]
+    if timing is not None:
+        metrics.append(["Final time (s)", duration])
     return fields, metrics, relative

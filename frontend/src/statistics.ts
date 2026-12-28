@@ -20,7 +20,7 @@ export function spectrum(samples:number[],duration:number) {
   });
 }
 
-export function distribution(data:Result|VolumeResult,field:{values:number[];cellValues?:number[]}) {
+export function distribution(data:Result|VolumeResult,field:{values:number[];cellValues?:number[]}, count:16|32|64=32) {
   const values=new Float64Array(data.cells.length);
   const weights=new Float64Array(values.length);
   let min=Infinity,max=-Infinity,peak=0,total=0,square=0;
@@ -38,12 +38,22 @@ export function distribution(data:Result|VolumeResult,field:{values:number[];cel
   if(!total) return;
   const cell=data.cells[peak];
   const position=data.points[cell[0]].map((_,axis)=>cell.reduce<number>((sum,node)=>sum+data.points[node][axis]/cell.length,0));
-  const bins=Array<number>(min===max?1:32).fill(0);
+  const bins=Array<number>(min===max?1:count).fill(0);
   for(let i=0;i<values.length;i++) if(weights[i]){
     const index=min===max?0:Math.min(bins.length-1,Math.floor((values[i]-min)/(max-min)*bins.length));
     bins[index]+=weights[i]/total;
   }
-  return {min,max,rms:Math.sqrt(square/total),position,bins};
+  // Weighted empirical quantiles use the first value reaching each mass fraction.
+  const order=Uint32Array.from(values,(_,i)=>i).sort((a,b)=>values[a]-values[b]);
+  const quantiles:number[]=[];
+  const levels=[.05,.5,.95];
+  let sum=0;
+  for(const i of order) {
+    sum+=weights[i];
+    while(quantiles.length<levels.length && sum>=levels[quantiles.length]*total) quantiles.push(values[i]);
+    if(quantiles.length===levels.length) break;
+  }
+  return {min,max,rms:Math.sqrt(square/total),position,bins,quantiles,total,values,weights};
 }
 
 // exp(-i omega t) with ordered x,y axes. Positive S3 rotates x toward y.

@@ -39,7 +39,7 @@ export function PlanarAnalysis({ state }: { state: Props }) {
       />,
       Probes:<PointReading placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
       Convergence:result.refinement && <ConvergenceHistory study={result.refinement}/>,
-        Distribution:<Distribution data={result} field={current}/>,
+        Distribution:<Distribution key={current.name} data={result} field={current}/>,
       Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,
       "Time history":timeline?.samples[field] && readingCell>=0 && <Trace samples={timeline.samples[field]} index={readingCell} frame={index}
         duration={timeline.duration} unit={current.unit} seek={seek}/>,

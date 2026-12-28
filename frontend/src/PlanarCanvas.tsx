@@ -2,7 +2,7 @@ import { ChannelPaths } from "./SheathView";
 import { Swipe } from "./ResultTools";
 import { ScaleRange } from "./ScaleRange";
 import { Lab } from "./lab";
-import { numeric } from "./model";
+import { title, numeric } from "./model";
 import { Drawing } from "./drawing";
 import type { usePlanarWorkspace } from "./workspace";
 
@@ -17,7 +17,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
     ids, pick, edge, choose, highlight, inspect, target, setRegion, measuring, read, node, setDimension, fit, tool,
     snap, light, zoom, other, low, high, useLog, grid, labels, outlines, vectors, texture, flowLines, vector,
     setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
-    setTool, previous, limits
+    locked, tools, measure, setTool, previous, limits
   } = state;
   return <>
     {alternate && active && representation==="Paths" && result?.channel?.z && <ChannelPaths cells={result.cells} vertices={result.points} channel={result.channel} frame={index} width={p.w} height={p.h} depth={p.flow!.depth}/>}
@@ -26,6 +26,22 @@ export function PlanarCanvas({ state }: { state: Props }) {
       {compare && swipe && <Swipe key={runId}/>}
       {(compare ? [false, true] : [false]).map((ref) => (
         <div key={String(ref)} className="viewport">
+          {mode==="Geometry" && !p.items.length && view==="design" && !p.flow && !p.equations && !locked && !busy && tool==="select" && !measuring && (
+            <div className="first-region">
+              <svg width="66" height="46" viewBox="0 0 66 46" fill="none" stroke="currentColor">
+                <rect x="3" y="3" width="60" height="40" rx="4" strokeDasharray="4 3"/>
+                <rect x="14" y="13" width="26" height="20" rx="2" fill="currentColor" fillOpacity=".12"/>
+                <circle cx="43" cy="23" r="10" fill="currentColor" fillOpacity=".18"/>
+              </svg>
+              <strong>Draw your first region</strong>
+              <span>Choose a shape, then click or drag on the canvas.</span>
+              <div>{(["rectangle","circle","polygon"] as const).map(id=>{
+                const Icon=tools[id];
+                return <button key={id} aria-label={"Draw first " + title(id).toLowerCase()} onClick={()=>{measure(false);setTool(id);message("")}}><Icon size={16}/>{title(id)}</button>
+              })}</div>
+            </div>
+          )}
+
           {view === "result" && (compare || focus) && (
             <div className="run-label">
               {ref ? "Reference" : "Run"} {ref ? reference!.run : runId}{" "}

@@ -713,21 +713,24 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               value={study.count}
               onChange={(v) => edit((d) => (d.study.count = v))}
             />
-            <NumberBox
-              label="Target index"
-              help="Set the index near the desired mode. Zero uses 97% of the largest active index."
-              min={0}
-              max={100}
-              value={study.target}
-              onChange={(v) => edit((d) => (d.study.target = v))}
-            />
-            <Choice
-              label="Field order"
-              help="Higher orders resolve smoother fields with more unknowns per triangle. Check mode splitting on successive meshes."
-              choices={result?.opticalOrders?.includes(3) || study.order===3 ? {1:"Linear",2:"Quadratic",3:"Cubic"} : {1:"Linear",2:"Quadratic"}}
-              value={String(study.order)}
-              onChange={(v) => edit((d) => (d.study.order = Number(v)))}
-            />
+            <details className="advanced-settings">
+              <summary>Advanced settings <small>{["", "Linear", "Quadratic", "Cubic"][study.order]} order</small></summary>
+              <NumberBox
+                label="Target index"
+                help="Set the index near the desired mode. Zero uses 97% of the largest active index."
+                min={0}
+                max={100}
+                value={study.target}
+                onChange={(v) => edit((d) => (d.study.target = v))}
+              />
+              <Choice
+                label="Field order"
+                help="Higher orders resolve smoother fields with more unknowns per triangle. Check mode splitting on successive meshes."
+                choices={result?.opticalOrders?.includes(3) || study.order===3 ? {1:"Linear",2:"Quadratic",3:"Cubic"} : {1:"Linear",2:"Quadratic"}}
+                value={String(study.order)}
+                onChange={(v) => edit((d) => (d.study.order = Number(v)))}
+              />
+            </details>
           </>
         ) : (
           <div className="metric">Solution <b>Stationary</b></div>
@@ -791,6 +794,13 @@ export function ResultFields({
 }) {
   const [diagram, toggle] = useState(false);
   const options = optics.options ?? [];
+  const [query, search] = useState("");
+  useEffect(() => search(""), [run]);
+  const searchable = options.length > 5;
+  const term = searchable ? query.trim().toLowerCase() : "";
+  const visible = term ? options.filter(({index, label}) =>
+    [label, fields[index].name, fields[index].unit].some(value => value?.toLowerCase().includes(term))
+  ) : options;
   const links = stages(model,fields);
   const workflow = diagram && links.length>0;
   const temperature = field.name==="Temperature" && field.unit==="K";
@@ -803,7 +813,7 @@ export function ResultFields({
     const active = box?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (!box || !active) return;
     revealRow(box, active);
-  }, [index, run, workflow]);
+  }, [index, run, workflow, term]);
   return (
     <InspectorCard className="result-fields" tone="field" title={links.length ? "Field display" : fields.length === 1 ? "Field" : "Fields"} status={"Run " + run}>
       {links.length > 0 && <span className="path-choice">
@@ -817,8 +827,14 @@ export function ResultFields({
           <span><small>{from}</small>{fields[i].name}</span>
         </button>)}
       </div> : <>
+      {searchable && <div className="field-search">
+        <input type="search" aria-label="Filter fields" placeholder="Find a field or unit" value={query}
+          onChange={event => search(event.target.value)} />
+        <small role="status">{visible.length} / {options.length}</small>
+      </div>}
+      {!visible.length && term && <p>No matching fields. Showing {field.name}.</p>}
       {(!optics.panel || options.length>1) && <div ref={list} className="field-list" role="group" aria-label={label}>
-        {options.map(({index:i,label:title,active}) => {
+        {visible.map(({index:i,label:title,active}) => {
           const quantity=fields[i];
           const content = (
             <>

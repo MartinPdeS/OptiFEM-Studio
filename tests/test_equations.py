@@ -94,3 +94,36 @@ def test_nonlinear_pair(model):
     result=calculate(project=model,solve=True)
     for i,field in enumerate(result["fields"]):
         np.testing.assert_allclose(field["values"],i+1,atol=1e-8,rtol=0)
+
+
+def test_exchange_boundary(model):
+    """Equal conduction and film resistances give a half-temperature drop."""
+    row = model["equations"][0]
+    row["faces"][1] = dict(kind="exchange", value=1, transfer=2e6)
+    result = calculate(project=model, solve=True)
+    assert float(result["metrics"][0][1]) == pytest.approx(.25)
+    row["faces"][1]["transfer"] = 0
+    with pytest.raises(ValueError):
+        calculate(project=model, solve=True)
+
+
+def test_transient_storage(model):
+    """Compare insulated decay with backward Euler and the exact exponential."""
+    row = model["equations"][0]
+    row.update(initial=1, diffusion=1e-9, storage=2, reaction=2000)
+    row["faces"] = [dict(kind="flux", value=0) for _ in row["faces"]]
+    errors = []
+    for steps in (5, 10, 20):
+        row["evolution"] = dict(steps=steps, duration=.001)
+        result = calculate(project=model, solve=True)
+        values = np.asarray(result["fields"][0]["values"])
+        np.testing.assert_allclose(values, (1+1/steps)**(-steps), rtol=1e-8)
+        errors.append(abs(values.mean() - np.exp(-1)))
+    assert np.all(np.array(errors[1:]) < .55*np.array(errors[:-1]))
+    report = refine_study(project=model, quantity="Mean u (K)", levels=3)["data"]["refinement"]
+    assert report["temporal"][0]["steps"] == 40
+    assert report["temporal"][0]["change"] > 0
+    assert row["evolution"]["steps"] == 20
+    row["evolution"]["steps"] = 0
+    with pytest.raises(ValueError):
+        calculate(project=model, solve=True)

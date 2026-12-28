@@ -5,18 +5,19 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
   const flow={...channelDefaults,...project.flow!};
   const update=(patch:Partial<typeof flow>)=>edit(p=>{
     const next=Object.assign(p.flow!,patch);
-    if(next.wake || next.turbulent || (next.closure==="smagorinsky" && (!next.steps || !next.depth))) next.closure="newtonian";
+    if(next.wake || next.turbulent || (["smagorinsky","wale"].includes(next.closure) && (!next.steps || !next.depth))) next.closure="newtonian";
   });
   if(panel==="Materials")return <Group name="Fluid">
     <NumberBox label="Density" help="Mass per unit volume. At fixed viscosity and speed, a denser fluid has a higher Reynolds number." value={flow.density} unit="kg/m³" min={1} max={30000} onChange={density=>update({density})}/>
     <NumberBox label={flow.closure==="carreau"?"Zero-shear viscosity":"Viscosity"} help="Dynamic viscosity measures resistance to shear. Higher viscosity damps velocity differences and can suppress vortices." unit="mPa s" value={flow.viscosity} min={.01} max={1000} onChange={viscosity=>update({viscosity})}/>
     {!flow.wake && !flow.turbulent && <>
-      <Choice label="Viscosity model" value={flow.closure} choices={{newtonian:"Constant",carreau:"Carreau",mixing_length:"Mixing length",...(flow.depth && flow.steps?{smagorinsky:"LES · Smagorinsky"}:{})}} help="Carreau models shear thinning. Mixing length estimates turbulent mean stress. LES requires finite depth and startup time steps." onChange={closure=>update({closure})}/>
+      <Choice label="Viscosity model" value={flow.closure} choices={{newtonian:"Constant",carreau:"Carreau",mixing_length:"Mixing length",...(flow.depth && flow.steps?{smagorinsky:"LES · Smagorinsky",wale:"LES · WALE"}:{})}} help="Carreau models shear thinning. Mixing length estimates turbulent mean stress. LES requires finite depth and startup time steps." onChange={closure=>update({closure})}/>
       {flow.closure==="carreau" && <>
         <NumberBox label="Relaxation time" unit="ms" min={.001} max={1e6} value={flow.relaxation} onChange={relaxation=>update({relaxation})}/>
         <NumberBox label="Flow index" min={.01} max={1} value={flow.index} help="One gives constant viscosity. Smaller values increase shear thinning. The high-shear viscosity limit is zero." onChange={index=>update({index})}/>
       </>}
       {flow.closure==="mixing_length" && <NumberBox label="Mixing length" unit="µm" min={.001} max={1e5} value={flow.mixLength} onChange={mixLength=>update({mixLength})}/>}
+      {flow.closure==="wale" && <NumberBox label="WALE constant" min={.001} max={1} value={flow.wale} help="Wall-adapting local eddy viscosity uses the full velocity gradient. Refine both mesh and time step to check resolved flow." onChange={wale=>update({wale})}/>}
       {flow.closure==="smagorinsky" && <NumberBox label="Smagorinsky constant" min={.001} max={1} value={flow.smagorinsky} onChange={smagorinsky=>update({smagorinsky})}/>}
     </>}
     {flow.transport!=="none" && <NumberBox label={flow.transport==="heat"?"Thermal diffusivity":"Dye diffusivity"} value={flow.diffusivity} unit="mm²/s" min={.0001} max={10000} onChange={diffusivity=>update({diffusivity})}/>}
@@ -27,7 +28,7 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
     {(flow.wake || !!flow.steps || !!flow.particles) && <NumberBox label="Duration" unit="ms" help={flow.wake?"Sets the time span of 25 saved frames after warm-up. Longer windows show more cycles with less detail per cycle.":"Observation time for particles and startup. Tracking steps adjust automatically to the solved speed."} min={.0001} value={flow.duration} onChange={duration=>update({duration})}/>}
   </Group>;
   return <>
-    <Group name="Channel" help={flow.turbulent ? "The Cess model assumes smooth parallel walls and no obstacles. Choose Wake for changing vortices around solids." : "The fluid fills the background. Draw solid obstacles in Geometry. Keep the two ends open."}>
+    <Group name="Channel" help={flow.turbulent ? "Mean flow assumes smooth parallel walls and no obstacles. Choose Wake for changing vortices around solids." : "The fluid fills the background. Draw solid obstacles in Geometry. Keep the two ends open."}>
       {!flow.depth && !flow.steps && flow.transport==="none" && <Choice label="Flow model"
         value={flow.wake?"wake":flow.turbulent?"turbulent":"laminar"}
         choices={project.items.length && !flow.turbulent ? {laminar:"Finite element",wake:"Wake"} : {laminar:"Finite element",turbulent:"Turbulent mean",wake:"Wake"}}
@@ -48,6 +49,17 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
       </>}
     </Group>
     <Group name="Transport">
+      {flow.turbulent && <>
+        <Check label="Wall heat transfer" value={flow.wallHeating} help="Thermally developed mean flow with equal heat flux on both walls. Properties stay constant." onChange={wallHeating=>update({wallHeating})}/>
+        {flow.wallHeating && <>
+          <NumberBox label="Inlet bulk" unit="K" value={flow.inlet} min={1} max={5000} onChange={inlet=>update({inlet})}/>
+          <NumberBox label="Wall flux" unit="W/m²" value={flow.wallFlux} min={-1e9} max={1e9} help="Positive heats the fluid. Negative cools it." onChange={wallFlux=>update({wallFlux})}/>
+          <NumberBox label="Specific heat" unit="J/kg K" value={flow.specificHeat} min={1} max={1e6} onChange={specificHeat=>update({specificHeat})}/>
+          <NumberBox label="Conductivity" unit="W/m K" value={flow.fluidK} min={.001} max={1e4} onChange={fluidK=>update({fluidK})}/>
+          <NumberBox label="Turbulent Pr" value={flow.eddyPr} min={.1} max={5} onChange={eddyPr=>update({eddyPr})}/>
+          <small>Compare the outlet wall and bulk temperatures in Results. Nusselt uses twice the full gap as hydraulic diameter.</small>
+        </>}
+      </>}
       {!flow.turbulent && !flow.wake && <Choice label="Scalar" value={flow.transport} choices={{none:"None",heat:"Heat",dye:"Dye"}} help="Heat or dye travels with the fluid without changing its properties. Dye enters in the upper half." onChange={transport=>update({transport,diffusivity:transport==="dye"?.012:.143})}/>}
       {flow.transport==="heat" && <>
         <NumberBox label="Inlet temperature" unit="K" value={flow.inlet} min={1} max={5000} onChange={inlet=>update({inlet})}/>

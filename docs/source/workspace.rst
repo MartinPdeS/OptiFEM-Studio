@@ -122,9 +122,9 @@ Build a coupled study
 ---------------------
 
 Start a blank cross section or a blank volume. Open **Physics →
-Custom equations**. Each row describes a steady scalar field on the shared
+Custom equations**. Each row describes a steady or transient scalar field on the shared
 linear mesh. For field :math:`u_i` and scalar test function :math:`t`,
-Studio assembles
+Studio assembles the steady terms below.
 
 .. math::
 
@@ -132,6 +132,14 @@ Studio assembles
    t \left( b_i \cdot \nabla u_i + a_i u_i +
    \sum_{j\ne i} c_{ij} u_j \right)\,d\Omega
    = \int_\Omega t f_i\,d\Omega + \int_{\Gamma_N} t g_i\,d\Gamma .
+
+For **Transient**, Studio adds the storage term
+:math:`\int_\Omega t s_i \partial_t u_i\,d\Omega` on the left.
+Set a shared duration in seconds and a positive storage coefficient per field.
+Adaptive checks double the time steps on the last mesh and compare the final
+fields. For **Exchange** boundaries, choose ambient value and positive
+transfer coefficient h. This sets :math:`g_i=h(u_\mathrm{ambient}-u_i)`.
+See :doc:`examples` for the two-field exchange and tracer cases.
 
 Use SI coefficients even though geometry dimensions are shown in µm.
 For a dimensionless concentration, D is in m²/s, drift b in m/s,

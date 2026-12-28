@@ -206,3 +206,41 @@ def test_solved_manipulation(channel,forcing):
     channel["flow"].update(depth=50,layers=2,particles=3,diameter=2,particleDensity=1000,density=1000,duration=10,forcing=forcing)
     result=calculate(project=channel,solve=True)
     assert dict(result["observables"])["Peak force density (N/m³)"]>0
+
+
+
+def test_turbulent_cooling(channel):
+    """The two walls remove the same power for different eddy Prandtl numbers."""
+    from inspect import signature
+    import OptiFEM as fem
+    if "wall_flux" not in signature(fem.turbulent_channel).parameters:
+        pytest.skip("Requires turbulent heating")
+    channel.update(items=[], w=40000, h=10000, study=dict(res=48))
+    channel["flow"].update(turbulent=True, wallHeating=True, wallFlux=-40000, inlet=340, particles=0)
+    temperatures = []
+    for pr in (.7, 1.1):
+        channel["flow"]["eddyPr"] = pr
+        result = calculate(project=channel, solve=True)
+        metrics = dict(result["observables"])
+        bulk = metrics["Outlet bulk temperature (K)"]
+        wall = metrics["Outlet wall temperature (K)"]
+        assert wall < bulk < 340
+        assert (340 - bulk) * 4180 * .01 * metrics["Mean bulk speed (mm/s)"] == pytest.approx(3200)
+        temperatures.append(wall)
+    assert temperatures[0] > temperatures[1]
+
+
+def test_wale_startup(channel):
+    """Ensure the WALE channel runs in 3D and only during startup."""
+    from inspect import signature
+    import OptiFEM as fem
+    if "gradient" not in signature(fem.FlowClosure.viscosity).parameters:
+        pytest.skip("Requires WALE")
+    channel.update(items=[], study=dict(res=16))
+    channel["flow"].update(depth=80, layers=4, closure="wale", particles=0, speed=100, duration=4, steps=8, viscosity=.5)
+    result = calculate(project=channel, solve=True)
+    assert len(result["channel"]["frames"]) == 9
+    assert 0 < dict(result["observables"])["Final peak eddy viscosity ratio"] < .1
+    channel["flow"]["steps"] = 0
+    with pytest.raises(ValueError, match="Startup"):
+        calculate(project=channel, solve=True)

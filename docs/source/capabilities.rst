@@ -2,7 +2,7 @@ Capability matrix
 =================
 
 This inventory covers six repositories. The versions identify the tagged baselines.
-Studio 0.32 requires the OptiFEM 0.36 series for two-level Schwarz solves
+Studio 0.33 requires the OptiFEM 0.37 series for turbulent channel heat transfer
 and filtered material design. See :doc:`engineering` for operating instructions and limits.
 
 Evidence levels

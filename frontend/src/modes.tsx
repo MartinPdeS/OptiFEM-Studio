@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { modeLabel } from "./modeLabel";
 import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
@@ -39,8 +40,9 @@ export function Modes({
         const Icon = icons[i];
         const label = modeLabel(name);
         return (
+          <Fragment key={name}>
+          {(i===0||i===3||i===5) && <div className="waypoint">{i===0?"Model":i===3?"Compute":"Analyze"}</div>}
           <button
-            key={name}
             aria-label={label}
             title={label}
             data-view={name === "Geometry" ? "design" : name === "Results" ? "result" : name.toLowerCase()}
@@ -63,7 +65,7 @@ export function Modes({
           >
             <Icon aria-hidden="true" />
             <span>{label}</span>
-          </button>
+          </button></Fragment>
         );
       })}
       {children}

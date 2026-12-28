@@ -423,3 +423,5 @@ import "./workspaceTabs.css";
 import "./navigation.css";
 
 import "./inspectorCards.css";
+
+import "./workspaceDesign.css";

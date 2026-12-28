@@ -12,7 +12,7 @@ for (const [name] of catalog) {
     assert.equal(model.items.length, 0);
     assert.equal(model.transient.steps, 40);
     assert.throws(() => parse({...model, transient: {...model.transient, steps: 0}}));
-  } else if (name==="Heated microchannel" || name==="Channel startup" || name==="Turbulent channel") {
+  } else if (name==="Heated microchannel" || name==="Channel startup" || name==="Turbulent channel" || name==="Turbulent cooling plate" || name==="Duct closure comparison") {
     assert.equal(model.items.length,0);
     assert.ok(model.flow.speed>0);
     assert.throws(()=>parse({...model,flow:{...model.flow,transport:"invalid"}}));

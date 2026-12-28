@@ -843,10 +843,12 @@ def test_step_fit_validation():
     from optifem_studio.assembly import _fit_controls
 
     controls = dict(profile=0, rim=12, trim=0, passes=3, verification="strict", witness=1)
-    for override in [dict(profile=13), dict(trim=True), dict(rim=-1), dict(passes=4), dict(witness=0),
+    for override in [dict(gap=True), dict(optimize=6), dict(profile=13), dict(trim=True), dict(rim=-1), dict(passes=4), dict(witness=0),
                      dict(verification="typo"), dict(witness=250), dict(unrecognized=1)]:
         with pytest.raises(ValueError):
             _fit_controls(controls | override, 1e-6)
+    args, passes = _fit_controls(controls | dict(gap=3, optimize=2), 1e-6)
+    assert args["local_gaps"] and args["gap_intervals"] == 3 and args["optimize_passes"] == 2 and passes == 3
     assert _fit_controls(None, 1e-6) == ({}, 1)
 
 
@@ -864,3 +866,28 @@ def test_run_record(blank_project):
                 assert record["observables"]["Joule power (W/m)"]==pytest.approx(8)
         for study in ({"operation":"inverse"},{"operation":"unknown"},{"operation":"solve","invalid":True}):
             assert client.post("/api/section/study", json=dict(model=blank_project,study=study)).status_code==400
+
+
+def test_step_gap_sizing(tmp_path):
+    """Refine facing solids and reject excessive refinement before generation."""
+    pytest.importorskip("gmsh")
+    from OptiFEM import CAD
+    from optifem_studio.assembly import inspect_step
+
+    if not hasattr(CAD, "clearances"):
+        pytest.skip("Requires local gap sizing")
+    fit = dict(profile=0, rim=0, trim=0, passes=1, verification="sampled", witness=0, gap=2, optimize=1)
+    options = dict(spacing=400, curvature=12, tolerance=1, bonds=[], fit=fit)
+    for gap in (0.25, 0.01):
+        source = tmp_path / f"gap-{gap}.step"
+        with CAD(unit=1e-3) as cad:
+            for x in (0, 1 + gap):
+                cad.occ.addBox(x, 0, 0, 1, 1, 1)
+            cad.export_step(path=source)
+        if gap == 0.25:
+            mesh = inspect_step(source=source, settings=options)["mesh"]
+            assert set(mesh["labels"]) == {1, 2} and not mesh["contacts"]
+            assert mesh["minimum"] > 0
+        else:
+            with pytest.raises(ValueError, match="Gap target"):
+                inspect_step(source=source, settings=options)

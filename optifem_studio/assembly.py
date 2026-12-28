@@ -182,11 +182,11 @@ def _fit_controls(options, spacing_m):
     """Translate the optional STEP study controls into bounded engine arguments."""
     if options is None:
         return {}, 1
-    if not isinstance(options, dict) or set(options) != {"profile", "rim", "trim", "passes", "verification", "witness"}:
+    if not isinstance(options, dict) or set(options) - {"gap", "optimize"} != {"profile", "rim", "trim", "passes", "verification", "witness"}:
         raise ValueError("Check STEP sizing and verification options.")
-    limits = {"profile": (0, 12), "rim": (0, 100), "trim": (0, 24), "passes": (1, 3)}
+    limits = {"gap": (0, 6), "optimize": (0, 5), "profile": (0, 12), "rim": (0, 100), "trim": (0, 24), "passes": (1, 3)}
     for name, (low, high) in limits.items():
-        value = options[name]
+        value = options.get(name, 0)
         if type(value) is not int or not low <= value <= high:
             raise ValueError(f"Use an integer from {low} to {high} for {name}.")
     mode = options["verification"]
@@ -203,6 +203,10 @@ def _fit_controls(options, spacing_m):
     for key, name in (("profile", "profile_intervals"), ("rim", "rim_ratio"), ("trim", "trim_intervals")):
         if options[key]:
             args[name] = options[key]
+    if options.get("gap"):
+        args.update(gap_intervals=options["gap"], local_gaps=True)
+    if options.get("optimize"):
+        args["optimize_passes"] = options["optimize"]
     return args, options["passes"]
 
 
@@ -240,9 +244,18 @@ def _mesh_request(model, settings):
     if "fit" in settings and not isinstance(settings["fit"], dict):
         raise ValueError("Check STEP fit options.")
     controls, passes = _fit_controls(settings.get("fit"), spacing_m)
+    tags = dict(zip(names, model.tags, strict=True))
+    intervals = controls.get("gap_intervals")
+    if intervals:
+        if not hasattr(model.cad, "clearances"):
+            raise ValueError("Update OptiFEM for local gap sizing.")
+        cutoff = spacing_m * intervals / model.cad.unit
+        for pair in model.cad.clearances(regions={n: [tag] for n, tag in tags.items()}, cutoff=cutoff):
+            if 0 < pair["distance"] < cutoff / 32:
+                raise ValueError("Gap target below 1/32 of global spacing. Reduce gap intervals or disable gap sizing.")
     args = dict(contacts=sorted(bonds), curvature=curvature, volume_rtol=tolerance/100,
                 face_rtol=tolerance/100, max_deviation=spacing_m/4, max_cells=75000, **controls)
-    return dict(zip(names, model.tags, strict=True)), args, passes
+    return tags, args, passes
 
 
 def _mesh_data(result, names, thermal, args, attempts):

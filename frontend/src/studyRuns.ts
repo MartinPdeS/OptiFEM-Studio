@@ -17,6 +17,7 @@ export type Run = {
   reused?: number;
   revision?: number;
   memoryOnly?: boolean;
+  imported?: boolean;
 };
 type Entry = { id: string; index: number; sample: Sample };
 type Job = { run: Run; controller: AbortController };
@@ -311,7 +312,7 @@ export function enqueue(
         const spec = identity(plan);
         const candidate = (await runs()).find(
           (r) =>
-            r.state === "Completed" &&
+            r.state === "Completed" && !r.imported &&
             r.id !== run.id &&
             JSON.stringify(r.runtime) === JSON.stringify(runtime) &&
             identity(r.plan) === spec,
@@ -423,4 +424,12 @@ export function enqueue(
   // Cancelling a waiting job must not let later jobs jump past the running one.
   queue = Promise.allSettled([preceding, task]).then(() => {});
   return task;
+}
+
+export async function importTable(plan: Plan, rows: Sample[], runtime: Run["runtime"], seconds: number) {
+  const id = crypto.randomUUID();
+  const run: Run = { id, plan: structuredClone(plan), runtime, started: Date.now(), imported: true,
+    count: rows.length, total: rows.length, state: "Completed", elapsed: seconds * 1000 };
+  await checkpoint(run, rows.map((sample, index) => ({ id, index, sample })));
+  return run;
 }

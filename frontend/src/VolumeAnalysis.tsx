@@ -127,7 +127,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
       panels={{
         Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,
-        Distribution:<Distribution data={run.data} field={field}/>,
+        Distribution:<Distribution key={field.name} data={run.data} field={field}/>,
         Polarization:run.data.ports && <Polarization data={run.data} probe={probes.at(-1)}/>,
         Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit="K"/>,
         "Time history":trace && timeline && <section>

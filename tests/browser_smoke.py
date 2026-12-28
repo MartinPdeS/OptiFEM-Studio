@@ -410,6 +410,10 @@ def test_study_dashboard_layout(*, page):
         layout.select_option(name)
         assert slots.count() == count
     slots.nth(1).get_by_title("Panel settings").click()
+    builder.get_by_label("Tall", exact=True).check()
+    builder.get_by_label("Full row", exact=True).check()
+    assert slots.nth(1).get_attribute("data-tall") == "true"
+    builder.get_by_label("Full row", exact=True).uncheck()
     builder.get_by_label("Plot title").fill("Temperature")
     slots.nth(1).get_by_title("Duplicate").click()
     builder.get_by_label("Plot title").fill("Distribution")
@@ -430,6 +434,7 @@ def test_study_dashboard_layout(*, page):
         builder.get_by_role("button", name="Export study").click()
     saved = json.loads(exported.value.path().read_text())
     assert saved["layout"] == "Grid"
+    assert saved["plots"][1]["tall"]
     assert saved["plots"][3]["view"]["palette"] == "Viridis"
     assert [plot["title"] for plot in saved["plots"][1:3]] == ["Temperature", "Distribution"]
     builder.get_by_role("button", name="Open study", exact=True).click()
@@ -993,6 +998,44 @@ def test_archived_laboratory(*, page):
     page.get_by_role("button", name="Mach–Zehnder interferometer", exact=True).click()
     page.locator(".response-chart").wait_for()
     page.get_by_role("button", name="Back to gallery").click()
+
+
+def test_guided_workspace(*, page):
+    """Start from the gallery, draw in each editor and inspect a solved field."""
+    page.goto(url.split("?")[0])
+    page.get_by_label("Search examples").fill("unmatched")
+    page.get_by_role("button", name="First simulations").click()
+    assert page.locator(".home-grid > .example-entry").count() == 6
+    page.get_by_role("button", name="New 2D drawing").click()
+    page.locator(".first-region button").first.click()
+    page.locator("#canvas").click()
+    assert not page.locator(".first-region").count()
+    page.goto(url + "&example=Blank%20volume")
+    page.locator(".first-solid button").first.click()
+    assert not page.locator(".first-solid").count()
+    page.goto(url + "&example=Melting%20fuse%20film")
+    page.locator("[data-view=materials]").click()
+    page.get_by_role("button", name="Material library", exact=True).click()
+    page.get_by_label("Search materials").fill("Copper")
+    assert "401" in page.locator(".property-preview").first.inner_text()
+    page.get_by_label("Close dialog").click()
+    page.locator("[data-view=study]").click()
+    advanced = page.locator(".advanced-settings")
+    assert advanced.get_attribute("open") is None
+    advanced.locator("summary").click()
+    assert advanced.get_by_label("Worker count").is_visible()
+    page.locator(".bar .primary").click()
+    search = page.get_by_label("Filter fields")
+    search.wait_for(timeout=60000)
+    search.fill("fraction")
+    fields = page.locator(".field-list button")
+    assert fields.count() == 1
+    fields.click()
+    search.fill("no match")
+    page.get_by_text("No matching fields. Showing Liquid fraction.").wait_for()
+    search.clear()
+    assert fields.count() > 5
+    assert page.locator(".field-list [aria-pressed=true]").inner_text().startswith("Liquid fraction")
 
 
 def test_home(*, page):
@@ -1940,7 +1983,7 @@ def test_editor_workflows(*, page):
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
-            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.firstElementChild.getBoundingClientRect().top)""")
+            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.querySelector("[data-view]").getBoundingClientRect().top)""")
         assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Study"]
         page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
@@ -1951,8 +1994,8 @@ def test_editor_workflows(*, page):
 
 def test_picking(*, browser, errors):
     """Exercise picking."""
-    # Keep the calibrated 1298 px canvas beside the 88 px labeled navigation.
-    comb = browser.new_page(viewport={"width": 1298 + 88, "height": 712})
+    # Keep the calibrated 1298 px canvas beside the 154 px grouped navigation.
+    comb = browser.new_page(viewport={"width": 1298 + 154, "height": 712})
     comb.on("pageerror", lambda error: errors.append(str(error)))
     comb.goto(url + "&example=Comb%20capacitor")
     viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
@@ -2219,10 +2262,12 @@ def test_equation_archives(*, page):
             page.locator(".work-modes [data-view=physics]").click()
             page.locator(".physics-actions > button").last.click()
             pane = page.get_by_role("dialog")
-            face = pane.get_by_role("group", name="Boundary condition −X")
-            face.get_by_role("button", name="Flux").click()
-            assert face.get_by_role("button", name="Flux").get_attribute("aria-pressed") == "true"
-            face.get_by_role("button", name="Fixed").click()
+            face = pane.get_by_label("Boundary condition −X", exact=True)
+            face.select_option("flux")
+            assert face.input_value() == "flux"
+            face.select_option("exchange")
+            pane.get_by_label("Transfer h −X").fill("250")
+            face.select_option("fixed")
             boundary = pane.get_by_label("Boundary value +X", exact=True)
             pane.get_by_text("Nonlinear source",exact=True).click()
             pane.get_by_label("Nonlinear source",exact=True).fill("-k1*u**2")
@@ -2273,6 +2318,13 @@ def test_heat_pulses(*, page):
     final_frame = viewport.screenshot(animations="disabled")
     page.get_by_role("button", name="Distribution", exact=True).click()
     page.get_by_role("button", name="Export distribution").wait_for()
+    page.get_by_label("Histogram bins").select_option("16")
+    page.get_by_label("Field threshold").fill("0")
+    assert "100% of area" in page.locator(".measure-grid").inner_text()
+    with page.expect_download() as exported:
+        page.get_by_role("button", name="Export distribution").click()
+    bins = list(csv.DictReader(exported.value.path().read_text().splitlines()))
+    assert len(bins) == 16 and sum(float(b["area_fraction"]) for b in bins) == pytest.approx(1)
     page.get_by_role("button", name="Distribution", exact=True).click()
     page.get_by_role("button", name="Play", exact=True).click()
     page.wait_for_function("document.querySelector('.time-strip input').valueAsNumber < 40")
@@ -3230,6 +3282,8 @@ def test_study_destinations(*, page):
     assert page.get_by_role("button", name="Solve", exact=True).is_visible()
     assert panel.locator(".study-modes button").all_inner_texts() == ["Steady", "Transient"]
     open_editor_tool(page, "Sweep and inspect fields")
+    # The opener processes the tool request asynchronously after the child tab closes.
+    panel.locator(".study-modes").get_by_role("button", name="Sweep", exact=True).wait_for()
     assert panel.locator(".study-modes [aria-pressed=true]").inner_text() == "Sweep"
 
 
@@ -3674,6 +3728,8 @@ def test_step_profile_fit(*, page, tmp_path):
     change("Target spacing", "800")
     change("Segments per circle", "8")
     panel.get_by_text("Local sizing and verification", exact=True).click()
+    change("Gap intervals", "3")
+    change("Quality passes", "2")
     change("Rim ratio", "12")
     change("Maximum fit passes", "3")
     panel.get_by_label("STEP verification").select_option("strict")
@@ -3688,6 +3744,10 @@ def test_step_profile_fit(*, page, tmp_path):
     portable["solids"][0]["center"][1] += 1e-20
     study.write_text(json.dumps(portable))
     upload.set_input_files(study)
+    assert panel.get_by_label("Gap intervals").input_value() == "3"
+    assert panel.get_by_label("Quality passes").input_value() == "2"
+    change("Gap intervals", "0")
+    change("Quality passes", "0")
     assert panel.get_by_label("Rim ratio").input_value() == "12"
     assert panel.get_by_label("STEP verification").input_value() == "strict"
     generate.click()
@@ -3736,3 +3796,123 @@ def test_schwarz_workspace(*, page):
     assert "Sink temperature" in page.locator(".run-inputs").inner_text()
     page.get_by_text("Solver diagnostics", exact=True).click()
     page.get_by_text("Compute · CPU · float64 · Two-level Schwarz", exact=True).wait_for(timeout=5000)
+
+
+@pytest.mark.parametrize("slug", ["current-bottleneck", "thermal-vias"])
+def test_python_exchange(page, tmp_path, slug):
+    """Run a real exported design, reject wrong coordinates and inspect linked figures."""
+    from optifem_studio.automation import read_table, run_design, write_table
+
+    page.goto(url.split("?")[0] + "?study=" + slug)
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("5")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Python", exact=True).click()
+    with page.expect_download() as exported:
+        builder.get_by_text("Download design.json", exact=True).click()
+    design = read_table(exported.value.path())
+    assert len(design["cases"]) == 5
+    table = run_design(design, tmp_path)
+    output = tmp_path / "results.json"
+    write_table(table, output)
+    table["rows"][0]["point"] = {}
+    write_table(table, tmp_path / "wrong.json")
+    upload = builder.get_by_label("Import Python results")
+    upload.set_input_files(tmp_path / "wrong.json")
+    builder.get_by_text("Inputs differ at sample", exact=False).wait_for()
+    upload.set_input_files(output)
+    builder.get_by_text("Completed 5 samples", exact=True).wait_for()
+    builder.locator(".study-tabs").get_by_role("button", name="Explore", exact=True).click()
+    dialog = builder.get_by_role("dialog", name="Analyze samples")
+    dialog.get_by_text("+ Reading", exact=True).click()
+    dialog.get_by_label("Linear fit").check()
+    dialog.get_by_label("Next visible sample").click()
+    dialog.get_by_text("Δ from #2", exact=True).click()
+    assert dialog.locator("tbody tr").count() == 2
+    assert dialog.locator("tbody tr td:nth-child(2)").all_inner_texts() == ["0", "0"]
+    chart = dialog.locator("svg")
+    box = chart.bounding_box()
+    page.mouse.move(box["x"] + box["width"] * .32, box["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .76, box["y"] + 100, steps=4)
+    page.mouse.up()
+    dialog.get_by_text("3 / 5 samples", exact=True).wait_for()
+    for label in ["SVG", "PNG", "visible CSV"]:
+        with page.expect_download() as saved:
+            dialog.get_by_text("Save " + label, exact=True).click()
+        data = saved.value.path().read_bytes()
+        if label == "SVG":
+            assert b"data-cursor" not in data and b"3 samples" in data
+        elif label == "PNG":
+            assert data.startswith(b"\x89PNG") and int.from_bytes(data[16:20], "big") == 2760
+        else:
+            assert len(data.splitlines()) == 4
+    dialog.get_by_text("Reset range", exact=True).click()
+    page.set_viewport_size({"width": 390, "height": 810})
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert dialog.locator(".analysis-canvas").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.keyboard.press("Escape")
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.get_by_text("Python import", exact=False).first.wait_for()
+
+
+def test_study_camera_link(page):
+    """The duplicated view follows the shared camera only when explicitly linked."""
+    page.goto(url.split("?")[0] + "?study=thermal-vias")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    panels = builder.locator(".plot-slot")
+    panels.first.get_by_title("Duplicate").click()
+    link = builder.get_by_label("Link 3D camera")
+    assert not link.is_checked()
+    link.check()
+    camera = panels.last.locator(".study-cad canvas").first
+    camera.wait_for()
+    page.wait_for_timeout(450)
+    before = camera.screenshot()
+    panels.first.get_by_title("Look along x").click()
+    page.wait_for_timeout(550)
+    after = camera.screenshot()
+    assert before != after
+    link.uncheck()
+    page.wait_for_timeout(450)
+    independent = camera.screenshot()
+    panels.first.get_by_title("Look along z").click()
+    page.wait_for_timeout(550)
+    assert camera.screenshot() == independent
+
+
+def test_physics_builder(*, page):
+    """Edit a transient pair and verify the linear link in the saved draft."""
+    page.goto(url.split("?")[0] + "?example=Two-stage%20signal%20spread")
+    page.locator(".work-modes [data-view=physics]").click()
+    page.locator(".physics-actions > button").last.click()
+    pane = page.get_by_role("dialog")
+    pane.get_by_label("Physics template").select_option("transfer")
+    pane.get_by_text("Replace draft", exact=True).click()
+    pane.get_by_role("button", name="Connect u to v").click()
+    pane.get_by_label("Linear coefficient · u → v").fill("-750")
+    assert "-750" in pane.get_by_role("button", name="Connect u to v").inner_text()
+    for width in (390, 1440):
+        page.set_viewport_size(dict(width=width, height=920))
+        assert pane.evaluate("(el)=>el.scrollWidth <= el.clientWidth+2")
+    pane.get_by_text("Apply equations", exact=True).click()
+    page.locator("#solve").click()
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+
+
+def test_turbulent_and_melting_examples(*, page):
+    """Inspect heat transfer settings and solve both examples in Studio."""
+    page.goto(url.split("?")[0] + "?example=Turbulent%20cooling%20plate")
+    page.locator(".work-modes [data-view=physics]").click()
+    assert page.get_by_label("Wall heat transfer", exact=True).is_checked()
+    page.locator("#solve").click()
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.goto(url + "&example=Melting%20fuse%20film")
+    page.locator(".work-modes [data-view=materials]").click()
+    page.get_by_role("region", name="Material regions").get_by_role("button", name="Resistive film", exact=True).click()
+    assert page.get_by_label("Thermal transition", exact=True).is_checked()
+    page.locator(".bar .primary").click()
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=60000)

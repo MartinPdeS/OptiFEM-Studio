@@ -912,6 +912,8 @@ assert.equal(spectrum([1,1,1,1],3)[0].amplitude,0);
 assert.equal(spectrum([2,-2,2,-2],3)[1].amplitude,2);
 const weighted=distribution({volumes:[1,3],cells:[[0,1,2,3],[0,1,2,3]],points:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]]},{cellValues:[1,3]});
 assert.equal(weighted.bins.at(-1),.75);
+assert.deepEqual(weighted.quantiles,[1,3,3]);
+assert.equal(weighted.total,4);
 assert.equal(weighted.rms,Math.sqrt(7));
 assert.deepEqual(weighted.position,[.25,.25,.25]);
 

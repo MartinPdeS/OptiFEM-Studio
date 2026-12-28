@@ -1053,7 +1053,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=1 if reuse_bias else voltage)
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
-        history, flux, bias, residual, iterations = thermal_history(
+        history, flux, bias, residual, iterations, properties = thermal_history(
             project=project,
             heat=heat,
             electric=electric if mode == "joule" else None,
@@ -1073,6 +1073,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             result.setdefault("boundaryError", {})["K"] = mismatch
         result["compute"] = "CPU · backward Euler"
         display(name="Temperature", unit="K", values=history[-1], nodal=True)
+        for name, (unit, values) in properties.items():
+            display(name=name, unit=unit, values=values)
         if deposition is not None:
             display(name="Imported heating", unit="W/m³", values=absorbed)
         display(name="Heat flux", unit="W/m²", values=np.linalg.norm(flux, axis=1), vectors=flux)
@@ -1083,6 +1085,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
                 ["Max iterations per step", iterations],
             ]
         )
+        if properties:
+            metrics.append(["Peak liquid fraction", float(properties["Liquid fraction"][1].max())])
     elif mode in ("static", "current", "joule"):
         if mode == "joule" and project.get("feedback") is not None:
             from OptiFEM.feedback import electrothermal

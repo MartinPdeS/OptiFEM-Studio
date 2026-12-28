@@ -39,6 +39,7 @@ VOLUME_SECTIONS = {
     "Quadrupole electrodes": (2, 0, 1, 0),
     "Concentric capacitor": (2, 0, 1, 0),
     "Via array": (2, 0, 1, 0),
+    "Melting fuse film": (1, 0, 2, 0),
     "Fuse link": (2, 0, 1, 0),
 }
 
@@ -156,7 +157,9 @@ if __name__ == "__main__":
         else:
             name = model["name"]
             # Offline grids leave the editable starting project unchanged.
-            if not model["physics"]["optical"] and not any(k in model for k in ("equations", "transient")):
+            if model.get("flow", {}).get("depth"):
+                model["study"]["res"] = max(model["study"]["res"], 24)
+            elif not model["physics"]["optical"] and not any(k in model for k in ("equations", "transient")):
                 model["study"]["res"] = max(model["study"]["res"], 64 if "flow" in model else 128)
             elif model["physics"]["optical"]:
                 model["study"]["res"] = max(model["study"]["res"], 36 if model["study"]["order"] == 2 else 52)
@@ -169,9 +172,11 @@ if __name__ == "__main__":
             physics = model["physics"]
             if "flow" in model:
                 quantity="Vorticity" if model["flow"].get("wake") else {"none":"Speed","heat":"Temperature","dye":"Dye fraction"}[model["flow"]["transport"]]
-            elif name == "Diffusion relay":
+                if model["flow"].get("wallHeating"):
+                    quantity = "Temperature"
+            elif name in ("Diffusion relay", "Two-stage signal spread"):
                 quantity = "Signal"
-            elif name in ("Drifting plume", "Reactive screen"):
+            elif name in ("Drifting plume", "Reactive screen", "Tracer capture wall"):
                 quantity = "Tracer"
             elif name in ("Current bottleneck", "Serpentine heater"):
                 quantity = "Joule heating"
@@ -311,6 +316,8 @@ if __name__ == "__main__":
             "scattering": "|E scattered|",
             "wave": "Re Ey" if name == "Empty TEM guide" else "|E|",
         }[model["physics"]]
+        if name == "Melting fuse film":
+            quantity = "Temperature"
         blank = name == "Blank volume"
         data = calculate(project=model, solve=not blank)
         field = (

@@ -2,7 +2,8 @@ import {exampleData, loadExample} from "./exampleData";
 import { Project, Point } from "./model";
 
 export type Vec = [number, number, number];
-export type Medium = { capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
+export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
+export type Medium = { transition?:typeof transitionDefaults; capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
 export type NamedPlane = { body: string; bodyId?: string; plane: string };
 export type Patch = { meshId: string; region?: number; faces: Vec[] };
@@ -260,6 +261,9 @@ export function parseVolume(input: unknown): Volume {
   }
   const vector = (v: Vec) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   const medium = (m: Medium) =>
+    (m.transition===undefined || (!!m.transition && Object.keys(transitionDefaults).every(k=>Number.isFinite(m.transition![k as keyof typeof transitionDefaults])) &&
+      m.transition.midpoint>=1 && m.transition.width>=.01 && m.transition.latent_heat>=0 && m.transition.hot_ratio>0 &&
+      m.transition.relaxation_time>=0 && m.transition.relaxed_ratio>0 && (m.transition.relaxation_time>0 || m.transition.relaxed_ratio===1))) &&
     (m.capacity===undefined || (Number.isFinite(m.capacity) && m.capacity>=1 && m.capacity<=1e12)) &&
     (m.thermalSlope===undefined || (Number.isFinite(m.thermalSlope) && Math.abs(m.thermalSlope)<=1)) &&
     (m.alpha===undefined || (Number.isFinite(m.alpha) && Math.abs(m.alpha)<=1)) && Object.keys(preset("Blank volume").bg).every((key) => Number.isFinite(m[key as keyof Medium]));

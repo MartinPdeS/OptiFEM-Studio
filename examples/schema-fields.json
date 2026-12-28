@@ -137,5 +137,20 @@
   "center_micrometers": "center",
   "size_micrometers": "size",
   "wavelength_nanometers": "wavelength",
-  "wavelength_micrometers": "wavelength"
+  "wavelength_micrometers": "wavelength",
+  "wall_heating": "wallHeating",
+  "wall_flux": "wallFlux",
+  "specific_heat": "specificHeat",
+  "fluid_conductivity": "fluidK",
+  "turbulent_prandtl": "eddyPr",
+  "transition": "transition",
+  "midpoint": "midpoint",
+  "width": "width",
+  "latent_heat": "latent_heat",
+  "hot_ratio": "hot_ratio",
+  "relaxation_time": "relaxation_time",
+  "relaxed_ratio": "relaxed_ratio",
+  "evolution": "evolution",
+  "storage": "storage",
+  "transfer": "transfer"
 }

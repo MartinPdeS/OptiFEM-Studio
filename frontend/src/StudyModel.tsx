@@ -260,7 +260,7 @@ export function StudyModel({
           <small>
             {busy
               ? "Waiting for the current calculation…"
-              : "Inspect these inputs without replacing your study results."}
+              : "Compute one sample independently of the full run."}
           </small>
           <button disabled={busy} onClick={() => load(mesh ? "mesh" : "solve")}>
             {mesh ? "Build mesh" : "Solve for field"}

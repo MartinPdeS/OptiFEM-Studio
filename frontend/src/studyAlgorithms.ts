@@ -44,6 +44,8 @@ export type Plot = {
   maxX?: boolean;
   maxY?: boolean;
   wide?: boolean;
+  tall?: boolean;
+  linkCamera?: boolean;
 };
 export type Settings = {
   strategy?: Strategy;
@@ -123,7 +125,7 @@ export function checkSettings(p: Plan) {
       (plot.unit !== undefined && (!text(plot.unit) || plot.unit.length > 32)) ||
       (plot.curve !== undefined && !text(plot.curve)) ||
       (plot.second !== undefined && !text(plot.second)) ||
-      [plot.maxX, plot.maxY, plot.wide].some((v) => v !== undefined && typeof v !== "boolean") ||
+      [plot.maxX, plot.maxY, plot.wide, plot.tall, plot.linkCamera].some((v) => v !== undefined && typeof v !== "boolean") ||
       (plot.band !== undefined && plot.band < 0) ||
       !plots.includes(plot.kind) ||
       !text(plot.x) ||

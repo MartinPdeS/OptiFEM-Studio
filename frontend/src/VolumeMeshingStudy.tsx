@@ -150,15 +150,18 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
                 }}
                 onChange={(v) => edit((d) => (d.compute = v as Volume["compute"]))}
               />
-              <NumberBox
-                label="CPU workers"
-                help="Choose how many CPU workers can share assembly. A single source may use fewer workers."
-                value={p.workers!}
-                min={1}
-                max={64}
-                integer
-                onChange={(v) => edit((d) => (d.workers = v))}
-              />
+              <details className="advanced-settings">
+                <summary>Advanced settings <small><span>CPU workers</span> · {p.workers}</small></summary>
+                <NumberBox
+                  label="Worker count"
+                  help="Choose how many CPU workers can share assembly. A single source may use fewer workers."
+                  value={p.workers!}
+                  min={1}
+                  max={64}
+                  integer
+                  onChange={(v) => edit((d) => (d.workers = v))}
+                />
+              </details>
             </>
           )}
           {(wave || scattering) && (

@@ -36,7 +36,7 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
-export const channelDefaults = {turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const channelDefaults = {wallHeating:false,wallFlux:10000,specificHeat:4180,fluidK:.6,eddyPr:.85,turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,wale:.5,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export const studyDefaults = {
   kind: "measure", region: "", incident: 1, modeA: 1, modeB: 2,
   steps: 10, samples: 1, end: 1100, first: 70, last: 30, radius: 130,

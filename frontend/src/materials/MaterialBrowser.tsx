@@ -163,7 +163,7 @@ export function Library({
                   <input
                     autoFocus type="search"
                     aria-label="Search materials"
-                    placeholder="Search name or formula"
+                    placeholder="Name, formula or family"
                     value={query}
                     onChange={(e) => {
                       search(e.target.value);
@@ -193,6 +193,7 @@ export function Library({
                       </button>
                     </div>
                   )}
+                  {query && <small className="match-count" role="status">{matches.length} found · {eligible.length} suitable for this study</small>}
                   <div className="catalog-list" key={query + compatible}>
                     {!list.length && (
                       <p>
@@ -221,6 +222,16 @@ export function Library({
                           >
                             {entry.name}
                             <small>{entry.formula}</small>
+                            {study.fields.length > 0 && <span className="property-preview">
+                              {study.fields.map(key => {
+                                const range = key === "n" && opticalRange(entry);
+                                if (range && (study.nm < range[0] || study.nm > range[1])) return null;
+                                const value = key === "n" ? sample(entry, study.nm)?.n : entry[key];
+                                if (value == null || !Number.isFinite(value)) return null;
+                                const [symbol, unit] = {n:["n", ""], k:["k", " W/(m·K)"], sigma:["σ", " S/m"], eps:["εᵣ", ""]}[key];
+                                return <span key={key}>{symbol} {Number(value.toPrecision(4))}{unit}</span>;
+                              })}
+                            </span>}
                           </button>
                         </div>
                       );

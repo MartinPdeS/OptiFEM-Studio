@@ -217,7 +217,7 @@ export function unavailable(item: Reference, study: Study) {
 }
 
 // Only change the selected physics. Preserve heat sources and all other region settings.
-export function applyReference<T extends Partial<Material> & { thermalSlope?: number }>(
+export function applyReference<T extends Partial<Material> & { thermalSlope?: number; transition?:unknown }>(
   base: T,
   item: Reference,
   study: Study,
@@ -237,6 +237,7 @@ export function applyReference<T extends Partial<Material> & { thermalSlope?: nu
     next.k = item.k;
     next.capacity = item.capacity;
     delete next.thermalSlope;
+    delete next.transition;
   }
   if (study.fields.includes("sigma")) {
     next.sigma = item.sigma;

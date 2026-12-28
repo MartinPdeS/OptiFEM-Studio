@@ -48,7 +48,7 @@ def solve_channel(*, space, labels, config, result, progress):
     options = {}
     closure = config.get("closure", "newtonian")
     if closure != "newtonian":
-        if wake or turbulent or closure not in ("carreau", "mixing_length", "smagorinsky"):
+        if wake or turbulent or closure not in ("carreau", "mixing_length", "smagorinsky", "wale"):
             raise ValueError("Select a viscosity model for finite-element flow only.")
         if closure == "carreau":
             scale = _number(value=config.get("relaxation", 10), low=0.001, high=1e6) * 1e-3
@@ -58,7 +58,7 @@ def solve_channel(*, space, labels, config, result, progress):
         else:
             if not depth or not steps:
                 raise ValueError("For LES select Finite depth in Physics and Startup in Solver.")
-            options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get("smagorinsky", 0.15), low=0.001, high=1))
+            options["closure"] = fem.FlowClosure(model=closure, scale=_number(value=config.get(closure, 0.5 if closure=="wale" else 0.15), low=0.001, high=1))
     if transport != "none":
         options["diffusivity"] = _number(value=config["diffusivity"], low=0.0001, high=1e4) * 1e-6
         if transport == "heat":
@@ -76,6 +76,17 @@ def solve_channel(*, space, labels, config, result, progress):
         friction = _number(value=config.get("frictionRe", 550), low=180, high=5200)
         if config.get("turbulence","cess")!="cess":
             options["model"]=config["turbulence"]
+        if type(config.get("wallHeating", False)) is not bool:
+            raise ValueError("Check turbulent heat transfer settings.")
+        if config.get("wallHeating"):
+            from inspect import signature
+            if "wall_flux" not in signature(fem.turbulent_channel).parameters:
+                raise ValueError("Update OptiFEM to use turbulent heat transfer.")
+            options.update(wall_flux=_number(value=config.get("wallFlux", 10000), low=-1e9, high=1e9),
+                           inlet_bulk=_number(value=config["inlet"], low=1, high=5000),
+                           heat_capacity=_number(value=config.get("specificHeat", 4180), low=1, high=1e6),
+                           conductivity=_number(value=config.get("fluidK", .6), low=.001, high=1e4),
+                           turbulent_prandtl=_number(value=config.get("eddyPr", .85), low=.1, high=5))
         solved = fem.turbulent_channel(**options,mesh=domain, viscosity=viscosity, density=density, friction_reynolds=friction)
         speed = solved["bulk"]
     else:
@@ -89,6 +100,9 @@ def solve_channel(*, space, labels, config, result, progress):
             fields.append(dict(name="Vorticity", unit="1/s", values=solved["vorticity"][i, mid].mean(1).tolist()))
         if turbulent:
             fields.append(dict(name="Eddy viscosity ratio", unit="", values=solved["eddy_ratio"][mid].mean(1).tolist()))
+            for key, name, unit in [("temperature", "Temperature", "K"), ("heat_flux", "Inward heat flux", "W/m²"), ("wall_units", "Wall distance y+", ""), ("reynolds_shear", "Reynolds shear magnitude", "Pa")]:
+                if key in solved:
+                    fields.append(dict(name=name, unit=unit, values=solved[key][mid].mean(1).tolist()))
             if "turbulent_energy" in solved:
                 fields.extend([dict(name=name,unit=unit,values=solved[key][mid].mean(1).tolist()) for name,unit,key in [("Turbulent kinetic energy","m²/s²","turbulent_energy"),("Specific dissipation","1/s","specific_dissipation")]])
         if transport != "none":
@@ -102,8 +116,15 @@ def solve_channel(*, space, labels, config, result, progress):
         metrics.extend([["Lattice spacing (µm)", solved["spacing"] * 1e6], ["Warm-up (ms)", solved["warmup"] * 1e3]])
     if turbulent:
         metrics[2][0] = "Bulk Reynolds number"
+        if "friction_factor" in solved:
+            metrics.append(["Darcy friction factor", solved["friction_factor"]])
+        if "temperature" in solved:
+            metrics.extend([["Outlet bulk temperature (K)", solved["outlet_bulk"]], ["Outlet wall temperature (K)", solved["outlet_wall"]], ["Nusselt number", solved["nusselt"]]])
         metrics.extend([["Friction Reynolds number", friction], ["Mean bulk speed (mm/s)", speed * 1e3], ["Wall shear (Pa)", solved["shear"]]])
     if depth:
+        if closure in ("smagorinsky", "wale"):
+            ratio = solved["flow"].effective_viscosity / viscosity - 1
+            metrics.append(["Final peak eddy viscosity ratio", float(np.max(ratio))])
         result["volumeCounts"] = dict(nodes=len(domain.points), tetrahedra=len(domain.cells))
         metrics.append(["Tetrahedra", len(domain.cells)])
         metrics[1][0] = "Peak midplane speed (mm/s)"
