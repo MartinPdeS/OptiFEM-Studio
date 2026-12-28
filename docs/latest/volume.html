@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.31.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.32.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=f9318a99"></script>
+    <script src="_static/documentation_options.js?v=5461fa55"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.32.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.31.0" />
+  <meta name="docsearch:version" content="0.32.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -737,7 +737,19 @@ Shift-click to add or remove triangles.</p></li>
 <p>Domain faces, entire named surfaces, axis-aligned box sides and
 cylinder caps follow mesh changes. Reselect mesh triangles after
 remeshing, including flat faces picked on rotated boxes or extrusions.
-Named contacts follow unique solid renames. Fixed values apply to
+Named contacts follow unique solid renames. Each assigned solid
+carries an identifier in the project file. When opening older models,
+Studio binds each name to a single matching layer. Missing or ambiguous
+matches require a new selection. Copies get separate identities. Deleting
+the original and giving a new solid its name leaves the contact unresolved.</p>
+<p>In <strong>Mesh → Boundary assignments</strong>, inspect the fitted triangle count
+for each named contact. <strong>Mesh only</strong> marks a patch of individual
+triangles. <strong>Unverified</strong> means the mesh has no available count.
+Select a row to open its condition in <strong>Physics → Boundaries</strong>. If it
+says <strong>Reselect</strong>, choose the intended region and surface before solving.
+Check the actual coverage after Boolean operations, since a whole surface
+includes every exposed interface of the resulting region.</p>
+<p>Fixed values apply to
 all vertices of the selection. Shared vertices cannot take conflicting
 values. Full-wave ports remain on the two z planes.</p>
 </li>
@@ -788,8 +800,30 @@ preserve end planes and wall layers during mesh optimization. Near
 circular walls the mesher can move vertices radially and split long
 chords on isolated cylinders. Check volume convergence separately
 because a better element shape does not guarantee a closer fit.
-<strong>Mesh quality</strong> bins the physical tetrahedra by mean ratio, from
-zero (degenerate) to one (regular). The aspect ratio is the longest
+In <strong>Twin bead capacitor</strong>, open <strong>Mesh → Sphere volumes</strong> to check
+the two electrodes. <strong>Mesh</strong> sums the volumes of all physical
+tetrahedra with the indicated region label, even when viewing a
+section. <strong>Exact</strong> uses the design radius in µm and the formula
+<code class="docutils literal notranslate"><span class="pre">4πr³/3</span></code>. The signed difference is
+<code class="docutils literal notranslate"><span class="pre">Δ</span> <span class="pre">(%)</span> <span class="pre">=</span> <span class="pre">100</span> <span class="pre">×</span> <span class="pre">(Mesh</span> <span class="pre">−</span> <span class="pre">Exact)</span> <span class="pre">/</span> <span class="pre">Exact</span></code>. A negative value means
+the fitted region has too little volume. Compare <strong>Coarse</strong> with
+<strong>Medium</strong>, then change <strong>Local refinement</strong> for one electrode.
+Check the field separately because volume agreement alone cannot
+establish local surface accuracy or solution convergence.</p>
+<p>The comparison requires an isolated, spherical material layer
+strictly inside the domain. Boolean groups, clipping, contact and
+possible overlap suppress the comparison for that region. Studio
+checks sphere pairs by center distance and conservatively uses
+enclosing boxes for other shapes. A nearby shape can therefore
+produce <strong>Separation unconfirmed</strong> even when a small gap exists.</p>
+<p><strong>Mesh quality</strong> bins the physical tetrahedra by mean ratio, from
+zero (degenerate) to one (regular). In both editors the first and fifth
+percentiles use linear interpolation between sorted element qualities
+at zero-based ranks <code class="docutils literal notranslate"><span class="pre">0.01</span> <span class="pre">×</span> <span class="pre">(N</span> <span class="pre">−</span> <span class="pre">1)</span></code> and <code class="docutils literal notranslate"><span class="pre">0.05</span> <span class="pre">×</span> <span class="pre">(N</span> <span class="pre">−</span> <span class="pre">1)</span></code>, where
+<code class="docutils literal notranslate"><span class="pre">N</span></code> is the number of elements. The mean weights every
+element equally. Compare these values with the minimum to distinguish
+isolated defects from a larger population of distorted cells.
+The aspect ratio is the longest
 edge divided by the shortest altitude, scaled to one for a regular
 tetrahedron. In <strong>Elements → Full mesh</strong>, red marks tetrahedra
 below 0.1, including those inside solids. <strong>Refine highlighted</strong>
@@ -800,7 +834,8 @@ Check the minimum after refinement. <strong>Undo</strong> restores the previous 
 Wave and scattering studies use region sizing. Replace mesh-bound
 triangle contacts with named boundaries before splitting cells.
 <strong>Solids</strong> shows the design radii of isolated spheres and cylinders.
-Intersecting solids and Boolean groups retain their meshed boundaries.</p></li>
+Intersecting solids and Boolean groups retain their meshed boundaries.</p>
+</li>
 <li><p>Select <strong>Solve</strong>. Rotate the scene by dragging. <strong>Slice</strong> samples
 a coordinate plane. <strong>Clip</strong> keeps the portion below the plane.
 <strong>Isosurface</strong> selects a field level. <strong>Volume</strong> renders a range of
@@ -1436,6 +1471,64 @@ provides these operations in an isolated local process.</p>
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.</p>
 </section>
+<section id="fit-and-verify-an-imported-step-assembly">
+<h3>Fit and verify an imported STEP assembly<a class="headerlink" href="#fit-and-verify-an-imported-step-assembly" title="Link to this heading">#</a></h3>
+<p>In <strong>Geometry → Assembly</strong>, choose a trusted STEP file and assign one
+material to each inspected solid. Under <strong>Mesh STEP solids</strong> enter every
+intended bonded face pair. Leave the bond list empty for separated
+parts. This workflow leaves your editable project unchanged.</p>
+<p>Open <strong>Local sizing and verification</strong>. Set a local field to zero to
+disable it. Each field can reduce the requested spacing in its region.</p>
+<ul class="simple">
+<li><p><strong>Profile intervals</strong> resolves the generating curve on a cone or
+surface of revolution. Higher values request smaller elements.</p></li>
+<li><p><strong>Trim intervals</strong> resolves planar faces with curved trim edges using
+the square root of the face area divided by the interval count.</p></li>
+<li><p><strong>Rim ratio</strong> grades spacing near the contours of planar faces with
+at least six edges. The local size uses this ratio times twice the
+area divided by the perimeter. Smaller positive ratios refine more.</p></li>
+</ul>
+<p><strong>Maximum fit passes</strong> defaults to one. Allow two or three to let
+OptiFEM retry a missed geometry tolerance. Each pass opens the original
+STEP data again and matches the inspected solid and face signatures.
+Ambiguous assignments stop the fit. For a missed cone or revolution
+face area without manual profile sizing, the engine can refine the
+profile and trim and reduce the requested spacing. Other misses can
+change curvature resolution or bulk spacing. The fit history shows
+each pass and its worst area or volume error. Check both this history
+and the final deviation before accepting a result.</p>
+<p>For example, try a 1 mm tall truncated cone with radii of 1 mm and
+0.75 mm. Use a spacing of 800 µm, eight segments per circle, 2% volume
+and face area tolerance, and three fit passes. A second fit can use a
+spacing of 192 µm with 21 segments per circle. Compare with two manual
+profile intervals and review the element counts.</p>
+<p><strong>Sampled distances</strong> checks edge midpoints and centroids against their
+supporting CAD surfaces. <strong>Sampled + intersections</strong> adds global checks
+for overlapping tetrahedra and nonconforming contacts. <strong>Strict +
+intersections</strong> also requires a conservative distance bound from every
+point on each linear triangle to its own trimmed CAD face. The limit
+is a quarter of the requested spacing for that heat level, held fixed
+across its geometry retries. The one-sided bound does not establish
+coverage from CAD back to the mesh or solution accuracy.</p>
+<p>Strict mode requires a positive <strong>CAD error allowance</strong> in nanometres.
+Justify it from the CAD representation, trim classification, evaluation,
+and conversion to metres. It must remain below the limit for each heat
+level. A failed bound can mean the verification work budget was
+insufficient. Global checks can be expensive. The isolated worker has
+60 seconds for meshing or 120 seconds for the entire thermal study, and
+the mesh limit is 75,000 linear tetrahedra per attempt.</p>
+<p><strong>Save STEP study</strong> includes the original file and all fitting controls.
+Use <strong>Choose STEP file</strong> to reopen a saved study. Studio accepts small
+rounding differences across machines. The solid order, names, face counts,
+volumes, centres and editable boxes must still match uniquely. If they
+do not, inspect the original file and check material assignments again.</p>
+<p>Version 1 studies
+default to a single sampled fit. Studio writes version 2 so older readers
+cannot silently drop strict verification. The convergence CSV includes
+the accepted spacing,
+angular resolution, fit pass count, intersection status and, when strict
+verification was enabled, the trimmed face bound in nanometres.</p>
+</section>
 <section id="editing-and-verifying-a-model">
 <h3>Editing and verifying a model<a class="headerlink" href="#editing-and-verifying-a-model" title="Link to this heading">#</a></h3>
 <p>Select a body and choose <strong>Create array</strong> then <strong>Mirror</strong>. Set the plane
@@ -1674,6 +1767,7 @@ view session.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-on-the-canvas">Edit a solid on the canvas</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-extend-a-solid">Sketch and extend a solid</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sketch-and-inspect-an-assembly">Sketch and inspect an assembly</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fit-and-verify-an-imported-step-assembly">Fit and verify an imported STEP assembly</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#editing-and-verifying-a-model">Editing and verifying a model</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optimization-and-verification">Optimization and verification</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#revisit-a-design">Revisit a design</a></li>

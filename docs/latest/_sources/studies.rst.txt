@@ -39,7 +39,8 @@ to compare two endpoints.
 In the 3D editor, use **Runs → Configurations** to save inputs before a solve. Use
 **Keep as reference** to retain solved data for comparison. After solving,
 open **Results → Solution quality** to inspect the available evidence or
-**Results → Parameter slider** to try a small change.
+**Results → Simulation inputs** to review the saved values. Use
+**Create study** to vary a parameter across several solves.
 
 Compare designs and meshes
 --------------------------

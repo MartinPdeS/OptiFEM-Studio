@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.31.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.32.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=f9318a99"></script>
+    <script src="_static/documentation_options.js?v=5461fa55"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.32.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.31.0" />
+  <meta name="docsearch:version" content="0.32.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -622,14 +622,11 @@ these copies. Save an archive for a portable backup.</p>
 <ol class="arabic simple">
 <li><p>Select a region. Use <strong>Make a parameter</strong> to bind a dimension.
 Studio creates a named length in µm. Keep expressions for dependent
-dimensions in the parameter editor. The slider lists literal lengths
-and supported study inputs.</p></li>
-<li><p>Solve a baseline. Open <strong>Results → Parameter slider</strong> and choose the
-input. Move the slider to preview a change within 25% of its current
-value. For a zero starting value the interval is ±0.25 in the displayed
-unit. <strong>Apply change</strong> updates the model.</p></li>
-<li><p>Enable <strong>Solve on apply</strong> for a single solve after applying the edit.
-For quick models you can also turn on <strong>Apply on slider release</strong>.
+dimensions in the parameter editor.</p></li>
+<li><p>Solve a baseline. Open <strong>Results → Simulation inputs</strong> to inspect the
+saved values. Choose <strong>Keep as reference</strong> to compare a later solution.</p></li>
+<li><p>Edit the model and solve again for a single change. To explore a range,
+use <strong>Create study</strong>, select a parameter and set its bounds and sample count.
 Check the model if an edit fails validation. Use <strong>Queue → Add current model</strong>
 to keep a copy. In 3D, you can also name the study under <strong>Runs → Configurations</strong> and
 press <strong>+</strong>.</p></li>

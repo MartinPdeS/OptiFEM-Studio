@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.31.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.32.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=f9318a99"></script>
+    <script src="_static/documentation_options.js?v=5461fa55"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -49,7 +49,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.31.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.32.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.31.0" />
+  <meta name="docsearch:version" content="0.32.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -922,6 +922,107 @@ interpolated nodal samples at each polygon’s vertices, which can smooth
 jumps at material boundaries. The exported file contains coordinates,
 connectivity and field values.</p>
 </section>
+<section id="model-study-and-result">
+<h2>Model, study and result<a class="headerlink" href="#model-study-and-result" title="Link to this heading">#</a></h2>
+<p>A <strong>model</strong> freezes the resolved geometry and physical inputs. A <strong>study</strong>
+specifies what to compute. A <strong>result</strong> retains the original inputs, the
+mesh settings actually used and the numerical output. The same study can
+run on another compatible model without carrying over the previous result.</p>
+<p>The interactive solver, tracked optical samples and batch runner use the
+same execution code. Existing editor archives still use <code class="docutils literal notranslate"><span class="pre">ofem/2</span></code>. Their
+view state and field arrays stay together. For scripts, <code class="docutils literal notranslate"><span class="pre">studio-run/1</span></code>
+records are ordinary JSON with an operation, the runtime versions, elapsed
+seconds and unformatted observables. The engine receives a fresh copy of the
+inputs for each run. Replaying a record uses the installed engine and
+ignores saved numerical outputs.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.batch</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_project</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">Study</span><span class="p">,</span> <span class="n">Result</span>
+
+<span class="n">bridge</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="n">read_project</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"bridge.ofem"</span><span class="p">)))</span>
+<span class="n">study</span> <span class="o">=</span> <span class="n">Study</span><span class="p">(</span><span class="s2">"refine"</span><span class="p">,</span> <span class="n">quantity</span><span class="o">=</span><span class="s2">"Joule power (W)"</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="n">run</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">bridge</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">observables</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"refinement"</span><span class="p">][</span><span class="s2">"reason"</span><span class="p">])</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"bridge-run.json"</span><span class="p">)</span>
+<span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">record</span><span class="p">(),</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+<span class="n">repeated</span> <span class="o">=</span> <span class="n">Result</span><span class="o">.</span><span class="n">replay</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">()))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">repeated</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span> <span class="n">repeated</span><span class="o">.</span><span class="n">observables</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>For the local HTTP API, POST a JSON object with <code class="docutils literal notranslate"><span class="pre">model</span></code> and <code class="docutils literal notranslate"><span class="pre">study</span></code>
+to <code class="docutils literal notranslate"><span class="pre">/api/section/study</span></code>. Use the resolved model and the dictionary from
+<code class="docutils literal notranslate"><span class="pre">study.definition()</span></code>. Operations are <code class="docutils literal notranslate"><span class="pre">mesh</span></code>, <code class="docutils literal notranslate"><span class="pre">solve</span></code>, <code class="docutils literal notranslate"><span class="pre">refine</span></code> and
+<code class="docutils literal notranslate"><span class="pre">inverse</span></code>. Sweep scheduling, dashboard layout and sample storage stay
+in the browser. STEP inspection and guided demonstrations have separate
+file formats. The percentage check measures sensitivity to mesh changes.</p>
+</section>
+<section id="two-level-schwarz-cg">
+<h2>Two-level Schwarz CG<a class="headerlink" href="#two-level-schwarz-cg" title="Link to this heading">#</a></h2>
+<p>For 3D steady heat transfer, current, electrostatics or Joule heating,
+choose <strong>Solver → Compute → CPU · Two-level Schwarz CG</strong>. Inspect the
+backend under <strong>Results → Solver details</strong>. The preconditioner solves
+overlapping local problems and applies a coarse correction across regions.
+Reuse the prepared system when only loads change. This option uses a
+real, assembled positive definite system in double precision. Use the
+ordinary CPU option for transient studies and temperature feedback.</p>
+<p>In Python, pass <code class="docutils literal notranslate"><span class="pre">backend=&quot;cpu&quot;,</span> <span class="pre">preconditioner=&quot;schwarz&quot;</span></code> to a steady
+transport solve. The engine bisects the longest coordinate range at
+the median until regions have at most 512 nodes. To specify your own
+regions on a real positive definite matrix, construct
+<code class="docutils literal notranslate"><span class="pre">OptiFEM.SchwarzSolver(matrix=A,</span> <span class="pre">partitions=labels,</span> <span class="pre">coarse=True)</span></code>.
+The solve returns the solution and measured relative residual history.
+A small residual alone cannot guarantee an accurate physical observable.</p>
+<p>Run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">validation/schwarz_scaling.py</span></code> from the engine repository to
+compare one and two levels. Each process assembles the same scalar
+stiffness plus mass matrix and uses a manufactured nodal solution on the
+unit square. The script reports setup time separately from the median of
+three solves and checks both the residual and the solution error. Peak
+memory includes the process and setup. The global matrix and coarse
+factorization remain resident on each rank.</p>
+</section>
+<section id="regulated-heat-spreader">
+<h2>Regulated heat spreader<a class="headerlink" href="#regulated-heat-spreader" title="Link to this heading">#</a></h2>
+<p>Open the <a class="reference external" href="http://127.0.0.1:8050/?design=material">inverse design workspace</a>
+with the matching development engine. Choose <strong>Heat spreader</strong>, four
+Schwarz regions, projection sharpness 2 and feedback 50 %/K. Select
+<strong>Optimize material</strong>. Compare the sensor temperature rise, power, mesh
+history and material fraction. The design has 12 by 6 sites. The display
+reports the nominal design. The loss chart includes the selected biases.</p>
+<p>The thermal model uses a fixed spatial load profile. A controller reduces
+the power according to <cite>P = 1/(1 + g ΔT)</cite> W, where <cite>g</cite> is the feedback
+in inverse kelvin and ΔT is the load-weighted temperature rise in K.
+At zero feedback the power is 1 W. This is a lumped controller. For local
+temperature-dependent resistivity use the electrothermal feedback model.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">Study</span>
+
+<span class="n">plate</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"thermal"</span><span class="p">},</span> <span class="n">specimen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">design</span> <span class="o">=</span> <span class="n">Study</span><span class="p">(</span><span class="s2">"inverse"</span><span class="p">,</span> <span class="n">controls</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
+    <span class="n">fill</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">margin</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">iterations</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">sharpness</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">feedback</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">partitions</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+<span class="p">))</span>
+<span class="n">run</span> <span class="o">=</span> <span class="n">design</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">plate</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">observables</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"controller"</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"checks"</span><span class="p">],</span> <span class="n">run</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"meshChanges"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>The design checks directional derivatives at two step sizes before
+optimization. A passing derivative check does not imply a converged mesh.
+Inspect both indicators. With the engine API, use
+<code class="docutils literal notranslate"><span class="pre">OptiFEM.topology.DensityFilter</span></code> for arbitrary design sites and positive
+cell volumes. Its <code class="docutils literal notranslate"><span class="pre">minimize</span></code> method accepts a callback returning the
+loss and its density gradient and increases projection sharpness in stages.
+The weighted material budget is preserved at every stage. Intermediate
+densities are allowed, so validate a thresholded geometry separately.</p>
+<p>For user-defined steady couplings, register typed <code class="docutils literal notranslate"><span class="pre">PhysicsBlock</span></code> responses
+with <code class="docutils literal notranslate"><span class="pre">OptiFEM.workflows.connect_physics</span></code>. After solving, pass the state
+and a pullback per block to <code class="docutils literal notranslate"><span class="pre">coupled_adjoint</span></code>. Each pullback returns local
+port derivatives and a vector of explicit parameter derivatives contracted
+with the output dual. The engine transposes the nodal transfers, including
+the mass weights for conservative links. This path supports real steady
+feedback. It excludes time histories and complex fields. See
+<code class="docutils literal notranslate"><span class="pre">tests/test_integrated.py</span></code> in OptiFEM for the cross-mesh example.</p>
+</section>
 </section>
 
 
@@ -985,6 +1086,9 @@ connectivity and field values.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimize-a-design">Optimize a design</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thermal-expansion">Thermal expansion</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reopen-a-python-study">Reopen a Python study</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#model-study-and-result">Model, study and result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-level-schwarz-cg">Two-level Schwarz CG</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#regulated-heat-spreader">Regulated heat spreader</a></li>
 </ul>
   </nav></div>
 

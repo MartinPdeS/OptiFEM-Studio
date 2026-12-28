@@ -200,7 +200,21 @@ and field palettes keep their own scales.
    Domain faces, entire named surfaces, axis-aligned box sides and
    cylinder caps follow mesh changes. Reselect mesh triangles after
    remeshing, including flat faces picked on rotated boxes or extrusions.
-   Named contacts follow unique solid renames. Fixed values apply to
+   Named contacts follow unique solid renames. Each assigned solid
+   carries an identifier in the project file. When opening older models,
+   Studio binds each name to a single matching layer. Missing or ambiguous
+   matches require a new selection. Copies get separate identities. Deleting
+   the original and giving a new solid its name leaves the contact unresolved.
+
+   In **Mesh → Boundary assignments**, inspect the fitted triangle count
+   for each named contact. **Mesh only** marks a patch of individual
+   triangles. **Unverified** means the mesh has no available count.
+   Select a row to open its condition in **Physics → Boundaries**. If it
+   says **Reselect**, choose the intended region and surface before solving.
+   Check the actual coverage after Boolean operations, since a whole surface
+   includes every exposed interface of the resulting region.
+
+   Fixed values apply to
    all vertices of the selection. Shared vertices cannot take conflicting
    values. Full-wave ports remain on the two z planes.
 #. In **Mesh**, use a preset or enter a target spacing. Edit X, Y and Z
@@ -250,8 +264,32 @@ and field palettes keep their own scales.
    circular walls the mesher can move vertices radially and split long
    chords on isolated cylinders. Check volume convergence separately
    because a better element shape does not guarantee a closer fit.
+   In **Twin bead capacitor**, open **Mesh → Sphere volumes** to check
+   the two electrodes. **Mesh** sums the volumes of all physical
+   tetrahedra with the indicated region label, even when viewing a
+   section. **Exact** uses the design radius in µm and the formula
+   ``4πr³/3``. The signed difference is
+   ``Δ (%) = 100 × (Mesh − Exact) / Exact``. A negative value means
+   the fitted region has too little volume. Compare **Coarse** with
+   **Medium**, then change **Local refinement** for one electrode.
+   Check the field separately because volume agreement alone cannot
+   establish local surface accuracy or solution convergence.
+
+   The comparison requires an isolated, spherical material layer
+   strictly inside the domain. Boolean groups, clipping, contact and
+   possible overlap suppress the comparison for that region. Studio
+   checks sphere pairs by center distance and conservatively uses
+   enclosing boxes for other shapes. A nearby shape can therefore
+   produce **Separation unconfirmed** even when a small gap exists.
+
    **Mesh quality** bins the physical tetrahedra by mean ratio, from
-   zero (degenerate) to one (regular). The aspect ratio is the longest
+   zero (degenerate) to one (regular). In both editors the first and fifth
+   percentiles use linear interpolation between sorted element qualities
+   at zero-based ranks ``0.01 × (N − 1)`` and ``0.05 × (N − 1)``, where
+   ``N`` is the number of elements. The mean weights every
+   element equally. Compare these values with the minimum to distinguish
+   isolated defects from a larger population of distorted cells.
+   The aspect ratio is the longest
    edge divided by the shortest altitude, scaled to one for a regular
    tetrahedron. In **Elements → Full mesh**, red marks tetrahedra
    below 0.1, including those inside solids. **Refine highlighted**
@@ -950,6 +988,71 @@ provides these operations in an isolated local process.
 **Model history** lists recent changes to solids held in the undo stack.
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.
+
+Fit and verify an imported STEP assembly
+-------------------------------------------
+
+In **Geometry → Assembly**, choose a trusted STEP file and assign one
+material to each inspected solid. Under **Mesh STEP solids** enter every
+intended bonded face pair. Leave the bond list empty for separated
+parts. This workflow leaves your editable project unchanged.
+
+Open **Local sizing and verification**. Set a local field to zero to
+disable it. Each field can reduce the requested spacing in its region.
+
+* **Profile intervals** resolves the generating curve on a cone or
+  surface of revolution. Higher values request smaller elements.
+* **Trim intervals** resolves planar faces with curved trim edges using
+  the square root of the face area divided by the interval count.
+* **Rim ratio** grades spacing near the contours of planar faces with
+  at least six edges. The local size uses this ratio times twice the
+  area divided by the perimeter. Smaller positive ratios refine more.
+
+**Maximum fit passes** defaults to one. Allow two or three to let
+OptiFEM retry a missed geometry tolerance. Each pass opens the original
+STEP data again and matches the inspected solid and face signatures.
+Ambiguous assignments stop the fit. For a missed cone or revolution
+face area without manual profile sizing, the engine can refine the
+profile and trim and reduce the requested spacing. Other misses can
+change curvature resolution or bulk spacing. The fit history shows
+each pass and its worst area or volume error. Check both this history
+and the final deviation before accepting a result.
+
+For example, try a 1 mm tall truncated cone with radii of 1 mm and
+0.75 mm. Use a spacing of 800 µm, eight segments per circle, 2% volume
+and face area tolerance, and three fit passes. A second fit can use a
+spacing of 192 µm with 21 segments per circle. Compare with two manual
+profile intervals and review the element counts.
+
+**Sampled distances** checks edge midpoints and centroids against their
+supporting CAD surfaces. **Sampled + intersections** adds global checks
+for overlapping tetrahedra and nonconforming contacts. **Strict +
+intersections** also requires a conservative distance bound from every
+point on each linear triangle to its own trimmed CAD face. The limit
+is a quarter of the requested spacing for that heat level, held fixed
+across its geometry retries. The one-sided bound does not establish
+coverage from CAD back to the mesh or solution accuracy.
+
+Strict mode requires a positive **CAD error allowance** in nanometres.
+Justify it from the CAD representation, trim classification, evaluation,
+and conversion to metres. It must remain below the limit for each heat
+level. A failed bound can mean the verification work budget was
+insufficient. Global checks can be expensive. The isolated worker has
+60 seconds for meshing or 120 seconds for the entire thermal study, and
+the mesh limit is 75,000 linear tetrahedra per attempt.
+
+**Save STEP study** includes the original file and all fitting controls.
+Use **Choose STEP file** to reopen a saved study. Studio accepts small
+rounding differences across machines. The solid order, names, face counts,
+volumes, centres and editable boxes must still match uniquely. If they
+do not, inspect the original file and check material assignments again.
+
+Version 1 studies
+default to a single sampled fit. Studio writes version 2 so older readers
+cannot silently drop strict verification. The convergence CSV includes
+the accepted spacing,
+angular resolution, fit pass count, intersection status and, when strict
+verification was enabled, the trimmed face bound in nanometres.
 
 Editing and verifying a model
 -----------------------------
