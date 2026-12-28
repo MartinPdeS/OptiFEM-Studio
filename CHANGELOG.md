@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-28
+
 - Show mesh edges over solved fields in 50 gallery thumbnails and their initial editor views. Set `mesh` and `mesh_opacity` on an example's default plot to customize the overlay.
 - Toggle mesh edges on 3D surfaces and deformed solids in Plot settings.
 
@@ -372,7 +374,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.1
 [0.35.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.0
 [0.34.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.34.0
 [0.33.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.33.0
