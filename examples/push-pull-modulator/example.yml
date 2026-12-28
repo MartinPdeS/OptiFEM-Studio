@@ -3,7 +3,7 @@ category: Coupled
 description: Reverse the bias on rails with opposite Pockels signs.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Electric field"
 model:
   project_format_version: 2
   name: Push-pull modulator
@@ -89,6 +89,40 @@ model:
     count: 2
     target: 1.95
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 43
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies:
+- id: bias-symmetry
+  hint: Compare the first mode at 33 opposite and zero bias settings.
+  order: 17
+  plan:
+    version: 1
+    title: Push-pull voltage symmetry
+    method: Sweep
+    axes:
+    - key: Left voltage
+      low: -8
+      high: 8
+      count: 33
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

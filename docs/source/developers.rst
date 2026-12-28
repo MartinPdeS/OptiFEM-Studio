@@ -40,7 +40,7 @@ Example catalog
 Each built-in example has an ``example.yml`` and its thumbnail under
 ``examples/<name>/``. The YAML is the source of the gallery name, category,
 description, ordering, caption and starting model. ``schema_version`` must be
-1; ``kind`` is ``section``, ``volume`` or ``guided``. Each ``catalog_order``
+2. The ``kind`` is ``section``, ``volume`` or ``guided``. Each ``catalog_order``
 must be unique, and ``new`` must be a boolean. The thumbnail must be a PNG
 or WebP in the example's own folder. The compiler rejects unknown model field
 names. It translates the readable names to the existing project format;
@@ -59,11 +59,55 @@ have units that depend on the physics and study. Check that context before
 copying them. Studio validates supported project values in the section and
 volume parsers and at the solver boundary.
 
-After editing an example, run ``python tools/compile_examples.py`` and
-``make frontend``. ``make previews`` recomputes the original thumbnail style
-from the models and writes the images back to their example folders. Review
-the field, image and caption before committing. The compiled JSON is bundled
-into the installed application, so the gallery works offline.
+The ``visualization.default`` key names a plot in ``visualization.plots``.
+Use a field name exactly as returned by the solver. For example, the
+default mixer view is defined as follows.
+
+.. code-block:: yaml
+
+   visualization:
+     default: solution
+     plots:
+       solution:
+         field: Dye fraction
+         display: Map
+         palette: Auto
+   validation:
+     finite_fields: true
+     required_fields: [Dye fraction]
+     metrics:
+       - name: Outlet dye mean
+         expected: 0.5
+         tolerance: 0.005
+
+For a volume choose ``Slice``, ``Surface``, ``Clip``, ``Isosurface`` or
+``Deformation``, an axis (0, 1 or 2) and normalized position (0 to 1).
+Use a ``camera`` preset (``iso``, ``x``, ``y`` or ``z``) or specify a
+``direction`` vector from the model center toward the camera. For example,
+``direction: [0.46, -1, 0.38]``, ``up: x`` and ``zoom: 1.46`` show the
+Bragg reflector lengthwise. The up axis must differ from the viewing direction.
+For slices, ``cross`` adds orthogonal planes, ``opacity`` controls the shell,
+and ``flow`` enables streamlines with seed ``density`` 4, 6 or 9. Use ``paths``
+for surface streamlines and ``level`` for the normalized isosurface threshold.
+An optional ``range`` holds the lower and upper field values. The guided
+cavity uses ``Profile``. The ``studies`` list contains an ID, hint,
+order and plan for each dashboard, including its axes, metrics and plots.
+Standalone studies carry their own source in ``examples/studies/``.
+
+Run ``make previews CHANGED=1`` for missing or changed captures.
+Run ``make previews EXAMPLE="Two-stream mixer"`` after editing a model.
+Run ``make previews STUDY=mixer-design`` after editing only that study.
+Omit both variables to regenerate the entire gallery. The task builds
+the browser application, starts a local server, renders the requested
+catalog entries in Chromium, checks the default solves and rebuilds the
+offline bundle. The full run can take several minutes.
+
+The compiler checks model and image fingerprints against the saved capture
+records. It rejects a changed model, plot, study or image without a fresh
+capture. Run ``make catalog`` to refresh numerical checks separately.
+Results are in ``build/catalog.json`` and ``examples/validation.json``.
+A successful solve and matching image establish reproducibility of the
+example settings. Accuracy still requires a separate convergence study.
 
 Follow a solve
 --------------

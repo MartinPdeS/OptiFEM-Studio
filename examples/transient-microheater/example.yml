@@ -4,7 +4,7 @@ description: Track electrothermal warm-up in a narrow resistive film during a 10
   ns voltage step.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature rise at 100 ns
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Transient microheater
@@ -55,6 +55,26 @@ model:
     steps: 24
     initial: 293.15
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 73
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Inferno
+      direction: [0.38, -1, 0.76]
+      up: z
+      zoom: 1.52
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

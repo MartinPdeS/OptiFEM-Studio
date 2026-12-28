@@ -20,6 +20,7 @@ export type Material = {
   q: number;
 };
 export type Shape = {
+  folder?: string;
   refinement?: number;
   bind?: Partial<Record<"x" | "y" | "w" | "h", string>>;
   locked?: boolean;
@@ -45,7 +46,7 @@ export const studyDefaults = {
   expression: "f1", unit: "", reduction: "mean", x: 0, y: 0, x2: 1, y2: 0,
   limit: "", ceiling: 0, observable: "", scope: "",
 };
-export type Recipe = typeof studyDefaults;
+export type Recipe = typeof studyDefaults & {dualGrid?:boolean};
 export type Project = {
   workbench?: Recipe;
   flow?: typeof channelDefaults;
@@ -247,7 +248,9 @@ export function parse(doc: Project) {
     return plain;
   };
   if (doc.workbench !== undefined) {
-    validate(doc.workbench, studyDefaults);
+    const {dualGrid,...recipe}=doc.workbench;
+    if(dualGrid!==undefined)validate(dualGrid,false);
+    validate(recipe, studyDefaults);
     const plan = doc.workbench;
     if (!["measure","search","ports"].includes(plan.kind) ||
         !["min","max","match"].includes(plan.goal) ||
@@ -309,7 +312,8 @@ export function parse(doc: Project) {
   )
     throw Error();
   doc.items.forEach((s, i) => {
-    const { locked, hidden, bind, group, refinement, ...shape } = s;
+    const { locked, hidden, bind, group, refinement, folder, ...shape } = s;
+    if (folder !== undefined) validate(folder, "");
     if (refinement !== undefined && ![1, 2, 3, 4].includes(refinement)) throw Error("Invalid local refinement.");
     if (locked !== undefined) validate(locked, false);
     if (hidden !== undefined) validate(hidden, false);

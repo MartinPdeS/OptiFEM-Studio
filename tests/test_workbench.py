@@ -54,6 +54,7 @@ def test_drawn_ports(router):
     report = calculate(project=router, solve=True)
     json.dumps(report, allow_nan=False)
     obs = dict(report["observables"])
+    assert obs["Seed gradient max absolute error"] < 1e-5
     assert obs["Final loss"] < obs["Initial loss"]
     assert obs["Mean fill (%)"] <= 60 + 1e-8
     assert report["metrics"][0][1].startswith("FAIL")

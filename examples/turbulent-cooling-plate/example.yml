@@ -4,7 +4,7 @@ description: Extract heat through both walls with k–ω SST. Compare the outlet
   and bulk temperatures, then change turbulent Prandtl number.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Speed"
 model:
   project_format_version: 2
   name: Turbulent cooling plate
@@ -105,6 +105,18 @@ model:
     specific_heat: 4180
     fluid_conductivity: 0.6
     turbulent_prandtl: 0.85
-schema_version: 1
+schema_version: 2
 catalog_order: 97
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies: []

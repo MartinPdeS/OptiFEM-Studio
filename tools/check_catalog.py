@@ -1,6 +1,8 @@
 """Solve every gallery default and report failures without skipping later cases."""
 
+from catalog_receipts import digest
 import json
+import os
 from pathlib import Path
 import subprocess
 from time import perf_counter
@@ -10,6 +12,7 @@ from optifem_studio.builder import calculate
 from optifem_studio.studio import create_app
 
 root = Path(__file__).resolve().parents[1]
+library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 script = """
 const {buildSync} = require("esbuild");
 const source = buildSync({
@@ -26,7 +29,11 @@ models = json.loads(subprocess.check_output(["node", "-e", script], cwd=root / "
 report = root / "build" / "catalog.json"
 report.parent.mkdir(exist_ok=True)
 records = []
+catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+checks = {}
 for dimension, name, model in models:
+    entry = catalog[name]
+    spec = entry["validation"]
     start = perf_counter()
     error = None
     try:
@@ -46,10 +53,24 @@ for dimension, name, model in models:
             fields = [np.asarray(field["values"]) for field in result["fields"]]
             if not fields or any(not values.size or not np.isfinite(values).all() for values in fields):
                 raise ValueError("Missing or non-finite field")
+            available = {field["name"] for field in result["fields"]}
+            requested = set(spec["required_fields"]) | {
+                plot["field"] for plot in entry["visualization"]["plots"].values()
+            }
+            if requested - available:
+                raise ValueError(f"Missing fields: {requested - available}")
+            metrics = dict(result.get("observables", result.get("metrics", [])))
+            for check in spec.get("metrics", []):
+                measured = float(metrics[check["name"]])
+                if not np.isfinite(measured) or abs(measured - check["expected"]) > check["tolerance"]:
+                    raise ValueError(f"{check['name']} outside tolerance: {measured}")
     except Exception as exception:
         error = f"{type(exception).__name__} {exception}"
+    fingerprint = digest([entry["model"], spec, entry["visualization"]])
+    checks[name] = {"inputs": fingerprint, "error": error}
     records.append(dict(dimension=dimension, name=name, seconds=perf_counter() - start, error=error))
     report.write_text(json.dumps(records, indent=2), encoding="utf-8")
     print(dimension, name, error or "PASS", flush=True)
+(library / "validation.json").write_text(json.dumps(checks, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
 if not models or any(record["error"] for record in records):
     raise SystemExit("Gallery qualification failed")

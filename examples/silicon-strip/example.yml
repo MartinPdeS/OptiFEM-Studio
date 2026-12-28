@@ -3,7 +3,7 @@ category: Photonics
 description: Start with a 500 × 220 nm silicon core.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Silicon strip
@@ -73,6 +73,50 @@ model:
     count: 1
     target: 2.5
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 7
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies:
+- id: strip-tolerance
+  hint: Vary strip width by ±20 nm and thickness by ±10 nm to see how the mode index
+    shifts.
+  order: 4
+  plan:
+    version: 1
+    title: Fabrication tolerances
+    method: Monte Carlo
+    axes:
+    - key: 1 · Strip width
+      low: 0.48
+      high: 0.52
+      count: 9
+      spacing: Linear
+    - key: 1 · Strip height
+      low: 0.21
+      high: 0.23
+      count: 9
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 48
+    plots:
+    - kind: Histogram
+      x: '#Sample'
+      y: Mode 1 Re(neff)

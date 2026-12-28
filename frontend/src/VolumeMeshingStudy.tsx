@@ -133,7 +133,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     )}
     {mode === "Study" && (
       <>
-        {!p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
+        {p.physics!=="solid" && p.physics!=="fluid" && !p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
           {!wave && !scattering && (
             <>
               <Choice

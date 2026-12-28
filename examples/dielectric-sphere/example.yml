@@ -3,7 +3,7 @@ category: Electrical
 description: Find where the electric field peaks around a dielectric inclusion.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Potential"
 model:
   project_format_version: 3
   name: Dielectric sphere
@@ -50,6 +50,24 @@ model:
   absorbing_layer: 0
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 78
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction: [0.48, -1, 1.35]
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

@@ -3,7 +3,7 @@ category: Thermal
 description: Change the top film coefficient above three hot spots.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Convection cooling
@@ -105,6 +105,18 @@ model:
     count: 1
     target: 0
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 48
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

@@ -3,7 +3,7 @@ category: Fluid flow
 description: Follow a laminar stream as it divides around a post.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Speed
+thumbnail_caption: "Speed"
 model:
   project_format_version: 2
   name: Flow past a cylinder
@@ -115,6 +115,51 @@ model:
     diffusivity: 0.143
     inlet: 295
     wall: 315
-schema_version: 1
+schema_version: 2
 catalog_order: 18
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies:
+- id: cylinder-pressure
+  hint: Map the pressure needed to drive fluids of different viscosities past a post.
+  order: 9
+  plan:
+    version: 1
+    title: Pumping past a cylinder
+    method: Design grid
+    axes:
+    - key: Inlet speed
+      low: 1
+      high: 5
+      count: 5
+      spacing: Linear
+    - key: Viscosity
+      low: 0.5
+      high: 2
+      count: 5
+      spacing: Linear
+    metric: Pressure drop (Pa)
+    monitors:
+    - Peak speed (mm/s)
+    - Reynolds number
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Peak speed (mm/s)
+      y: Pressure drop (Pa)

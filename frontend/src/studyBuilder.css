@@ -1598,3 +1598,19 @@ dialog.study-builder {
 .plot-slot .study-view-empty strong { color:var(--blue); }
 .plot-slot .study-view-tools select { min-width:0; max-width:100%; }
 .plot-slot .study-view-tools input[type=number]{width:8em;min-width:0;flex:1}
+.board-empty:has(.best-design-values) {
+  overflow: auto;
+  place-content: safe center;
+  border-style: solid;
+}
+.best-design-values {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.best-design-values b {
+  color: var(--blue);
+  font-size: 1.15em;
+}

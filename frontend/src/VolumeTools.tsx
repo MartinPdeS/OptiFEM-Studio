@@ -74,7 +74,7 @@ export function VolumeTools({ state }: { state: Props }) {
       {mode === "Results" &&
         field && <div className="result-group view-choices" role="group" aria-label="Field view">{views
           .slice(2)
-          .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !reference)))
+          .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Streamlines" || (flow && !reference)))
           .map((v) => {
             const [Icon,help] = fieldViews[v];
             return (

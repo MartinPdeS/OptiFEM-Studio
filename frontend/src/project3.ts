@@ -221,7 +221,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
         (p.wavelength*1000<m.spectrum.rows[0][0] || p.wavelength*1000>m.spectrum.rows.at(-1)![0]))
       issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
     const required: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"transition">[] =
-      p.physics === "joule"
+      p.physics === "fluid" || p.physics === "solid" ? [] : p.physics === "joule"
         ? p.ac ? ["k","sigma","eps"] : ["k", "sigma"]
         : p.physics === "heat"
           ? ["k"]

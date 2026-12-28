@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Frame 3D examples individually and show the same camera and field overlays on first solve.
+- Define gallery views, validation and study plans in YAML v2. Capture native editor views and completed study dashboards.
+- Save personal examples with an embedded project archive and reopen them from the gallery.
+
+- Solve on imported STEP meshes with planar wave ports or a selected fluid volume.
+- Add mixer, thermal cloak and absorbing film design studies with quantitative objectives.
+- Navigate 2D and 3D models in a tree, organize named selections, retain model edit history in project archives and open saved studies directly.
+- Compare fields with synchronized views and reuse plot definitions in study panels.
+- Add heated cavity flow, adaptive time steps, prestressed vibration and buckling, and guided apertures on named solid footprints.
+- Optimize thermal and elastic compliance at fixed fill and check port adjoints on two meshes. Add six example models.
+
+- Select up to six full-face guided ports in Studio. Inspect power by aperture and the complex scattering matrix.
+- Model tetrahedral incompressible flow, transient eddy viscosity, finite-strain solids and frictionless contact with a rigid plane. These features require the matching OptiFEM development engine.
+- Add five editable examples, three parameter studies and a searchable card or list gallery with favorites.
+
 - Hide the maximum marker by default on 3D temperature surfaces. Enable **Domain maximum** to show it in the editor or a study.
 - Choose geometry, mesh or a solved field per study panel. Replay saved samples from browser storage, compare fields on a fixed scale and export images or playback recordings.
 

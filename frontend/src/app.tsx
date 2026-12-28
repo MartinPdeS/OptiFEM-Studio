@@ -1,3 +1,4 @@
+import {SaveExample} from "./PersonalExamples";
 import { MaterialDesign } from "./InverseDesign";
 import {StudyDesigner} from "./StudyBuilder";
 import {loadExample} from "./exampleData";
@@ -219,10 +220,11 @@ function App() {
         onExamples={() => show("Examples")}
         onSave={() => active && save(active.doc)}
         disableSave={!active || "settings" in active.doc && !active.doc.settings.order}
-        localCopy={active && "format" in active.doc && (
+        localCopy={active && "format" in active.doc && (<>
+          <SaveExample snapshot={()=>({kind:"section",model:active.doc as Project,state:snapshots.current.get(id)!()})}/>
           <button title="Keep locally" aria-label="Keep locally" aria-pressed={saved === active.doc} onClick={keep}>
             {saved === active.doc ? <Check /> : <HardDrive />}
-          </button>
+          </button></>
         )}
         onShortcuts={() => show("Keyboard shortcuts")}
         onTheme={() => {

@@ -3,7 +3,7 @@ category: Maxwell
 description: Reflect a guided wave with three quarter-wave layers.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Bragg reflector
@@ -87,6 +87,51 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 89
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Auto
+      direction: [0.46, -1, 0.38]
+      up: x
+      zoom: 1.46
+      opacity: 0.35
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies:
+- id: bragg-stopband
+  hint: Which wavelength does a three-layer mirror reflect most strongly?
+  order: 8
+  plan:
+    version: 1
+    title: Find the Bragg reflection peak
+    method: Optimize
+    axes:
+    - key: wavelength
+      low: 0.75
+      high: 1.35
+      count: 31
+      spacing: Linear
+    metric: Reflection
+    monitors:
+    - Transmission
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Transmission
+      y: Reflection

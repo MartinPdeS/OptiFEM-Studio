@@ -1,0 +1,224 @@
+.model-tree {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  background: var(--panel);
+  min-width: 0;
+}
+.model-tree .tree-head,
+.tree-part {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.model-tree .tree-head {
+  padding: 4px 8px;
+  gap: 3px;
+}
+.model-tree .tree-head > button:first-child,
+.tree-part > button:first-child {
+  flex: 1;
+}
+.model-tree button,
+.model-tree summary {
+  background: none;
+  border: 0;
+  min-height: 25px;
+  padding: 4px 7px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+.model-tree .tree-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.model-tree svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--mute);
+}
+.model-tree .tree-head svg:last-child {
+  margin-left: auto;
+}
+.model-tree [aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.model-tree summary:before {
+  content: "›";
+  font-size: 16px;
+  line-height: 12px;
+}
+.model-tree details[open] > summary:before {
+  transform: rotate(90deg);
+}
+.model-tree :is(button, summary):hover,
+.model-tree button[aria-current="true"] {
+  background: #528fdb25;
+  color: var(--accent);
+}
+.model-tree small {
+  color: var(--mute);
+  font-size: 11px;
+}
+.model-tree .tree-content {
+  max-height: min(34vh, 335px);
+  overflow: auto;
+  padding: 0 10px 8px;
+  overscroll-behavior: contain;
+}
+.tree-content details > :not(summary) {
+  margin-left: 17px;
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
+}
+.model-tree .tree-part {
+  flex-wrap: wrap;
+}
+.model-tree .tree-actions {
+  flex-basis: 100%;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.model-tree .tree-stale {
+  display: block;
+  color: #db9149;
+  padding: 2px 14px 6px;
+}
+dialog:has(.compare-models),
+.modal:has(.compare-models) {
+  width: 95vw;
+  max-width: 95vw;
+}
+.compare-models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.compare-models > div {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.compare-models > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+}
+.compare-models select {
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-models :is(.study-cad, .study-planar) {
+  position: relative;
+  height: 50vh;
+  min-height: 220px;
+  margin-top: auto;
+  overflow: hidden;
+}
+.compare-models .study-view-tools {
+  flex-wrap: wrap;
+}
+@media (max-height: 650px) {
+  .model-tree .tree-content {
+    max-height: 18vh;
+  }
+}
+.model-tree button,
+.model-tree summary {
+  justify-content: flex-start;
+}
+.model-tree .tree-part > button:first-child:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.65;
+}
+.model-tree .tree-content button[aria-current="true"] {
+  color: var(--accent);
+}
+.model-tree .tree-content summary small {
+  margin-left: auto;
+}
+.model-tree .tree-actions button {
+  width: 100%;
+}
+.compare-models > div select,
+.compare-models > div label {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.compare-models > div input,
+.compare-models .study-view-tools input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+.compare-models > section > .study-view-tools {
+  justify-content: flex-start;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.compare-models > section > .study-view-tools label {
+  width: auto;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.compare-models > section > .study-view-tools input[type="number"] {
+  width: 100px;
+}
+.compare-models > section > .study-view-tools select {
+  width: auto;
+}
+.compare-models > section :is(.study-cad, .study-planar) {
+  height: clamp(220px, calc(85vh - 245px), 68vh);
+}
+
+.compare-models[data-single="true"] > section:first-of-type {
+  grid-column: 1/-1;
+}
+.compare-models[data-single="true"] > section:last-of-type {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+}
+.compare-models[data-single="true"] > div {
+  grid-column: 1;
+  grid-row: 1;
+}
+.compare-models > section > .study-view-tools {
+  margin: 0;
+}
+.compare-models > section > .study-view-tools:has([aria-label="Plot library"]) {
+  margin-top: 4px;
+}
+.compare-models > section > .study-view-tools > label {
+  white-space: nowrap;
+}
+.compare-models .study-view-tools [type="range"] {
+  max-width: 145px;
+}
+.model-tree .tree-part > button:first-child {
+  text-align: left;
+  justify-content: flex-start;
+}

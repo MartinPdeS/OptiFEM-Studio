@@ -4,7 +4,7 @@ description: Remove the conducting shell and compare the distortion of isotherms
   an insulating core.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Thermal cloak
@@ -90,6 +90,70 @@ model:
     count: 1
     target: 0
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 11
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: cloak-design
+  hint: Find the shell conductivity that best restores an undisturbed temperature
+    gradient outside the cloak.
+  order: 26
+  plan:
+    version: 1
+    title: Tune a thermal cloak
+    method: Optimize
+    axes:
+    - key: 1 · Conducting shell · Thermal conductivity
+      low: 16
+      high: 26
+      count: 21
+      spacing: Linear
+    metric: Background RMS distortion (K)
+    monitors:
+    - Peak temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Conducting shell · Thermal conductivity
+      y: Background RMS distortion (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Conducting shell · Thermal conductivity
+      y: Background RMS distortion (K)
+    - kind: Line
+      x: 1 · Conducting shell · Thermal conductivity
+      y: Background RMS distortion (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        range:
+        - 293.15
+        - 353.15
+    - kind: Line
+      x: 1 · Conducting shell · Thermal conductivity
+      y: Background RMS distortion (K)
+      widget: Best
+    layout: Grid

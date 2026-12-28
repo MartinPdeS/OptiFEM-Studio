@@ -27,7 +27,7 @@ export function projectView(data: StudyData, views: StudyView[]): StudyData {
     heatImbalance, boundaryError, scaledResidual};
   if ("volumes" in data) {
     const {meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds} = data;
-    return {...shared, metrics:data.metrics, points:data.points, linearSolve:data.linearSolve, meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds,
+    return {...shared, displacementNm:views.some(v=>v.display==="Deformation")?data.displacementNm:undefined, metrics:data.metrics, points:data.points, linearSolve:data.linearSolve, meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds,
       fields: data.fields.filter(f => names.has(f.name))};
   }
   for (const name of [...names]) {
@@ -42,7 +42,7 @@ export function projectView(data: StudyData, views: StudyView[]): StudyData {
 export function viewBytes(data: StudyData) {
   // Estimate numeric payload, excluding browser-specific storage overhead.
   let numbers = data.points.length * (data.points[0]?.length ?? 0) + data.cells.length * ((data.cells[0]?.length ?? 0) + 2);
-  if ("volumes" in data) numbers += data.volumes.length + (data.primitiveBits?.length ?? 0) + (data.sampleIds?.length ?? 0);
+  if ("volumes" in data) numbers += 3*(data.displacementNm?.length??0) + data.volumes.length + (data.primitiveBits?.length ?? 0) + (data.sampleIds?.length ?? 0);
   for (const field of data.fields) {
     numbers += field.values.length;
     if ("planar" in field) numbers += 2 * (field.planar?.length ?? 0);

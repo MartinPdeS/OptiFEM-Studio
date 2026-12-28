@@ -3,7 +3,7 @@ category: Coupled
 description: Follow a 50 ns pulse through a narrow resistive link between broad leads.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and Current density
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Fuse link
@@ -94,6 +94,24 @@ model:
     steps: 20
     initial: 293.15
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 72
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Surface
+      axis: 2
+      position: 0.5
+      palette: Thermal
+      direction: [0.54, -1, 0.87]
+      up: z
+      zoom: 1.35
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

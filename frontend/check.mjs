@@ -1,8 +1,8 @@
 import "./sync-shared.mjs";
-import { Vector3 } from "three";
+import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
+  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -21,6 +21,21 @@ import {
   curvedSurface, roundLayers,
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
+
+// A zoomed model stays centered in the space beside the floating inspector.
+{
+  globalThis.innerWidth = 1340;
+  const host = { clientWidth: 1186, clientHeight: 723, closest: selector => selector === ".float-host" };
+  const camera = new OrthographicCamera();
+  frameVolume(host, camera, 4);
+  for (const zoom of [1, 1.4, 2.65]) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    const center = new Vector3().project(camera);
+    assert.ok(Math.abs((center.x + 1) * host.clientWidth - (host.clientWidth - 325)) < 1e-6);
+  }
+  delete globalThis.innerWidth;
+}
 
 // The twin-bead electrode is held at 1 V. Numerical jitter must not fill the plot.
 {
@@ -611,6 +626,7 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  const electric={...field,name:"Electric field",unit:"V/m",vectors:mesh.cells.map(()=>[100,0,0])};
  for (const [quantity, options, expected] of [[field,{},false],[field,{showMax:true},true],[electric,{},true],[electric,{showMax:false},false]]) {
    const figure=volumeFigure(preview,flagged,"Surface",quantity,2,.5,.5,false,-1,options,[]);
+   assert.ok(figure.data.some(layer=>layer.type==="surface" && layer.triangles.length));
    assert.equal(figure.marks.some(mark=>mark.text.startsWith("Max ·")),expected);
  }
  const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},

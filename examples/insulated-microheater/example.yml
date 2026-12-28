@@ -3,7 +3,7 @@ category: Thermal
 description: Compare a hot core inside an insulating shell with a bare heater.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Insulated microheater
@@ -69,6 +69,26 @@ model:
   absorbing_layer: 0
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 91
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Thermal
+      direction: [0.68, -1, 0.6]
+      up: z
+      zoom: 1.12
+      cross: true
+      paths: false
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

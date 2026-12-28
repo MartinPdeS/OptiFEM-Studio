@@ -3,7 +3,7 @@ category: Coupled
 description: Locate Joule heating where a conducting bridge narrows.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Joule heating
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Current bottleneck
@@ -105,6 +105,46 @@ model:
     count: 1
     target: 2.5
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 31
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: current-bottleneck
+  hint: Reverse the bias and compare Joule power and temperature on either side of
+    zero.
+  order: 5
+  plan:
+    version: 1
+    title: Voltage and bridge temperature
+    method: Sweep
+    axes:
+    - key: Left voltage
+      low: -2
+      high: 2
+      count: 33
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors:
+    - Joule power (W/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Joule power (W/m)
+      y: Peak temperature (K)

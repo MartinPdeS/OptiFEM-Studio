@@ -3,7 +3,7 @@ category: Coupled
 description: Watch two unequal absorbers change index as they heat each other.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Index shift
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Thermo-optic pair
@@ -77,6 +77,21 @@ model:
   optical_feedback:
     slope: 160
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 85
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: z
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

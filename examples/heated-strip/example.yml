@@ -3,7 +3,7 @@ category: Coupled
 description: Follow Joule heating into the optical mode at 2 V.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Heated strip
@@ -73,6 +73,67 @@ model:
     count: 1
     target: 2.5
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 1
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: heater-target
+  hint: Seek a bias near 295 K and inspect the resulting mode index.
+  order: 14
+  plan:
+    version: 1
+    title: Thermo-optic bias search
+    method: Optimize
+    axes:
+    - key: Left voltage
+      low: 0
+      high: 2
+      count: 9
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors:
+    - Mode 1 Re(neff)
+    goal: Target
+    target: 295
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 21
+    strategy: Bayesian
+    plots:
+    - kind: Line
+      x: Left voltage
+      y: Peak temperature (K)
+      widget: Model
+    - kind: Line
+      x: Left voltage
+      y: Peak temperature (K)
+    - kind: Line
+      x: Left voltage
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: ''
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Left voltage
+      y: Peak temperature (K)
+      widget: Best
+    layout: Grid

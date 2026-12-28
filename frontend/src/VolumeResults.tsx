@@ -77,7 +77,7 @@ export function VolumeResults({ state }: { state: Props }) {
                       {result.modal.outgoing.map(([re, im], i) => {
                         const split = result.modal!.left;
                         return <div key={i} className="metric">
-                          <span>{i < split ? "Reflected" : "Transmitted"} {i < split ? i+1 : i-split+1}</span>
+                          <span>{result.modal!.names?.[i] ?? (i < split ? "Reflected "+(i+1) : "Transmitted "+(i-split+1))}</span>
                           <b>{numeric(Math.hypot(re,im),5)} √W · {numeric(Math.atan2(im,re)*180/Math.PI,4)}°</b>
                         </div>;
                       })}

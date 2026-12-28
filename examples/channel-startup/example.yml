@@ -3,7 +3,7 @@ category: Fluid flow
 description: Watch a parabolic inlet ramp up from rest.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Speed
+thumbnail_caption: "Speed"
 model:
   project_format_version: 2
   name: Channel startup
@@ -99,6 +99,18 @@ model:
     diffusivity: 0.143
     inlet: 295
     wall: 315
-schema_version: 1
+schema_version: 2
 catalog_order: 22
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies: []

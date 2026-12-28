@@ -3,7 +3,7 @@ category: Thermal
 description: Trace heat down three pillars to a cooled base.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Thermal vias
@@ -106,6 +106,46 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 93
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Surface
+      axis: 1
+      position: 0.5
+      palette: Thermal
+      direction: [0.54, -1, 0.87]
+      up: z
+      zoom: 1.2
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: thermal-vias
+  hint: How much cooling do you gain by widening a single thermal via?
+  order: 0
+  plan:
+    version: 1
+    title: Via width and peak temperature
+    method: Sweep
+    axes:
+    - key: Via 1 · X
+      low: 0.45
+      high: 0.55
+      count: 21
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

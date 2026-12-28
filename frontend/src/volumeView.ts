@@ -263,6 +263,7 @@ export function volumeFigure(
     const surface = topology
       ? topology.solid
       : meshFaces(r, (c) => {
+          if (surfaceView && !layers.length) return 1;
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
         });

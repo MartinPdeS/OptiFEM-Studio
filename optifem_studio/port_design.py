@@ -2,6 +2,7 @@
 
 import numpy as np
 import OptiFEM as fem
+from .sensitivity import SensitivityStudy
 
 
 def design_ports(*, project, result, space, progress=None):
@@ -77,7 +78,12 @@ def design_ports(*, project, result, space, progress=None):
     a, b = (counts[0] + plan[key] - 1 for key in ("modeA", "modeB"))
     delta = plan["offset"]
     scenarios = (0, -delta, delta) if delta else (0,)
-    solver = fem.PortOptimizer(
+    optimizer = fem.PortOptimizer
+    if plan.get("dualGrid"):
+        from OptiFEM.inverse_design import TwoMeshPortOptimizer
+
+        optimizer = TwoMeshPortOptimizer
+    solver = optimizer(
         mesh=space,
         design=mask,
         background=background,
@@ -90,13 +96,24 @@ def design_ports(*, project, result, space, progress=None):
         aggregation="rms",
     )
 
+    if progress:
+        progress(stage="Checking the filtered port adjoint against centered differences")
+    seed = np.full(mask.sum(), 0.37)
+    directions = np.random.default_rng(42).choice([-1.0, 1.0], size=(2, seed.size))
+    audit = SensitivityStudy(evaluate=lambda x: solver.evaluate(variables=x)[:2]).check(
+        seed, directions=directions, step=1e-5, rtol=2e-4, atol=1e-7
+    )
+    if not all(row["passed"] for row in audit):
+        raise ValueError("Port adjoint verification failed at the initial design. Check cutoff and material contrast.")
+    discrepancy = max(abs(row["adjoint"] - row["finite"]) for row in audit)
+    result["observables"].append(["Seed gradient max absolute error", discrepancy])
+    result["metrics"].append(["Seed gradient · 4 checks", f"PASS · max error {discrepancy:.3g}"])
+
     def accepted(state):
         if progress:
             progress(stage=f"Adjoint step {len(state.history) - 1} · loss {state.history[-1]:.5g}")
 
-    end = solver.optimize(
-        initial=np.full(mask.sum(), 0.37), iterations=plan["steps"], max_fill=plan["fill"] / 100, checkpoint=accepted
-    )
+    end = solver.optimize(initial=seed, iterations=plan["steps"], max_fill=plan["fill"] / 100, checkpoint=accepted)
     density = np.zeros(len(labels))
     density[mask] = end.density
     final = background + density * (eps[region] - eps[0])
@@ -151,6 +168,8 @@ def design_ports(*, project, result, space, progress=None):
             f"{'PASS' if error <= plan['accuracy'] else 'FAIL'} · {error:.4g} pp / {plan['accuracy']:g} pp",
         ],
     )
+    if plan.get("dualGrid"):
+        result["metrics"].append(["Gradient sampling", "Two optimization meshes · no holdout"])
     if comparison is not None:
         result["observables"].extend([["Frozen mesh change (pp)", change], ["Refined target miss (pp)", refined_error]])
         result["metrics"].insert(

@@ -3,7 +3,7 @@ category: Electrical
 description: Close the gap between two high-permittivity rods.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Electric field"
 model:
   project_format_version: 2
   name: Dielectric dimer
@@ -98,6 +98,18 @@ model:
   parameters: 'diameter = 1.2 µm
 
     gap = 120 nm'
-schema_version: 1
+schema_version: 2
 catalog_order: 33
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies: []

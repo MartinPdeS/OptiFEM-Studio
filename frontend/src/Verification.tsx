@@ -45,6 +45,7 @@ export function Verification({
   const quantities = ("volumes" in data ? data.metrics : data.observables)
     .map(([name]) => name)
     .filter(name => model.format !== 3 || (model.equations ? name.startsWith("Mean ") :
+      model.physics==="fluid" ? ["Pressure span (Pa)","Outflow (m³/s)","Peak viscosity ratio"].includes(name) :
       model.transient ? ["Final peak temperature (K)", "Peak over time (K)"].includes(name) : true))
     .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"].includes(name))
     .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
@@ -109,7 +110,7 @@ export function Verification({
         <>
           {scattering && <small>Check each cross section separately, energy balance and solver residual at fixed absorber thickness.</small>}
           {quantity.endsWith(" Re(neff)") && <small>Every tracked real index must meet the target twice. The table shows the selected index and the largest change.</small>}
-          {wave && <small>{model.guidedMode ? "Track total reflected and transmitted power." : model.twoPort ? "Track all four complex TEM coefficients." : "Track complex S11 and S21 relative to the incident wave."}</small>}
+          {wave && <small>{model.portFaces ? "Track power at every selected face." : model.guidedMode ? "Track total reflected and transmitted power." : model.twoPort ? "Track all four complex TEM coefficients." : "Track complex S11 and S21 relative to the incident wave."}</small>}
           <Options label="Monitor quantity" value={quantity} onPick={select}>
             {quantities.map((name) => (
               <option key={name}>{name}</option>

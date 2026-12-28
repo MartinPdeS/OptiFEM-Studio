@@ -82,6 +82,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         "joule",
         "wave",
         "scattering",
+        "fluid",
+        "solid",
     ):
         raise ValueError("Choose a supported 3D study.")
     size = triple(values=project["size"], low=0.001)
@@ -474,6 +476,231 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         coefficient=coefficient,
         result=result,
     )
+    design = project.get("topology")
+    if design is not None:
+        from OptiFEM.device_physics import compliance_design
+
+        if (
+            not isinstance(design, dict)
+            or mode not in ("solid", "heat")
+            or solids
+            or any(project.get(k) for k in ("equations", "transient", "structural", "deposition"))
+        ):
+            raise ValueError("Topology design requires a steady homogeneous thermal or mechanical box.")
+        solid = project.get("solid") if mode == "solid" else None
+        if mode == "solid" and (not solid or solid.get("stop") or solid.get("modalDensity")):
+            raise ValueError("Disable contact and prestress for compliance design.")
+        if not solid and (project.get("contacts") or project["bg"]["q"]):
+            raise ValueError("Use a full-face sink and zero internal heating for heat sink design.")
+        density, response, history, error = compliance_design(
+            mesh=mesh,
+            face=solid["face"] if solid else design["face"],
+            fixed=solid["clamp"] if solid else project["sink"],
+            intensity=(
+                _number(value=solid["traction"], low=-1e6, high=1e6) * 1e6
+                if solid
+                else _number(value=design["flux"], low=1e-8, high=1e15)
+            ),
+            coefficient=(
+                _number(value=solid["young"], low=1e-9, high=1e6) * 1e9
+                if solid
+                else _number(value=project["bg"]["k"], low=1e-9, high=1e9)
+            ),
+            poisson=_number(value=solid["poisson"], low=-0.99, high=0.49) if solid else None,
+            fill=_number(value=design["fill"], low=1, high=99) / 100,
+            radius=_number(value=design["radius"], low=1e-8, high=1e5) * 1e-6,
+            iterations=design["iterations"],
+            progress=progress,
+        )
+        display(name="Material fraction", unit="%", values=density * 100)
+        metrics = result["metrics"]
+        metrics.extend(
+            [
+                ["Material fraction (%)", float(np.average(density, weights=mesh.measures) * 100)],
+                ["Compliance reduction (%)", float(100 * (1 - history[-1] / history[0]))],
+                ["Seed gradient max absolute error", error],
+                ["Accepted design steps", len(history) - 1],
+            ]
+        )
+        if solid:
+            motion = response.state * 1e9
+            magnitude = np.linalg.norm(motion, axis=1)
+            display(
+                name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
+            )
+            result["displacementNm"] = motion[keep].tolist()
+            metrics.extend([["Peak displacement (nm)", float(magnitude.max())], ["Compliance (J)", response.value]])
+        else:
+            temperature = response.state + project["temperature"]
+            display(name="Temperature", unit="K", values=temperature, nodal=True)
+            metrics.extend(
+                [["Peak temperature (K)", float(temperature.max())], ["Thermal compliance (W K)", response.value]]
+            )
+        result["studySeconds"] = perf_counter() - started
+        return result
+
+    if mode in ("fluid", "solid"):
+        try:
+            from OptiFEM.device_physics import flow_volume, loaded_solid
+        except ImportError as error:
+            raise ValueError("Update the OptiFEM engine to use 3D flow and finite strain.") from error
+        controls = project.get(mode)
+        if (
+            not isinstance(controls, dict)
+            or type(controls.get("steps")) is not int
+            or not 1 <= controls["steps"] <= 100
+        ):
+            raise ValueError("Choose 1–100 increments.")
+        if len(mesh.cells) > 40000:
+            raise ValueError("Reduce the direct nonlinear mesh to at most 40,000 tetrahedra.")
+        metrics = result["metrics"]
+        steps = controls["steps"]
+        if mode == "fluid":
+            closure = controls["model"]
+            duration = _number(value=controls["duration"], low=0, high=1e9)
+            scale = _number(value=controls["scale"], low=0, high=1e4)
+            drag = _number(value=controls["drag"], low=0, high=1e20)
+            speed = _number(value=controls["speed"], low=1e-10, high=1e3)
+            density = _number(value=controls["density"], low=1e-9, high=1e6)
+            viscosity = _number(value=controls["viscosity"], low=1e-10, high=1e6)
+            convection = controls.get("buoyancy")
+            if convection is not None:
+                from OptiFEM.device_physics import natural_convection
+
+                if duration or closure != "newtonian" or drag or controls["outlet"] is not None:
+                    raise ValueError("Natural convection requires a closed, steady laminar cavity without drag.")
+                flow, temperature, history = natural_convection(
+                    mesh=mesh,
+                    density=density,
+                    viscosity=viscosity,
+                    progress=progress,
+                    capacity=_number(value=convection["capacity"], low=1e-8, high=1e12),
+                    conductivity=_number(value=convection["conductivity"], low=1e-8, high=1e6),
+                    expansion=_number(value=convection["expansion"], low=0, high=1),
+                    hot=_number(value=convection["hot"], low=1, high=1e5),
+                    cold=_number(value=convection["cold"], low=1, high=1e5),
+                    tolerance=_number(value=convection["tolerance"], low=1e-9, high=0.1),
+                )
+                display(name="Temperature", unit="K", values=temperature, nodal=True)
+                metrics.extend([["Coupling residual", history[-1]], ["Coupling iterations", len(history)]])
+            else:
+                defects = []
+                adaptive = controls.get("timeTolerance")
+                if adaptive is not None:
+                    adaptive = _number(value=adaptive, low=1e-8, high=0.1)
+                flow, inflow, outflow = flow_volume(
+                    mesh=mesh,
+                    inlet=controls["inlet"],
+                    outlet=controls["outlet"],
+                    speed=speed,
+                    density=density,
+                    viscosity=viscosity,
+                    model=closure,
+                    scale=scale * 1e-6 if closure == "mixing_length" else scale,
+                    duration=duration * 1e-6,
+                    steps=steps,
+                    drag=drag * (labels > 0),
+                    time_tolerance=adaptive,
+                    accepted=lambda t, defect, solution: defects.append(defect),
+                    progress=progress,
+                )
+                if adaptive is not None:
+                    metrics.extend([["Accepted steps", len(defects)], ["Maximum local velocity defect", max(defects)]])
+            magnitude = np.linalg.norm(flow.velocity, axis=1)
+            display(
+                name="Speed", unit="m/s", values=magnitude, nodal=True, vectors=flow.velocity[mesh.cells].mean(axis=1)
+            )
+            display(name="Pressure", unit="Pa", values=flow.pressure, nodal=True)
+            for axis, component in zip("xyz", flow.velocity.T):
+                display(name="Velocity " + axis, unit="m/s", values=component, nodal=True)
+            display(name="Effective viscosity", unit="Pa·s", values=flow.effective_viscosity)
+            display(name="Divergence", unit="1/s", values=flow.divergence)
+            metrics.extend(
+                [
+                    ["Peak speed (m/s)", float(magnitude.max())],
+                    ["Pressure span (Pa)", float(np.ptp(flow.pressure))],
+                    ["Peak viscosity ratio", float(flow.effective_viscosity.max() / viscosity)],
+                    ["Final relative update", float(flow.history[-1])],
+                ]
+            )
+            if controls["outlet"] is not None:
+                metrics.extend(
+                    [
+                        ["Inflow (m³/s)", inflow],
+                        ["Outflow (m³/s)", outflow],
+                        ["Flux imbalance (%)", 100 * abs(inflow - outflow) / inflow],
+                    ]
+                )
+        else:
+            if progress:
+                progress(stage="Finite strain · load increments and contact")
+            wall = None
+            if controls.get("stop") is not None:
+                wall = (
+                    controls["stop"],
+                    _number(value=controls["gap"], low=0, high=1e5) * 1e-6,
+                    _number(value=controls["penalty"], low=1e-12, high=1e18) * 1e12,
+                )
+            modulus = _number(value=controls["young"], low=1e-9, high=1e6)
+            ratio = _number(value=controls["contrast"], low=1e-6, high=1e6)
+            if "modalDensity" in controls:
+                from OptiFEM.device_physics import prestressed_solid
+
+                if wall:
+                    raise ValueError("Remove contact for linear prestress.")
+                response, factor, frequency, mode_shape = prestressed_solid(
+                    mesh=mesh,
+                    young=modulus * 1e9 * np.where(labels > 0, ratio, 1.0),
+                    poisson=_number(value=controls["poisson"], low=-0.99, high=0.49),
+                    clamp=controls["clamp"],
+                    face=controls["face"],
+                    traction=_number(value=controls["traction"], low=-1e6, high=1e6) * 1e6,
+                    density=_number(value=controls["modalDensity"], low=1e-9, high=1e7),
+                )
+                reaction = response.reactions[
+                    np.unique(mesh.boundary_facets[mesh.face_indices(name=controls["clamp"])])
+                ].sum(0)
+                display(
+                    name="First mode amplitude",
+                    unit="1",
+                    values=np.linalg.norm(mode_shape, axis=1),
+                    nodal=True,
+                    vectors=mode_shape[mesh.cells].mean(axis=1),
+                )
+                metrics.append(["Prestressed frequency (Hz)", float(frequency)])
+                if factor is not None:
+                    metrics.append(["Buckling load factor", float(factor)])
+            else:
+                response, pressure, force, depth, reaction = loaded_solid(
+                    mesh=mesh,
+                    young=modulus * 1e9 * np.where(labels > 0, ratio, 1.0),
+                    poisson=_number(value=controls["poisson"], low=-0.99, high=0.49),
+                    clamp=controls["clamp"],
+                    face=controls["face"],
+                    traction=_number(value=controls["traction"], low=-1e6, high=1e6) * 1e6,
+                    steps=steps,
+                    stop=wall,
+                )
+            motion = response.displacement * 1e9
+            magnitude = np.linalg.norm(motion, axis=1)
+            display(
+                name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
+            )
+            result["displacementNm"] = motion[keep].tolist()
+            display(name="Von Mises stress", unit="MPa", values=response.von_mises * 1e-6)
+            metrics.extend(
+                [
+                    ["Peak displacement (nm)", float(magnitude.max())],
+                    ["Peak von Mises (MPa)", float(response.von_mises.max() * 1e-6)],
+                    ["Clamp reaction (N)", float(np.linalg.norm(reaction))],
+                ]
+            )
+            if wall:
+                display(name="Contact pressure", unit="MPa", values=pressure * 1e-6, nodal=True)
+                metrics.extend([["Stop reaction (N)", force], ["Penetration (nm)", depth * 1e9]])
+        result["studySeconds"] = perf_counter() - started
+        return result
+
     if scattering or mode == "wave":
         wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
         if scattering:
@@ -761,7 +988,19 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
     result = context.result
     metrics = result["metrics"]
     leads = abs(centers[:, 2]) > size[2] / 2 - spacing[2]
-    if guided and np.any(loss[leads]):
+    faces = project.get("portFaces")
+    if faces is not None:
+        valid = [a + s for a in "xyz" for s in ("_min", "_max")]
+        if (
+            not guided
+            or not isinstance(faces, list)
+            or not 2 <= len(faces) <= 6
+            or not all(f in valid for f in faces)
+            or len(set(faces)) != len(faces)
+            or project.get("portSweep") is not None
+        ):
+            raise ValueError("Use 2–6 distinct guided port faces without wavelength tracking.")
+    if guided and faces is None and np.any(loss[leads]):
         raise ValueError("Use lossless materials in both guided port sections.")
     if not guided and (loss[labels == 0].any() or np.any(labels[leads])):
         raise ValueError("Leave a full lossless background cell at each z port.")
@@ -779,7 +1018,40 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
     if guided:
         from OptiFEM import MaxwellVolume, verify_network
 
-        device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
+        if faces is None:
+            device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
+        else:
+            try:
+                apertures = []
+                patches = project.get("portPatches", {})
+                if not isinstance(patches, dict) or set(patches) - set(faces):
+                    raise ValueError("Check guided port patch assignments.")
+                regions = [item["name"] for item in project["items"] if item["op"] == "layer"]
+                for face in faces:
+                    ids = mesh.face_indices(name=face)
+                    if face in patches:
+                        name = patches[face]
+                        if not isinstance(name, str) or regions.count(name) != 1:
+                            raise ValueError(f"Choose one uniquely named solid touching {face}.")
+                        region = mesh.cells[labels == regions.index(name) + 1]
+                        # Match entire exterior triangles, including the diagonal on a split quad.
+                        candidates = set(map(tuple, np.sort(mesh.boundary_facets[ids], axis=1)))
+                        owned = set()
+                        for corner in range(4):
+                            owned.update(
+                                candidates.intersection(map(tuple, np.sort(np.delete(region, corner, axis=1), axis=1)))
+                            )
+                        ids = ids[[tuple(row) in owned for row in np.sort(mesh.boundary_facets[ids], axis=1)]]
+                        if not len(ids):
+                            raise ValueError(f"{name} has no exterior aperture on {face}.")
+                    apertures.append(ids)
+                device = MaxwellVolume(
+                    mesh=mesh,
+                    port_faces=apertures,
+                    permittivity=settings["permittivity"],
+                )
+            except TypeError as error:
+                raise ValueError("Update the OptiFEM engine to choose guided port faces.") from error
         channels = device.ports(wavelength=settings["wavelength"])
         launch = project["guidedMode"] - 1
         if launch >= channels.left_count:
@@ -811,6 +1083,14 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
             outgoing=np.column_stack((outgoing.real, outgoing.imag)).tolist(),
             matrix=np.stack((matrix.real, matrix.imag), axis=2).tolist(),
         )
+        if faces is not None:
+            names = []
+            offset = 0
+            for face, count in zip(faces, device.port_counts):
+                names.extend(f"{face} · {n + 1}" for n in range(count))
+                metrics.append([f"Outgoing {face} (W)", float(sum(abs(outgoing[offset : offset + count]) ** 2))])
+                offset += count
+            result["modal"]["names"] = names
         result["modal"]["frequency"] = 299792458 / settings["wavelength"]
         sweep = project.get("portSweep")
         if sweep is not None:
@@ -908,6 +1188,7 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
         [
             ["Reflection", abs(wave.s11) ** 2],
             ["Transmission", abs(wave.s21) ** 2],
+            ["Unreturned power (%)", 100 * (1 - abs(wave.s11) ** 2 - abs(wave.s21) ** 2)],
             ["S11 phase (°)", float(np.angle(wave.s11, deg=True))],
             ["S21 phase (°)", float(np.angle(wave.s21, deg=True))],
             ["Free edges", wave.unknowns],

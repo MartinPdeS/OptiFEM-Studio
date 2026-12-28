@@ -3,7 +3,7 @@ category: Fibers
 description: Change the diameter of six holes around a doped core.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Air-hole fiber
@@ -182,6 +182,18 @@ model:
     target: 1.46
     wavelength_nanometers: 1550
   parameters: diameter = 2.4 µm
-schema_version: 1
+schema_version: 2
 catalog_order: 29
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies: []

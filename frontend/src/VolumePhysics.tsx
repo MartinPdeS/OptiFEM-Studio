@@ -3,7 +3,8 @@ import { ModelEquations, PhysicsSections } from "./guide";
 import { contacts } from "./project3";
 import { Boundaries } from "./panels3";
 import { ResistivitySlope, Check, NumberBox, Choice, Group } from "./controls";
-import { selectPhysics } from "./solid";
+import { DevicePhysics, DeviceMaterials } from "./DevicePhysics";
+import { planes, selectPhysics } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumePhysics"];
@@ -13,9 +14,13 @@ export function VolumePhysics({ state }: { state: Props }) {
     mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
     activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
   } = state;
+  const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
+  const design=p.topology;
+  const ports = p.portFaces ?? ["z_min","z_max"];
   return <>
-    {mode === "Materials" && <Materials3 key={selected} p={p} edit={edit} selected={selected} select={choose} />}
-    {mode === "Physics" && !p.equations && !wave && !scattering && (
+    {mode==="Materials" && device && <DeviceMaterials p={p} edit={edit}/>}
+    {mode === "Materials" && !device && <Materials3 key={selected} p={p} edit={edit} selected={selected} select={choose} />}
+    {mode === "Physics" && !device && !p.equations && !wave && !scattering && (
       <PhysicsSections boundaries={boundaries} select={setEditingFaces} />
     )}
     {mode === "Physics" && (
@@ -38,6 +43,24 @@ export function VolumePhysics({ state }: { state: Props }) {
         }
       />
     )}
+    {mode==="Physics"&&!p.equations&&!boundaries&&["heat","solid"].includes(p.physics)&&
+      <Group name="Inverse design">
+        <Check label="Minimize compliance" value={!!design} onChange={v=>edit(d=>{
+          if(v)d.topology={fill:40,radius:Math.min(...p.size)*.35,iterations:8,face:p.sink==="z_max"?"z_min":"z_max",flux:1e6};
+          else delete d.topology;
+        })}/>
+        {design&&<>
+          <small>Use an empty box with at most 4,000 cells. The weak phase retains 1% stiffness or conductivity. Each run verifies the initial gradient.</small>
+          <NumberBox label="Material budget" unit="%" min={1} max={99} value={design.fill} onChange={v=>edit(d=>{d.topology!.fill=v})}/>
+          <NumberBox label="Filter radius" unit="µm" min={1e-8} value={design.radius} onChange={v=>edit(d=>{d.topology!.radius=v})}/>
+          <NumberBox label="Design steps" integer min={1} max={40} value={design.iterations} onChange={v=>edit(d=>{d.topology!.iterations=v})}/>
+          {p.physics==="heat"&&<>
+            <Choice label="Heated face" choices={planes} value={design.face} onChange={v=>edit(d=>{d.topology!.face=v})}/>
+            <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={design.flux} onChange={v=>edit(d=>{d.topology!.flux=v})}/>
+          </>}
+        </>}
+      </Group>}
+    {mode==="Physics" && device && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
       <NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
         help="Total absorbed power from the imported spatial map. Added to material heating. Set to zero to disable."
@@ -172,14 +195,40 @@ export function VolumePhysics({ state }: { state: Props }) {
                     d.twoPort = choice === "both";
                     if (choice !== "tem") d.pml = 0;
                     if (choice === "guided") d.guidedMode = 1;
-                    else { delete d.guidedMode; delete d.portSweep; delete d.modeMix; }
+                    else { delete d.guidedMode; delete d.portFaces; delete d.portPatches; delete d.portSweep; delete d.modeMix; }
                   })} />
                 {p.guidedMode ? (
                   <>
+                    <Check label="Choose port faces" value={!!p.portFaces}
+                      onChange={v=>edit(d=>{delete d.portPatches; d.portFaces=v?["z_min","z_max"]:undefined; if(v) delete d.portSweep;})}/>
+                    {p.portFaces && <>
+                      <p className="reading">Choose a whole face or its intersection with a named solid. Use straight, lossless leads. The other walls and port rims are conducting.</p>
+                      {ports.map((face,i)=><div key={face}><Choice label={i?"Output "+i:"Launch face"} value={face}
+                        choices={{...planes,...(i>0 && ports.length>2?{remove:"Remove"}:{})}}
+                        onChange={v=>edit(d=>{
+                          const next=[...ports], j=ports.indexOf(v);
+                          if(v==="remove") next.splice(i,1);
+                          else {if(j>=0)next[j]=face; next[i]=v;}
+                          d.portFaces=next;
+                          if(d.portPatches&&!next.includes(face))delete d.portPatches[face];
+                        })}/>
+                         {!!p.items.length&&<label>Port aperture
+                          <select aria-label={"Aperture on "+face} value={p.portPatches?.[face]??""}
+                            onChange={e=>{const name=e.target.value;edit(d=>{
+                             if(name)(d.portPatches??={})[face]=name;
+                             else if(d.portPatches)delete d.portPatches[face];
+                            })}}>
+                            <option value="">Entire face</option>
+                            {p.items.map((s,k)=>s.op==="layer"&&<option key={k} value={s.name}>{s.name}</option>)}
+                          </select>
+                         </label>}
+                        </div>)}
+                      {ports.length<6 && <button onClick={()=>edit(d=>{d.portFaces=[...ports,Object.keys(planes).find(k=>!ports.includes(k))!]})}>Add output port</button>}
+                    </>}
                     <NumberBox label="Input mode" integer min={1} max={1200} value={p.guidedMode}
-                      help="One watt total. Modes are sorted by decreasing propagation constant at the lower Z end. Use straight, uniform leads."
+                      help="One watt total. Modes are sorted by decreasing propagation constant at the launch face. Use straight, uniform leads."
                       onChange={v => edit(d => { d.guidedMode = v; })} />
-                    <Check label="Track modes across wavelengths" value={!!p.portSweep} onChange={v=>edit(d=>{d.portSweep=v?{stop:p.wavelength*1.02,count:7}:undefined})}/>
+                    {!p.portFaces && <Check label="Track modes across wavelengths" value={!!p.portSweep} onChange={v=>edit(d=>{d.portSweep=v?{stop:p.wavelength*1.02,count:7}:undefined})}/>}
                     {p.portSweep&&<>
                       <NumberBox label="Stop wavelength" unit="µm" min={p.wavelength} value={p.portSweep.stop} onChange={v=>edit(d=>{d.portSweep!.stop=v})}/>
                       <NumberBox label="Samples" integer min={3} max={101} value={p.portSweep.count} help="Starts at the excitation wavelength. Material indices stay fixed. Each sample solves every propagating channel." onChange={v=>edit(d=>{d.portSweep!.count=v})}/>

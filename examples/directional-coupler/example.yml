@@ -3,7 +3,7 @@ category: Photonics
 description: Compare the two supermodes across a 200 nm gap.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Directional coupler
@@ -89,6 +89,45 @@ model:
     count: 2
     target: 2.5
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 0
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies:
+- id: coupler-balance
+  hint: Find the wavelength closest to equal ideal power transfer after 50 µm.
+  order: 1
+  plan:
+    version: 1
+    title: A 50:50 optical splitter
+    method: Optimize
+    axes:
+    - key: Wavelength
+      low: 1450
+      high: 1650
+      count: 41
+      spacing: Linear
+    metric: Ideal transfer at 50 µm
+    monitors:
+    - Mode splitting
+    goal: Target
+    target: 0.5
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Mode splitting
+      y: Ideal transfer at 50 µm

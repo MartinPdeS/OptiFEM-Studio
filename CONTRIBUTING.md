@@ -14,17 +14,18 @@ Edit React and TypeScript in `frontend/src`. Commit the rebuilt bundle under
 `optifem_studio/assets` so users can install the wheel without Node.js.
 Keep finite element kernels in the separate OptiFEM engine.
 
-Built-in examples live in `examples/<name>/example.yml`, with their thumbnail
-in the same folder. Copy an existing example of the same kind, assign a unique
-name and catalog order, and update the model, description and caption. Use
-`schema_version: 1`; the field mapping is in `examples/schema-fields.json`.
-Model values use Studio's editor units and project validation rules; see the
-example catalog section of the developer guide before changing inputs.
+Built-in examples live in `examples/<name>/example.yml` (schema version 2).
+The file defines the model, default result plot, field checks and attached
+study plans. See the example catalog section of the developer guide for units
+and the mapping in `examples/schema-fields.json`. Use a unique name and catalog order.
 
-Run `make previews` to solve examples and regenerate thumbnails, then
-`make frontend`. To refresh one thumbnail, first compile the examples, run
-`cd frontend && python previews.py --example "Directional coupler"`, then
-compile again and build the frontend. Inspect the results, units and resolution.
+Run `make previews` to capture the real Studio views with Playwright, solve
+the catalog and rebuild the packaged gallery. Use `make previews EXAMPLE="Directional coupler"`
+for one model and its attached studies or `make previews STUDY="core-map"`
+for one dashboard. Use `make previews CHANGED=1` for missing or stale captures.
+Run the full capture after changing the renderer. The testing and previews extras and Chromium are required.
+Inspect the images before committing. Keep the generated checks and images
+with their definitions. Avoid editing the packaged assets directly.
 
 Run `make serve` in one terminal and `make screenshots` in another to
 refresh the illustrated guide from the local server. Use the same
@@ -77,3 +78,12 @@ The solver and browser share `optifem_studio/limits.json`. Change numerical
 budgets there and rebuild the client. Both archive readers use `optifem_studio/archive.json`.
 Test earlier schema rejection and round trips when editing the format. Workspace panels receive their own state and actions
 from `usePlanarWorkspace` or `useVolumeWorkspace`.
+
+### Dedicated catalog checkout
+
+Studio includes an offline snapshot. To use the separate catalog while
+developing, set `OPTIFEM_EXAMPLES` to the absolute path of the catalog
+root containing `schema-fields.json`. Both capture and numerical validation
+write their reports to this directory. With sibling repositories, run
+`OPTIFEM_EXAMPLES="$PWD/../OptiFEM-Examples" make frontend` and start Studio.
+Use `make frontend` without the override to restore the bundled snapshot.

@@ -3,7 +3,7 @@ category: Coupled
 description: Measure the index shift of a thermally tuned waveguide with a ring heater.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature rise
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Ring-heated guide
@@ -105,6 +105,45 @@ model:
     count: 1
     target: 1.9
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 44
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: thermo-tuning
+  hint: Relate fundamental mode index to peak temperature at 21 heater loads.
+  order: 16
+  plan:
+    version: 1
+    title: Optical tuning by a ring heater
+    method: Sweep
+    axes:
+    - key: 1 · Heater · Heat source
+      low: 0
+      high: 60000000000000
+      count: 21
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors:
+    - Peak temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Peak temperature (K)
+      y: Mode 1 Re(neff)

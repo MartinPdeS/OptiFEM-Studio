@@ -89,7 +89,7 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 22
+    assert cards.count() == 28
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
@@ -768,8 +768,10 @@ def test_study_builder(*, page, dimension):
         archive = Path(folder) / "probe.ofem"
         save.value.save_as(archive)
         payload = json.loads(gzip.decompress(archive.read_bytes()))
-        assert payload["state"]["plans"][0]["title"] == "Probe sweep"
-        view = payload["state"]["plans"][0]["view"]
+        plans = payload["state"]["plans"]
+        built_in = "Via width and peak temperature" if dimension == 3 else "Voltage and bridge temperature"
+        assert [plan["title"] for plan in plans] == [built_in, "Probe sweep"]
+        view = plans[1]["view"]
         assert view["mode"] == "Field" and view["overlay"]
         if dimension == 3:
             assert view["camera"] == "z" and view["axis"] == 1 and view["position"] == 0.4
@@ -1120,11 +1122,12 @@ def test_home(*, page):
     search = page.get_by_label("Search examples")
     topic = page.get_by_label("Physics topic")
     topic.select_option(label="Metamaterials")
-    assert page.locator(".home-grid .model:not(.experiment-card)").count() == 6
+    assert page.locator(".home-grid button.model:not(.experiment-card)").count() == 6
+    assert page.locator('.home-grid .study-card[href="/?study=cloak-design"]').count() == 1
     assert not page.locator(".experiment-card").count()
     search.fill("ring")
     page.get_by_text("Split-ring metamaterial", exact=True).wait_for()
-    assert page.locator(".home-grid .model img").first.evaluate("img => img.decode().then(() => img.naturalWidth === 480)")
+    assert page.locator(".home-grid .model img").first.evaluate("img => img.decode().then(() => img.naturalWidth === 540)")
     topic.select_option(value="")
     search.fill("flagship")
     assert page.locator(".home-grid .model:not(.experiment-card)").count() == 8
@@ -1140,6 +1143,8 @@ def test_home(*, page):
     page.get_by_text("Photonic crystal woodpile", exact=True).wait_for()
     topic.select_option(value="")
     search.fill("plume")
+    page.get_by_text("Buoyant cavity", exact=True).wait_for()
+    search.fill("no-such-example-9773")
     page.get_by_text("No matching examples.", exact=False).wait_for()
     page.get_by_role("button", name="Clear filters").click()
 
@@ -1854,6 +1859,8 @@ def test_editor_workflows(*, page):
             "menus => menus.every(menu => menu.querySelectorAll('option:not(:disabled)').length > 2)"
         )
         if example == "Thermal vias":
+            assert page.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
+            page.get_by_role("button", name="Slice", exact=True).click()
             fields = page.get_by_role("group", name="3D field")
             flux = fields.get_by_role("button", name="Heat flux", exact=False)
             flux.click()
@@ -4024,3 +4031,190 @@ def test_study_saved_views(*, page):
         slots.last.get_by_role("button", name="Stop and save").click()
     assert video.value.path().stat().st_size > 100
     assert not sockets
+
+
+def test_device_gallery(*, page):
+    """Favorite a device, solve from a list and inspect named ports."""
+    page.goto(url.split("?")[0])
+    page.get_by_role("button", name="Favorite Three-port junction", exact=True).click()
+    page.get_by_role("button", name="List view", exact=True).click()
+    page.reload()
+    page.get_by_role("button", name="Favorites · 1").click()
+    cards = page.locator('.home-grid[data-list=true] .model')
+    assert cards.count() == 1
+    cards.click()
+    page.locator(".work-modes [data-view=physics]").click()
+    assert page.get_by_label("Launch face", exact=True).input_value() == "z_min"
+    page.locator(".bar .primary").click()
+    page.get_by_role("button", name="Scattering matrix").click(timeout=60000)
+    dialog = page.get_by_role("dialog")
+    assert dialog.locator("td button").count() == 9
+    assert "x_max" in dialog.inner_text()
+
+
+@pytest.mark.parametrize("name,setting,quantity", [
+    ("Turning microchannel", "Drive speed", "Pressure"),
+    ("Lid-driven cavity", "LES constant", "Effective viscosity"),
+    ("Elastic travel stop", "Clearance", "Contact pressure"),
+    ("Soft cantilever", "Traction", "Von Mises stress"),
+])
+def test_device_editor(*, page, name, setting, quantity):
+    page.goto(url + "&example=" + name.replace(" ", "%20"))
+    page.locator(".work-modes [data-view=physics]").click()
+    page.get_by_label(setting, exact=True).wait_for()
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    page.locator(".field-list").get_by_role("button", name=quantity).click()
+    page.locator(".scene-view canvas").first.wait_for()
+
+
+@pytest.mark.parametrize("dimension", [2, 3])
+def test_model_tree(*, page, dimension):
+    """Organize model parts without reordering constructive solids."""
+    page.goto(url.split("?")[0] + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
+    tree = page.locator(".model-tree").first
+    tree.get_by_label("Model tree", exact=True).click()
+    parts = tree.locator(".tree-part")
+    parts.first.get_by_role("button").first.click(button="right")
+    page.once("dialog", lambda dialog: dialog.accept("Active area"))
+    tree.get_by_text("Assign selection", exact=True).click()
+    folder = tree.locator("summary", has_text="Active area")
+    folder.wait_for()
+    if parts.count() > 1:
+        parts.nth(1).drag_to(folder)
+        assert folder.locator("..").locator(".tree-part").count() == 2
+        page.get_by_label("Undo", exact=True).first.click()
+        assert folder.locator("..").locator(".tree-part").count() == 1
+        page.get_by_label("Redo", exact=True).first.click()
+        assert folder.locator("..").locator(".tree-part").count() == 2
+    tree.get_by_text("Studies", exact=False).first.click()
+    with page.expect_popup() as popup:
+        tree.get_by_text("New study", exact=True).click()
+    popup.value.get_by_label("Study name").wait_for()
+
+
+def test_compare_plot_library(*, page):
+    """Reuse a deformation plot between result comparisons and study design."""
+    page.goto(url + "&example=Elastic%20travel%20stop")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    page.get_by_label("Compare models and fields").click()
+    panel = page.locator(".compare-models")
+    panel.get_by_label("Model B").select_option("0")
+    panel.get_by_label("Comparison view").select_option("Field")
+    panel.get_by_label("Field display").select_option("Deformation")
+    panel.locator("canvas").nth(1).wait_for()
+    page.once("dialog", lambda dialog: dialog.accept("Deflected solid"))
+    panel.get_by_label("Plot library").select_option("save")
+    panel.get_by_label("Field display").select_option("Surface")
+    panel.get_by_label("Plot library").select_option(label="Deflected solid")
+    assert panel.get_by_label("Field display").input_value() == "Deformation"
+    panel.get_by_label("Comparison quantity").select_option("Difference")
+    panel.locator("canvas").nth(1).wait_for()
+    page.get_by_label("Close dialog").click()
+    with page.expect_popup() as popup:
+        page.get_by_role("button", name="Create study", exact=True).click()
+    popup.value.locator(".plot-slot").first.get_by_title("Replace plot").click()
+    popup.value.locator(".plot-picker").get_by_text("Solved field", exact=True).click()
+    popup.value.get_by_label("Plot library").first.select_option(label="Deflected solid")
+    assert popup.value.get_by_label("Field display").first.input_value() == "Deformation"
+
+
+@pytest.mark.parametrize("dimension", [2, 3])
+def test_tree_archive(*, page, tmp_path, dimension):
+    """Reopen a project with a named selection and a pending redo."""
+    base = url.split("?")[0]
+    page.goto(base + ("?volume&example=Thermal%20vias" if dimension == 3 else "?example=Current%20bottleneck"))
+    tree = page.locator(".model-tree").first
+    tree.get_by_label("Model tree", exact=True).click()
+    item = tree.locator(".tree-part").first.get_by_role("button").first
+    for label, value in [("Assign selection", "Cladding"), ("Rename", "Test component")]:
+        item.click(button="right")
+        page.once("dialog", lambda dialog, value=value: dialog.accept(value))
+        tree.get_by_text(label, exact=True).click()
+    page.get_by_label("Undo", exact=True).first.click()
+    with page.expect_download() as save:
+        page.get_by_title("Save project" if dimension == 2 else "Save 3D project", exact=True).click()
+    file = tmp_path / "history.ofem"
+    save.value.save_as(file)
+    payload = json.loads(gzip.decompress(file.read_bytes()))
+    assert payload["model"]["items"][0]["folder"] == "Cladding"
+    assert payload["state"]["history"]["future"][0]["items"][0]["name"] == "Test component"
+    page.goto(base)
+    page.locator("input[type=file]").first.set_input_files(file)
+    page.get_by_label("Redo", exact=True).first.click()
+    tree.locator(".tree-part").get_by_text("Test component", exact=True).wait_for()
+
+
+def test_step_device_physics(*, page, tmp_path):
+    """Run a guided network and an extracted fluid solve on a real STEP solid."""
+    pytest.importorskip("gmsh")
+    from OptiFEM import CAD
+
+    source = tmp_path / "guide.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addBox(0, 0, 0, .75, .4, .65)
+        cad.export_step(path=source)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    panel.get_by_label("STEP file", exact=True).set_input_files(source)
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Fused silica")
+    panel.get_by_label("Target spacing", exact=True).fill("140")
+    panel.get_by_role("button", name="Generate tetrahedra").click()
+    panel.get_by_label("STEP physics").wait_for()
+    panel.get_by_label("STEP wavelength", exact=True).fill("1000")
+    for i, port in enumerate(["2", "3"], 1):
+        panel.get_by_label(f"STEP port {i}", exact=True).select_option(port)
+    panel.get_by_role("button", name="Solve STEP ports").click()
+    panel.get_by_text("Power and reciprocity · PASS").wait_for()
+    panel.get_by_label("STEP physics").select_option("flow")
+    panel.get_by_role("button", name="Solve STEP flow").click()
+    panel.get_by_text("Flux imbalance (%)", exact=False).wait_for()
+
+
+def test_mixer_pressure_constraint(*, page):
+    """Infeasible candidates are expected in a constrained optimization."""
+    page.goto(url.split("?")[0] + "?study=mixer-design")
+    page.get_by_role("button", name="Start run").click()
+    page.get_by_text("Completed 17 samples").first.wait_for(timeout=90000)
+    best = page.locator(".best-design-values")
+    assert "Pressure drop (Pa)" in best.inner_text()
+    assert "≤ 1.7" in best.inner_text()
+    assert "52 µm" in best.inner_text()
+    best.get_by_role("button").click()
+    page.get_by_text("Sample 11 / 17", exact=True).wait_for()
+    assert page.get_by_text("Failed checks", exact=True).count() == 0
+
+
+@pytest.mark.parametrize("dimension,name", [("2D","Two-stream mixer"),("3D","Thermal vias")])
+def test_native_example_gallery(*, page, dimension, name):
+    """Stored views use the same fields as the running editor and survive a personal save."""
+    page.goto(url.split("?")[0]+"?gallery="+dimension.lower())
+    page.get_by_label("Search examples").fill(name)
+    card=page.locator(".home-grid .model").filter(has_text=name).first
+    images=page.get_by_role("group",name="Example preview")
+    for mode in ("Geometry","Mesh","Solution"):
+        images.get_by_role("button",name=mode,exact=True).click()
+        picture=card.locator("img")
+        picture.evaluate("img=>img.decode()")
+        assert ("thumbnail" if mode=="Solution" else mode.lower())+".webp" in picture.get_attribute("src")
+    field=picture.get_attribute("alt")
+    card.click()
+    page.locator("#solve" if dimension=="2D" else ".bar .primary").click()
+    page.locator("[data-result-field]:visible").first.wait_for(timeout=60000)
+    assert page.locator("[data-result-field]:visible").first.get_attribute("data-result-field")==field
+    if name == "Thermal vias":
+        assert page.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
+    page.get_by_role("button",name="Save as example",exact=True).click()
+    form=page.locator(".personal-form")
+    form.get_by_label("Name",exact=True).fill("Saved "+dimension)
+    assert "1 attached" in form.inner_text()
+    form.get_by_role("button",name="Save to my examples").click()
+    form.wait_for(state="hidden")
+    other=page.context.new_page()
+    other.goto(url.split("?")[0]+"?gallery="+dimension.lower())
+    other.locator(".personal-gallery .model").filter(has_text="Saved "+dimension).click()
+    other.locator("[data-result-field]:visible").first.wait_for()
+    assert other.locator("[data-result-field]:visible").first.get_attribute("data-result-field")==field
+    other.close()

@@ -3,7 +3,7 @@ category: Electrical
 description: Compare current sharing between four vertical contacts of unequal conductivity.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and Current density
+thumbnail_caption: "Potential"
 model:
   project_format_version: 3
   name: Via array
@@ -107,6 +107,24 @@ model:
   absorbing_layer: 0
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 71
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Potential
+      display: Surface
+      axis: 2
+      position: 0.5
+      palette: Ocean
+      direction: [0.5, -1, 0.62]
+      up: z
+      zoom: 1.33
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

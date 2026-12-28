@@ -4,7 +4,7 @@ description: Restore equal bar lengths in a 2 × 2 dimer array and compare the n
   field.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Asymmetric metasurface
@@ -200,6 +200,24 @@ model:
   absorbing_layer: 0
   parameters: bar = 120 nm
   wavelength_micrometers: 1.2
-schema_version: 1
+schema_version: 2
 catalog_order: 58
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

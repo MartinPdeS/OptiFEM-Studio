@@ -63,10 +63,11 @@ import type { Catalog } from "./devices";
 import type { CreateProject } from "./TemplateButton";
 import "./studyBuilder.css";
 
-export function useStudyBook(initial: Plan[] = []) {
+export function useStudyBook(initial: Plan[] | (()=>Plan[]) = []) {
   const [plans, store] = useState(initial);
   const [lab, openLab] = useState<"mesh" | "design">();
-  return { plans, store, lab, openLab };
+  const launch = useRef<(index:number)=>void>(()=>{});
+  return { plans, store, lab, openLab, launch };
 }
 type Book = ReturnType<typeof useStudyBook>;
 type Props = {
@@ -82,6 +83,7 @@ type Props = {
 };
 type Row = { point: Readings; metrics: Readings };
 type EditorLink = {
+  initialIndex?: number;
   source: Source;
   plans: Plan[];
   store: (plans: Plan[]) => void;
@@ -120,6 +122,59 @@ export function StudyEntry({
     },
     [],
   );
+  book.launch.current = (initialIndex) => {
+    const tab = window.open("about:blank", "_blank");
+    const link: EditorLink = {
+      initialIndex,
+      source: structuredClone(source),
+      plans: structuredClone(book.plans),
+      series: !!openSeries,
+      store(plans) {
+        if (tab && !window.studyEditors?.has(tab))
+          throw Error("The editor closed. Save this study in the gallery instead.");
+        if (JSON.stringify(current.current.book.plans) !== JSON.stringify(link.plans))
+          throw Error(
+            "The project studies changed in another tab. Reopen Create study before saving to this project.",
+          );
+        link.plans = structuredClone(plans);
+        current.current.book.store(link.plans);
+      },
+      apply(model) {
+        if (tab && !window.studyEditors?.has(tab)) {
+          alert("The original editor is unavailable.");
+          return false;
+        }
+        if (current.current.busy) {
+          alert("Wait for the editor solve to finish before applying inputs.");
+          return false;
+        }
+        if (
+          JSON.stringify(current.current.source) !== JSON.stringify(link.source) &&
+          !confirm("Replace the model edited since opening the designer?")
+        )
+          return false;
+        current.current.apply(structuredClone(model));
+        return true;
+      },
+      tools(tool) {
+        if (tool === "series") current.current.openSeries?.();
+        else current.current.book.openLab("design");
+      },
+    };
+    if (!tab) {
+      show(link);
+      return;
+    }
+    const links = (window.studyEditors ??= new Map());
+    for (const child of children.current)
+      if (child.closed) {
+        links.delete(child);
+        children.current.delete(child);
+      }
+    links.set(tab, link);
+    children.current.add(tab);
+    tab.location.replace("/?designer");
+  };
   return (
     <>
       <button
@@ -129,58 +184,7 @@ export function StudyEntry({
         aria-pressed={seriesActive}
         disabled={busy}
         data-help="Design a study in a new tab using a copy of this model."
-        onClick={() => {
-          const tab = window.open("about:blank", "_blank");
-          const link: EditorLink = {
-            source: structuredClone(source),
-            plans: structuredClone(book.plans),
-            series: !!openSeries,
-            store(plans) {
-              if (tab && !window.studyEditors?.has(tab))
-                throw Error("The editor closed. Save this study in the gallery instead.");
-              if (JSON.stringify(current.current.book.plans) !== JSON.stringify(link.plans))
-                throw Error(
-                  "The project studies changed in another tab. Reopen Create study before saving to this project.",
-                );
-              link.plans = structuredClone(plans);
-              current.current.book.store(link.plans);
-            },
-            apply(model) {
-              if (tab && !window.studyEditors?.has(tab)) {
-                alert("The original editor is unavailable.");
-                return false;
-              }
-              if (current.current.busy) {
-                alert("Wait for the editor solve to finish before applying inputs.");
-                return false;
-              }
-              if (
-                JSON.stringify(current.current.source) !== JSON.stringify(link.source) &&
-                !confirm("Replace the model edited since opening the designer?")
-              )
-                return false;
-              current.current.apply(structuredClone(model));
-              return true;
-            },
-            tools(tool) {
-              if (tool === "series") current.current.openSeries?.();
-              else current.current.book.openLab("design");
-            },
-          };
-          if (!tab) {
-            show(link);
-            return;
-          }
-          const links = (window.studyEditors ??= new Map());
-          for (const child of children.current)
-            if (child.closed) {
-              links.delete(child);
-              children.current.delete(child);
-            }
-          links.set(tab, link);
-          children.current.add(tab);
-          tab.location.replace("/?designer");
-        }}
+        onClick={() => book.launch.current(-1)}
       >
         <ListPlus />
         <span className="study-entry-label">
@@ -201,7 +205,7 @@ export function StudyDesigner({ connection, dismiss }: { connection?: EditorLink
       return undefined;
     }
   });
-  const [selected, select] = useState(-1);
+  const [selected, select] = useState(link?.initialIndex ?? -1);
   const local = useStudyBook(link?.plans);
   if (!link)
     return (
@@ -1106,9 +1110,21 @@ export function StudyBuilder({
             return (
               <div className="board-empty">
                 {ranked.length ? (
-                  <button onClick={() => pick(ranked[0])}>
-                    Best feasible sample · #{ranked[0] + 1} · {numeric(values[ranked[0]], 6)}
-                  </button>
+                  <div className="best-design-values">
+                    <small>{ranked.length} of {rows.length} feasible</small>
+                    <b>{metricLabel(plan.metric)} · {numeric(values[ranked[0]], 6)}</b>
+                    {axes.map((axis) => (
+                      <div key={axis.key}>
+                        {axis.label} · {formatQuantity(rows[ranked[0]].point[axis.key], axis.unit, 6)}
+                      </div>
+                    ))}
+                    {plan.constraint && (
+                      <div>
+                        {metricLabel(plan.constraint)} · {numeric(limits[ranked[0]], 5)} {plan.direction} {plan.limit}
+                      </div>
+                    )}
+                    <button onClick={() => pick(ranked[0])}>Inspect best feasible sample · #{ranked[0] + 1}</button>
+                  </div>
                 ) : rows.length ? (
                   "No feasible sample"
                 ) : (

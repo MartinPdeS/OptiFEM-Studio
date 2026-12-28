@@ -3,7 +3,7 @@ category: Electrical
 description: Bias two spherical electrodes and map the field in the narrow gap.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Potential"
 model:
   project_format_version: 3
   name: Twin bead capacitor
@@ -76,6 +76,46 @@ model:
       surface: true
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 90
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction: [0.48, -1, 1.35]
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies:
+- id: electrode-gap
+  hint: Grow the anode toward the cathode and track the peak electric field.
+  order: 6
+  plan:
+    version: 1
+    title: Electric field in a narrowing gap
+    method: Sweep
+    axes:
+    - key: Anode · diameter
+      low: 0.8
+      high: 1.2
+      count: 17
+      spacing: Linear
+    metric: Peak |Electric field| (V/m)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

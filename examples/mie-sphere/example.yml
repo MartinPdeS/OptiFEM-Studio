@@ -3,7 +3,7 @@ category: Maxwell
 description: Check nanoparticle scattering against the Mie reference of 0.00882 µm².
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Scattered electric field
+thumbnail_caption: "|E scattered|"
 model:
   project_format_version: 3
   name: Mie sphere
@@ -56,6 +56,53 @@ model:
   shell: 2
   order: 1
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 88
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E scattered|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: z
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E scattered|'
+studies:
+- id: sphere-spectrum
+  hint: Measure cross section and energy mismatch across 17 wavelengths around 1 µm.
+  order: 20
+  plan:
+    version: 1
+    title: Sphere scattering and energy balance
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 0.95
+      high: 1.05
+      count: 17
+      spacing: Linear
+    metric: Scattering (µm²)
+    monitors:
+    - Energy mismatch (%)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    checks:
+    - key: Energy mismatch (%)
+      direction: ≤
+      bound: 1
+      tolerance: 0
+    plots:
+    - kind: Scatter
+      x: Energy mismatch (%)
+      y: Scattering (µm²)

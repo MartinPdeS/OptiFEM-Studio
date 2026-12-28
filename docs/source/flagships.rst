@@ -237,10 +237,7 @@ Reproduce the studies
 
 From the checkout, install the testing and preview extras and run
 ``npm ci --prefix frontend``. Use ``make flagships`` for the numerical
-checks and refinement tables. Run ``cd frontend`` followed by
-``python previews.py --flagships`` to regenerate the paired figures
-and gallery thumbnails. Return to the repository root and run
-``make frontend`` to bundle them.
+checks and refinement tables. Use ``make previews`` for the live gallery captures.
 
 The script uses the editor presets. For the refined film, chip and comb
 models the two additional base grids are 24 × 18 × 12 and 28 × 21 × 14.

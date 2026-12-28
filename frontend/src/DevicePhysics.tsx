@@ -1,0 +1,453 @@
+import { Choice, Group, NumberBox, Check } from "./controls";
+import { closures, planes, type Volume } from "./solid";
+
+type Editor = { p: Volume; edit: (change: (d: Volume) => void) => void };
+
+export function DevicePhysics({ p, edit }: Editor) {
+  const f = p.fluid,
+    s = p.solid;
+  if (p.physics === "fluid" && f) {
+    const les = f.model === "wale" || f.model === "smagorinsky";
+    const lid = f.outlet === null;
+    const t = f.buoyancy;
+    return (
+      <>
+        <Group name="Thermal coupling">
+          <Check
+            label="Natural convection"
+            value={!!t}
+            onChange={(v) =>
+              edit((d) => {
+                if (v) delete d.fluid!.timeTolerance;
+                if (v)
+                  Object.assign(d.fluid!, {
+                    model: "newtonian",
+                    drag: 0,
+                    duration: 0,
+                    outlet: null,
+                    steps: 1,
+                    buoyancy: {
+                      hot: 301,
+                      cold: 300,
+                      expansion: 0.0002,
+                      conductivity: 0.6,
+                      capacity: 4.18e6,
+                      tolerance: 1e-5,
+                    },
+                  });
+                else delete d.fluid!.buoyancy;
+              })
+            }
+          />
+          {t && (
+            <>
+              <p className="reading">
+                Closed cavity · hot −X, cold +X, gravity −Z. All other walls are insulated. Use β ΔT ≤ 0.1.
+              </p>
+              {(
+                [
+                  ["hot", "Hot wall", "K"],
+                  ["cold", "Cold wall", "K"],
+                  ["expansion", "Thermal expansion", "1/K"],
+                  ["conductivity", "Conductivity", "W/(m K)"],
+                  ["capacity", "Volumetric capacity", "J/(m³ K)"],
+                  ["tolerance", "Coupling tolerance", ""],
+                ] as const
+              ).map(([k, label, unit]) => (
+                <NumberBox
+                  key={k}
+                  label={label}
+                  unit={unit}
+                  min={0}
+                  value={t[k]}
+                  onChange={(v) =>
+                    edit((d) => {
+                      d.fluid!.buoyancy![k] = v;
+                    })
+                  }
+                />
+              ))}
+            </>
+          )}
+        </Group>
+        {!t && (
+          <>
+            <Group name="Flow boundaries">
+              <Choice
+                label="Drive"
+                choices={{ open: "Inlet and outlet", lid: "Moving lid" }}
+                value={lid ? "lid" : "open"}
+                onChange={(v) =>
+                  edit((d) => {
+                    d.fluid!.outlet =
+                      v === "lid" ? null : f.inlet[0] + (f.inlet.endsWith("max") ? "_min" : "_max");
+                  })
+                }
+              />
+              <Choice
+                label={lid ? "Moving wall" : "Inlet"}
+                choices={planes}
+                value={f.inlet}
+                onChange={(v) =>
+                  edit((d) => {
+                    if (v === f.outlet) d.fluid!.outlet = f.inlet;
+                    d.fluid!.inlet = v;
+                  })
+                }
+              />
+              {f.outlet && (
+                <Choice
+                  label="Outlet"
+                  value={f.outlet}
+                  choices={Object.fromEntries(Object.entries(planes).filter(([k]) => k !== f.inlet))}
+                  onChange={(v) =>
+                    edit((d) => {
+                      d.fluid!.outlet = v;
+                    })
+                  }
+                />
+              )}
+              <NumberBox
+                label="Drive speed"
+                value={f.speed}
+                min={1e-10}
+                max={1000}
+                unit="m/s"
+                onChange={(v) =>
+                  edit((d) => {
+                    d.fluid!.speed = v;
+                  })
+                }
+              />
+              <p className="reading">
+                {lid
+                  ? "Lid moves along +" + { x: "Y", y: "Z", z: "X" }[f.inlet[0]]
+                  : "Normal inflow and a traction-free outlet"}
+                . Speed tapers to zero at the edges. Other walls are stationary.
+              </p>
+            </Group>
+            <Group name="Flow model">
+              <Choice
+                label="Closure"
+                value={f.model}
+                choices={closures}
+                onChange={(v) =>
+                  edit((d) => {
+                    const flow = d.fluid!;
+                    flow.model = v as keyof typeof closures;
+                    flow.scale = v === "wale" ? 0.5 : 0.1;
+                    if ((v === "wale" || v === "smagorinsky") && !flow.duration) {
+                      flow.duration = 10;
+                      flow.steps = 5;
+                    }
+                  })
+                }
+              />
+              {f.model !== "newtonian" && (
+                <NumberBox
+                  label={les ? "LES constant" : "Mixing length"}
+                  unit={les ? "" : "µm"}
+                  min={1e-8}
+                  value={f.scale}
+                  onChange={(v) =>
+                    edit((d) => {
+                      d.fluid!.scale = v;
+                    })
+                  }
+                />
+              )}
+              {!les && (
+                <Check
+                  label="Transient"
+                  value={!!f.duration}
+                  onChange={(v) =>
+                    edit((d) => {
+                      d.fluid!.duration = v ? 10 : 0;
+                      d.fluid!.steps = v ? 5 : 1;
+                      if (!v) delete d.fluid!.timeTolerance;
+                    })
+                  }
+                />
+              )}
+              {!!f.duration && (
+                <>
+                  <NumberBox
+                    label="Duration"
+                    unit="µs"
+                    min={1e-8}
+                    value={f.duration}
+                    onChange={(v) =>
+                      edit((d) => {
+                        d.fluid!.duration = v;
+                      })
+                    }
+                  />
+                  <NumberBox
+                    label="Time steps"
+                    min={1}
+                    max={100}
+                    integer
+                    value={f.steps}
+                    onChange={(v) =>
+                      edit((d) => {
+                        d.fluid!.steps = v;
+                      })
+                    }
+                  />
+                  <Check
+                    label="Adaptive time steps"
+                    value={!!f.timeTolerance}
+                    onChange={(v) =>
+                      edit((d) => {
+                        d.fluid!.timeTolerance = v ? 0.001 : undefined;
+                      })
+                    }
+                  />
+                  {!!f.timeTolerance && (
+                    <NumberBox
+                      label="Local velocity tolerance"
+                      min={1e-8}
+                      max={0.1}
+                      value={f.timeTolerance}
+                      help="Compare one backward Euler step with two half steps. The initial step is duration divided by time steps. Error is RMS velocity change divided by drive speed."
+                      onChange={(v) =>
+                        edit((d) => {
+                          d.fluid!.timeTolerance = v;
+                        })
+                      }
+                    />
+                  )}
+                  <small>Starts from rest. Results show the last step.</small>
+                </>
+              )}
+              {les && (
+                <p className="reading">
+                  Check mesh and time resolution before interpreting turbulent fluctuations.
+                </p>
+              )}
+            </Group>
+          </>
+        )}
+      </>
+    );
+  }
+  if (p.physics !== "solid" || !s) return null;
+  const free = Object.fromEntries(Object.entries(planes).filter(([k]) => k !== s.clamp));
+  return (
+    <>
+      <Group name="Mechanical analysis">
+        {(!p.topology || s.modalDensity !== undefined) && (
+          <Check
+            label="Linear prestress and modes"
+            value={s.modalDensity !== undefined}
+            onChange={(v) =>
+              edit((d) => {
+                if (v) {
+                  d.solid!.modalDensity = 1000;
+                  d.solid!.stop = null;
+                } else delete d.solid!.modalDensity;
+              })
+            }
+          />
+        )}
+        {s.modalDensity !== undefined && (
+          <>
+            <NumberBox
+              label="Mass density"
+              unit="kg/m³"
+              min={1e-9}
+              value={s.modalDensity}
+              onChange={(v) =>
+                edit((d) => {
+                  d.solid!.modalDensity = v;
+                })
+              }
+            />
+            <small>Small strain · up to 2,000 displacement unknowns. Compression can cause buckling.</small>
+          </>
+        )}
+        <Choice
+          label="Clamp"
+          value={s.clamp}
+          choices={planes}
+          onChange={(v) =>
+            edit((d) => {
+              if (v === s.face) d.solid!.face = s.clamp;
+              if (v === s.stop) d.solid!.stop = null;
+              d.solid!.clamp = v;
+            })
+          }
+        />
+        <Choice
+          label="Loaded face"
+          value={s.face}
+          choices={free}
+          onChange={(v) =>
+            edit((d) => {
+              d.solid!.face = v;
+            })
+          }
+        />
+        <NumberBox
+          label="Traction"
+          unit="MPa"
+          value={s.traction}
+          help="Positive pulls outward. Negative compresses. Load direction and area follow the undeformed face."
+          onChange={(v) =>
+            edit((d) => {
+              d.solid!.traction = v;
+            })
+          }
+        />
+        {!p.topology && s.modalDensity === undefined && (
+          <NumberBox
+            label="Load steps"
+            min={1}
+            max={100}
+            integer
+            value={s.steps}
+            onChange={(v) =>
+              edit((d) => {
+                d.solid!.steps = v;
+              })
+            }
+          />
+        )}
+      </Group>
+      {(!p.topology || !!s.stop) && s.modalDensity === undefined && (
+        <Group name="Frictionless contact">
+          <Choice
+            label="Rigid stop"
+            choices={{ off: "None", ...free }}
+            value={s.stop ?? "off"}
+            onChange={(v) =>
+              edit((d) => {
+                d.solid!.stop = v === "off" ? null : v;
+              })
+            }
+          />
+          {s.stop && (
+            <>
+              <NumberBox
+                label="Clearance"
+                unit="µm"
+                min={0}
+                value={s.gap}
+                onChange={(v) =>
+                  edit((d) => {
+                    d.solid!.gap = v;
+                  })
+                }
+              />
+              <NumberBox
+                label="Penalty"
+                unit="MPa/µm"
+                min={1e-12}
+                value={s.penalty}
+                onChange={(v) =>
+                  edit((d) => {
+                    d.solid!.penalty = v;
+                  })
+                }
+              />
+              <p className="reading">
+                The stop lies outside the selected face. Check penetration and reaction as you increase the
+                penalty.
+              </p>
+            </>
+          )}
+        </Group>
+      )}
+    </>
+  );
+}
+
+export function DeviceMaterials({ p, edit }: Editor) {
+  const f = p.fluid,
+    s = p.solid;
+  if (p.physics === "fluid" && f)
+    return (
+      <Group name="Incompressible fluid">
+        <NumberBox
+          label="Density"
+          unit="kg/m³"
+          min={1e-9}
+          value={f.density}
+          onChange={(v) =>
+            edit((d) => {
+              d.fluid!.density = v;
+            })
+          }
+        />
+        <NumberBox
+          label="Viscosity"
+          unit="Pa·s"
+          min={1e-10}
+          value={f.viscosity}
+          onChange={(v) =>
+            edit((d) => {
+              d.fluid!.viscosity = v;
+            })
+          }
+        />
+        {!f.buoyancy && (
+          <NumberBox
+            label="Region drag"
+            unit="Pa·s/m²"
+            min={0}
+            value={f.drag}
+            onChange={(v) =>
+              edit((d) => {
+                d.fluid!.drag = v;
+              })
+            }
+          />
+        )}
+        <p className="reading">
+          Fluid fills the domain. Added bodies act as porous regions with this linear drag. Zero drag gives
+          unobstructed flow.
+        </p>
+      </Group>
+    );
+  if (!s) return null;
+  return (
+    <Group name={s.modalDensity || p.topology ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+      <NumberBox
+        label="Young modulus"
+        unit="GPa"
+        value={s.young}
+        min={1e-9}
+        onChange={(v) =>
+          edit((d) => {
+            d.solid!.young = v;
+          })
+        }
+      />
+      <NumberBox
+        label="Poisson ratio"
+        value={s.poisson}
+        min={-0.99}
+        max={0.49}
+        onChange={(v) =>
+          edit((d) => {
+            d.solid!.poisson = v;
+          })
+        }
+      />
+      <NumberBox
+        label="Region stiffness ratio"
+        value={s.contrast}
+        min={1e-6}
+        onChange={(v) =>
+          edit((d) => {
+            d.solid!.contrast = v;
+          })
+        }
+      />
+      <p className="reading">
+        The solid fills the domain. Added bodies are bonded inclusions with the modulus multiplied by this ratio.
+        Near incompressibility can cause locking.
+      </p>
+    </Group>
+  );
+}

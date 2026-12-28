@@ -4,7 +4,7 @@ description: Measure interdigitated capacitance and resolve fringing across 125 
   gaps.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Potential"
 model:
   project_format_version: 3
   name: Comb capacitor
@@ -190,6 +190,25 @@ model:
       body: Return
       surface: true
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 94
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Viridis
+      direction: [0.38, -1, 1.55]
+      up: z
+      zoom: 1.32
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

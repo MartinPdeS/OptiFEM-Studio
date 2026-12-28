@@ -67,7 +67,7 @@ jobs:
           # A newer compatible wheel can hide an unsupported declared minimum.
           python -m pip install --only-binary=:all: --no-deps "OptiFEM==$minimum"
       - name: Install built wheel and checks
-        run: python -m pip install dist/*.whl pytest httpx scipy
+        run: python -m pip install dist/*.whl pytest httpx scipy "PyYAML>=6,<7"
       - name: Require material adjoints in paired development builds
         if: github.event.inputs.engine_commit != '' && !startsWith(github.ref, 'refs/tags/v')
         working-directory: ${{ runner.temp }}

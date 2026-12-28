@@ -111,6 +111,21 @@ def solve_channel(*, space, labels, config, result, progress):
     # Remove solid triangles from probes and statistics as well as the plot.
     result.update(points=(mesh.points * 1e6).tolist(), cells=mesh.cells.tolist(), labels=labels[fluid].tolist(), quality=np.asarray(result["quality"])[fluid].tolist(), fields=frames[-1])
     metrics = [["Pressure drop (Pa)", solved["drop"]], ["Peak speed (mm/s)", np.linalg.norm(velocity[-1], axis=1).max()], ["Reynolds number", speed * height * density / viscosity], ["Flux mismatch (%)", 100 * solved["imbalance"]]]
+    if transport == "dye" and "scalar" in solved:
+        outlet = domain.boundary_facets[domain.face_indices(name="x_max")]
+        areas = domain.boundary_measures[domain.face_indices(name="x_max")]
+        # Integrate positive outgoing dye flux at Gaussian quadrature points.
+        if depth:
+            quadrature = np.array([[2/3,1/6,1/6],[1/6,2/3,1/6],[1/6,1/6,2/3]])
+        else:
+            xi = .5 + np.array([-1,1]) / np.sqrt(12)
+            quadrature = np.column_stack((xi, 1-xi))
+        dye = solved["scalar"][-1, outlet] @ quadrature.T
+        weights = areas[:, None] * np.maximum(0, solved["velocity"][-1, outlet, 0] @ quadrature.T)
+        if weights.sum() > 0:
+            mean = np.average(dye, weights=weights)
+            deviation = np.sqrt(np.average((dye-mean)**2, weights=weights))
+            metrics.extend([["Outlet dye mean", mean], ["Outlet dye deviation", deviation]])
     if wake:
         metrics[2][0] = "Peak inlet Reynolds number (height)"
         metrics.extend([["Lattice spacing (µm)", solved["spacing"] * 1e6], ["Warm-up (ms)", solved["warmup"] * 1e3]])

@@ -12,11 +12,12 @@ export function frameVolume(host:HTMLElement, camera:OrthographicCamera, size:nu
   if (!w || !h) return;
   const reserve=inspectorInset(host);
   const unit=size*Math.max(.72/h,.82/(w-reserve));
-  camera.left=-(w-reserve)*unit;
-  camera.right=(w+reserve)*unit;
+  camera.left=-w*unit;
+  camera.right=w*unit;
   camera.top=h*unit;
   camera.bottom=-h*unit;
-  camera.updateProjectionMatrix();
+  // Apply the inspector offset in screen pixels so zoom cannot shift the orbit center.
+  camera.setViewOffset(w,h,reserve/2,0,w,h);
 }
 
 // Project into the overlay's coordinate system without setting React state

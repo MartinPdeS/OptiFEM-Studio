@@ -3,7 +3,7 @@ category: Maxwell
 description: Vary the slab thickness and compare reflection and transmission.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Dielectric slab
@@ -49,6 +49,24 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 82
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Auto
+      direction: [0.46, -1, 0.38]
+      up: x
+      zoom: 1.46
+      opacity: 0.35
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

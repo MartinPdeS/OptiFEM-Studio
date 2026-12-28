@@ -3,7 +3,7 @@ category: Coupled
 description: Reverse the bias and compare the effective index.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Electric field"
 model:
   project_format_version: 2
   name: Pockels strip
@@ -73,6 +73,45 @@ model:
     count: 1
     target: 1.95
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 5
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies:
+- id: pockels-bias
+  hint: Compare the mode index under opposite voltages of equal magnitude.
+  order: 10
+  plan:
+    version: 1
+    title: Reversing the optical bias
+    method: Sweep
+    axes:
+    - key: Left voltage
+      low: -10
+      high: 10
+      count: 21
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors:
+    - Peak electric field (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Peak electric field (V/m)
+      y: Mode 1 Re(neff)

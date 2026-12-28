@@ -3,7 +3,7 @@ import { prepare, importBoxes, checkBoxMesh, openArchive, catalog, previews, cap
 
 assert.equal(new Set(catalog.map(([name]) => name)).size, catalog.length);
 for (const [name] of catalog) {
-  assert.match(previews[name], /^data:image[/]webp;base64,/);
+  assert.match(previews[name], /^[/]assets[/]gallery[/][a-z0-9-]+-thumbnail[.]webp[?]v=[a-f0-9]{12}$/);
   assert.ok(captions[name]);
   if (name === "EME cavity") continue;
   const model = project(name);
@@ -25,7 +25,7 @@ for (const [name] of catalog) {
 }
 assert.equal(new Set([...examples, ...catalog.map(([name]) => name)]).size, examples.length + catalog.length);
 for (const name of examples) {
-  assert.match(previews[name], /^data:image[/]webp;base64,/);
+  assert.match(previews[name], /^[/]assets[/]gallery[/][a-z0-9-]+-thumbnail[.]webp[?]v=[a-f0-9]{12}$/);
   assert.ok(captions[name]);
   const volume = preset(name);
   assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(volume))), volume);

@@ -3,7 +3,7 @@ category: Fluid flow
 description: Track a sample band through a narrow interrogation region.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Speed
+thumbnail_caption: "Speed"
 model:
   project_format_version: 2
   name: Particle flow cell
@@ -147,6 +147,40 @@ model:
     diffusivity: 0.143
     inlet: 295
     wall: 315
-schema_version: 1
+schema_version: 2
 catalog_order: 17
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies:
+- id: particle-detector
+  hint: Count crossings during the observation window as inlet speed increases.
+  order: 15
+  plan:
+    version: 1
+    title: Detector throughput
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 1
+      high: 4
+      count: 25
+      spacing: Linear
+    metric: Detector count
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

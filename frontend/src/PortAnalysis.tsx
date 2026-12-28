@@ -9,7 +9,7 @@ export function PortAnalysis({
   modal,
   launch,
 }: {
-  modal: Pick<NonNullable<VolumeResult["modal"]>, "matrix" | "left" | "sweep" | "frequency">;
+  modal: Pick<NonNullable<VolumeResult["modal"]>, "names" | "matrix" | "left" | "sweep" | "frequency">;
   launch?: (mode: number) => void;
 }) {
   const [open, show] = useState(false);
@@ -26,7 +26,7 @@ export function PortAnalysis({
   const data: Spectrum = imported ?? modal.sweep ?? { frequency: [modal.frequency], matrices: [modal.matrix] };
   const matrix = data.matrices[index],
     [out, input] = entry;
-  const label = (i: number) => (imported ? "P" + (i + 1) : i < modal.left ? "L" + (i + 1) : "R" + (i - modal.left + 1));
+  const label = (i: number) => (imported ? "P" + (i + 1) : modal.names?.[i] ?? (i < modal.left ? "L" + (i + 1) : "R" + (i - modal.left + 1)));
   const curve = data.matrices.map((m) => Math.hypot(...m[out][input]) ** 2);
   const samples =
     quantity === "velocity" && data.velocity
@@ -53,7 +53,7 @@ export function PortAnalysis({
     <Modal heading="Scattering matrix" close={() => show(false)}>
       <section className="network-study">
         <small>
-          {imported ? "Imported · " + data.resistance + " Ω" : "L = lower Z · R = upper Z"} · Rows receive, columns
+          {imported ? "Imported · " + data.resistance + " Ω" : modal.names ? "Face · mode number" : "L = lower Z · R = upper Z"} · Rows receive, columns
           launch · |S| and phase
         </small>
         <div style={{ overflow: "auto", maxHeight: "38vh" }}>

@@ -5,13 +5,14 @@ import { Plus, ArrowLeftRight, X, SquareFunction } from "lucide-react";
 import { PhysicsMark, physicsMarks } from "./modes";
 import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume } from "./solid";
 
-type Field = Exclude<Volume["physics"], "joule" | "scattering">;
-type EquationKind = Field | "joule" | "equations" | "scattering";
+type Field = Exclude<Volume["physics"], "joule" | "scattering" | "fluid" | "solid">;
+type EquationKind = Field | "fluid" | "solid" | "joule" | "equations" | "scattering";
 type Editor = { custom: () => void } & (
   | { dimension: 2; link: (key: "joule" | "thermal" | "pockels") => React.ReactNode; toggle: (kind: Field | "flow") => void }
   | { dimension: 3; select: (kind: PhysicsChoice) => void }
 );
 const quantities = {
+  fluid:"Velocity u and pressure p", solid:"Displacement u",
   static: "Potential V",
   current: "Potential V",
   heat: "Temperature T",
@@ -76,6 +77,8 @@ export function equationRows(model: Project | Volume) {
       model.format === 2 ? model.physics.optical : model.physics === "wave" || model.physics === "scattering";
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
     const ac = model.format === 3 && model.ac;
+    if (model.format===3 && model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
+    if (model.format===3 && model.physics==="solid") rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
     if (current) rows.push(ac ? ["current", "AC conduction", "∇·[(σ + ωε tan δ + iωε)∇V] = 0"] : ["current", "DC conduction", "∇·(σ∇V) = 0"]);
     if (electrostatic) rows.push(["static", "Electrostatics", "∇·(ε∇V) = 0"]);
     if (optical) {
@@ -119,6 +122,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
   if (!editor && !rows.length) return null;
   const singleField = rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
   const choices: PhysicsChoice[] = ["heat", "static", "current", "joule", "electrothermal", "wave", "scattering"];
+  if(model.format===3) choices.push("fluid","solid");
   const options = choices.filter((kind) =>
     model.format === 3
       ? kind !== activePhysics(model)
@@ -164,7 +168,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
                 {formula}
                 {editor && !singleField && quantities[kind] && <em>{quantities[kind]}</em>}
               </span>
-              {editor?.dimension === 2 && kind !== "equations" && kind !== "joule" && kind !== "scattering" && (
+              {editor?.dimension === 2 && kind !== "equations" && kind !== "fluid" && kind !== "solid" && kind !== "joule" && kind !== "scattering" && (
                 <button
                   type="button"
                   aria-label={"Remove " + name}
@@ -207,7 +211,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
                     aria-label={label}
                     onClick={() => {
                       if (editor.dimension === 3) editor.select(kind);
-                      else if (kind !== "joule" && kind !== "electrothermal" && kind !== "scattering")
+                      else if (kind !== "fluid" && kind !== "solid" && kind !== "joule" && kind !== "electrothermal" && kind !== "scattering")
                         editor.toggle(kind);
                       choose(false);
                     }}
@@ -224,7 +228,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
                         <small>Fixed resistivity</small>
                       )}
                       {kind === "electrothermal" && <small>Temperature-dependent resistivity</small>}
-                      {kind === "wave" && model.format === 3 && <small>TEM input and output ports</small>}
+                      {kind === "wave" && model.format === 3 && <small>TEM or full-vector guided ports</small>}
                       {kind === "scattering" && <small>Plane wave · optional heating</small>}
                     </span>
                     {editor.dimension === 2 && <Plus />}

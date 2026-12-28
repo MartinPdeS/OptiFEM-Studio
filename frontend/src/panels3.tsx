@@ -588,6 +588,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     current:["Joule power (W)","Resistance (Ω)"],
     static:["Stored energy (J)"],
     joule:["Peak temperature (K)","Joule power (W)","Resistance (Ω)"],
+    fluid:["Peak speed (m/s)","Pressure span (Pa)"],solid:["Peak displacement (nm)","Peak von Mises (MPa)"],
     wave:["Transmission","Reflection"],
     scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
   }[p.physics];

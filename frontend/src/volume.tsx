@@ -1,3 +1,6 @@
+import {SaveExample} from "./PersonalExamples";
+import {attachedStudies,defaultPlot} from "./exampleData";
+import {ModelTree} from "./ModelTree";
 import { modeLabel } from "./modeLabel";
 import {StudyEntry,useStudyBook} from "./StudyBuilder";
 import {useEM} from "./results/EMControls";
@@ -88,14 +91,13 @@ function refinementMetric(model:Volume){
   if(model.transient)return "Final peak temperature (K)";
   if(model.structural)return "Peak displacement (nm)";
   return {heat:"Peak above sink (K)",joule:"Joule power (W)",static:"Stored energy (J)",
-          current:"Joule power (W)",wave:"Transmission",scattering:"Scattering (µm²)"}[model.physics];
+          fluid:"Pressure span (Pa)",solid:"Peak displacement (nm)",current:"Joule power (W)",wave:"Transmission",scattering:"Scattering (µm²)"}[model.physics];
 }
 
 export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state?: VolumeState } }) {
   const [sensitivity,check]=useState(false);
   const designListener=useRef<DraftListener>(null);
   const session = initial?.state;
-  const book=useStudyBook(session?.plans);
   const [draft, set] = useState<Volume>(
     () =>
       initial?.model ? bindContacts(initial.model) :
@@ -123,6 +125,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         })(),
       ),
   );
+  const book=useStudyBook(session?.plans ?? (()=>attachedStudies(draft)));
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.has("example")) {
@@ -278,7 +281,12 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const stale = run && runLabels[runs.indexOf(run)].stale;
   const [savedRegion, changeSavedRegion] = useState({run:0, region:0});
   const region=savedRegion.run===runId?savedRegion.region:-1;
-  const [edits] = useState(() => new EditHistory<Volume>(60));
+  const [edits] = useState(() => {
+    const history=new EditHistory<Volume>(Infinity);
+    history.past=session?.history?.past.slice()??[];
+    history.future=session?.history?.future.slice()??[];
+    return history;
+  });
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
       ghost: true,
@@ -414,7 +422,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const scattering = !p.equations && p.physics === "scattering",
     wave = !p.equations && p.physics === "wave";
   const modelKind: ReturnType<typeof activePhysics> | "equations" | "coupled" = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
-  const boundaries = mode === "Physics" && !wave && !scattering && !p.equations && editingFaces;
+  const boundaries = mode === "Physics" && p.physics!=="fluid" && p.physics!=="solid" && !wave && !scattering && !p.equations && editingFaces;
   const canvas = useRef<HTMLDivElement>(null);
   // Keep the thumb responsive while React coalesces intermediate slice positions.
   const renderedPosition=useDeferredValue(position);
@@ -536,7 +544,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     if (solving) background.current = true;
     else active.current?.abort();
     if (!fitted?.fields.length) {
-      publish([]);
+      store(old=>old.filter((r,i)=>i===0||r.id===keptId));
       compareTo(0);
     }
     const saved = runs.find(r => r.id === keptId && JSON.stringify(r.project) === snapshot);
@@ -608,7 +616,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     go("Geometry");
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
-    book.store([]);
+    book.store(attachedStudies(next));
     titleConfig("");
     reset([]);
     summary([]);
@@ -698,20 +706,41 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     seek(Infinity);
     setRunId(out.id);
     compareTo(0);
-    pick(
-      out.project.name==="Plasmonic nanorod dimer" && out.project.irradiance===undefined
-        ? Math.max(0,out.data.fields.findIndex(f=>f.name==="|E total|"))
-        : out.project.physics === "scattering" && out.project.irradiance !== undefined
-        ? Math.max(
-            0,
-            out.data.fields.findIndex((f) => f.name === "Temperature"),
-          )
-        : 0,
-    );
+    const plot = defaultPlot(out.project.name);
+    const heating = out.project.physics === "scattering" && out.project.irradiance !== undefined;
+    const preferred = out.data.fields.findIndex(f => f.name === plot?.field);
+    const field = heating && plot?.field === "|E scattered|" ? "Temperature" : plot?.field;
+    pick(Math.max(0, out.data.fields.findIndex(f => f.name === (field ?? (heating ? "Temperature" : "")))));
     inspect(null);
     workspace("Results");
     range(false);
     logarithm(false);
+    if (plot && preferred >= 0 && plot.display !== "Map" && plot.display !== "Profile") {
+      show(plot.display);
+      orient(plot.axis ?? 2);
+      move(plot.position ?? 0.5);
+      if (!runs.length) {
+        if (plot.direction) {
+          const [x,y,z] = plot.direction;
+          const scale = 2.4 / ((plot.zoom ?? 1) * Math.hypot(x,y,z));
+          const up = plot.up ?? "z";
+          rig.restore("iso", {
+            eye: { x:x*scale, y:y*scale, z:z*scale },
+            up: { x:Number(up==="x"), y:Number(up==="y"), z:Number(up==="z") },
+          });
+        } else if (plot.camera) rig.focus(plot.camera);
+        configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
+          cross:plot.cross ?? false, density:plot.density ?? 6,
+          paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
+        threshold(plot.level ?? 0.45);
+      }
+      if (plot.range && field===plot.field) {
+        lower(plot.range[0]);
+        upper(plot.range[1]);
+        range(true);
+      }
+      return;
+    }
     show(roundLayers(out.project).length && out.project.physics === "static" ? "Surface" : "Slice");
     if (out.project.physics === "scattering") {
       const [azimuth, elevation] = (out.project.angles ?? [0, 0, 0]).map((v) => (v * Math.PI) / 180);
@@ -719,7 +748,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         Math.abs(Math.sin(elevation)) < 0.5 ? 2 : Math.abs(Math.cos(azimuth)) > Math.abs(Math.sin(azimuth)) ? 1 : 0;
       orient(normal);
       if (!runs.length) rig.focus(["x", "y", "z"][normal]);
-    } else orient(out.project.physics === "wave" || out.project.name === "Thermal vias" ? 1 : 2);
+    } else orient(["wave","fluid","solid"].includes(out.project.physics) ? 1 : 2);
     move(0.5);
   }
   function resizeMesh(change: (model: Volume) => void, region?: number) {
@@ -1180,6 +1209,43 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     mark, context, library, keymap, commands, kinds, create, multi, changeTool, runId, previousResultView,
     present, measure, warning, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
+  function snapshot(){
+    const pose=rig.pose;
+    return {
+      kind: "volume" as const,
+      model: draft,
+      state: {
+        runs,
+        jobs:activity.jobs, logs:activity.logs,
+        runId: run?.id ?? 0,
+        refId, keptId,
+        selected,
+        fieldIndex,
+        timeIndex:timeline?frame:undefined,
+        view,
+        axis,
+        position,
+        level,
+        options: { ...options, pose },
+        probes,
+        hidden,
+        quality,
+        meshView,
+        history:{past:edits.past,future:edits.future},plans:book.plans, configs,
+        study,
+        report,
+        mesh: mesh && !run ? mesh : null,
+        pair,
+        relative,
+        sampling,
+        crop: bounds,
+        manual,
+        low,
+        high,
+        log,
+      },
+    };
+  }
   const docked=useDesktop();
   const diagnostics=displayedFindings.filter(item=>item.severity!=="Tip");
   for(const message of result?.linearSolve?.warnings??[]){
@@ -1219,46 +1285,8 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         disableExamples={solving}
         onOpen={() => input.current?.click()}
         onTheme={() => theme(!light)}
-        onSave={() => {
-          const pose = rig.pose;
-          saveArchive(
-            {
-              kind: "volume",
-              model: draft,
-              state: {
-                runs,
-                jobs:activity.jobs, logs:activity.logs,
-                runId: run?.id ?? 0,
-                refId, keptId,
-                selected,
-                fieldIndex,
-                timeIndex:timeline?frame:undefined,
-                view,
-                axis,
-                position,
-                level,
-                options: { ...options, pose },
-                probes,
-                hidden,
-                quality,
-                meshView,
-                plans:book.plans, configs,
-                study,
-                report,
-                mesh: mesh && !run ? mesh : null,
-                pair,
-                relative,
-                sampling,
-                crop: bounds,
-                manual,
-                low,
-                high,
-                log,
-              },
-            },
-            draft.name,
-          ).catch((e) => fail(e.message));
-        }}
+        localCopy={<SaveExample disabled={solving} snapshot={snapshot}/>}
+        onSave={()=>saveArchive(snapshot(),draft.name).catch(e=>fail(e.message))}
         actions={<>
           <div className="bar-history">
             <button aria-label="Undo" disabled={!edits.past.length} onClick={() => undo(false)}>
@@ -1269,7 +1297,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
             </button>
           </div>
           <SolveAction busy={solving} blocked={blocked}
-            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.equations ? "Solve equations" : "Solve"}
+            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.topology ? "Optimize material" : draft.equations ? "Solve equations" : "Solve"}
             action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Series"})} />
         </>}
       >
@@ -1315,9 +1343,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
               return;
             }
             load(archive.model);
-            edits.past = [];
-            edits.future = [];
             const state = archive.state;
+            edits.past = state.history?.past.slice()??[];
+            edits.future = state.history?.future.slice()??[];
             activity.restore(state);
             serial.current = Math.max(0, ...state.runs.map((r) => r.id));
             reset(state.runs, state.keptId);
@@ -1415,6 +1443,20 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
       <section className="v-layout float-host">
         <FloatingInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
           count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
+        <ModelTree model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
+          group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
+          parameters={()=>showParameters(true)} commands={()=>commands(true)}
+          runs={runs.map((r,i)=>({...r,title:runLabels[i].title+(runLabels[i].stale?" · Earlier inputs":"")}))} restore={i=>displayRun(runs[i])}
+          pick={(i,material)=>{go(material?"Materials":"Geometry");select(i);changeTool(i<0?"select":"translate")}}
+          apply={(i,name,folder)=>edit(d=>{
+           const old=d.items[i].name;
+           if(d.items.filter(s=>s.name===old).length===1){
+             for(const key in d.portPatches)if(d.portPatches[key]===old)d.portPatches[key]=name;
+             for(const contact of Object.values(d.contacts??{}))
+               if(contact&&typeof contact==="object"&&"body" in contact&&contact.body===old)contact.body=name;
+           }
+           d.items[i].name=name;d.items[i].folder=folder;
+          })}/>
         <aside className="v-left" id="volume-panel" key={mode}>
           <VolumeGeometry state={panels.VolumeGeometry} />
           <VolumePhysics state={panels.VolumePhysics} />

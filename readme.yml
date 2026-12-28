@@ -3,8 +3,8 @@ show_description: false
 introduction: |-
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
-  photonics, electromagnetics, heat transfer and fluid flow. Start with
-  **102 editable examples** or take your own 2D drawing or 3D model into
+  photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
+  **112 gallery examples** or take your own 2D drawing or 3D model into
   a parameter study. The open-source
   `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -34,6 +34,49 @@ sections:
     The study links below use port 8050. If you start Studio with
     ``OptiFEM-Studio --port 8051``, use that port in the links too.
     Press Ctrl+C in the terminal to stop the server.
+
+- title: From a model to a design
+  content: |-
+    Expand the model name in either inspector to navigate its geometry, materials,
+    physics, saved studies and results. Right-click a part to create a named
+    selection. Use **Compare models and fields** to align two solves, share
+    a color scale or save a view in the **Plot library** for a study.
+
+    * `Heat sink design <http://127.0.0.1:8050/?volume&example=Heat%20sink%20design>`__
+      distributes conductive material under a 40% volume budget.
+    * `Lightweight bracket <http://127.0.0.1:8050/?volume&example=Lightweight%20bracket>`__
+      minimizes linear elastic compliance under a transverse load.
+    * `Wavelength demultiplexer <http://127.0.0.1:8050/?example=Wavelength%20demultiplexer>`__
+      and `Broadband mode splitter <http://127.0.0.1:8050/?example=Broadband%20mode%20splitter>`__
+      optimize two output powers. Check the reported target misses before using
+      a layout. Both grids participate in these optimizations.
+    * `Two-stream mixer <http://127.0.0.1:8050/?study=mixer-design>`__,
+      `Thermal cloak <http://127.0.0.1:8050/?study=cloak-design>`__ and
+      `Absorbing film <http://127.0.0.1:8050/?study=absorber-design>`__
+      open ready-to-run studies with editable objectives and parameter bounds.
+    * `Buoyant cavity <http://127.0.0.1:8050/?volume&example=Buoyant%20cavity>`__
+      and `Prestressed beam <http://127.0.0.1:8050/?volume&example=Prestressed%20beam>`__
+      demonstrate coupled thermal flow and load-dependent vibration.
+
+    Use the matching development engine for these examples.
+
+- title: Three 3D studies to explore
+  content: |-
+    These development examples need the matching OptiFEM engine checkout.
+    Switch between **Solution**, **Geometry** and **Mesh** in the gallery.
+    Each preview comes from the same Studio renderer and saved inputs as the
+    editor. Study cards show actual completed dashboards. Use **Save as
+    example** to keep a project and its studies in **My examples** in this browser.
+
+    * `Power at the side outlet <http://127.0.0.1:8050/?study=side-port>`__
+      launches one watt into a three-port junction. Sweep 17 wavelengths and
+      compare the power leaving the straight and side ports.
+    * `Flow through a right-angle turn <http://127.0.0.1:8050/?study=flow-turn>`__
+      varies the inlet speed. Check pressure span and inlet–outlet imbalance
+      separately as you refine the mesh.
+    * `When does the stop engage? <http://127.0.0.1:8050/?study=stop-gap>`__
+      varies the clearance of a rigid stop. Watch the load move from the clamp
+      to the stop and inspect the penetration allowed by the penalty law.
 
 - title: Five experiments to try
   content: |-
@@ -259,7 +302,7 @@ sections:
 
     The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
     publishes the test inputs, limits and measurements. The following
-    snapshot covers **OptiFEM 0.34.0**. Studio 0.34 uses the 0.38 engine series.
+    snapshot covers **OptiFEM 0.34.0**. Studio 0.35 uses the 0.39 engine series.
 
     .. list-table::
        :header-rows: 1
@@ -285,8 +328,12 @@ sections:
 - title: Explore the example gallery
   content: |-
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/examples-gallery.png
-       :alt: Eight Studio examples with computed fields in two and three dimensions
+       :alt: Studio gallery with computed fields in two and three dimensions
        :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html
+
+    Browse the `OptiFEM Examples catalog <https://github.com/MartinPdeS/OptiFEM-Examples/tree/v0.35.0>`__
+    for 112 editable models, 28 study dashboards and their validation records.
+    Studio includes this snapshot for offline use.
 
     **Follow a particle through a flow cell.** Open **Particle flow cell**
     and choose **Solve**. Change the inlet speed and compare detector arrival
@@ -312,7 +359,7 @@ sections:
 
     **STEP requirements.** Install the engine's CAD extra in the same
     environment as Studio with
-    ``python -m pip install "OptiFEM[cad]>=0.38.0,<0.39"``.
+    ``python -m pip install "OptiFEM[cad]>=0.39.0,<0.40"``.
 
     **Check a STEP assembly.** In the 3D editor, choose **Geometry →
     Assembly → Choose STEP file**. Use trusted, self-contained text

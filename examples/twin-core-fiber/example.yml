@@ -3,7 +3,7 @@ category: Fibers
 description: Compare the two modes of a pair of silica cores.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Twin-core fiber
@@ -89,6 +89,18 @@ model:
     count: 2
     target: 1.448
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 4
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies: []

@@ -19,7 +19,7 @@ const source = buildSync({
 const {preset, project, volumeAdditions} = new Function("module", source + ";return module.exports;")({exports:{}});
 const additions = volumeAdditions.map(([name]) => name);
 const volumes = [...additions, "Twin bead capacitor", "Insulated microheater", "Self-heating microbridge", "Comb capacitor", "Fabry-Perot cavity"];
-const sections = ["Thermal cloak", "Thermal concentrator", "SSH waveguide chain", "Octagonal holey fiber", "Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
+const sections = ["Two-stream mixer", "Wavelength demultiplexer", "Broadband mode splitter", "Thermal cloak", "Thermal concentrator", "SSH waveguide chain", "Octagonal holey fiber", "Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
 console.log(JSON.stringify({ additions, models: [...volumes.map(preset), ...sections.map(project)] }));
 """
 cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
@@ -54,10 +54,15 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
     if name in cases["additions"]:
         assert fields and all(values.size and np.isfinite(values).all() for values in fields.values()), name
         metrics = dict(result["metrics"])
-        if model["physics"] == "wave":
+        if model.get("topology"):
+            assert metrics["Compliance reduction (%)"] > 5
+            np.testing.assert_allclose(metrics["Material fraction (%)"], 40)
+        elif model["physics"] == "wave":
             assert metrics["Relative residual"] < 1e-8
             power = metrics["Reflection"] + metrics["Transmission"]
             np.testing.assert_allclose(power, 0.672 if name == "Absorbing window" else 1, atol=0.005)
+            if name == "Absorbing window":
+                np.testing.assert_allclose(metrics["Unreturned power (%)"], 32.8, atol=0.5)
             transmission = {
                 "Split-ring metamaterial": 0.9401,
                 "Asymmetric metasurface": 0.9141,
@@ -70,17 +75,39 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
             }
             if name in transmission:
                 np.testing.assert_allclose(metrics["Transmission"], transmission[name], atol=0.001)
+        elif model["physics"] == "fluid":
+            assert metrics["Final relative update"] < 1e-8
+            if model["fluid"].get("buoyancy"):
+                assert metrics["Coupling residual"] <= model["fluid"]["buoyancy"]["tolerance"]
+            elif model["fluid"]["outlet"] is not None:
+                assert metrics["Flux imbalance (%)"] < 1e-5
+            else:
+                assert metrics["Peak viscosity ratio"] > 1
+        elif model["physics"] == "solid":
+            assert metrics["Peak displacement (nm)"] > 0
+            if model["solid"]["stop"]:
+                np.testing.assert_allclose(metrics["Clamp reaction (N)"]+metrics["Stop reaction (N)"],1.6e-6,rtol=1e-6)
         elif model["physics"] in ("static", "current"):
             assert np.ptp(fields["Potential"]) > 0
         else:
             assert fields["Temperature"].max() > model["temperature"]
         print(name, len(result["cells"]), "tetrahedra")
         continue
+    if name == "Two-stream mixer":
+        obs = dict(result["observables"])
+        np.testing.assert_allclose(obs["Outlet dye mean"], 0.5, atol=0.005)
+        assert 0 < obs["Outlet dye deviation"] < 0.5
+        continue
     if model["format"] == 2:
         centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
-        if name in ("Thermal cloak", "Thermal concentrator"):
+        if model.get("workbench", {}).get("kind") == "ports":
+            obs = dict(result["observables"])
+            assert obs["Final loss"] < obs["Initial loss"]
+            assert obs["Seed gradient max absolute error"] < 1e-5
+        elif name in ("Thermal cloak", "Thermal concentrator"):
             radius = np.linalg.norm(centers, axis=1)
             if name == "Thermal cloak":
+                assert 0 <= dict(result["observables"])["Background RMS distortion (K)"] < 0.03
                 outside = radius > 1.3
                 np.testing.assert_allclose(fields["Temperature"][outside], 323.15 - 10 * centers[outside, 0], atol=0.03)
             else:

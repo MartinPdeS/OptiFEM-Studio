@@ -3,7 +3,7 @@ category: Fluid flow
 description: Explore diffusion across two streams between staggered baffles.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Dye fraction
+thumbnail_caption: "Dye fraction"
 model:
   project_format_version: 2
   name: Two-stream mixer
@@ -131,6 +131,76 @@ model:
     diffusivity: 0.012
     inlet: 295
     wall: 315
-schema_version: 1
+schema_version: 2
 catalog_order: 20
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Dye fraction
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Dye fraction
+  metrics:
+  - name: Outlet dye mean
+    expected: 0.5
+    tolerance: 0.005
+studies:
+- id: mixer-design
+  hint: Choose the lower baffle width that minimizes the flux-weighted spread of dye
+    leaving the channel at a pressure drop of at most 1.7 Pa.
+  order: 25
+  plan:
+    version: 1
+    title: Mixing versus pressure drop
+    method: Optimize
+    axes:
+    - key: 1 · Lower baffle width
+      low: 12
+      high: 76
+      count: 17
+      spacing: Linear
+    metric: Outlet dye deviation
+    monitors:
+    - Pressure drop (Pa)
+    - Outlet dye mean
+    - Flux mismatch (%)
+    goal: Minimize
+    target: 0
+    constraint: Pressure drop (Pa)
+    direction: ≤
+    limit: 1.7
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Lower baffle width
+      y: Outlet dye deviation
+      widget: Model
+    - kind: Line
+      x: 1 · Lower baffle width
+      y: Outlet dye deviation
+    - kind: Line
+      x: 1 · Lower baffle width
+      y: Outlet dye deviation
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Dye fraction
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        range:
+        - 0
+        - 1
+    - kind: Line
+      x: 1 · Lower baffle width
+      y: Outlet dye deviation
+      widget: Best
+    layout: Grid

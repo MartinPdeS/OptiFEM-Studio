@@ -4,7 +4,7 @@ description: Capture a moving tracer on the upper surface. Change the exchange c
   to compare a reflecting wall with a strong sink.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Tracer
+thumbnail_caption: "Tracer"
 model:
   project_format_version: 2
   name: Tracer capture wall
@@ -100,6 +100,18 @@ model:
     - kind: exchange
       transfer: 0.002
       value: 0
-schema_version: 1
+schema_version: 2
 catalog_order: 100
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Tracer
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Tracer
+studies: []

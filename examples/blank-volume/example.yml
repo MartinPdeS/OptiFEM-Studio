@@ -3,7 +3,7 @@ category: Custom
 description: Start with an empty domain and build your own 3D model.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Mesh
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Blank volume
@@ -30,6 +30,21 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 96
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: iso
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

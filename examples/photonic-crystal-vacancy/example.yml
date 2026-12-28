@@ -4,7 +4,7 @@ description: Inspect the field around a missing dielectric cube in a finite cubi
   lattice.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Photonic crystal vacancy
@@ -354,6 +354,24 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1.2
-schema_version: 1
+schema_version: 2
 catalog_order: 64
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

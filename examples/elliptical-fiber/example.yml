@@ -3,7 +3,7 @@ category: Fibers
 description: Compare two polarizations as the core becomes circular.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Elliptical fiber
@@ -73,6 +73,50 @@ model:
     count: 2
     target: 1.45
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 39
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies:
+- id: core-map
+  hint: Map the first two modes’ index separation across core heights and wavelengths.
+  order: 12
+  plan:
+    version: 1
+    title: Shape and polarization splitting
+    method: Design grid
+    axes:
+    - key: 1 · Oval core height
+      low: 4
+      high: 8
+      count: 7
+      spacing: Linear
+    - key: Wavelength
+      low: 1400
+      high: 1700
+      count: 7
+      spacing: Linear
+    metric: Mode splitting
+    monitors:
+    - Mode 1 Re(neff)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Mode 1 Re(neff)
+      y: Mode splitting

@@ -1,14 +1,19 @@
 """Validate and compile example files for the offline browser bundle."""
 
-import base64
+import hashlib
+import math
+import re
 import json
+import os
 from pathlib import Path
 import sys
 import yaml
+from catalog_receipts import capture, dashboard, digest
 
 root = Path(__file__).resolve().parents[1]
+library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 output = root / "frontend/src/generated-examples.json"
-fields = json.loads((root / "examples/schema-fields.json").read_text(encoding="utf-8"))
+fields = json.loads((library / "schema-fields.json").read_text(encoding="utf-8"))
 
 
 def convert(value):
@@ -27,10 +32,60 @@ def convert(value):
     return result
 
 
+assets = root / "optifem_studio/assets/gallery"
+packaged = {}
+study_ids = set()
+pending = "--previews" in sys.argv
+report = library / "validation.json"
+results = json.loads(report.read_text()) if report.exists() else {}
+
+
+def image_url(path):
+    if path.is_symlink() or path.suffix not in (".webp", ".png") or not path.resolve().is_relative_to(library):
+        raise ValueError(f"Invalid preview path: {path}")
+    if not path.exists() and pending:
+        return ""
+    content = path.read_bytes()
+    if not (
+        content.startswith(b"RIFF") and content[8:12] == b"WEBP"
+        if path.suffix == ".webp"
+        else content.startswith(b"\x89PNG\r\n\x1a\n")
+    ):
+        raise ValueError(f"Invalid preview {path}")
+    target = assets / (path.parent.name + "-" + path.name)
+    if target in packaged:
+        raise ValueError(f"Duplicate packaged image {target}")
+    packaged[target] = content
+    return "/assets/gallery/" + target.name + "?v=" + hashlib.sha256(content).hexdigest()[:12]
+
+
+def check_study(study, model):
+    key = study["id"]
+    if not re.fullmatch("[a-z0-9-]+", key) or key in study_ids:
+        raise ValueError("Invalid or duplicate study id")
+    study_ids.add(key)
+    plan = study["plan"]
+    if not plan["axes"] or not plan["metric"] or not plan["title"] or plan["version"] != 1:
+        raise ValueError(f"Invalid plan {key}")
+    image = library / "studies" / (key + ".webp")
+    receipt = image.with_suffix(".json")
+    if not pending:
+        expected = (
+            plan["draws"]
+            if plan.get("strategy") or plan["method"] == "Monte Carlo"
+            else math.prod(axis["count"] for axis in plan["axes"])
+        )
+        if json.loads(receipt.read_text()) != dict(dashboard(study, model, image), samples=expected):
+            raise ValueError(f"Stale study preview {key}. Run make previews.")
+    study["image"] = image_url(image)
+
+
 entries = {}
-for path in sorted((root / "examples").glob("*/example.yml")):
+for path in sorted(library.glob("*/example.yml")):
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not re.fullmatch("[a-z0-9-]+", path.parent.name):
+            raise ValueError("Invalid example folder name")
         if not isinstance(data, dict):
             raise ValueError("example must be a mapping")
         for field in ("name", "category", "description", "kind", "thumbnail", "thumbnail_caption"):
@@ -38,7 +93,7 @@ for path in sorted((root / "examples").glob("*/example.yml")):
                 raise ValueError(f"{field} must be a non-empty string")
         if (
             type(data.get("schema_version")) is not int
-            or data["schema_version"] != 1
+            or data["schema_version"] != 2
             or type(data.get("catalog_order")) is not int
             or data["catalog_order"] < 0
             or type(data.get("new")) is not bool
@@ -63,28 +118,100 @@ for path in sorted((root / "examples").glob("*/example.yml")):
         image = path.parent / data["thumbnail"]
         if image.parent != path.parent or image.suffix not in (".webp", ".png"):
             raise ValueError("thumbnail must be a PNG or WebP in the example folder")
-        content = image.read_bytes()
-        if not (
-            content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-            if image.suffix == ".webp"
-            else content.startswith(b"\x89PNG\r\n\x1a\n")
-        ):
-            raise ValueError("thumbnail image signature is invalid")
+        view = data["visualization"]
+        if view["default"] not in view["plots"]:
+            raise ValueError("Unknown default plot")
+        for plot in view["plots"].values():
+            modes = {
+                "section": ["Map"],
+                "volume": ["Slice", "Surface", "Clip", "Isosurface", "Deformation"],
+                "guided": ["Profile"],
+            }
+            if plot["display"] not in modes[data["kind"]]:
+                raise ValueError("Unsupported plot display")
+            if data["kind"] != "guided" and (
+                not plot.get("field")
+                or plot["palette"]
+                not in ("Auto", "Ocean", "Thermal", "Inferno", "Magma", "Viridis", "Balance", "Phase", "Gray")
+            ):
+                raise ValueError("Invalid field or palette")
+            if data["kind"] == "volume" and (
+                plot["axis"] not in (0, 1, 2)
+                or not 0 <= plot["position"] <= 1
+                or ("camera" in plot) == ("direction" in plot)
+                or plot.get("camera", "iso") not in ("x", "y", "z", "iso")
+            ):
+                raise ValueError("Invalid slice or camera")
+            if "direction" in plot:
+                direction = plot["direction"]
+                up = plot.get("up", "z")
+                if up not in ("x", "y", "z") or len(direction) != 3 or not all(math.isfinite(v) for v in direction):
+                    raise ValueError("Invalid camera direction")
+                if not any(direction[i] for i in range(3) if "xyz"[i] != up):
+                    raise ValueError("Camera direction must not be parallel to up")
+            if (
+                not 0.1 <= plot.get("zoom", 1) <= 8
+                or not 0 <= plot.get("opacity", 0.16) <= 1
+                or not 0 <= plot.get("level", 0.45) <= 1
+            ):
+                raise ValueError("Invalid camera zoom, shell opacity or isosurface level")
+            if any(type(plot.get(key, False)) is not bool for key in ("paths", "flow", "cross")):
+                raise ValueError("Expected a boolean overlay switch")
+            if plot.get("density", 6) not in (4, 6, 9):
+                raise ValueError("Invalid streamline density")
+            if "range" in plot:
+                lo, hi = plot["range"]
+                if not math.isfinite(lo) or not math.isfinite(hi) or lo >= hi:
+                    raise ValueError("Invalid plot range")
+        checks = data["validation"]
+        if checks["finite_fields"] is not True or not isinstance(checks["required_fields"], list):
+            raise ValueError("Invalid field checks")
+        for metric in checks.get("metrics", []):
+            if not metric["name"] or not math.isfinite(metric["expected"]) or not 0 <= metric["tolerance"] < math.inf:
+                raise ValueError("Invalid metric check")
+        for study in data["studies"]:
+            check_study(study, model)
+        images = {"solution": image_url(image)}
+        if data["kind"] != "guided":
+            for mode in ("geometry", "mesh"):
+                images[mode] = image_url(path.parent / (mode + ".webp"))
+        receipt = path.parent / "capture.json"
+        if not pending and json.loads(receipt.read_text()) != capture(data, path.parent):
+            raise ValueError("Stale model preview. Run make previews.")
+        converted = convert(model)
+        record = results.get(name, {})
+        verified = record.get("inputs") == digest([converted, checks, view]) and not record.get("error")
         entries[name] = {
             **data,
-            "model": convert(data["model"]),
-            "image": f"data:image/{image.suffix[1:]};base64," + base64.b64encode(content).decode("ascii"),
+            "model": converted,
+            "verified": verified and not pending,
+            "failure": record.get("error") if record.get("inputs") == digest([converted, checks, view]) else None,
+            "image": images["solution"],
+            "images": images,
         }
-    except (OSError, ValueError, yaml.YAMLError) as error:
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as error:
         raise SystemExit(f"{path}: {error}") from error
 if len({entry["catalog_order"] for entry in entries.values()}) != len(entries):
     raise SystemExit("Duplicate catalog order")
 if not entries:
     raise SystemExit("No examples found")
-compiled = json.dumps(entries, ensure_ascii=False, separators=(",", ":")) + "\n"
-if "--check" in sys.argv:
-    if not output.exists() or output.read_text(encoding="utf-8") != compiled:
-        raise SystemExit("Compiled examples are stale; run tools/compile_examples.py")
-else:
-    output.write_text(compiled, encoding="utf-8")
-print(f"Validated {len(entries)} examples")
+standalone = []
+for path in sorted((library / "studies").glob("*.yml")):
+    study = yaml.safe_load(path.read_text())
+    check_study(study, study["source"])
+    standalone.append(study)
+if "--check" not in sys.argv:
+    assets.mkdir(exist_ok=True)
+for target, content in packaged.items():
+    if not target.exists() or target.read_bytes() != content:
+        if "--check" in sys.argv:
+            raise SystemExit(f"Stale packaged image {target}")
+        target.write_bytes(content)
+for target, content in [(output, entries), (output.with_name("generated-studies.json"), standalone)]:
+    compiled = json.dumps(content, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
+    if "--check" in sys.argv:
+        if not target.exists() or target.read_text(encoding="utf-8") != compiled:
+            raise SystemExit("Compiled examples are stale; run tools/compile_examples.py")
+    else:
+        target.write_text(compiled, encoding="utf-8")
+print(f"Validated {len(entries)} examples and {len(study_ids)} studies")

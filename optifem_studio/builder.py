@@ -627,6 +627,17 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 result["heatImbalance"] = 100 * abs(generated + temperature.reactions.sum()) / abs(generated)
         fields.insert(0, dict(name="Temperature", unit="K", values=temperature.cell_values.tolist()))
         observables.append(("Peak temperature (K)", float(temperature.values.max())))
+        walls = project["bc"]["heat"]
+        exterior = section.labels == 0
+        if [wall["type"] for wall in walls] == ["fixed", "fixed", "free", "free"] and np.any(exterior):
+            mesh = section.space
+            x = mesh.points[mesh.cells[exterior, :3], 0].mean(1)
+            position = (x - mesh.points[:, 0].min()) / np.ptp(mesh.points[:, 0])
+            ideal = walls[0]["value"] + position * (walls[1]["value"] - walls[0]["value"])
+            defect = temperature.cell_values[exterior] - ideal
+            rms = float(np.sqrt(np.average(defect**2, weights=mesh.measures[exterior])))
+            observables.append(("Background RMS distortion (K)", rms))
+            metrics.append(["Background RMS distortion", f"{rms:.5g} K"])
         metrics.append(["Peak temperature", f"{temperature.values.max():.6g} K"])
         sinks = {side["value"] for side in boundaries["heat"] if side["type"] == "fixed"}
         if len(sinks) == 1:

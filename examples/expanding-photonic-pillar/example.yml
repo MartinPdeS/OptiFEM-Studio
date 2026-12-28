@@ -4,7 +4,7 @@ description: Follow laser heating through strain and refractive index back into 
   scattering.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Displacement
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Expanding photonic pillar
@@ -63,6 +63,68 @@ model:
     young: 70
     poisson: 0.2
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 86
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: z
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: pillar-strain
+  hint: Trace displacement and peak temperature as the optical load increases.
+  order: 18
+  plan:
+    version: 1
+    title: Light-driven expansion
+    method: Sweep
+    axes:
+    - key: irradiance
+      low: 200000000
+      high: 2000000000
+      count: 19
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: irradiance
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Scatter
+      x: Peak temperature (K)
+      y: Peak displacement (nm)
+    - kind: Line
+      x: irradiance
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: ''
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: irradiance
+      y: Peak temperature (K)
+    layout: Grid

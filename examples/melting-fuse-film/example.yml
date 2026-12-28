@@ -4,7 +4,7 @@ description: Follow a resistive film through a reversible thermal transition. Co
   its liquid fraction and final conductivity with a zero latent heat control.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Melting fuse film
@@ -62,6 +62,26 @@ model:
     steps: 16
     initial: 293.15
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 98
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Inferno
+      direction: [0.38, -1, 0.76]
+      up: z
+      zoom: 1.52
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

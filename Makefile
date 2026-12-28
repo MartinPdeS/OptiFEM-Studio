@@ -68,9 +68,11 @@ flagships:
 	$(PYTHON) tools/check_flagships.py --refine
 
 previews:
-	$(PYTHON) tools/compile_examples.py
-	cd frontend && $(INTERPRETER) previews.py
-	$(PYTHON) tools/compile_examples.py
+	$(PYTHON) tools/compile_examples.py --previews
+	$(MAKE) frontend-fast
+	$(PYTHON) tools/render_gallery.py $(if $(CHANGED),--changed) $(if $(EXAMPLE),--example "$(EXAMPLE)") $(if $(STUDY),--study "$(STUDY)")
+	$(MAKE) catalog
+	$(MAKE) frontend
 
 build: frontend
 	$(PYTHON) -m build

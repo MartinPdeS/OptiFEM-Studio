@@ -3,7 +3,7 @@ category: Transport
 description: Follow a tracer as a current carries it away from a small injector.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Tracer
+thumbnail_caption: "Tracer"
 model:
   project_format_version: 2
   name: Drifting plume
@@ -98,6 +98,18 @@ model:
       value: 0
     - kind: fixed
       value: 0
-schema_version: 1
+schema_version: 2
 catalog_order: 52
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Tracer
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Tracer
+studies: []

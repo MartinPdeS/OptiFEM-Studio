@@ -968,3 +968,92 @@ def test_ac_pressure(volume):
         calculate(project=dict(volume,structural=dict(volume["structural"],loadedFace="z_min")),solve=True)
     with pytest.raises(ValueError,match="AC heating"):
         calculate(project=dict(volume,feedback=0.004),solve=True)
+
+
+def test_side_port_balance(volume):
+    volume.update(physics="wave", pml=0, size=[.75,.4,.85], grid=[6,3,7], guidedMode=1, wavelength=1,
+                  portFaces=["z_min","z_max","x_max"])
+    data = calculate(project=volume, solve=True)
+    metrics = dict(data["metrics"])
+    assert data["modal"]["names"] == ["z_min · 1","z_max · 1","x_max · 1"]
+    assert sum(metrics[f"Outgoing {face} (W)"] for face in volume["portFaces"]) == pytest.approx(1, abs=1e-8)
+    assert .3 < metrics["Outgoing x_max (W)"] < .4
+    assert data["networkCheck"]["passed"]
+    volume["portFaces"][2] = "z_min"
+    with pytest.raises(ValueError, match="distinct"):
+        calculate(project=volume, solve=True)
+
+
+def test_tetrahedral_flow(volume):
+    volume.update(physics="fluid",grid=[5,4,4],fluid=dict(inlet="x_min",outlet="z_max",density=1000,
+        viscosity=.001,model="newtonian",scale=.1,drag=0,speed=.02,duration=0,steps=1))
+    data = calculate(project=volume, solve=True)
+    metrics = dict(data["metrics"])
+    assert metrics["Inflow (m³/s)"] > 0
+    assert metrics["Flux imbalance (%)"] < 1e-5
+    assert metrics["Peak viscosity ratio"] == pytest.approx(1)
+    assert np.asarray(data["fields"][0]["vectors"]).shape == (len(data["cells"]),3)
+    volume["fluid"].update(model="wale",steps=2,duration=1,outlet=None)
+    metrics = dict(calculate(project=volume,solve=True)["metrics"])
+    assert metrics["Peak viscosity ratio"] > 1
+    assert "Inflow (m³/s)" not in metrics
+
+
+def test_stop_units(volume):
+    volume.update(physics="solid",grid=[4,3,3],solid=dict(young=.001,poisson=0.,face="x_max",clamp="x_min",
+        contrast=1,traction=.1,stop=None,gap=.2,penalty=50,steps=3))
+    free = dict(calculate(project=volume, solve=True)["metrics"])
+    assert free["Peak displacement (nm)"] == pytest.approx(4000*(.1+np.sqrt(1.01)-1),rel=1e-7)
+    volume["solid"]["stop"]="x_max"
+    data = calculate(project=volume,solve=True)
+    metrics = dict(data["metrics"])
+    assert metrics["Stop reaction (N)"] > 0
+    assert metrics["Clamp reaction (N)"]+metrics["Stop reaction (N)"] == pytest.approx(6e-7,rel=1e-7)
+    assert 0 < metrics["Penetration (nm)"] < 2
+    assert np.max(np.array(data["displacementNm"])[:,0]) == pytest.approx(200+metrics["Penetration (nm)"])
+
+
+def test_natural_convection(volume):
+    properties = dict(capacity=4.18e6, conductivity=.6, expansion=.0002, hot=301, cold=300, tolerance=1e-5)
+    volume.update(physics="fluid", size=[3000]*3, grid=[4]*3,
+                  fluid=dict(inlet="x_min", outlet=None, density=1000, speed=.01, viscosity=.001, model="newtonian",
+                             scale=.1, drag=0, steps=1, duration=0, buoyancy=properties))
+    data = calculate(project=volume, solve=True)
+    metrics = dict(data["metrics"])
+    assert metrics["Coupling residual"] <= properties["tolerance"]
+    assert metrics["Peak speed (m/s)"] > 0
+    assert data["fields"][0]["name"] == "Temperature"
+
+
+def test_loaded_modes(volume):
+    volume.update(physics="solid", grid=[4, 3, 3], solid=dict(young=.001, poisson=0., face="x_max", clamp="x_min",
+                  contrast=1, traction=-.01, stop=None, steps=1, modalDensity=1000))
+    metrics = dict(calculate(project=volume, solve=True)["metrics"])
+    assert metrics["Buckling load factor"] > 1
+    assert metrics["Prestressed frequency (Hz)"] > 0
+
+
+def test_patch_port(volume):
+    insert = dict(name="Core", op="layer", kind="box", center=[0,0,0], size=[.8,.4,.85], mat=volume["bg"])
+    volume.update(physics="wave", pml=0, size=[1,.4,.85], grid=[10,4,8], guidedMode=1, wavelength=1,
+                  items=[insert], portFaces=["z_min","z_max"], portPatches={"z_min":"Core","z_max":"Core"})
+    data = calculate(project=volume, solve=True)
+    assert data["networkCheck"]["passed"]
+    assert sum(dict(data["metrics"])[f"Outgoing {face} (W)"] for face in volume["portFaces"]) == pytest.approx(1)
+    volume["portPatches"]["z_min"] = "Missing"
+    with pytest.raises(ValueError, match="uniquely named"):
+        calculate(project=volume, solve=True)
+
+
+@pytest.mark.parametrize("physics", ["solid", "heat"])
+def test_filtered_compliance(volume, physics):
+    volume.update(physics=physics, grid=[6, 4, 3], sink="x_min",
+                  topology=dict(fill=40, radius=.8, iterations=4, face="z_max", flux=1e6))
+    if physics == "solid":
+        volume["solid"] = dict(young=70, poisson=.3, face="z_max", clamp="x_min", traction=-1, stop=None)
+    data = calculate(project=volume, solve=True)
+    metrics = dict(data["metrics"])
+    assert metrics["Material fraction (%)"] == pytest.approx(40)
+    assert metrics["Compliance reduction (%)"] > 5
+    assert metrics["Seed gradient max absolute error"] < 1e-6
+    assert np.ptp(data["fields"][0]["cellValues"]) > 1

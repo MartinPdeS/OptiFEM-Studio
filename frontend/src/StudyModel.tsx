@@ -8,7 +8,7 @@ import { numeric, type Project } from "./model";
 import { SceneView } from "./SceneView";
 import type { Volume } from "./solid";
 import type { StudyData } from "./studyStorage";
-import { previewModes, type StudyView } from "./studyPlan";
+import { checkView, previewModes, type StudyView } from "./studyPlan";
 import { displayField } from "./tetra";
 import { defaultMaximumMarker, volumeFigure } from "./volumeView";
 
@@ -27,6 +27,7 @@ const hidden: number[] = [];
 export function StudyModel({
   model,
   camera,
+  sharedRange,
   view,
   update,
   data,
@@ -39,6 +40,7 @@ export function StudyModel({
 }: {
   model: Project | Volume;
   camera: StudioCamera;
+  sharedRange?:[number,number];
   view: StudyView;
   update: (view: StudyView) => void;
   data?: StudyData;
@@ -60,10 +62,13 @@ export function StudyModel({
   const requested = view.field || (!panel && data?.fields[0]?.name) || data?.primaryField;
   const fieldIndex = requested ? data?.fields.findIndex((f) => f.name === requested) ?? -1 : 0;
   const field = fieldMode ? data?.fields[fieldIndex] : undefined;
-  const ready = mesh ? !!data : fieldMode ? !!field : true;
+  const motion=data&&"volumes" in data?data.displacementNm:undefined;
+  const vectors=!!(field&&"vectors" in field&&field.vectors);
+  const supported=view.display==="Streamlines"?vectors:view.display==="Deformation"?!!motion:true;
+  const ready = mesh ? !!data : fieldMode ? !!field&&supported : true;
   const section = fieldMode && ["Slice", "Clip"].includes(view.display);
   const figure = useMemo(() => {
-    if (model.format !== 3 || !webgl || !data || !("volumes" in data) || (!mesh && !field)) return;
+    if (model.format !== 3 || !webgl || !data || !("volumes" in data) || (!mesh && (!field||!supported))) return;
     const scalar = field && displayField(data, data.fields[fieldIndex], "raw");
     return volumeFigure(
       model,
@@ -72,7 +77,7 @@ export function StudyModel({
       scalar,
       view.axis,
       view.position,
-      0.5,
+      view.level??0.5,
       light,
       -1,
       {
@@ -82,7 +87,7 @@ export function StudyModel({
         local: false,
         revision: 0,
         quality: "wire",
-        range: view.range,
+        range: view.range??sharedRange,
         showMax: view.showMax,
         palette: view.palette ?? "Auto",
         useSelectedPalette: !!view.palette,
@@ -104,21 +109,24 @@ export function StudyModel({
     view.axis,
     view.position,
     view.display,
+    supported,view.level,
     view.overlay,
-    view.range,
+    view.range,sharedRange,
     view.showMax,
     view.palette,
     view.vectors,
   ]);
   const [low, high] = useMemo(() => {
     if (view.range) return view.range;
+    if(sharedRange)return sharedRange;
     if (!field) return [0,1];
     return fieldRange(("cellValues" in field && field.cellValues) || field.values);
-  }, [field, view.range]);
+  }, [field, view.range,sharedRange]);
   const palette = view.palette ?? automaticPalette(field?.name ?? "", low < 0 && high > 0);
   return (
     <>
       {panel !== "display" && <>
+      <PlotLibrary dimension={model.format} view={view} apply={next=>{camera.restore(next.camera,next.pose);update(next)}} pose={()=>camera.pose}/>
       <div className="study-view-tools">
         {!panel && <select aria-label="Model view" value={view.mode}
           onChange={event => update({...view, mode: event.target.value as StudyView["mode"]})}>
@@ -160,7 +168,7 @@ export function StudyModel({
             <select
               aria-label="Displayed field"
               value={field?.name ?? requested ?? ""}
-              onChange={(e) => update({ ...view, field: e.target.value, range: undefined, showMax: undefined })}
+              onChange={(e) => update({ ...view, field: e.target.value, display:view.display==="Streamlines"?"Slice":view.display, range: undefined, showMax: undefined })}
             >
               {!field && !requested && <option value="" disabled>Choose field</option>}
               {data!.fields.map((f, i) => (
@@ -179,10 +187,12 @@ export function StudyModel({
                 value={view.display}
                 onChange={(e) => update({ ...view, display: e.target.value as StudyView["display"] })}
               >
-                {["Slice", "Surface", "Clip", "Isosurface", "Volume"].map((v) => (
+                {["Slice", "Surface", "Clip", "Isosurface", "Volume",...(vectors||view.display==="Streamlines"?["Streamlines"]:[]),...(motion||view.display==="Deformation"?["Deformation"]:[])].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>
+              {view.display==="Isosurface"&&<label>Level {Math.round(100*(view.level??0.5))}%
+                <input aria-label="Isosurface level" type="range" min="0" max="1" step="0.01" value={view.level??0.5} onChange={e=>update({...view,level:+e.target.value})}/></label>}
               {section && (
                 <>
                   <select
@@ -284,7 +294,7 @@ export function StudyModel({
       ) : !ready ? (
         <div className="study-view-empty">
           <strong>{mesh ? "Mesh" : view.field || "Solved field"}</strong>
-          <small>{loading ? "Loading saved sample…" : busy ? "Waiting for results…" :
+          <small>{field&&!supported?"Choose a field compatible with this display.":loading ? "Loading saved sample…" : busy ? "Waiting for results…" :
             sample ? "This view was not saved for this sample." :
             preview ? "Preview once to configure this plot, or use the default when you run." :
             "Appears automatically when samples finish."}</small>
@@ -366,7 +376,7 @@ export function StudyModel({
       ) : (
         <div className="study-cad">
           {figure ? (
-            <SceneView fig={figure} rig={camera} />
+            <SceneView fig={figure} rig={camera} deformation={fieldMode&&view.display==="Deformation"&&motion?{vectors:motion,factor:1,playing:false}:undefined} />
           ) : (
             <Cad
               p={model}
@@ -427,4 +437,54 @@ export function IndependentModel({linked, ...props}: Omit<React.ComponentProps<t
     return () => { stopReceiving(); stopSending(); };
   },[camera,linked]);
   return <StudyModel {...props} camera={camera} update={(next) => update({ ...next, pose: camera.pose })} />;
+}
+
+function PlotLibrary({dimension,view,pose,apply}:{dimension:number;view:StudyView;pose:()=>StudioCamera["pose"];apply:(v:StudyView)=>void}){
+  const key="studio.plots."+dimension;
+  const [message,report]=useState("");
+  const [plots,list]=useState<{name:string;view:StudyView}[]>([]);
+  useEffect(()=>{
+    function refresh(){
+      try{
+        const saved=JSON.parse(localStorage.getItem(key)??"[]");
+        if(!Array.isArray(saved)||saved.length>50)throw Error();
+        for(const p of saved){
+          if(!p?.view||typeof p.name!=="string")throw Error();
+          checkView(p.view);
+        }
+        list(saved);
+      }catch{report("Cannot read saved plots.")}
+    }
+    refresh();
+    window.addEventListener("storage",refresh);
+    window.addEventListener("studio-plots",refresh);
+    return ()=>{window.removeEventListener("storage",refresh);window.removeEventListener("studio-plots",refresh)};
+  },[key]);
+  function save(next:typeof plots){
+    try{
+      if(next.length>50)throw Error();
+      next.forEach(p=>checkView(p.view));
+      localStorage.setItem(key,JSON.stringify(next));
+      window.dispatchEvent(new Event("studio-plots"));
+      report("");
+    }catch{report("Unable to store plot. Check storage or remove a saved plot.")}
+  }
+  return <div className="study-view-tools">
+   <select aria-label="Plot library" value="" onChange={e=>{
+     const action=e.target.value;
+     if(action==="save"){
+       const name=prompt("Save plot as",view.field||view.mode)?.trim();
+       if(!name||plots.some(p=>p.name===name)&&!confirm("Replace "+name+"?"))return;
+       save([...plots.filter(p=>p.name!==name),{name,view:{...view,pose:dimension===3?pose():undefined}}]);
+     }else if(action==="remove"){
+       const name=prompt("Name of plot to remove");
+       if(name)save(plots.filter(p=>p.name!==name));
+     }else if(action)apply(plots[Number(action)].view);
+   }}>
+     <option value="" disabled>Plot library</option>
+     <option value="save">Save current plot…</option>
+     {plots.map((p,i)=><option value={i} key={i}>{p.name}</option>)}
+     {!!plots.length&&<option value="remove">Remove plot…</option>}
+   </select>{message&&<small>{message}</small>}
+  </div>
 }

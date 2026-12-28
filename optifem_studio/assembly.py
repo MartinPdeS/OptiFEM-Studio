@@ -316,6 +316,10 @@ def inspect_step(*, source, settings=None, thermal=None):
             from OptiFEM.cad_verification import checked_cad_mesh
             from inspect import signature
 
+            if not isinstance(settings, dict):
+                raise ValueError("Check STEP mesh settings.")
+            settings = settings.copy()
+            analysis = settings.pop("analysis", None)
             tags, args, passes = _mesh_request(model, settings)
             if set(args) - set(signature(checked_cad_mesh).parameters):
                 raise ValueError("Update OptiFEM for the selected STEP controls.")
@@ -350,6 +354,79 @@ def inspect_step(*, source, settings=None, thermal=None):
                          geometry=100*max(max(p.relative_error,p.worst_face_area_error) for p in row.values()))
                     for h,c,row in zip(sizes,curves,checks,strict=True)]
         report["mesh"] = _mesh_data(result, list(tags), thermal, args, attempts)
+        data = report["mesh"]
+        if not thermal and len(result.space.cells) <= 12000:
+            try:
+                from OptiFEM.device_physics import planar_apertures
+            except ImportError as error:
+                if analysis is None:
+                    return report
+                raise ValueError("Update OptiFEM to use STEP ports or flow.") from error
+
+            mesh = result.space
+            patches = planar_apertures(mesh=mesh)[:64]
+            data["patches"] = [
+                dict(center=(center * 1e6).tolist(), area=area * 1e12, count=len(ids))
+                for ids, center, area in patches
+            ]
+        if analysis is not None:
+            if thermal or len(result.space.cells) > 12000 or not isinstance(analysis, dict):
+                raise ValueError("Use a separate STEP solve with at most 12,000 tetrahedra.")
+            if analysis.get("kind") == "ports":
+                from OptiFEM import MaxwellVolume, verify_network
+
+                if len(mesh.cells) > 6000:
+                    raise ValueError("Use up to 6,000 tetrahedra for direct STEP ports.")
+                selected = analysis.get("faces")
+                if not isinstance(selected, list) or not 2 <= len(selected) <= 6:
+                    raise ValueError("Select two to six planar STEP ports.")
+                aperture_ids = []
+                for signature in selected:
+                    matches = [ids for ids, center, area in patches if
+                               np.isclose(area * 1e12, signature["area"], rtol=1e-6, atol=0)
+                               and np.linalg.norm(center * 1e6 - signature["center"]) < 1e-5 * np.sqrt(area) * 1e6]
+                    if len(matches) != 1:
+                        raise ValueError("The chosen STEP aperture changed or is ambiguous. Generate the mesh again.")
+                    aperture_ids.append(matches[0])
+                n = _number(value=analysis["index"], low=0.01, high=100)
+                wavelength = _number(value=analysis["wavelength"], low=1e-6, high=1e8) * 1e-6
+                device = MaxwellVolume(mesh=mesh, port_faces=aperture_ids, permittivity=n*n)
+                ports = device.ports(wavelength=wavelength)
+                incoming = analysis["mode"]
+                if type(incoming) is not int or not 1 <= incoming <= ports.left_count:
+                    raise ValueError(f"Choose an input mode between 1 and {ports.left_count}.")
+                outgoing, edges = ports.excite(amplitudes=np.eye(len(ports.beta))[incoming-1])
+                magnitude = np.linalg.norm(device.electric(values=edges), axis=1)
+                weights = np.repeat(mesh.measures, 4)
+                nodal = np.bincount(mesh.cells.ravel(), weights * np.repeat(magnitude, 4)) / np.bincount(mesh.cells.ravel(), weights)
+                audit = verify_network(scattering=ports.scattering, lossless=True)
+                powers = np.add.reduceat(abs(outgoing)**2, np.cumsum([0,*device.port_counts[:-1]]))
+                data["solution"] = dict(name="|E|", unit="V/m", values=nodal.tolist(),
+                    metrics=[[f"Port {j+1} (W)",float(power)] for j,power in enumerate(powers)],
+                    network=audit, counts=list(device.port_counts), matrix=np.stack((ports.scattering.real, ports.scattering.imag), axis=2).tolist())
+            elif analysis.get("kind") == "flow":
+                from OptiFEM import FunctionSpace
+                from OptiFEM.device_physics import flow_volume
+
+                part = analysis["part"]
+                if type(part) is not int or not 1 <= part <= len(tags):
+                    raise ValueError("Choose the STEP solid representing the fluid volume.")
+                selected_cells = mesh.cells[np.asarray(data["labels"]) == part]
+                nodes, local = np.unique(selected_cells.ravel(), return_inverse=True)
+                fluid = FunctionSpace(points=mesh.points[nodes], cells=local.reshape(-1,4))
+                state, inlet, outlet = flow_volume(mesh=fluid, inlet=analysis["inlet"], outlet=analysis["outlet"],
+                    density=_number(value=analysis["density"],low=1e-9,high=1e6),
+                    viscosity=_number(value=analysis["viscosity"],low=1e-10,high=1e6),
+                    speed=_number(value=analysis["speed"],low=1e-10,high=1e3))
+                if not inlet > 0:
+                    raise ValueError("Choose an open inlet with resolved interior nodes.")
+                speed = np.zeros(len(mesh.points))
+                speed[nodes] = np.linalg.norm(state.velocity,axis=1)
+                data["solution"] = dict(name="Speed", unit="m/s", part=part, values=speed.tolist(),
+                    metrics=[["Pressure span (Pa)", float(np.ptp(state.pressure))], ["Inlet (m³/s)",inlet],
+                             ["Outlet (m³/s)",outlet], ["Flux imbalance (%)",100*abs(inlet-outlet)/inlet]])
+            else:
+                raise ValueError("Choose STEP ports or flow.")
         return report
     except (ImportError, OSError) as error:
         raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error

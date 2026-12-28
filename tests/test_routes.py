@@ -891,3 +891,27 @@ def test_step_gap_sizing(tmp_path):
         else:
             with pytest.raises(ValueError, match="Gap target"):
                 inspect_step(source=source, settings=options)
+
+
+def test_step_physics(tmp_path):
+    """Match real CAD apertures after remeshing and extract a fluid subdomain."""
+    pytest.importorskip("gmsh")
+    from OptiFEM import CAD
+    from optifem_studio.assembly import inspect_step
+
+    source = tmp_path / "guide.step"
+    with CAD(unit=1e-3) as cad:
+        cad.occ.addBox(0, 0, 0, .75, .4, .65)
+        cad.export_step(path=source)
+    options = dict(spacing=140, curvature=24, tolerance=1, bonds=[])
+    mesh = inspect_step(source=source, settings=options)["mesh"]
+    faces = [f for f in mesh["patches"] if abs(f["area"]-300000)<1]
+    assert len(faces) == 2
+    ports = dict(kind="ports", faces=faces, wavelength=1000, index=1, mode=1)
+    result = inspect_step(source=source, settings=dict(options, analysis=ports))["mesh"]["solution"]
+    assert result["network"]["passed"]
+    assert sum(dict(result["metrics"]).values()) == pytest.approx(1, abs=1e-7)
+    assert len(result["values"]) == len(mesh["points"])
+    flow = dict(kind="flow", part=1, inlet="x_min", outlet="x_max", speed=.001, density=1000, viscosity=.001)
+    result = inspect_step(source=source, settings=dict(options, analysis=flow))["mesh"]["solution"]
+    assert dict(result["metrics"])["Flux imbalance (%)"] < 1e-4

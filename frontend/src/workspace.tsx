@@ -1,3 +1,5 @@
+import {attachedStudies,defaultPlot} from "./exampleData";
+import {ModelTree} from "./ModelTree";
 import {StudyEntry,useStudyBook} from "./StudyBuilder";
 import { appendReading } from "./measureStudy";
 import { Workbench } from "./Workbench";
@@ -145,10 +147,10 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     studies.pin(entry?.run ?? 0, solution?.fields.length ? runId : 0);
     setReference(entry);
   }
-  const book=useStudyBook(session?.plans);
+  const book=useStudyBook(session?.plans ?? (()=>attachedStudies(initial)));
   useEffect(() => {
     register(() => ({
-      plans:book.plans,
+      history:{past:edits.past,future:edits.future},plans:book.plans,
       path,
       profile,
       contours, smoothMap, scaleBar, contourLabels,
@@ -459,7 +461,12 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   function exportPNG() {
     saveSectionSnapshot(p.name, view, current?.name, runId, reference);
   }
-  const [edits] = useState(() => new EditHistory<Project>(80));
+  const [edits] = useState(() => {
+    const history=new EditHistory<Project>(Infinity);
+    history.past=session?.history?.past.slice()??[];
+    history.future=session?.history?.future.slice()??[];
+    return history;
+  });
   const worker = useSolverJob();
   const findings = useMemo(() => checks(p, solution), [p, solution]);
   const blocked = !!studies.stage || findings.some((item) => item.severity === "Error");
@@ -495,7 +502,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     inspect(-1);
     multi([]);
     measure(false);
-    if (!restoring) studies.publish([]);
+    if (!restoring) studies.set(old=>old.filter((r,i)=>i===0||r.run===storedReference?.run));
     const snapshot = JSON.stringify(next);
     const saved = studies.runs.find(r => r.run === storedReference?.run && JSON.stringify(r.project) === snapshot);
     data(saved?.data ?? null);
@@ -649,7 +656,12 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         pair(true);
       }
       data(out);
-      const retained = out.fields.findIndex((f) => f.name === lastField.current);
+      const plot = defaultPlot(p.name);
+      const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
+      if (!lastField.current && retained >= 0 && plot) {
+        recolor(plot.palette ?? "Auto");
+        limits(plot.range ?? null);
+      }
       setField(
         retained >= 0
           ? retained
@@ -948,7 +960,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
       sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
-      assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
+      pick, assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
       panel, issues
     },
     PlanarInspector: {book,
@@ -994,7 +1006,7 @@ export function Workspace(props: Props) {
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
     sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
-    assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
+    pick, assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
     panel, issues
   } = panels.shell;
   return (
@@ -1068,6 +1080,15 @@ export function Workspace(props: Props) {
       <main className="float-host">
         <FloatingInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
           count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
+          <ModelTree model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
+            group={indices=>pick(indices,false,false)}
+            parameters={()=>open("Parameters")} commands={()=>open("Commands")}
+            runs={studies.runs.map((r,i)=>({...r,title:runTitles[i]}))} restore={i=>restore(studies.runs[i])}
+            pick={(i,material)=>{assigning(material);pick(i<0?[]:[i],false,material)}}
+            apply={(i,name,folder)=>edit(d=>{
+             if(d.workbench?.region===d.items[i].name)d.workbench.region=name;
+             d.items[i].name=name;d.items[i].folder=folder;
+            })}/>
           <PlanarInspector state={panels.PlanarInspector} />
         </FloatingInspector>
         <div className="stage">

@@ -3,7 +3,7 @@ category: Maxwell
 description: Vary the relative phase between two guided modes in a conducting waveguide.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Two-mode interference
@@ -35,6 +35,23 @@ model:
     amplitude: 1
     phase: 90
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 80
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Clip
+      axis: 1
+      position: 0.4
+      palette: Auto
+      direction: [0.43, -1, 0.45]
+      up: x
+      zoom: 1.28
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

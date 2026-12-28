@@ -74,6 +74,8 @@ export function Modes({
 }
 
 export const physicsMarks = {
+  fluid: [Waves, "3D fluid flow"],
+  solid: [Layers, "Finite strain and contact"],
   scattering: [Waves, "Free-space scattering"],
   wave: [Waves, "Electromagnetics"],
   static: [Zap, "Electrostatics"],

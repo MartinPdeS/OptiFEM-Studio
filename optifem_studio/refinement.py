@@ -183,8 +183,10 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         raise ValueError("Monitor Scattering (µm²) to check optical cross sections.")
     if wave and quantity != "Transmission":
         raise ValueError("Monitor Transmission to verify both complex ports.")
-    if volume and (project["physics"] not in ("heat", "current", "joule", "static", "wave", "scattering")):
-        raise ValueError("Choose heat, electrostatics, DC, Joule heating, guide transmission or scattering.")
+    if volume and (
+        project["physics"] not in ("heat", "current", "joule", "static", "wave", "scattering", "fluid", "solid")
+    ):
+        raise ValueError("Choose a supported 3D physics model.")
     if any(isinstance(target, dict) and "meshId" in target for target in project.get("contacts", {}).values()):
         raise ValueError("Use named surfaces before refining. Triangle IDs change with the mesh.")
     model = deepcopy(project)
@@ -297,6 +299,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             continue
         if (
             volume
+            and model["physics"] not in ("fluid", "solid")
             and not wave
             and not transient
             and not model.get("equations")
@@ -749,6 +752,11 @@ def _measure_level(*, model, result, target, step, history, accepted):
         if result.get("modal"):
             modal = result["modal"]
             row["channels"] = [modal["left"], len(modal["beta"]) - modal["left"]]
+            if "names" in modal:
+                row["portNames"] = modal["names"]
+                row["portPowers"] = [metrics["Outgoing " + face + " (W)"] for face in model["portFaces"]]
+                if history and row["portNames"] != history[-1]["portNames"]:
+                    return None, "Propagating mode count changed"
             if history and row["channels"] != history[-1]["channels"]:
                 return None, "Propagating mode count changed"
             # Modal phases can flip across meshes. Compare total powers.
@@ -757,6 +765,11 @@ def _measure_level(*, model, result, target, step, history, accepted):
                 row["change"] = 100 * max(
                     abs(value - history[-1]["value"]), abs(row["reflection"] - history[-1]["reflection"])
                 )
+                if "portPowers" in row:
+                    row["change"] = max(
+                        row["change"],
+                        100 * max(abs(a - b) for a, b in zip(row["portPowers"], history[-1]["portPowers"])),
+                    )
         elif history:
             # The incident amplitude is one. Absolute complex differences
             # preserve phase and remain defined at a reflection zero.

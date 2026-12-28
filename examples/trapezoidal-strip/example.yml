@@ -3,7 +3,7 @@ category: Photonics
 description: Inspect confinement between sloping etched sidewalls.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Mode intensity
+thumbnail_caption: "Mode 1 · |E|²"
 model:
   project_format_version: 2
   name: Trapezoidal strip
@@ -81,6 +81,18 @@ model:
     count: 1
     target: 2.5
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 36
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+studies: []

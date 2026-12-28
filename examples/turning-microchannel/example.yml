@@ -1,0 +1,114 @@
+name: Turning microchannel
+category: Fluid dynamics
+description: Turn a water stream through 90° and check the inlet and outlet flow rates.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "Speed"
+model:
+  project_format_version: 3
+  name: Turning microchannel
+  size_micrometers:
+  - 40
+  - 20
+  - 20
+  grid:
+  - 10
+  - 6
+  - 6
+  physics: fluid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  fluid:
+    inlet: x_min
+    outlet: z_max
+    speed: 0.05
+    density: 1000
+    viscosity: 0.001
+    model: newtonian
+    scale: 0.1
+    steps: 1
+    duration: 0
+    drag: 0
+schema_version: 2
+catalog_order: 201
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction: [0.44, -1, 0.45]
+      up: z
+      zoom: 1.13
+      flow: true
+      density: 4
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies:
+- id: flow-turn
+  hint: Increase inlet speed and monitor the pressure span and flow imbalance.
+  order: 22
+  plan:
+    version: 1
+    title: Flow through a right-angle turn
+    method: Sweep
+    axes:
+    - key: Drive speed
+      low: 0.01
+      high: 0.09
+      count: 17
+      spacing: Linear
+    metric: Pressure span (Pa)
+    monitors:
+    - Flux imbalance (%)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Drive speed
+      y: Pressure span (Pa)
+      widget: Model
+    - kind: Line
+      x: Drive speed
+      y: Pressure span (Pa)
+    - kind: Line
+      x: Drive speed
+      y: Pressure span (Pa)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: ''
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+        vectors: true
+        showMax: false
+    - kind: Line
+      x: Drive speed
+      y: Flux imbalance (%)
+    layout: Grid

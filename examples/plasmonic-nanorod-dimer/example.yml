@@ -4,7 +4,7 @@ description: Drive two gold rods along their length and inspect the field in the
   nm gap.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Total electric field
+thumbnail_caption: "|E total|"
 model:
   project_format_version: 3
   name: Plasmonic nanorod dimer
@@ -379,6 +379,24 @@ model:
   - 0
   - 90
   wavelength_micrometers: 0.8
-schema_version: 1
+schema_version: 2
 catalog_order: 74
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E total|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0, 0, 1]
+      up: y
+      zoom: 1.86
+      opacity: 0.34
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E total|'
+studies: []

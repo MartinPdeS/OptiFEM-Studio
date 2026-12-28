@@ -3,7 +3,7 @@ category: Thermal
 description: Play 20 ns of diffusion and see which hot spot cools faster.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Heat pulses
@@ -63,6 +63,18 @@ model:
     steps: 40
     initial: 293.15
     profile: pulses
-schema_version: 1
+schema_version: 2
 catalog_order: 27
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

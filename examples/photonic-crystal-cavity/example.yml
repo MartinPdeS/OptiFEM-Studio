@@ -3,7 +3,7 @@ category: Maxwell
 description: Detune a half-wave defect between two periodic dielectric mirrors.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field magnitude and mesh
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Photonic crystal cavity
@@ -106,6 +106,73 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 56
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Auto
+      direction: [0.46, -1, 0.38]
+      up: x
+      zoom: 1.46
+      opacity: 0.35
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies:
+- id: defect-resonance
+  hint: Refine the transmission spectrum near its steepest slopes after nine initial
+    wavelengths.
+  order: 13
+  plan:
+    version: 1
+    title: Resolve a defect resonance
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 0.9
+      high: 1.1
+      count: 9
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 33
+    strategy: Adaptive sweep
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: ''
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid

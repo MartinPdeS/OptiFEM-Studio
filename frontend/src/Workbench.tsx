@@ -113,7 +113,7 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
     reset();
     change({ ...plan, ...changes });
   }
-  function number(key: keyof Recipe, label: string, min?: number, max?: number, step: number | "any" = "any") {
+  function number(key: keyof typeof studyDefaults, label: string, min?: number, max?: number, step: number | "any" = "any") {
     return (
       <label>
         {label}
@@ -260,6 +260,9 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
                   {number("accuracy", "Target miss · pp", 0.0001, 100)}
                   {number("meshLimit", "Mesh change · pp", 0.0001, 100)}
                 </div>
+                <label className="wb-link"><input type="checkbox" checked={!!plan.dualGrid}
+                  onChange={event=>patch({dualGrid:event.target.checked})}/>Optimize on two meshes</label>
+                {plan.dualGrid&&<small>The refined nominal power contributes to the objective. Validate the design on a separate mesh.</small>}
               </>
             ) : fixed ? (
               <p>Physics follows this drawing’s specialized solver. Change its inputs in Physics.</p>

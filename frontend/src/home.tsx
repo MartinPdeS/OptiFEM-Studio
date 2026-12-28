@@ -1,8 +1,9 @@
+import {MyExamples} from "./PersonalExamples";
 import { StudyBuilder, studyPrefix } from "./StudyBuilder";
 import { studyExamples, starterFromURL } from "./studyExamples";
 import { readPlan, type Plan, type Source } from "./studyPlan";
 import { ExperimentPreview } from "./ExperimentPreview";
-import { Benchmark, exampleTopics } from "./gallery";
+import { Benchmark, exampleTopics, useLibrary } from "./gallery";
 import { flagships } from "./flagships";
 import { recoverVolume } from "./recovery";
 import { Options } from "./options";
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 import { volumeCatalog } from "./solid";
 import { catalog, ExampleName } from "./catalog";
-import { captions, previews } from "./examplePreviews";
+import { captions } from "./examplePreviews";
 import { Project } from "./model";
 
 export type LocalCopy = { id: string; model: Project; date: number };
@@ -50,14 +51,19 @@ const useDemoGallery = DEMO_TESTS ? useExperiments : () => undefined;
 const starters = studyExamples.map((study) => ({
   ...(study.id==="adjoint-splitter"?{dimension:"2D",group:"Photonics"}:gallery.find((item) => item.name === study.model)!),
   ...study,
-  samples: study.method === "Monte Carlo" ? study.draws : study.axes.reduce((n, axis) => n * axis[3], 1),
+  samples: study.strategy || study.method === "Monte Carlo" ? study.draws : study.axes.reduce((n, axis) => n * axis.count, 1),
 }));
 
 const featured = [
+  "Three-port junction",
+  "Turning microchannel",
+  "Elastic travel stop",
   "Split-ring metamaterial",
   "Thermal cloak",
   "Octagonal holey fiber",
   "Asymmetric metasurface",
+  "Lid-driven cavity",
+  "Soft cantilever",
   "Cylinder wake",
   "Thermal concentrator",
   "Fishnet metamaterial",
@@ -140,6 +146,7 @@ export function Home({
         ? galleryTab
         : "All",
   );
+  const library = useLibrary(dimension !== "Studies");
   const home = useRef<HTMLDivElement>(null),
     scroll = useRef(0),
     last = useRef("");
@@ -166,6 +173,7 @@ export function Home({
     .replace(/meta[ -]+material/g, "metamaterial")
     .split(/\s+/);
   const visible = gallery.filter((model) => {
+    if (!library.accepts(model.name)) return false;
     if(guided && !lessons[model.name]) return false;
     const categories = exampleTopics(model.name, model.group);
     const text = [
@@ -185,10 +193,10 @@ export function Home({
     );
   });
   visible.sort(
-    (a, b) => (priority.get(a.name) ?? featured.length) - (priority.get(b.name) ?? featured.length),
+    (a, b) => library.compare(a.name,b.name,a.group,b.group) || (priority.get(a.name) ?? featured.length) - (priority.get(b.name) ?? featured.length),
   );
   const studies = (guided ? [] : starters).filter(
-    (study) =>
+    (study) => library.accepts(study.name) &&
       (dimension === "All" || dimension === "Studies") &&
       (method
         ? study.method === method
@@ -201,7 +209,7 @@ export function Home({
                 study.model,
                 study.metric,
                 ...(study.monitors ?? []),
-                ...study.axes.map((axis) => axis[0]),
+                ...study.axes.map((axis) => axis.key),
                 ...exampleTopics(study.model, study.group),
               ]
             : []),
@@ -216,7 +224,8 @@ export function Home({
           .includes(term),
       ),
   );
-  const experiments = (lab?.entries ?? []).filter((entry) => {
+  studies.sort((a,b)=>library.compare(a.name,b.name,a.group,b.group));
+  const experiments = (library.only?[]:lab?.entries ?? []).filter((entry) => {
     const categories = exampleTopics(entry.name, entry.group);
     const text = [
       entry.name,
@@ -277,14 +286,15 @@ export function Home({
     };
   }, [lab?.catalog]);
   const personal = saved.filter(
-    ({ plan }) =>
+    ({ plan }) => !library.only &&
       (dimension === "Studies" || dimension === "All") &&
       (method ? plan.method === method : !topic) &&
       terms.every((t) =>
         [plan.title, plan.source.name, plan.method, plan.metric].join(" ").toLowerCase().includes(t),
       ),
   );
-  const count = visible.length + studies.length + experiments.length + personal.length;
+  const [personalCount,setPersonalCount]=useState(0);
+  const count = (!guided && !topic && !library.only ? personalCount : 0) + visible.length + studies.length + experiments.length + personal.length;
   const filters = Array.from(new Set([...topics, ...(lab?.entries ?? []).map((e) => e.group)])).sort();
   function volume(name: string) {
     const url = "/?volume&example=" + encodeURIComponent(name);
@@ -641,6 +651,8 @@ export function Home({
               )}
             </div>
           )}
+          {library.tools}
+          {!guided && !topic && !library.only && <MyExamples onCount={setPersonalCount} open={drop} dimension={dimension} query={query}/>}
           {!count && (!DEMO_TESTS || lab?.catalog || dimension === "2D" || dimension === "3D") && (
             <div>
               No matching examples.{" "}
@@ -648,6 +660,7 @@ export function Home({
                 onClick={() => {
                   search("");
                   setTopic("");
+                  library.reset();
                   filterDimension("All");
                 }}
               >
@@ -689,7 +702,7 @@ export function Home({
             </div>
           )}
           {guided && <p className="lesson-hint">Open an example and press Solve. Try changing one input and compare the results.</p>}
-          <div className="home-grid">
+          <div className="home-grid" data-list={library.list}>
             {visible.map(({ name, group, hint, dimension }) => (
               <div className="example-entry" key={name}>
                 <button
@@ -697,7 +710,7 @@ export function Home({
                   data-dimension={dimension}
                   onClick={() => (dimension === "2D" ? launch(name) : volume(name))}
                 >
-                  <img loading="lazy" src={previews[name]} alt={captions[name]} title={captions[name]} />
+                  {library.preview(name).image}
                   <span className="caption">
                     <b>
                       {dimension === "2D" ? <Shapes /> : <Box />}
@@ -710,12 +723,15 @@ export function Home({
                     <ArrowUpRight />
                   </strong>
                   <span>{guided ? lessons[name] : hint}</span>
+                  <small className="card-monitor">{library.preview(name).caption}</small>
                 </button>
+                {library.favorite(name)}
                 <Benchmark name={name} />
               </div>
             ))}
-            {studies.map(({ id, name, model, method, samples, dimension, hint, metric }) => (
+            {studies.map(({ id, name, image, method, samples, dimension, hint, metric }) => (
               <div key={id} className="example-entry">
+                {library.favorite(name)}
                 <a
                   className="model study-card"
                   data-dimension="Studies"
@@ -735,12 +751,7 @@ export function Home({
                     openBuilder(starterFromURL());
                   }}
                 >
-                  {id==="adjoint-splitter"?<svg role="img" aria-label="Two-mode splitter, rectangular design layer between two ports" viewBox="0 0 300 150" style={{width:"100%",height:"auto"}}>
-                    <rect width="300" height="150" fill="#122638"/>
-                    <path d="M22 18H278V132H22Z" fill="#163a55" stroke="#92b9d1"/>
-                    <rect x="93" y="18" width="114" height="72" fill="#dc9359" stroke="#ffd0ad"/>
-                    <path d="M22 77H64M54 68L64 77L54 86M225 47H276M266 38L276 47L266 56M225 104H276M266 95L276 104L266 113" stroke="#70d7dd" strokeWidth="4" fill="none"/>
-                  </svg>:<img loading="lazy" src={previews[model]} alt={captions[model]} title={captions[model]} />}
+                  {image && <img loading="lazy" src={image} alt={name+" · completed dashboard"} />}
                   <span className="caption">
                     <b>
                       <FlaskConical />
@@ -808,7 +819,7 @@ export function Home({
                 );
               })}
           </div>
-          <p>Schematics and computed previews · Each field uses its own color range</p>
+          <p>Captured in Studio at the saved model settings · Color scales vary by example</p>
         </section>
       </div>
     </div>

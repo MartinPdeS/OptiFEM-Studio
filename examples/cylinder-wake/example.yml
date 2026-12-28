@@ -4,7 +4,7 @@ description: Watch a von Kármán vortex street form behind a post and follow pa
   in the time-resolved flow.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Vorticity
+thumbnail_caption: "Vorticity"
 model:
   project_format_version: 2
   name: Cylinder wake
@@ -116,6 +116,18 @@ model:
     diffusivity: 0.143
     inlet: 295
     wall: 315
-schema_version: 1
+schema_version: 2
 catalog_order: 15
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Vorticity
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Vorticity
+studies: []

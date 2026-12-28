@@ -3,7 +3,7 @@ category: Maxwell
 description: Inspect a missing air hole in a perforated dielectric membrane.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Photonic crystal slab
@@ -315,6 +315,24 @@ model:
   temperature: 293.15
   absorbing_layer: 0
   wavelength_micrometers: 1.1
-schema_version: 1
+schema_version: 2
 catalog_order: 62
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

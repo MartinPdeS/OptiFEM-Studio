@@ -3,7 +3,7 @@ category: Electrical
 description: Map the radial field between nested cylindrical electrodes.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and Electric field
+thumbnail_caption: "Potential"
 model:
   project_format_version: 3
   name: Concentric capacitor
@@ -95,6 +95,24 @@ model:
       surface: true
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 70
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Ocean
+      direction: [0.48, -1, 1.35]
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

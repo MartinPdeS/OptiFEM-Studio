@@ -3,7 +3,7 @@ category: Thermal
 description: Trace heat from a buried die through nine fins to a cold lid.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
   name: Pin-fin heat sink
@@ -240,6 +240,46 @@ model:
   absorbing_layer: 0
   compute: cpu
   wavelength_micrometers: 1
-schema_version: 1
+schema_version: 2
 catalog_order: 67
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Surface
+      axis: 2
+      position: 0.5
+      palette: Thermal
+      direction: [0.54, -1, 0.87]
+      up: z
+      zoom: 1.2
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: die-load
+  hint: Track peak temperature as the heat generated in the die increases.
+  order: 19
+  plan:
+    version: 1
+    title: Cooling a buried die
+    method: Sweep
+    axes:
+    - key: 1 · Die · Heat source
+      low: 50000000000000
+      high: 200000000000000
+      count: 21
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

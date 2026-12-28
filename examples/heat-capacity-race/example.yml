@@ -3,7 +3,7 @@ category: Thermal
 description: Play the first 80 ns of two identical heaters with different heat capacities.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Temperature
+thumbnail_caption: "Temperature"
 model:
   project_format_version: 2
   name: Heat capacity race
@@ -96,6 +96,18 @@ model:
     steps: 40
     initial: 293.15
     profile: uniform
-schema_version: 1
+schema_version: 2
 catalog_order: 24
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

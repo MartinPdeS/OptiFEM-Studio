@@ -1,6 +1,21 @@
 Experiments in 2D and 3D
 ========================
 
+Use **Card view** for field previews and **List view** for a compact catalog.
+Select **Solution**, **Geometry** or **Mesh** above the cards. The guided
+cavity has a single chart preview. Study cards show completed dashboards.
+A check mark indicates that the default solve passed its field and metric
+checks and the captured images match the saved inputs.
+
+In the 2D or 3D editor, choose **Save as example** next to Save. Enter
+a name, category and description. The current view, project and attached
+studies are stored under **My examples** in this browser. Download the
+project for a portable backup before clearing site data.
+
+Choose **Featured**, **Name A–Z** or **Physics** to order examples.
+Select a star to add a model or study to **Favorites**. The layout and stars
+are saved in this browser.
+
 Search the home screen by model name and choose **Solve** or **Solve
 equations**. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.
@@ -9,6 +24,7 @@ meshes. Check convergence before using a value in a design.
    :maxdepth: 1
    :caption: Worked studies
 
+   Guided ports, 3D flow and contact <device_physics>
    Three interactive investigations <investigations>
    Polarization in a biaxial guide <biaxial>
    Eight engineering studies <flagships>
@@ -23,8 +39,8 @@ change one parameter under **Geometry → Parameters**, then solve again.
 For the thermal devices, edit the solids directly.
 
 The four 3D Maxwell studies use a 1.2 µm TEM excitation and lossless
-dielectric bars with refractive index 2.4. Each thumbnail pairs the solid
-with a transverse electric field magnitude slice. Transmission below is
+dielectric bars with refractive index 2.4. Switch between the solid and
+the saved electric field magnitude slice in the gallery. Transmission below is
 the fraction of incident power in the transmitted TEM mode before and
 after each edit. The initial mesh has 8,640 tetrahedra. Studio fits the
 mesh to the edited geometry.

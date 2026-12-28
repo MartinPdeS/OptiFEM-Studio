@@ -12,6 +12,7 @@ import type { Series } from "./panels3";
 import { checkEquations } from "./equations";
 
 export type SectionState = {
+  history?: {past:Project[];future:Project[]};
   plans?: Plan[];
   selected?: number;
   frame?: number;
@@ -41,6 +42,7 @@ export type SectionState = {
   mesh: Result | null;
 };
 export type VolumeState = {
+  history?: {past:Volume[];future:Volume[]};
   plans?: Plan[];
   jobs: Volume[];
   logs: string[];
@@ -103,7 +105,7 @@ export type VolumeState = {
   high: number;
   log: boolean;
 };
-type Payload =
+export type Payload =
   | { kind: "section"; model: Project; state: SectionState }
   | { kind: "volume"; model: Volume; state: VolumeState }
   | { kind: "guided"; model: Study; state: import("./presets").GuidedState };
@@ -122,6 +124,9 @@ export function downloadBlob(data: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 export async function saveArchive(payload: Payload, name: string) {
+  downloadBlob(await archiveBlob(payload), (name || "project") + ".ofem");
+}
+export async function archiveBlob(payload:Payload){
   const meta = await runtime();
   if (new Blob([JSON.stringify(payload.model)]).size > contract.modelBytes)
     throw Error("Inputs exceed 128 KiB. Reduce selections before saving.");
@@ -130,7 +135,7 @@ export async function saveArchive(payload: Payload, name: string) {
   ]);
   if (raw.size > limit) throw Error("Project exceeds 256 MiB. Remove runs before saving.");
   const compressed = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
-  downloadBlob(compressed, (name || "project") + ".ofem");
+  return compressed;
 }
 export async function openArchive(file: File): Promise<Payload> {
   if (file.size > limit || !file.name.toLowerCase().endsWith(".ofem"))
@@ -198,6 +203,12 @@ export async function openArchive(file: File): Promise<Payload> {
     });
   }
   const models = [payload.model, ...payload.state.runs.map((r) => r.project)];
+  const history=payload.state.history;
+  if(history!==undefined){
+    if(!history||!Array.isArray(history.past)||!Array.isArray(history.future))throw Error("Invalid edit history.");
+    for(const entry of history.past)models.push(entry);
+    for(const entry of history.future)models.push(entry);
+  }
   if (payload.kind === "volume") {
     const {jobs,logs}=payload.state;
     if(!Array.isArray(jobs)||!Array.isArray(logs)||logs.some(line=>typeof line!=="string"))throw Error("Invalid solver activity.");

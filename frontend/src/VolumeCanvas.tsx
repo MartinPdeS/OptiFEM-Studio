@@ -33,6 +33,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
     <div
       ref={canvas}
       className="v-canvas"
+      data-result-field={viewing?field?.name:undefined}
       onPointerDownCapture={e => {
         if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !(["Clip","Slice"].includes(view) || view==="Volume" && (e.altKey || cutNormal)) || !(e.target as Element).closest(".plots3")) return;
         e.stopPropagation();
@@ -54,6 +55,9 @@ export function VolumeCanvas({ state }: { state: Props }) {
       }}
       data-help={
         areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
+        mode==="Physics"&&p.physics==="fluid"&&p.fluid?.buoyancy?"Orange marks the hot wall. Cyan marks the cold wall.":
+        mode==="Physics"&&p.physics==="fluid"?"Orange marks the drive. Set the drive and any outlet in Physics.":
+        mode==="Physics"&&p.physics==="solid"?"Orange marks the loaded face. Cyan marks the fixed support.":
         mode==="Physics"&&!wave&&!scattering&&!p.equations&&!boundaries?"Right-click a solid or a domain face to assign a boundary condition.":
         view !== "Solids"
           ? placingProbe ? "Click to place a point or drag a line for a profile. Escape cancels." : !boxed && ["Slice","Clip","Volume"].includes(view) ? "Shift-drag to move the plane. Option-drag (Alt on Windows) to rotate it." : undefined

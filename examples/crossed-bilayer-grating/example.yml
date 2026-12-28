@@ -4,7 +4,7 @@ description: Vary the separation of two orthogonal subwavelength gratings and co
   transmission.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Solid and |E|
+thumbnail_caption: "|E|"
 model:
   project_format_version: 3
   name: Crossed bilayer grating
@@ -216,6 +216,24 @@ model:
   absorbing_layer: 0
   parameters: spacing = 160 nm
   wavelength_micrometers: 1.2
-schema_version: 1
+schema_version: 2
 catalog_order: 60
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

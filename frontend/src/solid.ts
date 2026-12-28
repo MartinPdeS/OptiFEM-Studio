@@ -10,6 +10,7 @@ export type Patch = { meshId: string; region?: number; faces: Vec[] };
 export type BoundaryTarget = string | Patch | NamedPlane | { body: string; bodyId?: string; surface: true };
 export type FaceMode = "surface" | "flat" | "triangles";
 export type Body = {
+  folder?: string;
   selectionId?: string;
   revolved?: boolean;
   originalY?:number;
@@ -30,7 +31,14 @@ export type Body = {
   mat: Medium;
   op: "layer" | "union" | "subtract" | "intersect";
 };
+export const planes = {x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"};
+export const closures = {newtonian:"Laminar",mixing_length:"Mixing length",wale:"WALE · LES",smagorinsky:"Smagorinsky · LES"};
 export type Volume = {
+  topology?:{fill:number;radius:number;iterations:number;face:string;flux:number};
+  portFaces?: string[];
+  portPatches?:Record<string,string>;
+  fluid?: {timeTolerance?:number;buoyancy?:{capacity:number;conductivity:number;expansion:number;hot:number;cold:number;tolerance:number};inlet:string; outlet:string|null; model:keyof typeof closures; density:number; speed:number; viscosity:number; scale:number; drag:number; steps:number; duration:number};
+  solid?: {modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
   format: 3;
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
@@ -54,7 +62,7 @@ export type Volume = {
   name: string;
   size: Vec;
   grid: Vec;
-  physics: "heat" | "static" | "current" | "joule" | "wave" | "scattering";
+  physics: "fluid" | "solid" | "heat" | "static" | "current" | "joule" | "wave" | "scattering";
   angles?: Vec;
   waveSteps?: number;
   ramPercent?: number;
@@ -122,7 +130,7 @@ export type VolumeResult = {
   };
   planningMiB?: number;
   solverPlan?: string;
-  modal?: {frequency:number; sweep?:import("./network").Spectrum;left:number; beta:number[]; incident:number[][]; outgoing:number[][]; matrix:number[][][]};
+  modal?: {names?:string[];frequency:number; sweep?:import("./network").Spectrum;left:number; beta:number[]; incident:number[][]; outgoing:number[][]; matrix:number[][][]};
   networkCheck?: {reciprocity:number; excess:number; defect:number; lossless:boolean; reverseResidual?:number; passed:boolean};
   reusedThermalSystem?: boolean;
   peakBytes?: number;
@@ -142,6 +150,8 @@ export type VolumeResult = {
   ports?: Record<string, number[]>;
 };
 export const physics = {
+  fluid: "3D fluid flow",
+  solid: "Finite strain and contact",
   heat: "Heat transfer",
   static: "Electrostatics",
   current: "DC conduction",
@@ -155,7 +165,18 @@ export function activePhysics(model: Volume): PhysicsChoice {
   return model.physics === "joule" && model.feedback !== undefined ? "electrothermal" : model.physics;
 }
 export function selectPhysics(model: Volume, kind: PhysicsChoice) {
+  delete model.topology;
   model.physics = kind === "electrothermal" ? "joule" : kind;
+  if (kind === "fluid" || kind === "solid") {
+    delete model.transient;
+    delete model.ac;
+    delete model.feedback;
+    delete model.structural;
+    delete model.adaptiveTarget;
+    model.compute = "direct";
+    if (kind === "fluid") model.fluid ??= {inlet:"x_min",outlet:"x_max",speed:.05,density:1000,viscosity:.001,model:"newtonian",scale:.1,steps:1,duration:0,drag:0};
+    else model.solid ??= {young:.001,poisson:.25,contrast:1,clamp:"x_min",face:"x_max",traction:.05,stop:null,gap:.02*model.size[0],penalty:50,steps:4};
+  }
   if (kind === "electrothermal") model.feedback ??= 0.0039;
   else if (kind === "joule") delete model.feedback;
 }
@@ -238,6 +259,37 @@ export function extrude(section: Project): Volume {
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  if (p.portFaces !== undefined && (!p.guidedMode || p.portSweep || !Array.isArray(p.portFaces) || p.portFaces.length < 2 ||
+      new Set(p.portFaces).size !== p.portFaces.length || p.portFaces.some(f=>!Object.hasOwn(planes,f)))) throw Error("Invalid guided port faces.");
+  if(p.topology!==undefined){
+    const t=p.topology;
+    if(!t||!["heat","solid"].includes(p.physics)||![t.fill,t.radius,t.iterations,t.flux].every(Number.isFinite)||
+        !(t.fill>=1&&t.fill<=99&&t.radius>0&&Number.isInteger(t.iterations)&&t.iterations>=1&&t.iterations<=40&&Object.hasOwn(planes,t.face)))
+      throw Error("Invalid material design controls.");
+  }
+  if(p.portPatches!==undefined&&(!p.portPatches||typeof p.portPatches!=="object"||Array.isArray(p.portPatches)||
+    Object.entries(p.portPatches).some(([face,name])=>!p.portFaces?.includes(face)||typeof name!=="string"||!name)))
+    throw Error("Invalid port patch.");
+  const f=p.fluid, s=p.solid;
+  if(f?.timeTolerance!==undefined&&(!f.duration||!Number.isFinite(f.timeTolerance)||f.timeTolerance<1e-8||f.timeTolerance>0.1))
+    throw Error("Invalid adaptive time tolerance.");
+  if(f?.buoyancy!==undefined){
+    const t=f.buoyancy;
+    if(!t||![t.capacity,t.conductivity,t.expansion,t.hot,t.cold,t.tolerance].every(Number.isFinite)||
+        !(t.capacity>0&&t.conductivity>0&&t.hot>t.cold&&t.cold>0&&t.expansion>=0&&t.tolerance>0)||
+        f.model!=="newtonian"||f.duration||f.outlet||f.drag)throw Error("Invalid buoyancy settings.");
+  }
+  if(s?.modalDensity!==undefined&&(!Number.isFinite(s.modalDensity)||s.modalDensity<=0||s.stop))throw Error("Invalid prestress settings.");
+  if ((p.physics==="fluid" || f!==undefined) && (!f || !Object.hasOwn(closures,f.model) || !Object.hasOwn(planes,f.inlet) ||
+      (f.outlet!==null && (!Object.hasOwn(planes,f.outlet) || f.outlet===f.inlet)) ||
+      ![f.density,f.speed,f.viscosity,f.scale,f.steps,f.duration,f.drag].every(Number.isFinite) ||
+      !Number.isInteger(f.steps) || f.steps<1 || f.steps>100 || f.duration<0 || f.drag<0 || Math.min(f.density,f.speed,f.viscosity)<=0))
+    throw Error("Invalid flow settings.");
+  if ((p.physics==="solid" || s!==undefined) && (!s || !Object.hasOwn(planes,s.clamp) || !Object.hasOwn(planes,s.face) || s.face===s.clamp ||
+      (s.stop!==null && (!Object.hasOwn(planes,s.stop) || s.stop===s.clamp)) ||
+      ![s.young,s.poisson,s.contrast,s.steps,s.traction,s.gap,s.penalty].every(Number.isFinite) ||
+      !Number.isInteger(s.steps) || s.steps<1 || s.steps>100 || s.young<=0 || s.contrast<=0 || s.gap<0 || s.penalty<=0 || s.poisson<-.99 || s.poisson>.49))
+    throw Error("Invalid solid settings.");
   if (p.featureSizing !== undefined && typeof p.featureSizing !== "boolean") throw Error("Invalid feature sizing.");
   if (p.wallLayers !== undefined) {
     const wall = p.wallLayers;
@@ -362,6 +414,7 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Choose a 3D Studio project.");
   for (const s of p.items)
     if (
+      (s.folder !== undefined && typeof s.folder !== "string") ||
       (s.selectionId !== undefined && (typeof s.selectionId !== "string" || !s.selectionId.trim())) ||
       (s.meshSize !== undefined && (!Number.isFinite(s.meshSize) || s.meshSize < 0)) ||
       (s.angle !== undefined && (!Number.isFinite(s.angle) || Math.abs(s.angle) > 360)) ||

@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Martin Poinsinet de Sivry-Houle"}]
 dependencies = [
-  "OptiFEM>=0.38.0,<0.39",
+  "OptiFEM>=0.39.0,<0.40",
   "numpy>=1.26",
   "psutil>=5.9",
   "fastapi>=0.115,<1",
@@ -38,7 +38,7 @@ Issues = "https://github.com/MartinPdeS/OptiFEM-Studio/issues"
 packages = ["optifem_studio"]
 
 [tool.setuptools.package-data]
-optifem_studio = ["assets/*", "limits.json", "archive.json"]
+optifem_studio = ["assets/*", "assets/gallery/*", "limits.json", "archive.json"]
 
 [dependency-groups]
 readme = ["martinpdes-maintenance==0.2.9"]

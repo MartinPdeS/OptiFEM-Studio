@@ -54,7 +54,8 @@ export type StudyView = {
   pose?: Pose;
   zoom?: number;
   field: string;
-  display: "Slice" | "Surface" | "Clip" | "Isosurface" | "Volume";
+  display: "Slice" | "Surface" | "Clip" | "Isosurface" | "Volume" | "Streamlines" | "Deformation";
+  level?: number;
   axis: number;
   position: number;
   overlay: boolean;
@@ -225,7 +226,7 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
       axes,
       metrics:
         source.format === 2 && source.workbench?.kind === "ports"
-          ? ["Worst target miss (pp)", "Initial loss", "Final loss", "Mean fill (%)"]
+          ? ["Worst target miss (pp)", "Initial loss", "Final loss", "Mean fill (%)", "Seed gradient max absolute error"]
           : studyMetrics(source),
       model,
       async solve(values, signal, status, monitor, describe, capture) {
@@ -522,10 +523,7 @@ export function newPlan(source: Source, adapter: StudyAdapter): Plan {
   };
 }
 
-export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
-  checkSettings(plan);
-  const { method, axes, draws, seed, field } = plan;
-  for (const view of [plan.view, ...(plan.plots ?? []).map((p) => p.view)])
+export function checkView(view:StudyView|undefined){
     if (
       view !== undefined &&
       (!view ||
@@ -548,7 +546,8 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
             ) < 1e-6 ||
             Math.hypot(view.pose.up.x, view.pose.up.y, view.pose.up.z) < 1e-6)) ||
         !["iso", "x", "y", "z"].includes(view.camera) ||
-        !["Slice", "Surface", "Clip", "Isosurface", "Volume"].includes(view.display) ||
+        !["Slice", "Surface", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"].includes(view.display) ||
+        (view.level!==undefined && !(Number.isFinite(view.level)&&view.level>=0&&view.level<=1)) ||
         ![0, 1, 2].includes(view.axis) ||
         !Number.isFinite(view.position) ||
         view.position < 0 ||
@@ -558,6 +557,13 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
         typeof view.overlay !== "boolean")
     )
       throw Error("Invalid model view.");
+}
+
+export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
+  checkSettings(plan);
+  const { method, axes, draws, seed, field } = plan;
+  for (const view of [plan.view, ...(plan.plots ?? []).map((p) => p.view)])
+    checkView(view);
   if (plan.fixed !== undefined) {
     if (
       plan.source.format !== "preset" ||

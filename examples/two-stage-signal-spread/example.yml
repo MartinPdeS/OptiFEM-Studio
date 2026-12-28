@@ -4,7 +4,7 @@ description: See how two pumps feed a slower signal. Compare final fields at 20,
   80 and 200 µs and check sensitivity to the time step.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Signal
+thumbnail_caption: "Pump"
 model:
   project_format_version: 2
   name: Two-stage signal spread
@@ -145,6 +145,18 @@ model:
     - kind: fixed
       value: 0
     storage: 2
-schema_version: 1
+schema_version: 2
 catalog_order: 99
 new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Pump
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Pump
+studies: []

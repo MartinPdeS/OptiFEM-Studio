@@ -3,7 +3,7 @@ category: Electrical
 description: Inspect field distortion around a high-ε cylinder.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: Electric field
+thumbnail_caption: "Electric field"
 model:
   project_format_version: 2
   name: Dielectric inclusion
@@ -73,6 +73,18 @@ model:
     count: 1
     target: 0
     wavelength_nanometers: 1550
-schema_version: 1
+schema_version: 2
 catalog_order: 8
 new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies: []

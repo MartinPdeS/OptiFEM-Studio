@@ -447,7 +447,10 @@ export function Cad(props: Props) {
     };
     const names = ["x_max", "x_min", "y_max", "y_min", "z_max", "z_min"];
     const faceSets = physics && method !== "surface" && scope >= 0 && r && !wave ? exterior(r, scope) : [];
-    if (physics) {
+    const fluid = p.physics==="fluid" ? p.fluid : undefined;
+    const solid = p.physics==="solid" ? p.solid : undefined;
+    const ports = p.physics==="wave" && p.guidedMode ? p.portFaces ?? ["z_min","z_max"] : undefined;
+    if (physics || (mode==="Study" && (fluid || solid || ports))) {
       if (p.physics === "scattering") {
         const [a, e, t] = (p.angles ?? [0, 0, 0]).map((deg) => (deg * Math.PI) / 180);
         const direction = new T.Vector3(Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e));
@@ -471,8 +474,10 @@ export function Cad(props: Props) {
           sign = j % 2 ? -1 : 1;
         const assignedContacts = contacts(p).filter((k) => boundary(p, k) === name);
         const key = assignedContacts.includes(contact) ? contact : assignedContacts[0];
-        const active = p.physics === "scattering" ? false : wave ? axis === 2 : !!key;
-        if (!plane && !active) return;
+        const driven = name===ports?.[0] || (fluid?.buoyancy?name==="x_min":name===fluid?.inlet) || name===solid?.face;
+        const active = ports ? ports.includes(name) : fluid ? driven || name===(fluid.buoyancy?"x_max":fluid.outlet) :
+          solid ? driven || name===solid.clamp : p.physics === "scattering" ? false : wave ? axis === 2 : !!key;
+        if (!plane && !active && name!==solid?.stop) return;
         const g = new T.PlaneGeometry(p.size[(axis + 1) % 3], p.size[(axis + 2) % 3]);
         if (axis === 0) {
           g.rotateZ(Math.PI / 2);
@@ -485,7 +490,7 @@ export function Cad(props: Props) {
         const side = new T.Mesh(
           g,
           new T.MeshBasicMaterial({
-            color: key ? highlight[key] : wave && axis === 2 ? (sign > 0 ? 0x32b5ce : 0xf1a855) : 0x91a6be,
+            color: driven ? 0xf1a855 : (ports || fluid || solid) ? 0x32b5ce : key ? highlight[key] : wave && axis === 2 ? (sign > 0 ? 0x32b5ce : 0xf1a855) : 0x91a6be,
             side: T.DoubleSide,
             transparent: true,
             depthWrite: false,
@@ -495,14 +500,28 @@ export function Cad(props: Props) {
         side.position.setComponent(axis, (sign * p.size[axis]) / 2);
         side.userData.name = name;
         side.userData.alpha = side.material.opacity;
-        scene.add(side);
+        if (active || plane) scene.add(side);
+        if (name===solid?.stop) {
+          const wall=new T.Mesh(g,new T.MeshBasicMaterial({color:0xe88db0,side:T.DoubleSide,transparent:true,opacity:.35,depthWrite:false}));
+          wall.position.copy(side.position).setComponent(axis,sign*(p.size[axis]/2+solid.gap));
+          wall.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:0xe88db0})));
+          scene.add(wall);
+        }
+        if (active && !fluid?.buoyancy && (ports || fluid || solid) && name!==solid?.clamp) {
+          const direction = new T.Vector3().setComponent(axis,sign);
+          if (driven && fluid && !fluid.outlet) direction.set(0,0,0).setComponent((axis+1)%3,1);
+          else if (driven) direction.multiplyScalar(solid?Math.sign(solid.traction):-1);
+          const length = size*.25;
+          if(direction.lengthSq()) scene.add(new T.ArrowHelper(direction,side.position.clone().addScaledVector(direction,-length*.5),length,
+            driven ? 0xf1a855 : 0x32b5ce, length*.28, length*.18));
+        }
         if (plane || (key && !props.mark)) targets.push(side);
         if (key) {
           side.userData.contact = key;
           contactTag(key, side.position.clone());
         }
       });
-      if (p.physics === "wave")
+      if (p.physics === "wave" && !ports)
         scene.add(
           new T.ArrowHelper(
             new T.Vector3(0, 0, 1),
