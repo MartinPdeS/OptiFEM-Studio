@@ -1,3 +1,4 @@
+import { StudyCapture } from "./StudyCapture";
 import { StudyAnalysis } from "./StudyAnalysis";
 import { StudyExchange } from "./StudyExchange";
 import { InspectorCard } from "./InspectorCard";
@@ -5,8 +6,9 @@ import { StudyActivity } from "./StudyActivity";
 import { formatQuantity } from "./quantities";
 import { StudySampling } from "./StudySampling";
 import { StudyRunsView } from "./StudyRunsView";
-import { subscribeRuns, runSnapshot, enqueue, measured, verifySample, type Run } from "./studyRuns";
-import { layouts, budget, linkInputs, passes, sequential, objectiveScores } from "./studyAlgorithms";
+import { requestedViews, projectView, viewBytes, type StudyData } from "./studyStorage";
+import { savedView, saveRecoveredView, subscribeRuns, runSnapshot, enqueue, measured, verifySample, type Run } from "./studyRuns";
+import { budget, linkInputs, passes, sequential, objectiveScores } from "./studyAlgorithms";
 import { CustomSamples, Sampling, Measurements } from "./StudyOptions";
 import { Sheet, Report, Dashboard, gridKinds } from "./StudyDashboard";
 import { History, ChartNoAxesCombined, FileText, Table2, ScanSearch, CodeXml } from "lucide-react";
@@ -457,7 +459,7 @@ export function StudyBuilder({
     execution && (execution.state === "Running" || execution.state === "Queued")
       ? live?.stage || execution.state
       : "";
-  // Keep one full FEM result. The sample table holds only scalar readings.
+  // Preview and manual recovery are independent from persisted run views.
   const [snapshot, inspect] = useState<{ key: string; data: Result | VolumeResult }>();
   const [pinned, keepField] = useState<{ data: Result | VolumeResult; label: string }>();
   const [difference, showDifference] = useState(false);
@@ -528,13 +530,27 @@ export function StudyBuilder({
     linkIssue = (e as Error).message;
   }
   const reviewing = defining && !detached && sameInputs;
-  const sampleKey = JSON.stringify([reviewing ? activeRun?.id : execution?.id, point]);
-  const currentData =
-    snapshot?.key === sampleKey
-      ? snapshot.data
-      : (execution || reviewing) && index === rows.length - 1
-        ? live?.data
-        : undefined;
+  const displayedRun = reviewing ? activeRun : execution;
+  const sampleKey = JSON.stringify([displayedRun?.id, displayedRun ? index : null, point]);
+  const [stored, restoreView] = useState<{key:string; data?: StudyData}>();
+  const runId = displayedRun?.id;
+  const immediate = snapshot?.key === sampleKey ? snapshot.data :
+    displayedRun && index === rows.length - 1 ? live?.data : undefined;
+  const currentData: StudyData | undefined = immediate ?? (stored?.key === sampleKey ? stored.data : undefined);
+  const loadingView = !!(active && runId && !immediate && stored?.key !== sampleKey);
+  useEffect(() => {
+    if (!active || !runId || immediate) return;
+    let cancelled = false;
+    savedView(runId,index).then(data => {
+      if (!cancelled) restoreView({key:sampleKey,data});
+    }, () => {
+      if (!cancelled) {
+        restoreView({key:sampleKey});
+        notify("Could not read the saved view from browser storage.");
+      }
+    });
+    return () => { cancelled = true; };
+  },[runId,index,sampleKey,immediate,active]);
   const deltaData = useMemo(() => {
     if (!pinned || !currentData || !difference) return;
     const base = pinned.data;
@@ -769,7 +785,22 @@ export function StudyBuilder({
         model.format === 2
           ? await planarSolver.run(model, action, job.signal, status)
           : await volumeSolver.run(model, action, job.signal, status);
-      if (!job.signal.aborted) inspect({ key: sampleKey, data });
+      if (!job.signal.aborted) {
+        inspect({ key: sampleKey, data });
+        if (displayedRun && active && !displayedRun.memoryOnly && !progress) {
+          try {
+            const recovered = projectView(data, [
+              ...requestedViews(plan),
+              plan.view ?? defaultView,
+              ...(currentData?.fields ?? []).map(f => ({...defaultView, mode:"Field" as const, field:f.name})),
+            ]);
+            await saveRecoveredView(displayedRun,index,recovered);
+            restoreView({key:sampleKey,data:recovered});
+          } catch {
+            notify("Computed view available in this tab only.");
+          }
+        }
+      }
     } catch (e) {
       fail(job.signal.aborted ? "Stopped loading sample." : (e as Error).message);
     } finally {
@@ -777,74 +808,29 @@ export function StudyBuilder({
       status("");
     }
   }
-  const modes = designing
-    ? (plan.plots
-        ?.slice(0, layouts[plan.layout ?? "Grid"])
-        .filter((p) => p.widget === "Model")
-        .map((p) => (p.view ?? plan.view)?.mode) ?? [])
-    : [plan.view?.mode];
-  const needsField = modes.includes("Field"),
-    needsMesh = modes.includes("Mesh");
-  // Only the most recent full solution is retained. Rebuild a requested historical view once.
-  const loaded = useRef("");
+  const views = requestedViews(plan);
+  const needsField = views.some(v => v.mode === "Field");
+  const missingView = views.some(v => !currentData || (v.mode === "Field" &&
+    !currentData.fields.some(f => f.name === (v.field || currentData.primaryField || currentData.fields[0]?.name))));
+  const estimate = useMemo(() => {
+    const requested = requestedViews(plan);
+    if (!defining || !requested.length || !model || model.format === "preset") return;
+    const projected = currentData && projectView(currentData,requested);
+    const count = new Set(requested.filter(v => v.mode === "Field").map(v => v.field)).size;
+    const cells = model.format === 3 ? 6 * model.grid.reduce((a,b) => a*b,1) : 2 * model.study.res ** 2;
+    const bytes = projected && projected.fields.length >= count ? viewBytes(projected)
+      : cells * (model.format === 3 ? 72 + 16 * count : 48 + 8 * count);
+    return Math.max(0.01,bytes*total/1048576);
+  },[defining,plan,model,currentData,total]);
   useEffect(() => {
-    if (
-      !designing ||
-      defining ||
-      playing ||
-      busy ||
-      !active ||
-      !execution ||
-      !model ||
-      model.format === "preset" ||
-      progress ||
-      error
-    )
-      return;
-    const action = needsField ? "solve" : needsMesh ? "mesh" : null;
-    const key = sampleKey + action;
-    if (!action || (currentData && (action === "mesh" || currentData.fields.length))) {
-      loaded.current = "";
-      return;
-    }
-    if (loaded.current === key) return;
-    const timer = setTimeout(() => {
-      loaded.current = key;
-      void loadView(action);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [
-    sampleKey,
-    needsField,
-    needsMesh,
-    designing,
-    defining,
-    playing,
-    busy,
-    progress,
-    error,
-    currentData,
-    execution,
-    model,
-    active,
-  ]);
-  useEffect(() => {
-    if (!playing || busy) return;
-    if (error || !batchRun || !active) {
+    if (!playing || busy || loadingView) return;
+    if (error || !batchRun || !active || missingView) {
       play(false);
       return;
     }
-    const action =
-      needsField && !currentData?.fields.length ? "solve" : needsMesh && !currentData ? "mesh" : null;
-    const timer = setTimeout(
-      () => {
-        if (action) void loadView(action);
-        else pick((index + 1) % rows.length);
-      },
-      action ? 50 : 750,
-    );
+    const timer = setTimeout(() => pick((index + 1) % rows.length), 750);
     return () => clearTimeout(timer);
-  }, [playing, busy, error, active, needsField, needsMesh, currentData, batchRun, index, rows.length]);
+  }, [playing, busy, error, active, missingView, loadingView, batchRun, index, rows.length]);
   async function run(test: boolean) {
     if (controller.current) return;
     if (!test) {
@@ -916,7 +902,8 @@ export function StudyBuilder({
             view={plan.view ?? defaultView}
             update={(view) => set((current) => ({ ...current, view }))}
             data={deltaData ?? currentData}
-            busy={busy}
+            loading={loadingView} sample={!!displayedRun && !!active} preview={defining}
+            busy={busy || !!progress}
             load={loadView}
           />
         )}
@@ -1069,11 +1056,12 @@ export function StudyBuilder({
         key={defining ? "designer" : "workspace"}
         grid={!adaptive && !random ? points : undefined}
         designing={defining}
+        primaryField={currentData?.primaryField ?? currentData?.fields[0]?.name}
         available={labels}
         inspector={defining && desktop && measurements ? inspector : null}
         scores={scores}
         pose={() => camera.pose}
-        content={(plot, patch) => {
+        content={(plot, patch, open) => {
           if (plot.widget === "Readings")
             return (
               <div className="board-readings">
@@ -1128,22 +1116,21 @@ export function StudyBuilder({
                 )}
               </div>
             );
+          if (!model || model.format === "preset") return modelView;
+          const props = {
+            model, view:plot.view ?? plan.view ?? defaultView,
+            update:(view: typeof defaultView) => patch({view, linkCamera: plot.linkCamera ?? !plot.view}),
+            busy:busy || !!progress, load:loadView, data:currentData,
+            loading:loadingView, preview:defining, sample:!!displayedRun && !!active,
+            panel:open ? "settings" as const : "display" as const,
+          };
           return (
             <div className="board-model">
-              {plot.view && model && model.format !== "preset" ? (
-                plot.linkCamera && model.format === 3 ? (
-                  <StudyModel camera={camera} model={model} view={plot.view}
-                    update={(view) => patch({ view })} busy={busy} load={loadView} data={currentData}/>
-                ) : <IndependentModel
-                  model={model}
-                  view={plot.view}
-                  update={(view) => patch({ view })}
-                  busy={busy}
-                  load={loadView}
-                  data={currentData}
-                />
-              ) : (
-                modelView
+              <IndependentModel linked={(plot.linkCamera ?? !plot.view) && model.format === 3 ? camera : undefined} {...props}/>
+              {open && !defining && active && !progress && (
+                <StudyCapture index={index} count={rows.length} playing={playing} play={play}
+                  name={plot.title || (props.view.mode === "Field" ?
+                    props.view.field || currentData?.primaryField || currentData?.fields[0]?.name || "Field" : props.view.mode)}/>
               )}
             </div>
           );
@@ -1154,7 +1141,7 @@ export function StudyBuilder({
           !defining &&
           rows.length > 1 && (
             <button disabled={busy && !playing} onClick={() => play(!playing)}>
-              {playing ? "Pause playback" : needsField ? "Play fields · solve on demand" : "Play samples"}
+              {playing ? "Pause playback" : needsField ? "Play fields" : "Play samples"}
             </button>
           )
         }
@@ -1865,11 +1852,7 @@ export function StudyBuilder({
             </InspectorCard>
             <section>
               {!!execution?.reused && <small>Reused {execution.reused} readings</small>}
-              {active && model?.format !== "preset" && (
-                <button disabled={busy} onClick={() => loadView("solve")}>
-                  Solve selected sample
-                </button>
-              )}
+              {execution?.viewsIncomplete && !warning && <small>Some sample views were not saved. Check browser storage.</small>}
               {warning && <small>{warning}</small>}
               {error && <p role="alert">{error}</p>}
               {issue && <p role="alert">{issue}</p>}
@@ -1909,6 +1892,11 @@ export function StudyBuilder({
           </div>
           {designing && (
             <div id="dashboard-panel">
+              {estimate !== undefined && defining && (
+                <small className="view-estimate" data-help="Estimated numeric payload for all samples. Actual mesh sizes and browser storage overhead vary.">
+                  {needsField ? "Mesh and selected fields" : "Mesh"} · about {numeric(estimate,3)} MiB in this browser
+                </small>
+              )}
               {dashboardView}
               {defining && !batchRun && points.length > 0 && (
                 <RunPlan
@@ -2512,13 +2500,13 @@ export function StudyBuilder({
               <strong>
                 {plan.method} · {total} samples
               </strong>
-              <button
+              {!batchRun && <button
                 disabled={busy || !!issue || !model}
                 data-help="Solve only the selected inputs to inspect fields and numerical diagnostics."
-                onClick={() => (batchRun && rows.length ? loadView("solve") : run(true))}
+                onClick={() => run(true)}
               >
-                {batchRun && rows.length ? "Solve selected sample" : "Solve one sample"}
-              </button>
+                Solve one sample
+              </button>}
 
               {progress && execution?.count && execution.count < total ? (
                 <small>

@@ -9,6 +9,10 @@ import { Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
 export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"];
+export function defaultMaximumMarker(view: string, fieldName: string) {
+  return view === "Surface" && !/temperature/i.test(fieldName);
+}
+
 const axes = ["x", "y", "z"];
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
@@ -649,7 +653,7 @@ export function volumeFigure(
     });
   }
   const marks: {at:Vec;text:string;contour?:boolean}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
-  if ((options.showMax ?? view === "Surface") && field && !geometry && high > low) {
+  if (field && !geometry && high > low && (options.showMax ?? defaultMaximumMarker(view, field.name))) {
     const peak = extremePoint(r, field, high);
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }

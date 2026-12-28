@@ -424,8 +424,10 @@ cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt
 **Oblique plane** to enter a normal. **Mesh overlay** outlines the
 intersections of the actual tetrahedra on both views. Choose **Probes → Place probe**
 and click the flat map to read a value at the corresponding 3D position.
-Moving the section leaves that probe fixed. The **Domain maximum** marker
-can lie outside the current slice.
+Moving the section leaves that probe fixed. Temperature surfaces show the
+colorbar without a peak label by default. Enable **Domain maximum** under
+**Plot settings** (or **Panel settings** in a study) to mark the hottest
+point. This point can lie outside the current slice.
 
 **Heat flux lines** adds paths to the temperature slice. Select
 **Streamlines** to see magnitude-colored tubes. Move the seed plane with the slider. Adjust

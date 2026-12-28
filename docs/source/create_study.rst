@@ -31,27 +31,41 @@ Choose the model view
 measurements. The model view and the monitored quantity are independent.
 For example, display heat flux while tracking peak temperature.
 
+Choose **Add plot** in an empty dashboard position or **Replace plot**
+in an occupied one. Each position shows one view. Open **Panel settings**
+to change its appearance.
+
 * **Geometry** shows the current inputs without running the solver.
-  Zoom a 2D section or rotate a 3D model. Choose **Iso**, **X**, **Y**
-  or **Z** to reset the 3D camera.
-* **Mesh** uses the actual finite elements. Select **Build mesh** if
-  the current inputs have no mesh. The counts below the view describe
-  the entire mesh.
-* **Field** displays an available solution. Use **Solve for field** if
-  needed, then select the quantity to display. In 3D, choose **Surface**,
-  **Slice**, **Clip**, **Isosurface** or **Volume**. For a slice or
-  clip, choose the normal and move the plane. **Mesh overlay** shows
-  element boundaries in 2D and on 3D cuts.
+  Zoom a 2D section or rotate a 3D model.
+* **Mesh** shows the finite elements and counts for the entire mesh.
+  **Preview mesh** is optional.
+* **Solved field** uses the first field by default. Choose **Preview fields**
+  to see the available quantities before running. Select the field and
+  palette. Use **Fixed range** to compare samples on the same color scale.
+  In 3D, choose **Surface**, **Slice**, **Clip**, **Isosurface** or
+  **Volume**. For a slice or clip, choose the normal and move the plane.
+  **Mesh overlay** shows element boundaries in 2D and on 3D cuts.
 
 In **Samples**, select a chart point, grid cell or row. The arrows above
 the view step between samples. The parameter sliders select the nearest
-computed input combination, using the axis ranges to scale distances. The study keeps the most recent full solution
-and all scalar readings. Inspecting an earlier field may require another
-solve for that sample. This leaves the other readings intact.
+computed input combination, using the axis ranges to scale distances.
 
-Saved setups retain the view, field choice, slice settings, overlay,
-3D camera pose and 2D zoom. Reopening a setup requires recomputing the
-mesh or field. Interactive 3D views use WebGL.
+When you start a run, Studio saves the mesh and fields requested by
+visible panels alongside each sample's readings. Panels share the mesh.
+The storage estimate is approximate. Browser overhead and adaptive meshes
+can change the actual size. If space runs out, Studio warns you and tries
+to keep the readings.
+
+Use **Runs** → **Analyze** in the same browser profile at the same Studio
+address and port to revisit saved views. Studio loads a sample when you
+select it. For older runs or quantities marked **not saved**, use
+**Compute missing mesh** or **Compute missing field** to recover that
+sample explicitly. Playback stops at missing views.
+
+An exported setup keeps the view settings, including the field, slice,
+overlay, camera and zoom. Setup files and exported readings do not contain
+the saved meshes or fields. Deleting a run or clearing browser site data
+removes its saved views. Interactive 3D views use WebGL.
 
 Preview the run and compare samples
 ------------------------------------
@@ -213,7 +227,7 @@ The footer stays available as you move between study tabs.
   unchecked samples when verification is enabled. Choose **Inspect next
   failed sample** to review its readings. The mesh quality histogram
   and residual history use the selected sample's loaded solver output.
-  If only scalar readings are available, choose **Solve selected sample**.
+  Full solver diagnostics may be unavailable for saved views.
 
 Drag the panel's top edge to resize it. Press Escape to minimize it
 without leaving the study.
@@ -247,8 +261,8 @@ Runs and recovery
   evaluation. The original run and its readings stay unchanged.
 * **Reuse matching readings** looks up the latest completed run with the
   same source, fixed settings, measurements, checks and runtime versions.
-  Reuse requires identical sample inputs. Full fields are recomputed
-  on demand. Leave reuse off for timing measurements.
+  Reuse requires identical sample inputs and all requested views.
+  Studio solves samples missing a requested view. Leave reuse off for timing measurements.
 * Under **Files**, **Export setup** saves the original definition as an
   ``.ofstudy`` file. **Export readings** saves the run and its completed
   samples as JSON. Export important results before clearing site data
@@ -310,14 +324,15 @@ Each model panel keeps its own camera, field and color scale. Choose
 For example, open **Microbridge heating map** and choose **Start run**.
 The temperature surface fills in as each group of four adjacent readings
 becomes available. Select a point in the power heatmap to inspect the
-corresponding geometry and temperature field. Studio retains the most
-recent full solution. A field panel can trigger a new solve when you
-select an earlier sample. Open **Samples** for the detailed table.
+corresponding geometry and temperature field. Open **Samples** for the detailed table.
 
 To compare two fields, open **Edit study** and choose **Replace plot**
-on the heatmap. Choose **Slice** and **Solve one sample** if needed.
-Choose a field and section position. Use **Open study** to return to the
-workspace. Export the study to keep your arrangement.
+on the heatmap. Choose **Solved field**, preview the available fields
+if needed and select **Slice** under **Panel settings**. Choose a field
+and section position. Use **Open study** and start a run to save both
+fields. In the workspace, open **Panel settings** to **Save PNG** or,
+in browsers that support recording, choose **Record playback** and then
+**Stop and save**.
 
 Choose from lines, scatter
 plots, histograms, box plots, Pareto fronts, successive absolute changes,
@@ -338,8 +353,7 @@ In **Runs**, choose **Inspect** on the run you want to analyze, then
 and scatter plots overlay the comparison points in blue. Signed and
 relative changes use matching parameter values. To subtract scalar
 fields, **Pin field**, open another field on the same coordinates and
-cells and select **Subtract**. Playback in Field mode solves missing
-fields on demand. Check the mode character near crossings, since a
+cells and select **Subtract**. Playback uses saved fields. Check the mode character near crossings, since a
 mode index follows solver order at each sample.
 
 **Report** combines notes, readings, configuration, available runtime

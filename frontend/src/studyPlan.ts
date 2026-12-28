@@ -44,6 +44,8 @@ export const methods = [
 ] as const;
 export const previewModes = ["Geometry", "Mesh", "Field"] as const;
 export type StudyView = {
+  showMax?: boolean;
+  range?: [number, number];
   palette?: Palette;
   vectors?: boolean;
   materials?: boolean;
@@ -529,7 +531,9 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
       (!view ||
         (view.palette !== undefined &&
           (typeof view.palette !== "string" || !Object.hasOwn(palettes, view.palette))) ||
-        [view.vectors, view.materials].some((v) => v !== undefined && typeof v !== "boolean") ||
+        [view.vectors, view.materials, view.showMax].some((v) => v !== undefined && typeof v !== "boolean") ||
+        (view.range !== undefined && (!Array.isArray(view.range) || view.range.length !== 2 ||
+          !view.range.every(Number.isFinite) || view.range[0] >= view.range[1])) ||
         !previewModes.includes(view.mode) ||
         (view.zoom !== undefined && (!Number.isFinite(view.zoom) || view.zoom < 0.5 || view.zoom > 6)) ||
         (view.pose !== undefined &&

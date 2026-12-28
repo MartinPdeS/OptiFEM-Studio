@@ -249,10 +249,11 @@ def test_study_adjoint(*, page):
     for row in rows:
         assert float(row["Final loss"]) < float(row["Initial loss"])
         assert float(row["Mean fill (%)"]) <= float(row["Fill cap %"]) + 1e-6
-    builder.get_by_role("button", name="Field", exact=True).click()
+    builder.get_by_label("Model view", exact=True).select_option("Field")
+    builder.get_by_role("button", name="Compute missing field").click()
     builder.get_by_role("button", name="Pin field", exact=True).click()
     builder.get_by_role("button", name="Previous sample").click()
-    builder.get_by_role("button", name="Solve for field").click()
+    builder.get_by_role("button", name="Compute missing field").click()
     builder.get_by_label("Subtract", exact=False).check(timeout=60000)
     builder.get_by_text("Field difference", exact=False).wait_for()
 
@@ -425,7 +426,8 @@ def test_study_dashboard_layout(*, page):
     picker = builder.locator(".plot-picker")
     assert not picker.get_by_text("Heatmap", exact=True).count()
     picker.get_by_text("Solved field").click()
-    slots.last.get_by_role("button", name="Solve for field").click()
+    assert not slots.last.get_by_label("Model view").count()
+    slots.last.get_by_role("button", name="Preview fields").click()
     slots.last.get_by_label("Displayed field").wait_for(timeout=30000)
     slots.last.get_by_label("Color scale").select_option("Viridis")
     slots.first.locator(".variant-preview").wait_for()
@@ -441,6 +443,8 @@ def test_study_dashboard_layout(*, page):
     builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
     assert slots.locator(".plot-panel svg").count() == 2
+    assert not slots.last.get_by_label("Color scale").count()
+    slots.last.get_by_title("Panel settings").click()
     assert slots.last.get_by_label("Color scale").input_value() == "Viridis"
     assert not slots.get_by_title("Remove plot").count()
     builder.get_by_role("button", name="Edit study", exact=True).click()
@@ -693,16 +697,18 @@ def test_study_builder(*, page, dimension):
         builder.get_by_role("combobox", name="Parameter 1", exact=True).select_option(label="Via 1 · X")
     else:
         builder.locator(".variant-preview").wait_for()
-    views = builder.get_by_role("group", name="Model view")
-    views.get_by_role("button", name="Mesh").click()
-    builder.get_by_role("button", name="Build mesh").click()
+    slot = builder.locator(".plot-slot").first
+    slot.get_by_title("Replace plot").click()
+    builder.locator(".plot-picker").get_by_text("Mesh", exact=True).click()
+    slot.get_by_role("button", name="Preview mesh").click()
     cells = "tetrahedra" if dimension == 3 else "triangles"
     builder.locator("small").filter(has_text="nodes ·").filter(has_text=cells).wait_for(timeout=30000)
     if dimension == 3:
         builder.get_by_title("Look along z", exact=True).click()
     else:
         builder.get_by_role("button", name="Zoom in").click()
-    views.get_by_role("button", name="Geometry").click()
+    slot.get_by_title("Replace plot").click()
+    builder.locator(".plot-picker").get_by_text("Solved field", exact=True).click()
     builder.get_by_label("Samples", exact=True).fill("2")
     builder.get_by_label("Samples", exact=True).blur()
     builder.get_by_role("checkbox", name="Field monitor", exact=True).check()
@@ -712,10 +718,23 @@ def test_study_builder(*, page, dimension):
     builder.get_by_role("button", name="Open study", exact=True).click()
     builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 2 samples").wait_for(timeout=60000)
+    if dimension == 3:
+        slot.get_by_title("Panel settings").click()
+        slot.get_by_label("Field display").select_option("Surface")
+        marker = slot.get_by_label("Domain maximum")
+        assert not marker.is_checked()
+        marker.check()
+        slot.get_by_text("Max ·", exact=False).wait_for()
+        marker.uncheck()
+        slot.get_by_text("Max ·", exact=False).wait_for(state="detached")
     builder.get_by_role("button", name="Samples", exact=True).click()
     assert builder.locator("tbody tr").count() == 2
     assert float(builder.locator("tbody td").last.inner_text()) == pytest.approx(2)
-    views.get_by_role("button", name="Field").click()
+    builder.get_by_label("Model view", exact=True).select_option("Field")
+    if dimension == 3:
+        builder.get_by_title("Look along z", exact=True).click()
+    else:
+        builder.get_by_role("button", name="Zoom in").click()
     field = builder.get_by_label("Displayed field")
     field.wait_for()
     assert field.locator("option").count() >= 1
@@ -729,8 +748,8 @@ def test_study_builder(*, page, dimension):
         builder.locator(".study-legend").wait_for()
     builder.locator("tbody button").first.click()
     assert builder.locator("tbody tr").first.get_attribute("aria-selected") == "true"
-    builder.get_by_role("button", name="Solve for field").click()
     field.wait_for(timeout=30000)
+    assert not builder.get_by_role("button", name="Compute missing field").count()
     assert builder.locator("tbody tr").count() == 2
     builder.get_by_role("button", name="Edit study", exact=True).click()
     builder.get_by_role("button", name="Keep in project").click()
@@ -770,7 +789,6 @@ def test_study_builder(*, page, dimension):
         assert builder.get_by_label("Samples", exact=True).input_value() == "2"
         designer.close()
         builder = page.locator(".study-builder")
-        views = builder.get_by_role("group", name="Model view")
         page.goto(base + "?gallery=studies")
         page.locator(".saved-study").get_by_text("Open study").click()
         builder.get_by_role("button", name="Edit study", exact=True).click()
@@ -778,7 +796,7 @@ def test_study_builder(*, page, dimension):
         builder.get_by_role("button", name="← Back").click()
         page.get_by_label("Import study file").set_input_files(study)
         assert builder.get_by_label("Study name").input_value() == "Probe sweep"
-        assert views.get_by_role("button", name="Field").get_attribute("aria-pressed") == "true"
+        assert "Solved field" in builder.locator(".plot-slot").first.inner_text()
 
 
 @pytest.mark.usefixtures("demo_assets")
@@ -3395,6 +3413,17 @@ def test_section_positions(*, page):
     page.goto(url+"&example=Thermal%20vias")
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.get_by_role("button", name="Surface", exact=True).click()
+    page.get_by_role("button", name="Plot settings", exact=True).click()
+    maximum = page.get_by_label("Domain maximum", exact=True)
+    assert not maximum.is_checked()
+    tag = page.locator(".annotation-text").filter(has_text="Max ·")
+    assert not tag.count()
+    maximum.check()
+    tag.wait_for()
+    maximum.uncheck()
+    tag.wait_for(state="detached")
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Slice", exact=True).click()
     page.get_by_role("button", name="Plot settings", exact=True).click()
     page.get_by_label("Figure legend").fill("Temperature rise")
@@ -3870,13 +3899,16 @@ def test_study_camera_link(page):
     link.check()
     camera = panels.last.locator(".study-cad canvas").first
     camera.wait_for()
+    panels.first.get_by_title("Panel settings").click()
     page.wait_for_timeout(450)
     before = camera.screenshot()
     panels.first.get_by_title("Look along x").click()
     page.wait_for_timeout(550)
     after = camera.screenshot()
     assert before != after
+    panels.last.get_by_title("Panel settings").click()
     link.uncheck()
+    panels.first.get_by_title("Panel settings").click()
     page.wait_for_timeout(450)
     independent = camera.screenshot()
     panels.first.get_by_title("Look along z").click()
@@ -3933,3 +3965,62 @@ def test_ac_wall_loading(*, page):
     fields.get_by_role("button", name="Potential phase").click()
     fields.get_by_role("button", name="Von Mises stress").click()
     page.get_by_role("button", name="Deformation", exact=True).click()
+
+
+def test_study_saved_views(*, page):
+    """A dashboard reads shared fields from disk without calling the solver again."""
+    base = url.split("?")[0] + "?study=current-bottleneck"
+    page.goto(base)
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    slots = builder.locator(".plot-slot")
+    for slot, kind in [(slots.first, "Mesh"), (slots.last, "Solved field")]:
+        if slot.get_by_title("Replace plot").count():
+            slot.get_by_title("Replace plot").click()
+        else:
+            slot.get_by_role("button", name="Add plot").click()
+        builder.locator(".plot-picker").get_by_text(kind, exact=True).click()
+    slots.last.get_by_role("button", name="Preview fields").click()
+    field = slots.last.get_by_label("Displayed field")
+    field.wait_for(timeout=30000)
+    chosen = field.locator("option").last.get_attribute("value") or field.locator("option").last.inner_text()
+    field.select_option(index=field.locator("option").count()-1)
+    assert builder.locator(".view-estimate").is_visible()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    assert not slots.get_by_label("Model view").count()
+    sockets = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    builder.get_by_role("button", name="Start run").click()
+    builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
+    assert len(sockets) == 3
+    sockets.clear()
+    page.reload()
+    builder.get_by_role("button", name="Runs", exact=True).click()
+    builder.locator(".study-runs-main").get_by_role("button", name="Analyze", exact=True).first.click()
+    slots.last.locator(".study-legend").wait_for()
+    slots.first.get_by_text("nodes ·", exact=False).wait_for()
+    assert not slots.get_by_role("button", name="Compute missing field").count()
+    slots.last.get_by_title("Panel settings").click()
+    assert field.input_value() in chosen
+    slots.last.get_by_label("Color scale").select_option("Viridis")
+    for i in range(2):
+        builder.get_by_role("button", name="Next sample").click()
+        slots.last.locator(".study-legend").wait_for()
+        assert field.input_value() in chosen
+    builder.get_by_role("button", name="Play fields").click()
+    builder.get_by_text("Sample 1 / 3").wait_for()
+    builder.get_by_role("button", name="Pause playback").click()
+    slots.last.locator(".study-legend").wait_for()
+    assert not sockets
+    slots.last.get_by_label("Fixed range").check()
+    with page.expect_download() as exported:
+        slots.last.get_by_role("button", name="Save PNG").click()
+    assert exported.value.path().read_bytes().startswith(b"\x89PNG")
+    slots.last.get_by_role("button", name="Record playback").click()
+    builder.get_by_text("Sample 2 / 3").wait_for()
+    with page.expect_download() as video:
+        slots.last.get_by_role("button", name="Stop and save").click()
+    assert video.value.path().stat().st_size > 100
+    assert not sockets

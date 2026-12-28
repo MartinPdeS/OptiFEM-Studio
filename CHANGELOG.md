@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Hide the maximum marker by default on 3D temperature surfaces. Enable **Domain maximum** to show it in the editor or a study.
+- Choose geometry, mesh or a solved field per study panel. Replay saved samples from browser storage, compare fields on a fixed scale and export images or playback recordings.
+
 ## [0.34.0] - 2026-12-28
 
 - Solve AC Joule heating in steady 3D models and combine thermal expansion with face pressure. Sweep frequency or pressure and inspect active power, reactive power and clamp reaction.

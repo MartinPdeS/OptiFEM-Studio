@@ -155,7 +155,7 @@ export function StudyRunsView({
             onChange={(e) => filter(e.target.value)}
           />
         </header>
-        <p>Keep this tab open while solving. Each run keeps its own setup and readings in this browser.</p>
+        <p>Keep this tab open while solving. Runs keep their setup, readings and requested views in this browser.</p>
         {storage && <p role="alert">{storage}</p>}
         {error && <p role="alert">{error}</p>}
         {!list.length && (
@@ -204,6 +204,7 @@ export function StudyRunsView({
                 </small>
               </div>
               {!compatible && <small>Open the original model to inspect this run.</small>}
+              {r.viewsIncomplete && !item?.warning && <small>Some sample views could not be saved.</small>}
               {r.error && <p role="alert">{r.error}</p>}
               {item?.warning && <p role="alert">{item.warning}</p>}
               <div className="run-actions">

@@ -1,3 +1,4 @@
+import { requestedViews, projectView, type StudyData } from "./studyStorage";
 import { derive } from "./derived";
 import { passes, propose, sequential, type Sample } from "./studyAlgorithms";
 import { studyAdapter, type Plan, type StudyAdapter, type Readings } from "./studyPlan";
@@ -18,8 +19,9 @@ export type Run = {
   revision?: number;
   memoryOnly?: boolean;
   imported?: boolean;
+  viewsIncomplete?: boolean;
 };
-type Entry = { id: string; index: number; sample: Sample };
+type Entry = { id: string; index: number; sample: Sample; data?: StudyData };
 type Job = { run: Run; controller: AbortController };
 export type RunSnapshot = {
   run: Run;
@@ -49,8 +51,10 @@ let queue: Promise<void> = Promise.resolve();
 let opening: Promise<IDBDatabase> | undefined;
 async function database() {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("ofem-study-runs", 1);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open("ofem-study-runs", 2);
+    req.onupgradeneeded = (event) => {
+      req.result.createObjectStore("views", { keyPath: ["id", "index"] });
+      if (event.oldVersion > 0) return;
       req.result.createObjectStore("runs", { keyPath: "id" });
       req.result.createObjectStore("samples", { keyPath: ["id", "index"] });
     };
@@ -82,6 +86,40 @@ export async function readings(id: string): Promise<Sample[]> {
   });
 }
 
+export async function savedView(id: string, index: number): Promise<StudyData | undefined> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("views").objectStore("views").get([id, index]);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result?.data);
+  });
+}
+
+// An explicit recovery solve replaces a missing view, never the numerical readings.
+export async function saveRecoveredView(run: Run, index: number, data: StudyData) {
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["runs", "views"], "readwrite");
+    const req = tx.objectStore("runs").get(run.id);
+    req.onsuccess = () => {
+      if (!req.result || req.result.revision !== run.revision || index >= req.result.count) {
+        tx.abort();
+        return;
+      }
+      tx.objectStore("views").put({id: run.id, index, data});
+    };
+    tx.oncomplete = () => {
+      // A stale live snapshot must not override this recovery on the next visit.
+      if (index === run.count - 1) {
+        live = live.map(item => item.run.id === run.id && item.data ? {...item, data} : item);
+        refreshQueue();
+      }
+      resolve();
+    };
+    tx.onabort = () => reject(tx.error ?? new Changed());
+  });
+}
+
 class Changed extends Error {
   constructor() {
     super("This checkpoint changed or was deleted. Select the latest run in Runs.");
@@ -100,7 +138,7 @@ async function exclusive<T>(id: string, action: () => Promise<T>) {
 async function checkpoint(run: Run, entries: Entry[], remove = false) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["runs", "samples"], "readwrite");
+    const tx = db.transaction(["runs", "samples", "views"], "readwrite");
     const records = tx.objectStore("runs"),
       samples = tx.objectStore("samples");
     const read = records.get(run.id);
@@ -120,9 +158,13 @@ async function checkpoint(run: Run, entries: Entry[], remove = false) {
       if (remove) {
         records.delete(run.id);
         samples.delete(sampleRange(run.id));
+        tx.objectStore("views").delete(sampleRange(run.id));
       } else {
         records.put({ ...run, revision });
-        for (const entry of entries) samples.add(entry);
+        for (const {id,index,sample,data} of entries) {
+          samples.add({id,index,sample});
+          if (data) tx.objectStore("views").put({id,index,data});
+        }
       }
     };
     tx.oncomplete = () => {
@@ -248,6 +290,7 @@ export function enqueue(
   const rows = structuredClone(retained);
   const signal = controller.signal;
   const pending: Entry[] = [];
+  const views = requestedViews(plan);
   let stage = "Queued";
   let alert = run.memoryOnly ? "Stored in this tab only. Export readings before closing." : "";
   let latest: Result | VolumeResult | undefined;
@@ -273,6 +316,18 @@ export function enqueue(
         await checkpoint(run, pending);
       } catch (e) {
         if (e instanceof Changed) throw e;
+        if (pending.some(entry => entry.data)) {
+          run.viewsIncomplete = true;
+          alert = "Browser storage is full. Some sample views could not be saved.";
+          for (const entry of pending) delete entry.data;
+          try {
+            await checkpoint(run, pending);
+            pending.length = 0;
+            return;
+          } catch (retry) {
+            if (retry instanceof Changed) throw retry;
+          }
+        }
         run.memoryOnly = true;
         alert = "Browser storage unavailable. Export readings before closing.";
       }
@@ -293,7 +348,7 @@ export function enqueue(
     await Promise.race([preceding, paused]);
     const began = performance.now(),
       elapsed = run.elapsed;
-    const cache = new Map(rows.map((row) => [JSON.stringify(row.point), row.metrics]));
+    const cache = new Map(rows.map((row,index) => [JSON.stringify(row.point), {id:run.id, index, metrics:row.metrics}]));
     try {
       signal.throwIfAborted();
       const runtime: Record<string, string> = await fetch("/api/runtime", { signal })
@@ -318,7 +373,8 @@ export function enqueue(
             identity(r.plan) === spec,
         );
         if (candidate)
-          for (const row of await readings(candidate.id)) cache.set(JSON.stringify(row.point), row.metrics);
+          for (const [index,row] of (await readings(candidate.id)).entries())
+            cache.set(JSON.stringify(row.point), {id:candidate.id, index, metrics:row.metrics});
       }
       run.runtime = runtime;
       run.state = "Running";
@@ -339,7 +395,14 @@ export function enqueue(
             report(prefix + "Solving");
             const key = JSON.stringify(point);
             let data: Result | VolumeResult | undefined;
-            let metrics = cache.get(key);
+            const hit = cache.get(key);
+            let metrics = hit?.metrics;
+            if (hit && views.length) {
+              const stored = await savedView(hit.id,hit.index).catch(() => undefined);
+              if (!stored || views.some(v => v.mode === "Field" &&
+                  !stored.fields.some(f => f.name === (v.field || stored.primaryField || stored.fields[0]?.name)))) metrics = undefined;
+              else data = projectView(stored,views);
+            }
             if (
               metrics &&
               [...plan.monitors, plan.constraint, plan.objective?.key].some(
@@ -356,7 +419,8 @@ export function enqueue(
                   (s) => report(prefix + s),
                   plan.field,
                   () => {},
-                  (d) => (data = d),
+                  // Keep the latest mesh for live diagnostics even on metrics-only runs.
+                  (d) => (data = projectView(d, views)),
                 ),
                 plan,
               );
@@ -372,7 +436,6 @@ export function enqueue(
                 if (name && !Number.isFinite(metrics[name])) throw Error("Measurement unavailable: " + name);
               }
               await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
-              cache.set(key, metrics);
             }
             return { point, metrics, data, reused };
           }),
@@ -389,13 +452,14 @@ export function enqueue(
             run.plan = { ...run.plan, metric };
           }
           const sample = { point, metrics };
-          pending.push({ id: run.id, index: rows.length, sample });
+          cache.set(JSON.stringify(point), {id:run.id, index:rows.length, metrics});
+          pending.push({ id: run.id, index: rows.length, sample, data: views.length ? data : undefined });
           rows.push(sample);
           run.count = rows.length;
           latest = data;
         }
         run.elapsed = elapsed + performance.now() - began;
-        if (total < 200 || pending.length >= 10 || run.count === total) await save();
+        if (views.length || total < 200 || pending.length >= 10 || run.count === total) await save();
         if (total < 200 || !pending.length || run.count === total) {
           update();
         }

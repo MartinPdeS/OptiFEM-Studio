@@ -4,12 +4,13 @@ import { Cad } from "./cad";
 import { Drawing } from "./drawing";
 import { Geometry } from "./experiment";
 import { automaticPalette, companionVector, palettes, fieldRange } from "./fieldScale";
-import { numeric, type Project, type Result } from "./model";
+import { numeric, type Project } from "./model";
 import { SceneView } from "./SceneView";
-import type { Volume, VolumeResult } from "./solid";
+import type { Volume } from "./solid";
+import type { StudyData } from "./studyStorage";
 import { previewModes, type StudyView } from "./studyPlan";
 import { displayField } from "./tetra";
-import { volumeFigure } from "./volumeView";
+import { defaultMaximumMarker, volumeFigure } from "./volumeView";
 
 const noop = () => {};
 const appearance = {
@@ -31,13 +32,21 @@ export function StudyModel({
   data,
   busy,
   load,
+  panel,
+  loading,
+  sample,
+  preview,
 }: {
   model: Project | Volume;
   camera: StudioCamera;
   view: StudyView;
   update: (view: StudyView) => void;
-  data?: Result | VolumeResult;
+  data?: StudyData;
   busy: boolean;
+  panel?: "settings" | "display";
+  loading?: boolean;
+  sample?: boolean;
+  preview?: boolean;
   load: (action: "mesh" | "solve") => void;
 }) {
   const [webgl] = useState(
@@ -48,7 +57,8 @@ export function StudyModel({
   const light = document.documentElement.classList.contains("light");
   const fieldMode = view.mode === "Field";
   const mesh = view.mode === "Mesh";
-  const fieldIndex = Math.max(0, data?.fields.findIndex((f) => f.name === view.field) ?? 0);
+  const requested = view.field || (!panel && data?.fields[0]?.name) || data?.primaryField;
+  const fieldIndex = requested ? data?.fields.findIndex((f) => f.name === requested) ?? -1 : 0;
   const field = fieldMode ? data?.fields[fieldIndex] : undefined;
   const ready = mesh ? !!data : fieldMode ? !!field : true;
   const section = fieldMode && ["Slice", "Clip"].includes(view.display);
@@ -72,6 +82,8 @@ export function StudyModel({
         local: false,
         revision: 0,
         quality: "wire",
+        range: view.range,
+        showMax: view.showMax,
         palette: view.palette ?? "Auto",
         useSelectedPalette: !!view.palette,
         log: false,
@@ -93,36 +105,25 @@ export function StudyModel({
     view.position,
     view.display,
     view.overlay,
+    view.range,
+    view.showMax,
     view.palette,
     view.vectors,
   ]);
-  const [low, high] = useMemo(
-    () => (field && model.format === 2 ? fieldRange(field.values) : [0, 1]),
-    [field, model],
-  );
+  const [low, high] = useMemo(() => {
+    if (view.range) return view.range;
+    if (!field) return [0,1];
+    return fieldRange(("cellValues" in field && field.cellValues) || field.values);
+  }, [field, view.range]);
   const palette = view.palette ?? automaticPalette(field?.name ?? "", low < 0 && high > 0);
   return (
     <>
+      {panel !== "display" && <>
       <div className="study-view-tools">
-        <div role="group" aria-label="Model view">
-          {previewModes.map((mode) => (
-            <button
-              key={mode}
-              data-help={
-                {
-                  Geometry: "Inspect the geometry at the selected inputs.",
-                  Mesh: "Inspect the finite elements used to solve this sample.",
-                  Field: "Inspect a solved field for the selected sample.",
-                }[mode]
-              }
-              aria-pressed={view.mode === mode}
-              disabled={model.format === 3 && !webgl && mode !== "Geometry"}
-              onClick={() => update({ ...view, mode })}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
+        {!panel && <select aria-label="Model view" value={view.mode}
+          onChange={event => update({...view, mode: event.target.value as StudyView["mode"]})}>
+          {previewModes.map(mode => <option key={mode} disabled={model.format === 3 && !webgl && mode !== "Geometry"}>{mode}</option>)}
+        </select>}
         {webgl && (
           <div role="group" aria-label="Camera angle">
             {["iso", "x", "y", "z"].map((axis) => (
@@ -155,17 +156,20 @@ export function StudyModel({
       </div>
       {fieldMode && (
         <div className="study-view-tools">
-          {field && (
+          {!!(data?.fieldNames?.length || data?.fields.length) && (
             <select
               aria-label="Displayed field"
-              value={field.name}
-              onChange={(e) => update({ ...view, field: e.target.value })}
+              value={field?.name ?? requested ?? ""}
+              onChange={(e) => update({ ...view, field: e.target.value, range: undefined, showMax: undefined })}
             >
+              {!field && !requested && <option value="" disabled>Choose field</option>}
               {data!.fields.map((f, i) => (
                 <option key={i} value={f.name}>
                   {f.name} {f.unit && "(" + f.unit + ")"}
                 </option>
               ))}
+              {data?.fieldNames?.filter(name => !data.fields.some(f => f.name===name)).map(name =>
+                <option key={name} value={name}>{name} · not saved</option>)}
             </select>
           )}
           {webgl && (
@@ -220,6 +224,28 @@ export function StudyModel({
               <option key={k}>{k}</option>
             ))}
           </select>
+          {webgl && field && (
+            <label>
+              <input type="checkbox" checked={view.showMax ?? defaultMaximumMarker(view.display, field.name)}
+                onChange={e => update({...view, showMax: e.target.checked})} />
+              Domain maximum
+            </label>
+          )}
+          {field && <label><input type="checkbox" checked={!!view.range}
+            onChange={e => update({...view, range:e.target.checked ? [low,high > low ? high : low+1] : undefined})}/>
+            Fixed range</label>}
+          {view.range && field && (["Minimum","Maximum"] as const).map((name,i) => (
+            <input key={name+view.range!.join(",")} aria-label={"Color "+name.toLowerCase()}
+              type="number" step="any" defaultValue={view.range![i]}
+              onKeyDown={e => { if (e.key==="Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+              onBlur={e => {
+                const value = e.currentTarget.valueAsNumber;
+                const range: [number,number] = [low,high];
+                range[i] = value;
+                if (Number.isFinite(value) && range[0] < range[1]) update({...view,range});
+                else e.currentTarget.value = String(view.range![i]);
+              }}/>
+          ))}
           {field &&
             data &&
             ("observables" in data
@@ -249,6 +275,7 @@ export function StudyModel({
           )}
         </div>
       )}
+      </>}
       {model.format === 3 && !webgl ? (
         <>
           <Geometry model={model} />
@@ -256,15 +283,17 @@ export function StudyModel({
         </>
       ) : !ready ? (
         <div className="study-view-empty">
-          <strong>{mesh ? "Mesh" : "Field"} for this sample</strong>
-          <small>
-            {busy
-              ? "Waiting for the current calculation…"
-              : "Compute one sample independently of the full run."}
-          </small>
-          <button disabled={busy} onClick={() => load(mesh ? "mesh" : "solve")}>
-            {mesh ? "Build mesh" : "Solve for field"}
-          </button>
+          <strong>{mesh ? "Mesh" : view.field || "Solved field"}</strong>
+          <small>{loading ? "Loading saved sample…" : busy ? "Waiting for results…" :
+            sample ? "This view was not saved for this sample." :
+            preview ? "Preview once to configure this plot, or use the default when you run." :
+            "Appears automatically when samples finish."}</small>
+          {!busy && !loading && (preview || sample) && (
+            <button onClick={() => load(mesh ? "mesh" : "solve")}>
+              {sample ? mesh ? "Compute missing mesh" : "Compute missing field" :
+                mesh ? "Preview mesh" : "Preview fields"}
+            </button>
+          )}
         </div>
       ) : model.format === 2 ? (
         <>
@@ -379,18 +408,23 @@ export function StudyModel({
   );
 }
 
-export function IndependentModel(props: Omit<React.ComponentProps<typeof StudyModel>, "camera">) {
+export function IndependentModel({linked, ...props}: Omit<React.ComponentProps<typeof StudyModel>, "camera"> & {linked?: StudioCamera}) {
   const { view, update } = props;
   const [camera] = useState(() => new StudioCamera(view.camera, view.pose));
   const latest = useRef({ view, update });
   latest.current = { view, update };
   useEffect(() => camera.dispose, [camera]);
-  useEffect(
-    () =>
-      camera.subscribe((pose, final) => {
-        if (final) latest.current.update({ ...latest.current.view, pose });
-      }),
-    [camera],
-  );
+  // Share the pose, not the WebGL renderer. Each panel owns its canvas.
+  useEffect(() => {
+    if (!linked) return camera.subscribe((pose, final) => {
+      if (final) latest.current.update({ ...latest.current.view, pose });
+    });
+    const receive = (pose: StudioCamera["pose"]) => camera.orbit(pose,send);
+    const send = (pose: StudioCamera["pose"]) => linked.orbit(pose,receive);
+    receive(linked.pose);
+    const stopReceiving = linked.subscribe(receive);
+    const stopSending = camera.subscribe(send);
+    return () => { stopReceiving(); stopSending(); };
+  },[camera,linked]);
   return <StudyModel {...props} camera={camera} update={(next) => update({ ...next, pose: camera.pose })} />;
 }

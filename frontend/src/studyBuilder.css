@@ -1591,3 +1591,10 @@ dialog.study-builder {
 .panel-inspector .slot-settings input {
   padding: 7px;
 }
+
+.study-output .view-estimate { display:block; font-size:11px; color:var(--mute); margin:0 0 6px; }
+.plot-slot .study-view-empty { flex:1; min-height:130px; gap:7px; background:var(--area); border:1px dashed var(--line); }
+.plot-slot .study-view-empty small { color:var(--mute); max-width:32ch; line-height:1.5; }
+.plot-slot .study-view-empty strong { color:var(--blue); }
+.plot-slot .study-view-tools select { min-width:0; max-width:100%; }
+.plot-slot .study-view-tools input[type=number]{width:8em;min-width:0;flex:1}

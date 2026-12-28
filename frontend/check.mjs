@@ -609,6 +609,10 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
  assert.deepEqual(sliced.flaggedCells,[...new Set(sliced.cut.owners)]);
  assert.ok(sliced.flaggedCells.length>0);
  const electric={...field,name:"Electric field",unit:"V/m",vectors:mesh.cells.map(()=>[100,0,0])};
+ for (const [quantity, options, expected] of [[field,{},false],[field,{showMax:true},true],[electric,{},true],[electric,{showMax:false},false]]) {
+   const figure=volumeFigure(preview,flagged,"Surface",quantity,2,.5,.5,false,-1,options,[]);
+   assert.equal(figure.marks.some(mark=>mark.text.startsWith("Max ·")),expected);
+ }
  const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
    "Streamlines",electric,0,.5,.5,false,-1,{probeSeeds:true,mobility:1e-4},[[0,0,0]]).trajectories[0];
  assert.ok(drift.points.length>4);

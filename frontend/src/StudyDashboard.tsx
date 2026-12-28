@@ -121,6 +121,7 @@ export function Dashboard({
   grid,
   playback,
   designing,
+  primaryField,
   content,
   scores,
   inspector,
@@ -131,10 +132,11 @@ export function Dashboard({
   update,
 }: Data & {
   designing: boolean;
+  primaryField?: string;
   scores: number[];
   inspector?: HTMLElement | null;
   pose: () => NonNullable<Plot["view"]>["pose"];
-  content: (plot: Plot, patch: (change: Partial<Plot>) => void) => ReactNode;
+  content: (plot: Plot, patch: (change: Partial<Plot>) => void, open: boolean) => ReactNode;
   available: string[];
   total: number;
   layout: (name: keyof typeof layouts) => void;
@@ -150,6 +152,7 @@ export function Dashboard({
   const [choosing, choose] = useState<number>();
   const [expanded, expand] = useState<number>();
   const [settings, configure] = useState<number>();
+  useEffect(() => configure(undefined), [designing]);
   useEffect(() => {
     if (settings !== undefined && inspector?.parentElement) inspector.parentElement.scrollTop = 0;
   }, [settings, inspector]);
@@ -257,16 +260,7 @@ export function Dashboard({
         icon: Layers,
         plot: { ...model("Geometry"), view: { ...defaultView, materials: true } },
       });
-    for (const display of plan.source.format === 3
-      ? (["Surface", "Slice", "Clip", "Volume", "Isosurface"] as const)
-      : (["Slice"] as const)) {
-      choices.push({
-        group: "Fields",
-        label: plan.source.format === 2 ? "Solved field" : display === "Surface" ? "Surface field" : display,
-        icon: Waves,
-        plot: model("Field", display),
-      });
-    }
+    choices.push({ group: "Model", label: "Solved field", icon: Waves, plot: model("Field") });
   }
   const metric =
     [plan.metric, ...plan.monitors].find((k) => !visible.some((p) => !p.widget && p.y === k)) ?? plan.metric;
@@ -334,7 +328,7 @@ export function Dashboard({
                         key={label}
                         onClick={() => {
                           place(choosing, { ...plot, panelId: crypto.randomUUID() });
-                          configure(plot.widget ? undefined : choosing);
+                          configure(plot.widget && plot.widget !== "Model" ? undefined : choosing);
                           choose(undefined);
                         }}
                       >
@@ -451,7 +445,7 @@ export function Dashboard({
                 ? "System"
                 : view.mode === "Geometry" && view.materials
                   ? "Materials"
-                  : view.mode
+                  : view.mode === "Field" ? view.field || primaryField || "Solved field" : view.mode
               : plot.widget === "Table"
                 ? "Samples"
                 : plot.widget === "Best"
@@ -562,8 +556,7 @@ export function Dashboard({
                       </span>
                     )}
                     <strong>{plot.title || name}</strong>
-                    {designing && !full && (
-                      <>
+                    {(plot.widget === "Model" || (designing && !full)) && (
                         <button
                           title="Panel settings"
                           aria-pressed={open}
@@ -571,6 +564,9 @@ export function Dashboard({
                         >
                           <Settings2 />
                         </button>
+                    )}
+                    {designing && !full && (
+                      <>
                         <button title="Replace plot" onClick={() => choose(i)}>
                           <ArrowLeftRight />
                         </button>
@@ -618,7 +614,7 @@ export function Dashboard({
                       preview
                     />
                   ) : plot.widget ? (
-                    content(plot, patch)
+                    content(plot, patch, open)
                   ) : (
                     <Panel
                       {...{

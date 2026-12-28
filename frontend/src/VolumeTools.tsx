@@ -6,7 +6,7 @@ import { palettes } from "./fieldScale";
 import { PlaneControl } from "./plane";
 import { contactNames } from "./project3";
 import { Check, NumberBox, Choice } from "./controls";
-import { views } from "./volumeView";
+import { defaultMaximumMarker, views } from "./volumeView";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeTools"];
@@ -151,7 +151,7 @@ export function VolumeTools({ state }: { state: Props }) {
             </label>
           )}
           {view !== "Streamlines" && view !== "Deformation" && min < max && <label>Domain maximum
-            <input type="checkbox" checked={options.showMax??view==="Surface"} onChange={e=>configure({...options,showMax:e.target.checked})}/>
+            <input type="checkbox" checked={options.showMax ?? defaultMaximumMarker(view, field.name)} onChange={e=>configure({...options,showMax:e.target.checked})}/>
           </label>}
           {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
               onChange={event=>{playPhase(false);setPhase(+event.target.value)}}/></label>}
