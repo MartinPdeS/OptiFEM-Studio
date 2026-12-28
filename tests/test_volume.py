@@ -946,3 +946,25 @@ def test_phase_storage_and_relaxation(volume):
     law["width"] = 0
     with pytest.raises(ValueError):
         calculate(project=volume, solve=True)
+
+
+def test_ac_pressure(volume):
+    """Peak phasor, capacitive sign, cycle average and inward pressure on a clamped block."""
+    volume.update(ac=dict(frequency=1e9, lossTangent=0.25),
+                  structural=dict(young=70, poisson=0, expansion=0, clamp="z_min", loadedFace="z_max", pressure=1))
+    result = calculate(project=volume, solve=True)
+    metrics = dict(result["metrics"])
+    susceptance = 2*np.pi*1e9*8.8541878128e-12
+    factor = 0.5*2**2*(3*2/4)*1e-6
+    assert metrics["Active power (W)"] == pytest.approx((2 + 0.25*susceptance)*factor)
+    assert metrics["Reactive power (var)"] == pytest.approx(-susceptance*factor)
+    assert metrics["Clamp reaction (N)"] == pytest.approx(12e-6)
+    assert metrics["Peak von Mises (MPa)"] == pytest.approx(1)
+    assert np.min(np.array(result["displacementNm"])[:,2]) == pytest.approx(-2000/70000)
+    assert result["heatImbalance"] < 1e-5
+    assert result["currentImbalance"] < 1e-5
+    assert "Resistance (Ω)" not in metrics
+    with pytest.raises(ValueError,match="pressure face"):
+        calculate(project=dict(volume,structural=dict(volume["structural"],loadedFace="z_min")),solve=True)
+    with pytest.raises(ValueError,match="AC heating"):
+        calculate(project=dict(volume,feedback=0.004),solve=True)

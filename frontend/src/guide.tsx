@@ -75,7 +75,8 @@ export function equationRows(model: Project | Volume) {
     const optical =
       model.format === 2 ? model.physics.optical : model.physics === "wave" || model.physics === "scattering";
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
-    if (current) rows.push(["current", "DC conduction", "∇·(σ∇V) = 0"]);
+    const ac = model.format === 3 && model.ac;
+    if (current) rows.push(ac ? ["current", "AC conduction", "∇·[(σ + ωε tan δ + iωε)∇V] = 0"] : ["current", "DC conduction", "∇·(σ∇V) = 0"]);
     if (electrostatic) rows.push(["static", "Electrostatics", "∇·(ε∇V) = 0"]);
     if (optical) {
       const response =
@@ -93,7 +94,7 @@ export function equationRows(model: Project | Volume) {
       ]);
     }
     if (heat)
-      rows.push(["heat", "Heat transfer", (model.transient && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? " + σ|∇V|²" : absorption ? "abs" : "")]);
+      rows.push(["heat", "Heat transfer", (model.transient && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "")]);
     if (model.format===3 && heat && (absorption ? feedback?.expansion !== undefined : model.structural))
       rows.push(["equations", "Thermal expansion", "∇·σ = 0, εₜₕ = α(T − T₀)I"]);
     if (feedback) rows.push(["equations", "Index shift", feedback.expansion === undefined ? "Δn = (dn/dT) ΔT" : "Δn = (dn/dT) ΔT + p ∇·u"]);

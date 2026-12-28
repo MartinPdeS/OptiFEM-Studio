@@ -75,7 +75,11 @@ export function stages(model:Model, fields:{name:string}[]) {
   } else {
     const joule = model.format===3 ? model.physics==="joule" :
       model.physics.electric==="current" && model.physics.heat && model.coupling?.joule!==false;
-    if(joule) {
+    if(model.format===3 && model.ac) {
+      add("Potential amplitude","Peak voltage");
+      add("Current density RMS","AC conduction");
+      add("Cycle-averaged heating","Conductive and dielectric losses");
+    } else if(joule) {
       add("Potential","Applied bias");
       add("Joule heating","Electrical dissipation");
     }
@@ -83,7 +87,10 @@ export function stages(model:Model, fields:{name:string}[]) {
 
     const thermal = model.format===3 || model.coupling?.thermal!==false;
     if(joule || thermal) add("Temperature",joule && model.feedback!=null?"Resistivity feedback":"Heat transfer",joule && model.feedback!=null);
-    if(model.format===3) add("Displacement","Thermal expansion");
+    if(model.format===3) {
+      add("Displacement",model.structural?.pressure !== undefined ? "Thermal expansion and pressure" : "Thermal expansion");
+      add("Von Mises stress","Elastic response");
+    }
     if(model.format===2 && model.physics.optical){
       if(model.coupling?.pockels!==false && [model.bg,...model.items.map(s=>s.mat)].some(m=>m.r))
         add("Electric field","Electro-optic input");

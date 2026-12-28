@@ -180,7 +180,7 @@ export function materialStudy(p: Project | Volume, targets: number[]): Study {
   if (p.format === 3) return {
     fields: p.physics === "scattering" || p.physics === "wave"
       ? p.physics === "scattering" && p.irradiance !== undefined ? ["n","k"] : ["n"]
-      : p.physics === "joule" ? ["sigma","k"] : [p.physics === "heat" ? "k" : p.physics === "static" ? "eps" : "sigma"],
+      : p.physics === "joule" ? p.ac ? ["sigma","eps","k"] : ["sigma","k"] : [p.physics === "heat" ? "k" : p.physics === "static" ? "eps" : "sigma"],
     nm: p.wavelength*1000,
     lossless: targets.includes(-1),
   };

@@ -218,6 +218,19 @@ export function VolumePhysics({ state }: { state: Props }) {
           </Group>
         )}
 
+        {p.physics === "joule" && !p.transient && p.feedback === undefined && (
+          <Group name="Electrical excitation">
+            <Check label="AC heating" value={!!p.ac} onChange={enabled => edit(d => {
+              if (enabled) d.ac = {frequency: 1e6, lossTangent: 0};
+              else delete d.ac;
+            })}/>
+            {p.ac && <>
+              <NumberBox label="Frequency" unit="Hz" min={1e-12} value={p.ac.frequency} onChange={v => edit(d => d.ac!.frequency = v)}/>
+              <NumberBox label="Loss tangent" min={0} value={p.ac.lossTangent} onChange={v => edit(d => d.ac!.lossTangent = v)}/>
+              <p className="reading">Use peak voltage on opposite planes. Set relative permittivity in Materials. The loss tangent applies to all regions. This steady model neglects magnetic induction and wave propagation.</p>
+            </>}
+          </Group>
+        )}
         {!p.transient && ["heat","joule"].includes(p.physics) && (
           <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
             <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
@@ -229,6 +242,20 @@ export function VolumePhysics({ state }: { state: Props }) {
               <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
               <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
               <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>
+              <Check label="Face pressure" value={p.structural.pressure !== undefined} onChange={enabled => edit(d => {
+                const solid = d.structural!;
+                if (enabled) {
+                  solid.pressure = 1;
+                  solid.loadedFace = solid.clamp[0] + (solid.clamp.endsWith("min") ? "_max" : "_min");
+                } else {
+                  delete solid.pressure;
+                  delete solid.loadedFace;
+                }
+              })}/>
+              {p.structural.pressure !== undefined && <>
+                <Choice label="Loaded face" value={p.structural.loadedFace!} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.loadedFace = v)}/>
+                <NumberBox label="Pressure" unit="MPa" min={-1e6} max={1e6} help="Positive pressure acts inward. Negative pressure pulls outward." value={p.structural.pressure} onChange={v => edit(d => d.structural!.pressure = v)}/>
+              </>}
             </>}
           </Group>
         )}

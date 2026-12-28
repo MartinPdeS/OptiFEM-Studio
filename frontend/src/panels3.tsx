@@ -113,7 +113,7 @@ export function Boundaries({
             )}
             {k === "terminal" ? (
               <NumberBox
-                label="Terminal bias"
+                label={p.ac ? "Peak voltage" : "Terminal bias"}
                 unit="V"
                 value={p.voltage}
                 help="Set the potential on the terminal relative to ground."
@@ -448,6 +448,8 @@ export function parameters(p: Volume) {
   if (!p.equations && p.physics === "scattering" && p.irradiance !== undefined)
     values.irradiance = [p.irradiance, "W/m²"];
   if (!p.equations && contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
+  if (p.ac) values.frequency = [p.ac.frequency, "Hz"];
+  if (p.structural?.pressure !== undefined) values.pressure = [p.structural.pressure, "MPa"];
   if (!p.equations && contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
   p.items.forEach((s, i) => {
     if (!s.bindings?.[0]) values["size" + i] = [s.size[0], "µm"];
@@ -502,7 +504,9 @@ export function variants(p: Volume, study: Series):Volume[] {
       s.size[0] = v;
       if (s.kind === "cylinder" || s.kind === "sphere") s.size[1] = v;
       if (s.kind === "sphere") s.size[2] = v;
-    } else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
+    } else if (key === "frequency" && d.ac) d.ac.frequency = v;
+    else if (key === "pressure" && d.structural) d.structural.pressure = v;
+    else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
     return prepare(d);
   });
 }

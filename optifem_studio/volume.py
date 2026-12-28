@@ -13,7 +13,7 @@ from ._resources import ScatteringBudget, available_memory
 from OptiFEM.fullwave import plan_tem_solver, solve_maxwell_3d
 from .thermal_history import thermal_history
 from .mesh import fitted_mesh, scattering_size, triple
-from OptiFEM.multiphysics import CurrentSolver, ElectrostaticSolver, ThermalSolver
+from OptiFEM.multiphysics import VACUUM_PERMITTIVITY, CurrentSolver, ElectrostaticSolver, ThermalSolver
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -64,6 +64,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     started = perf_counter()
     mode = "heat" if "equations" in project else project["physics"]
     transient = project.get("transient")
+    if project.get("ac") is not None and (
+        not isinstance(project["ac"], dict)
+        or mode != "joule"
+        or transient is not None
+        or project.get("feedback") is not None
+    ):
+        raise ValueError("AC heating requires steady Joule heating without resistivity feedback.")
     if transient is not None and (
         not isinstance(transient, dict) or mode not in ("heat", "joule") or "equations" in project
     ):
@@ -135,6 +142,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     elif guide_plan or cpu_plan or guided:
         available, _ = available_memory()
         allowance = 32768 if guide_plan else 6144 if project.get("structural") is not None else 4096
+        if project.get("ac") is not None:
+            allowance += 8192
         # Reserve space for the retained forward response during reverse excitation.
         if guided:
             # Port eigensystems and sparse direct fill require extra headroom.
@@ -302,6 +311,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         estimate = resources.estimate(cells=len(labels), unknowns=unknowns, solver=solver)
         if solve and estimate["warning"]:
             raise ValueError(estimate["warning"])
+    if project.get("ac") is not None and len(labels) > 120000:
+        raise ValueError("Use at most 120,000 tetrahedra for direct AC conduction.")
     if project.get("structural") is not None and mode in ("heat", "joule") and len(labels) > 120000:
         raise ValueError("Mesh preview exceeds 120,000 tetrahedra for thermal expansion.")
     keep = np.zeros(len(points), dtype=bool)
@@ -413,6 +424,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         # Direct sparse fill varies with topology, so this is not a bound.
         available, _ = available_memory()
         allowance = 4096 if large else 8192
+        if project.get("ac") is not None:
+            allowance += 8192
         if project.get("structural") is not None:
             allowance += 2048
         estimate = 128 + (len(cells) * allowance + 1048575) // 1048576
@@ -1037,7 +1050,57 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             heat.add_heat_source(power_density=absorbed)
             metrics.append(["Imported heat (W)", float(absorbed @ mesh.measures)])
 
-    if mode in ("static", "current", "joule"):
+    ac = project.get("ac")
+    if ac is not None:
+        try:
+            from OptiFEM.field_loads import ac_conduction
+        except ImportError as exc:
+            raise ValueError("AC heating requires an OptiFEM build with field loads.") from exc
+
+        axis = project["electrodes"]
+        if axis not in ("x", "y", "z"):
+            raise ValueError("Choose an electrode axis.")
+        terminal = contacts.get("terminal", axis + "_min")
+        ground = contacts.get("ground", axis + "_max")
+        if (
+            not isinstance(terminal, str)
+            or not isinstance(ground, str)
+            or not any({terminal, ground} == {a + "_min", a + "_max"} for a in "xyz")
+        ):
+            raise ValueError("AC electrodes require separate bounding planes.")
+        if progress:
+            progress(stage="AC conduction")
+        response = ac_conduction(
+            mesh=mesh,
+            frequency=_number(value=ac.get("frequency"), low=1e-12),
+            conductivity=coefficient(key="sigma", low=0),
+            permittivity=VACUUM_PERMITTIVITY * coefficient(key="eps"),
+            loss_tangent=_number(value=ac.get("lossTangent", 0), low=0),
+            terminals={terminal: _number(value=project["voltage"]), ground: 0},
+        )
+        heat.add_heat_source(power_density=response.heating)
+        display(name="Potential amplitude", unit="V", values=abs(response.potential), nodal=True)
+        display(name="Potential phase", unit="rad", values=np.angle(response.potential), nodal=True)
+        display(
+            name="Electric field RMS", unit="V/m", values=np.linalg.norm(response.electric_field, axis=1) / np.sqrt(2)
+        )
+        display(
+            name="Current density RMS",
+            unit="A/m²",
+            values=np.linalg.norm(response.current_density, axis=1) / np.sqrt(2),
+        )
+        display(name="Cycle-averaged heating", unit="W/m³", values=response.heating)
+        current = abs(response.currents[terminal])
+        metrics.extend(
+            [
+                ["Active power (W)", float(response.complex_power.real)],
+                ["Reactive power (var)", float(response.complex_power.imag)],
+                ["Terminal current RMS (A)", float(current / np.sqrt(2))],
+            ]
+        )
+        if current:
+            result["currentImbalance"] = float(100 * abs(sum(response.currents.values())) / current)
+    elif mode in ("static", "current", "joule"):
         if progress:
             progress(stage="Electrostatics" if mode == "static" else "DC conduction")
         electric = (
@@ -1087,7 +1150,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         )
         if properties:
             metrics.append(["Peak liquid fraction", float(properties["Liquid fraction"][1].max())])
-    elif mode in ("static", "current", "joule"):
+    elif ac is None and mode in ("static", "current", "joule"):
         if mode == "joule" and project.get("feedback") is not None:
             from OptiFEM.feedback import electrothermal
 
@@ -1190,6 +1253,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}" + (
             " · Two-level Schwarz" if backend == "schwarz" else ""
         )
+        if ac is not None:
+            result["compute"] = "AC direct / Heat " + result["compute"]
         mismatch = heat.boundary_error(values=thermal.values)
         if mismatch is not None:
             result.setdefault("boundaryError", {})["K"] = mismatch
@@ -1226,7 +1291,16 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
                 clamp=structural["clamp"],
                 **({"method": "cg", "workers": workers} if iterative else {}),
             )
+            loads = {}
+            if "pressure" in structural:
+                face = structural.get("loadedFace")
+                if face not in [a + b for a in "xyz" for b in ("_min", "_max")] or face == structural["clamp"]:
+                    raise ValueError("Choose a pressure face different from the clamp.")
+                pressure = _number(value=structural["pressure"], low=-1e6, high=1e6) * 1e6
+                normal = np.eye(3)["xyz".index(face[0])] * (1 if face.endswith("max") else -1)
+                loads[face] = -pressure * normal
             deformation = solid.solve(
+                tractions=loads,
                 temperature_change=thermal.values[mesh.cells].mean(axis=1) - project["temperature"],
                 expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4) * 1e-6,
             )
@@ -1236,6 +1310,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
                 name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
             )
             result["displacementNm"] = motion[keep].tolist()
+            if loads:
+                metrics.append(["Clamp reaction (N)", float(np.linalg.norm(deformation.reactions.sum(axis=0)))])
             display(name="Von Mises stress", unit="MPa", values=deformation.von_mises * 1e-6)
             metrics.extend(
                 [

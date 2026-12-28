@@ -521,6 +521,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }, [light]);
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
+    if (next.transient || next.equations || next.physics !== "joule" || next.feedback !== undefined) delete next.ac;
     if (next.transient || next.equations || !["joule","heat"].includes(next.physics)) delete next.structural;
     if (next.items.filter(item=>item.op==="layer").length<2) delete next.particleForces;
     const ready = prepare(next);

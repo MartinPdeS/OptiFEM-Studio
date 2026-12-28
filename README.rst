@@ -275,7 +275,7 @@ domain to check sensitivity to the outer boundary.
 
 The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
 publishes the test inputs, limits and measurements. The following
-snapshot covers **OptiFEM 0.34.0**. Studio 0.33 uses the 0.37 engine series.
+snapshot covers **OptiFEM 0.34.0**. Studio 0.34 uses the 0.38 engine series.
 
 .. list-table::
    :header-rows: 1
@@ -329,7 +329,7 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 
 **STEP requirements.** Install the engine's CAD extra in the same
 environment as Studio with
-``python -m pip install "OptiFEM[cad]>=0.37.0,<0.38"``.
+``python -m pip install "OptiFEM[cad]>=0.38.0,<0.39"``.
 
 **Check a STEP assembly.** In the 3D editor, choose **Geometry →
 Assembly → Choose STEP file**. Use trusted, self-contained text

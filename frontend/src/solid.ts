@@ -38,7 +38,8 @@ export type Volume = {
   hp?: boolean;
   deposition?:{shape:Vec;samples:number[];watts:number};
   bisections?: {mesh:string; cells:number[] | "all"; metric?:number[][]}[];
-  structural?: {young:number; poisson:number; expansion:number; clamp:string};
+  ac?: {frequency:number; lossTangent:number};
+  structural?: {pressure?:number; loadedFace?:string; young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;

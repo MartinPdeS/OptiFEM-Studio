@@ -40,7 +40,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
         ? ["n", "loss", "k"]
         : ["n", "loss"]
       : p.physics === "joule"
-        ? ["sigma", "k"]
+        ? p.ac ? ["sigma","eps","k"] : ["sigma", "k"]
         : p.physics === "heat"
           ? ["k"]
           : p.physics === "static"

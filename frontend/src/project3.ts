@@ -179,6 +179,17 @@ export function contactLayer(p: Volume, target: Extract<BoundaryTarget, {body: s
 export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
+  if (p.ac && (!(p.ac.frequency > 0) || !(p.ac.lossTangent >= 0) || p.physics !== "joule" || p.transient || p.feedback !== undefined))
+    issues.push({mode:"Physics",message:"Use steady Joule heating, positive frequency and a nonnegative loss tangent."});
+  if (p.ac) {
+    const source = boundary(p,"terminal"), ground = boundary(p,"ground");
+    if (typeof source !== "string" || typeof ground !== "string" || source[0] !== ground[0] || source === ground)
+      issues.push({mode:"Physics",message:"Use opposite bounding planes for AC electrodes."});
+  }
+  if (p.ac && r && r.cells.length > 120000)
+    issues.push({mode:"Mesh",message:"Coarsen to 120,000 tetrahedra or fewer for AC conduction."});
+  if (p.structural?.pressure !== undefined && (!p.structural.loadedFace || p.structural.loadedFace === p.structural.clamp))
+    issues.push({mode:"Physics",message:"Choose a pressure face different from the fixed face."});
   if (p.structural && r && r.cells.length > 120000)
     issues.push({mode:"Mesh",message:"Thermal expansion supports 120,000 tetrahedra. Coarsen the mesh or disable expansion."});
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
@@ -211,7 +222,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
       issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
     const required: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"transition">[] =
       p.physics === "joule"
-        ? ["k", "sigma"]
+        ? p.ac ? ["k","sigma","eps"] : ["k", "sigma"]
         : p.physics === "heat"
           ? ["k"]
           : p.physics === "wave" || p.physics === "scattering"
@@ -221,7 +232,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
             : p.physics === "static"
               ? ["eps"]
               : ["sigma"];
-    if (required.some((k) => m.mat[k] <= 0))
+    if (required.some((k) => p.ac && k === "sigma" ? m.mat[k] < 0 : m.mat[k] <= 0))
       issues.push({ mode: "Materials", message: "Check " + m.name + " properties.", item: i });
   }
   if (p.physics === "scattering") {

@@ -248,7 +248,9 @@ export function studyMetrics(base: Model) {
       known.push("Final peak temperature (K)", "Peak over time (K)");
       if(base.media?.some(m=>m.mat.transition)) known.push("Peak liquid fraction");
     } else if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
-    if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
+    if (base.ac) known.push("Active power (W)", "Reactive power (var)", "Terminal current RMS (A)");
+    else if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
+    if (base.structural?.pressure !== undefined) known.push("Clamp reaction (N)");
     if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
     if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
   } else {

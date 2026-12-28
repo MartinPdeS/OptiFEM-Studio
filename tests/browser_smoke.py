@@ -3916,3 +3916,20 @@ def test_turbulent_and_melting_examples(*, page):
     assert page.get_by_label("Thermal transition", exact=True).is_checked()
     page.locator(".bar .primary").click()
     page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+
+
+def test_ac_wall_loading(*, page):
+    """Solve peak-voltage heating under pressure, then inspect the complex and structural outputs."""
+    page.goto(url + "&example=Perforated%20bridge")
+    page.locator("[data-view=physics]").click()
+    page.get_by_text("AC heating", exact=True).click()
+    page.get_by_label("Frequency", exact=True).fill("1000000")
+    page.get_by_text("Thermal expansion", exact=True).click()
+    page.get_by_text("Face pressure", exact=True).click()
+    assert page.get_by_label("Pressure", exact=True).input_value() == "1"
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    fields = page.locator(".field-list")
+    fields.get_by_role("button", name="Potential phase").click()
+    fields.get_by_role("button", name="Von Mises stress").click()
+    page.get_by_role("button", name="Deformation", exact=True).click()

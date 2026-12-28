@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Solve AC Joule heating in steady 3D models and combine thermal expansion with face pressure. Sweep frequency or pressure and inspect active power, reactive power and clamp reaction.
+- Add a theory guide covering the Maxwell waveguide formulation and simplify documentation navigation.
+
 ## [0.33.0] - 2026-12-28
 
 - Start with six guided examples or draw a first region or solid directly in a blank project.
