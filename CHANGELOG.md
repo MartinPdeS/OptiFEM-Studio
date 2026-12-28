@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-28
+
 - Start with six guided examples or draw a first region or solid directly in a blank project.
 - Group desktop navigation by task, preview material properties in search results, track the mesh budget and filter solved fields by name or unit.
 
@@ -342,7 +344,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.33.0
 [0.32.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.32.0
 [0.31.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.31.0
 [0.30.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.30.0
