@@ -426,3 +426,94 @@ conducting-guide mode benchmark. Compare the geometry, material inputs,
 boundary conditions and measured quantity before comparing numbers.
 The link identifies related evidence. It does not certify the example
 or a modified model.
+
+Turbulent cooling plate
+-----------------------
+
+Open **Turbulent cooling plate**, solve, and select **Temperature**.
+Water enters at a bulk temperature of 340 K. A heat flux of −40 kW/m²
+on each wall removes 3.2 kW per metre of span over the 40 mm channel.
+The bulk temperature falls by about 0.04 K. The wall is colder than the
+bulk. The reported wall temperature comes from the resolved wall profile,
+while the field plot shows triangle averages.
+
+#. Under **Physics → Transport**, vary **Turbulent Pr** from 0.7 to 1.1.
+   Compare **Outlet wall temperature** and **Nusselt number**.
+#. Keep the inlet, wall flux and friction Reynolds number fixed. Verify
+   that the mean outlet temperature stays the same. The energy balance
+   sets the bulk rise independently of turbulent diffusivity.
+#. Select **Cess** instead of **k–ω SST**. Compare speed, pressure drop
+   and Reynolds shear. The same wall stress need not give the same speed.
+
+Both closures assume thermally and hydrodynamically developed flow in a
+smooth, empty channel. The imposed inlet value is a velocity-weighted mean.
+The transverse temperature profile is already present at the inlet.
+The hydraulic diameter is twice the full gap. The thermal model omits
+property feedback, entrance effects, axial diffusion and viscous heating.
+
+Duct closure comparison
+-----------------------
+
+Open **Duct closure comparison**, solve and play the first 4 ms of flow
+through an 80 µm deep duct. At Reynolds number 20 this is a laminar
+control. Under **Materials → Viscosity model**, compare **LES · WALE**
+with **LES · Smagorinsky**. Check **Final peak eddy viscosity ratio**
+and **Final pressure drop**. Repeat on a finer grid. The wall-adapting closure uses
+the symmetric traceless part of the squared velocity gradient and the cube
+root of cell volume as filter width. Compare **Constant** on the same
+geometry. A coarse startup calculation illustrates the closure controls.
+It cannot establish convergence of turbulence statistics.
+
+Two-stage signal spread
+-----------------------
+
+Open **Physics → Edit equations** in either editor. The field diagram
+shows the linear coefficients on the left side of each equation. Select
+**Pump** on the row pointing to **Signal**. Its negative coefficient
+adds a positive source proportional to Pump. Set it to zero to decouple
+the fields. The separate nonlinear source editor accepts dimensionless
+fields and rates. Connections in expressions are entered in that editor.
+
+Select **Transient** to add storage times the time derivative to each
+equation. Choose a positive storage coefficient and an initial value per
+field. Duration in seconds and the number of backward Euler steps apply
+to the whole system. The solver returns the final fields. Repeat at
+twice the step count to estimate time discretization error. Use **Create
+Study** to compare integration durations or storage coefficients.
+
+For a reference calculation, select **Two-field exchange** and choose
+**Replace draft**. With insulated walls the two uniform fields start at
+1 and 0, and their sum remains one. After 1 ms the exact difference is
+exp(−2). With 40 implicit steps the discrete difference is 1.05⁻⁴⁰.
+Applying a template replaces the equation draft, preserving the geometry.
+
+Tracer capture wall
+-------------------
+
+Open **Tracer capture wall** and choose **+Y** on the boundary map.
+Exchange imposes D ∇u · n = h (ambient − u). Ambient is zero and
+h is 0.002 m/s. Increase h to remove more tracer, or select **Flux**
+and enter zero for an impermeable diffusive boundary. The imposed
+condition applies to the diffusive term. Account for advective transport
+separately when checking total flux.
+
+Melting fuse film
+-----------------
+
+Open **Melting fuse film**, select **Materials → Resistive film**, and
+inspect **Thermal transition**. The transition spans 295–301 K with
+8 MJ/m³ of latent heat. At 2.6 V the supplied model reaches about 299 K
+and a maximum cell liquid fraction near 0.69 after 100 ns. Disable latent
+storage by setting **Latent heat** to zero and compare the temperature
+rise. Keep the conductivity ratios fixed to isolate storage.
+
+The reversible liquid fraction is a cubic smoothstep through the interval.
+Each implicit step uses the enthalpy change between the previous and
+trial cell temperatures. Conductivity includes the linear temperature
+slope, the phase multiplier and a separate exponential relaxation from
+unity toward **Aged k / initial k**. A zero relaxation time disables
+ageing. Only temperature has playback. Conductivity and phase are final
+cell fields, and the peak fraction metric uses cell values before nodal
+averaging. Check mesh and time refinement before interpreting peaks.
+This example uses illustrative properties and omits fluid motion, rupture,
+hysteresis and changes in electrical connectivity.

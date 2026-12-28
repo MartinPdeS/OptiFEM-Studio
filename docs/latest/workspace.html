@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Workspace and project files &#8212; OptiFEM Studio 0.32.0 documentation</title>
+    <title>Workspace and project files &#8212; OptiFEM Studio 0.33.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=5461fa55"></script>
+    <script src="_static/documentation_options.js?v=30ae2a11"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -50,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.32.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.33.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.32.0" />
+  <meta name="docsearch:version" content="0.33.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -490,6 +490,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
 <li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
 </ul></div>
@@ -666,14 +667,21 @@ Large series consume memory. Remove unneeded runs in <strong>Runs</strong>.</p>
 <section id="build-a-coupled-study">
 <h2>Build a coupled study<a class="headerlink" href="#build-a-coupled-study" title="Link to this heading">#</a></h2>
 <p>Start a blank cross section or a blank volume. Open <strong>Physics →
-Custom equations</strong>. Each row describes a steady scalar field on the shared
+Custom equations</strong>. Each row describes a steady or transient scalar field on the shared
 linear mesh. For field <span class="math notranslate nohighlight">\(u_i\)</span> and scalar test function <span class="math notranslate nohighlight">\(t\)</span>,
-Studio assembles</p>
+Studio assembles the steady terms below.</p>
 <div class="math notranslate nohighlight">
 \[\int_\Omega D_i \nabla t \cdot \nabla u_i +
 t \left( b_i \cdot \nabla u_i + a_i u_i +
 \sum_{j\ne i} c_{ij} u_j \right)\,d\Omega
 = \int_\Omega t f_i\,d\Omega + \int_{\Gamma_N} t g_i\,d\Gamma .\]</div>
+<p>For <strong>Transient</strong>, Studio adds the storage term
+<span class="math notranslate nohighlight">\(\int_\Omega t s_i \partial_t u_i\,d\Omega\)</span> on the left.
+Set a shared duration in seconds and a positive storage coefficient per field.
+Adaptive checks double the time steps on the last mesh and compare the final
+fields. For <strong>Exchange</strong> boundaries, choose ambient value and positive
+transfer coefficient h. This sets <span class="math notranslate nohighlight">\(g_i=h(u_\mathrm{ambient}-u_i)\)</span>.
+See <a class="reference internal" href="examples.html"><span class="doc">Experiments in 2D and 3D</span></a> for the two-field exchange and tracer cases.</p>
 <p>Use SI coefficients even though geometry dimensions are shown in µm.
 For a dimensionless concentration, D is in m²/s, drift b in m/s,
 reaction a and coupling c in 1/s, source f in 1/s and g in m/s.

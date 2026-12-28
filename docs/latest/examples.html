@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.32.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.33.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=5461fa55"></script>
+    <script src="_static/documentation_options.js?v=30ae2a11"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
@@ -50,7 +50,7 @@
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.32.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.33.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.32.0" />
+  <meta name="docsearch:version" content="0.33.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -975,6 +975,89 @@ boundary conditions and measured quantity before comparing numbers.
 The link identifies related evidence. It does not certify the example
 or a modified model.</p>
 </section>
+<section id="turbulent-cooling-plate">
+<h2>Turbulent cooling plate<a class="headerlink" href="#turbulent-cooling-plate" title="Link to this heading">#</a></h2>
+<p>Open <strong>Turbulent cooling plate</strong>, solve, and select <strong>Temperature</strong>.
+Water enters at a bulk temperature of 340 K. A heat flux of −40 kW/m²
+on each wall removes 3.2 kW per metre of span over the 40 mm channel.
+The bulk temperature falls by about 0.04 K. The wall is colder than the
+bulk. The reported wall temperature comes from the resolved wall profile,
+while the field plot shows triangle averages.</p>
+<ol class="arabic simple">
+<li><p>Under <strong>Physics → Transport</strong>, vary <strong>Turbulent Pr</strong> from 0.7 to 1.1.
+Compare <strong>Outlet wall temperature</strong> and <strong>Nusselt number</strong>.</p></li>
+<li><p>Keep the inlet, wall flux and friction Reynolds number fixed. Verify
+that the mean outlet temperature stays the same. The energy balance
+sets the bulk rise independently of turbulent diffusivity.</p></li>
+<li><p>Select <strong>Cess</strong> instead of <strong>k–ω SST</strong>. Compare speed, pressure drop
+and Reynolds shear. The same wall stress need not give the same speed.</p></li>
+</ol>
+<p>Both closures assume thermally and hydrodynamically developed flow in a
+smooth, empty channel. The imposed inlet value is a velocity-weighted mean.
+The transverse temperature profile is already present at the inlet.
+The hydraulic diameter is twice the full gap. The thermal model omits
+property feedback, entrance effects, axial diffusion and viscous heating.</p>
+</section>
+<section id="duct-closure-comparison">
+<h2>Duct closure comparison<a class="headerlink" href="#duct-closure-comparison" title="Link to this heading">#</a></h2>
+<p>Open <strong>Duct closure comparison</strong>, solve and play the first 4 ms of flow
+through an 80 µm deep duct. At Reynolds number 20 this is a laminar
+control. Under <strong>Materials → Viscosity model</strong>, compare <strong>LES · WALE</strong>
+with <strong>LES · Smagorinsky</strong>. Check <strong>Final peak eddy viscosity ratio</strong>
+and <strong>Final pressure drop</strong>. Repeat on a finer grid. The wall-adapting closure uses
+the symmetric traceless part of the squared velocity gradient and the cube
+root of cell volume as filter width. Compare <strong>Constant</strong> on the same
+geometry. A coarse startup calculation illustrates the closure controls.
+It cannot establish convergence of turbulence statistics.</p>
+</section>
+<section id="two-stage-signal-spread">
+<h2>Two-stage signal spread<a class="headerlink" href="#two-stage-signal-spread" title="Link to this heading">#</a></h2>
+<p>Open <strong>Physics → Edit equations</strong> in either editor. The field diagram
+shows the linear coefficients on the left side of each equation. Select
+<strong>Pump</strong> on the row pointing to <strong>Signal</strong>. Its negative coefficient
+adds a positive source proportional to Pump. Set it to zero to decouple
+the fields. The separate nonlinear source editor accepts dimensionless
+fields and rates. Connections in expressions are entered in that editor.</p>
+<p>Select <strong>Transient</strong> to add storage times the time derivative to each
+equation. Choose a positive storage coefficient and an initial value per
+field. Duration in seconds and the number of backward Euler steps apply
+to the whole system. The solver returns the final fields. Repeat at
+twice the step count to estimate time discretization error. Use <strong>Create
+Study</strong> to compare integration durations or storage coefficients.</p>
+<p>For a reference calculation, select <strong>Two-field exchange</strong> and choose
+<strong>Replace draft</strong>. With insulated walls the two uniform fields start at
+1 and 0, and their sum remains one. After 1 ms the exact difference is
+exp(−2). With 40 implicit steps the discrete difference is 1.05⁻⁴⁰.
+Applying a template replaces the equation draft, preserving the geometry.</p>
+</section>
+<section id="tracer-capture-wall">
+<h2>Tracer capture wall<a class="headerlink" href="#tracer-capture-wall" title="Link to this heading">#</a></h2>
+<p>Open <strong>Tracer capture wall</strong> and choose <strong>+Y</strong> on the boundary map.
+Exchange imposes D ∇u · n = h (ambient − u). Ambient is zero and
+h is 0.002 m/s. Increase h to remove more tracer, or select <strong>Flux</strong>
+and enter zero for an impermeable diffusive boundary. The imposed
+condition applies to the diffusive term. Account for advective transport
+separately when checking total flux.</p>
+</section>
+<section id="melting-fuse-film">
+<h2>Melting fuse film<a class="headerlink" href="#melting-fuse-film" title="Link to this heading">#</a></h2>
+<p>Open <strong>Melting fuse film</strong>, select <strong>Materials → Resistive film</strong>, and
+inspect <strong>Thermal transition</strong>. The transition spans 295–301 K with
+8 MJ/m³ of latent heat. At 2.6 V the supplied model reaches about 299 K
+and a maximum cell liquid fraction near 0.69 after 100 ns. Disable latent
+storage by setting <strong>Latent heat</strong> to zero and compare the temperature
+rise. Keep the conductivity ratios fixed to isolate storage.</p>
+<p>The reversible liquid fraction is a cubic smoothstep through the interval.
+Each implicit step uses the enthalpy change between the previous and
+trial cell temperatures. Conductivity includes the linear temperature
+slope, the phase multiplier and a separate exponential relaxation from
+unity toward <strong>Aged k / initial k</strong>. A zero relaxation time disables
+ageing. Only temperature has playback. Conductivity and phase are final
+cell fields, and the peak fraction metric uses cell values before nodal
+averaging. Check mesh and time refinement before interpreting peaks.
+This example uses illustrative properties and omits fluid motion, rupture,
+hysteresis and changes in electrical connectivity.</p>
+</section>
 </section>
 
 
@@ -1042,6 +1125,11 @@ or a modified model.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#insulated-microheater">Insulated microheater</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#finite-depth-channels">Finite-depth channels</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-with-a-reference">Compare with a reference</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbulent-cooling-plate">Turbulent cooling plate</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#duct-closure-comparison">Duct closure comparison</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-stage-signal-spread">Two-stage signal spread</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tracer-capture-wall">Tracer capture wall</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#melting-fuse-film">Melting fuse film</a></li>
 </ul>
   </nav></div>
 
