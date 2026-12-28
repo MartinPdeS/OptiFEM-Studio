@@ -69,6 +69,7 @@ type Props = {
   point: Point | null;
   vertical: boolean;
   showMesh: boolean;
+  meshOpacity?: number;
   snap: boolean;
   zoom: number;
   active: boolean;
@@ -382,12 +383,13 @@ export function Drawing(props: Props) {
         }
       }
       ctx.lineWidth = 0.6;
+      const meshColor = `rgba(181,212,237,${field ? props.meshOpacity ?? 0.6 : 0.6})`;
       if (!corners || showMesh) modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
         ctx.fillStyle = field
           ? shade(normalize(field.values[i]))
           : id ? color(id - 1) : "#283b50";
-        ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : "rgba(181,212,237,.6)";
+        ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : meshColor;
         ctx.beginPath();
         ctx.moveTo(...points[a]);
         ctx.lineTo(...points[b]);
@@ -599,7 +601,7 @@ export function Drawing(props: Props) {
       const cacheable = vector?.planar && !drag && !canvas.dataset.captureRatio &&
         canvas.width * canvas.height <= 8 * 1024 * 1024;
       const key = [modelData, fieldIndex, low, high, log, props.palette, props.smoothMap,
-        showMesh, props.contours, props.contourLabels, props.outlines, props.grid,
+        showMesh, props.meshOpacity, props.contours, props.contourLabels, props.outlines, props.grid,
         css.backgroundColor, ink("grid"), ink("axis"), width, height, ratio, cx, cy, scale, p.w, p.h];
       const previous = resultLayer.current;
       let layer = cacheable && previous && key.every((value, i) => previous.key[i] === value)

@@ -133,6 +133,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.42
       field: Temperature
       display: Surface
       axis: 2

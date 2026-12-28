@@ -49,6 +49,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.42
       field: Displacement
       display: Deformation
       axis: 1

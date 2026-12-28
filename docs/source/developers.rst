@@ -72,6 +72,8 @@ default mixer view is defined as follows.
          field: Dye fraction
          display: Map
          palette: Auto
+         mesh: true
+         mesh_opacity: 0.35
    validation:
      finite_fields: true
      required_fields: [Dye fraction]
@@ -79,6 +81,14 @@ default mixer view is defined as follows.
        - name: Outlet dye mean
          expected: 0.5
          tolerance: 0.005
+
+Set ``mesh: true`` on the default plot to draw element edges over the solution
+thumbnail and the first solved view. Use ``mesh_opacity`` from 0 to 1 to
+adjust the lines (defaults of 0.6 for maps and 0.55 for 3D). This works on
+maps, slices, clips, surfaces and deformations. Surface overlays use the
+actual mesh faces even on curved solids. The separate mesh thumbnail is
+unchanged. Run ``make previews EXAMPLE="Directional coupler"`` with the
+edited model's name to refresh its images.
 
 For a volume choose ``Slice``, ``Surface``, ``Clip``, ``Isosurface`` or
 ``Deformation``, an axis (0, 1 or 2) and normalized position (0 to 1).

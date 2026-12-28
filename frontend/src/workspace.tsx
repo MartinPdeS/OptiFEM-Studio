@@ -659,6 +659,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const plot = defaultPlot(p.name);
       const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
       if (!lastField.current && retained >= 0 && plot) {
+        if (plot.mesh !== undefined) setOverlay(plot.mesh);
         recolor(plot.palette ?? "Auto");
         limits(plot.range ?? null);
       }
@@ -980,7 +981,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       contour, contourLabels, showLabels, scaleBar, showBar
     },
     PlanarCanvas: {
-      locked, tools, measure,
+      locked, tools, measure, meshOpacity: defaultPlot(p.name)?.mesh_opacity,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
       smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,

@@ -10,6 +10,8 @@ export type ExamplePlot = {
   up?: "x" | "y" | "z";
   zoom?: number;
   opacity?: number;
+  mesh?: boolean;
+  mesh_opacity?: number;
   cross?: boolean;
   density?: 4 | 6 | 9;
   paths?: boolean;

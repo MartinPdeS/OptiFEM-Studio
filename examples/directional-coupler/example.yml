@@ -96,6 +96,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.14
       field: Mode 1 · |E|²
       display: Map
       palette: Auto

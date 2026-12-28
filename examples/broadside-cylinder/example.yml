@@ -63,6 +63,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.28
       field: '|E scattered|'
       display: Slice
       axis: 2

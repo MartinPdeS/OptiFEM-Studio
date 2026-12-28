@@ -155,8 +155,13 @@ for path in sorted(library.glob("*/example.yml")):
                 or not 0 <= plot.get("level", 0.45) <= 1
             ):
                 raise ValueError("Invalid camera zoom, shell opacity or isosurface level")
-            if any(type(plot.get(key, False)) is not bool for key in ("paths", "flow", "cross")):
+            if any(type(plot.get(key, False)) is not bool for key in ("paths", "flow", "cross", "mesh")):
                 raise ValueError("Expected a boolean overlay switch")
+            if plot["display"] in ("Profile", "Isosurface") and ("mesh" in plot or "mesh_opacity" in plot):
+                raise ValueError("Mesh overlays require a map, slice, clip, surface or deformation")
+            opacity = plot.get("mesh_opacity", 1)
+            if type(opacity) not in (int, float) or not 0 <= opacity <= 1:
+                raise ValueError("Expected mesh_opacity between 0 and 1")
             if plot.get("density", 6) not in (4, 6, 9):
                 raise ValueError("Invalid streamline density")
             if "range" in plot:

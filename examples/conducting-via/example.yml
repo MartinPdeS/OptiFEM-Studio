@@ -57,6 +57,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.42
       field: Potential
       display: Surface
       axis: 2

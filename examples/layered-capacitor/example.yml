@@ -112,6 +112,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.22
       field: Electric field
       display: Map
       palette: Auto

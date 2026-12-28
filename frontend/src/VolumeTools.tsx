@@ -257,7 +257,7 @@ export function VolumeTools({ state }: { state: Props }) {
               set={(normal) => configure({ ...options, normal, cross: false })}
             />
           )}
-          {["Slice", "Clip"].includes(view) && (
+          {["Slice", "Clip", "Surface", "Deformation"].includes(view) && (
             <>
               {view === "Slice" && (
                 <label className="check">

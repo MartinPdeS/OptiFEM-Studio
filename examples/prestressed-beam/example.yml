@@ -50,6 +50,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.42
       field: First mode amplitude
       display: Surface
       axis: 1

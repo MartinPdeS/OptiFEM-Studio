@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Show mesh edges over solved fields in 50 gallery thumbnails and their initial editor views. Set `mesh` and `mesh_opacity` on an example's default plot to customize the overlay.
+- Toggle mesh edges on 3D surfaces and deformed solids in Plot settings.
+
 ## [0.35.0] - 2026-12-28
 
 - Frame 3D examples individually and show the same camera and field overlays on first solve.

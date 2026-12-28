@@ -629,6 +629,14 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
    assert.ok(figure.data.some(layer=>layer.type==="surface" && layer.triangles.length));
    assert.equal(figure.marks.some(mark=>mark.text.startsWith("Max ·")),expected);
  }
+ for (const view of ["Surface", "Slice", "Clip", "Deformation"]) {
+   const result = {...flagged, displacementNm:mesh.points.map(()=>[0,0,0])};
+   for (const opacity of [undefined, 0, 0.35, 1]) {
+     const options = {overlay:true, meshOpacity:opacity};
+     const figure = volumeFigure(preview,result,view,field,2,.25,.5,false,-1,options,[]);
+     assert.ok(figure.data.some(layer=>layer.type==="lines" && layer.points.length && layer.opacity===(opacity ?? .55)),view);
+   }
+ }
  const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
    "Streamlines",electric,0,.5,.5,false,-1,{probeSeeds:true,mobility:1e-4},[[0,0,0]]).trajectories[0];
  assert.ok(drift.points.length>4);

@@ -96,6 +96,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.22
       field: Temperature
       display: Map
       palette: Auto

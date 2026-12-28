@@ -78,6 +78,7 @@ export type VolumeState = {
     arrows: number;
     ghost?: boolean;
     shellOpacity?: number;
+    meshOpacity?: number;
     nestedLevels?: boolean;
     grid: boolean;
     frame: boolean;
@@ -243,7 +244,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
       (s.options.legendField!==undefined && typeof s.options.legendField!=="string") ||
       (s.options.legendTitle!==undefined && (typeof s.options.legendTitle!=="string"||s.options.legendTitle.length>70)) ||
-      (s.options.shellOpacity!==undefined && (!Number.isFinite(s.options.shellOpacity)||s.options.shellOpacity<0||s.options.shellOpacity>1)) ||
+      [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
       (s.options.transfer!==undefined && (!Array.isArray(s.options.transfer)||s.options.transfer.length!==3||s.options.transfer.some(v=>!Number.isFinite(v)||v<0||v>1))) ||

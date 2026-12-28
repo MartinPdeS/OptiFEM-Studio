@@ -91,6 +91,7 @@ export function volumeFigure(
     thresholdRange?: [number,number];
     log: boolean;
     overlay: boolean;
+    meshOpacity?: number;
     cross: boolean;
     sections?: number[];
     linked?: boolean;
@@ -106,7 +107,7 @@ export function volumeFigure(
   const data: Layer[] = [];
   const ink = light ? "#354563" : "#b9c9de";
 
-  const round = view === "Surface" && field?.corner ? [] : roundLayers(p);
+  const round = view === "Surface" && (field?.corner || options.overlay) ? [] : roundLayers(p);
   const surfaceView = view === "Surface";
   const size = Math.max(...p.size);
   const corners = Array.from({ length: 8 }, (_, i) => p.size.map((s, k) => s * (((i >> k) & 1) - 0.5)) as Vec);
@@ -226,6 +227,9 @@ export function volumeFigure(
       });
     });
   }
+  function addMesh(wire: Vec[]) {
+    data.push({ type: "lines", line: { width: 1, color: ink }, opacity: options.meshOpacity ?? 0.55, points: wire });
+  }
   let flaggedCells: number[] = [];
   let shell: number[][] = [];
   const whole = view === "Mesh" && options.meshView !== "Section";
@@ -254,6 +258,7 @@ export function volumeFigure(
     const faces = shells.get(r) ?? meshFaces(r, () => 1);
     shells.set(r, faces);
     data.push({type:"surface", points, triangles:faces, intensity:values, scale});
+    if (options.overlay) addMesh(meshEdges(points, faces));
   } else if (view === "Clip") {
     if (!options.crop) {
       shell = shells.get(r) ?? meshFaces(r, () => 1);
@@ -267,6 +272,7 @@ export function volumeFigure(
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
         });
+    if (surfaceView && options.overlay && surface.length) addMesh(meshEdges(points, surface));
     if (surfaceView && field?.corner && surface.length) {
       // Duplicate face vertices so adjacent elements can retain different values.
       const indices = surface.flatMap((f) => f.slice(0, 3));
@@ -458,16 +464,11 @@ export function volumeFigure(
             line: { color: "#fff", width: 3 },
           });
       }
-      if (options.overlay)
-        data.push({
-          type: "lines",
-          line: { width: 1, color: ink },
-          opacity: 0.55,
-          points: wire,
-        });
+      if (options.overlay) addMesh(wire);
       if (view === "Slice" && !normal && options.cross)
         for (const d of [0, 1, 2].filter((k) => k !== axis)) {
           const cut = section(r, values, d, ((options.sections?.[d]??.5)-.5)*p.size[d], false, [], field?.corner);
+          if (options.overlay) addMesh(cut.wire);
           data.push({
             type: "surface",
             points: cut.vertices,

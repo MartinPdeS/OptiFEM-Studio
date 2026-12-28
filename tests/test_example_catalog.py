@@ -14,7 +14,7 @@ import optifem_studio
 root = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("change", ["model", "plot", "image", "study", "metric", "camera", "parallel", "density", "zoom"])
+@pytest.mark.parametrize("change", ["model", "plot", "image", "study", "metric", "camera", "parallel", "density", "zoom", "mesh", "mesh_opacity"])
 def test_stale_catalog(tmp_path, change):
     """A changed definition or image must not pass the offline build check."""
     target = tmp_path / "thermal-vias"
@@ -40,6 +40,10 @@ def test_stale_catalog(tmp_path, change):
         plot["direction"] = [0, 0, 1]
     elif change == "density":
         plot["density"] = 0
+    elif change == "mesh":
+        plot["mesh"] = "false"
+    elif change == "mesh_opacity":
+        plot["mesh_opacity"] = 1.1
     elif change == "zoom":
         plot["zoom"] = 0
     else:
@@ -53,6 +57,9 @@ def test_stale_catalog(tmp_path, change):
         text=True,
     )
     assert result.returncode
+    if change in {"mesh", "mesh_opacity"}:
+        assert ("boolean overlay" if change == "mesh" else "Expected mesh_opacity") in result.stderr
+        return
     if change in {"parallel", "density", "zoom"}:
         assert {"parallel": "parallel to up", "density": "Invalid streamline density", "zoom": "Invalid camera zoom"}[change] in result.stderr
         return

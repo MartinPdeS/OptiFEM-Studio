@@ -48,6 +48,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.28
       field: Speed
       display: Slice
       axis: 1

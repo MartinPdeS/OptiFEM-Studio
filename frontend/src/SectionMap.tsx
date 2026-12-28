@@ -14,6 +14,7 @@ export function SectionMap({
   probes,
   place,
   overlay,
+  meshOpacity,
   contours,
   log,
 }: {
@@ -24,6 +25,7 @@ export function SectionMap({
   probes: Vec[];
   place?: (point: Vec) => void;
   overlay: boolean;
+  meshOpacity?: number;
   contours?: boolean;
   log: boolean;
 }) {
@@ -89,7 +91,7 @@ export function SectionMap({
           start = false;
         }
         ctx.lineWidth = 0.65;
-        ctx.strokeStyle = "rgba(210,230,250,.55)";
+        ctx.strokeStyle = `rgba(210,230,250,${meshOpacity ?? 0.55})`;
         ctx.stroke();
       }
       if (lines.length) {
@@ -158,7 +160,7 @@ export function SectionMap({
       resize.disconnect();
       canvas.onclick = null;
     };
-  }, [domain, figure, axis, normal, probes, place, overlay, contours, log]);
+  }, [domain, figure, axis, normal, probes, place, overlay, meshOpacity, contours, log]);
   return (
     <div>
       <canvas

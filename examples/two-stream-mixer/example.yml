@@ -138,6 +138,8 @@ visualization:
   default: solution
   plots:
     solution:
+      mesh: true
+      mesh_opacity: 0.22
       field: Dye fraction
       display: Map
       palette: Auto

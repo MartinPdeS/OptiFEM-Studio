@@ -730,6 +730,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
           });
         } else if (plot.camera) rig.focus(plot.camera);
         configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
+          overlay:plot.mesh ?? options.overlay, meshOpacity:plot.mesh_opacity,
           cross:plot.cross ?? false, density:plot.density ?? 6,
           paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
         threshold(plot.level ?? 0.45);
