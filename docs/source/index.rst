@@ -5,10 +5,11 @@ OptiFEM Studio
    :hidden:
    :maxdepth: 2
 
-   Start <getting_started>
-   User guide <guide>
+   Getting Started <getting_started>
+   User Guide <guide>
+   Theory <theory>
    Examples <examples>
-   Developers <developers>
+   Reference <developers>
 
 Choose a starting point
 -----------------------
