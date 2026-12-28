@@ -1,7 +1,7 @@
 import { InspectorCard } from "./InspectorCard";
 import { MeshSlot } from "./StudioInspector";
 import studyLimits from "../../optifem_studio/limits.json";
-import { meshPresets } from "../vendor/scientific-studio";
+import { MeshDensity } from "../vendor/scientific-studio/components";
 import { solveTiming } from "./solver";
 import type { Project } from "./model";
 import type { Volume } from "./solid";
@@ -23,21 +23,9 @@ export function MeshPresets({
   return (
     <>
       {active < 0 && !adaptive && <small>Custom density</small>}
-      <MeshSlot presets><div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
-        {meshPresets.map(({ name, path }, i) => (
-          <button key={name} type="button" data-help={hints[i]} aria-pressed={!adaptive && i === active}
-            onClick={() => { if (adaptive || i !== active) apply(i); }}>
-            <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
-              <path d={path} stroke="currentColor" fill="none" strokeWidth="1.25" />
-            </svg>
-            {name}
-          </button>
-        ))}
-        {adaptive !== undefined && <button type="button" aria-pressed={adaptive} data-help="Resolve curved surfaces and narrow gaps, then refine where fields change rapidly during Solve. Select a fixed preset to leave Adaptive." onClick={()=>{if(!adaptive)apply(4)}}>
-          <svg width="19" height="19" viewBox="-1 -1 32 32" aria-hidden="true"><path d="M0 0H30V30H0ZM0 0L30 30M0 30L30 0M0 15H30M15 0V30M0 15L15 0M0 7.5H7.5V0M0 7.5L7.5 0" fill="none" stroke="currentColor" strokeWidth="1.25"/></svg>
-          Adaptive
-        </button>}
-      </div></MeshSlot>
+      <MeshSlot presets><MeshDensity active={active} apply={apply} hints={hints} adaptive={adaptive}
+        adaptiveHelp="Resolve curved surfaces and narrow gaps, then refine where fields change rapidly during Solve. Select a fixed preset to leave Adaptive."/>
+      </MeshSlot>
     </>
   );
 }

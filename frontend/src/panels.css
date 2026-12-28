@@ -46,9 +46,6 @@
 .mesh-local{bottom:94px;padding:6px 10px;max-height:30%;overflow:auto}
 .mesh-dock:empty,.mesh-local:empty{display:none}
 .float-host :is(.mesh-dock,.mesh-local)>fieldset{padding:0;border:0;margin:0;min-width:0}
-.float-host .mesh-dock .mesh-presets{margin:0;border:none;background:transparent}
-.float-host .mesh-dock .mesh-presets.with-adaptive{grid-template-columns:repeat(5,minmax(0,1fr))}
-.float-host .mesh-dock .mesh-presets button{grid-column:auto!important; height:53px;gap:5px;font-size:12px}
 .float-host .mesh-local .refinement{margin:0;min-width:225px}
 .float-host .mesh-local .mesh-block{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0}
 .float-host .mesh-local .mesh-block h3{margin:0;font-size:12px}
@@ -62,7 +59,6 @@
 
 }
 @media(max-width:900px){
-  .float-host .mesh-dock .mesh-presets button{font-size:10px}
 }
 @media(prefers-reduced-motion:no-preference){
  .float-reopen,.mesh-dock {animation:float-in .16s ease-out}

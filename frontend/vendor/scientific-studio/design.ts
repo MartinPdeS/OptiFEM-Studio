@@ -103,7 +103,7 @@ body #viewport .studio-tool-dock:not([hidden]) {
 }
 body :is(.float-host,#viewport) .studio-tool-dock :is(button,.snap-choice) {
   display:inline-flex; flex:none; align-items:center; justify-content:center;
-  height:31px; white-space:nowrap; font-size:12px; font-weight:450;
+  height:31px; white-space:nowrap; font:450 12px system-ui;
   gap:6px; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--mute);
 }
 body :is(.float-host,#viewport) .studio-tool-dock :is(button,.snap-choice) svg {
@@ -115,7 +115,50 @@ body :is(.float-host,#viewport) .studio-tool-dock :is(button.active,button[aria-
 body :is(.float-host,#viewport) .studio-tool-dock :is(button:enabled,.snap-choice):hover {
   box-shadow:inset 0 0 0 1px var(--line);
 }
-.studio-tool-dock .snap-choice {position:relative; margin:0}
+.studio-geometry-tools,.studio-mesh-metrics {display:contents}
+body :is(.float-host,#viewport) .studio-analysis-tabs {
+  display:flex;align-items:center;width:100%;gap:3px;padding:2px 6px;background:var(--panel);
+}
+body :is(.float-host,#viewport) .studio-analysis-tabs > button {margin-right:24px}
+body :is(.float-host,#viewport) .studio-analysis-tabs nav {
+  display:flex;flex:1;align-items:center;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:thin;
+}
+body :is(.float-host,#viewport) .studio-analysis-tabs button {
+  display:flex;flex:none;align-items:center;justify-content:center;gap:4px;
+  height:30px;white-space:nowrap;font:450 12px system-ui;padding:0 9px;border:0;border-radius:5px;
+  color:var(--mute);background:transparent;
+}
+body :is(.float-host,#viewport) .studio-analysis-tabs button:hover {background:var(--raised);color:var(--ink)}
+body :is(.float-host,#viewport) .studio-analysis-tabs nav button[aria-expanded=true] {
+  color:var(--blue);background:color-mix(in srgb,var(--blue) 16%,var(--panel));
+}
+.studio-analysis-tabs > button[aria-expanded=false] svg {transform:rotate(180deg)}
+body :is(.float-host,#viewport) .studio-tool-dock .snap-choice {position:relative;margin:0 0 0 -4px;padding:0 3px}
+body :is(.float-host,#viewport) .mesh-presets {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(60px,1fr);
+  gap:3px;overflow-x:auto;scrollbar-width:thin;margin:0;
+}
+body :is(.float-host,#viewport) .mesh-presets button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-width:0;height:54px;padding:5px 0;background:transparent;color:var(--mute);
+  font:450 11px system-ui;white-space:nowrap;border:0;border-radius:6px;
+}
+body :is(.float-host,#viewport) .mesh-presets button:is(:hover,[aria-pressed=true]) {
+  color:var(--blue);background:var(--tint);
+}
+body :is(.float-host,#viewport) .mesh-presets button[aria-pressed=true] {
+  box-shadow:inset 0 0 0 1px var(--blue);
+}
+body :is(.float-host,#viewport) .studio-mesh-metrics button {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  height:31px;padding:0 8px;white-space:nowrap;font:450 12px system-ui;
+  border:0;border-radius:6px;background:transparent;color:var(--mute);
+}
+body :is(.float-host,#viewport) .studio-mesh-metrics button:hover {background:var(--raised);color:var(--ink)}
+body :is(.float-host,#viewport) .studio-mesh-metrics button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--blue) 16%,var(--panel));color:var(--blue);
+  box-shadow:inset 0 0 0 2px var(--blue);
+}
 .studio-tool-dock .snap-choice:focus-within {outline:2px solid var(--blue)}
 .studio-tool-dock .snap-choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .studio-tool-dock .grow {display:none}

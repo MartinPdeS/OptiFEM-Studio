@@ -14,9 +14,9 @@
     "version": "0.4.1",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "cd86ccb238ab1ce396aa57e177ff785aac26fe8374a004b36cb22d3fdb18d69b",
-      "vendor/scientific-studio/design.ts": "c6951529789192d2ebf97aa2db5c59d952bc9bcee7bd30fb8247dc4d3e7cc559",
-      "vendor/scientific-studio/index.ts": "6eefcb8063557ba7b62d9ab29f28c956ad71c499e32bebc556cd66051cbb3576",
+      "vendor/scientific-studio/components.tsx": "4fc09ca6f88bc882dba2050ed674ac79357d1e6ef7c7927e486cc522bae392d4",
+      "vendor/scientific-studio/design.ts": "971587d3ec4b4e02cc0dd02fcf60bd1ffaa3ef31f6d60df3e9397135b20fc289",
+      "vendor/scientific-studio/index.ts": "49f62f6f73fd361f676f0dd67847dd445a5164b9b9d3a9ead23e644852971003",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

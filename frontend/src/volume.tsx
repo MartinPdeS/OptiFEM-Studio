@@ -1,4 +1,5 @@
-import { HistoryButtons, ScientificViewport } from "../vendor/scientific-studio/components";
+import { viewportDefaults } from "../vendor/scientific-studio";
+import { HistoryButtons, ScientificViewport, type MeshMetric } from "../vendor/scientific-studio/components";
 import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
 import {attachedStudies,defaultPlot} from "./exampleData";
@@ -65,9 +66,7 @@ import { roundLayers } from "./surfaces";
 import { volumeFigure } from "./volumeView";
 import "./volume.css";
 
-const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
-
-function meshDisplay(saved?: string): keyof typeof meshDisplays {
+function meshDisplay(saved?: string): MeshMetric {
   if (saved === "poor") return "quality";
   return saved === "size" || saved === "quality" ? saved : "wire";
 }
@@ -286,8 +285,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       overlay: false,
       cross: false,
       arrows: 0,
-      grid: true,
-      frame: false,
+      grid: viewportDefaults.grid,
+      frame: viewportDefaults.frame,
       paths: true,
       local: true,
       camera: "iso",
@@ -407,8 +406,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const renderedLevel = useDeferredValue(level);
   const above = useMemo(()=>view==="Isosurface" && result && field ?
     volumeAbove(result,field,levelMin+renderedLevel*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,renderedLevel]);
-  const [designGrid, setDesignGrid] = useState(false);
-  const gridVisible = mode === "Geometry" ? designGrid : viewing ? !!options.resultGrid : options.grid;
+  const [designGrid, setDesignGrid] = useState<boolean>(viewportDefaults.grid);
+  const gridVisible = mode === "Geometry" ? designGrid : viewing ? (options.resultGrid ?? viewportDefaults.grid) : options.grid;
   const isolines = method!=="raw" && (options.isolines ?? (field?.name==="Temperature" || field?.name==="Potential"));
   const useLog = log && !signed && min>0 && (!extent || extent[0]>0);
   const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
@@ -1155,7 +1154,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     VolumeTools: {
       light,
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
-      snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
+      snapping, draft, showAssembly, boundaries, activeContact, layers, scope, quality,
       qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
       direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,

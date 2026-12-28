@@ -1,3 +1,4 @@
+import { viewportDefaults } from "../vendor/scientific-studio";
 import { useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { CameraPath } from "./CameraPath";
@@ -20,7 +21,7 @@ import type { useVolumeWorkspace } from "./volume";
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeCanvas"];
 
 export function VolumeCanvas({ state }: { state: Props }) {
-  const [perspective, project] = useState(false);
+  const [perspective, project] = useState<boolean>(viewportDefaults.perspective);
   const {
     canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
     wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,

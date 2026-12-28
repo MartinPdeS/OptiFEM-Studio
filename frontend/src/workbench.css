@@ -859,7 +859,6 @@ label.number > div > input:not([type="checkbox"]) {
 .flow-scale i {width:clamp(54px,15vw,230px);height:8px;border-radius:3px}
 .flow-empty,.flow-pin {top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:6px 12px;border-radius:5px}
 .flow-pin {color:#182234;background:#ffcb63;padding:3px 6px}
-.cad-tools {display:contents;}
 
 /* A changing sign, exponent or unit must never move a slider under the pointer. */
 .vol .v-controls input[type="range"] + span,
@@ -898,15 +897,11 @@ label.number > div > input:not([type="checkbox"]) {
 .display-tools {display:flex;align-items:center;gap:15px;padding:7px 12px;overflow:auto;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px;flex-shrink:0}
 .display-tools label {display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--mute)}
 .display-tools input[type=range] {width:clamp(72px,8vw,128px);accent-color:var(--accent)}
-.work3 .v-tools:has(.cad-tools:disabled) .cad-tools {display:none}
 
 /* The interactive scale covers the static legend retained for image exports. */
 .work2 .plots { position:relative }
 .work3 .v-canvas:has(.live-scale) .flow-scale {visibility:hidden;pointer-events:none}
 .results-drawer {border-top:1px solid var(--line);background:var(--panel);flex:none;font-size:12px}
-.results-drawer nav {display:flex;gap:4px;overflow:auto;padding:2px 8px;align-items:center}
-.results-drawer nav button {padding:0 10px;white-space:nowrap;color:var(--mute);font-size:12px;height:30px}
-.results-drawer nav button[aria-expanded=true] {color:var(--blue);background:var(--raised)}
 .drawer-body {max-height:clamp(125px,25vh,260px);overflow:auto;border-top:1px solid var(--line);padding:8px 16px}
 .drawer-body:has(.profile){padding:0}
 .drawer-body .group,.drawer-body .measure3 {margin:0;padding:0;border:0}
@@ -933,7 +928,6 @@ label.number > div > input:not([type="checkbox"]) {
 .split-line input::-moz-range-thumb {background:var(--blue);border:2px solid white;width:20px;height:30px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
 .vol .plane-grip {position:absolute;left:10px;z-index:3;background:var(--panel);border:1px solid var(--line);color:var(--blue);cursor:ns-resize;touch-action:none;transform:translateY(-50%);height:34px;width:24px;padding:0}
 @media(max-width:650px){
- .results-drawer nav button {padding:0 6px}
 }
 
 .work3 .v-canvas:has(.live-scale) .plots3 strong {bottom:50px}

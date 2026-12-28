@@ -1,4 +1,4 @@
-import { palettes } from "./index";
+import { palettes, meshPresets } from "./index";
 import { createPortal } from "react-dom";
 import {displayQuantity,parseQuantity} from "./index";
 import {useEffect,useMemo,useRef,useState,type Ref} from "react";
@@ -98,23 +98,73 @@ export function GeometryButton({ name, pressed, help, disabled, onClick }: {
   );
 }
 
-export function GeometryTools({ tools, snap, onSnap }: {
-  tools: Array<Parameters<typeof GeometryButton>[0]>;
-  snap: { value: string; options: string[]; help: string };
-  onSnap: (value: string) => void;
-}) {
-  return <>
-    {tools.map(tool => <GeometryButton key={tool.name} {...tool} />)}
-    <label className="snap-choice" data-active={snap.value !== "Off"} data-help={snap.help}>
-      <Magnet aria-hidden="true" />
-      <span>{snap.value === "Off" ? "Snap" : snap.value}</span>
-      <ChevronDown aria-hidden="true" />
+type GeometryMode = "select" | "translate" | "scale" | "rotate";
+type GeometryProps = {
+  tool: GeometryMode;
+  selected: boolean;
+  measuring: boolean;
+  disabled?: boolean;
+  change: (tool:GeometryMode)=>void;
+  measure: (enabled:boolean)=>void;
+  snap: {enabled:boolean; toggle:()=>void; help:string; options?:string[]; value?:string; choose?:(value:string)=>void};
+  help: Record<"select"|"translate"|"scale"|"measure",string> & {rotate?:string};
+  dimensions?: {enabled:boolean; toggle:()=>void; help:string};
+  assembly?: {open:()=>void; help:string};
+};
+
+export function GeometryTools({tool,selected,measuring,disabled,change,measure,snap,help,dimensions,assembly}:GeometryProps) {
+  const active = !selected || (tool==="rotate" && !help.rotate) ? "select" : tool;
+  return <div className="studio-geometry-tools" role="group" aria-label="Geometry tools">
+    {(["select","translate","scale","rotate"] as const).map(mode=>{
+      if ((mode!=="select" && !selected) || !help[mode]) return null;
+      const names = {select:"Select",translate:"Move",scale:"Scale",rotate:"Rotate Z"} as const;
+      return <GeometryButton key={mode} name={names[mode]} help={help[mode]} disabled={disabled}
+        pressed={!measuring && active===mode} onClick={()=>{measure(false);change(mode)}}/>;
+    })}
+    <GeometryButton name="Snap" pressed={snap.enabled} onClick={snap.toggle} help={snap.help}/>
+    {snap.options && snap.choose && <label className="snap-choice" data-active={snap.enabled} data-help={snap.help}>
+      <ChevronDown aria-hidden="true"/>
       <select id="snapping" data-native="true" aria-label="Snap to" value={snap.value}
-        onChange={event => onSnap(event.target.value)}>
-        {snap.options.map(value => <option key={value} value={value}>{value === "Off" ? "Snap off" : value}</option>)}
+        onChange={event=>snap.choose?.(event.target.value)}>
+        {snap.options.map(value=><option key={value} value={value}>{value==="Off"?"Snap off":value}</option>)}
       </select>
-    </label>
-  </>;
+    </label>}
+    {selected && dimensions && <GeometryButton name="Show dimensions" pressed={dimensions.enabled}
+      onClick={dimensions.toggle} help={dimensions.help}/>}
+    <GeometryButton name="Measure" pressed={measuring} onClick={()=>measure(!measuring)} help={help.measure}/>
+    {assembly && <GeometryButton name="Assembly" onClick={assembly.open} help={assembly.help}/>}
+  </div>;
+}
+
+export const meshDisplays = {wire:"Elements",quality:"Quality",size:"Cell size"} as const;
+export type MeshMetric = keyof typeof meshDisplays;
+export function MeshMetrics({value,change,hints}:{
+  value:MeshMetric;change:(metric:MeshMetric)=>void;hints?:Partial<Record<MeshMetric,string>>
+}) {
+  return <div className="studio-mesh-metrics" role="group" aria-label="Mesh display">
+    {(Object.keys(meshDisplays) as MeshMetric[]).map(key=>
+      <button key={key} type="button" data-help={hints?.[key]} aria-pressed={value===key}
+        onClick={()=>{if(value!==key)change(key)}}>{meshDisplays[key]}</button>)}
+  </div>;
+}
+
+export function MeshDensity({active,apply,hints,adaptive,adaptiveHelp,disabled,id}:{
+  active:number;apply:(index:number)=>void;hints:string[];adaptive?:boolean;adaptiveHelp?:string;disabled?:boolean;id?:string
+}) {
+  const choices = adaptive===undefined ? meshPresets : [...meshPresets,{
+    name:"Adaptive",path:"M0 0H30V30H0ZM0 0L30 30M0 30L30 0M0 15H30M15 0V30M0 15L15 0M0 7.5H7.5V0M0 7.5L7.5 0"
+  }];
+  return <div id={id} className="mesh-presets" role="group" aria-label="Mesh density">
+    {choices.map(({name,path},i)=>{
+      const pressed = adaptive ? i===meshPresets.length : i===active;
+      return <button key={name} type="button" disabled={disabled} aria-pressed={pressed}
+        data-help={i===meshPresets.length ? adaptiveHelp : hints[i]} onClick={()=>{if(!pressed)apply(i)}}>
+        <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
+          <path d={path} stroke="currentColor" fill="none" strokeWidth="1.25"/>
+        </svg>{name}
+      </button>;
+    })}
+  </div>;
 }
 
 export function bindInspectorResize(edge: HTMLElement, panel: HTMLElement, host: HTMLElement, widthKey: string) {
@@ -635,6 +685,36 @@ export type ActivityProps = {
   ids?: Record<string, string>;
   outdated?: boolean;
 };
+export function AnalysisTabs({items,active,select,last}:{
+  items:string[]; active:string; select:(name:string)=>void; last?:string
+}) {
+  const previous = useRef("");
+  const nav = useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if (!active) return;
+    previous.current = active;
+    const bar = nav.current;
+    const button = bar?.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if (!bar || !button) return;
+    const offset = button.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    if (offset<0) bar.scrollLeft+=offset;
+    else if (offset+button.offsetWidth>bar.clientWidth) bar.scrollLeft+=offset+button.offsetWidth-bar.clientWidth;
+  },[active]);
+  const restore = last || (items.includes(previous.current) ? previous.current : items[0]);
+  const label = active ? "Collapse results" : "Show results";
+  return <div className="studio-analysis-tabs">
+    <nav ref={nav} aria-label="Measurements">
+      {items.map(name=><button type="button" key={name} aria-expanded={active===name}
+        data-help={active===name?"Minimize "+name:"Show "+name}
+        onClick={()=>select(active===name?"":name)}>{name}</button>)}
+    </nav>
+    <button type="button" aria-expanded={!!active} aria-label={label} data-help={label}
+      onClick={()=>select(active?"":restore)} disabled={!items.length}>
+      <ChevronDown size={15} aria-hidden="true"/>
+    </button>
+  </div>;
+}
+
 export function ActivityTabs({ tab, open, count, running, issue, hints, warnings, ids, outdated }: ActivityProps) {
   return (
     <div className="activity-tabs" role="group" aria-label="Solver activity">

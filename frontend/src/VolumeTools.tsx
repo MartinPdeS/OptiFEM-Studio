@@ -1,4 +1,4 @@
-import { FieldControls, GeometryButton } from "../vendor/scientific-studio/components";
+import { FieldControls, GeometryTools, MeshMetrics } from "../vendor/scientific-studio/components";
 import {
   ScanLine, X, Waypoints,
 } from "lucide-react";
@@ -13,7 +13,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeTools"];
 export function VolumeTools({ state }: { state: Props }) {
   const {
     mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
-    snapping, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
+    snapping, showAssembly, boundaries, activeContact, layers, scope, quality,
     qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
     show, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
     direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
@@ -23,40 +23,26 @@ export function VolumeTools({ state }: { state: Props }) {
   return <>
     <div className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "v-tools studio-results-bar" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
-        <fieldset className="cad-tools" disabled={presentation}>
-          {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
-            if (i > 0 && (!current || multi >= 0 || (i === 3 && !["box", "extrusion"].includes(current.kind)))) return null;
-            return (
-              <GeometryButton key={t} name={(["Select", "Move", "Scale", "Rotate Z"] as const)[i]}
-                help={[
-                  "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
-                  "Drag an arrow to move. Click a face and drag to resize. Shift + Ctrl or ⌘ drag extrudes a box face. Alt-drag copies.",
-                  "Drag a handle or double-click a dimension to type its size.",
-                  "Rotate a box or extrusion around the z axis.",
-                ][i]}
-                pressed={!measuring && tool === t}
-                onClick={() => {measure(false);changeTool(t)}} />
-            );
-          })}
-          <GeometryButton name="Snap" pressed={snap} onClick={() => snapping(!snap)}
-            help="Align centres and bounding faces with other solids or the domain. Snap measurements to box corners and edge midpoints." />
-          {current && <GeometryButton name="Show dimensions" pressed={dimensionLabels}
-            help="Show selected dimensions. Double-click an unbound value to edit it." onClick={()=>setDimensionLabels(!dimensionLabels)} />}
-          <GeometryButton name="Measure" pressed={measuring} onClick={()=>measure(!measuring)}
-            help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement." />
-          <GeometryButton name="Assembly" onClick={()=>showAssembly(true)}
-            help="Inspect a STEP file, check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras." />
-        </fieldset>
+        <GeometryTools tool={tool} selected={!!current && multi<0} measuring={measuring}
+          disabled={presentation} change={changeTool} measure={measure}
+          help={{
+            select:"Hide handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
+            translate:"Drag an arrow to move. Click a face and drag to resize. Shift + Ctrl or ⌘ drag extrudes a box face. Alt-drag copies.",
+            scale:"Drag a handle or double-click a dimension to type its size.",
+            rotate:current && ["box","extrusion"].includes(current.kind) ? "Rotate a box or extrusion around the z axis." : undefined,
+            measure:"Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
+          }}
+          snap={{enabled:snap,toggle:()=>snapping(!snap),
+            help:"Align centres and bounding faces with other solids or the domain. Snap measurements to box corners and edge midpoints."}}
+          dimensions={{enabled:dimensionLabels,toggle:()=>setDimensionLabels(!dimensionLabels),
+            help:"Show selected dimensions. Double-click an unbound value to edit it."}}
+          assembly={{open:()=>showAssembly(true),
+            help:"Inspect a STEP file, check overlaps, test touching parts or export STEP. Interface tests need the CAD and SciPy extras."}}/>
       )}
       {boundaries && (
         <span>Assign {contactNames[activeContact].toLowerCase()} · {layers[scope - 1]?.name ?? "Domain"}</span>
       )}
-      {mode === "Mesh" &&
-        (Object.keys(meshDisplays) as (keyof typeof meshDisplays)[]).map((key) => (
-          <button key={key} aria-pressed={quality === key} onClick={() => qualityMode(key)}>
-            {meshDisplays[key]}
-          </button>
-        ))}
+      {mode==="Mesh" && <MeshMetrics value={quality} change={qualityMode}/>}
       {mode==="Results" && field && <FieldControls
         view={view}
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,

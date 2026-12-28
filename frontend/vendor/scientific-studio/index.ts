@@ -263,6 +263,8 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
 
 export * from "./workspace";
 
+export const viewportDefaults = Object.freeze({grid:true,frame:true,perspective:true});
+
 // Both WebGL scenes use a centered Z-up domain. Canvas hosts convert at projection.
 export function floorGrid(size: number, light: boolean, zoom = 1) {
   const level = Math.min(3, Math.max(0, Math.floor(Math.log2(zoom))));

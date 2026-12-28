@@ -3134,7 +3134,6 @@ def test_volume_activity(*, page):
     assert not page.locator(".console").count()
     page.locator("[data-view=result]").click()
     grid = page.get_by_role("button", name="Floor grid", exact=True)
-    grid.click()
     assert grid.get_attribute("aria-pressed") == "true"
     assert page.locator(".orientation-axes:visible").count() == 1
     assert not page.locator(".axis-label").count()
@@ -4270,11 +4269,12 @@ def test_field_tools(page, volume):
         projection = page.get_by_role("switch", name="Perspective projection")
         canvas = page.locator(".plots3 canvas").first
         initial = canvas.screenshot()
-        projection.click()
         assert projection.is_checked()
-        assert canvas.screenshot() != initial
         projection.click()
         assert not projection.is_checked()
+        assert canvas.screenshot() != initial
+        projection.click()
+        assert projection.is_checked()
         axes = page.locator(".orientation-axes")
         for height in ("80px", ""):
             toolbar.evaluate("(el, height) => el.style.minHeight = height", height)

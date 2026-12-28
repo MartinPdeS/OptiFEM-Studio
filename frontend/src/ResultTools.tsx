@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { AnalysisTabs } from "../vendor/scientific-studio/components";
 import { fieldRange } from "./fieldScale";
 import { formatQuantity } from "./quantities";
 import { useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
@@ -51,13 +51,7 @@ export function AnalysisDrawer({
   const visible = Object.keys(panels).filter((key) => panels[key]);
   return (
     <section className="results-drawer">
-      <nav aria-label="Measurements">
-        {visible.map((key) => (
-          <button key={key} aria-expanded={key === active} data-help={key === active ? "Minimize "+key : "Show "+key} onClick={() => select(key === active ? "" : key)}>
-            {key}{key === active && <ChevronDown size={14} aria-hidden="true"/>}
-          </button>
-        ))}
-      </nav>
+      <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>
       {visible.includes(active) && (
         <div className="drawer-body" key={active}>
           {panels[active]}
