@@ -102,7 +102,7 @@ export function FlowScene({
 
       const rgb: number[] = [];
       for (let i = 0; i <= segments; i++) {
-        const f = T.MathUtils.clamp(fraction(values[i], figure.bottom, figure.top, log), 0, 1) * (ramp.length - 1);
+        const f = T.MathUtils.clamp(fraction(values[i], figure.bottom, figure.top, log,figure.scaleFactor), 0, 1) * (ramp.length - 1);
         const j = Math.floor(f),
           c = ramp[j].clone().lerp(ramp[Math.ceil(f)], f - j);
         for (let k = 0; k <= 6; k++) rgb.push(c.r, c.g, c.b);

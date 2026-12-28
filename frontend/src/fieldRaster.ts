@@ -10,7 +10,7 @@ export class FieldRaster {
   private texture = new T.DataTexture();
   private material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { ramp: { value: this.texture }, ratio: { value: 0 } },
+    uniforms: { ramp: { value: this.texture }, ratio: { value: 0 }, compression:{value:new T.Vector2()} },
     vertexShader: `
       varying float scalar;
       void main() {
@@ -21,9 +21,14 @@ export class FieldRaster {
       varying float scalar;
       uniform sampler2D ramp;
       uniform float ratio;
+      uniform vec2 compression;
       void main() {
         float t = clamp(scalar,0.,1.);
         if (ratio>1.) t = log(1.+t*(ratio-1.))/log(ratio);
+        if(compression.y>compression.x) {
+          float base=asinh(compression.x);
+          t=(asinh(mix(compression.x,compression.y,t))-base)/(asinh(compression.y)-base);
+        }
         float n = float(textureSize(ramp,0).x);
         gl_FragColor = texture2D(ramp,vec2((t*(n-1.)+.5)/n,.5));
       }`,
@@ -41,6 +46,7 @@ export class FieldRaster {
     low: number,
     high: number,
     log: boolean,
+    factor?:number,
   ) {
     if(this.renderer.domElement.width!==ctx.canvas.width || this.renderer.domElement.height!==ctx.canvas.height)
       this.renderer.setSize(ctx.canvas.width, ctx.canvas.height, false);
@@ -57,6 +63,7 @@ export class FieldRaster {
       this.material.uniforms.ramp.value = this.texture;
       this.palette = palette;
     }
+    this.material.uniforms.compression.value.set(factor?low/factor:0,factor?high/factor:0);
     const floor = log ? Math.max(low, high * 1e-6) : low;
     this.material.uniforms.ratio.value = log && floor > 0 ? high / floor : 0;
     let attr = this.geometry.getAttribute("position");

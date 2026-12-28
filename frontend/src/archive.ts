@@ -63,6 +63,7 @@ export type VolumeState = {
   options: {
     overlay: boolean;
     cross: boolean;
+    asinh?: boolean;
     sections?: number[];
     linked?: boolean;
     resultGrid?: boolean;
@@ -247,6 +248,7 @@ export async function openArchive(file: File): Promise<Payload> {
       [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
+      (s.options.asinh!==undefined && typeof s.options.asinh!=="boolean") ||
       (s.options.transfer!==undefined && (!Array.isArray(s.options.transfer)||s.options.transfer.length!==3||s.options.transfer.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
       (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
       !Array.isArray(s.probes) ||

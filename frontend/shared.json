@@ -1,21 +1,22 @@
 {
   "Scientific-Renderer": {
-    "version": "0.5.0",
+    "version": "0.5.1",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-renderer/camera.ts": "46a9dec92f9311cc67bd691582412028c29b8cd2866d065dc28a8ee0a64397e1",
-      "vendor/scientific-renderer/index.ts": "683b053cb4ce2c63dbd8e6e0732d2f9a193e1d7c36738dac3d6b73b68a7798ec",
-      "vendor/scientific-renderer/layers.ts": "1007b6d1b4676f7ecfb2c1fa2061e2b6f9821362e7dbb920b451d78746a1d703",
-      "vendor/scientific-renderer/scale.ts": "8c925b8ad61a0de62ec1c96a60f7ef5d08bf3effe9165859876cc62c641ca8d3"
+      "vendor/scientific-renderer/grid.ts": "ec908b28674d3f39009f03120a6bb1f3f8a3c855449248bea5953f24de9fbd23",
+      "vendor/scientific-renderer/index.ts": "e9f6b839747f45797e08c8ae99af913f19c17c42cf7eeac1d539d12f52a0ccab",
+      "vendor/scientific-renderer/layers.ts": "9df2177219edf8595882459b0d381360982f0b23189b780166be47210bcad7ce",
+      "vendor/scientific-renderer/scale.ts": "99a0a59590d4f8045c23373effdbeafa9a3650c9c8750ad6958baacfe2481bcb"
     }
   },
   "Scientific-Studio": {
-    "version": "0.4.0",
+    "version": "0.4.1",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "810980762f0e205fa7864a3c0c7bd9a037f089dce152543980b7a71557bfadd3",
-      "vendor/scientific-studio/design.ts": "4d92ff976c1d207d96da65be32e19a844769ac8318a7a61d7fb53677bb81124b",
-      "vendor/scientific-studio/index.ts": "da1a4ec9e89c345306c46d791f9ec844218179ae002d2bd54a7f68ebce360314",
+      "vendor/scientific-studio/components.tsx": "cd86ccb238ab1ce396aa57e177ff785aac26fe8374a004b36cb22d3fdb18d69b",
+      "vendor/scientific-studio/design.ts": "c6951529789192d2ebf97aa2db5c59d952bc9bcee7bd30fb8247dc4d3e7cc559",
+      "vendor/scientific-studio/index.ts": "6eefcb8063557ba7b62d9ab29f28c956ad71c499e32bebc556cd66051cbb3576",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

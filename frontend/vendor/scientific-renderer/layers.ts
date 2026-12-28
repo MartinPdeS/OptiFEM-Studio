@@ -6,7 +6,7 @@ export type PackedLayer =
   | { type: "segments"; positions: Float32Array; color: string; opacity?: number }
   | { type: "indexed"; positions: Float32Array; indices: Uint16Array | Uint32Array; color: string; opacity?: number };
 
-export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean };
+export type Scale = { stops: [number, string][]; min: number; max: number; unit: string; log: boolean; scaleFactor?:number };
 export type Layer =
   | { type: "lines"; directions?:Vec[]; points: Vec[]; line: { color: string | number[]; width: number }; opacity?: number; scale?: Scale }
   | {
@@ -36,7 +36,7 @@ export function ramp(stops: Scale["stops"], t: number) {
 
 // Interpolate the scalar before mapping to color, including on logarithmic scales.
 const mapShader = `
- uniform float low,high;
+ uniform float low,high,scaleFactor;
  uniform bool logarithmic;
  uniform sampler2D palette;
  vec3 shade(float value){
@@ -44,6 +44,8 @@ const mapShader = `
   float floorValue=max(low,high*1.e-6);
   if(logarithmic && high>floorValue && floorValue>0.)
     t=log(max(value,floorValue)/floorValue)/log(high/floorValue);
+  if(scaleFactor>0. && high>low)
+    t=(asinh(value/scaleFactor)-asinh(low/scaleFactor))/(asinh(high/scaleFactor)-asinh(low/scaleFactor));
   return texture2D(palette,vec2(clamp(t,0.,1.),.5)).rgb;
  }
 `;
@@ -148,7 +150,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
         points.push(...layer.points[j]);
         if (typeof color !== "string" && layer.scale) {
           const { stops, min, max, log } = layer.scale;
-          colors.push(...ramp(stops, fraction(color[j], min, max, log)).toArray());
+          colors.push(...ramp(stops, fraction(color[j], min, max, log, layer.scale.scaleFactor)).toArray());
         }
       }
     }
@@ -231,6 +233,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       low: { value: min },
       high: { value: max },
       logarithmic: { value: log },
+      scaleFactor: { value: layer.scale!.scaleFactor??0 },
       span: { value: new T.Vector3(...domain) },
       field: { value: field },
       cutPlane: { value: new T.Vector4(...(volume && layer.plane || [0,0,0,1])) },

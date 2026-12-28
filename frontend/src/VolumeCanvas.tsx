@@ -29,7 +29,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
     otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
     trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
     openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
-    error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
+    error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
   return <>
@@ -308,10 +308,14 @@ export function VolumeCanvas({ state }: { state: Props }) {
             {((mode==="Geometry" && presentation) || (viewing && figure)) && <CameraPath rig={rig} canvas={canvas}/>}
         </ViewportToolbar>
       )}
-      {viewing && field && figure && <ScaleRange key={fieldIndex}
-        values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
-        reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette}
-        unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}
-        set={([a,b])=>{range(true);lower(a);upper(b);}}/>}
   </>;
+}
+
+export function VolumeScale({state}:{state:Props}) {
+  const {viewing,field,figure,fieldIndex,method,companion,range,manual,lower,upper,useLog}=state;
+  return viewing && field && figure ? <ScaleRange key={fieldIndex}
+        values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
+        reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette} scaleFactor={figure.scaleFactor}
+        unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}
+        set={([a,b])=>{range(true);lower(a);upper(b);}}/> : null;
 }

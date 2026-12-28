@@ -288,3 +288,18 @@ export function floorGridLayers(size: number, depth: number, light: boolean, zoo
     { type: "segments" as const, positions: middle, color: center, opacity },
   ];
 }
+
+export const palettes = {
+  Marine: ["#1c1f69","#1f73d6","#12d1c2","#ff8c29","#fffabf"],
+  Turbo: ["#30123b","#28bbec","#a4fc3c","#fb8022","#7a0403"],
+  Coolwarm: ["#3b4cc0","#8db0fe","#dddcdc","#f4987a","#b40426"],
+  Ocean: ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
+  Thermal: ["#100828", "#48216e", "#942c68", "#db503b", "#fd9d23", "#fcffa4"],
+  Inferno: ["#000004", "#210c4a", "#57106e", "#8a226a", "#bc3754", "#e45a31", "#f98e09", "#f9cb35", "#fcffa4"],
+  Magma: ["#000004", "#1d1147", "#51127c", "#832681", "#b73779", "#e75263", "#fc8961", "#fec488", "#fcfdbf"],
+  Viridis: ["#440154", "#443983", "#31688e", "#21918c", "#35b779", "#90d743", "#fde725"],
+  Balance: ["#204fa1", "#469ad3", "#b6dce9", "#f6f6ed", "#fac090", "#da5c44", "#962844"],
+  Phase: ["#a13e95", "#704bc8", "#327bc4", "#139993", "#84ad57", "#e6a233", "#db6546", "#a13e95"],
+  Gray: ["#111111", "#ffffff"],
+};
+export type Palette = keyof typeof palettes;

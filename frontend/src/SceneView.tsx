@@ -181,6 +181,7 @@ export function SceneView({
           uniforms.low.value=layer.scale.min;
           uniforms.high.value=layer.scale.max;
           uniforms.logarithmic.value=layer.scale.log;
+          uniforms.scaleFactor.value=layer.scale.scaleFactor??0;
           uniforms.relief.value=!!layer.relief;
           object.userData.layer=layer;
         });
@@ -442,7 +443,7 @@ export function SceneView({
           />
           <span>
             {numeric(scale.max)} {scale.unit}
-            {scale.log ? " · log" : ""}
+            {scale.log ? " · log" : scale.scaleFactor ? " · asinh" : ""}
           </span>
         </div>
       )}

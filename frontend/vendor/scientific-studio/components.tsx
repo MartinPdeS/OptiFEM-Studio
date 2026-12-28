@@ -1,3 +1,5 @@
+import { palettes } from "./index";
+import { createPortal } from "react-dom";
 import {displayQuantity,parseQuantity} from "./index";
 import {useEffect,useMemo,useRef,useState,type Ref} from "react";
 import {RotateCcw,Pause,StepBack,StepForward,Repeat,Rewind} from "lucide-react";
@@ -1240,4 +1242,215 @@ export function SlicePlayback({shape,size,seek}: {
     size={size[axis]} offset={axis===2?0:-size[axis]/2}
     seek={next=>{show(indices.map((v,i)=>i===axis?next:v));seek(axis,next)}}
     orient={next=>{select(next);seek(next,indices[next])}} />;
+}
+
+const fieldViews = {
+  Surface:"Inspect the outer surface of the field.",
+  Slice:"Read the field on a plane through the model.",
+  Clip:"Remove part of the model to reveal its interior.",
+  Isosurface:"Show surfaces of equal field value.",
+  Volume:"Look through the field using a transparent volume.",
+  Streamlines:"Trace paths through the vector field.",
+  Deformation:"Inspect motion from the mechanical solution.",
+};
+
+export type FieldView = keyof typeof fieldViews;
+export type FieldAppearance = {
+  palette: string;
+  mapping: "linear" | "log" | "asinh";
+  transfer?: [number,number,number];
+  cross?: boolean;
+  normal?:PlaneNormal;
+  offset?:number;
+  nestedLevels?: boolean;
+  isolines?: boolean;
+};
+export type FieldControlsProps = {
+  view: string;
+  select: (view:FieldView)=>void;
+  appearance: FieldAppearance;
+  change: (patch:Partial<FieldAppearance>)=>void;
+  capabilities: {
+    vectors?:boolean; displacement?:boolean; log?:boolean; signed?:boolean;
+    planeOffset?:boolean; oblique?:boolean; contours?:boolean; asinh?:boolean;
+  };
+  actions?:ReactNode;
+  children?:ReactNode;
+  settingsHost?:Element;
+};
+
+// Canvas implementations retain the native sample representation. The same
+// control tree drives both React editors and the standalone browser adapter.
+export function FieldControls({view,select,appearance,change,capabilities,actions,children,settingsHost}: FieldControlsProps) {
+  const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
+    key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
+  const controls=<>
+    <PlotSettingsHeading/>
+    <div className="viewport-appearance" id="colorTools">
+      <label>Palette
+        <select id="palette" aria-label="Palette" disabled={capabilities.signed}
+          value={capabilities.signed?"Balance":appearance.palette} onChange={event=>change({palette:event.target.value})}>
+          {["Auto",...Object.keys(palettes)].map(name=><option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <label>Scale
+        <select id="colorScale" aria-label="Scale" value={appearance.mapping}
+          onChange={event=>change({mapping:event.target.value as FieldAppearance["mapping"]})}>
+          <option value="linear">Linear</option>
+          <option value="log" disabled={!capabilities.log}>Logarithmic</option>
+          {capabilities.asinh && <option value="asinh">Asinh</option>}
+        </select>
+      </label>
+      {view==="Slice" && <>
+        <label id="sliceBox">Three planes<input type="checkbox" checked={!!appearance.cross}
+          disabled={!!appearance.normal} onChange={e=>change({cross:e.target.checked})}/></label>
+        {capabilities.contours && <label>Isolines<input type="checkbox" checked={!!appearance.isolines}
+          onChange={e=>change({isolines:e.target.checked})}/></label>}
+      </>}
+      {capabilities.oblique && ["Slice","Clip","Volume"].includes(view) && <>
+        <PlaneControl normal={appearance.normal} set={normal=>change({normal,cross:false})}/>
+        {appearance.normal && capabilities.planeOffset && <label>Plane position
+          <input type="range" min={0} max={1} step={.001} value={appearance.offset??.5}
+            onChange={event=>change({offset:+event.target.value})}/>
+        </label>}
+      </>}
+      {view==="Isosurface" && <label>Three levels<input type="checkbox" checked={!!appearance.nestedLevels}
+        onChange={e=>change({nestedLevels:e.target.checked})}/></label>}
+      {view==="Volume" && <>
+        <div className="spread"><strong>Opacity weights</strong><button onClick={()=>change({transfer:undefined})}>Reset</button></div>
+        {["Low","Middle","High"].map((label,i)=><label key={label}>{label}
+          <input type="range" min={0} max={1} step={.01} value={(appearance.transfer??[0,.5,1])[i]}
+            onChange={e=>{
+              const transfer:[number,number,number]=[...(appearance.transfer??[0,.5,1])];
+              transfer[i]=+e.target.value;
+              change({transfer});
+            }}/>
+        </label>)}
+      </>}
+    </div>
+    {children}
+  </>;
+  return <>
+    <FieldViews choices={choices.map(key=>({label:key,help:fieldViews[key],active:key===view,run:()=>select(key)}))}/>
+    {actions}
+    <PlotSettingsButton/>
+    {settingsHost ? createPortal(controls,settingsHost) :
+      <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">{controls}</div>}
+  </>;
+}
+
+import type { FormEvent } from "react";
+
+// Native number inputs can render a comma even when their DOM value contains a point.
+export const decimalInput = {
+  type: "text",
+  inputMode: "decimal",
+  onInput(event: FormEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    if (!input.value.includes(",")) return;
+    const { selectionStart, selectionEnd } = input;
+    input.value = input.value.replaceAll(",", ".");
+    input.setSelectionRange(selectionStart, selectionEnd);
+  },
+} as const;
+
+export function decimalValue(text: string) {
+  const value = text.trim();
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ? Number(value) : NaN;
+}
+
+type PlaneNormal=[number,number,number];
+export function PlaneControl({ normal, set }: { normal?: PlaneNormal; set: (n?: PlaneNormal) => void }) {
+  const [direction, edit] = useState<PlaneNormal>(normal ?? [1, 1, 1]);
+  const [revision, reset] = useState(0);
+  useEffect(()=>{
+    if(normal && normal.some((n,i)=>Math.abs(n-direction[i]/Math.hypot(...direction))>1e-8)) {
+      edit(normal.map(v=>+v.toPrecision(5)) as PlaneNormal);
+      reset(value=>value+1);
+    }
+  },[normal]);
+  const length = Math.hypot(...direction);
+  return (
+    <div>
+      <label>
+        Oblique plane
+        <input
+          type="checkbox"
+          checked={!!normal}
+          disabled={!normal && !length}
+          onChange={(e) => set(e.target.checked ? (direction.map((n) => n / length) as PlaneNormal) : undefined)}
+        />
+      </label>
+      {normal && (
+        <>
+          <div style={{ display: "flex", gap: 3 }}>
+            {direction.map((n, i) => (
+              <input
+                key={3*revision+i}
+                style={{ width: "31%" }}
+                aria-label={"Normal " + "xyz"[i]}
+                {...decimalInput}
+                defaultValue={n}
+                onBlur={(e) => {
+                  e.currentTarget.value = String(n);
+                }}
+                onChange={(e) => {
+                  const value = decimalValue(e.currentTarget.value);
+                  if (!Number.isFinite(value)) return;
+                  const vec = direction.slice() as PlaneNormal;
+                  vec[i] = value;
+                  edit(vec);
+                  const norm = Math.hypot(...vec);
+                  if (norm && Number.isFinite(norm)) set(vec.map((x) => x / norm) as PlaneNormal);
+                }}
+              />
+            ))}
+          </div>
+          <small>{length ? "Normal x, y, z · drag the position slider" : "Enter a nonzero normal to update."}</small>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Keep the scene mounted while switching plot tools, legends and readouts. */
+export function ScientificViewport({id,className="",tools,scene,scale,playback,analysis}:{
+  id?:string;className?:string;tools:ReactNode;scene:ReactNode;
+  scale?:ReactNode;playback?:ReactNode;analysis?:ReactNode;
+}) {
+  return <section id={id} className={"scientific-viewport "+className} aria-label="Scientific viewport">
+    {tools}
+    {scene}
+    {scale}
+    {playback}
+    {analysis}
+  </section>;
+}
+
+export function projectAxes(svg:SVGSVGElement,right:number[],down:number[]) {
+  svg.querySelectorAll("g").forEach((group,i)=>{
+    const x=right[i],y=down[i];
+    group.setAttribute("visibility",Math.hypot(x,y)<.25?"hidden":"visible");
+    group.children[0].setAttribute("x2",String(27*x));
+    group.children[0].setAttribute("y2",String(27*y));
+    group.children[1].setAttribute("transform","translate("+38*x+" "+38*y+")");
+  });
+}
+
+export function ViewAxes({axes,focus}:{axes?:Ref<SVGSVGElement>;focus?:(axis:string)=>void}) {
+  return <svg ref={axes} className="orientation-axes" viewBox="-45 -45 90 90" aria-hidden="true">
+    {["X","Y","Z"].map((axis,i)=><g key={axis} color={["#f0747e","#35c79c","#629fff"][i]} fill="currentColor"
+      onClick={focus?()=>focus(axis):undefined}>
+      <line stroke="currentColor" strokeWidth="1.6"/>
+      <text textAnchor="middle" dominantBaseline="central">{axis}</text>
+    </g>)}
+    <circle r="3" fill="var(--mute)" onClick={focus?()=>focus("Iso"):undefined}/>
+  </svg>;
+}
+
+export function ThresholdSlider({value,change,disabled=false,step=.01}:{
+  value:number;change:(fraction:number)=>void;disabled?:boolean;step?:number
+}) {
+  return <input aria-label="Threshold" type="range" min={step} max={1-step}
+    step={step} disabled={disabled} value={value} onChange={event=>change(+event.target.value)}/>;
 }

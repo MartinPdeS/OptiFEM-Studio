@@ -1,4 +1,4 @@
-import { HistoryButtons } from "../vendor/scientific-studio/components";
+import { HistoryButtons, ScientificViewport } from "../vendor/scientific-studio/components";
 import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
 import {attachedStudies,defaultPlot} from "./exampleData";
@@ -13,7 +13,7 @@ import { VolumePhysics } from "./VolumePhysics";
 import { VolumeMeshingStudy, Configurations } from "./VolumeMeshingStudy";
 import { VolumeResults } from "./VolumeResults";
 import { VolumeTools } from "./VolumeTools";
-import { VolumeCanvas } from "./VolumeCanvas";
+import { VolumeCanvas, VolumeScale } from "./VolumeCanvas";
 import { VolumeAnalysis } from "./VolumeAnalysis";
 import { type DraftListener } from "./LiveDesign";
 import { resonance } from "./engineering";
@@ -65,15 +65,6 @@ import { roundLayers } from "./surfaces";
 import { volumeFigure } from "./volumeView";
 import "./volume.css";
 
-const fieldViews:Record<string,string> = {
-  Surface:"Inspect the outer faces of the solids.",
-  Slice:"Read the field on a plane through the model.",
-  Clip:"Remove part of the model to reveal its interior.",
-  Isosurface:"Show surfaces of equal field value.",
-  Volume:"Look through the field using a transparent volume.",
-  Streamlines:"Trace paths through the vector field.",
-  Deformation:"Inspect motion from the mechanical solution.",
-};
 const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
 
 function meshDisplay(saved?: string): keyof typeof meshDisplays {
@@ -1165,7 +1156,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       light,
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
       snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
-      qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
+      qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
       direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
       phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
@@ -1460,11 +1451,12 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           <VolumeResults state={panels.VolumeResults} />
         </aside>
         </StudioInspector>
-        <section className="v-center">
-          <VolumeTools state={panels.VolumeTools} />
-          <VolumeCanvas state={panels.VolumeCanvas} />
-          <VolumeAnalysis state={panels.VolumeAnalysis} />
-        </section>
+        <ScientificViewport className="v-center"
+          tools={<VolumeTools state={panels.VolumeTools}/>}
+          scene={<VolumeCanvas state={panels.VolumeCanvas}/>}
+          scale={<VolumeScale state={panels.VolumeCanvas}/>}
+          analysis={<VolumeAnalysis state={panels.VolumeAnalysis}/>}
+        />
         {docked && dock}
       </section>
       </div>

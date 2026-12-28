@@ -1,13 +1,11 @@
-import { FieldViews, GeometryButton, PlotSettingsButton, PlotSettingsHeading } from "../vendor/scientific-studio/components";
+import { FieldControls, GeometryButton } from "../vendor/scientific-studio/components";
 import {
   ScanLine, X, Waypoints,
 } from "lucide-react";
 import { MeshStyleEditor } from "./MeshStyle";
-import { palettes } from "./fieldScale";
-import { PlaneControl } from "./plane";
 import { contactNames } from "./project3";
 import { Check, NumberBox, Choice } from "./controls";
-import { defaultMaximumMarker, views } from "./volumeView";
+import { defaultMaximumMarker } from "./volumeView";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeTools"];
@@ -16,8 +14,8 @@ export function VolumeTools({ state }: { state: Props }) {
   const {
     mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
     snapping, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
-    qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
-    show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
+    qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
+    show, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
     direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
     phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
@@ -59,12 +57,17 @@ export function VolumeTools({ state }: { state: Props }) {
             {meshDisplays[key]}
           </button>
         ))}
-      {mode === "Results" &&
-        field && <FieldViews choices={views
-          .slice(2)
-          .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Streamlines" || (flow && !reference)))
-          .map((v) => {
-            return {label:v,help:fieldViews[v],active:view===v,run:()=>{
+      {mode==="Results" && field && <FieldControls
+        view={view}
+        capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
+          log:min>0 && !signed && (!extent || extent[0]>0),signed,asinh:true,
+          oblique:!boxed,contours:method!=="raw"}}
+        appearance={{...options,isolines,mapping:useLog?"log":options.asinh?"asinh":"linear"}}
+        change={({mapping,...patch})=>{
+          if(mapping) logarithm(mapping==="log");
+          configure({...options,...patch,asinh:mapping?mapping==="asinh":options.asinh});
+        }}
+        select={v=>{
                 if (v==="Deformation") {
                   pick(result!.fields.findIndex(f=>f.name==="Displacement"));
                   range(false);
@@ -79,43 +82,10 @@ export function VolumeTools({ state }: { state: Props }) {
                   logarithm(false);
                 }
                 show(v);
-              }};
-          })}/>}
-        {mode==="Results" && viewing && view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
-      <span className="grow" />
-      {viewing && field && (
-        <PlotSettingsButton />
-      )}
-    </div>
-    {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
-      <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
-      <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
-      {layers.length>1&&<label>Explode<input type="range" min={0} max={1} step={.01} value={spread} onChange={e=>separate(+e.target.value)}/></label>}
-      {layers.length>1&&spread>0&&<Choice label="Explosion direction" value={direction} choices={{X:"X",Y:"Y",Z:"Z",Radial:"Radial"}} onChange={setDirection}/>}
-      <label>Opacity<input type="range" min={.1} max={1} step={.01} value={opacity} onChange={e=>fade(+e.target.value)}/></label>
-      {current&&layers.length>1&&<label><input type="checkbox" checked={inspectPart} onChange={e=>setInspectPart(e.target.checked)}/>Isolate selection</label>}
-      <label data-help="Ambient occlusion adds shadows near contacting surfaces on supported GPUs."><input type="checkbox" checked={shade} onChange={e=>setShade(e.target.checked)}/>Contact shadows</label>
-      <label>Cut Z<input type="range" min={0} max={1} step={.01} value={cut} onChange={e=>clip(+e.target.value)}/></label>
-    </div>}
-    {viewing && field && (
-      <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-        <PlotSettingsHeading />
+        }}
+        actions={view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
+          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}>
         <div className="group">
-          {!signed && (
-            <label>
-              Color scale
-              <select
-                aria-label="Color scale"
-                value={options.palette}
-                onChange={(e) => configure({ ...options, palette: e.target.value })}
-              >
-                {["Auto", ...Object.keys(palettes)].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-          )}
           {view !== "Streamlines" && view !== "Deformation" && min < max && <label>Domain maximum
             <input type="checkbox" checked={options.showMax ?? defaultMaximumMarker(view, field.name)} onChange={e=>configure({...options,showMax:e.target.checked})}/>
           </label>}
@@ -125,16 +95,8 @@ export function VolumeTools({ state }: { state: Props }) {
             {!companion && <label data-help="Inspect the same cutting plane face-on. Shift-drag to move both views.">
               Linked section<input type="checkbox" checked={!!options.linked} onChange={e=>configure({...options,linked:e.target.checked})}/>
             </label>}
-            {method !== "raw" && <label>Isolines<input type="checkbox" checked={isolines} onChange={e=>configure({...options,isolines:e.target.checked})}/></label>}
             {isolines && <label>Label isolines<input type="checkbox" checked={!!options.contourLabels} onChange={e=>configure({...options,contourLabels:e.target.checked})}/></label>}
             {flow && (!delta || pair) && <label>{flow.name} lines<input type="checkbox" checked={!!options.sliceFlow} onChange={e=>configure({...options,sliceFlow:e.target.checked})}/></label>}
-          </>}
-          {view==="Volume" && <>
-            <div className="spread"><strong>Opacity weights</strong><button onClick={()=>configure({...options,transfer:undefined})}>Reset</button></div>
-            {["Low","Middle","High"].map((label,i)=><label key={label} data-help="Adjust relative opacity at the threshold, midpoint and upper limit. Colors follow the selected field palette.">
-              {label}<input type="range" min={0} max={1} step={.01} value={(options.transfer??[0,.5,1])[i]}
-                onChange={event=>{const transfer:[number,number,number]=[...(options.transfer??[0,.5,1])];transfer[i]=+event.target.value;configure({...options,transfer})}}/>
-            </label>)}
           </>}
           {view === "Streamlines" && <>
             {field?.name==="Electric field" && <>
@@ -148,7 +110,6 @@ export function VolumeTools({ state }: { state: Props }) {
               <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
             </label>}
           </>}
-          {view==="Isosurface" && <label data-help="Display two neighboring transparent surfaces around the measured level. Volume statistics use the center threshold.">Three levels<input type="checkbox" checked={!!options.nestedLevels} onChange={e=>configure({...options,nestedLevels:e.target.checked})}/></label>}
           {["Slice","Streamlines","Isosurface"].includes(view) && options.ghost && p.items.length>0 && <label>Shell opacity
             <input aria-label="Shell opacity" type="range" min={0.01} max={0.95} step={0.01} value={options.shellOpacity??(view==="Streamlines" ? 0.18 : 0.16)} onChange={event=>configure({...options,shellOpacity:+event.target.value})}/>
           </label>}
@@ -198,15 +159,6 @@ export function VolumeTools({ state }: { state: Props }) {
           {supportsSampling && delta && !pair && rawField?.cellValues && <p>Subtract compares nodal averages.</p>}
           {view === "Slice" && (
             <>
-              <label>
-                Three planes
-                <input
-                  type="checkbox"
-                  checked={options.cross}
-                  disabled={!!options.normal}
-                  onChange={(e) => configure({ ...options, cross: e.target.checked })}
-                />
-              </label>
               {field.vectors && (
                 <Choice
                   label="Direction arrows"
@@ -216,12 +168,6 @@ export function VolumeTools({ state }: { state: Props }) {
                 />
               )}
             </>
-          )}
-          {!boxed && ["Slice", "Clip","Volume"].includes(view) && (
-            <PlaneControl
-              normal={options.normal}
-              set={(normal) => configure({ ...options, normal, cross: false })}
-            />
           )}
           {["Slice", "Clip", "Surface", "Deformation"].includes(view) && (
             <>
@@ -247,14 +193,18 @@ export function VolumeTools({ state }: { state: Props }) {
                 change={({meshColor,meshOpacity})=>configure({...options,meshColor,meshOpacity})}/>}
             </>
           )}
-          {min > 0 && !signed && (
-            <label>
-              Log colors
-              <input type="checkbox" checked={useLog} disabled={!!extent && extent[0]<=0} onChange={(e) => logarithm(e.target.checked)} />
-            </label>
-          )}
         </div>
-      </div>
-    )}
+      </FieldControls>}
+    </div>
+    {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
+      <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
+      <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
+      {layers.length>1&&<label>Explode<input type="range" min={0} max={1} step={.01} value={spread} onChange={e=>separate(+e.target.value)}/></label>}
+      {layers.length>1&&spread>0&&<Choice label="Explosion direction" value={direction} choices={{X:"X",Y:"Y",Z:"Z",Radial:"Radial"}} onChange={setDirection}/>}
+      <label>Opacity<input type="range" min={.1} max={1} step={.01} value={opacity} onChange={e=>fade(+e.target.value)}/></label>
+      {current&&layers.length>1&&<label><input type="checkbox" checked={inspectPart} onChange={e=>setInspectPart(e.target.checked)}/>Isolate selection</label>}
+      <label data-help="Ambient occlusion adds shadows near contacting surfaces on supported GPUs."><input type="checkbox" checked={shade} onChange={e=>setShade(e.target.checked)}/>Contact shadows</label>
+      <label>Cut Z<input type="range" min={0} max={1} step={.01} value={cut} onChange={e=>clip(+e.target.value)}/></label>
+    </div>}
   </>;
 }

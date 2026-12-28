@@ -1,5 +1,5 @@
 import studyLimits from "../../optifem_studio/limits.json";
-import type { Layer, Scale } from "../vendor/scientific-renderer";
+import { traceStreamline, type Layer, type Scale } from "../vendor/scientific-renderer";
 import { formatQuantity } from "./quantities";
 import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
@@ -90,6 +90,7 @@ export function volumeFigure(
     range?: number[];
     thresholdRange?: [number,number];
     log: boolean;
+    asinh?:boolean;
     overlay: boolean;
     meshOpacity?: number;
     meshColor?: string;
@@ -148,6 +149,7 @@ export function volumeFigure(
     max: top,
     unit: field?.unit ?? "",
     log: options.log,
+    scaleFactor:options.asinh && !options.log ? Math.max(Math.abs(bottom),Math.abs(top),1e-20)/100 : undefined,
   };
   const grid = p.grid;
   const normal = view === "Slice" || view === "Clip" || view === "Volume" ? options.normal : undefined;
@@ -397,7 +399,7 @@ export function volumeFigure(
     } else {
       if (options.isolines && view === "Slice") {
         const paths: Vec[] = [];
-        const bands = levels(bottom, top, options.log);
+        const bands = levels(bottom, top, options.log,scale.scaleFactor);
         for (const tri of triangles) {
           const samples = tri.map((n) => intensity[n]);
           const min = Math.min(...samples),
@@ -610,38 +612,11 @@ export function volumeFigure(
           origins.push(seed);
         }
     for (const seed of origins) {
-      const trajectory: (typeof trajectories)[number] = { points: [], values: [] };
       const mobility = view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
-      if(mobility)trajectory.seconds=[0];
-      for (const direction of mobility ? [1] : [-1, 1]) {
-        let pos = seed;
-        let previous: number[] | undefined;
-        for (let s = 0; s < 400; s++) {
-          const here = directionAt(pos);
-          if (!here) break;
-          if (mobility || s || direction < 0) {
-            trajectory.points.push(pos);
-            trajectory.values.push(here.magnitude);
-          }
-          // Midpoint integration. Stop at unresolved reversals near stagnation points.
-          const mid = directionAt(pos.map((x, k) => x + direction * step * 0.5 * here.dir[k]) as Vec);
-          if (!mid || [here.dir, previous].some((d) => d && d.reduce((sum, v, k) => sum + v * mid.dir[k], 0) <= 0))
-            break;
-          if(mobility && trajectory.seconds){
-            // Distances in µm and field in V/m. A positive tracer drifts
-            // along E with speed mobility * |E|, without inertia or diffusion.
-            trajectory.seconds.push(trajectory.seconds.at(-1)!+step*1e-6/(mobility*mid.norm));
-          }
-          previous = mid.dir;
-          pos = pos.map((x, k) => x + direction * step * mid.dir[k]) as Vec;
-        }
-        if (direction < 0) {
-          trajectory.points.reverse();
-          trajectory.values.reverse();
-        }
-      }
+      // Model distances are in µm and electric field is in V/m.
+      const trajectory=traceStreamline(seed,step,directionAt,
+        mobility ? (distance,norm)=>distance*1e-6/(mobility*norm) : undefined);
       if (trajectory.points.length > 1) {
-        if(trajectory.seconds)trajectory.seconds.length=trajectory.points.length;
         trajectories.push(trajectory);
         paths.push(...trajectory.points, [NaN, NaN, NaN]);
         colors.push(...trajectory.values, low);
@@ -661,5 +636,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { data, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, palette, bottom, top, plane };
+  return { data, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

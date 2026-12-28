@@ -1,4 +1,4 @@
-import { PlanePlayer } from "../vendor/scientific-studio/components";
+import { PlanePlayer, ThresholdSlider } from "../vendor/scientific-studio/components";
 import { useMemo } from "react";
 import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
@@ -111,15 +111,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
       {["Isosurface", "Volume"].includes(view) && field && (
         <>
           <span>Level</span>
-          <input
-            aria-label="Threshold"
-            type="range"
-            min={0.01}
-            max={0.99}
-            step={0.01}
-            value={level}
-            onChange={(e) => threshold(+e.target.value)}
-          />
+          <ThresholdSlider value={level} change={threshold}/>
           <span data-nested={view==="Isosurface" && options.nestedLevels || undefined}>
             {view==="Isosurface" && options.nestedLevels ? [-1,0,1].map(offset=>numeric(levelMin+(level+offset*Math.min(level,1-level,0.2))*(levelMax-levelMin))).join(" · ") : numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
           </span>

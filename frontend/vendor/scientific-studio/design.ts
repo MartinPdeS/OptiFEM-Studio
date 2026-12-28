@@ -126,6 +126,9 @@ body :is(.float-host,#viewport) .studio-tool-dock :is(button:enabled,.snap-choic
 @media (max-width:900px) {
   body :is(.float-host,#viewport) .studio-tool-dock:not([hidden]) {margin-bottom:var(--tool-dock-bottom,6px);padding:3px}
 }
+.scientific-viewport:not([hidden]) {position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.scientific-viewport .viewport-slot {display:contents}
+.scientific-viewport .orientation-axes {width:84px;height:84px;font:600 11px system-ui}
 body :is(#viewport,.float-host) .studio-results-bar:not([hidden]) {
   container:result-tools / inline-size;
   max-width:calc(100vw - var(--studio-sidebar-width));
@@ -164,6 +167,25 @@ body:has(#plot-settings:popover-open) .studio-results-bar button.plot-trigger {
   body .studio-results-bar .view-choices[role=group] {gap:0}
   body .studio-results-bar .view-choices[role=group] > button {min-width:20px;padding:0 2px}
 }
+body #plot-settings input[type=checkbox] {
+  appearance:none;box-sizing:border-box;display:flex;align-items:center;
+  width:30px;min-width:30px;max-width:30px;flex:0 0 30px;height:17px;min-height:17px;max-height:17px;
+  padding:2px;margin:0;border:1px solid var(--mute);border-radius:12px;cursor:pointer;background:var(--raised);
+}
+body #plot-settings input[type=checkbox]::before {
+  content:"";width:11px;height:11px;border-radius:50%;background:var(--mute);
+}
+body #plot-settings input[type=checkbox]:checked {background:var(--blue);border-color:var(--blue)}
+body #plot-settings input[type=checkbox]:checked::before {transform:translateX(13px);background:var(--area)}
+body #plot-settings input[type=checkbox]:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+body #plot-settings input[type=checkbox]:disabled {opacity:.45;cursor:default}
+#isoBox {display:flex;align-items:center;gap:10px;padding:6px 12px;border-top:1px solid var(--line);font-size:12px}
+#isoBox input[type=range] {flex:1;min-width:40px;width:auto;accent-color:var(--blue)}
+#isoBox input[type=text] {width:94px;height:26px;font-size:12px;text-align:right}
+#plot-settings .viewport-appearance {display:grid;gap:8px;margin:10px 0}
+#plot-settings .viewport-appearance label {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0}
+#plot-settings .viewport-appearance select {width:56%;background:var(--raised);padding-inline:8px;height:28px;font-size:12px}
+#plot-settings .viewport-appearance input[type=range] {width:56%;accent-color:var(--blue)}
 #plot-settings {
   position: fixed;
   inset: 132px 16px auto auto;

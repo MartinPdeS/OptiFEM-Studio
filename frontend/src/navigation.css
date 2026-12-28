@@ -32,10 +32,7 @@
   position: absolute;
   top: 16px;
   right: calc(var(--reserve) + 18px);
-  width: 84px;
-  height: 84px;
   pointer-events: none;
-  font: 600 11px system-ui;
 }
 @media (max-width: 900px) {
   .orientation-axes { display: none; }

@@ -1,16 +1,8 @@
 import { triangleArea, type Result } from "./model";
 
-export const palettes = {
-  Ocean: ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
-  Thermal: ["#100828", "#48216e", "#942c68", "#db503b", "#fd9d23", "#fcffa4"],
-  Inferno: ["#000004", "#210c4a", "#57106e", "#8a226a", "#bc3754", "#e45a31", "#f98e09", "#f9cb35", "#fcffa4"],
-  Magma: ["#000004", "#1d1147", "#51127c", "#832681", "#b73779", "#e75263", "#fc8961", "#fec488", "#fcfdbf"],
-  Viridis: ["#440154", "#443983", "#31688e", "#21918c", "#35b779", "#90d743", "#fde725"],
-  Balance: ["#204fa1", "#469ad3", "#b6dce9", "#f6f6ed", "#fac090", "#da5c44", "#962844"],
-  Phase: ["#a13e95", "#704bc8", "#327bc4", "#139993", "#84ad57", "#e6a233", "#db6546", "#a13e95"],
-  Gray: ["#111111", "#ffffff"],
-};
-export type Palette = keyof typeof palettes;
+import { palettes, type Palette } from "../vendor/scientific-studio";
+export { palettes, type Palette };
+
 export function automaticPalette(name: string, signed: boolean): Palette {
   if (/phase/i.test(name)) return "Phase";
   if (signed || name.startsWith("Δ ") || /(?:^|· )(?:Re\(|Im\(|S[xyz]$|[EH][xyz] ·)/.test(name)) return "Balance";
@@ -22,11 +14,12 @@ export function automaticPalette(name: string, signed: boolean): Palette {
 
 export { fraction } from "../vendor/scientific-renderer";
 
-export function levels(low: number, high: number, log: boolean) {
+export function levels(low: number, high: number, log: boolean, factor?:number) {
   const floor = Math.max(low, high * 1e-6);
   if (!(high > low)) return [];
   return Array.from({ length: 9 }, (_, i) => {
     const t = (i + 1) / 10;
+    if(factor) return factor*Math.sinh((1-t)*Math.asinh(low/factor)+t*Math.asinh(high/factor));
     return log && floor > 0 ? floor * (high / floor) ** t : low + t * (high - low);
   });
 }

@@ -54,7 +54,7 @@ export function SectionMap({
     const project = (p: Vec) => [u.dot(new Vector3(...p)), v.dot(new Vector3(...p))];
     const xy = vertices.map(project);
     const samples = triangles.map((tri) => tri.map((i) => intensity[i]));
-    const lines = contours ? levels(bottom, top, log) : [];
+    const lines = contours ? levels(bottom, top, log,figure.scaleFactor) : [];
     // Fit the projected domain once per orientation, independent of the moving cut.
     const size = [u, v].map((direction) =>
       domain.reduce((sum, length, i) => sum + Math.abs(direction.getComponent(i)) * length / 2, 0),
@@ -78,7 +78,7 @@ export function SectionMap({
       const pixel = ([x, y]: number[]) => [w / 2 + x * scale, h / 2 - y * scale];
       const points = xy.map(pixel);
       gpu.current ??= new FieldRaster();
-      gpu.current.draw(ctx, w, h, points, triangles, samples, palette, bottom, top, log);
+      gpu.current.draw(ctx, w, h, points, triangles, samples, palette, bottom, top, log,figure.scaleFactor);
       if (overlay) {
         ctx.beginPath();
         let start = true;

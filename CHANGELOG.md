@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Share 3D field controls, compact plot switches, orientation axes and the threshold slider with MomentRT Studio.
+- Explore signed fields with asinh scaling and the expanded palette library.
+
 ## [0.37.0] - 2026-12-28
 
 - Switch 3D views between orthographic and perspective projection and play through static slices.

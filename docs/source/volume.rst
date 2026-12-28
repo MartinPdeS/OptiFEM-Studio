@@ -497,6 +497,12 @@ For potential, probes and slices interpolate nodal values inside the containing 
 It draws triangles through these crossings. Shading helps reveal the shape.
 Every point on the surface represents the same field level.
 
+Open **Plot settings** to change the palette and scale across field views.
+Use **Asinh** to see small variations alongside large peaks, including
+signed data. **Log** requires positive values. In **Slice**, enable
+**Three planes** to compare perpendicular sections. In **Isosurface**,
+enable **Three levels** to compare field thresholds.
+
 **Volume** samples the linear nodal field on a regular display grid with at
 least 28 intervals along each axis. Three.js combines samples along the
 viewing ray. Opacity depends on distance through the model and normalized

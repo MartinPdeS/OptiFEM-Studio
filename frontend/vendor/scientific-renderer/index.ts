@@ -103,3 +103,43 @@ export function tubeValue(samples:readonly number[], u:number){
   const index=Math.floor(pos);
   return samples[index]+(samples[Math.ceil(pos)]-samples[index])*(pos-index);
 }
+
+export {GridRenderer,type GridPlot,type GridField} from "./grid";
+
+
+/** Midpoint integration in model coordinates. The adapter supplies a normalized
+ * direction, physical magnitude and speed, or undefined outside its domain. */
+export function traceStreamline(seed:Vec, step:number,
+  directionAt:(position:Vec)=>{dir:number[];magnitude:number;norm:number}|undefined,
+  travelTime?: (distance:number,speed:number)=>number, maxSteps=400) {
+  if(!(step>0 && Number.isFinite(step)) || !Number.isSafeInteger(maxSteps) || maxSteps<1)
+    throw RangeError("Invalid streamline integration step or budget");
+  const trajectory:{points:Vec[];values:number[];seconds?:number[]}={points:[],values:[]};
+  if(travelTime)trajectory.seconds=[0];
+  for (const direction of travelTime ? [1] : [-1, 1]) {
+    let pos = seed;
+    let previous: number[] | undefined;
+    for (let s = 0; s < maxSteps; s++) {
+      const here = directionAt(pos);
+      if (!here) break;
+      if (travelTime || s || direction < 0) {
+        trajectory.points.push(pos);
+        trajectory.values.push(here.magnitude);
+      }
+      // Midpoint integration. Stop at unresolved reversals near stagnation points.
+      const mid = directionAt(pos.map((x, k) => x + direction * step * 0.5 * here.dir[k]) as Vec);
+      if (!mid || [here.dir, previous].some((d) => d && d.reduce((sum, v, k) => sum + v * mid.dir[k], 0) <= 0))
+        break;
+      if(travelTime && trajectory.seconds)
+        trajectory.seconds.push(trajectory.seconds.at(-1)!+travelTime(step,mid.norm));
+      previous = mid.dir;
+      pos = pos.map((x, k) => x + direction * step * mid.dir[k]) as Vec;
+    }
+    if (direction < 0) {
+      trajectory.points.reverse();
+      trajectory.values.reverse();
+    }
+  }
+  if(trajectory.seconds)trajectory.seconds.length=trajectory.points.length;
+  return trajectory;
+}
