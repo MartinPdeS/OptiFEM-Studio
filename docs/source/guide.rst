@@ -26,6 +26,12 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
    Verification and design sensitivity <engineering>
    Capabilities and evidence <capabilities>
 
+.. toctree::
+   :maxdepth: 1
+   :caption: Theory and numerical methods
+
+   maxwell_modes
+
 When a result looks wrong
 -------------------------
 
