@@ -1,3 +1,4 @@
+import { SelectionEditor } from "./SelectionEditor";
 import { useState, useRef } from "react";
 import {
   ChevronRight,
@@ -30,6 +31,7 @@ export function ModelTree({
   go,
   pick,
   apply,
+  commit,
   group,
   parameters,
   commands,
@@ -44,6 +46,7 @@ export function ModelTree({
   go: (mode: Mode) => void;
   pick: (i: number, material: boolean) => void;
   group: (indices: number[]) => void;
+  commit: (draft: Project | Volume) => void;
   apply: (i: number, name: string, folder?: string) => void;
   parameters: () => void;
   commands: () => void;
@@ -244,6 +247,9 @@ export function ModelTree({
               Geometry <small>{model.items.length}</small>
             </summary>
             <button onClick={() => pick(-1, false)}>Domain</button>
+            {!busy && !!model.items.length && <SelectionEditor
+              key={JSON.stringify(model.items.map(s=>[s.name,s.folder]))+selected}
+              model={model} selected={selected} commit={commit}/>}
             {model.format === 3 && !!folders.length && <button onClick={() => group([])}>Show all parts</button>}
             {folders.map((folder) => (
               <details

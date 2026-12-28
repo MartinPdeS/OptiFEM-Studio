@@ -1163,6 +1163,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
+      light,
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
       snapping, draft, showAssembly, boundaries, activeContact, layers, scope, meshDisplays, quality,
       qualityMode, field, motion, reference, p, flow, fieldViews, view, pick, result, range, logarithm, wave,
@@ -1183,7 +1184,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       present, setDesignGrid, flow, fail
     },
     VolumeAnalysis: {
-      viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex,
+      viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex, sourceField,
       pick, range, logarithm, result, meshView, setMeshView, motion, cycling, cycle, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
       options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
@@ -1445,6 +1446,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         <FloatingInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
           count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
         <ModelTree model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
+          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items})}}
           group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
           parameters={()=>showParameters(true)} commands={()=>commands(true)}
           runs={runs.map((r,i)=>({...r,title:runLabels[i].title+(runLabels[i].stale?" · Earlier inputs":"")}))} restore={i=>displayRun(runs[i])}

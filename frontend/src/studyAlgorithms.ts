@@ -408,3 +408,26 @@ export function propose(plan: Plan, rows: Sample[], axes: Axis[]) {
     Object.fromEntries(dimensions.map((a, i) => [a.key, a.low + next[i] * (a.high - a.low)])),
   );
 }
+
+// Sort by losses before the sweep so equal primary values cannot hide a better secondary.
+export function designFront(plan:Plan,rows:Sample[],weight:number){
+  const second=plan.objective;
+  const designs=rows.flatMap(({metrics:m},i)=>{
+    const x=m[plan.metric], y=second?m[second.key]:0;
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!passes(plan,m)|| (plan.verify && m["Mesh check"]!==1))return [];
+    if(plan.constraint && (!Number.isFinite(m[plan.constraint]) ||
+      (plan.direction==="≤"?m[plan.constraint]>plan.limit:m[plan.constraint]<plan.limit)))return [];
+    const a=plan.goal==="Target"?Math.abs(x-plan.target):plan.goal==="Maximize"?-x:x;
+    return [{i,a,b:second?.goal==="Maximize"?-y:y,front:false,score:0}];
+  }).sort((u,v)=>u.a-v.a || u.b-v.b);
+  if(!designs.length)return designs;
+  const lo=designs[0].a, span=designs.at(-1)!.a-lo || 1;
+  const low=Math.min(...designs.map(d=>d.b)), range=Math.max(...designs.map(d=>d.b))-low || 1;
+  let best=Infinity,at=Infinity;
+  for(const d of designs){
+    if(d.b<best){best=d.b;at=d.a}
+    d.front=d.b===best && d.a===at;
+    d.score=(second?weight:1)*(d.a-lo)/span+(second?1-weight:0)*(d.b-low)/range;
+  }
+  return designs.sort((u,v)=>u.score-v.score || Number(v.front)-Number(u.front) || u.i-v.i);
+}

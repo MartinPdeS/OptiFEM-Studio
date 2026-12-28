@@ -1,3 +1,4 @@
+import { Tradeoffs } from "./Tradeoffs";
 import { StudyCapture } from "./StudyCapture";
 import { StudyAnalysis } from "./StudyAnalysis";
 import { StudyExchange } from "./StudyExchange";
@@ -1866,6 +1867,7 @@ export function StudyBuilder({
                 </div>
               ))}
             </InspectorCard>
+            {rows.length>1 && !busy && !progress && <Tradeoffs key={execution?.id??plan.metric} rows={rows} plan={plan} axes={axes} pick={pick} label={metricLabel}/>}
             <section>
               {!!execution?.reused && <small>Reused {execution.reused} readings</small>}
               {execution?.viewsIncomplete && !warning && <small>Some sample views were not saved. Check browser storage.</small>}

@@ -127,3 +127,24 @@ def test_transient_storage(model):
     row["evolution"]["steps"] = 0
     with pytest.raises(ValueError):
         calculate(project=model, solve=True)
+
+
+def test_regional_coupling(model):
+    """Only the regional 3e12 coefficient cancels the 6e12 load from v = 2."""
+    row = model["equations"][0]
+    row["coupling"] = [0, -1e12]
+    second = deepcopy(row)
+    second.update(name="v", coupling=[0, 0], source=2e12, reaction=1e12)
+    second["faces"] = [dict(kind="flux", value=0) for _ in second["faces"]]
+    model["equations"].append(second)
+    local = dict(diffusion=2, reaction=0, source=6e12, coupling=[0, 3e12])
+    row["regions"] = {"0": local}
+    result = calculate(project=model, solve=True)
+    x = np.asarray(result["points"])[:, 0]
+    if model["format"] == 2:
+        x = x[result["cells"]].mean(axis=1)
+    np.testing.assert_allclose(result["fields"][0]["values"], x + 0.5, atol=2e-12)
+    for invalid in ([0], [1, 0], [0, float("nan")]):
+        local["coupling"] = invalid
+        with pytest.raises(ValueError):
+            calculate(project=model, solve=True)

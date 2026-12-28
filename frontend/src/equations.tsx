@@ -10,7 +10,7 @@ export type Equation = Coefficients & {
   initial?:number;
   name: string;
   unit: string;
-  regions: Record<string, Coefficients>;
+  regions: Record<string, Coefficients & {coupling?:number[]}>;
   drift: number[];
   coupling: number[];
   faces: { kind: "fixed" | "flux" | "exchange"; transfer?:number; value: number }[];
@@ -48,6 +48,11 @@ export function checkEquations(rows: Equation[], dimension: number) {
       ![...row.drift, ...row.coupling].every(Number.isFinite)
     )
       throw Error("Check coefficient dimensions.");
+    for (const region of Object.values(row.regions)) {
+      const links=region.coupling;
+      if(links!==undefined && (!Array.isArray(links) || links.length!==rows.length || links[index]!==0 || !links.every(Number.isFinite)))
+        throw Error("Check regional coupling dimensions and diagonal.");
+    }
     for (const c of [row, ...Object.values(row.regions)])
       if (![c.diffusion, c.reaction, c.source].every(Number.isFinite) || c.diffusion <= 0)
         throw Error("Use positive diffusion and finite SI coefficients.");
@@ -63,7 +68,7 @@ export function checkEquations(rows: Equation[], dimension: number) {
     if (
       !time && !row.faces.some((f) => f.kind !== "flux") &&
       !row.reaction &&
-      !row.coupling.some(Boolean) &&
+      !row.coupling.some(Boolean) && !Object.values(row.regions).some(r=>r.coupling?.some(Boolean)) &&
       !Object.values(row.regions).some((c) => c.reaction)
     )
       throw Error("Add a reference value or reaction to avoid a constant nullspace.");
@@ -97,6 +102,14 @@ export function Equations({
     fail("");
   };
   const c = row.regions[area] ?? row;
+  const coefficients = row.regions[area]?.coupling ?? row.coupling;
+  function setLink(other:number,value:number){
+    change(r=>{
+      if(!area){r.coupling[other]=value;return}
+      const material=r.regions[area]??={diffusion:r.diffusion,reaction:r.reaction,source:r.source};
+      (material.coupling??=[...r.coupling])[other]=value;
+    });
+  }
   const directions = ["−X", "+X", "−Y", "+Y", "−Z", "+Z"];
   const number = (label: string, value: number, edit: (v: number) => void) => (
     <label key={label}>
@@ -158,20 +171,31 @@ export function Equations({
         <div className="eq-title"><strong>Field connections</strong><small>Input → equation</small></div>
         {rows.map((target,i)=><div key={i} className="eq-links">
           <div>{rows.map((source,j)=>i!==j && <button type="button" key={j} aria-label={"Connect "+source.name+" to "+target.name}
-            aria-pressed={!!target.coupling[j]} onClick={()=>{select(i);choose("");connect(j)}}>
-            {source.name} {target.coupling[j]||"+"}</button>)}
+            aria-pressed={!!(target.regions[area]?.coupling??target.coupling)[j]} onClick={()=>{select(i);connect(j)}}>
+            {source.name} {(target.regions[area]?.coupling??target.coupling)[j]||"+"}</button>)}
             {rows.length===1 && <small>Source + boundaries</small>}</div>
           <span>→</span>
           <button type="button" aria-pressed={i===index} onClick={()=>{select(i);choose("");connect(undefined)}}>{target.name} · {target.unit}</button>
         </div>)}
-        {link!==undefined && rows[link] && index!==link && <div key={index+"-"+link}>
-          {number("Linear coefficient · "+rows[link].name+" → "+row.name,row.coupling[link],v=>change(r=>r.coupling[link]=v))}
+        {rows.length>1 && <details>
+          <summary>Linear coupling matrix</summary>
+          <small>Rows are receiving equations. Columns are input fields. The diagonal is the reaction coefficient.</small>
+          <table><thead><tr><th>Field</th>{rows.map((r,j)=><th key={j}>{r.name}</th>)}</tr></thead>
+          <tbody>{rows.map((r,i)=><tr key={i}><th>{r.name}</th>{rows.map((source,j)=><td key={j}>
+            {i===j ? (r.regions[area]??r).reaction :
+              <button type="button" aria-label={"Edit "+source.name+" input to "+r.name}
+                onClick={()=>{select(i);connect(j)}}>{(r.regions[area]?.coupling??r.coupling)[j]}</button>}
+          </td>)}</tr>)}</tbody></table>
+        </details>}
+        <small>{area ? "Region · "+regions[+area] : "Default coefficients"} · {rows.length} fields</small>
+        {link!==undefined && rows[link] && index!==link && <div key={index+"-"+link+"-"+area+"-"+revision}>
+          {number("Linear coefficient · "+rows[link].name+" → "+row.name,coefficients[link],v=>setLink(link,v))}
           <small>Negative feeds this equation. Zero removes the linear connection.</small>
         </div>}
       </section>
       <div className="formula">
         {time && "∫ t c ∂"+row.name+"/∂t + "}∫ D ∇t·∇{row.name} + t (b·∇{row.name} + a {row.name}{" "}
-        {rows.map((other, j) => (j !== index && row.coupling[j] ? (row.coupling[j]<0?" − ":" + ") + Math.abs(row.coupling[j]) + " " + other.name : ""))}) =
+        {rows.map((other, j) => (j !== index && coefficients[j] ? (coefficients[j]<0?" − ":" + ") + Math.abs(coefficients[j]) + " " + other.name : ""))}) =
         ∫ t f {row.expression && " + ∫ t ("+row.expression+")"} + ∮ t g {row.faces.some(f=>f.kind==="exchange") && " + ∮ t h (ambient − "+row.name+")"}
       </div>
       <div className="tools">
@@ -192,7 +216,12 @@ export function Equations({
           type="button"
           disabled={rows.length === 4}
           onClick={() => {
-            set([...rows.map((r) => ({ ...r, coupling: [...r.coupling, 0] })), equation(dimension, rows.length + 1)]);
+            const copy=structuredClone(rows);
+            for(const r of copy){
+              r.coupling.push(0);
+              for(const region of Object.values(r.regions))region.coupling?.push(0);
+            }
+            set([...copy,equation(dimension, rows.length + 1)]);
             connect(undefined); select(rows.length);
             choose("");
           }}
@@ -204,8 +233,10 @@ export function Equations({
           disabled={rows.length === 1}
           onClick={() => {
             connect(undefined);
+            const copy=structuredClone(rows);
+            for(const r of copy)for(const region of Object.values(r.regions))region.coupling?.splice(index,1);
             set(
-              rows
+              copy
                 .filter((_, i) => i !== index)
                 .map((r,j) => ({ ...r, ...(j===0 && time ? {evolution:time}:{}), coupling: r.coupling.filter((_, i) => i !== index) })),
             );
@@ -272,17 +303,21 @@ export function Equations({
           </button>
         )}
         {row.regions[area] && (
-          <button type="button" onClick={() => change((r) => delete r.regions[area])}>
+          <button type="button" onClick={() => {change((r) => delete r.regions[area]);refresh(revision+1)}}>
             Clear override
           </button>
         )}
         <h4>Transport and coupling</h4>
         {row.drift.map((v, i) => number("Drift b" + "xyz"[i], v, (x) => change((r) => (r.drift[i] = x))))}
+        <div key={area+"-"+revision}>
         {rows.map(
           (other, i) =>
             i !== index && i !== link &&
-            number("Coefficient of " + other.name, row.coupling[i], (x) => change((r) => (r.coupling[i] = x))),
+            number("Coefficient of " + other.name, coefficients[i], (x) => setLink(i,x)),
         )}
+        </div>
+        {area && rows.length>1 && <small>Editing a regional coefficient copies the current input row for this material. Other regions keep their defaults.</small>}
+        {row.regions[area]?.coupling && <button type="button" onClick={()=>{change(r=>delete r.regions[area].coupling);refresh(revision+1)}}>Inherit default connections</button>}
         <h4>Boundary conditions</h4>
         <div className="eq-domain" aria-label="Boundary map">
           {row.faces.map((f,i)=><button type="button" key={i} aria-pressed={i===side}

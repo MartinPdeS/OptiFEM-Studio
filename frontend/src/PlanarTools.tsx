@@ -1,3 +1,4 @@
+import { MeshStyleEditor } from "./MeshStyle";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
 import {
@@ -168,6 +169,7 @@ export function PlanarTools({ state }: { state: Props }) {
             <X />
           </button>
         </div>
+        {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
         {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");showFlow(true)}}>
           <option value="lines">Lines</option><option value="texture">Texture</option>
         </Options>}

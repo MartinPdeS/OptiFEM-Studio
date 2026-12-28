@@ -25,6 +25,10 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   }
   const relative=data.metrics.find(([name])=>name==="Relative residual");
   const residuals=Object.entries(data.scaledResidual??{});
+  for(const [key,value] of data.metrics){
+    const mode=/^(Mode \d+) · residual$/.exec(key);
+    if(mode)residuals.push([mode[1],Number(value)]);
+  }
   if(relative) residuals.push(["Relative",Number(relative[1])]);
   if ("volumes" in data && data.networkCheck) {
     const network = data.networkCheck;
@@ -55,6 +59,7 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":complete?"Passed":"Partial";
   const mesh = !study ? "No refinement study" : study.passed && !supported ? "Insufficient evidence for the saved mesh target"
     : study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason);
+  if(study)checks.push({label:"Refinement · "+study.quantity,value:study.reason,pass:!!study.passed && supported});
   const missing = [
     !residuals.length && "solver residual",
     !boundaries.length && "boundary values",
@@ -63,6 +68,7 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   const guidance = new Set<string>();
   for (const check of checks) {
     if (check.pass) continue;
+    if(check.label.startsWith("Refinement ·"))continue;
     if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
     else if (check.label.endsWith("boundary error")) guidance.add("Inspect prescribed values on shared edges and verify the units of fixed conditions.");
     else if (check.label==="Flow imbalance") guidance.add("Check inlet and outlet clearance. Refine the smallest open gap and compare the fluxes again.");

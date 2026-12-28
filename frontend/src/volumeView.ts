@@ -92,6 +92,7 @@ export function volumeFigure(
     log: boolean;
     overlay: boolean;
     meshOpacity?: number;
+    meshColor?: string;
     cross: boolean;
     sections?: number[];
     linked?: boolean;
@@ -228,7 +229,7 @@ export function volumeFigure(
     });
   }
   function addMesh(wire: Vec[]) {
-    data.push({ type: "lines", line: { width: 1, color: ink }, opacity: options.meshOpacity ?? 0.55, points: wire });
+    data.push({ type: "lines", line: { width: 1, color: options.meshColor ?? ink }, opacity: options.meshOpacity ?? 0.55, points: wire });
   }
   let flaggedCells: number[] = [];
   let shell: number[][] = [];

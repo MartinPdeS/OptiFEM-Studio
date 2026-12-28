@@ -70,6 +70,8 @@ type Props = {
   vertical: boolean;
   showMesh: boolean;
   meshOpacity?: number;
+  meshColor?: string;
+  meshWidth?: number;
   snap: boolean;
   zoom: number;
   active: boolean;
@@ -382,8 +384,8 @@ export function Drawing(props: Props) {
           props.message("Smooth maps require WebGL 2. Showing raw elements.");
         }
       }
-      ctx.lineWidth = 0.6;
-      const meshColor = `rgba(181,212,237,${field ? props.meshOpacity ?? 0.6 : 0.6})`;
+      ctx.lineWidth = field && showMesh ? props.meshWidth ?? .6 : .6;
+      const meshColor = field ? (props.meshColor ?? "#b5d4ed") + Math.round(255*(props.meshOpacity ?? .6)).toString(16).padStart(2,"0") : "rgba(181,212,237,.6)";
       if (!corners || showMesh) modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
         ctx.fillStyle = field
@@ -601,7 +603,7 @@ export function Drawing(props: Props) {
       const cacheable = vector?.planar && !drag && !canvas.dataset.captureRatio &&
         canvas.width * canvas.height <= 8 * 1024 * 1024;
       const key = [modelData, fieldIndex, low, high, log, props.palette, props.smoothMap,
-        showMesh, props.meshOpacity, props.contours, props.contourLabels, props.outlines, props.grid,
+        showMesh, props.meshOpacity, props.meshColor, props.meshWidth, props.contours, props.contourLabels, props.outlines, props.grid,
         css.backgroundColor, ink("grid"), ink("axis"), width, height, ratio, cx, cy, scale, p.w, p.h];
       const previous = resultLayer.current;
       let layer = cacheable && previous && key.every((value, i) => previous.key[i] === value)

@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
 import { Timeline } from "./transient";
 import { Trace } from "./insights";
@@ -23,6 +25,12 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
     setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
   } = state;
+  const solved=useMemo(()=>{
+    if(!run || !state.sourceField || run.data.fields[fieldIndex]===state.sourceField)return run?.data;
+    const fields=run.data.fields.slice();
+    fields[fieldIndex]=state.sourceField;
+    return {...run.data,fields};
+  },[run,state.sourceField,fieldIndex]);
   return <>
     {viewing && run?.data.timeline && (timeline ?
       <Timeline key={run.id} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
@@ -127,6 +135,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
       panels={{
         Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,
+        Evaluate:<Evaluate key={run.id+"-"+fieldIndex} model={run.project} data={solved!} index={fieldIndex}/>,
         Distribution:<Distribution key={field.name} data={run.data} field={field}/>,
         Polarization:run.data.ports && <Polarization data={run.data} probe={probes.at(-1)}/>,
         Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit="K"/>,

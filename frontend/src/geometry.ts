@@ -180,3 +180,23 @@ export function restoredSelection(previous:Model,next:Model,selected:number){
   const matches=next.items.flatMap((item,i)=>item.name===before.name&&item.kind===before.kind?[i]:[]);
   return matches.length===1?matches[0]:-1;
 }
+
+// Resolve on a private copy. Frozen ordinals keep bindings stable when parts are reordered.
+export function selectionDraft(model:Model, members:number[], name:string, dimension:string, formula:string){
+  const next=structuredClone(model);
+  const title=name.trim();
+  if(!title || title.length>100 || !members.length || new Set(members).size!==members.length)
+    throw Error("Name the selection and choose at least one part.");
+  for(const [ordinal,i] of members.entries()){
+    const item=next.items[i];
+    if(!item) throw Error("Choose existing parts.");
+    item.folder=title;
+    if(!dimension)continue;
+    if("locked" in item && item.locked)throw Error("Unlock "+item.name+" before binding dimensions.");
+    const field=geometry(next,i).fields.find(f=>f.property+f.axis===dimension);
+    if(!field || !formula.trim())throw Error("Choose a shared dimension and enter a length expression.");
+    bindDimension(next,i,field.property,field.axis,formula.replaceAll("$i",String(ordinal)));
+  }
+  resolveGeometry(next);
+  return next;
+}

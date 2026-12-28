@@ -20,6 +20,7 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
    :maxdepth: 1
    :caption: Solve and assess
 
+   From geometry to a design decision <design_decisions>
    Create a reusable study <create_study>
    Design sweeps and convergence <studies>
    Analysis and Python automation <automation>

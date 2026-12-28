@@ -112,7 +112,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
             paired={compare}
             point={point}
             vertical={vertical}
-            showMesh={overlay} meshOpacity={state.meshOpacity}
+            showMesh={overlay} {...state.meshStyle}
             busy={busy && !singleSolve.current}
             commit={update}
             select={choose}

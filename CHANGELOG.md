@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Customize solution mesh edges, evaluate expressions at points and along lines, and integrate fields over regions and boundaries.
+- Review field coverage, mesh quality, modal residuals and refinement evidence together in Checks.
+- Bind a named selection to one dimension expression in 2D and 3D. Set individual linear coupling coefficients by material in scalar equation systems.
+- Compare complex optical modes and rank recorded designs by normalized objectives, constraints and Pareto membership.
+- Keep file actions clear of undo and redo at narrow phone widths.
+
 ## [0.35.1] - 2026-12-28
 
 - Show mesh edges over solved fields in 50 gallery thumbnails and their initial editor views. Set `mesh` and `mesh_opacity` on an example's default plot to customize the overlay.

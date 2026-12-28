@@ -19,6 +19,7 @@ export type SectionState = {
   path?: Point[] | null;
   profile?: boolean;
   contours?: boolean;
+  meshStyle?: import("./MeshStyle").MeshStyle;
   smoothMap?: boolean;
   contourLabels?: boolean;
   scaleBar?: boolean;
@@ -79,6 +80,7 @@ export type VolumeState = {
     ghost?: boolean;
     shellOpacity?: number;
     meshOpacity?: number;
+    meshColor?: string;
     nestedLevels?: boolean;
     grid: boolean;
     frame: boolean;
@@ -244,6 +246,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
       (s.options.legendField!==undefined && typeof s.options.legendField!=="string") ||
       (s.options.legendTitle!==undefined && (typeof s.options.legendTitle!=="string"||s.options.legendTitle.length>70)) ||
+      (s.options.meshColor !== undefined && !/^#[0-9a-f]{6}$/i.test(s.options.meshColor)) ||
       [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
@@ -301,6 +304,11 @@ export async function openArchive(file: File): Promise<Payload> {
         s.bounds[1] <= s.bounds[0])
     )
       throw Error("Invalid color range.");
+    const style = s.meshStyle;
+    if (style !== undefined && (!style || typeof style !== "object" || Object.keys(style).some(k=>!["meshWidth","meshColor","meshOpacity"].includes(k)) ||
+      (style.meshColor!==undefined && !/^#[0-9a-f]{6}$/i.test(style.meshColor)) ||
+      (style.meshWidth!==undefined && !(Number.isFinite(style.meshWidth) && style.meshWidth>=.2 && style.meshWidth<=3)) ||
+      (style.meshOpacity!==undefined && !(Number.isFinite(style.meshOpacity) && style.meshOpacity>=0 && style.meshOpacity<=1)))) throw Error("Invalid mesh style.");
     if(s.palette!=="Auto" && !Object.hasOwn(palettes,s.palette)) throw Error("Invalid palette.");
     if ([s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
       throw Error("Invalid display option.");

@@ -4218,3 +4218,93 @@ def test_native_example_gallery(*, page, dimension, name):
     other.locator("[data-result-field]:visible").first.wait_for()
     assert other.locator("[data-result-field]:visible").first.get_attribute("data-result-field")==field
     other.close()
+
+
+@pytest.mark.parametrize("volume", [False, True])
+def test_field_tools(page, volume):
+    """Measure a normalized solution and inspect the mesh on both editor canvases."""
+    page.goto(url + "&example=Thermal%20vias" if volume else url.split("?")[0] + "?example=Directional%20coupler")
+    page.locator(".bar .primary" if volume else "#solve").click()
+    page.locator(".work-modes [data-view=result][aria-pressed=true]").wait_for(timeout=90000)
+    page.get_by_role("button", name="Plot settings", exact=True).click()
+    panel = page.locator("#plot-settings:visible")
+    panel.get_by_label("Mesh opacity").fill("0.27")
+    panel.get_by_label("Mesh edge color").fill("#33aabb")
+    assert panel.get_by_label("Mesh opacity").input_value() == "0.27"
+    panel.get_by_text("Reset mesh style").click()
+    assert panel.get_by_label("Mesh opacity").input_value() == ("0.55" if volume else "0.6")
+    page.keyboard.press("Escape")
+    drawer = page.locator(".results-drawer:visible")
+    drawer.get_by_role("button", name="Evaluate", exact=True).click()
+    drawer.get_by_label("Field expression").fill("f1/max(f1)")
+    drawer.get_by_label("Output unit").fill("1")
+    drawer.get_by_text("Evaluate expression").click()
+    with page.expect_download() as report:
+        drawer.get_by_text("Export measurements").click()
+    assert "Boundary integral" in report.value.path().read_text()
+    drawer.get_by_label("Measurement", exact=True).select_option("Line")
+    drawer.get_by_text("Evaluate expression").click()
+    drawer.get_by_text("Line integral", exact=False).wait_for()
+    if not volume:
+        drawer.get_by_role("button", name="Mode analysis").click()
+        drawer.get_by_label("Comparison mode").select_option("0")
+        assert "100%" in drawer.inner_text()
+    page.get_by_role("button", name="Checks", exact=True).click()
+    page.get_by_text("Field coverage", exact=True).wait_for()
+
+
+def test_selection_bindings(page):
+    page.goto(url.split("?")[0] + "?example=Directional%20coupler")
+    tree = page.locator(".model-tree").first
+    tree.get_by_label("Model tree", exact=True).click()
+    tree.get_by_text("Parametric selection", exact=True).click()
+    editor = tree.locator(".selection-edit")
+    editor.get_by_label("Selection name").fill("Pair")
+    for box in editor.get_by_role("checkbox").all():
+        box.check()
+    editor.get_by_label("Link dimension").select_option("center0")
+    editor.get_by_label("Expression").fill("700 nm * ($i - 0.5)")
+    assert editor.locator("output").count() == 2
+    editor.get_by_text("Apply selection").click()
+    tree.get_by_text("Pair", exact=True).wait_for()
+
+
+def test_sample_ranking(page):
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("3")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    ranking = builder.get_by_text("Optimize recorded samples", exact=True)
+    ranking.wait_for(timeout=90000)
+    ranking.click()
+    builder.get_by_label("Primary goal").select_option("Minimize")
+    builder.get_by_label("Trade-off", exact=True).select_option(label="Joule power (W/m)")
+    builder.locator(".rank-table button").first.click()
+    with page.expect_download() as report:
+        builder.get_by_text("Export all feasible designs", exact=True).click()
+    assert len(json.loads(report.value.path().read_text())["ranking"]) == 3
+
+
+def test_regional_exchange(page):
+    """Changing the local field matrix preserves the global coefficient."""
+    page.goto(url.split("?")[0] + "?example=Directional%20coupler")
+    page.locator(".work-modes [data-view=physics]").click()
+    page.get_by_role("button", name="Custom equations…").click()
+    pane = page.get_by_role("dialog")
+    pane.get_by_label("Physics template").select_option("transfer")
+    pane.get_by_text("Replace draft").click()
+    pane.get_by_text("Linear coupling matrix").click()
+    pane.get_by_role("button", name="Edit v input to u").click()
+    material = pane.get_by_role("combobox", name="Material", exact=True)
+    material.select_option("1")
+    link = pane.get_by_label("Linear coefficient · v → u")
+    link.fill("-450")
+    material.select_option("")
+    assert link.input_value() == "-1000"
+    material.select_option("1")
+    assert link.input_value() == "-450"
+    pane.get_by_text("Inherit default connections").click()
+    assert link.input_value() == "-1000"

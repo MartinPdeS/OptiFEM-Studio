@@ -1,4 +1,5 @@
 import "./sync-shared.mjs";
+import "./tests/engineering-workflows.mjs";
 import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {

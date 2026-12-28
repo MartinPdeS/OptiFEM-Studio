@@ -19,7 +19,18 @@ export function derive(fields: Scalar[], expression: string, name: string, unit:
   function parse(rank = 0): Term {
     const token = tokens[pos++];
     let left: Term;
-    if (token === "(" || Object.hasOwn(functions, token)) {
+    if (token === "min" || token === "max") {
+      if (tokens[pos++] !== "(") throw Error("Expected (");
+      const arg = parse();
+      if (tokens[pos++] !== ")") throw Error("Expected )");
+      let extreme = token === "min" ? Infinity : -Infinity;
+      for (let i=0;i<fields[0].values.length;i++) {
+        const sample = arg(i);
+        if (!Number.isFinite(sample)) throw Error("Non-finite reduction input.");
+        extreme = token === "min" ? Math.min(extreme,sample) : Math.max(extreme,sample);
+      }
+      left = () => extreme;
+    } else if (token === "(" || Object.hasOwn(functions, token)) {
       if (token !== "(" && tokens[pos++] !== "(") throw Error("Expected (");
       const arg = parse();
       if (tokens[pos++] !== ")") throw Error("Expected )");

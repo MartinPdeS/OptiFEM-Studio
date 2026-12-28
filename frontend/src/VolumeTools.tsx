@@ -2,6 +2,7 @@ import {
   Ruler, ScanLine, SlidersHorizontal, X, MousePointer2, Move3d, Scaling, RotateCw, Magnet, Box,
   Waypoints, BetweenHorizontalStart,
 } from "lucide-react";
+import { MeshStyleEditor } from "./MeshStyle";
 import { palettes } from "./fieldScale";
 import { PlaneControl } from "./plane";
 import { contactNames } from "./project3";
@@ -277,6 +278,8 @@ export function VolumeTools({ state }: { state: Props }) {
                   onChange={(e) => configure({ ...options, overlay: e.target.checked })}
                 />
               </label>
+              {options.overlay && <MeshStyleEditor light={state.light} value={{meshColor:options.meshColor,meshOpacity:options.meshOpacity}}
+                change={({meshColor,meshOpacity})=>configure({...options,meshColor,meshOpacity})}/>}
             </>
           )}
           {min > 0 && !signed && (

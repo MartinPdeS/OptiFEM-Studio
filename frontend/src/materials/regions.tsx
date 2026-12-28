@@ -98,6 +98,9 @@ export function RegionCoefficients({ rows, region }: { rows: Equation[]; region:
             <div className="metric">
               Source <b>{values.source}</b>
             </div>
+            {(row.regions[region]?.coupling ?? row.coupling).map((value,i)=>value!==0 && <div key={i} className="metric">
+              {rows[i].name} → {row.name}<b>{value}</b>
+            </div>)}
           </div>
         );
       })}

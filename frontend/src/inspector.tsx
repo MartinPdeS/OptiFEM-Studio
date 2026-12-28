@@ -2,7 +2,7 @@ import { InspectorCard } from "./InspectorCard";
 import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
 import { Activity } from "lucide-react";
-import { assessSolution } from "./quality";
+import { auditRun } from "./evaluation";
 import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
@@ -45,7 +45,7 @@ type Props = {
 };
 
 export function ResultCheck({data, warnings, open, plan}: {plan?:Project["workbench"]; data: Result | VolumeResult; warnings: number; open: () => void}) {
-  const assessment = assessSolution(data, warnings,plan);
+  const assessment = useMemo(()=>auditRun(data,warnings,plan),[data,warnings,plan]);
   return (
     <InspectorCard title="Solution quality" expanded={false} tone="quality"
       status={<button className="result-check" data-action="checks" aria-label="Checks"
@@ -122,7 +122,8 @@ export function Inspector({
   const [columns,layoutColumns]=useState(2);
   const solvedField = data?.fields[field];
   const channel = data && 'channel' in data ? data.channel : undefined;
-  const assessment=data?.fields.length ? assessSolution(data,warnings.length,inspected.format===2?inspected.workbench:undefined) : null;
+  const plan=inspected.format===2?inspected.workbench:undefined;
+  const assessment=useMemo(()=>data?.fields.length ? auditRun(data,warnings.length,plan) : null,[data,warnings.length,plan]);
   return (
     <>
       <div className="workspace-actions">
@@ -252,6 +253,11 @@ export function Inspector({
                       }}>Export verification</button>}
                       {assessment && <section className="quality-summary" aria-label="Solution quality">
                         <h4>Solution quality · {assessment.status}</h4>
+                        <div className="audit-stats">
+                          <strong>{assessment.checks.filter(row=>row.pass).length} / {assessment.checks.length} checks passed</strong>
+                          <progress aria-label="Passed checks" max={assessment.checks.length} value={assessment.checks.filter(row=>row.pass).length}/>
+                          <details><summary>Field coverage</summary>{assessment.fields.map((f,i)=><div key={i}>{f.name} · {f.count} samples · {f.valid?"Finite":"Review"}</div>)}</details>
+                        </div>
                         <table><tbody>{assessment.checks.map(check=><tr key={check.label}>
                           <td>{check.label}</td><td>{check.value}</td><td>{check.pass?"Pass":"Review"}</td>
                         </tr>)}</tbody></table>

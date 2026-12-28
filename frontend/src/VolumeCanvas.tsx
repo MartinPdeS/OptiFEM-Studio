@@ -173,7 +173,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           </div>}
           {linked && <SectionMap domain={p.size} figure={figure} axis={axis} normal={options.normal}
             probes={probes} place={placingProbe ? inspect : undefined}
-            overlay={options.overlay} meshOpacity={options.meshOpacity} contours={isolines} log={useLog}/>}
+            overlay={options.overlay} meshOpacity={options.meshOpacity} meshColor={options.meshColor} contours={isolines} log={useLog}/>}
           {otherPlot && (
             <div>
               <strong>#{refId}{refTime !== undefined && " · " + numeric(refTime) + " ns"}</strong>

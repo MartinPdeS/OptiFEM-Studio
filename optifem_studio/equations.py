@@ -86,15 +86,24 @@ def solve_equations(*, space, labels, equations, progress=None):
         if any(velocity):
             matrix = matrix + fem.AffineElements(space=space).advection(velocity=velocity)
         blocks[name, name] = matrix
-        if not isinstance(row["coupling"], list) or len(row["coupling"]) != len(names):
-            raise ValueError("Coupling width must match the field count.")
-        for other, value in zip(names, row["coupling"]):
-            if _number(value=value):
-                if other == name:
-                    raise ValueError("Use reaction for the diagonal term.")
-                blocks[name, other] = space.mass(coefficient=value)
+        overrides = {int(key): item["coupling"] for key, item in regions.items() if "coupling" in item}
+        for links in [row["coupling"], *overrides.values()]:
+            if not isinstance(links, list) or len(links) != len(names):
+                raise ValueError("Coupling width must match the field count.")
+            if _number(value=links[index]):
+                raise ValueError("Use reaction for the diagonal term.")
+        coupled = False
+        for column, other in enumerate(names):
+            if other == name:
+                continue
+            values = np.full(len(labels), _number(value=row["coupling"][column]), dtype=float)
+            for region, links in overrides.items():
+                values[np.asarray(labels) == region] = _number(value=links[column])
+            if np.any(values):
+                coupled = True
+                blocks[name, other] = space.mass(coefficient=values)
         if (
-            timing is None and not any(row["coupling"])
+            timing is None and not coupled
             and not np.any(coefficients["reaction"])
             and isinstance(row["faces"], list)
             and not any(isinstance(c, dict) and c.get("kind") in ("fixed", "exchange") for c in row["faces"])

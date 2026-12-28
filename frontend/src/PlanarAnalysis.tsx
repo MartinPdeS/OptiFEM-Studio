@@ -1,3 +1,4 @@
+import { Evaluate, ModalAnalysis } from "./EvaluationPanels";
 import { Distribution, Spectrum } from "./Measurements";
 import { ConvergenceHistory, AnalysisDrawer } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
@@ -22,6 +23,8 @@ export function PlanarAnalysis({ state }: { state: Props }) {
     {!alternate && view === "result" && result && current && (
       <AnalysisDrawer active={drawer} select={openDrawer}
         panels={{
+        Evaluate:<Evaluate key={runId+"-"+field} model={p} data={result} index={field}/>,
+        "Mode analysis":!!result.phasors?.length && <ModalAnalysis key={runId} model={p} data={result}/>,
         Profile:<Profile
         path={path}
         drawPath={drawPath}

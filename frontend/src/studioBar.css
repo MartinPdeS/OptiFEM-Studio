@@ -180,4 +180,5 @@
 }
 @media (max-width: 370px) {
   .studio-bar button:not(.studio-home, .primary, .stop) { padding: 0 5px; }
+  .studio-bar .file-actions button:not(.primary) { padding: 0 3px; min-width: 24px; }
 }

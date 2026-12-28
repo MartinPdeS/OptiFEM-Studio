@@ -105,6 +105,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [swipe,split]=useState(false);
   const [texture,setTexture]=useState(false);
   const [flowLines,showFlow]=useState(false);
+  const [meshStyle, styleMesh] = useState<import("./MeshStyle").MeshStyle>(session?.meshStyle ?? {});
   const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
   const [scaleBar, showBar] = useState(session?.scaleBar ?? true);
@@ -169,7 +170,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       runId: result?.fields.length ? runId : 0,
       palette,
       reference: storedReference,
-      overlay,
+      overlay, meshStyle,
       log,
       frame: index,
       selected: target,
@@ -660,6 +661,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
       if (!lastField.current && retained >= 0 && plot) {
         if (plot.mesh !== undefined) setOverlay(plot.mesh);
+        if (plot.mesh_opacity !== undefined) styleMesh({meshOpacity:plot.mesh_opacity});
         recolor(plot.palette ?? "Auto");
         limits(plot.range ?? null);
       }
@@ -973,6 +975,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       failure, calculate, duplicate, remove, blocked, update
     },
     PlanarTools: {
+      meshStyle, styleMesh,
       dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
       locked, open, remove, active, view, tools, tool, measure, setTool, snap, snapping, result,
       focus, field, setField, compare, surfaceSupport, phaseAvailable, alternate, display, representation,
@@ -981,7 +984,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       contour, contourLabels, showLabels, scaleBar, showBar
     },
     PlanarCanvas: {
-      locked, tools, measure, meshOpacity: defaultPlot(p.name)?.mesh_opacity,
+      locked, tools, measure, meshStyle,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
       smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
@@ -1082,6 +1085,7 @@ export function Workspace(props: Props) {
         <FloatingInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
           count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
           <ModelTree model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
+            commit={next=>{if(next.format===2)edit(d=>{d.items=next.items})}}
             group={indices=>pick(indices,false,false)}
             parameters={()=>open("Parameters")} commands={()=>open("Commands")}
             runs={studies.runs.map((r,i)=>({...r,title:runTitles[i]}))} restore={i=>restore(studies.runs[i])}
