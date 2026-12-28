@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
 import { Activity } from "lucide-react";
@@ -45,10 +46,20 @@ type Props = {
 
 export function ResultCheck({data, warnings, open, plan}: {plan?:Project["workbench"]; data: Result | VolumeResult; warnings: number; open: () => void}) {
   const assessment = assessSolution(data, warnings,plan);
-  return <button className="result-check" data-action="checks" aria-label="Checks" onClick={open}
-    data-help="Inspect convergence, balance checks and mesh sensitivity.">
-    <Activity size={15}/> Solution quality <strong>{assessment.status}</strong>
-  </button>;
+  return (
+    <InspectorCard title="Solution quality" expanded={false} tone="quality"
+      status={<button className="result-check" data-action="checks" aria-label="Checks"
+        data-help="Open verification and refinement for this run."
+        onClick={(event) => { event.preventDefault(); open(); }}>{assessment.status}</button>}>
+      <p>{assessment.mesh}</p>
+      {assessment.checks.map(({label, value, pass}) => (
+        <div className="metric" key={label}>
+          <span>{pass ? "✓" : "✕"} {label}</span><b>{value}</b>
+        </div>
+      ))}
+      <button className="study-link" onClick={open}>Inspect checks and refinement ↗</button>
+    </InspectorCard>
+  );
 }
 
 export function Inspector({

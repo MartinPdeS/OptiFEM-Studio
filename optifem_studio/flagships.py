@@ -86,7 +86,7 @@ def run_flagship(*, project, progress=None, sample=None):
             raster_permittivity,
         )
     except ImportError as error:
-        raise ValueError("Install OptiFEM 0.35 to run engineering studies.") from error
+        raise ValueError("Install OptiFEM 0.36 to run engineering studies.") from error
     if not isinstance(project, dict) or not isinstance(project.get("study"), str) or project["study"] not in STUDIES:
         raise ValueError("Choose a flagship study.")
     study = project["study"]

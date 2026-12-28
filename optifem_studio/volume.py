@@ -85,6 +85,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         and project.get("feedback") is None
     )
     backend = project.get("compute", "direct")
+    if backend == "schwarz" and not scalable and mode not in ("wave", "scattering"):
+        raise ValueError("Choose CPU CG for transient, feedback or custom equation models.")
     cpu_plan = scalable and backend in ("cpu", "auto")
     solver = project.get("linearSolver", "auto")
     guided = mode == "wave" and project.get("guidedMode") is not None
@@ -958,13 +960,20 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
     compute = dict(
         backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64"
     )
+    if backend == "schwarz":
+        from OptiFEM import SchwarzSolver
+        from inspect import signature
+
+        if "coarse" not in signature(SchwarzSolver).parameters:
+            raise ValueError("Update OptiFEM for two-level Schwarz or choose CPU CG.")
+        compute.update(backend="cpu", preconditioner="schwarz")
     bias = None
     solve_start = perf_counter()
     matrix_free = scalable and backend == "cpu" and len(cells) > 200000
     if matrix_free:
         compute["matrix_free"] = True
         result["matrixFree"] = True
-    reusable = cache is not None and scalable and backend in ("direct", "cpu") and mode in ("heat", "joule")
+    reusable = cache is not None and scalable and backend in ("direct", "cpu", "schwarz") and mode in ("heat", "joule")
     if mode in ("heat", "joule"):
         if progress:
             progress(stage="Steady heat transfer")
@@ -1040,7 +1049,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         if axis not in ("x", "y", "z"):
             raise ValueError("Choose an electrode axis.")
         voltage = _number(value=project["voltage"])
-        reuse_bias = cache is not None and scalable and backend in ("direct", "cpu") and voltage != 0
+        reuse_bias = cache is not None and scalable and backend in ("direct", "cpu", "schwarz") and voltage != 0
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=1 if reuse_bias else voltage)
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
@@ -1115,8 +1124,10 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         else:
             bias = electric.solve(**compute)
     if bias is not None:
-        result["compute"] = f"{bias.backend.upper()} · {bias.precision}" + (
-            " DC / CPU heat" if transient is not None else ""
+        result["compute"] = (
+            f"{bias.backend.upper()} · {bias.precision}"
+            + (" · Two-level Schwarz" if backend == "schwarz" else "")
+            + (" DC / CPU heat" if transient is not None else "")
         )
         scale = np.abs(bias.reactions).sum() / 2
         if scale > 0:
@@ -1172,7 +1183,9 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         )
         if generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
-        result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}"
+        result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}" + (
+            " · Two-level Schwarz" if backend == "schwarz" else ""
+        )
         mismatch = heat.boundary_error(values=thermal.values)
         if mismatch is not None:
             result.setdefault("boundaryError", {})["K"] = mismatch

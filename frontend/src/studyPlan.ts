@@ -418,7 +418,11 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
     axes = [
       { key: "fill", label: "Heat spreader material", unit: "%", value: 40, min: 10, max: 90, integer: true },
     ];
-    metrics.push("Final response (K)", "Initial response (K)");
+    if (catalog?.projectedDesign) axes.push(
+      { key: "feedback", label: "Heater feedback", unit: "%/K", value: 0, min: 0, max: 100, integer: true },
+      { key: "sharpness", label: "Projection sharpness", unit: "", value: 1, min: 1, max: 4, integer: true },
+    );
+    metrics.push("Final response (K)", "Initial response (K)", "Refined rise (K)", "Heater power (W)");
   } else throw Error("This study needs a compatible solver catalog.");
   return {
     axes,
@@ -448,6 +452,8 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
                   {
                     kind: "thermal",
                     fill: inputs.fill,
+                    feedback: inputs.feedback,
+                    sharpness: inputs.sharpness,
                     margin: 1,
                     radius: 1,
                     bias: 10,
@@ -467,7 +473,7 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
       if (lab) return result.metrics;
       if (device) return { [metrics[0]]: result[0][0] * device[6] };
       if (id === "bands") return { [metrics[0]]: result.frequency[4][0], [metrics[1]]: result.residual };
-      if (id === "inverse") return { [metrics[0]]: result.final, [metrics[1]]: result.initial };
+      if (id === "inverse") return { [metrics[0]]: result.final, [metrics[1]]: result.initial, [metrics[2]]: result.refined, [metrics[3]]: result.controller?.power ?? 1 };
       return {
         [metrics[0]]: (result.hot - result.cold) * 1e9,
         [metrics[1]]: result.quality,

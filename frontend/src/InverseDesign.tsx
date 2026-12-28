@@ -1,5 +1,6 @@
 import { SystemFigure } from "./SystemFigure";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { StudioHome } from "./StudioBar";
 import { download } from "./model";
 
 const examples = {
@@ -16,16 +17,21 @@ const examples = {
   elastic: ["Cantilever", "N", "m", "Pa", "0\n1,2.4e-7\n2,4.9e-7\n3,7.1e-7", "1e-8"],
 };
 type Kind = keyof typeof examples;
-const defaults = { fill: 40, margin: 1, radius: 1, bias: 10, iterations: 8, target: 3 };
+const defaults = { fill: 40, margin: 1, radius: 1, bias: 10, iterations: 8, target: 3, sharpness: 1, feedback: 0, partitions: 0 };
 const controls = [
   ["fill", "Material · %", 10, 90, 1],
   ["margin", "Fixed columns per end", 0, 5, 1],
   ["radius", "Filter radius · cells", 0, 3, 1],
   ["bias", "Logit tilt · ×0.01", 0, 20, 1],
   ["iterations", "Step limit", 1, 25, 1],
+  ["sharpness", "Projection sharpness", 1, 4, 1],
+  ["feedback", "Heater feedback · %/K", 0, 100, 1],
   ["target", "Mesh target · %", 0.1, 20, 0.1],
 ] as const;
 type Design = {
+  solver: string;
+  materialFraction: number;
+  controller?: {power:number; iterations:number; adjointIterations:number};
   estimate?: { reason: string; correction: number | null };
   meshValues?: number[];
   density: number[][];
@@ -48,7 +54,7 @@ type Fit = {
 };
 const fmt = (n: number) => Number(n.toPrecision(4)).toString();
 
-export function InverseDesign({ splitter, available }: { splitter: () => void; available: boolean }) {
+export function InverseDesign({ splitter, available, advanced }: { advanced?:boolean; splitter: () => void; available: boolean }) {
   const [kind, pick] = useState<Kind>("thermal");
   const [fit, mode] = useState(false);
   const [restored, restore] = useState<{ kind: Kind; csv?: string; params?: typeof defaults }>();
@@ -57,7 +63,9 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
   async function reopen(file: File) {
     try {
       if (file.size > 500000) throw Error();
-      const { input } = JSON.parse(await file.text());
+      const saved = JSON.parse(await file.text());
+      const input = saved.schema === "studio-run/1" && saved.study?.operation === "inverse"
+        ? {...saved.study.controls, kind: saved.inputs.kind} : saved.input;
       if (typeof input.kind !== "string" || !Object.hasOwn(examples, input.kind)) throw Error();
       if (input.csv !== undefined) {
         if (typeof input.csv !== "string" || input.csv.length > 60000) throw Error();
@@ -65,7 +73,7 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
       } else {
         const params = { ...defaults };
         for (const [key, , min, max, step] of controls) {
-          const value = input[key];
+          const value = input[key] === undefined && (key === "sharpness" || key === "feedback") ? defaults[key] : input[key];
           if (
             !Number.isFinite(value) ||
             value < min ||
@@ -75,6 +83,10 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
             throw Error();
           params[key] = value;
         }
+        params.partitions = input.partitions === undefined ? 0 : input.partitions;
+        if (![0, 2, 3, 4, 5, 6, 7, 8].includes(params.partitions) ||
+          (params.partitions && input.kind === "elastic") || (params.feedback && input.kind !== "thermal") ||
+          (!advanced && (params.feedback || params.partitions || params.sharpness !== 1))) throw Error();
         restore({ kind: input.kind, params });
       }
       report("");
@@ -137,6 +149,7 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
       </details>
       <Study
         key={kind + fit + revision}
+        advanced={advanced}
         kind={kind}
         fit={fit}
         saved={restored?.kind === kind ? restored : undefined}
@@ -146,10 +159,12 @@ export function InverseDesign({ splitter, available }: { splitter: () => void; a
 }
 
 function Study({
+  advanced,
   kind,
   fit,
   saved,
 }: {
+  advanced?:boolean;
   kind: Kind;
   fit: boolean;
   saved?: { csv?: string; params?: typeof defaults };
@@ -168,19 +183,21 @@ function Study({
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const input = fit ? { kind, csv } : { kind, ...params };
+  const [record, keep] = useState<object>();
   async function run() {
     warn("");
     wait(true);
     set(undefined);
     try {
-      const r = await fetch("/api/section/inverse", {
+      const r = await fetch("/api/section/study", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ model: {kind}, study: {operation: "inverse", controls: fit ? {csv} : params} }),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(body.error ?? "Check inputs");
-      set(body);
+      keep(body);
+      set(body.data);
     } catch (e) {
       warn(String(e));
     } finally {
@@ -240,11 +257,22 @@ function Study({
         ) : (
           <>
             <p>
-              Minimize {kind === "duct" ? "volume flow" : "end response"} at 1 {load} under nominal and
+              Minimize {kind === "duct" ? "volume flow" : "end response"} at {params.feedback ? "up to " : ""}1 {load} under nominal and
               opposite vertical biases. Fixed columns retain the starting fraction.
             </p>
             <div className="inverse-grid">
-              {controls.map(([key, label, min, max, step]) => (
+              {advanced && kind !== "elastic" && (
+                <label>Linear solver
+                  <select value={params.partitions} onChange={(e) => {
+                    change({...params, partitions: Number(e.target.value)});
+                    set(undefined);
+                  }}>
+                    <option value={0}>Direct</option>
+                    {[2,3,4,5,6,7,8].map(n => <option key={n} value={n}>Schwarz CG · {n} regions</option>)}
+                  </select>
+                </label>
+              )}
+              {controls.filter(([key]) => key === "feedback" ? advanced && kind === "thermal" : key !== "sharpness" || advanced).map(([key, label, min, max, step]) => (
                 <label key={key}>
                   {label} · {params[key]}
                   <input
@@ -261,6 +289,9 @@ function Study({
                 </label>
               ))}
             </div>
+            {advanced && <p>Higher sharpness favors solid and empty cells while preserving the material budget.
+              {kind === "thermal" && " Feedback reduces the 1 W heater power as the sensor temperature rises. Set zero for constant power."}
+            </p>}
           </>
         )}
         <button className="primary" onClick={run}>
@@ -320,6 +351,9 @@ function Study({
                 {result.change.toFixed(2)}% maximum recent change · finest grid {fmt(result.refined)}{" "}
                 {response}
               </p>
+              {advanced && <p>{result.solver} · {fmt(100 * result.materialFraction)}% material
+                {result.controller && <> · Regulated power {fmt(result.controller.power)} W · {result.controller.iterations} forward and {result.controller.adjointIterations} adjoint iterations on the finest grid</>}
+              </p>}
               {result.estimate && (
                 <details>
                   <summary>Mesh history · {result.estimate.reason}</summary>
@@ -370,12 +404,46 @@ function Study({
             </>
           )}
           <button
-            onClick={() => download(JSON.stringify({ input, result }, null, 2), "inverse-" + kind + ".json")}
+            onClick={() => download(JSON.stringify({ ...record, input, result }, null, 2), "inverse-" + kind + ".json")}
           >
             Save inputs and results
           </button>
         </div>
       )}
     </>
+  );
+}
+
+export function MaterialDesign() {
+  const [capabilities, setCapabilities] = useState<{materialResponse:boolean; projectedDesign?:boolean}>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    document.title = "Material design · OptiFEM Studio";
+    const controller = new AbortController();
+    fetch("/api/devices", {signal: controller.signal})
+      .then(response => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(setCapabilities)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, []);
+  const back = () => location.assign("/?gallery=studies");
+  return (
+    <main className="material-workspace">
+      <header className="bar studio-bar">
+        <StudioHome light={document.documentElement.classList.contains("light")} onHome={back} label="Return to Studies" />
+        <strong>Material design</strong>
+        <button onClick={back}>Back to Studies</button>
+      </header>
+      <article className="study-lab">
+        {failed ? <p role="alert">Could not load the solver information. Check the Studio server.</p>
+          : capabilities ?
+          <InverseDesign available={capabilities.materialResponse} advanced={capabilities.projectedDesign}
+            splitter={() => location.assign("/?study=adjoint-splitter")} />
+          : <p role="status">Loading design tools…</p>}
+      </article>
+    </main>
   );
 }

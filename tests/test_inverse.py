@@ -56,3 +56,33 @@ def test_calibration():
 def test_bad_inputs(key, value):
     with pytest.raises(ValueError):
         inverse_report(project={**design, "kind": "elastic", key: value})
+
+
+def test_regulated_design():
+    pytest.importorskip("OptiFEM.topology")
+    options = dict(design, kind="thermal", sharpness=2, feedback=50, partitions=4)
+    result = inverse_report(project=options)
+    assert result["materialFraction"] == pytest.approx(0.4)
+    assert result["controller"]["power"] * (1 + 0.5 * result["refined"]) == pytest.approx(1)
+    assert result["final"] < result["initial"]
+    assert all(c["passed"] for c in result["checks"])
+    direct = inverse_report(project=dict(options, partitions=0))
+    assert result["refined"] == pytest.approx(direct["refined"], rel=1e-7)
+    for invalid in [dict(feedback=-1), dict(partitions=1), dict(sharpness=0), dict(kind="electric")]:
+        with pytest.raises(ValueError):
+            inverse_report(project=options | invalid)
+
+
+def test_replay_design():
+    from optifem_studio.execution import Model, Result, Study
+
+    controls = dict(design)
+    study = Study("inverse", controls=controls)
+    controls["fill"] = 20
+    record = study.run(Model(project={"kind":"thermal"}, specimen=True)).record()
+    assert record["observables"]["materialFraction"] == pytest.approx(0.4)
+    record["data"]["final"] = -100
+    assert Result.replay(record).data["final"] == pytest.approx(record["observables"]["final"])
+    record["kind"] = "section"
+    with pytest.raises(ValueError):
+        Result.replay(record)

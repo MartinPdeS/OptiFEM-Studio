@@ -57,7 +57,7 @@ export type Volume = {
   waveSteps?: number;
   ramPercent?: number;
   maxMinutes?: number;
-  compute?: "auto" | "direct" | "cpu" | "metal" | "cuda";
+  compute?: "schwarz" | "auto" | "direct" | "cpu" | "metal" | "cuda";
   workers?: number;
   linearSolver?: "auto" | "direct" | "iterative" | "fgmres" | "matrix_free" | "auxiliary";
   ellipticity?: number;
@@ -332,7 +332,7 @@ export function parseVolume(input: unknown): Volume {
     !vector(p.grid) ||
     (p.angles !== undefined && (!vector(p.angles) || p.angles.some((a) => Math.abs(a) > 360))) ||
     (p.ellipticity !== undefined && (!Number.isFinite(p.ellipticity) || Math.abs(p.ellipticity) > 45)) ||
-    (p.compute !== undefined && !["auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
+    (p.compute !== undefined && !["schwarz", "auto", "direct", "cpu", "metal", "cuda"].includes(p.compute)) ||
     (p.workers !== undefined && (!Number.isInteger(p.workers) || p.workers < 1 || p.workers > 64)) ||
     (p.portSweep !== undefined && (!p.portSweep || !p.guidedMode || !Number.isSafeInteger(p.portSweep.count) ||
       p.portSweep.count<3 || p.portSweep.count>101 || !Number.isFinite(p.portSweep.stop) || p.portSweep.stop<=0 || p.portSweep.stop>1e5)) ||

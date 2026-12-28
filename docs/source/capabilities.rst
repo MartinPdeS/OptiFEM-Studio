@@ -2,8 +2,8 @@ Capability matrix
 =================
 
 This inventory covers six repositories. The versions identify the tagged baselines.
-Studio 0.29 requires the OptiFEM 0.35 series for optical mode tracking and
-recovery during sweeps. See :doc:`engineering` for operating instructions and limits.
+Studio 0.32 requires the OptiFEM 0.36 series for two-level Schwarz solves
+and filtered material design. See :doc:`engineering` for operating instructions and limits.
 
 Evidence levels
 ---------------

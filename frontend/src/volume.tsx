@@ -5,7 +5,6 @@ import {Application,readApplication,type MiniApp} from "./experiment";
 import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
 import { VolumeGeometry } from "./VolumeGeometry";
 import { VolumePhysics } from "./VolumePhysics";
-import { useParameterRun } from "./bench";
 import { VolumeMeshingStudy, Configurations } from "./VolumeMeshingStudy";
 import { VolumeResults } from "./VolumeResults";
 import { VolumeTools } from "./VolumeTools";
@@ -303,7 +302,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   // its claim on the viewport, while the finished run stays in history.
   const background = useRef(false);
   const [solving, setSolving] = useState(false);
-  const runParameter = useParameterRun(draft, () => {if(!blocked && !solving) void calculate(true)});
   const preview = useRef<number | undefined>(undefined);
   const active = useSolverJob(),
     input = useRef<HTMLInputElement>(null);
@@ -1124,10 +1122,10 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
-      titleConfig, configs, saveConfigs, setPicking, hide, check, go, runParameter, run, inspector, displayedFindings, stale
+      titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
-      optics,
+      inspector, displayedFindings, optics,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
       keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,

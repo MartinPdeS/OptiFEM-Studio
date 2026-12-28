@@ -70,14 +70,11 @@ Tune a design
 
 #. Select a region. Use **Make a parameter** to bind a dimension.
    Studio creates a named length in µm. Keep expressions for dependent
-   dimensions in the parameter editor. The slider lists literal lengths
-   and supported study inputs.
-#. Solve a baseline. Open **Results → Parameter slider** and choose the
-   input. Move the slider to preview a change within 25% of its current
-   value. For a zero starting value the interval is ±0.25 in the displayed
-   unit. **Apply change** updates the model.
-#. Enable **Solve on apply** for a single solve after applying the edit.
-   For quick models you can also turn on **Apply on slider release**.
+   dimensions in the parameter editor.
+#. Solve a baseline. Open **Results → Simulation inputs** to inspect the
+   saved values. Choose **Keep as reference** to compare a later solution.
+#. Edit the model and solve again for a single change. To explore a range,
+   use **Create study**, select a parameter and set its bounds and sample count.
    Check the model if an edit fails validation. Use **Queue → Add current model**
    to keep a copy. In 3D, you can also name the study under **Runs → Configurations** and
    press **+**.

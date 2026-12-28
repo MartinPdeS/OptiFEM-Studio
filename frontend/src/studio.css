@@ -1229,3 +1229,12 @@ button.primary {
 .flagship th,.flagship td { text-align:right; padding:6px; border-bottom:1px solid rgba(120,146,153,.3); }
 .flagship td:first-child,.flagship th:first-child { text-align:left; }
 .flagship details { margin:10px 0; }
+
+.material-workspace { width:100%; height:100dvh; display:flex; flex-direction:column; background:var(--area); }
+.material-workspace > header > button:last-child { margin-left:auto; }
+.material-workspace > .study-lab { display:block; min-height:0; overflow:auto; padding:clamp(12px,3vw,36px); }
+.material-workspace .inverse { max-width:950px; margin:auto; }
+.material-workspace .inverse h2 { font-size:18px; }
+.material-workspace .inverse fieldset { margin:16px 0; padding:16px; border:1px solid var(--line); border-radius:8px; }
+.material-workspace .inverse table { display:block; max-width:100%; overflow:auto; }
+.material-workspace .inverse button { white-space:normal; height:auto; min-height:32px; }

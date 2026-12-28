@@ -5,32 +5,16 @@ from datetime import datetime, timezone
 import gzip
 import os
 import platform
-from time import perf_counter
 from uuid import uuid4
 import json
 from pathlib import Path
 import OptiFEM
 from . import __version__
-from .builder import calculate
-from .refinement import refine_study
-
-_CONTRACT = json.loads(Path(__file__).with_name("archive.json").read_text(encoding="utf-8"))
+from .execution import CONTRACT as _CONTRACT, Model, Study
 
 
 def _validate_model(*, model: object) -> dict:
-    """Check the dimensional discriminator and encoded project size before solving."""
-    if (
-        not isinstance(model, dict)
-        or type(model.get("format")) is not int
-        or model["format"] not in _CONTRACT["dimensions"].values()
-    ):
-        raise ValueError("Expected a section or volume model")
-    if (
-        len(json.dumps(model, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
-        > _CONTRACT["modelBytes"]
-    ):
-        raise ValueError("Model exceeds the Studio input limit")
-    return model
+    return Model(project=model).inputs()
 
 
 def _read_archive(*, path: Path) -> dict:
@@ -94,11 +78,12 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     dict
         Numerical results including mesh, fields and metrics.
     """
-    _validate_model(model=project)
+    source = Model(project=project)
+    study = Study() if quantity is None else Study("refine", quantity, project.get("adaptiveTarget", 1))
     if output.suffix.lower() != ".ofem":
         raise ValueError("Expected a section or volume and an .ofem destination")
     job = dict(
-        inputs=json.loads(json.dumps(project, allow_nan=False)),
+        inputs=source.inputs(),
         quantity=quantity,
         engine=OptiFEM.__version__,
         studio=__version__,
@@ -108,7 +93,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         if not resume:
             raise FileExistsError(output)
         document = _read_archive(path=output)
-        if document.get("job") != job:
+        if document.get("job") != job or document.get("study", study.definition()) != study.definition():
             raise ValueError("Inputs or runtime changed. Choose a new revision directory.")
         runs = document["state"].get("runs")
         if (
@@ -127,12 +112,8 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         ):
             raise ValueError("Missing batch fields or metrics. Choose a new revision directory.")
         return data
-    start = perf_counter()
-    if quantity is None:
-        data = calculate(project=project, solve=True)
-    else:
-        study = refine_study(project=project, quantity=quantity, tolerance=project.get("adaptiveTarget", 1))
-        project, data = study["model"], study["data"]
+    result = study.run(source)
+    project, data = result.model, result.data
     _validate_model(model=project)
     now = datetime.now(timezone.utc).isoformat()
     volume = project["format"] == 3
@@ -195,7 +176,9 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         )
     payload = dict(
         job=job,
-        seconds=perf_counter() - start,
+        seconds=result.seconds,
+        study=study.definition(),
+        details=result.details,
         schema=_CONTRACT["schema"],
         saved=now,
         runtime=dict(engine=OptiFEM.__version__, studio=__version__),

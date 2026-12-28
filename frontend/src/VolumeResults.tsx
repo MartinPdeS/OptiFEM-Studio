@@ -1,3 +1,6 @@
+import { InspectorCard } from "./InspectorCard";
+import { RunInputs } from "./RunInputs";
+import { ResultCheck } from "./inspector";
 import { PortAnalysis } from "./PortAnalysis";
 import { FarPattern } from "./results/FarPattern";
 import { formatQuantity } from "./quantities";
@@ -16,7 +19,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeResults"];
 
 export function VolumeResults({ state }: { state: Props }) {
   const {
-    optics, mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
+    inspector, displayedFindings, optics, mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
     keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
     relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
   } = state;
@@ -60,6 +63,7 @@ export function VolumeResults({ state }: { state: Props }) {
               onChange={enabled=>setBounds(enabled ? [[-.35,-.35,-.35],[.35,.35,.35]] : undefined)}/>
             {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
           </Group>}
+            {result && <InspectorCard title="Measurements" tone="measurement" className="reading3">
             {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
               <small>{run.data.spectrumReading.metric} · sweep</small><br/>
               {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
@@ -67,6 +71,108 @@ export function VolumeResults({ state }: { state: Props }) {
                 <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
             </div>}
             {field && <MeasurementSummary data={run.data} field={field}/>}
+                  {result.modal && (
+                    <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
+                      {result.modal.frequency && <PortAnalysis key={run.id} modal={result.modal} launch={mode=>{state.edit(d=>{d.guidedMode=mode; delete d.modeMix});go("Physics")}}/>}
+                      {result.modal.outgoing.map(([re, im], i) => {
+                        const split = result.modal!.left;
+                        return <div key={i} className="metric">
+                          <span>{i < split ? "Reflected" : "Transmitted"} {i < split ? i+1 : i-split+1}</span>
+                          <b>{numeric(Math.hypot(re,im),5)} √W · {numeric(Math.atan2(im,re)*180/Math.PI,4)}°</b>
+                        </div>;
+                      })}
+                    </Group>
+                  )}
+                  {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
+                    const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
+                    const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
+                    const change = baseline === undefined ? undefined : value - baseline;
+                    return (
+                    <div className="metric" key={key}>
+                      {key.replace(/ \([^)]+\)$/, "")}
+                      <b>{formatQuantity(value,unit,6)}
+                        {change !== undefined && <small className="metric-delta"
+                          data-help={"Current minus run #" + reference!.id + " · Reference " + formatQuantity(baseline!,unit,6)}>
+                          Δ {change > 0 ? "+" : ""}{formatQuantity(change,unit,5)}
+                        </small>}
+                      </b>
+                    </div>
+                  )})}
+                  {wave && result.ports && (
+                    <>
+                      <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
+                        Reflected + transmitted<b>{numeric(balance, 6)}</b>
+                      </div>
+                      {result.ports.S12&&<PortAnalysis key={run.id} modal={{left:1,frequency:299792458/(run.project.wavelength*1e-6),matrix:[[result.ports.S11,result.ports.S12],[result.ports.S21,result.ports.S22]]}}/>}
+                      {powerNotice}
+                    </>
+                  )}
+            </InspectorCard>}
+            <ResultCheck data={run.data} warnings={displayedFindings.length} open={()=>inspector.current?.("Checks")}/>
+            <RunInputs project={run.project} run={run.id}/>
+            {result && <InspectorCard title="Solver diagnostics" expanded={false} className="reading3">
+                  <div className="metric">
+                    Solved at<b>{run.time}</b>
+                  </div>
+                  {result.resources?.elapsedSeconds !== undefined && (
+                    <div className="metric">
+                      Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>
+                    </div>
+                  )}
+                  {result.studySeconds !== undefined && (
+                    <div className="metric">
+                      Study time<b>{numeric(result.studySeconds, 3)} s</b>
+                    </div>
+                  )}
+                  {result.electricResidual !== undefined && (
+                    <div className="metric">
+                      Free-node imbalance
+                      <b>
+                        {result.electricResidual.toExponential(2)} {p.physics === "static" ? "C" : "A"}
+                      </b>
+                    </div>
+                  )}
+                  {result.heatImbalance !== undefined && (
+                    <div className="metric">
+                      Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
+                    </div>
+                  )}
+                  {result.couplingDefects && (
+                    <div className="metric" data-help="Largest index update at each Maxwell solve. Feedback stops at 10⁻⁷.">
+                      Index updates<b style={{overflowWrap:"anywhere"}}>{result.couplingDefects.map(value => value.toExponential(1)).join(" → ")}</b>
+                    </div>
+                  )}
+                  {result.thermalResidual !== undefined && (
+                    <div className="metric">
+                      Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
+                    </div>
+                  )}
+                  {result.peakBytes && (
+                    <div className="metric">
+                      Worker lifetime peak<b>{Math.ceil(result.peakBytes / 1048576).toLocaleString()} MiB</b>
+                    </div>
+                  )}
+                  {result.linearSolve && (
+                    <p>
+                      {["iterative", "fgmres", "matrix_free", "auxiliary"].includes(result.linearSolve.method)
+                        ? (result.linearSolve.method === "fgmres" ? "FGMRES" : result.linearSolve.method === "auxiliary" ? "Auxiliary GMRES" : result.linearSolve.method === "matrix_free" ? "Matrix-free GMRES" : "GMRES") +
+                          " · " +
+                          result.linearSolve.iterations +
+                          " iterations"
+                        : result.linearSolve.method === "zero"
+                          ? "Zero source"
+                          : "Sparse LU"}
+                    </p>
+                  )}
+                  {result.reusedThermalSystem && <div>Reused thermal system</div>}
+                  {result.compute && <div>Compute · {result.compute}</div>}
+            </InspectorCard>}
+            <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={run.project}/></InspectorCard>
+            <InspectorCard title="Export" expanded={false}>
+              <button className="fields-export" onClick={()=>download(JSON.stringify({project:run.project,...run.data}),run.project.name+"-fields.json")}>
+                <Download /> Export fields
+              </button>
+            </InspectorCard>
             <section className="capture">
               {keptId ? <>
                 <div className="spread">
@@ -139,103 +245,7 @@ export function VolumeResults({ state }: { state: Props }) {
                     <p className="warn">{view === "Slice" ? "Constant field." : "Constant field. Use Slice."}</p>
                   )}
 
-                <section className="reading3">
-                  <details className="diagnostics">
-                  <summary>Solver details</summary>
-                  <div className="metric">
-                    Solved at<b>{run.time}</b>
-                  </div>
-                  {result.resources?.elapsedSeconds !== undefined && (
-                    <div className="metric">
-                      Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>
-                    </div>
-                  )}
-                  {result.studySeconds !== undefined && (
-                    <div className="metric">
-                      Study time<b>{numeric(result.studySeconds, 3)} s</b>
-                    </div>
-                  )}
-                  {result.electricResidual !== undefined && (
-                    <div className="metric">
-                      Free-node imbalance
-                      <b>
-                        {result.electricResidual.toExponential(2)} {p.physics === "static" ? "C" : "A"}
-                      </b>
-                    </div>
-                  )}
-                  {result.heatImbalance !== undefined && (
-                    <div className="metric">
-                      Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
-                    </div>
-                  )}
-                  {result.couplingDefects && (
-                    <div className="metric" data-help="Largest index update at each Maxwell solve. Feedback stops at 10⁻⁷.">
-                      Index updates<b style={{overflowWrap:"anywhere"}}>{result.couplingDefects.map(value => value.toExponential(1)).join(" → ")}</b>
-                    </div>
-                  )}
-                  {result.thermalResidual !== undefined && (
-                    <div className="metric">
-                      Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
-                    </div>
-                  )}
-                  {result.peakBytes && (
-                    <div className="metric">
-                      Worker lifetime peak<b>{Math.ceil(result.peakBytes / 1048576).toLocaleString()} MiB</b>
-                    </div>
-                  )}
-                  {result.linearSolve && (
-                    <p>
-                      {["iterative", "fgmres", "matrix_free", "auxiliary"].includes(result.linearSolve.method)
-                        ? (result.linearSolve.method === "fgmres" ? "FGMRES" : result.linearSolve.method === "auxiliary" ? "Auxiliary GMRES" : result.linearSolve.method === "matrix_free" ? "Matrix-free GMRES" : "GMRES") +
-                          " · " +
-                          result.linearSolve.iterations +
-                          " iterations"
-                        : result.linearSolve.method === "zero"
-                          ? "Zero source"
-                          : "Sparse LU"}
-                    </p>
-                  )}
-                  {result.reusedThermalSystem && <div>Reused thermal system</div>}
-                  {result.compute && <div>Compute · {result.compute}</div>}
-                  </details>
-                  {result.linearSolve?.warnings?.map(message=><p key={message} role="status">{message}</p>)}
-                  {result.modal && (
-                    <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
-                      {result.modal.frequency && <PortAnalysis key={run.id} modal={result.modal} launch={mode=>{state.edit(d=>{d.guidedMode=mode; delete d.modeMix});go("Physics")}}/>}
-                      {result.modal.outgoing.map(([re, im], i) => {
-                        const split = result.modal!.left;
-                        return <div key={i} className="metric">
-                          <span>{i < split ? "Reflected" : "Transmitted"} {i < split ? i+1 : i-split+1}</span>
-                          <b>{numeric(Math.hypot(re,im),5)} √W · {numeric(Math.atan2(im,re)*180/Math.PI,4)}°</b>
-                        </div>;
-                      })}
-                    </Group>
-                  )}
-                  {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
-                    const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
-                    const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
-                    const change = baseline === undefined ? undefined : value - baseline;
-                    return (
-                    <div className="metric" key={key}>
-                      {key.replace(/ \([^)]+\)$/, "")}
-                      <b>{formatQuantity(value,unit,6)}
-                        {change !== undefined && <small className="metric-delta"
-                          data-help={"Current minus run #" + reference!.id + " · Reference " + formatQuantity(baseline!,unit,6)}>
-                          Δ {change > 0 ? "+" : ""}{formatQuantity(change,unit,5)}
-                        </small>}
-                      </b>
-                    </div>
-                  )})}
-                  {wave && result.ports && (
-                    <>
-                      <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
-                        Reflected + transmitted<b>{numeric(balance, 6)}</b>
-                      </div>
-                      {result.ports.S12&&<PortAnalysis key={run.id} modal={{left:1,frequency:299792458/(run.project.wavelength*1e-6),matrix:[[result.ports.S11,result.ports.S12],[result.ports.S21,result.ports.S22]]}}/>}
-                      {powerNotice}
-                    </>
-                  )}
-                </section>
+
                 {result.farField && (
                   <Group name="Far field · µm²/sr" help="Check convergence in Mesh. Vary PML thickness separately.">
                     <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
@@ -264,16 +274,7 @@ export function VolumeResults({ state }: { state: Props }) {
                     ))}
                   </Group>
                 )}
-                <ModelEquations model={p} />
-                <section className="measure3">
-                  <button
-                    className="fields-export"
-                    onClick={() => download(JSON.stringify({ project: p, ...result }), p.name + "-fields.json")}
-                  >
-                    <Download />
-                    Export fields
-                  </button>
-                </section>
+
               </>
             ) : null}
           </>

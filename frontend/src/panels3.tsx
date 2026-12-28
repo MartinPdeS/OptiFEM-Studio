@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { MeshSlot } from "./FloatingInspector";
 import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
@@ -255,7 +256,7 @@ export function Sizing({
   const layers = p.items.filter((s) => s.op === "layer");
   return (
     <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
-      <section className="mesh-block">
+      <InspectorCard className="mesh-block" title="Mesh density">
         <MeshPresets
           adaptive={adaptiveMetric ? !!p.adaptiveTarget : undefined}
           active={
@@ -339,9 +340,9 @@ export function Sizing({
             />
           ))}
         </fieldset>
-      </section>
+      </InspectorCard>
       {p.physics !== "wave" && p.physics !== "scattering" && (
-        <section className="mesh-block">
+        <InspectorCard className="mesh-block" title="Features and layers">
           {!(adaptiveMetric && p.adaptiveTarget) && <Check label="Resolve fine features" value={!!p.featureSizing}
             help="Resolve planar gaps and thin extrusions along their normal. Refine curved interfaces and gaps between spheres. Skip mesh smoothing when wall layers are active."
             onChange={enabled => edit(d => { d.featureSizing = enabled; })} />}
@@ -358,21 +359,12 @@ export function Sizing({
             <NumberBox label="Layers" integer min={1} max={12} value={p.wallLayers.count}
               onChange={count => edit(d => { d.wallLayers!.count = count; })} />
           </>}
-        </section>
+        </InspectorCard>
       )}
       {p.items.length > 0 && (
-        <section
-          className="mesh-block"
-          data-help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
-        >
-          <h3>
-            Local refinement{" "}
-            {overrides > 0 && (
-              <span>
-                {overrides} {overrides === 1 ? "override" : "overrides"}
-              </span>
-            )}
-          </h3>
+        <InspectorCard className="mesh-block" title="Local refinement"
+          help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
+          status={overrides ? overrides + (overrides === 1 ? " override" : " overrides") : undefined}>
           {p.items.map((solid, i) => {
             // Axis-aligned boxes have no extra automatic target. Start at the base spacing.
             const target = solid.meshSize || targets?.[i] || spacing;
@@ -440,7 +432,7 @@ export function Sizing({
             );
             return selected===i ? <MeshSlot key={i} busy={checking}>{row}</MeshSlot> : row;
           })}
-        </section>
+        </InspectorCard>
       )}
     </fieldset>
   );

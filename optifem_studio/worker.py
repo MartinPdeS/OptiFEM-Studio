@@ -4,9 +4,8 @@ import json
 import sys
 from importlib.util import find_spec
 from OptiFEM import ModeTracker, ModeSweepError
-from optifem_studio.builder import calculate
+from optifem_studio.execution import Model, Study
 from optifem_studio.diagnostics import solver_failure
-from optifem_studio.refinement import refine_study
 
 
 def emit(*, stage):
@@ -23,7 +22,7 @@ def execute(*, request, cache):
         if request["action"] != "mesh" and (
             request["action"] != "solve" or not isinstance(model, dict) or model.get("format") != 3
             or model.get("physics") not in ("heat", "joule", "current", "static") or model.get("transient") or model.get("equations")
-            or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct")
+            or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct", "schwarz")
         ):
             cache.clear()
         elif request["action"] == "solve":
@@ -53,7 +52,7 @@ def execute(*, request, cache):
                 emit(stage=f"Tracking modes · {index + 1}/{len(models)}")
                 fixed = dict(model, study={**model["study"], "wavelength": None})
                 try:
-                    sample = calculate(project=model, solve=True, progress=emit, branch=branch, wavelength_sweep=fixed == previous)
+                    sample = Study().run(Model(project=model), progress=emit, branch=branch, wavelength_sweep=fixed == previous).data
                 except ModeSweepError as error:
                     raise RuntimeError(f"Sample {index + 1} of {len(models)} failed. {index} completed. {error}") from error
                 previous = fixed
@@ -62,10 +61,10 @@ def execute(*, request, cache):
             result = measured = {"count": len(models)}
         elif request["action"] == "refine":
             options = request["project"]
-            result = refine_study(project=options["model"], quantity=options["quantity"], tolerance=options["tolerance"], progress=emit)
+            result = Study("refine", options["quantity"], options["tolerance"]).run(Model(project=options["model"]), progress=emit).payload()
             measured = result["data"]
         elif request["action"] in ("mesh", "solve"):
-            result = calculate(project=request["project"], solve=request["action"] == "solve", progress=emit, cache=cache)
+            result = Study(request["action"]).run(Model(project=model), progress=emit, cache=cache).data
             measured = result
         else:
             raise ValueError("Unknown study operation.")

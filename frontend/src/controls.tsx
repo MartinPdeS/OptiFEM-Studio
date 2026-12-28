@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import studyLimits from "../../optifem_studio/limits.json";
 import { stages } from "./engineering";
 import type { Model } from "./geometry";
@@ -179,12 +180,9 @@ export function Check({
   );
 }
 export function Group({ name, children, help }: { name?: string; children: ReactNode; help?: string }) {
-  return (
-    <section className="group" data-help={help}>
-      {name && <h3>{name}</h3>}
-      {children}
-    </section>
-  );
+  return name ? (
+    <InspectorCard className="group" title={name} help={help}>{children}</InspectorCard>
+  ) : <section className="group" data-help={help}>{children}</section>;
 }
 export function Modal({ close, heading, children }: { close: () => void; heading: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -569,7 +567,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
     return (
       <>
-        <section className="mesh-block group">
+        <InspectorCard title="Mesh density" className="mesh-block group">
           <MeshPresets
             adaptive={adaptiveQuantity(p) ? !!p.adaptiveMesh : undefined}
             active={resolutions.indexOf(study.res)}
@@ -636,7 +634,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               </div>
             </>}
           </>}
-        </section>
+        </InspectorCard>
         {optical && (
           <Group name="Resource limits">
             {budget && <>
@@ -664,11 +662,11 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
-  if (node === "study" && supportsTime(p)) return p.transient ? null : <div className="metric">Field <b>Temperature</b></div>;
+  if (node === "study" && supportsTime(p)) return p.transient ? null : <Group name="Solver settings"><div className="metric">Field <b>Temperature</b></div></Group>;
   if (node === "study")
     return (
       <>
-      <Group name={physics.optical ? "Mode search" : undefined}>
+      <Group name={physics.optical ? "Mode search" : "Solver settings"}>
         {physics.optical ? (
           <>
             <NumberBox
@@ -807,14 +805,11 @@ export function ResultFields({
     revealRow(box, active);
   }, [index, run, workflow]);
   return (
-    <section className="result-fields">
-      <h3>
-        {links.length ? <span className="path-choice">
+    <InspectorCard className="result-fields" tone="field" title={links.length ? "Field display" : fields.length === 1 ? "Field" : "Fields"} status={"Run " + run}>
+      {links.length > 0 && <span className="path-choice">
           <button aria-pressed={!workflow} onClick={()=>toggle(false)}>Fields</button>
           <button aria-pressed={workflow} onClick={()=>toggle(true)} data-help="Inspect the fields passed between physics models in this run.">Coupling</button>
-        </span> : fields.length === 1 ? "Field" : "Fields"}
-        <span>Run {run}</span>
-      </h3>
+      </span>}
       {workflow ? <div className="physics-path" role="group" aria-label="Coupled fields">
         {links.map(({index:i,from,loop},step)=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}
           data-help={from+" · Show "+fields[i].name+" in the viewport."}>
@@ -871,7 +866,7 @@ export function ResultFields({
         Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
       </small>}
       {temperature && min<0 && <p className="reading" role="alert">Below absolute zero. Check temperature units, sources and boundary conditions.</p>}
-    </section>
+    </InspectorCard>
   );
 }
 

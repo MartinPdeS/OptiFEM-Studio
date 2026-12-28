@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Group editor and study controls in collapsible sections. Inspect the selected run’s inputs in Results and vary parameters in Studies.
+- Require OptiFEM 0.36 for the new solver and material design tools.
+- Share model snapshots, reusable studies and replayable results across editor, worker and batch execution.
+- Add a two-level Schwarz option for 3D steady transport and regulated heater feedback for material design.
+
 - Reopen STEP studies across machines when CAD measurements differ by rounding. Reject ambiguous solid assignments.
 
 - Compare fitted and analytic volumes for isolated spherical material layers in the Mesh inspector.

@@ -806,3 +806,34 @@ def test_contact_identity_across_remesh(volume):
     sink["meshId"] = "stale"
     with pytest.raises(ValueError, match="either a solid or a triangle"):
         calculate(project=volume, solve=False)
+
+
+def test_study_execution(volume):
+    from optifem_studio.execution import Model, Study
+
+    snapshot = Model(project=volume)
+    volume["voltage"] = 4
+    study = Study("refine", "Peak above sink (K)", 1)
+    result = study.run(snapshot)
+    record = result.record()
+    assert record["inputs"]["voltage"] == 2
+    assert record["model"]["grid"] != record["inputs"]["grid"] or record["model"].get("bisections")
+    assert record["data"]["refinement"]["passed"]
+    assert record["observables"]["Peak above sink (K)"] == pytest.approx(1, abs=0.02)
+    assert Study(**record["study"]) == study
+    with pytest.raises(ValueError):
+        Study("solve", "Peak above sink (K)", 1)
+    with pytest.raises(ValueError):
+        Study("inverse").run(snapshot)
+
+
+def test_schwarz_volume(volume):
+    pytest.importorskip("OptiFEM.topology")
+    cache = {}
+    for voltage in (2, 1):
+        volume["voltage"] = voltage
+        direct = calculate(project=volume, solve=True)
+        result = calculate(project=dict(volume, compute="schwarz"), solve=True, cache=cache)
+        assert "Two-level Schwarz" in result["compute"]
+        for key in ("Joule power (W)", "Peak above sink (K)"):
+            assert dict(result["metrics"])[key] == pytest.approx(dict(direct["metrics"])[key], rel=1e-7)

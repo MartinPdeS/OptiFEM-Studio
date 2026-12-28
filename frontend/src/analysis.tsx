@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import type {EMControls} from "./results/EMControls";
 import { wakeReading } from "./engineering";
 import { cellAt } from "./planarIndex";
@@ -56,10 +57,19 @@ export function Results({
         min={low}
         max={high}
       />
+      <InspectorCard title="Measurements" tone="measurement">
       {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
         {wake.warning ?? <>Shedding ≈ {numeric(wake.hz!,4)} Hz · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
       </div>}
       <MeasurementSummary data={data} field={f} />
+        {data.metrics.filter(([name])=>!/residual|imbalance|error|mismatch/i.test(name)).filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
+          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name, v]) => (
+          <div className="metric" key={name}>
+            {name === "Peak temperature" ? "Nodal peak" : optics.mode ? name.replace(/^Mode \d+ · /,"") : name}
+            <b>{v}</b>
+          </div>
+        ))}
+      </InspectorCard>
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
@@ -138,15 +148,7 @@ export function Results({
           {project.physics.optical && <p>Modes are compared by solver rank.</p>}
         </Group>
       )}
-      <Group name="Solution metrics">
-        {data.metrics.filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
-          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name, v]) => (
-          <div className="metric" key={name}>
-            {name === "Peak temperature" ? "Nodal peak" : optics.mode ? name.replace(/^Mode \d+ · /,"") : name}
-            <b>{v}</b>
-          </div>
-        ))}
-      </Group>
+
     </>
   );
 }

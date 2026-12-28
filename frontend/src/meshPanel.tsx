@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { MeshSlot } from "./FloatingInspector";
 import studyLimits from "../../optifem_studio/limits.json";
 import { meshPresets } from "../vendor/scientific-studio";
@@ -21,7 +22,7 @@ export function MeshPresets({
 }) {
   return (
     <>
-      <h3 className="mesh-heading">Mesh density{active < 0 && !adaptive && <span>Custom</span>}</h3>
+      {active < 0 && !adaptive && <small>Custom density</small>}
       <MeshSlot presets><div className={"mesh-presets"+(adaptive !== undefined ? " with-adaptive" : "")} role="group" aria-label="Mesh density">
         {meshPresets.map(({ name, path }, i) => (
           <button key={name} type="button" data-help={hints[i]} aria-pressed={!adaptive && i === active}
@@ -82,7 +83,7 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
       {timing && <div className="metric timing-estimate" data-help="Wall time including transfer and queueing. Based on this session's single solves for the same model. Estimates interpolate between measured element counts.">
         {timing.measured ? "Last solve at this size" : "Estimated solve time"}<b>{numeric(timing.seconds, 3)} s</b>
       </div>}
-      <h3>Mesh quality</h3>
+      <InspectorCard title="Mesh quality" tone="quality">
       <div className="mesh-stats">
         <div>
           {"volumes" in result ? "Tetrahedra" : "Triangles"}<strong>{result.cells.length.toLocaleString("en-US")}</strong>
@@ -158,6 +159,7 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
           )}
         </>
       )}
+      </InspectorCard>
     </section>
   );
 }

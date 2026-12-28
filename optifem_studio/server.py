@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from optifem_studio.builder import calculate
+from optifem_studio.execution import Model, Study
 from .studio import preset_view, _PRESETS, _PARAMETERS, _COEFFICIENTS, _symmetries
 
 _ASSETS = Path(__file__).parent / "assets"
@@ -79,7 +79,11 @@ def application():
     async def devices():
         """List experiment inputs and default settings."""
         from .flagships import STUDIES
-        return {"flagships": STUDIES, "laboratory": laboratory.catalog(), "materialResponse": hasattr(OptiFEM,"material_response")}
+        return {
+            "flagships": STUDIES, "laboratory": laboratory.catalog(),
+            "materialResponse": hasattr(OptiFEM,"material_response"),
+            "projectedDesign": hasattr(getattr(OptiFEM, "material_design", None), "regulated_heater"),
+        }
 
     @app.get("/api/examples")
     async def presets():
@@ -161,7 +165,7 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slots:
@@ -179,9 +183,20 @@ def application():
                         result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
                     if action=="step":
                         return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
+                elif action == "study":
+                    if not isinstance(project,dict) or set(project)!={"model","study"} or not isinstance(project["study"],dict):
+                        raise ValueError("Provide a model and a study definition.")
+                    study = Study(**project["study"])
+                    source = Model(project=project["model"], specimen=study.operation=="inverse")
+                    run = await run_in_threadpool(study.run, source)
+                    result = run.record()
                 elif action == "inverse":
-                    from .inverse import inverse_report
-                    result = await run_in_threadpool(inverse_report, project=project)
+                    if not isinstance(project, dict):
+                        raise ValueError("Expected a specimen and design controls.")
+                    source = Model(project={"kind": project.get("kind")}, specimen=True)
+                    study = Study("inverse", controls={k:v for k,v in project.items() if k != "kind"})
+                    run = await run_in_threadpool(study.run, source)
+                    result = run.data
                     result["runtime"] = await runtime()
                 elif action == "fit":
                     from OptiFEM.devices import fit_circuit
@@ -233,7 +248,8 @@ def application():
                 elif action == "preset":
                     result = await run_in_threadpool(preset_view, request=project)
                 else:
-                    result = await run_in_threadpool(calculate, project=project, solve=action == "solve")
+                    run = await run_in_threadpool(Study(action).run, Model(project=project))
+                    result = run.data
                 return JSONResponse(result)
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError, RecursionError) as error:
             return JSONResponse(solver_failure(error=error), status_code=400)

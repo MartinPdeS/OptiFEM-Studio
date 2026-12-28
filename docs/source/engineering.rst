@@ -377,3 +377,116 @@ includes the original figure and an offline slice viewer for the chosen
 interpolated nodal samples at each polygon's vertices, which can smooth
 jumps at material boundaries. The exported file contains coordinates,
 connectivity and field values.
+
+Model, study and result
+-----------------------
+
+A **model** freezes the resolved geometry and physical inputs. A **study**
+specifies what to compute. A **result** retains the original inputs, the
+mesh settings actually used and the numerical output. The same study can
+run on another compatible model without carrying over the previous result.
+
+The interactive solver, tracked optical samples and batch runner use the
+same execution code. Existing editor archives still use ``ofem/2``. Their
+view state and field arrays stay together. For scripts, ``studio-run/1``
+records are ordinary JSON with an operation, the runtime versions, elapsed
+seconds and unformatted observables. The engine receives a fresh copy of the
+inputs for each run. Replaying a record uses the installed engine and
+ignores saved numerical outputs.
+
+.. code-block:: python
+
+   import json
+   from pathlib import Path
+   from optifem_studio.batch import read_project
+   from optifem_studio.execution import Model, Study, Result
+
+   bridge = Model(project=read_project(path=Path("bridge.ofem")))
+   study = Study("refine", quantity="Joule power (W)", tolerance=1.0)
+   run = study.run(bridge)
+   print(run.observables, run.data["refinement"]["reason"])
+   path = Path("bridge-run.json")
+   path.write_text(json.dumps(run.record(), allow_nan=False))
+   repeated = Result.replay(json.loads(path.read_text()))
+   print(repeated.seconds, repeated.observables)
+
+For the local HTTP API, POST a JSON object with ``model`` and ``study``
+to ``/api/section/study``. Use the resolved model and the dictionary from
+``study.definition()``. Operations are ``mesh``, ``solve``, ``refine`` and
+``inverse``. Sweep scheduling, dashboard layout and sample storage stay
+in the browser. STEP inspection and guided demonstrations have separate
+file formats. The percentage check measures sensitivity to mesh changes.
+
+Two-level Schwarz CG
+--------------------
+
+For 3D steady heat transfer, current, electrostatics or Joule heating,
+choose **Solver → Compute → CPU · Two-level Schwarz CG**. Inspect the
+backend under **Results → Solver details**. The preconditioner solves
+overlapping local problems and applies a coarse correction across regions.
+Reuse the prepared system when only loads change. This option uses a
+real, assembled positive definite system in double precision. Use the
+ordinary CPU option for transient studies and temperature feedback.
+
+In Python, pass ``backend="cpu", preconditioner="schwarz"`` to a steady
+transport solve. The engine bisects the longest coordinate range at
+the median until regions have at most 512 nodes. To specify your own
+regions on a real positive definite matrix, construct
+``OptiFEM.SchwarzSolver(matrix=A, partitions=labels, coarse=True)``.
+The solve returns the solution and measured relative residual history.
+A small residual alone cannot guarantee an accurate physical observable.
+
+Run ``python validation/schwarz_scaling.py`` from the engine repository to
+compare one and two levels. Each process assembles the same scalar
+stiffness plus mass matrix and uses a manufactured nodal solution on the
+unit square. The script reports setup time separately from the median of
+three solves and checks both the residual and the solution error. Peak
+memory includes the process and setup. The global matrix and coarse
+factorization remain resident on each rank.
+
+Regulated heat spreader
+-----------------------
+
+Open the `inverse design workspace <http://127.0.0.1:8050/?design=material>`_
+with the matching development engine. Choose **Heat spreader**, four
+Schwarz regions, projection sharpness 2 and feedback 50 %/K. Select
+**Optimize material**. Compare the sensor temperature rise, power, mesh
+history and material fraction. The design has 12 by 6 sites. The display
+reports the nominal design. The loss chart includes the selected biases.
+
+The thermal model uses a fixed spatial load profile. A controller reduces
+the power according to `P = 1/(1 + g ΔT)` W, where `g` is the feedback
+in inverse kelvin and ΔT is the load-weighted temperature rise in K.
+At zero feedback the power is 1 W. This is a lumped controller. For local
+temperature-dependent resistivity use the electrothermal feedback model.
+
+.. code-block:: python
+
+   from optifem_studio.execution import Model, Study
+
+   plate = Model(project={"kind": "thermal"}, specimen=True)
+   design = Study("inverse", controls=dict(
+       fill=40, margin=1, radius=1, iterations=8, target=3,
+       bias=10, sharpness=2, feedback=50, partitions=4,
+   ))
+   run = design.run(plate)
+   print(run.observables, run.data["controller"])
+   print(run.data["checks"], run.data["meshChanges"])
+
+The design checks directional derivatives at two step sizes before
+optimization. A passing derivative check does not imply a converged mesh.
+Inspect both indicators. With the engine API, use
+``OptiFEM.topology.DensityFilter`` for arbitrary design sites and positive
+cell volumes. Its ``minimize`` method accepts a callback returning the
+loss and its density gradient and increases projection sharpness in stages.
+The weighted material budget is preserved at every stage. Intermediate
+densities are allowed, so validate a thresholded geometry separately.
+
+For user-defined steady couplings, register typed ``PhysicsBlock`` responses
+with ``OptiFEM.workflows.connect_physics``. After solving, pass the state
+and a pullback per block to ``coupled_adjoint``. Each pullback returns local
+port derivatives and a vector of explicit parameter derivatives contracted
+with the output dual. The engine transposes the nodal transfers, including
+the mass weights for conservative links. This path supports real steady
+feedback. It excludes time histories and complex fields. See
+``tests/test_integrated.py`` in OptiFEM for the cross-mesh example.

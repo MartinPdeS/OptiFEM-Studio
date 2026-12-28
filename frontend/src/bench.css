@@ -10,40 +10,6 @@
     flex-shrink: 0;
   }
 }
-.quick-study {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.quick-study fieldset {
-  margin: 0;
-  border: 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 0;
-}
-.quick-study fieldset > div {
-  display: flex;
-  justify-content: space-between;
-  color: var(--accent);
-}
-.quick-study select,
-.quick-study input[type="range"] {
-  width: 100%;
-  min-width: 0;
-}
-.quick-study summary {
-  cursor: pointer;
-}
-.quick-study button {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.quick-study label {
-  font-size: 12px;
-}
 .work2 .profile:has(button[aria-expanded="false"]) {
   height: auto;
   max-height: 38px;
@@ -121,12 +87,6 @@
   font-size: 12px;
   color: var(--accent);
 }
-.quick-study fieldset {
-  margin: 0;
-  padding: 8px 0;
-  border: 0;
-  min-width: 0;
-}
 .profile header {
   overflow: auto;
   scrollbar-width: thin;
@@ -153,14 +113,6 @@
   z-index: 2;
 }
 
-.work3 .v-left select.promote,
-.work3 .v-left .quick-study select {
-  width: 100%;
-  max-width: 100%;
-}
-.work3 .v-left .quick-study input[type="range"] {
-  width: 100%;
-}
 .bulk-edit {
   display: grid;
   gap: 6px;
@@ -183,13 +135,6 @@
     height: clamp(520px, 70vh, 680px);
   }
 }
-.work3 .v-left .quick-study fieldset > label {
-  display: flex;
-  justify-content: flex-start;
-  gap: 8px;
-  align-items: center;
-}
-.work3 .v-left .quick-study select,
 .work3 .v-left .group select.promote {
   max-width: 100%;
   width: 100%;

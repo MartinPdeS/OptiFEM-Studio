@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { StudyActivity } from "./StudyActivity";
 import { formatQuantity } from "./quantities";
 import { StudySampling } from "./StudySampling";
@@ -1458,7 +1459,7 @@ export function StudyBuilder({
             </nav>
             <aside ref={setupPanel} hidden={desktop && !setup}>
               {resizePanel("left")}
-              <h3>Parameters</h3>
+              <InspectorCard title="Parameters" tone="field">
               {defining && !busy && library && <div className="study-projects">{library}</div>}
               <fieldset disabled={busy || batchRun}>
                 <label data-help="Choose a sweep, design grid, optimization or verification method.">
@@ -1781,6 +1782,7 @@ export function StudyBuilder({
                   </small>
                 </details>
               </fieldset>
+              </InspectorCard>
               {issue && <p role="alert">{issue}</p>}
               {defining && !busy && editorTools}
             </aside>
@@ -1788,7 +1790,7 @@ export function StudyBuilder({
         )}
         {!defining && (
           <aside className="study-inspector">
-            <h3>Parameters</h3>
+            <InspectorCard title="Parameters" tone="field">
             {axes.map((axis, i) => {
               const range = plan.axes[i];
               return (
@@ -1832,8 +1834,8 @@ export function StudyBuilder({
                 </section>
               );
             })}
-            <section>
-              <h3>Measurements</h3>
+            </InspectorCard>
+            <InspectorCard title="Measurements" tone="measurement">
               {shown.map((k) => (
                 <div key={k}>
                   <small>{metricLabel(k)}</small>
@@ -1841,7 +1843,7 @@ export function StudyBuilder({
                   <b>{Number.isFinite(active?.metrics[k]) ? numeric(active.metrics[k], 7) : "—"}</b>
                 </div>
               ))}
-            </section>
+            </InspectorCard>
             <section>
               {!!execution?.reused && <small>Reused {execution.reused} readings</small>}
               {active && model?.format !== "preset" && (
@@ -2142,7 +2144,7 @@ export function StudyBuilder({
           <aside ref={measurementPanel} hidden={desktop && !measurements}>
             {resizePanel("right")}
             <div className="panel-inspector" ref={setInspector} />
-            <h3>Monitors</h3>
+            <InspectorCard title="Monitors" tone="measurement">
             <fieldset disabled={busy || batchRun}>
               {labels.length > 0 ? (
                 <label data-help="Choose the main measurement to plot and compare across samples.">
@@ -2452,6 +2454,7 @@ export function StudyBuilder({
                 </>
               )}
             </fieldset>
+            </InspectorCard>
             {plan.verify && active && (
               <small>
                 {active.metrics["Mesh check"] === 1

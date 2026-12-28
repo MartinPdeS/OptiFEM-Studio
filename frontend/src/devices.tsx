@@ -11,7 +11,7 @@ import { devices,type Device } from "./analyticalDevices";
 import { CurvePlot, Matrix } from "./experiment";
 import { numeric, download } from "./model";
 type Entry = { id: string; name: string; hint: string; group: string; category: string; image?: string };
-export type Catalog = { laboratory: Record<string, Study>; flagships: FlagshipCatalog; materialResponse: boolean };
+export type Catalog = { laboratory: Record<string, Study>; flagships: FlagshipCatalog; materialResponse: boolean; projectedDesign?: boolean };
 const topics: Record<string, string> = {
   wake: "Fluid flow",
   sorting: "Fluid flow",
@@ -257,7 +257,7 @@ export function Devices({
                   select={(id) => choose("flagship-" + id)}
                 />
               ) : active === "inverse" ? (
-                <InverseDesign available={catalog.materialResponse} splitter={() => choose("splitter")} />
+                <InverseDesign advanced={catalog.projectedDesign} available={catalog.materialResponse} splitter={() => choose("splitter")} />
               ) : active === "bands" ? (
                 <Bands />
               ) : active === "heated-ring" ? (

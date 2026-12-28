@@ -1,3 +1,4 @@
+import { MaterialDesign } from "./InverseDesign";
 import {StudyDesigner} from "./StudyBuilder";
 import {loadExample} from "./exampleData";
 import { readDrawings, writeDrawings } from "./recovery";
@@ -406,6 +407,7 @@ function PackagedApplication(){
   return app?<Application initial={app} close={()=>{launch(undefined);notify("Simulation closed. Reload to restart.")}}/>:<p>{message}</p>;
 }
 createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).get("design") === "material" ? <MaterialDesign/> :
   new URLSearchParams(location.search).has("designer") ? <StudyDesigner/> :
   new URLSearchParams(location.search).has("application") ? <PackagedApplication/> :
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
@@ -419,3 +421,5 @@ import "./home.css";
 import "./panels.css";
 import "./workspaceTabs.css";
 import "./navigation.css";
+
+import "./inspectorCards.css";

@@ -1,0 +1,100 @@
+/* Shared panel rhythm. Keep form controls as direct children so each
+   editor can retain its own measurement and number-field layouts. */
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card {
+  --inset: 10px;
+  min-width: 0;
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 0 10px;
+  padding: 0 var(--inset);
+  border: 1px solid color-mix(in srgb,var(--line),var(--mute) 12%);
+  border-radius: 9px;
+  background: color-mix(in srgb,var(--panel),var(--raised) 34%);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+details.inspector-card[data-tone="field"] { --marker:var(--blue) }
+details.inspector-card[data-tone="measurement"] { --marker:#65bfb7 }
+details.inspector-card[data-tone="quality"] { --marker:#86a8ce }
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card[open] { padding-bottom:var(--inset) }
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card > summary {
+  display:block;
+  padding:0;
+  list-style:none;
+  margin:0 calc(-1 * var(--inset));
+  cursor:pointer;
+  border-radius:8px;
+  background:color-mix(in srgb,var(--raised),var(--panel) 30%);
+}
+.inspector-card > summary::-webkit-details-marker { display:none }
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card[open] > summary {
+  margin-bottom:var(--inset);
+  border-radius:8px 8px 0 0;
+  border-bottom:1px solid var(--line);
+}
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card > summary:hover { background:var(--raised) }
+.inspector-card > summary:focus-visible { outline:2px solid var(--blue);outline-offset:1px }
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card > summary > h3 {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-height:36px;
+  padding:6px 9px;
+  margin:0;
+  text-transform:none;
+  letter-spacing:normal;
+  font:600 13px/1.35 system-ui;
+  color:var(--ink);
+}
+body .inspector-card > summary h3::before {
+  content:"";
+  background:var(--marker,var(--axis));
+  width:3px;
+  height:14px;
+  flex:none;
+  border-radius:2px;
+}
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card > summary > h3 > .card-title {
+  color:inherit;background:none;padding:0;font:inherit;min-width:0;
+}
+.inspector-card > summary .card-arrow {color:var(--mute);flex:none;order:3}
+.inspector-card[open] > summary .card-arrow {transform:rotate(90deg)}
+body :is(.work2,.work3,.study-builder,#root) details.inspector-card > summary > h3 > .card-status {
+  margin-left:auto;font:500 11px/1.35 system-ui;color:var(--mute);
+  padding:0;background:none;text-align:right;
+}
+.inspector-card > summary .card-title {margin-right:auto}
+body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
+  font-size:11px;line-height:1.35;font-weight:550;padding:2px 5px;
+  color:var(--blue);margin:0;border:0;background:var(--tint);
+  width:auto;white-space:normal;
+}
+body .inspector-card .result-check:hover {text-decoration:underline}
+body .inspector-card .field-summary {padding:0;margin:0;border:0}
+body .inspector-card .metric {font-variant-numeric:tabular-nums;gap:6px}
+body .inspector-card .metric b {text-align:right}
+body .inspector-card .path-choice {display:flex;margin-bottom:8px}
+body .inspector-card .governing {margin:0;padding:0;border:none}
+body .inspector-card:has(>summary:only-child) {display:none}
+body .inspector-card .fields-export {width:100%;margin:0}
+body .inspector-card .fields-export svg {width:15px;height:15px}
+.run-inputs dl {margin:4px 0 0;font-size:12px}
+.run-inputs dl > div {display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0}
+.run-inputs dt,.run-inputs small {color:var(--mute)}
+.run-inputs dd {margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.run-inputs pre {white-space:pre-wrap;font-size:11px}
+body .study-columns aside > .inspector-card {--inset:10px}
+.study-columns .inspector-card section:first-of-type {border-top:none;padding-top:0}
+.study-columns .study-inspector .inspector-card > div + div {margin-top:8px}
+
+body :is(.work2,#root) .model2 :is(aside,nav,.inspector) > details.inspector-card {margin-inline:12px}
+body :is(.work2,#root) .model2 nav > details.inspector-card {margin-top:10px}
+body :is(.work2,#root) .model2 aside:has(.run-inputs) {padding-top:6px}
+body .inspector-card .governing.active-fields {display:grid;gap:8px}
+body .inspector-card > .inspector-card {margin:8px 0 0}
+.light :is(.work2 .model2,.work3 .v-left) .inspector-card .field-list button[aria-pressed=true],
+.light body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
+  color:#873900;
+  background:#ffead8;
+}

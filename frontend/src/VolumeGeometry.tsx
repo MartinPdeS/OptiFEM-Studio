@@ -90,7 +90,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             </div>
           </Group>
         )}
-        {multi < 0 && <Group name={current ? kinds[current.kind] : draft.items.length ? undefined : "Domain"}>
+        {multi < 0 && <Group name={current ? kinds[current.kind] : "Domain dimensions"}>
           {current && (
             <>
               <div className="solid-actions">

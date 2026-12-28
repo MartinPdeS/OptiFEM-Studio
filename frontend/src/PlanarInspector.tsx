@@ -4,18 +4,18 @@ import { ResultCheck } from "./inspector";
 import { LiveDesign, supportsSensitivity } from "./LiveDesign";
 import { StudyModes } from "./StudyModes";
 import { ChannelSettings } from "./ChannelSettings";
-import { channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
+import { download, channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
 import { peakMagnitude } from "./fieldScale";
 import { RegionCoefficients } from "./materials/regions";
 import { SectionAssignment, SectionRegions } from "./materials/section";
 import { HeatStudy } from "./transient";
 import { LinkControl, Properties } from "./controls";
-import { ExperimentControls, useParameterRun } from "./bench";
+import { InspectorCard } from "./InspectorCard";
+import { RunInputs } from "./RunInputs";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Plus, Minus, Camera } from "lucide-react";
 import { Results } from "./analysis";
-import { parameterList } from "./solver";
 import { Sweep } from "./scan";
 import type { usePlanarWorkspace } from "./workspace";
 
@@ -28,15 +28,14 @@ export function PlanarInspector({ state }: { state: Props }) {
     designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution, timeMs,
     timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField, limits, swipe, split,
     timeNs, compare, other, sweep, setSweep, scan, sizeMesh, cell, error, failure, calculate, duplicate,
-    remove, blocked, update
+    remove, update
   } = state;
   const {lab, openLab} = state.book;
   const [sensitivity, check] = useState(false);
   const previousTime = useRef(p.transient);
-  const runParameter = useParameterRun(p, () => { if (!blocked && !busy) void calculate("solve"); });
+  const solved = studies.runs.find(r => r.run === runId)?.project ?? p;
   useEffect(() => { if (mode !== "Geometry") check(false); }, [mode]);
   const time = supportsTime(p);
-  const canVary = !p.flow && parameterList(p).length > 0;
 
   return <>
   <div className="model2 dock" id={active ? "section-panel" : undefined} key={mode}>
@@ -133,12 +132,6 @@ export function PlanarInspector({ state }: { state: Props }) {
       )}
     </nav>
     <aside>
-      {mode === "Results" && result && current && <>
-        <ResultCheck plan={p.workbench} data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
-        {canVary && <ExperimentControls busy={busy} run={runParameter}
-          variables={parameterList(p).map(v => ({...v, set:(value:number)=>edit(d=>v.set(d,value))}))}/>}
-      </>}
-
       {mode === "Materials" && !p.flow && (
         <div className="region-editor">
           {ids.length > 1 && <strong>{ids.length} regions</strong>}
@@ -193,7 +186,7 @@ export function PlanarInspector({ state }: { state: Props }) {
             }}
             localDifference={()=>open("Local difference")}
             swipe={swipe} split={split}
-            current={{ project: p, data: result, run: runId, timeNs }}
+            current={{ project: solved, data: result, run: runId, timeNs }}
             reference={reference}
             store={(r) => {
               keep(r && solution?.phasors ? {...r,data:solution} : r);
@@ -205,7 +198,18 @@ export function PlanarInspector({ state }: { state: Props }) {
             select={setField}
             other={other}
           />
-          <ModelEquations model={p}/>
+          <ResultCheck plan={solved.workbench} data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
+          <RunInputs project={solved} run={runId} />
+          <InspectorCard title="Solver diagnostics" expanded={false}>
+            <div className="metric">Nodes<b>{result.points.length.toLocaleString()}</b></div>
+            <div className="metric">Triangles<b>{result.cells.length.toLocaleString()}</b></div>
+            {result.metrics.filter(([key])=>/residual|imbalance|error|mismatch/i.test(key)).map(([key,v])=>
+              <div className="metric" key={key}>{key}<b>{v}</b></div>)}
+          </InspectorCard>
+          <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={solved}/></InspectorCard>
+          <InspectorCard title="Export" expanded={false}>
+            <button className="fields-export" onClick={()=>download(JSON.stringify({project:solved,...result}), solved.name+"-fields.json")}>Export fields</button>
+          </InspectorCard>
         </>
       ) : node === "sweep" && sweep ? (
         <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
@@ -271,10 +275,9 @@ export function PlanarInspector({ state }: { state: Props }) {
         </>
       )}
       {mode === "Geometry" && active && sensitivity && <LiveDesign stop={()=>check(false)} model={p} selected={typeof node==="number"?node:-1} listener={designListener} busy={busy}/>}
-      {mode === "Mesh" && !p.flow && <section className="group">
-        <h3>Mesh convergence</h3>
+      {mode === "Mesh" && !p.flow && <InspectorCard title="Mesh convergence" className="group">
         <button className="study-link" onClick={()=>openLab("mesh")} data-help="Compare an observable across progressively finer grids.">Refine to target ↗</button>
-      </section>}
+      </InspectorCard>}
       {lab && <Experiment base={p} refinement={lab==="mesh"} close={()=>openLab(undefined)}
         onSensitivity={supportsSensitivity(p) ? ()=>{openLab(undefined); go("Geometry"); check(true);} : undefined}
         apply={m=>{if(m.format===2) update(m, lab==="mesh" ? "mesh" : "study")}}/>}

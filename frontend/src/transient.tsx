@@ -8,7 +8,7 @@ export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project)
   const time = p.transient;
   if (!time) return null;
   return (
-    <Group>
+    <Group name="Time stepping">
       {time && <>
         <NumberBox label="Duration" value={time.duration} unit="ns" min={1e-6} max={1e12}
           onChange={v => edit(d => d.transient!.duration = v)} />

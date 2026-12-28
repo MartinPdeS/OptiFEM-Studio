@@ -4,11 +4,9 @@ import { sphereVolumes } from "./inspection";
 import { AccuracyTarget, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
 import { supportsSensitivity } from "./LiveDesign";
-import { ExperimentControls } from "./bench";
-import { ResultCheck } from "./inspector";
 import { Experiment } from "./experiment";
 import { boundary, contactLayer, contactNames, contacts, faces, largeScalarMesh, namedPlanes } from "./project3";
-import { Sizing, Study3, ResourcePanel, variants, parameters } from "./panels3";
+import { Sizing, Study3, ResourcePanel } from "./panels3";
 import { Plus, Trash2 } from "lucide-react";
 import { numeric } from "./model";
 import type { useVolumeWorkspace } from "./volume";
@@ -72,8 +70,8 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
   const {
     mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
     quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
-    figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail,
-    check, go, runParameter, run, inspector, displayedFindings, stale
+    figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace,
+    check, go
   } = state;
   const {lab,openLab}=state.book;
   return <>
@@ -140,10 +138,11 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             <>
               <Choice
                 label="Compute"
-                help="CPU workers share assembly. Auto keeps double precision. Metal uses mixed precision on Apple hardware. CUDA requires an NVIDIA GPU."
+                help="Schwarz CG splits the assembled system into overlapping regions with a global correction. Auto keeps double precision. Metal uses mixed precision on Apple hardware. CUDA requires an NVIDIA GPU."
                 value={p.compute!}
                 choices={{
                   cpu: "CPU · CG",
+                  ...(!p.transient && p.feedback === undefined ? {schwarz: "CPU · Two-level Schwarz CG"} : {}),
                   direct: "CPU · LU",
                   auto: "Auto · CG",
                   metal: "Metal GPU",
@@ -178,29 +177,6 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
         </Group>}
       </>
     )}
-    {mode==="Results" && run && <>
-      <ResultCheck data={run.data} warnings={displayedFindings.length} open={()=>inspector.current?.("Checks")}/>
-        {!stale && <ExperimentControls
-          busy={solving}
-          run={runParameter}
-          variables={[
-            ...Object.entries(parameters(draft)).map(([key, [value, unit]]) => ({
-              key: key.startsWith("size")
-                ? draft.items[+key.slice(4)].name + " · size X (" + (+key.slice(4) + 1) + ")"
-                : key,
-              value,
-              unit,
-              set: (v: number) => {
-                try {
-                  replace(variants(draft, { kind: "sweep", key, start: v, end: v, count: 2 })[0]);
-                } catch (e) {
-                  fail((e as Error).message);
-                }
-              },
-            })),
-          ]}
-        />}
-    </>}
     {lab && <Experiment base={draft} refinement={lab==="mesh"} close={()=>openLab(undefined)}
       onSensitivity={supportsSensitivity(draft) ? ()=>{openLab(undefined); go("Geometry"); check(true);} : undefined}
       apply={m=>{if(m.format===3) replace(m,selected)}}/>}

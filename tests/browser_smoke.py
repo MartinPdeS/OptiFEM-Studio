@@ -1356,10 +1356,12 @@ def test_planar_workspace(*, page):
     assert "Study settings" not in page.locator(".model2").inner_text()
     assert not page.locator(".quick-study").count()
     page.locator(".work-modes [data-view=result]").click()
-    page.get_by_text("Parameter slider", exact=True).click()
-    page.get_by_label("Adjust parameter").press("ArrowLeft")
-    page.get_by_text("Solve on apply", exact=True).click()
-    page.get_by_text("Apply and solve", exact=True).click()
+    assert not page.locator(".quick-study").count()
+    inputs = page.locator(".run-inputs")
+    inputs.locator("summary").click()
+    assert "Left voltage" in inputs.inner_text()
+    assert not inputs.locator("input, select, button").count()
+    page.locator("#solve").click()
     page.locator(".plots.paired").wait_for(timeout=30000)
     assert page.locator(".plots.paired canvas").count() == 2
     page.get_by_role("button", name="Δ / local (%)").click()
@@ -1784,6 +1786,8 @@ def test_editor_workflows(*, page):
                 if baseline is None:
                     baseline = layout
                 assert layout == baseline, (example, width, destination)
+        assert not equations.is_visible()
+        page.locator(".inspector-card > summary").filter(has_text="Governing equations").click()
         equations.wait_for()
         assert page.locator("select:visible").evaluate_all(
             "menus => menus.every(menu => menu.querySelectorAll('option:not(:disabled)').length > 2)"
@@ -3367,13 +3371,21 @@ def test_tracked_indices(*, page):
     assert "target 5%" in study.inner_text()
 
 
-@pytest.mark.usefixtures("demo_assets")
 def test_inverse_workspace(*, page):
     """Check design, export, calibration and the photonic workflow link."""
-    page.goto(url.split("?")[0] + "?experiment=inverse")
+    page.goto(url.split("?")[0] + "?gallery=studies")
+    page.get_by_role("button", name="Material design", exact=True).wait_for()
+    page.goto(url.split("?")[0] + "?design=material")
     lab = page.locator(".inverse")
     if page.request.get(url.split("?")[0] + "api/devices").json().get("materialResponse"):
+        advanced = page.request.get(url.split("?")[0] + "api/devices").json().get("projectedDesign")
+        if advanced:
+            lab.get_by_label("Linear solver").select_option("4")
+            lab.get_by_label("Projection sharpness").fill("2")
+            lab.get_by_label("Heater feedback").fill("50")
         lab.get_by_text("Optimize material").click()
+        if advanced:
+            lab.get_by_text("Regulated power", exact=False).wait_for()
         lab.get_by_text("Gradient checks", exact=False).wait_for()
         with page.expect_download() as save:
             lab.get_by_text("Save inputs and results").click()
@@ -3386,6 +3398,9 @@ def test_inverse_workspace(*, page):
         lab.get_by_label("Load inverse study").set_input_files(save.value.path())
         lab.get_by_text("Optimize material").wait_for()
         assert not lab.get_by_text("Gradient checks", exact=False).count()
+        if advanced:
+            assert lab.get_by_label("Linear solver").input_value() == "4"
+            assert lab.get_by_label("Heater feedback").input_value() == "50"
         lab.get_by_label("Specimen").select_option("duct")
         lab.get_by_text("Optimize material").click()
         lab.get_by_text("Mesh history", exact=False).click()
@@ -3393,7 +3408,7 @@ def test_inverse_workspace(*, page):
     else:
         lab.get_by_text("material_response", exact=False).wait_for()
     lab.get_by_text("Photonic splitter", exact=False).click()
-    page.get_by_text("Target a 70/30 split", exact=False).first.wait_for()
+    page.wait_for_url("**/?study=adjoint-splitter")
 
 
 @pytest.mark.usefixtures("demo_assets")
@@ -3701,3 +3716,23 @@ def test_step_profile_fit(*, page, tmp_path):
     upload.set_input_files(study)
     assert panel.get_by_label("STEP verification").input_value() == "sampled"
     assert panel.get_by_label("Maximum fit passes").input_value() == "1"
+
+
+def test_schwarz_workspace(*, page):
+    """Solve a 3D assembly with two-level CG and inspect its solver label."""
+    pytest.importorskip("OptiFEM.topology")
+    page.goto(url + "&example=Thermal%20vias")
+    page.locator("[data-view=study]").click()
+    page.get_by_role("combobox", name="Compute").select_option("schwarz")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    assert not page.locator(".quick-study").count()
+    measurements = page.locator('[data-tone="measurement"]').first
+    measurements.locator("summary").first.click()
+    assert not measurements.locator(".field-summary").is_visible()
+    measurements.locator("summary").first.press("Enter")
+    assert measurements.locator(".field-summary").is_visible()
+    page.locator(".run-inputs summary").click()
+    assert "Sink temperature" in page.locator(".run-inputs").inner_text()
+    page.get_by_text("Solver diagnostics", exact=True).click()
+    page.get_by_text("Compute · CPU · float64 · Two-level Schwarz", exact=True).wait_for(timeout=5000)

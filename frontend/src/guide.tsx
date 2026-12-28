@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import type { Project } from "./model";
 import { Fragment, useState } from "react";
 import { Plus, ArrowLeftRight, X, SquareFunction } from "lucide-react";
@@ -124,20 +125,13 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
   const electric = model.format === 2 ? model.physics.electric : "off";
   const replacement = electric === "current" ? "static" : electric === "static" ? "current" : null;
   const additions = options.filter((kind) => kind !== replacement);
-  return (
-    <>
+  const heading = model.equations ? "Custom equations"
+    : model.format === 3 && model.physics === "joule" ? physicsChoices[activePhysics(model)]
+    : model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined
+      ? model.opticalFeedback ? "Thermo-optic feedback" : "Optical heating"
+      : "Active physics";
+  const equations = (
       <section className={editor ? "governing active-fields" : "governing"} aria-label="Governing equations">
-        {editor && (model.equations || rows.length > 1) && (
-          <h3>
-            {model.equations
-              ? "Custom equations"
-              : model.format === 3 && model.physics === "joule"
-                ? physicsChoices[activePhysics(model)]
-                : model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined
-                  ? model.opticalFeedback ? "Thermo-optic feedback" : "Optical heating"
-                  : "Active physics"}
-          </h3>
-        )}
         {!rows.length && <p>Choose a field below to start the model.</p>}
         {rows.map(([kind, name, formula], i) => (
           <Fragment key={i}>
@@ -182,6 +176,11 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
           </Fragment>
         ))}
       </section>
+  );
+  return (
+    <>
+      {editor ? <InspectorCard title={heading} tone="field">{equations}</InspectorCard> : equations}
+
       {editor && (
         <section className="physics-actions">
           {!model.equations && editor.dimension === 3 && (

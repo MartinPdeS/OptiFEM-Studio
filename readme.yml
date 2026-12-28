@@ -196,6 +196,14 @@ sections:
     The `study guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__
     covers constraints, field probes, seeded random draws and resuming an interrupted run.
 
+    **Design a regulated heat spreader.** Open
+    `Inverse design <http://127.0.0.1:8050/?design=material>`__ with
+    the matching development engine. Set a 40% material budget, four
+    Schwarz regions, projection sharpness 2 and heater feedback 50 %/K.
+    Choose **Optimize material** and inspect the gradient checks, power
+    and mesh history. The `engineering guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/engineering.html#model-study-and-result>`__
+    shows how to replay a run and compare solvers in Python.
+
     **For photonic inverse design**, draw a design layer and open
     **Workbench → Port design** in the 2D editor. Set the desired output
     mode powers and choose **Optimize ports**. The reciprocal adjoint
@@ -213,7 +221,7 @@ sections:
 
     The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
     publishes the test inputs, limits and measurements. The following
-    snapshot covers **OptiFEM 0.34.0**. Studio 0.30 uses the 0.35 engine series.
+    snapshot covers **OptiFEM 0.34.0**. Studio 0.32 uses the 0.36 engine series.
 
     .. list-table::
        :header-rows: 1
@@ -264,11 +272,9 @@ sections:
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/thermo-optic-pair.png
        :alt: Index shift and fitted tetrahedra in two unequal absorbing beads
 
-    **STEP requirements.** For the full workflow, install the current
-    `OptiFEM source <https://github.com/MartinPdeS/OptiFEM>`_ with its
-    ``cad`` extra. The 0.35.0 wheel lacks the new fitting and heat APIs.
-    In a checkout of OptiFEM, run ``python -m pip install -e ".[cad]"``
-    in the same environment as Studio.
+    **STEP requirements.** Install the engine's CAD extra in the same
+    environment as Studio with
+    ``python -m pip install "OptiFEM[cad]>=0.36.0,<0.37"``.
 
     **Check a STEP assembly.** In the 3D editor, choose **Geometry →
     Assembly → Choose STEP file**. Use trusted, self-contained text

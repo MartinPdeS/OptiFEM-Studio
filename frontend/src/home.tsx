@@ -452,6 +452,10 @@ export function Home({
             </svg>
           </button>
           <div className="home-actions">
+            {dimension === "Studies" && <button onClick={() => window.open("/?design=material", "_blank", "noopener")}
+              title="Optimize a material distribution or fit measurements">
+              <FlaskConical /> Material design
+            </button>}
             <button onClick={open} title="Open a project or drop an .ofem file here">
               <FolderOpen /> Open project
             </button>

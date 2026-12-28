@@ -102,45 +102,79 @@ def inverse_report(*, project):
     y, x = np.indices((6, 12)).reshape(2, -1)
     active = (x >= project["margin"]) & (x < 12 - project["margin"])
     coords = np.stack([x[active], y[active]], axis=1)
-    distances = np.linalg.norm(coords[:, None] - coords, axis=2)
-    kernel = np.maximum(0, 1 + project["radius"] - distances)
-    kernel /= kernel.sum(axis=1, keepdims=True)
+    sharpness = project.get("sharpness", 1)
+    feedback = project.get("feedback", 0)
+    partitions = project.get("partitions", 0)
+    if type(sharpness) is not int or not 1 <= sharpness <= 4:
+        raise ValueError("Choose projection sharpness from 1 to 4.")
+    if type(feedback) is not int or not 0 <= feedback <= 100 or (feedback and kind != "thermal"):
+        raise ValueError("Feedback is available for heat spreaders only, from 0 to 100 %/K.")
+    if (
+        type(partitions) is not int
+        or not 0 <= partitions <= 8
+        or (partitions and (partitions == 1 or kind == "elastic"))
+    ):
+        raise ValueError("Choose direct or 2–8 subdomains for a scalar design.")
+    try:
+        from OptiFEM.topology import DensityFilter
+        from OptiFEM.material_design import regulated_heater
+    except ImportError as error:
+        if sharpness != 1 or feedback or partitions:
+            raise ValueError("Update OptiFEM to use the advanced design controls.") from error
+        # Older engines support the original 72-site design only.
+        distances = np.linalg.norm(coords[:, None] - coords, axis=2)
+        kernel = np.maximum(0, 1 + project["radius"] - distances)
+        kernel /= kernel.sum(axis=1, keepdims=True)
+        design_filter = None
+    else:
+        design_filter = DensityFilter(points=coords, radius=1 + project["radius"])
     models = []
     levels = (1, 2) if kind == "elastic" else (1, 2, 4, 8)
     for level in levels:
         model = specimen(kind, level)
         mesh = model["space"]
+        if partitions:
+            model["partitions"] = np.minimum((mesh.points[:, 0] * partitions / 0.02).astype(int), partitions - 1)
+            model["rtol"] = 1e-11
         centers = mesh.points[mesh.cells, :2].mean(axis=1)
         ix, iy = (centers * 600).astype(int).T
         models.append((model, 12 * iy + ix))
 
     def density(params):
-        filtered = kernel @ params
-        low, high = -20.0, 20.0
-        for _ in range(55):
-            mid = (low + high) / 2
-            values = 1 / (1 + np.exp(-filtered - mid))
-            if values.mean() < fill:
-                low = mid
-            else:
-                high = mid
+        if design_filter is not None:
+            values, pullback = design_filter.project(parameters=params, fill=fill, sharpness=sharpness)
+        else:
+            filtered = kernel @ params
+            low, high = -20.0, 20.0
+            for _ in range(55):
+                mid = (low + high) / 2
+                values = 1 / (1 + np.exp(-filtered - mid))
+                if values.mean() < fill:
+                    low = mid
+                else:
+                    high = mid
+
+            def pullback(g):
+                slope = values * (1 - values)
+                return kernel.T @ (slope * (g - g @ slope / slope.sum()))
+
         rho = np.full(72, fill)
         rho[active] = values
-        return rho
+        return rho, pullback
 
     def solve(rho, level=0):
         model, indices = models[level]
-        return fem.material_response(**model, coefficient=floor + contrast * rho[indices] ** 2)
+        response = fem.material_response(**model, coefficient=floor + contrast * rho[indices] ** 2)
+        return regulated_heater(response=response, feedback=feedback / 100) if feedback else response
 
     start = np.zeros(len(coords))
-    initial = solve(density(start)).value
+    initial = solve(density(start)[0]).value
 
     def objective(params):
-        rho = density(params)
+        rho, pullback = density(params)
         result = solve(rho)
         g = np.bincount(models[0][1], weights=result.gradient, minlength=72)[active] * 2 * contrast * rho[active]
-        s = rho[active] * (1 - rho[active])
-        return result.value / initial, kernel.T @ (s * (g - g @ s / s.sum())) / initial
+        return result.value / initial, pullback(g) / initial
 
     study = SensitivityStudy(objective)
     checks = study.check(start, directions=np.random.default_rng(42).normal(size=(2, len(start))), atol=1e-7)
@@ -153,8 +187,11 @@ def inverse_report(*, project):
         iterations=project["iterations"],
         offsets=[tilt, -tilt] if project["bias"] else None,
     )
-    rho = density(result.parameters)
-    samples = [solve(rho, i).value for i in range(len(models))]
+    rho, _ = density(result.parameters)
+    samples = []
+    for i in range(len(models)):
+        response = solve(rho, i)
+        samples.append(response.value)
     final, fine = samples[0], samples[-1]
     changes = 100 * np.abs(np.diff(samples) / samples[1:])
     change = float(max(changes[-2:]))
@@ -167,6 +204,15 @@ def inverse_report(*, project):
         initial=initial,
         final=final,
         refined=fine,
+        solver="Two-level Schwarz CG" if partitions else "Direct",
+        partitions=partitions,
+        sharpness=sharpness,
+        materialFraction=float(rho.mean()),
+        controller=dict(
+            power=response.power, iterations=response.iterations, adjointIterations=response.dual_iterations
+        )
+        if feedback
+        else None,
         meshValues=samples,
         meshChanges=changes.tolist(),
         estimate=estimate,

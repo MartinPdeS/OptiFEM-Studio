@@ -1,3 +1,4 @@
+import { InspectorCard } from "../InspectorCard";
 import { Library, TemperatureCurve } from "./MaterialBrowser";
 import { assignVolume, materialStudy } from "./library";
 import { SpectrumInput } from "./SpectrumInput";
@@ -112,9 +113,9 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
       {mixed ? null : p.equations ? (
         <RegionCoefficients rows={p.equations} region={items.indexOf(selected)} />
       ) : (
-        <section className="group" aria-label="Active properties">
+        <InspectorCard title="Material properties" className="group">
           {items.length > 1 && !canAssign && <h3>{entry.name}</h3>}
-          <fieldset className="material-values" key={entry.id}>
+          <fieldset aria-label="Active properties" className="material-values" key={entry.id}>
             {shared > 1 && <small data-help="Edits apply to all regions using this project material. Duplicate it in Project materials for separate values.">Shared by {shared} regions</small>}
             {fields.map(k => {
               if (k === "n" && optical && (p.wavelength * 1000 < optical[1] || p.wavelength * 1000 > optical[2]))
@@ -134,7 +135,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
             {p.transient && fields.includes("k") && <NumberBox label="Heat capacity" unit="J/m³ K" min={1} max={1e12}
               value={entry.mat.capacity ?? 2e6} onChange={v => edit(d => { d.media!.find(m => m.id === entry.id)!.mat.capacity = v; })} />}
           </fieldset>
-        </section>
+        </InspectorCard>
       )}
     </>
   );

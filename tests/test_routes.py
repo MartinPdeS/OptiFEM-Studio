@@ -734,8 +734,7 @@ def test_solver_failure_contract(monkeypatch, capsys):
     def fail(**settings):
         raise ConvergenceError("Residual 0.02 exceeds 1e-6")
 
-    monkeypatch.setattr("optifem_studio.server.calculate", fail)
-    monkeypatch.setattr(worker, "calculate", fail)
+    monkeypatch.setattr("optifem_studio.execution.calculate", fail)
     with TestClient(create_app()) as client:
         response = client.post("/api/section/solve", json={"format": 2})
     assert response.status_code == 400
@@ -849,3 +848,19 @@ def test_step_fit_validation():
         with pytest.raises(ValueError):
             _fit_controls(controls | override, 1e-6)
     assert _fit_controls(None, 1e-6) == ({}, 1)
+
+
+def test_run_record(blank_project):
+    blank_project["physics"]["optical"] = False
+    with TestClient(create_app()) as client:
+        for operation in ("mesh","solve"):
+            request = dict(model=blank_project, study={"operation":operation})
+            response = client.post("/api/section/study", json=request)
+            assert response.status_code == 200, response.text[:300]
+            record = response.json()
+            assert record["schema"]=="studio-run/1" and record["kind"]=="section"
+            assert record["inputs"]==blank_project
+            if operation=="solve":
+                assert record["observables"]["Joule power (W/m)"]==pytest.approx(8)
+        for study in ({"operation":"inverse"},{"operation":"unknown"},{"operation":"solve","invalid":True}):
+            assert client.post("/api/section/study", json=dict(model=blank_project,study=study)).status_code==400
