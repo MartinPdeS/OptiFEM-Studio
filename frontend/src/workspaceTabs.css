@@ -23,37 +23,6 @@
   background: transparent;
   cursor: default;
 }
-@media (min-width: 901px) {
-  .workspace.work2 .workflow {padding: 0}
-  .workspace.work2 .workflow .work-modes, .vol.work3 .work-modes {
-    padding: 0 12px;
-    gap: 4px;
-    min-height: 46px;
-  }
-}
-@media (max-width: 900px) {
-  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
-    padding-inline: 5px;
-    gap: 3px;
-  }
-}
-@media (max-width: 800px) {
-  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
-    flex-direction: column;
-    padding: 3px 1px;
-    height: 40px;
-    font-size: 10px;
-  }
-}
-@media (max-width: 480px) {
-  .workspace.work2 .workflow .work-modes .workspace-actions {padding-right: 0}
-  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
-    flex: 1 1 0;
-    min-width: 0;
-    font-size: clamp(9px, 2.7vw, 10px);
-  }
-}
-
 /* Shared hierarchy for both inspectors. */
 :is(.work2 .model2, .work3 .v-left) {
   font-variant-numeric: tabular-nums;

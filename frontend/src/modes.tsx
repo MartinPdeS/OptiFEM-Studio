@@ -1,26 +1,28 @@
-import { Fragment } from "react";
+import { WorkspaceNavigation, type NavigationItem } from "../vendor/scientific-studio/components";
 import { modeLabel } from "./modeLabel";
 import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  Play, Square, Waves,
+  Waves,
   Zap,
   Flame,
   Cable,
   Heater,
   RefreshCw,
   Layers,
-  Box,
-  Activity,
   Orbit,
-  Triangle,
-  SlidersHorizontal,
-  ChartSpline,
 } from "lucide-react";
 export const modes = ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"] as const;
 export type Mode = (typeof modes)[number] | "Series";
-const icons = [Box, Activity, Layers, Triangle, SlidersHorizontal, ChartSpline];
+const views = {
+  Geometry: {key:"design", icon:"geometry", section:"Model"},
+  Physics: {key:"physics", icon:"physics"},
+  Materials: {key:"materials", icon:"materials"},
+  Mesh: {key:"mesh", icon:"mesh", section:"Compute"},
+  Study: {key:"study", icon:"solver"},
+  Results: {key:"result", icon:"results", section:"Analyze"},
+} as const;
 export function Modes({
   mode,
   go,
@@ -36,38 +38,23 @@ export function Modes({
 }) {
   return (
     <div className="work-modes" role="group" aria-label="Workspace">
-      {modes.map((name, i) => {
-        const Icon = icons[i];
-        const label = modeLabel(name);
-        return (
-          <Fragment key={name}>
-          {(i===0||i===3||i===5) && <div className="waypoint">{i===0?"Model":i===3?"Compute":"Analyze"}</div>}
-          <button
-            aria-label={label}
-            title={label}
-            data-view={name === "Geometry" ? "design" : name === "Results" ? "result" : name.toLowerCase()}
-            disabled={busy || (name === "Results" && !solved)}
-            data-help={
-              {
-                Geometry: "Set the domain size and draw or edit regions.",
-                Physics: "Choose the equations, coupling and boundary conditions.",
-                Materials: "Assign materials to regions. Define their properties in Material library.",
-                Mesh: "Set element sizes and inspect the mesh before solving.",
-                Study: "Configure the current model. Use Studies to vary parameters across runs.",
-                Results: solved ? "Inspect solved fields and measurements." : "Solve or restore a run first.",
-              }[name]
-            }
-            aria-pressed={mode === name}
-            onClick={(e) => {
-              if (mode !== name) go(name);
-              e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-            }}
-          >
-            <Icon aria-hidden="true" />
-            <span>{label}</span>
-          </button></Fragment>
-        );
-      })}
+      <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
+        items={modes.map((name):NavigationItem=>({
+          ...views[name], label:modeLabel(name),
+          disabled:busy || (name==="Results"&&!solved),
+          help:{
+            Geometry:"Set the domain size and draw or edit regions.",
+            Physics:"Choose the equations, coupling and boundary conditions.",
+            Materials:"Assign materials to regions. Define their properties in Material library.",
+            Mesh:"Set element sizes and inspect the mesh before solving.",
+            Study:"Configure the current model. Use Studies to vary parameters across runs.",
+            Results:solved?"Inspect solved fields and measurements.":"Solve or restore a run first.",
+          }[name],
+        }))}
+        select={key=>{
+          const next=modes.find(name=>views[name].key===key);
+          if(next && next!==mode) go(next);
+        }} />
       {children}
     </div>
   );
@@ -142,17 +129,4 @@ export function StudioFooter({
   );
 }
 
-export function SolveAction({busy, blocked, label, action, id}: {
-  busy: boolean; blocked?: boolean; label: string; action: () => void; id?: string;
-}) {
-  const hint = busy ? "Stop the current calculation."
-    : label === "Run sweep" ? (blocked ? "Choose different start and stop values." : "Solve a copy of the model for each sample.")
-    : blocked ? "Resolve model errors or mesh limits before solving."
-    : "Build the mesh and solve the active equations.";
-  const [verb, ...detail] = (busy ? "Stop" : label).split(" ");
-  return <button id={id} disabled={!busy && blocked} className={busy ? "stop" : "primary"} data-help={hint}
-    aria-label={busy ? "Stop" : label} onClick={action}>
-    {busy ? <Square /> : <Play />}
-    <span>{verb}{detail.length > 0 && <span className="solve-detail">{" " + detail.join(" ")}</span>}</span>
-  </button>;
-}
+export { SolveAction } from "../vendor/scientific-studio/components";

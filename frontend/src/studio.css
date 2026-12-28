@@ -1,17 +1,3 @@
-:root {
-  --right: 314px;
-}
-:root.light {
-  --base: #ecf0f5;
-  --panel: #fafbfd;
-  --area: #fff;
-  --line: #d5dde6;
-  --raised: #eef2f6;
-  --blue: #075eaa;
-  --tint: #dfedfd;
-  --ink: #172538;
-  --mute: #52647a;
-}
 [data-dimension="2D"] { --dimension-color: #5ddafa; }
 [data-dimension="3D"] { --dimension-color: #ffb268; }
 .light [data-dimension="2D"] { --dimension-color: #006f94; }
@@ -22,12 +8,6 @@ body {
 button,
 select {
   transition: border-color 0.12s;
-}
-button.primary {
-  background: #146ed7;
-  box-shadow:
-    inset 0 1px #ffffff30,
-    0 1px 3px #0001;
 }
 .bar {
   border-bottom: 1px solid var(--line);

@@ -1,3 +1,5 @@
+import { HistoryButtons } from "../vendor/scientific-studio/components";
+import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
@@ -32,7 +34,7 @@ import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
 import { Vector3 } from "three";
 import {
-  Layers, Wind, Blend, SquareDashed, StretchHorizontal, Eye, EyeOff, Redo2, Box, Undo2, Grid3X3,
+  Layers, Wind, Blend, SquareDashed, StretchHorizontal, Eye, EyeOff, Box, Grid3X3,
   CircleDot, Cylinder, Triangle,
 } from "lucide-react";
 import { PatternDialog, Commands } from "./ViewportTools";
@@ -144,7 +146,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     [axis, orient] = useState(session?.axis ?? 2),
     [position, move] = useState(session?.position ?? 0.5),
     [level, threshold] = useState(session?.level ?? 0.45),
-    [light, theme] = useState(localStorage.getItem("theme") === "light");
+    light = useStudioLight();
   const [drawer,openDrawer]=useState("");
   const [swipe,split]=useState(false);
   const [probes, setProbes] = useState<Vec[]>(session?.probes ?? []);
@@ -524,9 +526,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         : null,
     [companion, reference, thresholdRange, earlierFrame, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
   );
-  useEffect(() => {
-    document.documentElement.classList.toggle("light", light);
-  }, [light]);
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
     if (next.transient || next.equations || next.physics !== "joule" || next.feedback !== undefined) delete next.ac;
@@ -1127,7 +1126,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   return {
     shell: {
       book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
-      browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+      browse, solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
       sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
@@ -1181,11 +1180,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
       error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
-      present, setDesignGrid, flow, fail
+      present, setDesignGrid, flow, fail, meshView, setMeshView
     },
     VolumeAnalysis: {
       viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex, sourceField,
-      pick, range, logarithm, result, meshView, setMeshView, motion, cycling, cycle, amplification, trueScale,
+      pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
       options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
       min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
@@ -1199,7 +1198,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
   const panels = useVolumeWorkspace(props);
   const {
     book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
-    browse, solving, input, theme, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+    browse, solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
     sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
@@ -1286,18 +1285,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         onExamples={() => browse(true)}
         disableExamples={solving}
         onOpen={() => input.current?.click()}
-        onTheme={() => theme(!light)}
         localCopy={<SaveExample disabled={solving} snapshot={snapshot}/>}
         onSave={()=>saveArchive(snapshot(),draft.name).catch(e=>fail(e.message))}
         actions={<>
-          <div className="bar-history">
-            <button aria-label="Undo" disabled={!edits.past.length} onClick={() => undo(false)}>
-              <Undo2 />
-            </button>
-            <button aria-label="Redo" disabled={!edits.future.length} onClick={() => undo(true)}>
-              <Redo2 />
-            </button>
-          </div>
+          <HistoryButtons canUndo={!!edits.past.length} canRedo={!!edits.future.length} step={undo} />
           <SolveAction busy={solving} blocked={blocked}
             label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.topology ? "Optimize material" : draft.equations ? "Solve equations" : "Solve"}
             action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Series"})} />

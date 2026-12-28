@@ -1,38 +1,6 @@
 :root {
-  color-scheme: dark;
-  --base: #101215;
-  --panel: #181c21;
-  --raised: #242a30;
-  --ink: #f5f6fa;
-  --mute: #acb6c1;
-  --axis: #68798e;
-  --line: #30353d;
-  --blue: #ffb079;
-  --tint: #392d26;
-  --grid: #262a30;
-  --area: #111417;
   --left: 324px;
-  --right: 296px;
-  font:
-    13px -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Arial,
-    sans-serif;
-}
-.light {
-  color-scheme: light;
-  --base: #e9edf2;
-  --panel: #fafbfc;
-  --raised: #eef2f6;
-  --ink: #18283d;
-  --mute: #52647a;
-  --axis: #718098;
-  --line: #d5dde6;
-  --blue: #065fae;
-  --tint: #dcecff;
-  --grid: #e6edf4;
-  --area: white;
+  --right: 314px;
 }
 * {
   box-sizing: border-box;
@@ -113,18 +81,13 @@ button.active {
   background: var(--tint);
   color: var(--blue);
 }
-button.primary,
-.stop {
-  background: #176cd2;
-  color: white;
-  font-weight: 550;
+button.primary, .stop {
   padding: 0 15px;
-}
-button.primary:hover:not(:disabled) {
-  background: #197beb;
 }
 .stop {
   background: #b44939;
+  color:white;
+  font-weight:550;
 }
 .lucide {
   width: 16px;

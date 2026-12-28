@@ -1532,14 +1532,17 @@ def test_editor_workflows(*, page):
             assert drawing.bounding_box() == bounds
         if example == "Thermal vias":
             rail.get_by_role("button", name="Mesh", exact=True).click()
-            toolbar = page.locator(".v-controls[data-mesh]")
+            toolbar = page.get_by_role("group", name="Mesh view", exact=True)
+            camera = page.locator(".studio-mesh-row .viewport-tools").bounding_box()
+            assert camera["y"] == toolbar.bounding_box()["y"]
+            assert camera["x"] + camera["width"] <= toolbar.bounding_box()["x"]
             modes = [toolbar.get_by_role("button", name=name, exact=True) for name in ("Full mesh", "Solids", "Section")]
             positions = [mode.bounding_box() for mode in modes]
             for mode in (modes[1], modes[2], modes[0]):
                 mode.click()
                 assert mode.get_attribute("aria-pressed") == "true"
                 assert [button.bounding_box() for button in modes] == positions
-                assert toolbar.get_by_label("Plane position").is_visible() == (mode is modes[2])
+                assert page.locator(".v-controls[data-mesh]").get_by_label("Plane position").is_visible() == (mode is modes[2])
             rail.get_by_role("button", name="Geometry", exact=True).click()
             solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
             move_tool = page.get_by_role("button", name="Move", exact=True)
@@ -1720,9 +1723,14 @@ def test_editor_workflows(*, page):
             page.locator("[data-view=physics]").click()
             wave = page.get_by_text("The wave travels along", exact=False)
             assert page.get_by_text("Reflection and transmission count only", exact=False).is_visible()
+            inspector = page.locator(".v-left")
+            panel_width = inspector.bounding_box()["width"]
             for width in (390, 900, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
-                assert page.locator(".v-left").bounding_box()["width"] >= 255
+                inspector.scroll_into_view_if_needed()
+                panel = inspector.bounding_box()
+                assert panel["width"] == panel_width
+                assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width
                 wave.hover()
                 assert "perfect electric conductors" in help_box.inner_text()
                 assert help_box.evaluate("""el => {
@@ -2008,8 +2016,8 @@ def test_editor_workflows(*, page):
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
-            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().top === el.querySelector("[data-view]").getBoundingClientRect().top)""")
-        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Study"]
+            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().left === el.querySelector("[data-view]").getBoundingClientRect().left)""")
+        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Create study"]
         page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
     page.get_by_role("button", name="Resume 3D draft").click()
@@ -2730,9 +2738,9 @@ def test_ports(*, page):
     page.goto(url + "&example=Empty%20TEM%20guide")
     presentation = page.get_by_role("button", name="Presentation view")
     presentation.click()
-    assert page.get_by_role("button", name="Axes and grid").is_disabled()
+    assert page.get_by_role("button", name="Floor grid").is_disabled()
     presentation.click()
-    assert page.get_by_role("button", name="Axes and grid").is_enabled()
+    assert page.get_by_role("button", name="Floor grid").is_enabled()
     page.locator(".bar .primary").click()
     page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click(timeout=30000)
     page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
@@ -3125,6 +3133,13 @@ def test_volume_activity(*, page):
     page.keyboard.press("Escape")
     assert not page.locator(".console").count()
     page.locator("[data-view=result]").click()
+    grid = page.get_by_role("button", name="Floor grid", exact=True)
+    grid.click()
+    assert grid.get_attribute("aria-pressed") == "true"
+    assert page.locator(".orientation-axes:visible").count() == 1
+    assert not page.locator(".axis-label").count()
+    grid.click()
+    assert grid.get_attribute("aria-pressed") == "false"
     tabs.get_by_role("button", name="Diagnostics").click()
     diagnostics = page.get_by_role("region", name="Diagnostics", exact=True)
     diagnostics.get_by_text("Tetrahedron quality", exact=False).wait_for()
@@ -3333,6 +3348,23 @@ def test_floating_inspectors(*, page, query, volume):
     sidebar = panel.bounding_box()
     assert sidebar["height"] == bounds["height"]
     assert sidebar["x"] + sidebar["width"] == bounds["x"] + bounds["width"]
+    edge = panel.locator(".float-resize")
+    for delta in (-90, 45):
+        start = edge.bounding_box()
+        edge.hover()
+        page.mouse.down()
+        page.mouse.move(start["x"] + start["width"]/2 + delta, start["y"] + start["height"]/2, steps=5)
+        page.mouse.up()
+        assert panel.bounding_box()["width"] == sidebar["width"] + (90 if delta < 0 else 45)
+    page.reload()
+    handle.wait_for()
+    for width in (800, 390, 1380):
+        page.set_viewport_size({"width": width, "height": 870})
+        assert panel.bounding_box()["width"] == sidebar["width"] + 45
+        assert panel.bounding_box()["y"] == drawing.bounding_box()["y"]
+        assert edge.is_visible()
+    edge.dblclick()
+    assert panel.bounding_box() == sidebar
     page.get_by_role("button", name="Unpin sidebar").click()
     page.wait_for_timeout(250)
     initial = handle.bounding_box()
@@ -3357,7 +3389,10 @@ def test_floating_inspectors(*, page, query, volume):
         page.locator(f".work-modes [data-view={tab}]").click()
         canvas = page.locator('.v-canvas canvas' if volume else "#canvas")
         assert panel.bounding_box() == sidebar
-        assert camera.bounding_box() == camera_bounds
+        # Mesh choices share the camera row without shifting the camera buttons.
+        camera_box = camera.bounding_box()
+        assert camera_box["x"] == camera_bounds["x"]
+        assert camera_box["y"] == camera_bounds["y"]
         camera.click(trial=True)
         assert canvas.bounding_box(timeout=20000) == bounds
     page.get_by_role("button", name="Minimize panel", exact=True).click()
@@ -3382,12 +3417,13 @@ def test_floating_inspectors(*, page, query, volume):
     page.keyboard.press("Escape")
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=40000)
-    assert camera.bounding_box() == camera_bounds
+    assert camera.bounding_box() == {**camera_bounds, "y": camera_bounds["y"] + 54}
     camera.click(trial=True)
     assert canvas.bounding_box() == bounds
     page.set_viewport_size({"width": 390, "height": 870})
     camera.click(trial=True)
-    assert panel.bounding_box()["y"] >= camera.bounding_box()["y"] + camera.bounding_box()["height"]
+    assert panel.bounding_box()["width"] == sidebar["width"]
+    assert panel.bounding_box()["x"] >= camera.bounding_box()["x"] + camera.bounding_box()["width"]
 
 
 def test_camera_path(*, page):

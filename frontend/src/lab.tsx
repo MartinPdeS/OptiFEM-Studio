@@ -1,4 +1,4 @@
-import { ZoomButtons } from "./CameraTools";
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { fieldRange, peakMagnitude } from "./fieldScale";
 import { Options } from "./options";
 import { useId, useEffect, useMemo, useRef, useState } from "react";
@@ -207,9 +207,7 @@ export function Lab({
   }
   return (
     <div ref={lab} className="field-lab">
-      {vectors && <div className="viewport-tools" role="group" aria-label="Viewport controls">
-        <ZoomButtons zoom={zoom} zoomTo={setZoom} fitView={()=>setZoom(1)}/>
-      </div>}
+      {vectors && <ViewportToolbar zoom={{value:zoom,set:setZoom,fit:()=>setZoom(1)}}/>}
       <div className="lab-tools">
         {vectors ? (
           <>

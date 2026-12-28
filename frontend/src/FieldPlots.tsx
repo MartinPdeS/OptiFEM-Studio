@@ -1,4 +1,4 @@
-import { CameraTools } from "./CameraTools";
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { SceneView, type SceneData } from "./SceneView";
@@ -232,7 +232,7 @@ export function FieldMap({ field, click, cameraTools }: { cameraTools?: boolean;
     return v != null && Number.isFinite(v) ? { x: x[i], y: y[j], v } : null;
   };
   if (field.surface) return <>
-    {cameraTools && <CameraTools focus={key=>rig.focus(key)}/>}
+    {cameraTools && <ViewportToolbar focus={key=>rig.focus(key)}/>}
     <SceneView fig={plot.scene} rig={rig} />
   </>;
   return (

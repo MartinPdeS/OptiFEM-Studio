@@ -1,5 +1,6 @@
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { CameraPath } from "./CameraPath";
-import { CameraTools, OrientationAxes } from "./CameraTools";
+import { OrientationAxes } from "./CameraTools";
 import { formatQuantity } from "./quantities";
 import { Swipe } from "./ResultTools";
 import { locate } from "./tetra";
@@ -9,7 +10,7 @@ import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { captureScene } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
-import { Grid3X3, Scan, Camera, Aperture, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { numeric } from "./model";
 import { physicsChoices, activePhysics } from "./solid";
@@ -27,12 +28,13 @@ export function VolumeCanvas({ state }: { state: Props }) {
     trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
     openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
     error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
-    present, setDesignGrid, flow, fail
+    present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
   return <>
     <div
       ref={canvas}
       className="v-canvas"
+      data-studio-stage={viewing ? undefined : "geometry"}
       data-result-field={viewing?field?.name:undefined}
       onPointerDownCapture={e => {
         if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !(["Clip","Slice"].includes(view) || view==="Volume" && (e.altKey || cutNormal)) || !(e.target as Element).closest(".plots3")) return;
@@ -229,31 +231,28 @@ export function VolumeCanvas({ state }: { state: Props }) {
         </>
       )}
     </div>
-      {webgl && cad && !presentation && <OrientationAxes rig={rig}/>}
-      {webgl && (
-        <CameraTools focus={key=>rig.focus(key)}>
-          <span className="view-separator"/>
-            <button
-              disabled={mode==="Geometry" && presentation}
-              aria-label="Axes and grid"
-              aria-pressed={gridVisible}
-              onClick={() => mode === "Geometry" ? setDesignGrid(!gridVisible) : configure({ ...options, [viewing?"resultGrid":"grid"]: !gridVisible })}
-            >
-              <Grid3X3 />
-            </button>
-            <button
-              disabled={mode==="Geometry" && presentation}
-              aria-label="Domain frame"
-              aria-pressed={options.frame}
-              onClick={() => configure({ ...options, frame: !options.frame })}
-            >
-              <Scan />
-            </button>
-            <button
-              aria-label="Download plot as PNG"
-              disabled={!(figure || cad) || (view==="Deformation" && cycling)}
-              data-help={view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : "Export the plot with its current orientation and color scale."}
-              onClick={async () => {
+      {webgl && (cad || figure) && !(mode==="Geometry" && presentation) && <OrientationAxes rig={rig}/>}
+      {(webgl || view === "Mesh") && (
+        <ViewportToolbar floating
+          mesh={view === "Mesh" ? {
+            camera: !!webgl,
+            choices: [
+              ["Full mesh", "Inspect the complete tetrahedral mesh."],
+              ...(p.items.length ? [["Solids", "Show only the meshed solids."]] : []),
+              ["Section", "Inspect the mesh on a movable section plane."],
+            ].map(([label, help]) => ({label, help, active: meshView === label, run: () => setMeshView(label)})),
+          } : undefined} focus={key=>rig.focus(key)}
+          floor={{disabled:mode==="Geometry" && presentation,active:gridVisible,
+            run:() => mode === "Geometry" ? setDesignGrid(!gridVisible) : configure({ ...options, [viewing?"resultGrid":"grid"]: !gridVisible })}}
+          frame={{disabled:mode==="Geometry" && presentation,active:options.frame,
+            run:()=>configure({ ...options, frame: !options.frame })}}
+          presentation={mode==="Geometry" ? {active:presentation,
+            help:"Orbit and export shaded geometry without handles, edges or axes. Switch off to edit.",
+            run:()=>{measure(false);present(!presentation)}} : undefined}
+          snapshot={{
+            disabled:!(figure || cad) || (view==="Deformation" && cycling),
+            help:view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : undefined,
+            run:async () => {
                 const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
                 if (design) {
                   const a = document.createElement("a");
@@ -300,16 +299,11 @@ export function VolumeCanvas({ state }: { state: Props }) {
                   } catch {
                     fail("Could not export this plot.");
                   }
-              }}
-            >
-              <Camera />
-            </button>
-            {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
-              data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
-              onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
+            }
+          }}>
             {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
             {((mode==="Geometry" && presentation) || (viewing && figure)) && <CameraPath rig={rig} canvas={canvas}/>}
-        </CameraTools>
+        </ViewportToolbar>
       )}
       {viewing && field && figure && <ScaleRange key={fieldIndex}
         values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}

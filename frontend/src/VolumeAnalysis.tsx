@@ -19,7 +19,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeAnalysis"];
 export function VolumeAnalysis({ state }: { state: Props }) {
   const {
     viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex,
-    pick, range, logarithm, result, meshView, setMeshView, motion, cycling, cycle, amplification, trueScale,
+    pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
     actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
     options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
     min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
@@ -53,16 +53,6 @@ export function VolumeAnalysis({ state }: { state: Props }) {
           ))}
         </Options>
       )}
-      {view === "Mesh" &&
-        (p.items.length ? ["Full mesh", "Solids", "Section"] : ["Full mesh", "Section"]).map((name) => (
-          <button
-            key={name}
-            aria-pressed={meshView === name}
-            onClick={() => setMeshView(name)}
-          >
-            {name}
-          </button>
-        ))}
       {view==="Deformation" && motion && <>
         <button aria-label={cycling?"Stop deformation":"Animate deformation"} aria-pressed={cycling} onClick={()=>cycle(!cycling)}
           data-help="Cycle between the undeformed and solved shapes. This illustrates a static displacement, not a time-dependent vibration.">
@@ -76,7 +66,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
         data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
         onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
       {(view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
-        <div className="plane-controls">
+        <div className={view === "Mesh" ? "studio-mesh-section" : "plane-controls"}>
           {view!=="Volume" && axes.map((a, i) => (
             <button
               aria-pressed={!cutNormal && axis === i}

@@ -1,59 +1,26 @@
-.studio-body { display: contents; }
 .bar.studio-bar .studio-home img { width: 29px; }
 .studio-bar .file-actions button span { display: none; }
 .studio-bar .file-actions button { flex: none; }
 
+.studio-body {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace.work2 .studio-body .workflow {display:contents}
+.studio-body .work-modes .workspace-actions {
+  display:flex;
+  flex-direction:column;
+  flex:none;
+  margin:auto 0 0;
+  padding:6px 0 0;
+  border:0;
+  border-top:1px solid var(--line);
+}
+.studio-body .workspace-actions b {position:absolute;top:0;right:0;font-size:10px}
+
 @media (min-width: 901px) {
-  .studio-body {
-    flex: 1;
-    display: flex;
-    min-width: 0;
-    min-height: 0;
-  }
-  .workspace.work2 .studio-body .workflow { display: contents; }
-  :is(.vol.work3, .workspace.work2) .studio-body .work-modes {
-    --rail: 88px;
-    flex: 0 0 var(--rail);
-    width: var(--rail);
-    max-width: var(--rail);
-    min-height: 0;
-    height: auto;
-    overflow: auto;
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 7px 6px;
-    gap: 4px;
-    background: var(--base);
-    border-right: 1px solid var(--line);
-    border-bottom: none;
-  }
-  :is(.vol.work3, .workspace.work2) .studio-body .work-modes > button[data-view],
-  :is(.vol.work3, .workspace.work2) .studio-body .workspace-actions button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    height: clamp(45px, 7.6vh, 62px);
-    min-height: 0;
-    padding: 0;
-    font-size: 11.5px;
-    border-radius: 8px;
-    width: 100%;
-  }
-  .work-modes > button[data-view] svg { width: 19px; height: 19px; }
-  .studio-body .work-modes .workspace-actions {
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    margin: auto 0 0;
-    padding: 6px 0 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
-  :is(.vol.work3, .workspace.work2) .studio-body .workspace-actions button { height: 46px; font-size: 11px; }
-  .studio-body .workspace-actions span { display: block; }
-  .studio-body .workspace-actions b { position: absolute; top: 0; right: 0; font-size: 10px; }
   .bar.studio-bar {
     grid-template-areas: "home files project settings history solve";
     grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
@@ -79,7 +46,6 @@
   .bar.studio-bar .solve-detail { display: none; }
 }
 .studio-home small { display: none; }
-.viewport-tools [data-axis=iso] span { display: none; }
 .studio-mark, .studio-home small {
   color: var(--ink);
   text-transform: uppercase;
@@ -149,12 +115,6 @@
     color: var(--accent);
   }
   .float-host [data-dock=true] button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--line); }
-  .float-host :is(.stage,.v-center) .viewport-tools {
-    border-radius: 24px;
-    padding: 5px 8px;
-    background: var(--panel);
-  }
-  .float-host .viewport-tools [data-axis=iso] span { display: inline; margin-left: 5px; }
   .work3 .tree3 button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
   .float-panel .float-handle { height: 50px; background: var(--panel); }
   .float-panel .float-handle strong { font-size: 15px; font-weight: 600; }

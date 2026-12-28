@@ -1,3 +1,4 @@
+import { FieldViews } from "../vendor/scientific-studio/components";
 import {
   Ruler, ScanLine, SlidersHorizontal, X, MousePointer2, Move3d, Scaling, RotateCw, Magnet, Box,
   Waypoints, BetweenHorizontalStart,
@@ -73,16 +74,12 @@ export function VolumeTools({ state }: { state: Props }) {
           </button>
         ))}
       {mode === "Results" &&
-        field && <div className="result-group view-choices" role="group" aria-label="Field view">{views
+        field && <FieldViews choices={views
           .slice(2)
           .filter((v) => (v !== "Deformation" || (motion && !reference)) && (v !== "Streamlines" || (flow && !reference)))
           .map((v) => {
             const [Icon,help] = fieldViews[v];
-            return (
-            <button
-              key={v} aria-label={v} data-help={help}
-              aria-pressed={view === v}
-              onClick={() => {
+            return {label:v,icon:<Icon/>,help,active:view===v,run:()=>{
                 if (v==="Deformation") {
                   pick(result!.fields.findIndex(f=>f.name==="Displacement"));
                   range(false);
@@ -97,12 +94,8 @@ export function VolumeTools({ state }: { state: Props }) {
                   logarithm(false);
                 }
                 show(v);
-              }}
-            >
-              <Icon/><span>{v}</span>
-            </button>
-            );
-          })}</div>}
+              }};
+          })}/>}
         {mode==="Results" && viewing && view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
           aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
       <span className="grow" />

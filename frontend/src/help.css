@@ -126,16 +126,10 @@
   padding-left: 8px;
   border-left: 1px solid var(--line);
 }
-.studio-footer .activity-tabs button {
-  height: 30px;
-  padding: 0 8px;
-  gap: 5px;
-  color: var(--mute);
-  font-size: 12px;
+:is(.workspace.work2,.vol.work3) .studio-footer > .console {
+  max-width:calc(100% - var(--studio-sidebar-width));
+  overflow:auto;
 }
-.activity-tabs button[aria-expanded=true] {color:var(--blue); background:var(--tint)}
-.activity-tabs b {color:var(--blue); font-size:11px}
-.issue-dot {width:6px; height:6px; border-radius:50%; background:#ee9651}
 .studio-footer > .console {
   position:absolute;
   right:0;
@@ -144,6 +138,16 @@
   z-index:12;
   border-left:1px solid var(--line);
   box-shadow:0 -4px 24px #0002;
+}
+/* Keep the edge toggle reachable when the console overlays a narrow canvas. */
+@media(max-width:900px) {
+  :is(.workspace.work2,.vol.work3) .studio-footer > .console {
+    max-width:min(320px,calc(100% - var(--studio-sidebar-width) - 36px));
+  }
+  :is(.workspace.work2,.vol.work3):has(.inspector-toggle[aria-expanded=false]) .studio-footer > .console {right:32px}
+}
+@media(min-width:741px) and (max-width:900px) {
+  :is(.workspace.work2,.vol.work3):has(.float-panel[data-fixed=true]:not([hidden])) .studio-footer > .console {max-width:278px}
 }
 .studio-footer .physics-mark {
   grid-area: model;

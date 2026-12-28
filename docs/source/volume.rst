@@ -12,7 +12,7 @@ finger to edit it individually. Hover over a face to see which part
 you will select. In **Perforated bridge**, click the inside wall of
 the circular hole to select **Bore**. Changing the mesh
 density leaves these shapes unchanged. Open **Mesh** to inspect the
-approximation used by the solver. Use **Axes and grid** or **Domain
+approximation used by the solver. Use **Floor grid** or **Domain
 frame** when you need a spatial reference.
 
 In **Geometry**, choose **Presentation view** beside the camera to hide

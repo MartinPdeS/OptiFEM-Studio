@@ -193,23 +193,12 @@
 @media (max-width: 800px) {
 }
 .vol {
-  --glass: #181c21e8;
-  --stage: #101215;
-  --glow: #303239;
+  --glass: color-mix(in srgb,var(--panel) 91%,transparent);
+  --stage: var(--base);
+  --glow: var(--raised);
   background: var(--base);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-.light .vol {
-  --glass: #ffffffeb;
-  --stage: #e9eff6;
-  --glow: #fff;
-  --panel: #f8fafc;
-  --base: white;
-  --line: #d5dfe9;
-  --raised: #edf3fa;
-  --mute: #52657e;
-  --ink: #1f334a;
 }
 .vol button {
   transition:
@@ -330,7 +319,7 @@
   color: var(--accent);
 }
 .vol .v-canvas {
-  background: radial-gradient(ellipse at 48% 42%, var(--glow), var(--stage) 77%);
+  background: var(--stage);
 }
 .view-corner {
   position: absolute;
@@ -485,43 +474,6 @@
 .vol .memory-track span {
   display: block;
   height: 100%;
-}
-
-.computeGuide {
-  margin: 10px 0;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.computeGuide summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--accent, var(--blue));
-}
-.computeGuide .computeBody p {
-  margin: 9px 0;
-  color: var(--mute);
-}
-.computeGuide b {
-  color: var(--ink);
-}
-.computeSample {
-  padding: 10px 12px;
-  background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.computeSample div {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 5px;
-}
-.computeSample small {
-  display: block;
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--mute);
 }
 
 .cad .cad-hint, .cad .cad-contact {

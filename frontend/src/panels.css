@@ -2,8 +2,8 @@
    and activity windows are siblings of the stage, outside its layout flow. */
 :is(.workspace.work2,.vol.work3) .studio-body > .float-host {
   --float-margin: 14px;
-  --float-width: min(310px,calc(var(--reserve) - 16px));
-  --reserve: min(325px,36vw);
+  --float-width: 310px;
+  --reserve: var(--pinned-width,325px);
   --center: calc(50% - var(--reserve) / 2);
   position:relative;
   display:block;
@@ -12,6 +12,11 @@
   min-height:0;
   min-width:0;
   flex:1;
+}
+/* Keep the inspector at its chosen width. Scroll the workspace when space runs out. */
+:is(.workspace.work2,.vol.work3) .studio-body {overflow-x:auto}
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.float-panel:not([hidden])) {
+  min-width:calc(var(--reserve) + 280px);
 }
 .workspace.work2:not(.swapped) .studio-body > .float-host {--center:calc(50% + var(--reserve) / 2)}
 :is(.workspace.work2,.vol.work3) .float-host > :is(.stage,.v-center) {
@@ -24,7 +29,7 @@
 .float-panel,.float-reopen {right:var(--float-margin);top:var(--float-margin)}
 :is(.float-panel,.float-reopen)[data-left=true] {left:var(--float-margin);right:auto}
 .float-panel {
-  width:var(--float-width);max-width:calc(100% - 2 * var(--float-margin));
+  width:var(--float-width);
   max-height:calc(100% - 2 * var(--float-margin));
   display:flex; flex-direction:column; min-height:0;
 }
@@ -36,7 +41,6 @@
   border-radius:12px 12px 0 0; min-height:43px; flex:none;
 }
 .float-handle:active{cursor:grabbing}
-@media(min-width:901px){
 .float-panel[data-fixed=true] {
   inset:0 0 0 auto;
   width:var(--reserve);max-height:none;border:0;border-left:1px solid var(--line);
@@ -47,15 +51,17 @@
 :is(.workspace.work2,.vol.work3) .float-panel[data-fixed=true] > :is(.model2,.v-left) {
   flex:1;border-radius:0;
 }
-}
 .float-handle strong{flex:1;font-size:14px;font-weight:600}
-.float-host :is(.float-handle,.float-reopen) svg{width:17px;height:17px;color:var(--mute)}
-.float-host :is(.float-handle,.float-reopen) button{
+.float-host .float-handle svg{width:17px;height:17px;color:var(--mute)}
+.float-host .float-handle button{
   display:flex;align-items:center;gap:9px;color:var(--ink);height:30px;font-size:13px;
   border-radius:7px;padding:0 7px;background:transparent;
 }
-.float-host :is(.float-handle,.float-reopen) button:hover{background:var(--tint);color:var(--accent)}
+.float-host .float-handle button:hover{background:var(--tint);color:var(--accent)}
+.float-host:has(.live-scale) .inspector-toggle {bottom:58px}
+.float-host:has(.mesh-dock) .inspector-toggle {bottom:86px}
 .float-resize {position:absolute;width:9px;left:-5px;top:15px;bottom:15px;cursor:ew-resize;touch-action:none}
+.float-resize:is(:hover,:active)::before {content:"";position:absolute;inset:0 3px;background:var(--accent);border-radius:3px}
 [data-left=true]>.float-resize{right:-5px;left:auto}
 :is(.workspace.work2,.vol.work3) .float-panel > :is(.model2,.v-left) {
   display:block;position:static;width:auto;min-width:0;min-height:0;height:auto;
@@ -82,15 +88,9 @@
     position:absolute;left:12px;bottom:12px;z-index:8;border-radius:12px;border:1px solid var(--line);
     width:min(660px,calc(100% - 24px));max-height:60%;box-shadow:0 8px 32px #0004;background:var(--panel);
   }
-  .float-host .v-center > .v-controls[data-mesh] {
-    position:absolute;top:12px;left:var(--center);transform:translateX(-50%);z-index:3;
-    width:min(665px,calc(100% - var(--reserve) - 28px));border-radius:11px;border:1px solid var(--line);
-  }
+
 }
 @media(max-width:900px){
-  :is(.workspace.work2,.vol.work3) .studio-body > .float-host{--reserve:0px;--float-width:320px;--float-margin:8px}
-  .float-host .float-handle{cursor:default;touch-action:auto}
-  .float-host .float-panel{top:auto;max-height:55%;z-index:7}
   .float-host .mesh-dock .mesh-presets button{font-size:10px}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -138,18 +138,21 @@
 }
 
 @media(max-width:900px){
-  .float-host .float-reopen {top:52px}
+  :is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.float-panel[hidden]) {--reserve:0px}
+  .float-host .float-reopen {display:none}
   .float-host .mesh-dock {bottom:55px}
   .float-host .mesh-local {bottom:132px}
-  .float-host:has(.mesh-dock) .float-panel {bottom:132px;max-height:calc(100% - 186px)}
+
   .float-host:has(.mesh-dock) .float-budget {display:none}
-  .float-host:has(.mesh-dock) .v-controls[data-mesh]{flex-wrap:nowrap;overflow-x:auto}
   .float-host > .v-center:has(.live-scale) .view-corner {top:142px}
-  .float-host:has(.live-scale) .float-panel {bottom:136px;max-height:calc(100% - 280px)}
-  .float-host .float-panel {bottom:54px}
-  .float-panel[style*="top:"]{bottom:auto}
+
 }
 
+@media(max-width:900px){
+  .float-host > :is(.stage,.v-center) > :is(.plots:not([hidden]),.v-canvas) {right:var(--reserve);width:auto}
+  .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
+  .work2:not(.swapped) .float-host > .stage > .plots:not([hidden]) {left:var(--reserve);right:0}
+}
 .camera-path {
   position:fixed;
   inset:auto 14px 80px auto;

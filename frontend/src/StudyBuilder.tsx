@@ -1,3 +1,4 @@
+import { StartRun, StudyTabs, ThemeButton, useStudioLight } from "../vendor/scientific-studio/components";
 import { Tradeoffs } from "./Tradeoffs";
 import { StudyCapture } from "./StudyCapture";
 import { StudyAnalysis } from "./StudyAnalysis";
@@ -12,7 +13,7 @@ import { savedView, saveRecoveredView, subscribeRuns, runSnapshot, enqueue, meas
 import { budget, linkInputs, passes, sequential, objectiveScores } from "./studyAlgorithms";
 import { CustomSamples, Sampling, Measurements } from "./StudyOptions";
 import { Sheet, Report, Dashboard, gridKinds } from "./StudyDashboard";
-import { History, ChartNoAxesCombined, FileText, Table2, ScanSearch, CodeXml } from "lucide-react";
+import { FileText } from "lucide-react";
 import { studyScale, studyLabels } from "./studyScale";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { physicsKind } from "./modes";
@@ -20,7 +21,6 @@ import { StudioHome, useDesktop } from "./StudioBar";
 import {
   ArrowLeft,
   ListPlus,
-  Play,
   Square,
   Save,
   Copy,
@@ -188,9 +188,7 @@ export function StudyEntry({
         onClick={() => book.launch.current(-1)}
       >
         <ListPlus />
-        <span className="study-entry-label">
-          <span>Create </span>study
-        </span>
+        <span>Create study</span>
       </button>
       {fallback && <StudyDesigner connection={fallback} dismiss={() => show(undefined)} />}
     </>
@@ -309,6 +307,7 @@ export function StudyBuilder({
   editorTools,
   book,
 }: Props) {
+  const light = useStudioLight();
   const desktop = useDesktop();
   function resizePanel(side: "left" | "right") {
     return (
@@ -1196,7 +1195,7 @@ export function StudyBuilder({
     >
       <header className="bar studio-bar study-bar">
         <StudioHome
-          light={document.documentElement.classList.contains("light")}
+          light={light}
           onHome={close}
           label={book ? "Return to model" : "Return to gallery"}
         />
@@ -1300,6 +1299,7 @@ export function StudyBuilder({
             <span>Export</span>
           </button>
         </div>
+        <ThemeButton />
         <div className="model-actions">
           {busy ? (
             <button
@@ -1321,15 +1321,9 @@ export function StudyBuilder({
               Open study
             </button>
           ) : (
-            <button
-              className="primary"
-              disabled={!!issue || !model || !plan.title.trim()}
-              data-help={issue || "Solve the planned samples and save checkpoints in this browser."}
-              onClick={() => run(false)}
-            >
-              <Play />
-              Start run
-            </button>
+            <StartRun disabled={!!issue || !model || !plan.title.trim()}
+              help={issue || "Solve the planned samples and save checkpoints in this browser."}
+              run={()=>run(false)}/>
           )}
         </div>
       </header>
@@ -1341,23 +1335,15 @@ export function StudyBuilder({
           </>
         ) : (
           <>
-            <div className="study-tabs">
-              <button aria-pressed={designing} disabled={busy} onClick={() => switchTo(false)}>
-                <ChartNoAxesCombined size={16} />
-                Dashboard
-              </button>
-              <button aria-pressed={!designing} disabled={busy} onClick={() => switchTo(false, false)}>
-                <Table2 size={16} /> Samples
-              </button>
-              <button disabled={!rows.length} onClick={() => {play(false);openTool("Analyze samples");}}
-                data-help="Inspect linked measurements, select a range and export figures."><ScanSearch size={16} /> Explore</button>
-              <button disabled={busy || !!issue} onClick={() => {play(false);openTool("Python exchange");}}
-                data-help="Export resolved models or import a completed Python study."><CodeXml size={16} /> Python</button>
-              <button disabled={busy} onClick={() => history(true)}>
-                <History size={16} />
-                Runs
-              </button>
-            </div>
+            <StudyTabs dashboard={designing} items={[
+              {label:"Dashboard", disabled:busy, action:()=>switchTo(false)},
+              {label:"Samples", disabled:busy, action:()=>switchTo(false, false)},
+              {label:"Explore", disabled:!rows.length, action:()=>{play(false);openTool("Analyze samples");},
+                help:"Inspect linked measurements, select a range and export figures."},
+              {label:"Python", disabled:busy || !!issue, action:()=>{play(false);openTool("Python exchange");},
+                help:"Export resolved models or import a completed Python study."},
+              {label:"Runs", disabled:busy, action:()=>history(true)},
+            ]}/>
             <div className="analysis-tools" data-count={rows.length}>
               {execution ? (
                 <button

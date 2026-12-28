@@ -22,34 +22,6 @@
   padding: 1px 5px;
   background: var(--base);
 }
-@media (max-width: 1090px) {
-  .workspace-actions span {
-    display: none;
-  }
-  :is(.vol.work3, .workspace.work2) .work-modes .workspace-actions button {
-    padding: 0 7px;
-    min-width: 29px;
-    justify-content: center;
-    flex-direction: row;
-  }
-}
-@media (max-width: 620px) {
-  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
-    padding-inline: 2px;
-    flex: 1 0 auto;
-    min-width: 0;
-    font-size: 10px;
-    flex-direction: column;
-    gap: 3px;
-    justify-content: center;
-  }
-  .workspace-actions {
-    padding: 0;
-  }
-  .workspace-actions b {
-    display: none;
-  }
-}
 .work-modes dialog .modal:has(.inspector-panel) {
   width: min(540px, calc(100vw - 42px));
   max-height: 85dvh;
@@ -199,45 +171,6 @@
   font-size: 12px;
 }
 
-@media (max-width: 900px) {
-  .workspace.work2 .workflow {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  .workspace.work2 .workflow .work-modes {
-    width: auto;
-    min-width: 0;
-    order: 1;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    padding: 0 8px;
-    min-width: 0;
-    flex-shrink: 0;
-  }
-}
-@media (max-width: 480px) {
-  .workspace.work2 .workflow .work-modes {
-    padding: 0;
-    gap: 0;
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions button {
-    min-width: 25px;
-    padding: 0 4px;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    font-size: 0;
-    gap: 0;
-    padding: 0 7px;
-  }
-  .workspace.work2 .workflow #solve svg,
-  .workspace.work2 .workflow .stop svg {
-    display: block;
-    width: 16px;
-  }
-}
-
 :is(.verify-study,.quality-summary) {
   margin: 14px 0;
   padding: 12px 0;
@@ -275,7 +208,6 @@
 .lesson-chart text {fill:var(--ink);font:13px system-ui;font-variant-numeric:tabular-nums}
 .lesson-chart small {color:var(--blue)}
 .lesson-chart small span,.tutorial output {color:#39c5a1}
-@media(max-width:1300px){.workspace-actions:has([aria-label=Experiments]) span {display:none}}
 
 .work-modes .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
 .work-modes .tutorial label {min-height:0;color:var(--mute)}
@@ -321,3 +253,13 @@
 .inspector-panel .eq-domain button {padding-inline:3px}
 .inspector-panel .eq-links button {max-width:100%}
 .inspector-panel .equation-face select {min-width:0;max-width:130px}
+
+.python-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 14px;
+  background: var(--base);
+  line-height: 1.5;
+}

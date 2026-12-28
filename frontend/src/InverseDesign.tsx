@@ -1,3 +1,4 @@
+import { ThemeButton, useStudioLight } from "../vendor/scientific-studio/components";
 import { SystemFigure } from "./SystemFigure";
 import { useState, useEffect } from "react";
 import { StudioHome } from "./StudioBar";
@@ -415,6 +416,7 @@ function Study({
 }
 
 export function MaterialDesign() {
+  const light = useStudioLight();
   const [capabilities, setCapabilities] = useState<{materialResponse:boolean; projectedDesign?:boolean}>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -433,9 +435,10 @@ export function MaterialDesign() {
   return (
     <main className="material-workspace">
       <header className="bar studio-bar">
-        <StudioHome light={document.documentElement.classList.contains("light")} onHome={back} label="Return to Studies" />
+        <StudioHome light={light} onHome={back} label="Return to Studies" />
         <strong>Material design</strong>
         <button onClick={back}>Back to Studies</button>
+        <div className="grow" /><ThemeButton />
       </header>
       <article className="study-lab">
         {failed ? <p role="alert">Could not load the solver information. Check the Studio server.</p>

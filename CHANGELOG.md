@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Keep inspector visibility independent of window width and place its toggle at the lower edge.
+
+- Share the viewport toolbar and field view selector across both Studios.
+
+- Keep editor navigation on the left at every window size.
+
+- Preview and download Python from the editor beside Publish, even before solving.
+
+- Show a single optional floor grid beneath 3D models. Keep orientation axes in the corner.
+- Apply the shared Graphite & Copper theme to the 3D geometry viewport.
+- Carry the active theme between editors and study windows and share dashboard navigation with MomentRT.
+
+- Use shared Studio controls in both editors, the gallery and Studies. Add keyboard navigation.
+
 ## [0.36.0] - 2026-12-28
 
 - Customize solution mesh edges, evaluate expressions at points and along lines, and integrate fields over regions and boundaries.

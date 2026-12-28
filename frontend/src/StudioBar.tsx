@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { physicsMarks } from "./modes";
-import { FolderOpen, Keyboard, Library, Moon, Plus, Save, Sun } from "lucide-react";
+import { FileActions, ThemeButton } from "../vendor/scientific-studio/components";
+import { Keyboard } from "lucide-react";
 
 const desktop = matchMedia("(min-width: 901px)");
 function subscribeDesktop(notify: () => void) {
@@ -18,7 +19,6 @@ type BarProps = {
   dimension: "2D" | "3D" | "Guided";
   light: boolean;
   onHome: () => void;
-  onTheme: () => void;
   onShortcuts?: () => void;
   onNew?: () => void;
   onExamples: () => void;
@@ -49,14 +49,14 @@ export function StudioHome({light, onHome, label = "Workspace home"}: {
 }
 
 export function StudioBar({
-  home, dimension, physics, light, onHome, onTheme, onShortcuts, onNew, onExamples, onOpen, onSave,
+  home, dimension, physics, light, onHome, onShortcuts, onNew, onExamples, onOpen, onSave,
   disableExamples, disableSave, localCopy, actions, mountActions, children,
 }: BarProps) {
   const logo = <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />;
   const settings = (
     <>
       {onShortcuts && <button title="Keyboard shortcuts" onClick={onShortcuts}><Keyboard /></button>}
-      <button title="Switch theme" aria-label="Switch theme" onClick={onTheme}>{light ? <Moon /> : <Sun />}</button>
+      <ThemeButton />
     </>
   );
   if (home) return <header className="bar">{logo}<span className="studio-mark">Studio</span><div className="grow" />{settings}</header>;
@@ -68,17 +68,8 @@ export function StudioBar({
         {children}
       </div>
       <div className="file-actions">
-        <button title="Examples" aria-label="Examples" aria-haspopup="dialog" disabled={disableExamples} onClick={onExamples}>
-          <Library /><span>Examples</span>
-        </button>
-        {onNew && <button disabled={disableExamples} title="New project" aria-label="New project" onClick={onNew}><Plus /><span>New</span></button>}
-        <button title={dimension === "3D" ? "Open 3D project or extrude drawing" : "Open project"} aria-label="Open" onClick={onOpen}>
-          <FolderOpen /><span>Open</span>
-        </button>
-        <button className="save-project" title={dimension === "3D" ? "Save 3D project" : "Save project"}
-          aria-label="Save" disabled={disableSave} onClick={onSave}>
-          <Save /><span>Save</span>
-        </button>
+        <FileActions onExamples={onExamples} onNew={onNew} onOpen={onOpen} onSave={onSave}
+          disableExamples={disableExamples} disableSave={disableSave} volume={dimension==="3D"} />
         {localCopy}
       </div>
       <div className="bar-settings">{settings}</div>

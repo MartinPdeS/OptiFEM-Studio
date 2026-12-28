@@ -1,3 +1,4 @@
+import { FieldViews } from "../vendor/scientific-studio/components";
 import { MeshStyleEditor } from "./MeshStyle";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
@@ -132,12 +133,12 @@ export function PlanarTools({ state }: { state: Props }) {
                 ))}
               </Options>
             )}
-            {!compare && (surfaceSupport || phaseAvailable || result?.channel?.z) && <div className="result-group view-choices" role="group" aria-label="Field view">
-              <button aria-label="Map" aria-pressed={!alternate} data-help="Inspect the solved cells and place probes on the cross section." onClick={()=>display("Map")}><MapIcon/><span>Map</span></button>
-              {surfaceSupport && <button aria-label="Surface" aria-pressed={representation==="Surface"} data-help="Plot field values as height. Drag to rotate the surface." onClick={()=>display("Surface")}><Mountain/><span>Surface</span></button>}
-              {result?.channel?.z && <button aria-label="3D paths" aria-pressed={representation==="Paths"} data-help="Orbit the channel and follow particle trajectories at the selected time." onClick={()=>display("Paths")}><Wind/><span>3D paths</span></button>}
-              {phaseAvailable && <button aria-label="Vectors" aria-pressed={representation==="Phase"} data-help="Animate the selected mode’s transverse electric or magnetic field." onClick={()=>display("Phase")}><Waves/><span>Vectors</span></button>}
-            </div>}
+            {!compare && (surfaceSupport || phaseAvailable || result?.channel?.z) && <FieldViews choices={[
+              {label:"Map",active:!alternate,help:"Inspect the solved cells and place probes on the cross section.",run:()=>display("Map"),icon:<MapIcon/>},
+              ...(surfaceSupport ? [{label:"Surface",active:representation==="Surface",help:"Plot field values as height. Drag to rotate the surface.",run:()=>display("Surface"),icon:<Mountain/>}] : []),
+              ...(result?.channel?.z ? [{label:"3D paths",active:representation==="Paths",help:"Orbit the channel and follow particle trajectories at the selected time.",run:()=>display("Paths"),icon:<Wind/>}] : []),
+              ...(phaseAvailable ? [{label:"Vectors",active:representation==="Phase",help:"Animate the selected mode’s transverse electric or magnetic field.",run:()=>display("Phase"),icon:<Waves/>}] : []),
+            ]}/>}
             {!alternate && <>
               <div className="result-group overlays" role="group" aria-label="Field overlays">
                 {vector && <>

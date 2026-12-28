@@ -37,7 +37,7 @@ export function volumeFrame(width:number,height:number,light:boolean) {
       const w=source.width*scale,h=source.height*scale;
       ctx.drawImage(captureScene(source,Math.ceil(Math.max(w,h))),x+(span-w)/2,(height-h)/2-font,w,h);
       const rect=source.getBoundingClientRect();
-      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.axis-label,.iso-tag:not([hidden])")){
+      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.iso-tag:not([hidden])")){
         const box=tag.getBoundingClientRect();
         ctx.fillText(tag.textContent??"",x+(span-w)/2+(box.left-rect.left)*w/rect.width,(height-h)/2-font+(box.bottom-rect.top)*h/rect.height);
       }
@@ -59,6 +59,39 @@ export function volumeFrame(width:number,height:number,light:boolean) {
     }
   }
   return output;
+}
+
+export function pythonExport(model: Project | Volume, data?: Result | VolumeResult, versions: unknown = null) {
+  const record = JSON.stringify({project:model, metrics:data ? ("volumes" in data?data.metrics:data.observables) : [], runtime:versions, solve:data?.refinement?.versions??null});
+  // Encode all project strings as data, including arbitrary user expressions.
+  const setup = [
+    "import json, sys",
+    "from pathlib import Path",
+    "import OptiFEM, optifem_studio",
+    "from optifem_studio.batch import solve_archive",
+    "record = json.loads(" + JSON.stringify(record) + ")",
+    'project = record["project"]',
+    'print("Export runtime", record["runtime"], "Recorded solve runtime", record["solve"])',
+    'print("Current runtime", sys.version.split()[0], OptiFEM.__version__, optifem_studio.__version__)',
+  ].join("\n");
+  const solve = [
+    'output = Path("result.ofem")',
+    'counter = 1',
+    'while output.exists():',
+    '    counter += 1',
+    '    output = output.with_name("result-" + str(counter) + ".ofem")',
+    'result = solve_archive(project=project, output=output)',
+    'print(output.resolve())',
+  ].join("\n");
+  const compare = !data ? 'print(result["metrics" if project["format"]==3 else "observables"])' : [
+    'baseline = dict(record["metrics"])',
+    'for metric, value in result["metrics" if project["format"]==3 else "observables"]:',
+    '    original = baseline.get(metric)',
+    '    delta = value - original if isinstance(value, (int, float)) and isinstance(original, (int, float)) else None',
+    '    print(metric, value, "change", delta)',
+  ].join("\n");
+  const title = !data ? "Solve this Studio model. Geometry inputs use micrometres." : "Reproduce a resolved Studio model. Geometry inputs use micrometres. This reruns the saved mesh settings, without repeating a parameter search.";
+  return {title, setup, solve, compare, script: ["# " + title, setup, solve, compare].join("\n\n")+"\n"};
 }
 
 export async function publish(
@@ -138,37 +171,9 @@ export async function publish(
     return;
   }
   if (format === "py" || format === "ipynb") {
-    const record = JSON.stringify({project:model, metrics:"volumes" in data?data.metrics:data.observables, runtime:await runtime(), solve:data.refinement?.versions??null});
-    // Encode all project strings as data, including arbitrary user expressions.
-    const setup = [
-      "import json, sys",
-      "from pathlib import Path",
-      "import OptiFEM, optifem_studio",
-      "from optifem_studio.batch import solve_archive",
-      "record = json.loads(" + JSON.stringify(record) + ")",
-      'project = record["project"]',
-      'print("Export runtime", record["runtime"], "Recorded solve runtime", record["solve"])',
-      'print("Current runtime", sys.version.split()[0], OptiFEM.__version__, optifem_studio.__version__)',
-    ].join("\n");
-    const solve = [
-      'output = Path("result.ofem")',
-      'counter = 1',
-      'while output.exists():',
-      '    counter += 1',
-      '    output = output.with_name("result-" + str(counter) + ".ofem")',
-      'result = solve_archive(project=project, output=output)',
-      'print(output.resolve())',
-    ].join("\n");
-    const compare = [
-      'baseline = dict(record["metrics"])',
-      'for metric, value in result["metrics" if project["format"]==3 else "observables"]:',
-      '    original = baseline.get(metric)',
-      '    delta = value - original if isinstance(value, (int, float)) and isinstance(original, (int, float)) else None',
-      '    print(metric, value, "change", delta)',
-    ].join("\n");
-    const title = "Reproduce a resolved Studio model. Geometry inputs use micrometres. This reruns the saved mesh settings, without repeating a parameter search.";
+    const {title, setup, solve, compare, script} = pythonExport(model, data, await runtime());
     if (format === "py") {
-      download(["# " + title, setup, solve, compare].join("\n\n")+"\n",name+".py");
+      download(script,name+".py");
     } else {
       const cells = [title, setup, "Edit project parameters here, then solve.", solve, "Compare matching observables to the selected run.", compare].map((source,index) =>
         index%2 ? {cell_type:"code",metadata:{},source,execution_count:null,outputs:[]} : {cell_type:"markdown",metadata:{},source});

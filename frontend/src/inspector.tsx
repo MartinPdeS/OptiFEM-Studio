@@ -1,3 +1,4 @@
+import { ExportActions } from "../vendor/scientific-studio/components";
 import { InspectorCard } from "./InspectorCard";
 import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
@@ -7,7 +8,7 @@ import { Tutorial } from "./Tutorial";
 import { flagships } from "./flagships";
 import { Verification, type VerifiedRun } from "./Verification";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
-import { FlaskConical, History, FileOutput, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
+import { FlaskConical, History, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import { download, type Project, type Result } from "./model";
@@ -15,7 +16,7 @@ import { runtime } from "./archive";
 import { type Volume, type VolumeResult, type Scalar } from "./solid";
 import type { Finding } from "./checks";
 import { derive } from "./derived";
-import { publish } from "./publication";
+import { publish, pythonExport } from "./publication";
 import "./inspector.css";
 
 export type InspectorPage = "Experiments" | "Checks" | "Equations" | "Runs" | "Publish";
@@ -85,6 +86,7 @@ export function Inspector({
   restore,
   remove,
 }: Props) {
+  const [python, setPython] = useState("");
   const [author, setAuthor] = useState(false);
   const [page, show] = useState<InspectorPage | null>(null),
     [playing, play] = useState(false);
@@ -153,13 +155,13 @@ export function Inspector({
             <span>Runs</span>
           </button>
         )}
-        {(
-          <button aria-label="Publish" title="Publish" data-help={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Build a simulation app or export figures, data, code and reports."} data-action="publish" onClick={() => open("Publish")}>
-            <FileOutput />
-            <span>Publish</span>
-          </button>
-        )}
+        <ExportActions python={() => setPython(pythonExport(model).script)} publish={() => open("Publish")}
+          publishHelp={channel?.positions ? "Download particle paths, detector crossings, fields or figures." : "Build a simulation app or export figures, data, code and reports."} />
       </div>
+      {python && <Modal heading="Python" close={() => setPython("")}>
+        <button onClick={() => download(python, model.name+".py")}>Download .py</button>
+        <pre className="python-preview">{python}</pre>
+      </Modal>}
       {author && <Application initial={{version:1,model,title:model.name,inputs:[]}} author close={()=>setAuthor(false)}/>}
       {page && (
         <Modal heading={page === "Runs" ? "Run history" : page} close={() => open(null)}>

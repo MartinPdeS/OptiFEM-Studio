@@ -1,3 +1,4 @@
+import { GalleryFilters, GallerySearch } from "../vendor/scientific-studio/components";
 import {MyExamples} from "./PersonalExamples";
 import { StudyBuilder, studyPrefix } from "./StudyBuilder";
 import { studyExamples, starterFromURL } from "./studyExamples";
@@ -12,7 +13,6 @@ import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import {
   FlaskConical,
   Box,
-  Search,
   Shapes,
   FolderOpen,
   FileUp,
@@ -574,36 +574,12 @@ export function Home({
               </span>
             </h1>
             <div className="dimension-filter" role="group" aria-label="Model dimension">
-              {["All", "2D", "3D", "Studies"].map((value) => (
-                <button
-                  key={value}
-                  data-dimension={value}
-                  aria-pressed={!guided && dimension === value}
-                  onClick={() => filterDimension(value)}
-                >
-                  {value === "2D" ? (
-                    <Shapes />
-                  ) : value === "3D" ? (
-                    <Box />
-                  ) : value === "Studies" ? (
-                    <FlaskConical />
-                  ) : null}
-                  {value}
-                </button>
-              ))}
+              <GalleryFilters choices={["All","2D","3D","Studies"]} value={guided?"":dimension}
+                select={value=>filterDimension(value)}/>
               <button className="first-filter" aria-pressed={guided} onClick={()=>{filterDimension("All");search("");setTopic("");guide(true)}}>First simulations</button>
             </div>
-            <label className="example-search">
-              <Search />
-              <input
-                type="search"
-                aria-label="Search examples"
-                placeholder="Search"
-                title={dimension === "Studies" ? "Search by model, input or monitor" : "Search examples"}
-                value={query}
-                onChange={(event) => search(event.target.value)}
-              />
-            </label>
+            <GallerySearch value={query} search={search}
+              title={dimension==="Studies"?"Search by model, input or monitor":"Search examples"}/>
             {dimension === "Studies" ? (
               <select
                 aria-label="Study filter"

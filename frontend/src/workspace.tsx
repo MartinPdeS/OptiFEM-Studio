@@ -1,9 +1,10 @@
+import { HistoryButtons } from "../vendor/scientific-studio/components";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
 import {StudyEntry,useStudyBook} from "./StudyBuilder";
 import { appendReading } from "./measureStudy";
 import { Workbench } from "./Workbench";
-import { ZoomButtons } from "./CameraTools";
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import {useEM} from "./results/EMControls";
 import { restoredSelection } from "./geometry";
 import { exportLayout } from "./layoutImport";
@@ -43,7 +44,6 @@ import { Lab } from "./lab";
 import { resolve } from "./parameters";
 import {
   Eye, EyeOff, Lock, Unlock, Box, MousePointer2, RectangleHorizontal, Circle, Hexagon, Hand,
-  Undo2, Redo2, ImageDown, Grid3x3, Tags,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo, ReactNode } from "react";
 import { cellAt, Reference, Palette } from "./analysis";
@@ -940,21 +940,10 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     />
   );
   const viewportTools = (
-    <div className="viewport-tools" role="group" aria-label="Viewport controls">
-      <ZoomButtons zoom={zoom} zoomTo={zoomTo} fitView={fitView}/>
-      <span className="view-separator"/>
-      <button aria-label="Snapshot" data-help="Save canvas snapshot" onClick={exportPNG}><ImageDown /></button>
-      {view === "design" && (
-        <>
-          <button aria-label="Toggle grid" aria-pressed={grid} onClick={() => showGrid(!grid)}>
-            <Grid3x3 />
-          </button>
-          <button aria-label="Toggle region labels" aria-pressed={labels} onClick={() => label(!labels)}>
-            <Tags />
-          </button>
-        </>
-      )}
-    </div>
+    <ViewportToolbar floating zoom={{value:zoom,set:zoomTo,fit:fitView}}
+      snapshot={{run:exportPNG,label:"Snapshot"}}
+      grid={view==="design" ? {active:grid,run:()=>showGrid(!grid)} : undefined}
+      labels={view==="design" ? {active:labels,run:()=>label(!labels)} : undefined} />
   );
   const docked = desktop;
   return {
@@ -1068,10 +1057,7 @@ export function Workspace(props: Props) {
           />
         </Modes>
         {toolbar && active && createPortal(<>
-          <div className="bar-history">
-            <button aria-label="Undo" disabled={!edits.past.length} onClick={() => undo()}><Undo2 /></button>
-            <button aria-label="Redo" disabled={!edits.future.length} onClick={() => undo(true)}><Redo2 /></button>
-          </div>
+          <HistoryButtons canUndo={!!edits.past.length} canRedo={!!edits.future.length} step={undo} />
           <SolveAction
             id="solve"
             busy={busy}

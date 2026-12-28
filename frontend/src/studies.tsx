@@ -6,7 +6,7 @@ import { Project, Result, download, numeric, adaptiveQuantity } from "./model";
 import type { Finding } from "./checks";
 import { Reference } from "./analysis";
 import { planarSolver, type Diagnostic } from "./solver";
-import { X, Play, Square, ChevronDown, Terminal, ListOrdered, Activity } from "lucide-react";
+import { X, Play, Square, ChevronDown } from "lucide-react";
 
 export function pythonScript(p: Project) {
   const literal = JSON.stringify(p, null, 4).replaceAll("'", "\\u0027");
@@ -109,29 +109,7 @@ export function useActivityQueue<Model extends Project | Volume, Output>(
   }
   return {jobs,queue,stage,start,stop:()=>working.current?.abort(),logs,log,restore,queueError,clearQueueError:()=>reportError("")};
 }
-const panels = [
-  {name: "Console", icon: Terminal, help: "Follow solver progress and review previous runs."},
-  {name: "Queue", icon: ListOrdered, help: "Line up model snapshots to solve in sequence."},
-  {name: "Diagnostics", icon: Activity, help: "Inspect model issues, mesh quality and solver accuracy."},
-];
-
-export function ActivityTabs({tab, open, count, running, issue, hints}: {
-  hints?: Record<string, string>;
-  tab: string; open: (name: string) => void; count: number; running: boolean; issue: boolean;
-}) {
-  return (
-    <div className="activity-tabs" role="group" aria-label="Solver activity">
-      {panels.map(({name, icon: Icon, help}) => (
-        <button key={name} aria-expanded={tab === name} data-help={tab === name ? "Minimize this panel and keep the current view." : hints?.[name] ?? help}
-          onClick={() => open(tab === name ? "" : name)}>
-          <Icon aria-hidden="true" size={15}/>{name}
-          {name === "Queue" && (count > 0 || running) && <b>{running ? "Running" : count}</b>}
-          {name === "Diagnostics" && issue && <span className="issue-dot" aria-label="Model issues"/>}
-        </button>
-      ))}
-    </div>
-  );
-}
+export { ActivityTabs } from "../vendor/scientific-studio/components";
 
 export function ActivityPanel({tab, open, logs, progress, children}: {
   tab: string;

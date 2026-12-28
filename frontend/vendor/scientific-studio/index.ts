@@ -262,3 +262,29 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
 }
 
 export * from "./workspace";
+
+// Both WebGL scenes use a centered Z-up domain. Canvas hosts convert at projection.
+export function floorGrid(size: number, light: boolean, zoom = 1) {
+  const level = Math.min(3, Math.max(0, Math.floor(Math.log2(zoom))));
+  return {
+    span: 1.35 * size, offset: size * 0.002, divisions: 24 * 2 ** level, opacity: 0.42,
+    center: light ? "#7d8f9e" : "#54718c", line: light ? "#a9bbc8" : "#40536e",
+  };
+}
+
+export function floorGridLayers(size: number, depth: number, light: boolean, zoom = 1) {
+  const { span, offset, divisions, opacity, center, line } = floorGrid(size, light, zoom);
+  const half = span / 2, z = -depth / 2 - offset;
+  const regular = new Float32Array(divisions * 12);
+  const middle = new Float32Array(12);
+  for (let i = 0, index = 0; i <= divisions; i++) {
+    const t = span * (i / divisions - 0.5);
+    const points = [t,-half,z,t,half,z,-half,t,z,half,t,z];
+    if (i === divisions / 2) middle.set(points);
+    else regular.set(points, 12 * index++);
+  }
+  return [
+    { type: "segments" as const, positions: regular, color: line, opacity },
+    { type: "segments" as const, positions: middle, color: center, opacity },
+  ];
+}

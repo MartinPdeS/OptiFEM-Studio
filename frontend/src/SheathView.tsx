@@ -1,4 +1,4 @@
-import { CameraTools } from "./CameraTools";
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import {formatQuantity} from "./quantities";
 import {NumberBox} from "./controls";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -223,7 +223,7 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
   },[channel,domain]);
   useEffect(()=>paint.current(frame),[frame,channel]);
   return <>
-    {domain && <CameraTools focus={key=>focus.current(key)}/>}
+    {domain && <ViewportToolbar focus={key=>focus.current(key)}/>}
     <div style={domain?{flex:1,minHeight:0,position:"relative"}:{height:220}} ref={mount}/>
   </>;
 }

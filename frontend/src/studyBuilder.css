@@ -1067,15 +1067,11 @@ dialog.study-builder {
   gap: 4px;
   flex: none;
 }
-.study-tabs,
 .analysis-tools,
 .analysis-tools button {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.study-tabs {
-  gap: 18px;
 }
 .analysis-tools {
   flex-wrap: wrap;
@@ -1108,25 +1104,6 @@ dialog.study-builder {
 }
 .study-builder .parameter-settings[hidden] {
   display: none;
-}
-.study-navigation .study-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 6px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--mute);
-  font-weight: 600;
-  background: transparent;
-}
-.study-navigation .study-tabs button[aria-pressed="true"] {
-  color: var(--blue);
-  border-bottom-color: currentColor;
-}
-.study-navigation .study-tabs button:hover {
-  color: var(--ink);
 }
 @media (max-width: 900px) {
   .study-navigation {
@@ -1313,15 +1290,6 @@ dialog.study-builder {
   }
   .study-builder .study-bar .project-title input {
     min-width: 0;
-  }
-}
-
-@media (max-width: 440px) {
-  .work-modes .study-entry-label {
-    text-transform: capitalize;
-  }
-  .work-modes .study-entry-label > span {
-    display: none;
   }
 }
 

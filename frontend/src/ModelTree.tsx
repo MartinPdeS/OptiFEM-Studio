@@ -1,9 +1,7 @@
+import { TreeHeader } from "../vendor/scientific-studio/components";
 import { SelectionEditor } from "./SelectionEditor";
 import { useState, useRef } from "react";
 import {
-  ChevronRight,
-  FolderTree,
-  Search,
   Boxes,
   Layers,
   Activity,
@@ -12,7 +10,6 @@ import {
   Variable,
   Workflow,
   NotebookTabs,
-  Columns2,
 } from "lucide-react";
 import type { Project } from "./model";
 import type { Volume } from "./solid";
@@ -188,33 +185,9 @@ export function ModelTree({
         if (e.key === "Escape") context(-1);
       }}
     >
-      <div className="tree-head">
-        <button
-          aria-label="Model tree"
-          title={model.name}
-          aria-expanded={expanded}
-          onClick={() => {
-            toggle(!expanded);
-            localStorage.setItem(key, expanded ? "closed" : "open");
-          }}
-        >
-          <FolderTree />
-          <span>{model.name}</span>
-          <ChevronRight />
-        </button>
-        <button aria-label="Search model commands" title="Search commands" onClick={commands}>
-          <Search />
-        </button>
-        {!!runs.length && (
-          <button
-            title="Compare models and fields"
-            aria-label="Compare models and fields"
-            onClick={() => show(true)}
-          >
-            <Columns2 />
-          </button>
-        )}
-      </div>
+      <TreeHeader name={model.name} expanded={expanded}
+        toggle={()=>{toggle(!expanded);localStorage.setItem(key,expanded?"closed":"open")}}
+        commands={commands} compare={runs.length?()=>show(true):undefined} />
       {expanded && (
         <div className="tree-content">
           <details>

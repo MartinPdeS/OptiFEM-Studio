@@ -394,45 +394,6 @@
   width: 100%;
   border-radius: 2px 2px 0 0;
 }
-@media (max-width: 480px) {
-  .workspace.work2 .workflow {
-    position: relative;
-    flex-wrap: nowrap;
-  }
-  .workspace.work2 .workflow .work-modes,
-  .vol.work3 .work-modes {
-    flex-wrap: wrap;
-    width: 100%;
-    padding: 0;
-    gap: 0;
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions,
-  .vol.work3 .work-modes .workspace-actions {
-    width: 100%;
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions {
-    padding-right: 46px;
-  }
-  :is(.workspace.work2, .vol.work3) .work-modes .workspace-actions button {
-    min-height: 38px;
-    flex: 1;
-    gap: 5px;
-  }
-  .workspace-actions span {
-    display: inline;
-    font-size: 11px;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    position: absolute;
-    z-index: 7;
-    right: 6px;
-    bottom: 5px;
-  }
-}
-
 .option-row,
 .equation-face {
   display: flex;
@@ -510,11 +471,6 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 480px) {
-  .workspace-actions:has([data-action="publish"]) button span {
-    display: none;
-  }
-}
 .governing.active-fields {
   padding: 10px 12px;
 }

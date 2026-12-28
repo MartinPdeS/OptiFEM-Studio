@@ -4,7 +4,7 @@ import {StudyDesigner} from "./StudyBuilder";
 import {loadExample} from "./exampleData";
 import { readDrawings, writeDrawings } from "./recovery";
 import {Application,readApplication,type MiniApp} from "./experiment";
-import { readLightTheme, saveTheme } from "../vendor/scientific-studio";
+
 import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
 import { physicsKind } from "./modes";
@@ -13,7 +13,7 @@ import { prepare } from "./project3";
 import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, HardDrive, Check } from "lucide-react";
+import { HardDrive, Check } from "lucide-react";
 import { Gallery } from "./gallery";
 import { project, ExampleName, catalog, additions } from "./catalog";
 import { blank, Project } from "./model";
@@ -24,6 +24,9 @@ import { Home, LocalCopy } from "./home";
 import "./app.css";
 import "./studio.css";
 import "./bindings.css";
+import { installStudio, ProjectTabs, useStudioLight } from "../vendor/scientific-studio/components";
+installStudio();
+
 type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
 const requested = new URLSearchParams(location.search).get("example");
@@ -108,8 +111,7 @@ function App() {
   const seq = useRef(1),
     input = useRef<HTMLInputElement>(null);
   const [modal, show] = useState(""),
-    [light, theme] = useState(readLightTheme("theme"));
-  document.documentElement.classList.toggle("light", light);
+    light = useStudioLight();
   const active = tabs.find((t) => t.id === id);
   useEffect(() => {
     const list = document.querySelector(".studio-bar .tabs");
@@ -227,34 +229,14 @@ function App() {
           </button></>
         )}
         onShortcuts={() => show("Keyboard shortcuts")}
-        onTheme={() => {
-          saveTheme("theme", !light);
-          theme(!light);
-        }}
         mountActions={mountActions}
       >
         <div className="tabs">
-          {tabs.map((t) => (
-            <div key={t.id} className={id === t.id ? "active" : ""}>
-              {id === t.id && "format" in t.doc ? (
-                <input
-                  aria-label="Project name"
-                  maxLength={80}
-                  value={t.doc.name}
-                  onChange={(e) => edit(t.id, { ...(t.doc as Project), name: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              ) : (
-                <button onClick={() => focus(t.id)}>{label(t.doc) || "Untitled"}</button>
-              )}
-              {t.dirty && <i title="Unsaved changes" />}
-              <button title="Close project" onClick={() => close(t)}>
-                <X />
-              </button>
-            </div>
-          ))}
+          <ProjectTabs tabs={tabs.map(t=>({
+            id:t.id, name:label(t.doc), active:id===t.id, dirty:t.dirty,
+            activate:()=>focus(t.id), close:()=>close(t),
+            rename:"format" in t.doc ? name=>edit(t.id,{...(t.doc as Project),name}) : undefined,
+          }))}/>
         </div>
       </StudioBar>
       <input

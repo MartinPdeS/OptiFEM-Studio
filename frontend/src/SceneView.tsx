@@ -1,3 +1,4 @@
+import { floorGridLayers } from "../vendor/scientific-studio";
 import { frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
@@ -188,30 +189,15 @@ export function SceneView({
       previous = next;
       viewport.clear();
       clearTags();
-      const labels = next.marks.slice();
-      const layers = next.data.slice();
+      const layers = next.data;
       scene.add(...guides);
-      if (next.grid) {
-        const lines: Vec[] = [];
-        for (let d = 0; d < 3; d++) {
-          const { domain } = next;
-          const start = domain.map((v) => -v / 2) as Vec;
-          const end = [...start] as Vec;
-          end[d] *= -1;
-          labels.push({ at: end, text: "xyz"[d] + " · " + numeric(domain[d] / 2) + " µm" });
-          for (let j = 0; j <= 4; j++) {
-            const a = [...start] as Vec;
-            a[d] += (domain[d] * j) / 4;
-            for (const k of [(d + 1) % 3, (d + 2) % 3]) {
-              const b = [...a] as Vec;
-              b[k] *= -1;
-              lines.push(a, b, [NaN, NaN, NaN]);
-            }
-          }
-        }
-        layers.push({ type: "lines", points: lines, line: { color: next.ink, width: 1 }, opacity: 0.23 });
-      }
       for (const layer of layers) viewport.add(layer, next.domain);
+      if (next.grid) {
+        const light = document.documentElement.classList.contains("light");
+        for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
+          viewport.add(layer, next.domain).raycast = () => {};
+        }
+      }
       if (motion.current) {
         const index = layers.findIndex(layer=>layer.type==="surface" && layer.intensity);
         const layer = layers[index];
@@ -240,9 +226,9 @@ export function SceneView({
           move(start);
         }
       }
-      labels.forEach(({ at, text, contour }, i) => {
+      next.marks.forEach(({ at, text, contour }) => {
         const node = document.createElement("span");
-        node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
+        node.className = "flow-pin annotation-text";
         node.textContent = text;
         if(contour)node.className="iso-tag";
         else if (actions.current && /^\d+$/.test(text)) {

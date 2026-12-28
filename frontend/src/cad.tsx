@@ -1,3 +1,4 @@
+import { floorGrid } from "../vendor/scientific-studio";
 import { frameVolume } from "./framing";
 import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
@@ -164,23 +165,15 @@ export function Cad(props: Props) {
     }
     if (grid)
       for (let i = 0; i < 4; i++) {
-        const floor = new T.GridHelper(
-          size * 1.35,
-          24 * 2 ** i,
-          light ? 0x7d8f9e : 0x54718c,
-          light ? 0xa9bbc8 : 0x40536e,
-        );
+        const layout = floorGrid(size, light, 2 ** i);
+        const floor = new T.GridHelper(layout.span, layout.divisions, layout.center, layout.line);
         floor.rotateX(Math.PI / 2);
-        floor.position.z = -p.size[2] / 2 - size * 0.002;
+        floor.position.z = -p.size[2] / 2 - layout.offset;
         floor.material.transparent = true;
-        floor.material.opacity = 0.42;
+        floor.material.opacity = layout.opacity;
         gridLines.push(floor);
         scene.add(floor);
       }
-    const axes = new T.AxesHelper(size * 0.13);
-    axes.position.set(...(p.size.map((v) => -v / 2) as Vec));
-    axes.visible = !props.presentation && grid;
-    scene.add(axes);
     function fitted(faces: Vec[]) {
       const g = new T.BufferGeometry();
       g.setAttribute(
