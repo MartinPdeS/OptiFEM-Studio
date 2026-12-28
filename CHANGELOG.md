@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-28
+
 - Switch 3D views between orthographic and perspective projection and play through static slices.
 - Share the editor footer, Results toolbar, field histogram and playback controls with MomentRT Studio.
 - Expand material selection, equation support and solver resource controls. Add optional binary study storage and job automation.
@@ -401,7 +403,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.0
 [0.36.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.36.0
 [0.35.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.1
 [0.35.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.0
