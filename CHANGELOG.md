@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-28
+
 - Solve AC Joule heating in steady 3D models and combine thermal expansion with face pressure. Sweep frequency or pressure and inspect active power, reactive power and clamp reaction.
 - Add a theory guide covering the Maxwell waveguide formulation and simplify documentation navigation.
 
@@ -347,7 +349,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.34.0
 [0.33.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.33.0
 [0.32.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.32.0
 [0.31.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.31.0
