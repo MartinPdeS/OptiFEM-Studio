@@ -2,8 +2,8 @@ Capability matrix
 =================
 
 This inventory covers six repositories. The versions identify the tagged baselines.
-Studio 0.33 requires the OptiFEM 0.37 series for turbulent channel heat transfer
-and filtered material design. See :doc:`engineering` for operating instructions and limits.
+Studio 0.34 requires the OptiFEM 0.38 series for AC conduction
+and coupled thermal and mechanical loads. See :doc:`engineering` for operating instructions and limits.
 
 Evidence levels
 ---------------

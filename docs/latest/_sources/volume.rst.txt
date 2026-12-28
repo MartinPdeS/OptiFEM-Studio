@@ -1259,3 +1259,97 @@ Set the time per move, preview and export. Video records the main 3D canvas
 at its current resolution, excluding HTML labels and controls. The browser
 chooses an available WebM or MP4 encoder. Keyframes last for the current
 view session.
+
+AC heating under pressure
+-------------------------
+
+Open **Perforated bridge** in the 3D gallery. In **Physics** enable
+**AC heating**, leave the default frequency at 1 MHz and set a loss tangent of
+0.02. In **Materials** review the relative permittivity and electrical
+conductivity of both the bridge and its surroundings. In **Boundaries**
+choose opposite electrode planes and enter the **peak** terminal voltage
+in volts. Use 1.4142 V peak to approximate a 1 V RMS drive.
+
+Enable **Thermal expansion**, fix the lower Z face, then enable **Face
+pressure**. Apply 1 MPa on the upper Z face. Positive pressure compresses
+the body. Set the expansion coefficient to zero to isolate the pressure
+response. Select **Solve** and look in Results for potential phase,
+cycle-averaged heating, displacement and von Mises stress. The clamp
+reaction reports the magnitude of the net support force in newtons.
+Use **Create study** to vary frequency in Hz or pressure in MPa.
+
+The electric solution uses peak phasors with positive time convention
+:math:`e^{i\omega t}` and the complex admittivity
+:math:`Y=\sigma+\omega\epsilon\tan\delta+i\omega\epsilon`.
+The steady heat source is :math:`\operatorname{Re}(Y)|E|^2/2`.
+A homogeneous lossless dielectric draws reactive current without heating.
+Capacitive reactive power is negative. Phase at zero amplitude is undefined
+and should be ignored. Test the real power against the volume integral of
+the source before interpreting local maxima.
+
+This model uses a common loss tangent and spatially varying isotropic
+conductivity and permittivity. It assumes negligible induction and
+propagation effects, steady heating and no resistivity feedback. The AC
+solver uses direct factorization with a 120,000 tetrahedron limit in Studio.
+The structural model assumes small strains and a uniform elastic material
+throughout the meshed domain, including the background. The pressure acts
+on a domain plane. This example demonstrates loading of the entire block.
+It does not represent a free-standing bridge with a mechanical void.
+Switching to transient or feedback physics removes the AC settings.
+
+Fluid shear on a heated solid
+-----------------------------
+
+Run ``python tools/heated_wall.py`` with OptiFEM 0.38
+to export ``heated-wall.vtu`` in the current directory. Moving water
+loads the lower face of a conducting solid. AC losses heat the solid,
+which expands against a clamp. The upper face is held at 300 K.
+The flow and electrical problems are independent. Pressure, shear and
+thermal strain act together in the structural solve. There is no moving
+mesh feedback or heat exchange with the fluid in this example.
+
+The transfer requires matching planar interface nodes. Supply the external
+pressure in the same gauge as the fluid pressure. For a closed flow the
+solver pins the pressure at one node. A separate pressure reference is
+necessary to interpret absolute wall loads. The fluid solver also accepts
+nonnegative ``porous_drag`` in Pa s/m² per cell for stationary porous
+regions, equal to dynamic viscosity divided by permeability.
+
+.. literalinclude:: ../../tools/heated_wall.py
+   :language: python
+
+Reference checks for field transfer
+-----------------------------------
+
+The paired engine tests in ``tests/test_field_loads.py`` compare nodal RMS
+errors at fixed physical inputs. The bar is a unit cube with conductivity
+1 W/(m K), uniform heating 2 W/m³ and a sink at 300 K on the left.
+Its exact temperature rise is :math:`x(2-x)` K for x in metres. The
+porous channel uses unit viscosity, resistance 9 Pa s/m² and driving
+force density 9 N/m³. The exact axial velocity is
+:math:`1-\cosh(3(y-0.5))/\cosh(1.5)` m/s on the unit square.
+
+.. list-table:: Local development results
+   :header-rows: 1
+
+   * - Observable
+     - Coarse
+     - Medium
+     - Fine
+     - Fine limit
+   * - Temperature error (K), 3, 5 and 9 nodes per axis
+     - 0.03188
+     - 0.007756
+     - 0.001751
+     - 0.004
+   * - Axial velocity error (m/s), 5, 9 and 17 nodes per axis
+     - 0.01512
+     - 0.005172
+     - 0.001539
+     - 0.002
+
+The fine limits bound absolute RMS errors to 0.4% of the 1 K temperature
+rise and 0.2% of the 1 m/s velocity scale. They are numerical regression
+criteria for these two problems only. Separate tests check the complex
+current of two dielectric layers in series, pressure moments, energy
+balance, support reactions and axial extension under a body force.

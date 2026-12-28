@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Create a reusable study &#8212; OptiFEM Studio 0.34.0 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'create_study';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Design and convergence" href="studies.html" />
+    <link rel="prev" title="Preset studio" href="presets.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.34.0" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="guide.html">User guide</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Create a reusable study</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Create a reusable study</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="create-a-reusable-study">
+<h1>Create a reusable study<a class="headerlink" href="#create-a-reusable-study" title="Link to this heading">#</a></h1>
+<p>Choose <strong>Create study</strong> in the 2D or 3D editor. Studio opens a copy of
+your model in a new browser tab, leaving the editor available. If your
+browser blocks the new tab, the designer opens over the editor.</p>
+<ol class="arabic simple">
+<li><p>In <strong>Study Designer</strong>, set the inputs, sampling method,
+measurements and checks. <strong>Solve one sample</strong> tests one combination.</p></li>
+<li><p>In <strong>Dashboard</strong>, choose the plots, model view, readings and table.
+<strong>Keep in project</strong> sends the definition back to the original editor.
+Save the project there to write the changes to disk.</p></li>
+<li><p>Choose <strong>Open study</strong> to enter the <strong>Study Workspace</strong> in the same
+tab. This step does not run the solver.</p></li>
+<li><p>Choose <strong>Start run</strong> when ready. The dashboard fills in place. Select
+a point or row to inspect that sample, or open <strong>Samples</strong> for details.
+<strong>Runs</strong> opens the history panel for progress, pause, resume and comparison.</p></li>
+<li><p><strong>Edit study</strong> returns to the designer in this tab. The running job
+keeps a separate copy of the inputs. Keep the study tab open during
+execution. Use <strong>Back to 2D editor</strong> or <strong>Back to 3D editor</strong> when
+finished. Only <strong>Apply inputs to model</strong> replaces the editor inputs.</p></li>
+</ol>
+<p>Gallery examples and imported study files open directly in the workspace.
+Choose <strong>Edit study</strong> to customize them.</p>
+<section id="choose-the-model-view">
+<h2>Choose the model view<a class="headerlink" href="#choose-the-model-view" title="Link to this heading">#</a></h2>
+<p><strong>Solver</strong> holds the settings used by the editor’s Solve button.
+<strong>Create study</strong> opens the designer for varying inputs and recording
+measurements. The model view and the monitored quantity are independent.
+For example, display heat flux while tracking peak temperature.</p>
+<ul class="simple">
+<li><p><strong>Geometry</strong> shows the current inputs without running the solver.
+Zoom a 2D section or rotate a 3D model. Choose <strong>Iso</strong>, <strong>X</strong>, <strong>Y</strong>
+or <strong>Z</strong> to reset the 3D camera.</p></li>
+<li><p><strong>Mesh</strong> uses the actual finite elements. Select <strong>Build mesh</strong> if
+the current inputs have no mesh. The counts below the view describe
+the entire mesh.</p></li>
+<li><p><strong>Field</strong> displays an available solution. Use <strong>Solve for field</strong> if
+needed, then select the quantity to display. In 3D, choose <strong>Surface</strong>,
+<strong>Slice</strong>, <strong>Clip</strong>, <strong>Isosurface</strong> or <strong>Volume</strong>. For a slice or
+clip, choose the normal and move the plane. <strong>Mesh overlay</strong> shows
+element boundaries in 2D and on 3D cuts.</p></li>
+</ul>
+<p>In <strong>Samples</strong>, select a chart point, grid cell or row. The arrows above
+the view step between samples. The parameter sliders select the nearest
+computed input combination, using the axis ranges to scale distances. The study keeps the most recent full solution
+and all scalar readings. Inspecting an earlier field may require another
+solve for that sample. This leaves the other readings intact.</p>
+<p>Saved setups retain the view, field choice, slice settings, overlay,
+3D camera pose and 2D zoom. Reopening a setup requires recomputing the
+mesh or field. Interactive 3D views use WebGL.</p>
+</section>
+<section id="preview-the-run-and-compare-samples">
+<h2>Preview the run and compare samples<a class="headerlink" href="#preview-the-run-and-compare-samples" title="Link to this heading">#</a></h2>
+<p>In the designer, inspect <strong>Run plan</strong> beneath the dashboard. The markers show
+the actual inputs, including the seeded draws for Monte Carlo studies.
+Select a marker or use <strong>Preview inputs</strong> for an exact sample. A custom
+slider position can fall between planned samples. Previewing that value
+leaves the run plan unchanged.</p>
+<p><strong>Sample distribution</strong> shows the planned values for each independent
+input. Each bar counts samples within an equal-width interval in the
+displayed units. Hover over a bar to see its bounds and count. The
+heights are scaled separately for each input. A grid can repeat a value
+many times as other inputs change. For adaptive sweeps and sequential
+optimization, <strong>Initial distribution</strong> shows only the starting points.
+Later points depend on the readings collected during the run.</p>
+<p><strong>Estimated work</strong> counts samples, solver calls and workers. A 5 × 5
+grid has 25 samples. With two refinement levels per sample, it can use
+up to 75 solves. Passing the mesh check early or reusing readings can
+reduce that count. Each adjoint design solve includes multiple steps.</p>
+<p>Use <strong>Solve one sample</strong> for a time estimate based on a measured
+evaluation, including any mesh checks. With two workers, 25 samples
+require 13 batches if every pair can run concurrently. At two seconds
+per batch the estimate is about 26 seconds. Before a timed sample,
+supported meshes can supply a base estimate that excludes refinement.
+Worker RAM refers to one process and can reflect earlier solves in
+that process. Treat these numbers as planning estimates. A change in
+mesh size or solver behavior can substantially change the cost.</p>
+<p>For example, open <strong>Voltage and bridge temperature</strong> and choose seven
+samples. Select sample 4 to inspect the zero-bias model. Choose
+<strong>Start run</strong>. In <strong>Samples</strong>, choose <strong>Lowest</strong> to locate the
+coolest sample. <strong>Compare samples</strong> shows each input and monitored
+output alongside a reference. The signed
+change is the selected reading minus the reference reading. Use <strong>Swap
+samples</strong> to reverse the comparison. The reference starts at sample 1.</p>
+<p><strong>Lowest</strong> and <strong>Highest</strong> select the first occurrence of a tied extreme.
+The mean and span describe the completed readings. The mean is unweighted,
+including for logarithmically spaced inputs. Sorting the table by the
+primary monitor preserves sample numbers, the plot and CSV run order.</p>
+</section>
+<section id="read-small-variations">
+<h2>Read small variations<a class="headerlink" href="#read-small-variations" title="Link to this heading">#</a></h2>
+<p>When a nonzero spread is smaller than 0.01% of the magnitude of the
+midpoint between the extremes, the chart or map uses that minimum
+display span. The peak-to-peak value gives the actual difference
+between the largest and smallest readings. An exactly constant
+series has a single vertical tick.</p>
+<p>Choose <strong>Show changes from sample 1</strong> to plot each reading minus the
+first reading on an expanded scale. The table and CSV keep the original
+values. The display threshold says nothing about solver accuracy.
+Check sensitivity to the mesh and solver tolerance before interpreting
+very small differences.</p>
+</section>
+<section id="compare-thermal-vias">
+<h2>Compare thermal vias<a class="headerlink" href="#compare-thermal-vias" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Search the 3D examples for <strong>Thermal vias</strong>. Open the example and
+select <strong>Create study</strong>. Name the study <em>Via width</em>.</p></li>
+<li><p>Choose <strong>Via 1 · X</strong> for the first parameter. Keep the initial bounds
+and choose five samples. The endpoints are included. Check the unit
+beside each bound before typing a new length.</p></li>
+<li><p>Drag the preview slider to inspect the via at each end of the range.
+Click the parameter name to fold away its settings. The slider
+stays visible and updates the model without starting a solve.
+Drag the model to rotate it and scroll to zoom. <strong>Solve one sample</strong>
+evaluates one combination and lists the available measurements.</p></li>
+<li><p>Choose <strong>Peak temperature (K)</strong> as the monitor. Expand <strong>More
+monitors</strong> to include additional columns. Choose <strong>Open study</strong> and then <strong>Start run</strong>.</p></li>
+<li><p>Open <strong>Samples</strong>. Select a marker or table row to inspect
+that sample’s geometry and readings. Choose <strong>Export CSV</strong> for the
+numerical table. For a full
+field plot, apply the selected inputs and solve in the editor.</p></li>
+</ol>
+</section>
+<section id="choose-a-method">
+<h2>Choose a method<a class="headerlink" href="#choose-a-method" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Sweep</strong> samples one input. Choose <strong>Linear</strong>, <strong>Log</strong> (positive
+bounds) or <strong>Custom</strong>. Enter increasing comma-separated values such
+as <code class="docutils literal notranslate"><span class="pre">450</span> <span class="pre">nm,</span> <span class="pre">0.5</span> <span class="pre">µm,</span> <span class="pre">560</span> <span class="pre">nm</span></code> and leave the field to apply them.
+<strong>Adaptive sweep</strong> starts with a linear grid and adds midpoints,
+favoring wide intervals with large changes. Increase the initial
+density if a narrow peak might fall between samples.</p></li>
+<li><p><strong>Design grid</strong> evaluates the Cartesian product of the selected axes.
+Input 1 changes fastest. For two inputs, grid columns follow input 1
+and rows follow input 2. Add further parameters with <strong>Add parameter</strong>.
+The preview projects higher-dimensional plans onto the first two axes.</p></li>
+<li><p><strong>Optimize</strong> ranks feasible designs by minimum, maximum or absolute
+distance from a target. Choose <strong>Grid</strong> for exhaustive sampling.
+<strong>Gradient</strong> uses one-sided finite differences in normalized coordinates
+and projects trial steps into the bounds. <strong>Evolutionary</strong> mixes and
+mutates selected parents. <strong>Bayesian</strong> uses a Gaussian process with a
+fixed radial kernel and scores 64 candidates per step by a lower
+confidence bound, retaining up to 64 leading observations in the fit.
+Sequential searches use a seeded initial design and a budget of at
+most 500 evaluations. They require continuous linear axes.</p></li>
+<li><p><strong>Sensitivity</strong> divides the difference in the selected quantity by the
+input interval. This gives a secant slope over the chosen bounds.</p></li>
+<li><p><strong>Monte Carlo</strong> offers pseudorandom draws, Latin hypercube sampling or
+a digitally shifted Sobol sequence (up to six inputs). Choose uniform,
+symmetric triangular or log-uniform marginals. Use a power of two for
+Sobol draws and record the seed. Stratified and Sobol samples are
+dependent, so independent-sample error formulas need separate justification.</p></li>
+<li><p><strong>Mesh convergence</strong> varies resolution relative to the editor model.
+Compare element counts as well as readings. Rounding can give repeated
+meshes. For domain sensitivity in 2D, vary <strong>Domain width</strong> and
+<strong>Domain height</strong> while controlling mesh spacing separately.</p></li>
+</ul>
+<p>Drag parameter headings to reorder independent axes before defining
+<strong>Linked inputs</strong>. For example, vary width as the first axis and set a
+linked height to <code class="docutils literal notranslate"><span class="pre">p1</span> <span class="pre">/</span> <span class="pre">2</span></code>. Expressions can reference earlier values
+with compatible units. A link adds no extra samples. Check links after
+changing an axis. The first input is <code class="docutils literal notranslate"><span class="pre">p1</span></code> and linked inputs follow the
+independent axes in order. A fixed plan can contain up to 10,000 points.
+Use a smaller trial first to check memory, mesh size and solve time.</p>
+</section>
+<section id="set-goals-and-check-results">
+<h2>Set goals and check results<a class="headerlink" href="#set-goals-and-check-results" title="Link to this heading">#</a></h2>
+<p>For a two-objective search, select <strong>Second objective</strong>, its direction
+and a positive weight. Studio minimizes the signed weighted sum. Maximized
+quantities enter with a negative sign. Target error is absolute. A weight
+of 100 K/W makes 10 mW count as 1 K of temperature. Inspect a <strong>Pareto</strong>
+plot of the two raw quantities to see non-dominated sampled designs.
+Set each plot direction explicitly. Target matching requires plotting
+absolute error as a derived quantity if that is the intended objective.</p>
+<p>Use <strong>Verification → Add limit</strong> to require an upper bound, a lower bound
+or an absolute tolerance about a reference. Solve a sample to discover
+available residuals, conservation errors and modal powers. Check limits
+in the displayed units. Failed readings stay in the table for inspection.</p>
+<p><strong>Mesh check per sample</strong> reruns the same inputs at resolution factors
+1.5, 2.25 and 3.375, up to the selected level count. The check stops
+at the first relative change within tolerance. The denominator is the
+magnitude of the preceding reading. Zero denominators or a mesh that
+does not increase the element count give an unchecked result. The
+plotted value remains the original reading. This check assesses local
+mesh sensitivity. For port design use the frozen-layout check in
+<a class="reference internal" href="workbench.html"><span class="doc">2D Workbench</span></a> to separate discretization from reoptimization.</p>
+</section>
+<section id="help-and-solver-activity">
+<h2>Help and solver activity<a class="headerlink" href="#help-and-solver-activity" title="Link to this heading">#</a></h2>
+<p>Hover over a control or focus it with the keyboard to read its hint in
+the footer. Move over a solved field to read local values and coordinates.
+The footer stays available as you move between study tabs.</p>
+<ul class="simple">
+<li><p><strong>Console</strong> lists timestamped solver messages for the open study.</p></li>
+<li><p><strong>Queue</strong> shows running and waiting studies in this browser tab.
+Choose <strong>Pause</strong> to stop a job and review it in <strong>Runs</strong>.</p></li>
+<li><p><strong>Diagnostics</strong> shows model issues and counts passed, failed and
+unchecked samples when verification is enabled. Choose <strong>Inspect next
+failed sample</strong> to review its readings. The mesh quality histogram
+and residual history use the selected sample’s loaded solver output.
+If only scalar readings are available, choose <strong>Solve selected sample</strong>.</p></li>
+</ul>
+<p>Drag the panel’s top edge to resize it. Press Escape to minimize it
+without leaving the study.</p>
+</section>
+<section id="runs-and-recovery">
+<h2>Runs and recovery<a class="headerlink" href="#runs-and-recovery" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Execution</strong> offers one or two parallel solves. Sequential searches
+need the preceding reading and use one worker. Runs queue in the
+current tab. The remaining time estimate uses completed samples.</p></li>
+<li><p>In <strong>Runs</strong>, use <strong>Inspect</strong> to review a run’s input ranges, latest
+readings and solver versions. Choose <strong>Analyze</strong> on that same run to
+open the dashboard. Use the start time and short ID to distinguish
+several runs of the same study.</p></li>
+<li><p>Leave the study to edit another model without interrupting the queue.
+Keep the Studio tab and server open. A reload or closing the tab stops
+calculations. <strong>Runs</strong> lists snapshots stored in IndexedDB for the
+current browser and server address. The gallery can restore a different
+model. In an editor, restore a run of that editor’s unchanged model.</p></li>
+<li><p><strong>Pause</strong> retains the completed samples in run order. In <strong>Runs</strong>, use
+<strong>Resume</strong> after a pause or interruption and <strong>Retry</strong> after a failure.
+Both start at the first unfinished sample with the original settings.
+For runs of 200 or more samples, checkpoints
+are written in groups of ten. An abrupt shutdown can lose the current
+group. A normal stop flushes pending readings. An environment change
+can require a new run. If browser storage is unavailable, the run
+stays in the current tab only. Export the readings before leaving.</p></li>
+<li><p><strong>Reproduce</strong> copies the selected run’s setup into the designer. Save
+your current draft before confirming the replacement. Review the
+original inputs, seed and checks. Choose <strong>Open study</strong> and then <strong>Start run</strong> for a new
+evaluation. The original run and its readings stay unchanged.</p></li>
+<li><p><strong>Reuse matching readings</strong> looks up the latest completed run with the
+same source, fixed settings, measurements, checks and runtime versions.
+Reuse requires identical sample inputs. Full fields are recomputed
+on demand. Leave reuse off for timing measurements.</p></li>
+<li><p>Under <strong>Files</strong>, <strong>Export setup</strong> saves the original definition as an
+<code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file. <strong>Export readings</strong> saves the run and its completed
+samples as JSON. Export important results before clearing site data
+or using <strong>Delete</strong> to remove a checkpoint.</p></li>
+</ul>
+</section>
+<section id="measure-a-field">
+<h2>Measure a field<a class="headerlink" href="#measure-a-field" title="Link to this heading">#</a></h2>
+<p>For editor models, enable <strong>Field monitor</strong>. Use <strong>Solve one sample</strong> to identify
+the fields by number. For example, when <code class="docutils literal notranslate"><span class="pre">f1</span></code> is temperature in kelvin,
+enter <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">-</span> <span class="pre">293.15</span></code> and set the output unit to K. Choose <strong>Point</strong> and
+enter coordinates in micrometers, or choose <strong>Mean</strong>, <strong>Minimum</strong> or
+<strong>Maximum</strong>. Select <strong>Field monitor</strong> in the monitor list to plot it or
+use it as an objective.</p>
+<p>Studio evaluates the expression on reported samples. A 2D probe reads
+the containing cell and the mean uses triangle areas. In 3D a point uses
+linear interpolation of nodal values and the mean integrates the linear
+interpolant with tetrahedral volume weights. Extrema refer to the reported
+samples. The output unit is a user label. Verify the expression’s units
+and field order. For line integrals and per-region measurements in 2D,
+see <a class="reference internal" href="workbench.html"><span class="doc">2D Workbench</span></a>.</p>
+<p><strong>Integral</strong> uses triangle areas in µm² or tetrahedron volumes in µm³.
+<strong>Standard deviation</strong> is the spatial population deviation about the
+weighted mean. <strong>Line integral</strong> uses a straight path inside the 2D
+model. In 3D, <strong>Surface integral</strong> integrates a scalar over an axis-aligned
+section. <strong>Flux</strong> projects a single vector field onto the indicated
+positive normal and integrates over that section in µm². Multiply
+a flux density in W/m² integrated this way by 10⁻¹² to obtain watts.
+<strong>Scalar overlap</strong> evaluates the squared normalized inner product of
+real display fields. For electromagnetic port power use the modal
+readings returned by the solver.</p>
+<p>In <strong>Derived measurements</strong>, choose operands in order and enter a formula
+such as <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">-</span> <span class="pre">293.15</span></code> for a temperature rise in K or <code class="docutils literal notranslate"><span class="pre">-10</span> <span class="pre">*</span> <span class="pre">log10(f1)</span></code>
+for insertion loss in dB from a positive power ratio. These operands
+refer to scalar measurements. The separate field expression uses the
+field list. Provide unit labels and verify dimensional consistency.</p>
+</section>
+<section id="plots-comparisons-and-reports">
+<h2>Plots, comparisons and reports<a class="headerlink" href="#plots-comparisons-and-reports" title="Link to this heading">#</a></h2>
+<p>The designer shows the dashboard between <strong>Parameters</strong> and <strong>Monitors</strong>.
+A new study starts with a model and a metric chart. Choose <strong>Add plot</strong>
+in either free position to add a model view, a field, a chart, a sample
+table or numerical readings. Optimization studies also offer the best
+feasible design and objective history. The objective score uses the same
+weights and sign convention as the search, with lower scores ranked first.</p>
+<p>Choose <strong>Layout</strong> to switch between the two-by-two grid, a single panel,
+a horizontal or vertical pair, or a large panel beside two smaller ones.
+Returning to the grid restores hidden panels. Narrow windows stack the
+panels. Drag a handle to swap positions, or use the arrows in <strong>Panel
+settings</strong>. Use <strong>Duplicate</strong> to copy a panel into a free position.
+Each model panel keeps its own camera, field and color scale. Choose
+<strong>Fullscreen</strong> to inspect a panel and press Escape to return.</p>
+<p>For example, open <strong>Microbridge heating map</strong> and choose <strong>Start run</strong>.
+The temperature surface fills in as each group of four adjacent readings
+becomes available. Select a point in the power heatmap to inspect the
+corresponding geometry and temperature field. Studio retains the most
+recent full solution. A field panel can trigger a new solve when you
+select an earlier sample. Open <strong>Samples</strong> for the detailed table.</p>
+<p>To compare two fields, open <strong>Edit study</strong> and choose <strong>Replace plot</strong>
+on the heatmap. Choose <strong>Slice</strong> and <strong>Solve one sample</strong> if needed.
+Choose a field and section position. Use <strong>Open study</strong> to return to the
+workspace. Export the study to keep your arrangement.</p>
+<p>Choose from lines, scatter
+plots, histograms, box plots, Pareto fronts, successive absolute changes,
+parallel coordinates or a rectangular heatmap, contour plot or projected
+surface. A complete grid needs one reading at each combination of two
+axes. Change the X and Y selections and add a second curve with a common
+scale. Select a marker to change the inspected sample. Drag a zoomed plot
+to pan. Save a dashboard prepared before the run with the study definition.
+Adjusting the layout while viewing a run leaves its original definition intact.
+Use <strong>Plot controls</strong> to explore the displayed values. <strong>Edit study</strong> carries
+those view changes back when the definition still matches the run. Save the definition to reuse them.
+For a display-only conversion, expand <strong>Plot formula</strong>. For a temperature
+reading in kelvin, enter <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">-</span> <span class="pre">273.15</span></code> with unit <code class="docutils literal notranslate"><span class="pre">°C</span></code>. The sample table
+and exported raw readings retain their original values.</p>
+<p>In <strong>Runs</strong>, choose <strong>Inspect</strong> on the run you want to analyze, then
+<strong>Compare</strong> on another run with readings. Compatible line
+and scatter plots overlay the comparison points in blue. Signed and
+relative changes use matching parameter values. To subtract scalar
+fields, <strong>Pin field</strong>, open another field on the same coordinates and
+cells and select <strong>Subtract</strong>. Playback in Field mode solves missing
+fields on demand. Check the mode character near crossings, since a
+mode index follows solver order at each sample.</p>
+<p><strong>Report</strong> combines notes, readings, configuration, available runtime
+versions and custom figures. HTML works offline. Use the print dialog
+to save a PDF, or export individual plots as SVG or PNG. JSON includes
+the study inputs and readings. LaTeX exports a summary. Python and notebook
+exports replay the base model for each completed sample in order using
+the Studio package. They print solver outputs. Use the JSON report for
+client-side formulas and verification results.</p>
+</section>
+<section id="editor-shortcuts">
+<h2>Editor shortcuts<a class="headerlink" href="#editor-shortcuts" title="Link to this heading">#</a></h2>
+<p>For a sweep or optimization, start with <strong>Study type</strong>. To use the
+specialized editor workflows, select <strong>New from current model</strong> and
+expand <strong>Open in the 2D editor</strong> or <strong>Open in the 3D editor</strong> at the
+bottom of Parameters. These actions leave the
+builder and use the original editor inputs. Save any changes first.</p>
+<ul class="simple">
+<li><p><strong>Sweep and inspect fields</strong> opens the editor controls for a tracked optical sweep
+in 2D or a series of field solutions in 3D. Choose <strong>Solver</strong> to return
+to a single solve.</p></li>
+<li><p><strong>Compare design candidates</strong> opens adaptive searches, constraint comparisons and,
+for supported models, sensitivity analysis.</p></li>
+</ul>
+</section>
+<section id="keep-publish-and-share">
+<h2>Keep, publish and share<a class="headerlink" href="#keep-publish-and-share" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Keep in project</strong> stores up to twelve named study snapshots. Save the
+project as an <code class="docutils literal notranslate"><span class="pre">.ofem</span></code> file. Open <strong>Create study → Project studies</strong> to
+restore one. Change the name to keep a separate version. Each snapshot
+retains its original model even when the editor geometry changes.</p></li>
+<li><p><strong>Publish to gallery</strong> adds a private copy to <strong>Studies → My studies</strong>
+in this browser on this server address. Choose <strong>Open study</strong> to
+change the setup or <strong>Save a copy</strong> to keep an alternative.</p></li>
+<li><p><strong>Export study</strong> writes an <code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file. In another Studio session,
+choose <strong>Import study</strong> on the home page and select <strong>Edit study</strong> to save a copy.
+Study files contain inputs and measurement definitions. Export computed
+values separately with <strong>Export CSV</strong>.</p></li>
+</ul>
+</section>
+<section id="built-in-studies">
+<h2>Built-in studies<a class="headerlink" href="#built-in-studies" title="Link to this heading">#</a></h2>
+<p>Select <strong>Studies</strong> on the home page. Filter by method or physics and
+search for a model, input or monitor. Each card shows the method,
+sample count and primary monitor. It opens the workspace directly.
+Use <strong>Edit study → Solve one sample</strong> to check one model or <strong>Start run</strong> in the top
+right to compute the full series. Open <strong>Samples</strong> and select
+a chart point, grid cell or table row to inspect its geometry and readings.</p>
+<p>In the designer, the left toolbar shows or hides <strong>Parameters</strong> and <strong>Monitors</strong>.
+In <strong>Samples</strong>, the model and results share one workspace. Use the expand icon beside
+the model name or the plotted measurement to give that section more room.
+The results icon appears once a sample has been solved. Select the restore
+icon or press Escape to return to the combined view with the same sample.
+On small screens the toolbar sits below the title. <strong>Parameters</strong> and
+<strong>Monitors</strong> scroll to their sections. The OptiFEM logo returns to the gallery or the originating editor.
+Save changes before leaving.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Study</p></th>
+<th class="head"><p>Samples</p></th>
+<th class="head"><p>What to compare</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Via width and peak temperature</p></td>
+<td><p>21</p></td>
+<td><p>Peak temperature as one via widens from 0.45 to 0.55 µm.</p></td>
+</tr>
+<tr class="row-odd"><td><p>A 50:50 optical splitter</p></td>
+<td><p>41</p></td>
+<td><p>Closest sampled wavelength to 50% ideal transfer over 50 µm.
+The estimate assumes equal excitation of two lossless supermodes.</p></td>
+</tr>
+<tr class="row-even"><td><p>Microbridge heating map</p></td>
+<td><p>5 × 5</p></td>
+<td><p>Peak temperature and Joule power versus neck width and voltage.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cavity transmission peaks</p></td>
+<td><p>25</p></td>
+<td><p>Transmission and reflection from 0.85 to 1.15 µm. Narrow the
+bounds around a peak and repeat to resolve its location.</p></td>
+</tr>
+<tr class="row-even"><td><p>Fabrication tolerances</p></td>
+<td><p>48</p></td>
+<td><p>The mean and sample standard deviation of the first mode index
+under independent uniform width and thickness variations.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Voltage and bridge temperature</p></td>
+<td><p>33</p></td>
+<td><p>Heating at opposite voltages of equal magnitude.</p></td>
+</tr>
+<tr class="row-even"><td><p>Electric field in a narrowing gap</p></td>
+<td><p>17</p></td>
+<td><p>Peak electric field as anode diameter increases. Check sensitivity
+to the local mesh before comparing nearby samples.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Fiber mode dispersion</p></td>
+<td><p>37</p></td>
+<td><p>First mode index from 1260 to 1620 nm.</p></td>
+</tr>
+<tr class="row-even"><td><p>Find the Bragg reflection peak</p></td>
+<td><p>31</p></td>
+<td><p>Maximize reflection from 0.75 to 1.35 µm. Select the best sample,
+then narrow the wavelength interval to resolve the peak.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Pumping past a cylinder</p></td>
+<td><p>5 × 5</p></td>
+<td><p>Compare pressure drop and peak speed at five inlet speeds from
+1 to 5 mm/s and five dynamic viscosities from 0.5 to 2 mPa·s.</p></td>
+</tr>
+<tr class="row-even"><td><p>Reversing the optical bias</p></td>
+<td><p>21</p></td>
+<td><p>Compare the mode index and peak electric field at −10, 0 and
++10 V. Inspect the signed index change when reversing the bias.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Laser heating of an absorbing bead</p></td>
+<td><p>20</p></td>
+<td><p>Vary irradiance from 0.2 to 4 GW/m² with a fixed wavelength.
+Compare absorbed power and peak temperature for fixed wall temperatures.</p></td>
+</tr>
+<tr class="row-even"><td><p>Shape and polarization splitting</p></td>
+<td><p>7 × 7</p></td>
+<td><p>Index separation of the first two modes against elliptical core
+height and wavelength. Check the mode shapes before assigning
+polarization labels.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Adjoint splitter design</p></td>
+<td><p>17</p></td>
+<td><p>Optimize each fill cap with the port adjoint and compare worst target miss.</p></td>
+</tr>
+<tr class="row-even"><td><p>Resolve a defect resonance</p></td>
+<td><p>33</p></td>
+<td><p>Inspect the adaptive wavelength distribution around the cavity response.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Thermo-optic bias search</p></td>
+<td><p>21</p></td>
+<td><p>Seek a bias that produces 295 K while tracking the first mode.</p></td>
+</tr>
+<tr class="row-even"><td><p>Detector throughput</p></td>
+<td><p>25</p></td>
+<td><p>Count particles crossing the detector as inlet speed increases.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Optical tuning by a ring heater</p></td>
+<td><p>21</p></td>
+<td><p>Inspect the mode index as the heater load increases.</p></td>
+</tr>
+<tr class="row-even"><td><p>Push-pull voltage symmetry</p></td>
+<td><p>33</p></td>
+<td><p>Compare opposite bias voltages on the two domains.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Light-driven expansion</p></td>
+<td><p>19</p></td>
+<td><p>Compare peak displacement and temperature versus irradiance.</p></td>
+</tr>
+<tr class="row-even"><td><p>Cooling a buried die</p></td>
+<td><p>21</p></td>
+<td><p>Follow die temperature under increasing volumetric heating.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sphere scattering and energy balance</p></td>
+<td><p>17</p></td>
+<td><p>Inspect the cross section alongside an energy mismatch threshold of 1%.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="presets.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Preset studio</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="studies.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Design and convergence</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-the-model-view">Choose the model view</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#preview-the-run-and-compare-samples">Preview the run and compare samples</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#read-small-variations">Read small variations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-thermal-vias">Compare thermal vias</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-a-method">Choose a method</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#set-goals-and-check-results">Set goals and check results</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#help-and-solver-activity">Help and solver activity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runs-and-recovery">Runs and recovery</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#measure-a-field">Measure a field</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plots-comparisons-and-reports">Plots, comparisons and reports</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#editor-shortcuts">Editor shortcuts</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#keep-publish-and-share">Keep, publish and share</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-studies">Built-in studies</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

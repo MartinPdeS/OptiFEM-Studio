@@ -26,6 +26,8 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
    Verification and design sensitivity <engineering>
    Capabilities and evidence <capabilities>
 
+For governing equations and discretization, see :doc:`theory`.
+
 When a result looks wrong
 -------------------------
 
