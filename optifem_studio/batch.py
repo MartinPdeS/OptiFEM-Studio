@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import gzip
 import os
 import platform
+import sys
 from uuid import uuid4
 import json
 from pathlib import Path
@@ -228,4 +229,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Redirected Windows output may use a code page without units such as Ω.
+    sys.stdout.reconfigure(errors="backslashreplace")
     main()

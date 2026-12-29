@@ -37,7 +37,7 @@ packaged = {}
 study_ids = set()
 pending = "--previews" in sys.argv
 report = library / "validation.json"
-results = json.loads(report.read_text()) if report.exists() else {}
+results = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
 
 
 def image_url(path):
@@ -75,7 +75,7 @@ def check_study(study, model):
             if plan.get("strategy") or plan["method"] == "Monte Carlo"
             else math.prod(axis["count"] for axis in plan["axes"])
         )
-        if json.loads(receipt.read_text()) != dict(dashboard(study, model, image), samples=expected):
+        if json.loads(receipt.read_text(encoding="utf-8")) != dict(dashboard(study, model, image), samples=expected):
             raise ValueError(f"Stale study preview {key}. Run make previews.")
     study["image"] = image_url(image)
 
@@ -215,7 +215,7 @@ for path in sorted(library.glob("*/example.yml")):
             for mode in ("geometry", "mesh"):
                 images[mode] = image_url(path.parent / (mode + ".webp"))
         receipt = path.parent / "capture.json"
-        if not pending and json.loads(receipt.read_text()) != capture(data, path.parent):
+        if not pending and json.loads(receipt.read_text(encoding="utf-8")) != capture(data, path.parent):
             raise ValueError("Stale model preview. Run make previews.")
         converted = convert(model)
         record = results.get(name, {})
@@ -237,7 +237,7 @@ if not entries:
     raise SystemExit("No examples found")
 standalone = []
 for path in sorted((library / "studies").glob("*.yml")):
-    study = yaml.safe_load(path.read_text())
+    study = yaml.safe_load(path.read_text(encoding="utf-8"))
     check_study(study, study["source"])
     standalone.append(study)
 if "--check" not in sys.argv:

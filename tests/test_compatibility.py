@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -142,7 +143,7 @@ def test_cli_contract(tmp_path):
         "--ranks",
         "1",
     ]
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"})
     archive = output / "volume.ofem"
     saved = archive.stat().st_mtime_ns
     subprocess.run([*command, "--resume"], check=True)

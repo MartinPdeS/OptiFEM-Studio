@@ -22,11 +22,15 @@ const volumes = [...additions, "Twin bead capacitor", "Insulated microheater", "
 const sections = ["Two-stream mixer", "Wavelength demultiplexer", "Broadband mode splitter", "Thermal cloak", "Thermal concentrator", "SSH waveguide chain", "Octagonal holey fiber", "Reactive screen", "Heat capacity race", "Serpentine heater", "Defect lattice"];
 console.log(JSON.stringify({ additions, models: [...volumes.map(preset), ...sections.map(project)] }));
 """
-cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend, text=True))
+cases = json.loads(subprocess.check_output(["node", "-e", script], cwd=frontend))
 # Keep the original coarse-grid regressions alongside the refined gallery defaults.
 reference_cases = {"Twin bead capacitor", "Insulated microheater", "Self-heating microbridge"}
 coarse = [dict(deepcopy(model), grid=[16, 12, 10]) for model in cases["models"] if model["name"] in reference_cases]
 for model in [*coarse, *cases["models"]]:
+    # These solves run serially on CI. Allow the full supported RAM share
+    # for the fixed 3D meshes while respecting the host's available memory.
+    if model["name"] in cases["additions"]:
+        model["ramPercent"] = 80
     baseline = model["name"] in reference_cases and model["grid"] == [16,12,10]
     if not baseline and model["name"] in ("Twin bead capacitor", "Heat capacity race"):
         # Exercise the actual browser reader against the batch writer on both dimensions.

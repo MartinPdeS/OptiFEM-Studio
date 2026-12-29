@@ -26,7 +26,7 @@ def test_stale_catalog(tmp_path, change):
     for path in (root / "examples/studies").glob("thermal-vias.*"):
         shutil.copy(path, tmp_path / "studies")
     source = target / "example.yml"
-    data = yaml.safe_load(source.read_text())
+    data = yaml.safe_load(source.read_text(encoding="utf-8"))
     plot = data["visualization"]["plots"]["solution"]
     if change == "model":
         data["model"]["grid"][0] += 1
@@ -52,7 +52,7 @@ def test_stale_catalog(tmp_path, change):
         plot["zoom"] = 0
     else:
         plot["camera"] = "invalid"
-    source.write_text(yaml.safe_dump(data))
+    source.write_text(yaml.safe_dump(data), encoding="utf-8")
     result = subprocess.run(
         [sys.executable, "tools/compile_examples.py", "--check"],
         cwd=root,
@@ -83,9 +83,9 @@ def test_thumbnail_colorbar(tmp_path, invalid):
     for path in (root / "examples/studies").glob("current-bottleneck.*"):
         shutil.copy(path, tmp_path / "studies")
     source = folder / "example.yml"
-    data = yaml.safe_load(source.read_text())
+    data = yaml.safe_load(source.read_text(encoding="utf-8"))
     data["thumbnail_colorbar"] = "false" if invalid else not data.get("thumbnail_colorbar", False)
-    source.write_text(yaml.safe_dump(data))
+    source.write_text(yaml.safe_dump(data), encoding="utf-8")
     result = subprocess.run(
         [sys.executable, "tools/compile_examples.py", "--check"],
         cwd=root,
@@ -100,8 +100,8 @@ def test_thumbnail_colorbar(tmp_path, invalid):
 def test_catalog_images():
     """Each image URL resolves in the packaged gallery, including standalone study dashboards."""
     package = Path(optifem_studio.__file__).parent
-    models = json.loads((root / "frontend/src/generated-examples.json").read_text())
-    studies = json.loads((root / "frontend/src/generated-studies.json").read_text())
+    models = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
+    studies = json.loads((root / "frontend/src/generated-studies.json").read_text(encoding="utf-8"))
     for item in models.values():
         expected = {"solution"} if item["kind"] == "guided" else {"geometry", "mesh", "solution"}
         if "time" in item["images"]:
@@ -150,7 +150,7 @@ def test_catalog_images():
 
 def test_grating_mirror_and_filter():
     """Check rejection, cavity detuning and power balance against an empty fixture."""
-    models = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    models = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
     mirror = models["300 GHz grating mirror"]
     cavity = models["Tunable air-gap filter"]
     empty = dict(calculate(project=dict(mirror["model"], items=[]), solve=True)["metrics"])
@@ -212,7 +212,7 @@ def test_photonic_crystal_design_decisions():
 
 def test_processor_power_envelope():
     """Check all sixteen burst loads, the two-region heat input and the thermal cutoff."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())["Processor power burst"]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))["Processor power burst"]
     model = entry["model"]
     plan = entry["studies"][0]["plan"]
     assert plan["goal"] == "Maximize" and plan["limit"] == 358.15
@@ -242,7 +242,7 @@ def test_processor_power_envelope():
 ])
 def test_design_limits(name, expected):
     """Solve the published grids and check each constrained operating point."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))[name]
     model = entry["model"]
     plan = entry["studies"][0]["plan"]
     assert plan["goal"] == "Maximize"
@@ -283,7 +283,7 @@ def test_design_limits(name, expected):
 ])
 def test_engineering_study_response(name):
     """Check physical trends between endpoints while holding the other axis fixed."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))[name]
     model = entry["model"]
     plan = entry["studies"][0]["plan"]
     axis = plan["axes"][int(name in ("Split-fin micromixer", "Etched foil heater"))]
@@ -322,7 +322,7 @@ def test_engineering_study_response(name):
 
 def test_gap_and_bias():
     """Moving the pickup-facing surface changes capacitance. Voltage alone scales stored energy."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())["Capacitive displacement gauge"]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))["Capacitive displacement gauge"]
     model = entry["model"]
     pickup, target = model["items"][1:]
     top = pickup["center"][2] + pickup["size"][2] / 2
@@ -342,7 +342,7 @@ def test_gap_and_bias():
 
 def test_pulse_and_load_balances():
     """Check heat input, terminal power and reaction force against independent balances."""
-    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
     head = catalog["Thermal printhead array"]["model"]
     for width in (300, 700):
         head["items"][1]["size"][0] = width
@@ -370,7 +370,7 @@ def test_pulse_and_load_balances():
 
 def test_switch_contact_balance():
     """The stop unloads as the gap opens while total vertical force stays fixed."""
-    model = json.loads((root / "frontend/src/generated-examples.json").read_text())["MEMS pressure switch"]["model"]
+    model = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))["MEMS pressure switch"]["model"]
     applied = 10_000 * 100e-6 * 50e-6
     for gap in (0.6, 1.5):
         model["solid"]["gap"] = gap
@@ -386,7 +386,7 @@ def test_switch_contact_balance():
 
 def test_trim_tab_twist():
     """The free corner along the spar moves less than the opposite corner."""
-    model = json.loads((root / "frontend/src/generated-examples.json").read_text())["Reinforced trim tab"]["model"]
+    model = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))["Reinforced trim tab"]["model"]
     result = calculate(project=model, solve=True)
     x, y, z = np.asarray(result["points"]).T
     tip = (x == x.max()) & (z == z.max())
@@ -397,7 +397,7 @@ def test_trim_tab_twist():
 
 def test_pushrod_resonance_limit():
     """An additional MPa crosses the drive band while linear buckling remains above load."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())["Actuator pushrod"]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))["Actuator pushrod"]
     plan = entry["studies"][0]["plan"]
     for traction in (-6, -7):
         model = entry["model"]
@@ -411,7 +411,7 @@ def test_pushrod_resonance_limit():
 @pytest.mark.parametrize("name", ["Compression twist coupling", "Double diamond flexure"])
 def test_compression_mechanisms(name):
     """Distinguish twist and transverse opening from uniform axial shortening."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))[name]
     result = calculate(project=entry["model"], solve=True)
     points = np.asarray(result["points"])
     delta = np.asarray(result["displacementNm"]) / 1000  # µm
@@ -447,7 +447,7 @@ def test_compression_mechanisms(name):
 ])
 def test_engineering_mechanisms(name):
     """Check motion direction, units and the magnified geometry of the new mechanisms."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))[name]
     model = entry["model"]
     result = calculate(project=model, solve=True)
     metrics = dict(result["metrics"])
@@ -512,7 +512,7 @@ def test_engineering_mechanisms(name):
 )
 def test_transient_face_readouts(name, axis, metric):
     """Compare the study readout to the last animation frame on the observation face."""
-    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))[name]
     result = calculate(project=entry["model"], solve=True)
     coordinates = np.asarray(result["points"])[:, axis]
     frames = np.asarray(result["timeline"]["samples"][0])
@@ -522,9 +522,11 @@ def test_transient_face_readouts(name, axis, metric):
     assert frames[0, face].max() < peak < frames[-1].max()
 
 
-def test_telecom_window_matching():
+def test_telecom_window_matching(monkeypatch):
     """Quarter-wave films match both air interfaces at the design wavelength."""
-    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
+    # Keep the 46,080-element reference mesh independent of runner free RAM.
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
     model = catalog["Telecom window coating"]["model"]
     window, *films = model["items"]
     index = window["mat"]["n"]
@@ -547,7 +549,7 @@ def test_telecom_window_matching():
 
 def test_dc_bridge_balance():
     """Changing only the gauge arm should move its sense pad off half supply."""
-    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
     model = catalog["DC strain gauge bridge"]["model"]
     gauge = next(item for item in model["items"] if item["name"] == "Gauge 1")
     for conductivity, expected in [(800, 4 / 9), (1000, 0.5)]:

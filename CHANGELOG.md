@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep batch solves from failing on Windows when redirected output cannot display units such as Ω.
+- Read catalog files as UTF-8, include PyYAML in the testing extra and stabilize mesh checks on runners with limited available memory.
+
 ## [0.42.0] - 2026-12-29
 
 - Choose linear or quadratic displacement elements, adaptive load stepping and arc-length continuation for finite-strain solids. Inspect the load–displacement curve, Newton residuals, damping and retry history.
