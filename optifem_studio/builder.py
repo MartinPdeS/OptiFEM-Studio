@@ -279,12 +279,7 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
             or project.get("qualityPasses")
         ):
             raise ValueError("Use a fixed density, standard spacing and no local refinement for graded layers.")
-        try:
-            from OptiFEM.layer_mesh import layer_mesh
-        except ImportError as error:
-            raise ValueError(
-                "Install an OptiFEM build with layer_mesh support or turn off Grade horizontal layers in Mesh."
-            ) from error
+        from OptiFEM.layer_mesh import layer_mesh
     # Repair cut triangles before spending the user's refinement budget.
     if project["items"]:
         sizing["quality_passes"] = 2

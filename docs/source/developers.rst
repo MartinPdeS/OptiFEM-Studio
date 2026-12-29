@@ -29,10 +29,46 @@ Coordinated wheel tests
 For a development engine that has not been released yet, run **Wheel
 smoke test** manually on the Studio branch and supply the full lowercase
 OptiFEM commit SHA in ``engine_commit``. The job builds the paired wheels
-and checks both new engine entry points before running Studio tests
-outside the checkout. The matrix covers Python 3.12 through 3.14 on
+and runs the Studio tests outside the checkout. The tests verify the
+required engine interfaces even when optional CAD meshing is unavailable. The matrix covers Python 3.12 through 3.14 on
 Linux, Windows and macOS. Leave the input empty to exercise the minimum
 supported engine. Release tags always use published wheels.
+
+Candidate 1.0 compatibility checks
+----------------------------------
+
+The files in ``tests/compatibility/v1.0/`` are a proposed baseline during
+development. No 1.0 release has been published from this checkout.
+Before 1.0, an intentional format change may replace a fixture after review.
+At 1.0, retain those originals. Add new examples alongside them as the
+public API grows. Keep a supported reader for every 1.x project and study
+format throughout the major version.
+
+* Run ``python -m pytest tests/test_compatibility.py`` to check Python
+  signatures, the loopback launcher, batch execution, checkpoint reuse,
+  recorded field units and a saved Python study. Review the current call
+  signatures with ``python tests/test_compatibility.py``. The engine checks
+  its own exports in ``OptiFEM/tests/test_api_contract.py``.
+* Run ``node tests/serialization.mjs`` from ``frontend/`` to open the same
+  two projects in the editor reader and check both JSON and YAML plans.
+  Both formats use plan version 1. The project envelope is ``ofem/2``.
+* Run ``python tools/render_gallery.py --check-studies`` to solve every
+  gallery study in Chromium without changing screenshots. The check compares
+  completed samples with the catalog receipts. It requires the testing and
+  previews extras and a Playwright Chromium installation. In wheel CI the
+  launcher runs outside the source tree to exercise the installed package.
+* Use ``studio-design/1`` for ordered cases and ``studio-table/1`` for
+  readings. These describe resolved inputs and outputs. A Study plan
+  also describes how to generate samples and display them.
+* Reopen saved results for inspection across versions. Reusing an existing
+  batch checkpoint requires matching inputs, study definition, Studio,
+  Python and engine versions. Start a fresh output directory after an upgrade.
+
+For the volume fixture, conductivity is 2 S/m, the current path is 4 µm
+long and the cross section is 6 µm². The analytical powers are 3 µW at
+1 V and 12 µW at 2 V. The section fixture measures power per metre and
+checks repeatability on its original mesh. Document the reason and the
+numerical evidence for any correction that changes a reference value.
 
 Example catalog
 ---------------

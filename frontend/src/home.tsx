@@ -2,7 +2,7 @@ import { GalleryFilters, GallerySearch } from "../vendor/scientific-studio/compo
 import {MyExamples} from "./PersonalExamples";
 import { StudyBuilder, studyPrefix } from "./StudyBuilder";
 import { studyExamples, starterFromURL } from "./studyExamples";
-import { readPlan, type Plan, type Source } from "./studyPlan";
+import { importStudyYaml, readPlan, type Plan, type Source } from "./studyPlan";
 import { ExperimentPreview } from "./ExperimentPreview";
 import { Benchmark, exampleTopics, useLibrary } from "./gallery";
 import { flagships } from "./flagships";
@@ -481,14 +481,14 @@ export function Home({
             <button onClick={open} title="Open a project or drop an .ofem file here">
               <FolderOpen /> Open project
             </button>
-            <button onClick={() => input.current?.click()} title="Import an .ofstudy file">
+            <button onClick={() => input.current?.click()} title="Import a study (.ofstudy, .yaml or .yml)">
               <FileUp /> Import study
             </button>
             <input
               ref={input}
               hidden
               type="file"
-              accept=".ofstudy"
+              accept=".ofstudy,.yaml,.yml"
               aria-label="Import study file"
               onChange={async (event) => {
                 const file = event.target.files?.[0];
@@ -496,7 +496,7 @@ export function Home({
                 if (!file) return;
                 try {
                   if (file.size > 4000000) throw Error("Study exceeds 4 MB.");
-                  const plan = readPlan(await file.text(), lab?.catalog);
+                  const plan = (/\.ya?ml$/i.test(file.name) ? importStudyYaml : readPlan)(await file.text(), lab?.catalog);
                   openBuilder({ source: plan.source, initial: plan });
                   warn("");
                 } catch (e) {

@@ -149,7 +149,7 @@ normal :math:`n`. The diffusive flux in Fick's law has the opposite sign.
 
 #. Leave **u** at its defaults. The −X and +X values are 0 and 1.
    The remaining faces have zero flux. Choose **Apply equations**
-   and **Solve equations**. The exact solution varies linearly from
+   and **Solve**. The exact solution varies linearly from
    left to right with a domain mean of 0.5.
 #. Reopen **Equations** and choose **+ Field**. For **v** set the
    reaction to 1, source to 2 and both X boundaries to **Flux** with

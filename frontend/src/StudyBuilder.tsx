@@ -50,7 +50,7 @@ import { rankDesigns } from "./designStudy";
 import {
   defaultView,
   defaultRange,
-  methods,
+  methods, supportsTopology, exportStudyYaml, designPlan,
   newPlan,
   readPlan,
   studyAdapter,
@@ -67,7 +67,7 @@ import "./studyBuilder.css";
 export function useStudyBook(initial: Plan[] | (()=>Plan[]) = []) {
   const [plans, store] = useState(initial);
   const [lab, openLab] = useState<"mesh" | "design">();
-  const launch = useRef<(index:number)=>void>(()=>{});
+  const launch = useRef<(index:number, draft?:Plan)=>void>(()=>{});
   return { plans, store, lab, openLab, launch };
 }
 type Book = ReturnType<typeof useStudyBook>;
@@ -85,6 +85,7 @@ type Props = {
 type Row = { point: Readings; metrics: Readings };
 type EditorLink = {
   initialIndex?: number;
+  draft?:Plan;
   source: Source;
   plans: Plan[];
   store: (plans: Plan[]) => void;
@@ -123,10 +124,10 @@ export function StudyEntry({
     },
     [],
   );
-  book.launch.current = (initialIndex) => {
+  book.launch.current = (initialIndex,draft) => {
     const tab = window.open("about:blank", "_blank");
     const link: EditorLink = {
-      initialIndex,
+      initialIndex,draft,
       source: structuredClone(source),
       plans: structuredClone(book.plans),
       series: !!openSeries,
@@ -235,7 +236,7 @@ export function StudyDesigner({ connection, dismiss }: { connection?: EditorLink
       key={selected}
       book={book}
       source={saved?.source ?? link.source}
-      initial={saved}
+      initial={saved ?? (selected===-1?link.draft:undefined)}
       apply={link.apply}
       close={close}
       editorTools={
@@ -424,7 +425,7 @@ export function StudyBuilder({
     );
   }
 
-  const adapter = useMemo(() => studyAdapter(source, catalog), [source, catalog]);
+  const adapter = useMemo(() => studyAdapter(source, catalog, plan), [source, catalog, plan.topology, plan.method]);
 
   const camera = useMemo(() => new StudioCamera(plan.view?.camera ?? "iso", plan.view?.pose), [source]);
   useEffect(() => camera.dispose, [camera]);
@@ -480,6 +481,7 @@ export function StudyBuilder({
   }, []);
   const axes = plan.axes.map((range) => adapter.axes.find((a) => a.key === range.key)!);
   const active = rows[index];
+  const optimizing = !!plan.topology || plan.method==="Port optimization";
   const random = plan.method === "Monte Carlo",
     mesh = plan.method === "Mesh convergence",
     slope = plan.method === "Sensitivity";
@@ -785,10 +787,11 @@ export function StudyBuilder({
     fail("");
     status(action === "mesh" ? "Meshing" : "Solving sample");
     try {
-      const data =
-        model.format === 2
-          ? await planarSolver.run(model, action, job.signal, status)
-          : await volumeSolver.run(model, action, job.signal, status);
+      const request=adapter.model(point,true);
+      if(request.format==="preset")return;
+      const data = request.format===2
+          ? await planarSolver.run(request, action, job.signal, status)
+          : await volumeSolver.run(request, action, job.signal, status);
       if (!job.signal.aborted) {
         inspect({ key: sampleKey, data });
         if (displayedRun && active && !displayedRun.memoryOnly && !progress) {
@@ -884,7 +887,7 @@ export function StudyBuilder({
       status("");
     }
   }
-  const parameters = adapter.axes.filter((a) => a.key !== "$mesh");
+  const parameters = adapter.axes.filter((a) => a.key !== "$mesh" && a.key !== "Iteration budget");
   const constants = source.format === "preset" ? parameters.filter((a) => !axes.includes(a)) : [];
   const metricLabel = (k: string) =>
     k === "Field monitor" && plan.field?.unit ? k + " (" + plan.field.unit + ")" : k;
@@ -1134,7 +1137,7 @@ export function StudyBuilder({
             );
           if (!model || model.format === "preset") return modelView;
           const props = {
-            model, view:plot.view ?? plan.view ?? defaultView,
+            model, view:optimizing && !open && !defining && !currentData && !rows.length ? defaultView : plot.view ?? plan.view ?? defaultView,
             update:(view: typeof defaultView) => patch({view, linkCamera: plot.linkCamera ?? !plot.view}),
             busy:busy || !!progress, load:loadView, data:currentData,
             loading:loadingView, preview:defining, sample:!!displayedRun && !!active,
@@ -1298,6 +1301,14 @@ export function StudyBuilder({
             <Download />
             <span>Export</span>
           </button>
+          <button title="Export study YAML" aria-label="Download YAML" disabled={!!issue || busy}
+            onClick={()=>{
+              try {
+                const text=exportStudyYaml(readPlan(serializePlan(),catalog));
+                if(new Blob([text]).size>4000000) throw Error("YAML exceeds 4 MB. Export the compact study instead.");
+                download(text,plan.title+".yaml");
+              } catch(e){fail((e as Error).message)}
+            }}>YAML</button>
         </div>
         <ThemeButton />
         <div className="model-actions">
@@ -1477,7 +1488,12 @@ export function StudyBuilder({
                     value={plan.method}
                     onChange={(e) => {
                       const method = e.target.value as Plan["method"];
-                      const primary = mesh && parameters.length ? defaultRange(parameters[0]) : plan.axes[0];
+                      if(method==="Topology optimization" || method==="Port optimization"){
+                        const design=designPlan(source);
+                        change({...design,title:plan.title,objective:undefined,strategy:undefined,links:[],verify:undefined,field:undefined});
+                        return;
+                      }
+                      const primary = (mesh || optimizing) && parameters.length ? defaultRange(parameters[0]) : plan.axes[0];
                       const ranges =
                         method === "Mesh convergence"
                           ? [defaultRange(adapter.axes.find((a) => a.key === "$mesh")!)]
@@ -1487,7 +1503,8 @@ export function StudyBuilder({
                       setExpanded([true, false]);
                       change({
                         method,
-                        axes: ranges,
+                        axes: ranges, topology:undefined,
+                        ...(optimizing?{metric:studyAdapter(source,catalog).metrics[0]??"",monitors:[],view:defaultView}:{}),
                         constraint: "",
                         objective: undefined,
                         strategy: undefined,
@@ -1500,6 +1517,8 @@ export function StudyBuilder({
                       <option
                         key={m}
                         disabled={
+                          m==="Topology optimization" ? !supportsTopology(source) :
+                          m==="Port optimization" ? !(source.format===2&&source.workbench?.kind==="ports") :
                           m === "Mesh convergence"
                             ? source.format === "preset"
                             : parameters.length < (m === "Design grid" ? 2 : 1)
@@ -1512,14 +1531,28 @@ export function StudyBuilder({
                 </label>
                 {source.format === 2 && source.workbench?.kind === "ports" && (
                   <small>
-                    Adjoint design · {source.workbench.steps} steps per sample · modes{" "}
+                    Port model · modes{" "}
                     {source.workbench.modeA} and {source.workbench.modeB}. Edit the targets in the 2D
                     Workbench.
                   </small>
                 )}
-                <Sampling plan={plan} change={change} parameters={parameters} />
+                {optimizing ? <>
+                  {plan.topology && <>
+                    <small>Minimize compliance in a homogeneous box up to 4,000 cells. The weak phase retains 1% of the solid coefficient.</small>
+                    <NumberBox label="Material budget" unit="%" min={1} max={99} value={plan.topology.fill} onChange={fill=>change({topology:{...plan.topology!,fill}})}/>
+                    <NumberBox label="Filter radius" unit="µm" min={1e-8} value={plan.topology.radius} onChange={radius=>change({topology:{...plan.topology!,radius}})}/>
+                    {source.format===3&&source.physics==="heat"&&<>
+                      <label>Heated face<select value={plan.topology.face} onChange={e=>change({topology:{...plan.topology!,face:e.target.value}})}>
+                        {["x_min","x_max","y_min","y_max","z_min","z_max"].map(face=><option key={face}>{face}</option>)}
+                      </select></label>
+                      <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={plan.topology.flux} onChange={flux=>change({topology:{...plan.topology!,flux}})}/>
+                    </>}
+                  </>}
+                  <NumberBox label="Design steps" integer min={1} max={plan.topology?40:24} value={plan.axes[0].high} onChange={high=>update(0,{high,count:high+1})}/>
+                  <small>Sample zero is the initial design. Each later sample reruns from that seed up to its step budget. A converged design can repeat.</small>
+                </>:<Sampling plan={plan} change={change} parameters={parameters} />}
               </fieldset>
-              {plan.axes.map((a, i) => {
+              {!optimizing && plan.axes.map((a, i) => {
                 const axis = axes[i];
                 const [low, high] = studyLabels([a.low, a.high]);
                 const settingsId = "study-parameter-" + i;
@@ -2148,7 +2181,7 @@ export function StudyBuilder({
                 if (apply(model) !== false) close();
               }}
             >
-              {book ? "Apply inputs to model" : "Open model in editor"}
+              {optimizing ? "Open forward model" : book ? "Apply inputs to model" : "Open model in editor"}
             </button>
           )}
         </div>

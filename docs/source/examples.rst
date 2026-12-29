@@ -1,6 +1,10 @@
 Experiments in 2D and 3D
 ========================
 
+The bundled catalog contains 113 examples and 32 studies. For a first
+optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
+design parameter and plot its effect, follow :doc:`create_study`.
+
 Use **Card view** for field previews and **List view** for a compact catalog.
 Select **Solution**, **Geometry** or **Mesh** above the cards. The guided
 cavity has a single chart preview. Study cards show completed dashboards.

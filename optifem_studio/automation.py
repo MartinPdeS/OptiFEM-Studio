@@ -16,7 +16,8 @@ import OptiFEM
 
 from . import __version__
 from .batch import _read_archive, solve_archive
-from .execution import CONTRACT, Model
+from ._formats import CONTRACT, DESIGN, PLAN_VERSION, RUN, TABLE
+from .execution import Model
 from .limits import setting
 
 MAX_BYTES = 64 * 1024**2
@@ -61,7 +62,26 @@ def grid(model: Model, axes: dict, *, title="Python grid"):
         if size > MAX_BYTES:
             raise ValueError("Split the grid into designs under 64 MiB.")
         cases.append(case)
-    return dict(schema="studio-design/1", title=title, cases=cases)
+    return dict(schema=DESIGN, title=title, cases=cases)
+
+
+def _design_cases(design):
+    """Check all coordinates and models before any worker publishes its first case."""
+    maximum = setting("MAX_CASES", 10000, 1000000)
+    cases = design.get("cases") if isinstance(design, dict) else None
+    if not isinstance(cases, list) or design.get("schema") != DESIGN or not 1 <= len(cases) <= maximum:
+        raise ValueError(f"Expected {DESIGN} with 1 to {maximum} cases")
+    for case in cases:
+        point = case.get("point") if isinstance(case, dict) else None
+        if (
+            not isinstance(point, dict)
+            or not point
+            or not all(isinstance(k, str) and k and type(v) in (float, int) and isfinite(v) for k, v in point.items())
+            or point.keys() != cases[0]["point"].keys()
+        ):
+            raise ValueError("Check case coordinates and numeric values")
+        Model(project=case.get("model"))
+    return cases
 
 
 def read_table(path):
@@ -73,15 +93,19 @@ def read_table(path):
     table = json.loads(raw)
     if not isinstance(table, dict):
         raise ValueError("Expected a Studio design or results table")
-    if table.get("schema") == "studio-design/1" and isinstance(table.get("cases"), list):
+    if table.get("schema") == DESIGN:
+        _design_cases(table)
         return table
-    # Runs → Export readings and Report → JSON predate the Python transport.
-    run = table.get("run") or {}
-    if not isinstance(run, dict):
-        raise ValueError("Expected a run object")
-    if "schema" not in table and (plan := table.get("plan") or run.get("plan")) and isinstance(plan, dict):
-        table.update(schema="studio-table/1", title=plan.get("title", ""), runtime=run.get("runtime", {}))
-    if table.get("schema") != "studio-table/1" or not isinstance(table.get("rows"), list):
+    # Current browser exports carry their version in the embedded Study plan.
+    if "schema" not in table:
+        run = table.get("run", {})
+        if not isinstance(run, dict):
+            raise ValueError("Expected a run object")
+        plan = table.get("plan", run.get("plan"))
+        if not isinstance(plan, dict) or type(plan.get("version")) is not int or plan["version"] != PLAN_VERSION:
+            raise ValueError("Expected a versioned Studio study plan")
+        table.update(schema=TABLE, title=plan.get("title", ""), runtime=run.get("runtime", {}))
+    if table.get("schema") != TABLE or not isinstance(table.get("rows"), list):
         raise ValueError("Expected a Studio design or results table")
     for row in table["rows"]:
         if not isinstance(row, dict) or not all(
@@ -98,20 +122,7 @@ def run_design(design, directory, *, resume=False, progress=None):
     The optional callback receives (one_based_index, total, readings) after
     each durable checkpoint. Raise in the callback to stop between samples.
     """
-    maximum = setting("MAX_CASES", 10000, 1000000)
-    cases = design.get("cases")
-    if design.get("schema") != "studio-design/1" or not isinstance(cases, list) or not 1 <= len(cases) <= maximum:
-        raise ValueError(f"Expected studio-design/1 with 1 to {maximum} cases")
-    for case in cases:
-        point = case.get("point") if isinstance(case, dict) else None
-        if (
-            not isinstance(point, dict)
-            or not point
-            or not all(isinstance(k, str) and k and type(v) in (float, int) and isfinite(v) for k, v in point.items())
-            or point.keys() != cases[0]["point"].keys()
-        ):
-            raise ValueError("Check case coordinates and numeric values")
-        Model(project=case.get("model"))
+    cases = _design_cases(design)
     directory = Path(directory)
     directory.mkdir(exist_ok=True, parents=True)
     records = []
@@ -149,7 +160,7 @@ def run_design(design, directory, *, resume=False, progress=None):
         if progress:
             progress(i, len(cases), metrics.copy())
     return dict(
-        schema="studio-table/1",
+        schema=TABLE,
         title=design.get("title", ""),
         rows=records,
         runtime=dict(engine=OptiFEM.__version__, studio=__version__, python=platform.python_version()),
@@ -207,8 +218,12 @@ def read_solution(path, *, run=None):
     """
     path = Path(path)
     if path.suffix.lower() == ".ofem":
-        runs = _read_archive(path=path)["state"].get("runs", [])
-        matches = [r for r in runs if run is None or r.get("id", r.get("run")) == run]
+        archive = _read_archive(path=path)
+        runs = archive["state"].get("runs", [])
+        key = "id" if archive["kind"] == "volume" else "run"
+        if not isinstance(runs, list) or any(not isinstance(r, dict) or type(r.get(key)) is not int for r in runs):
+            raise ValueError("Invalid archive run list")
+        matches = [r for r in runs if run is None or r[key] == run]
         if len(matches) != 1:
             raise ValueError("Select exactly one archived run with run=number")
         data = matches[0].get("data")
@@ -216,7 +231,9 @@ def read_solution(path, *, run=None):
         if run is not None or path.stat().st_size > CONTRACT["archiveBytes"]:
             raise ValueError("Use a single field JSON up to 256 MiB without a run selector")
         data = json.loads(path.read_bytes())
-        if isinstance(data, dict) and data.get("schema") == "studio-run/1":
+        if isinstance(data, dict) and "schema" in data:
+            if data["schema"] != RUN:
+                raise ValueError(f"Expected a {RUN} record or raw fields")
             data = data.get("data")
     if not isinstance(data, dict) or not all(k in data for k in ("points", "cells", "fields")):
         raise ValueError("Expected solved Studio fields")

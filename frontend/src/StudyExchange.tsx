@@ -33,7 +33,7 @@ export function StudyExchange({
   const [loading, pending] = useState(false);
   const unsupported =
     plan.source.format === "preset" ||
-    sequential(plan) ||
+    plan.topology || sequential(plan) ||
     plan.field ||
     plan.verify ||
     (plan.source.format === 2 && plan.source.workbench?.kind === "ports");

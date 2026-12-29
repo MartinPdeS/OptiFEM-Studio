@@ -23,6 +23,32 @@ browser blocks the new tab, the designer opens over the editor.
 Gallery examples and imported study files open directly in the workspace.
 Choose **Edit study** to customize them.
 
+Forward solves and design studies
+---------------------------------
+
+Use **Solve** for the current model. Internal nonlinear iterations, time
+steps and automatic mesh adaptation can all belong to one forward solve.
+Use a study when you want to compare inputs, optimize a design or measure
+how a result changes with resolution.
+
+* **Topology optimization** minimizes compliance in a steady, homogeneous
+  3D solid or conductor. Choose a material fraction, filter radius in µm
+  and step budget. Sample zero uses a uniform distribution at the chosen
+  budget. The forward model uses the full material. Compare optimized
+  compliance with sample zero for a fair comparison at equal volume.
+* **Port optimization** uses the design layer and targets from the
+  :doc:`2D Workbench <workbench>`. The initial design uses a projected
+  seed. The forward model uses the drawn dielectric layer.
+* **Optimize** varies scalar parameters. Use it for questions such as
+  finding a voltage that meets a temperature target.
+
+The design studies replay each step budget from the same seed. A budget
+of ten gives eleven selectable samples including zero. The optimizer can
+stop early, so adjacent samples can coincide. The work increases faster
+than the step budget. Start small and inspect the results before raising
+it. A stored material field does not convert the original geometry into
+a manufactured part. See :doc:`device_physics` for the acceptance checks.
+
 Choose the model view
 ---------------------
 
@@ -393,6 +419,35 @@ Keep, publish and share
   choose **Import study** on the home page and select **Edit study** to save a copy.
   Study files contain inputs and measurement definitions. Export computed
   values separately with **Export CSV**.
+
+Share an editable YAML study
+----------------------------
+
+Choose **YAML** beside **Export**. The file contains the same versioned
+plan as the JSON-based ``.ofstudy`` file, including the source model, axes,
+measurements and dashboard. **Import study** accepts either format. Use
+one YAML document under 4 MB with unique keys, standard scalar types and
+no aliases. A YAML study contains inputs only. Share results separately.
+
+Start with :download:`Bracket topology optimization <bracket-topology.yaml>`
+or export the study from the gallery. Change the title and edit the
+following part of the file. Keep the rest of the exported
+document, including ``source``, intact.
+
+.. code-block:: yaml
+
+   topology:
+     fill: 35
+     radius: 1.1
+     face: z_max
+     flux: 1000000
+
+Here ``fill`` is a percentage and ``radius`` is in µm. The heat flux
+and face apply only to thermal designs. Leave the iteration axis starting
+at zero and use one more sample than the upper bound. Reimport the file
+and check **Edit study** before running. For gallery authoring, an
+attached plan inherits its source from the surrounding example.
+See :doc:`developers` for the catalog format.
 
 Built-in studies
 ----------------

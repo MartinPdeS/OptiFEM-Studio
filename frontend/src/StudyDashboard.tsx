@@ -215,7 +215,7 @@ export function Dashboard({
     if (previous.source.format === "preset" && plan.source.format === "preset") {
       if (previous.source.id !== plan.source.id) return compatible;
     } else {
-      const inputs = studyAdapter(previous.source).axes;
+      const inputs = studyAdapter(previous.source,undefined,previous).axes;
       if (axes.some((axis) => inputs.find((a) => a.key === axis.key)?.unit !== axis.unit)) return compatible;
     }
     for (const key of keys) {
@@ -1523,7 +1523,7 @@ export function Report({
     }
     return figures;
   }, [dashboard, rows]);
-  const units = plan.source.format === "preset" ? [] : studyAdapter(plan.source).axes;
+  const units = plan.source.format === "preset" ? [] : studyAdapter(plan.source,undefined,plan).axes;
 
   const filename = plan.title;
   const snapshot = { description, plan, run, rows };
@@ -1566,8 +1566,8 @@ export function Report({
             <button
               key={format}
               onClick={() => {
-                const adapter = studyAdapter(source);
-                const projects = rows.map((r) => adapter.model({...plan.fixed, ...r.point}));
+                const adapter = studyAdapter(source,undefined,plan);
+                const projects = rows.map((r) => adapter.model({...plan.fixed, ...r.point},true));
                 const code = [
                   "import json",
                   "from optifem_studio.builder import calculate",

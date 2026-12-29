@@ -1,9 +1,9 @@
 {
   "Scientific-Renderer": {
-    "version": "0.5.1",
+    "version": "0.5.2",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-renderer/camera.ts": "46a9dec92f9311cc67bd691582412028c29b8cd2866d065dc28a8ee0a64397e1",
+      "vendor/scientific-renderer/camera.ts": "38cf2fc19a119874322090d53162e6470859c7b9ea179474a7aeeac57e318afc",
       "vendor/scientific-renderer/grid.ts": "ec908b28674d3f39009f03120a6bb1f3f8a3c855449248bea5953f24de9fbd23",
       "vendor/scientific-renderer/index.ts": "e9f6b839747f45797e08c8ae99af913f19c17c42cf7eeac1d539d12f52a0ccab",
       "vendor/scientific-renderer/layers.ts": "9df2177219edf8595882459b0d381360982f0b23189b780166be47210bcad7ce",
@@ -11,12 +11,13 @@
     }
   },
   "Scientific-Studio": {
-    "version": "0.4.1",
+    "version": "0.4.2",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "4fc09ca6f88bc882dba2050ed674ac79357d1e6ef7c7927e486cc522bae392d4",
-      "vendor/scientific-studio/design.ts": "971587d3ec4b4e02cc0dd02fcf60bd1ffaa3ef31f6d60df3e9397135b20fc289",
-      "vendor/scientific-studio/index.ts": "49f62f6f73fd361f676f0dd67847dd445a5164b9b9d3a9ead23e644852971003",
+      "vendor/scientific-studio/components.tsx": "48712b9112a997c808f7b271ea2b1637977e3bd497bf8bdce258a441be9cda65",
+      "vendor/scientific-studio/design.ts": "7ba01082d6c1934dbd85adb1bca8b29e3355d4c664bc43121cda136be3789b27",
+      "vendor/scientific-studio/index.ts": "b260ca8e98f75b22aca9ab5362f05c2031fe67b1f97aef6980895917f7a0fb53",
+      "vendor/scientific-studio/view.ts": "2770bf6ef66a575b636bc6ce97796a4c314d2b31c321cfe5083f37fb51b7a3f4",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

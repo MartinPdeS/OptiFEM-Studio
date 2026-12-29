@@ -79,8 +79,6 @@ def inverse_report(*, project):
     """Design a filtered material distribution or infer a uniform coefficient."""
     if not isinstance(project, dict) or project.get("kind") not in ("thermal", "electric", "elastic", "duct"):
         raise ValueError("Choose thermal, electric, duct or elastic response.")
-    if not hasattr(fem, "material_response"):
-        raise ValueError("Install the matching OptiFEM engine with material_response.")
     kind = project["kind"]
     if "csv" in project:
         return calibrate(kind, project["csv"])
@@ -115,19 +113,9 @@ def inverse_report(*, project):
         or (partitions and (partitions == 1 or kind == "elastic"))
     ):
         raise ValueError("Choose direct or 2–8 subdomains for a scalar design.")
-    try:
-        from OptiFEM.topology import DensityFilter
-        from OptiFEM.material_design import regulated_heater
-    except ImportError as error:
-        if sharpness != 1 or feedback or partitions:
-            raise ValueError("Update OptiFEM to use the advanced design controls.") from error
-        # Older engines support the original 72-site design only.
-        distances = np.linalg.norm(coords[:, None] - coords, axis=2)
-        kernel = np.maximum(0, 1 + project["radius"] - distances)
-        kernel /= kernel.sum(axis=1, keepdims=True)
-        design_filter = None
-    else:
-        design_filter = DensityFilter(points=coords, radius=1 + project["radius"])
+    from OptiFEM.topology import DensityFilter
+    from OptiFEM.material_design import regulated_heater
+    design_filter = DensityFilter(points=coords, radius=1 + project["radius"])
     models = []
     levels = (1, 2) if kind == "elastic" else (1, 2, 4, 8)
     for level in levels:
@@ -141,23 +129,7 @@ def inverse_report(*, project):
         models.append((model, 12 * iy + ix))
 
     def density(params):
-        if design_filter is not None:
-            values, pullback = design_filter.project(parameters=params, fill=fill, sharpness=sharpness)
-        else:
-            filtered = kernel @ params
-            low, high = -20.0, 20.0
-            for _ in range(55):
-                mid = (low + high) / 2
-                values = 1 / (1 + np.exp(-filtered - mid))
-                if values.mean() < fill:
-                    low = mid
-                else:
-                    high = mid
-
-            def pullback(g):
-                slope = values * (1 - values)
-                return kernel.T @ (slope * (g - g @ slope / slope.sum()))
-
+        values, pullback = design_filter.project(parameters=params, fill=fill, sharpness=sharpness)
         rho = np.full(72, fill)
         rho[active] = values
         return rho, pullback

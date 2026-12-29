@@ -12,7 +12,9 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 
-server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", str(port)], cwd=root)
+# Wheel checks start outside the source tree to exercise the installed application.
+server_root = Path.cwd() if "--check-studies" in sys.argv else root
+server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", str(port)], cwd=server_root)
 try:
     for _ in range(120):
         if server.poll() is not None:

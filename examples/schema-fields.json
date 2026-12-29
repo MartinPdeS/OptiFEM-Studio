@@ -196,6 +196,7 @@
   "ceiling": "ceiling",
   "observable": "observable",
   "scope": "scope",
+  "compliance_load": "complianceLoad",
   "topology": "topology",
   "iterations": "iterations",
   "flux": "flux",

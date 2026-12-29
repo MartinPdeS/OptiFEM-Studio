@@ -35,6 +35,7 @@ export type Body = {
 export const planes = {x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"};
 export const closures = {newtonian:"Laminar",mixing_length:"Mixing length",wale:"WALE · LES",smagorinsky:"Smagorinsky · LES"};
 export type Volume = {
+  complianceLoad?:{face:string;flux:number};
   topology?:{fill:number;radius:number;iterations:number;face:string;flux:number};
   portFaces?: string[];
   portPatches?:Record<string,string>;
@@ -168,6 +169,7 @@ export function activePhysics(model: Volume): PhysicsChoice {
 }
 export function selectPhysics(model: Volume, kind: PhysicsChoice) {
   delete model.topology;
+  delete model.complianceLoad;
   model.physics = kind === "electrothermal" ? "joule" : kind;
   if (kind === "fluid" || kind === "solid") {
     delete model.transient;
@@ -263,6 +265,9 @@ export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
   if (p.portFaces !== undefined && (!p.guidedMode || p.portSweep || !Array.isArray(p.portFaces) || p.portFaces.length < 2 ||
       new Set(p.portFaces).size !== p.portFaces.length || p.portFaces.some(f=>!Object.hasOwn(planes,f)))) throw Error("Invalid guided port faces.");
+  if(p.complianceLoad!==undefined && (!p.complianceLoad || !["heat","solid"].includes(p.physics) ||
+    !Object.hasOwn(planes,p.complianceLoad.face) || !Number.isFinite(p.complianceLoad.flux) || p.complianceLoad.flux<=0))
+    throw Error("Invalid compliance load.");
   if(p.topology!==undefined){
     const t=p.topology;
     if(!t||!["heat","solid"].includes(p.physics)||![t.fill,t.radius,t.iterations,t.flux].every(Number.isFinite)||

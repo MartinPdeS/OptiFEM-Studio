@@ -87,6 +87,30 @@ measurements before browser serialization were 109, 216 and 493 MiB.
 This check covers a regular scalar mesh only. Measure representative
 coupled, optical or 3D models before scheduling large batches.
 
+Measure 3D Maxwell performance
+------------------------------
+
+For a guided junction, record the tetrahedron count, free edge count,
+wavelength, material model and port selection. Keep the same inputs
+when comparing engine versions. Time assembly, matrix products and the
+complete solve separately. A faster matrix product can have little
+effect on total time when factorization dominates.
+
+The development OptiFEM checkout includes a repeatable CPU benchmark.
+Run it from the engine repository with that checkout installed.
+
+.. code-block:: console
+
+   python validation/maxwell_volume.py
+
+Each of five fresh processes assembles a uniform dielectric box with
+29,070 tetrahedra and 31,377 free edges, then applies the operator ten
+times. Compare the median assembly time, time per product and peak
+process memory in bytes. The benchmark checks the product norm. It
+excludes the linear solve, port extraction, serialization and rendering.
+For a device comparison, also check the output powers against a reference
+on the same mesh and repeat on a finer mesh.
+
 Specialized limits retained after review
 ----------------------------------------
 

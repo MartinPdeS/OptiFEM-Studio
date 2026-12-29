@@ -263,6 +263,11 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
 
 export * from "./workspace";
 
+export const fieldDefaults=Object.freeze({
+  palette:"Auto",ghost:true,overlay:false,cross:false,density:6,
+});
+export const meshAppearance=(light:boolean)=>({meshOpacity:.55,meshColor:light?"#354563":"#b9c9de"});
+export const shellOpacity=(view:string)=>view==="Streamlines"?.18:.16;
 export const viewportDefaults = Object.freeze({grid:true,frame:true,perspective:true});
 
 // Both WebGL scenes use a centered Z-up domain. Canvas hosts convert at projection.
@@ -305,3 +310,4 @@ export const palettes = {
   Gray: ["#111111", "#ffffff"],
 };
 export type Palette = keyof typeof palettes;
+export * from "./view";

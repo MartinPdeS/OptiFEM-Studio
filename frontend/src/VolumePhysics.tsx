@@ -15,7 +15,7 @@ export function VolumePhysics({ state }: { state: Props }) {
     activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
   } = state;
   const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
-  const design=p.topology;
+
   const ports = p.portFaces ?? ["z_min","z_max"];
   return <>
     {mode==="Materials" && device && <DeviceMaterials p={p} edit={edit}/>}
@@ -43,22 +43,10 @@ export function VolumePhysics({ state }: { state: Props }) {
         }
       />
     )}
-    {mode==="Physics"&&!p.equations&&!boundaries&&["heat","solid"].includes(p.physics)&&
-      <Group name="Inverse design">
-        <Check label="Minimize compliance" value={!!design} onChange={v=>edit(d=>{
-          if(v)d.topology={fill:40,radius:Math.min(...p.size)*.35,iterations:8,face:p.sink==="z_max"?"z_min":"z_max",flux:1e6};
-          else delete d.topology;
-        })}/>
-        {design&&<>
-          <small>Use an empty box with at most 4,000 cells. The weak phase retains 1% stiffness or conductivity. Each run verifies the initial gradient.</small>
-          <NumberBox label="Material budget" unit="%" min={1} max={99} value={design.fill} onChange={v=>edit(d=>{d.topology!.fill=v})}/>
-          <NumberBox label="Filter radius" unit="µm" min={1e-8} value={design.radius} onChange={v=>edit(d=>{d.topology!.radius=v})}/>
-          <NumberBox label="Design steps" integer min={1} max={40} value={design.iterations} onChange={v=>edit(d=>{d.topology!.iterations=v})}/>
-          {p.physics==="heat"&&<>
-            <Choice label="Heated face" choices={planes} value={design.face} onChange={v=>edit(d=>{d.topology!.face=v})}/>
-            <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={design.flux} onChange={v=>edit(d=>{d.topology!.flux=v})}/>
-          </>}
-        </>}
+    {mode==="Physics"&&p.physics==="heat"&&p.complianceLoad&&
+      <Group name="Surface heating">
+        <Choice label="Heated face" choices={planes} value={p.complianceLoad.face} onChange={v=>edit(d=>{d.complianceLoad!.face=v})}/>
+        <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={p.complianceLoad.flux} onChange={v=>edit(d=>{d.complianceLoad!.flux=v})}/>
       </Group>}
     {mode==="Physics" && device && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&

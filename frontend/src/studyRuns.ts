@@ -187,6 +187,7 @@ export async function forget(id: string, expected?: Run) {
 function identity(plan: Plan) {
   return JSON.stringify([
     plan.source,
+    plan.topology,
     plan.fixed,
     plan.field,
     plan.formulas,

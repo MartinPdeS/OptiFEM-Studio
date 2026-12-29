@@ -759,6 +759,13 @@ def test_archive_contract(volume, tmp_path):
             read_project(path=target)
         with pytest.raises(ValueError):
             solve_archive(project=volume, output=target, resume=True)
+    missing_study = document.copy()
+    del missing_study["study"]
+    for invalid in (missing_study, {**document, "runtime": {"studio": "other", "engine": "other"}}):
+        with gzip.open(target, "wt") as stream:
+            json.dump(invalid, stream)
+        with pytest.raises(ValueError, match="Inputs or runtime"):
+            solve_archive(project=volume, output=target, resume=True)
     document["state"]["runs"][0]["data"].pop("fields")
     with gzip.open(target, "wt") as stream:
         json.dump(document, stream)
@@ -830,7 +837,6 @@ def test_study_execution(volume):
 
 
 def test_schwarz_volume(volume):
-    pytest.importorskip("OptiFEM.topology")
     cache = {}
     for voltage in (2, 1):
         volume["voltage"] = voltage
@@ -877,9 +883,9 @@ def test_study_roundtrip(volume, tmp_path):
             write_table(table, path)
     assert read_table(tmp_path / "results.json") == table
     report = tmp_path / "report.json"
-    report.write_text(json.dumps({"run": {"plan": {"title": "Test"}}, "rows": table["rows"]}))
+    report.write_text(json.dumps({"run": {"plan": {"version": 1, "title": "Test"}}, "rows": table["rows"]}))
     assert read_table(report)["title"] == "Test"
-    report.write_text(json.dumps({"plan": {"title": "Test"}, "rows": [dict(point={}, metrics={"x": "bad"})]}))
+    report.write_text(json.dumps({"plan": {"version": 1, "title": "Test"}, "rows": [dict(point={}, metrics={"x": "bad"})]}))
     with pytest.raises(ValueError, match="finite"):
         read_table(report)
     with np.load(tmp_path / "results.npz", allow_pickle=False) as data:
@@ -930,7 +936,6 @@ def test_portable_fields(volume, tmp_path):
 
 def test_phase_storage_and_relaxation(volume):
     """Latent storage delays heating. At one time constant the conductivity is known."""
-    pytest.importorskip("OptiFEM.materials")
     from OptiFEM import materials
     if not hasattr(materials,"thermal_transition"):
         pytest.skip("Requires the thermal transition law")
@@ -1059,6 +1064,17 @@ def test_filtered_compliance(volume, physics):
     assert metrics["Compliance reduction (%)"] > 5
     assert metrics["Seed gradient max absolute error"] < 1e-6
     assert np.ptp(data["fields"][0]["cellValues"]) > 1
+    volume["topology"]["iterations"] = 0
+    seed = calculate(project=volume, solve=True)
+    np.testing.assert_allclose(seed["fields"][0]["cellValues"], 40)
+    volume.pop("topology")
+    volume["complianceLoad"] = dict(face="z_max", flux=1e6)
+    forward = calculate(project=volume, solve=True)
+    assert "Material fraction" not in [f["name"] for f in forward["fields"]]
+    key = "Compliance (J)" if physics == "solid" else "Thermal compliance (W K)"
+    baseline = dict(seed["metrics"])[key]
+    assert dict(forward["metrics"])[key] / baseline == pytest.approx(.01 + .99 * .4**3)
+    assert metrics[key] / baseline == pytest.approx(1 - metrics["Compliance reduction (%)"]/100)
 
 
 def test_wave_residual(volume, monkeypatch):

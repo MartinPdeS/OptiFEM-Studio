@@ -10,7 +10,8 @@ import json
 from pathlib import Path
 import OptiFEM
 from . import __version__
-from .execution import CONTRACT as _CONTRACT, Model, Study
+from ._formats import CONTRACT
+from .execution import Model, Study
 
 
 def _validate_model(*, model: object) -> dict:
@@ -20,12 +21,12 @@ def _validate_model(*, model: object) -> dict:
 def _read_archive(*, path: Path) -> dict:
     """Read the same bounded envelope for batch input and resumption."""
     with gzip.open(path, "rb") as stream:
-        raw = stream.read(_CONTRACT["archiveBytes"] + 1)
-    if len(raw) > _CONTRACT["archiveBytes"]:
+        raw = stream.read(CONTRACT["archiveBytes"] + 1)
+    if len(raw) > CONTRACT["archiveBytes"]:
         raise ValueError("Archive exceeds 256 MiB")
     document = json.loads(raw.decode("utf-8"))
-    if not isinstance(document, dict) or document.get("schema") != _CONTRACT["schema"]:
-        raise ValueError("Unsupported archive. Open an ofem/2 project.")
+    if not isinstance(document, dict) or document.get("schema") != CONTRACT["schema"]:
+        raise ValueError(f"Unsupported archive. Open an {CONTRACT['schema']} project.")
     model = _validate_model(model=document.get("model"))
     runtime = document.get("runtime")
     if (
@@ -34,7 +35,7 @@ def _read_archive(*, path: Path) -> dict:
         or not isinstance(document.get("state"), dict)
         or not isinstance(document.get("saved"), str)
         or not isinstance(document.get("kind"), str)
-        or _CONTRACT["dimensions"].get(document["kind"]) != model["format"]
+        or CONTRACT["dimensions"].get(document["kind"]) != model["format"]
     ):
         raise ValueError("Invalid archive metadata or mismatched project dimension")
     return document
@@ -93,7 +94,12 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         if not resume:
             raise FileExistsError(output)
         document = _read_archive(path=output)
-        if document.get("job") != job or document.get("study", study.definition()) != study.definition():
+        if (
+            document.get("job") != job
+            or document.get("study") != study.definition()
+            or any(document["runtime"][key] != job[key] for key in ("engine", "studio"))
+            or (quantity is None and document["model"] != job["inputs"])
+        ):
             raise ValueError("Inputs or runtime changed. Choose a new revision directory.")
         runs = document["state"].get("runs")
         if (
@@ -179,7 +185,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         seconds=result.seconds,
         study=study.definition(),
         details=result.details,
-        schema=_CONTRACT["schema"],
+        schema=CONTRACT["schema"],
         saved=now,
         runtime=dict(engine=OptiFEM.__version__, studio=__version__),
         kind="volume" if volume else "section",
@@ -187,7 +193,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         state=state,
     )
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-    if len(raw) > _CONTRACT["archiveBytes"]:
+    if len(raw) > CONTRACT["archiveBytes"]:
         raise ValueError("Results exceed the Studio archive limit")
     temporary = output.with_suffix("." + uuid4().hex + ".tmp")
     try:

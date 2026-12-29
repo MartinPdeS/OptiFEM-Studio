@@ -89,12 +89,12 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 28
+    assert cards.count() == 32
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
         samples = int(caption.split()[-2])
-        assert 17 <= samples <= 100
+        assert 11 <= samples <= 100
         card.click()
         builder = page.get_by_role("dialog", name="Study builder")
         builder.get_by_text(f"· {samples} samples", exact=False).wait_for()
@@ -2025,22 +2025,29 @@ def test_editor_workflows(*, page):
     assert not equations.count()
 
 
-def test_picking(*, browser, errors):
-    """Exercise picking."""
-    # Keep the calibrated 1298 px canvas beside the 154 px grouped navigation.
-    comb = browser.new_page(viewport={"width": 1298 + 154, "height": 712})
+@pytest.mark.parametrize("perspective", [True, False])
+def test_picking(*, browser, errors, perspective):
+    """Pick the same capacitor faces in geometry and mesh under both projections."""
+    comb = browser.new_page(viewport={"width": 1466, "height": 712})
     comb.on("pageerror", lambda error: errors.append(str(error)))
     comb.goto(url + "&example=Comb%20capacitor")
     viewport = comb.locator('canvas[aria-label="3D model"][aria-busy="false"]')
+    # Keep the calibrated picking canvas independent of the shared navigation width.
+    sidebar = comb.locator(".studio-navigation:visible").bounding_box()
+    comb.set_viewport_size({"width": 1298 + round(sidebar["width"]), "height": 712})
     bounds = viewport.bounding_box()
     assert (bounds["width"], bounds["height"]) == (1298, 605)
-    # Top faces in the default isometric view. The first finger's move
+    projection = comb.get_by_role("switch", name="Perspective projection")
+    assert projection.is_checked()
+    if not perspective:
+        projection.click()
+    # Top faces in the isometric view. The first finger's move
     # handle overlaps the second finger at this point.
     for x, y, part in (
         (332, 266, "Drive"),
         (418, 309, "Drive finger 1"),
         (460, 283, "Drive finger 2"),
-        (502, 257, "Drive finger 3"),
+        (502, 265, "Drive finger 3"),
         (332, 266, "Drive"),
     ):
         viewport.hover(position={"x": x, "y": y})
@@ -2055,7 +2062,7 @@ def test_picking(*, browser, errors):
         (332, 266, "Drive"),
         (418, 309, "Drive finger 1"),
         (460, 283, "Drive finger 2"),
-        (502, 257, "Drive finger 3"),
+        (502, 265, "Drive finger 3"),
     ):
         mesh_canvas.click(position={"x": x, "y": y})
         assert active_part.inner_text() == part
@@ -3569,9 +3576,19 @@ def test_editable_splitter(*, page):
     panel = page.locator(".wb-study")
     assert panel.get_by_label("Start A").input_value() == "70"
     panel.get_by_label("Start A").fill("65")
-    panel.get_by_label("Step budget").fill("3")
-    panel.get_by_text("Optimize ports", exact=True).click()
-    panel.get_by_text("Open in Results").click(timeout=30000)
+    with page.expect_popup() as popup:
+        panel.get_by_text("Open study", exact=True).click()
+    builder = popup.value.locator(".study-builder")
+    builder.get_by_label("Design steps", exact=True).fill("3")
+    builder.get_by_label("Design steps", exact=True).press("Tab")
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.locator(".study-run-status").filter(has_text="Completed 4 samples").wait_for(timeout=60000)
+    popup.value.close()
+    page.locator(".wb-entry").click()
+    panel.get_by_label("Start A").fill("65")
+    panel.get_by_text("Apply settings", exact=True).click()
+    page.locator("#solve").click()
     page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
     with TemporaryDirectory() as folder:
         with page.expect_download() as save:
@@ -3580,14 +3597,14 @@ def test_editable_splitter(*, page):
         save.value.save_as(destination)
         state = json.loads(gzip.decompress(destination.read_bytes()))["state"]
         data = next(r["data"] for r in state["runs"] if r["run"] == state["runId"])
-        assert data["fields"][0]["name"] == "Design fill"
-        assert "Frozen mesh change (pp)" in dict(data["observables"])
+        assert data["fields"][0]["name"] == "|Ez|"
+        assert dict(data["observables"])["Power defect"] < 1e-8
         page.goto(url.split("?")[0])
         page.locator("input[type=file]").first.set_input_files(destination)
         page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
         page.locator(".wb-entry").click()
         assert panel.get_by_label("Start A").input_value() == "65"
-        assert panel.get_by_label("Step budget").input_value() == "3"
+        assert state["runs"][0]["project"]["workbench"]["steps"] == 0
 
 
 @pytest.mark.usefixtures("demo_assets")
@@ -3598,19 +3615,16 @@ def test_workbench_heat(*, page):
     page.locator(".wb-entry").click()
     panel = page.locator(".wb-study")
     panel.get_by_label("Uniform samples").fill("3")
-    panel.get_by_text("Run search").click()
-    panel.get_by_text("Apply best design").wait_for(timeout=30000)
-    assert panel.locator("tbody tr").count() == 3
-    panel.get_by_text("Apply best design").click()
-    with page.expect_download() as save:
-        page.get_by_title("Save project", exact=True).click()
-    with TemporaryDirectory() as folder:
-        destination = Path(folder) / "search.ofem"
-        save.value.save_as(destination)
-        page.goto(url.split("?")[0])
-        page.locator("input[type=file]").first.set_input_files(destination)
-        page.locator(".wb-entry").click()
-        assert panel.locator("tbody tr").count() == 3
+    with page.expect_popup() as popup:
+        panel.get_by_text("Open study", exact=True).click()
+    builder = popup.value.locator(".study-builder")
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Start run").click()
+    builder.locator(".study-run-status").filter(has_text="Completed 3 samples").wait_for(timeout=30000)
+    popup.value.close()
+    page.locator("#solve").click()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
+    page.locator(".wb-entry").click()
     panel.get_by_role("button", name="Measure", exact=True).click()
     panel.get_by_label("Readout").select_option("line")
     panel.get_by_label("Field expression").fill("abs(f1)")
@@ -4361,3 +4375,36 @@ def test_regional_exchange(page):
     assert link.input_value() == "-450"
     pane.get_by_text("Inherit default connections").click()
     assert link.input_value() == "-1000"
+
+
+def test_study_topology_yaml(*, page):
+    """Round trip an editable topology study without changing its forward model."""
+    import yaml
+
+    base = url.split("?")[0]
+    page.goto(base + "?volume&example=Lightweight%20bracket")
+    page.locator(".bar .primary").filter(has_text="Solve").click()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
+    assert page.locator("[data-result-field]:visible").first.get_attribute("data-result-field") == "Displacement"
+    with page.expect_popup() as popup:
+        page.get_by_role("button", name="Create study", exact=True).click()
+    designer = popup.value
+    builder = designer.locator(".study-builder")
+    builder.get_by_role("combobox", name="Study type", exact=True).select_option("Topology optimization")
+    builder.get_by_label("Design steps", exact=True).fill("2")
+    builder.get_by_label("Design steps", exact=True).press("Tab")
+    with designer.expect_download() as save:
+        builder.get_by_role("button", name="Download YAML").click()
+    text = save.value.path().read_bytes()
+    plan = yaml.safe_load(text)
+    assert plan["topology"]["fill"] == 40 and "topology" not in plan["source"]
+    assert plan["axes"][0]["count"] == 3
+    designer.close()
+    page.goto(base + "?gallery=studies")
+    upload = page.get_by_label("Import study file")
+    upload.set_input_files({"name":"bad.yml","mimeType":"application/yaml","buffer":b"version: 1\nversion: 2"})
+    page.get_by_text("Invalid study YAML.", exact=False).wait_for()
+    upload.set_input_files({"name":"bracket.yaml","mimeType":"application/yaml","buffer":text})
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Start run").click()
+    builder.locator(".study-run-status").filter(has_text="Completed 3 samples").wait_for(timeout=45000)

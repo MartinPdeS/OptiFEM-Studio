@@ -9,7 +9,8 @@ import {
   type Result,
   type SearchRow,
 } from "./model";
-import { parameterList, planarSolver } from "./solver";
+import { newPlan, studyAdapter, designPlan, type Plan } from "./studyPlan";
+import { planarSolver } from "./solver";
 import { studyReading } from "./measureStudy";
 import "./studyWorkbench.css";
 
@@ -17,59 +18,16 @@ type Output = { model: Project; data: Result };
 
 type Props = {
   model: Project;
+  launch:(plan:Plan)=>void;
   result: Result | null;
   selected: number;
   apply: (p: Project) => void;
   accept: (run: Output) => void;
 };
 
-export function Workbench({ model, result, selected, apply, accept }: Props) {
+export function Workbench({ model, result, selected, apply, accept, launch }: Props) {
   const [draft, set] = useState(() => structuredClone(model));
-  const axes = parameterList(draft);
-  if (!draft.equations && !draft.flow) {
-    const coefficients = [
-      ["n", "Refractive index", "1", draft.physics.optical],
-      ["k", "Conductivity", "W/(m K)", draft.physics.heat],
-      ["sigma", "Electrical conductivity", "S/m", draft.physics.electric === "current"],
-      ["eps", "Relative permittivity", "1", draft.physics.electric === "static"],
-      ["q", "Heat source", "W/m³", draft.physics.heat],
-    ] as const;
-    for (const [i, mat] of [draft.bg, ...draft.items.map((s) => s.mat)].entries()) {
-      if (i && draft.items[i - 1].locked) continue;
-      for (const [key, title, unit, enabled] of coefficients) {
-        if (!enabled || (key === "n" && (mat.model || mat.spectrum || mat.tensor))) continue;
-        axes.push({
-          key: (i ? i + " · " + draft.items[i - 1].name : "Background") + " · " + title,
-          unit,
-          value: mat[key],
-          set: (p, n) => {
-            (i ? p.items[i - 1].mat : p.bg)[key] = n;
-          },
-        });
-      }
-    }
-    if (draft.physics.heat)
-      draft.bc.heat.forEach((bc, i) => {
-        if (bc.type === "fixed")
-          axes.push({
-            key: ["Left", "Right", "Bottom", "Top"][i] + " temperature",
-            unit: "K",
-            value: bc.value,
-            set: (p, n) => {
-              p.bc.heat[i].value = n;
-            },
-          });
-      });
-  }
-  if (draft.flow && !draft.flow.turbulent)
-    axes.push({
-      key: "Peak inlet speed",
-      unit: "mm/s",
-      value: draft.flow.speed,
-      set: (p, n) => {
-        p.flow!.speed = n;
-      },
-    });
+  const axes = studyAdapter(draft).axes.filter(a=>a.key!=="$mesh");
   const [plan, change] = useState<Recipe>(
     () =>
       model.workbench ?? {
@@ -92,7 +50,7 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
   const ports = plan.kind === "ports",
     search = plan.kind === "search";
   const [readout, inspect] = useState("");
-  const config = { ...draft, workbench: plan };
+  const config = { ...draft, workbench: ports ? {...plan,steps:0} : plan };
   const fixed = !!(model.flow || model.equations || model.transient);
   const { heat, electric, optical } = draft.physics;
   const links = draft.coupling ?? { joule: true, thermal: true, pockels: true };
@@ -152,42 +110,22 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
     status("Preparing model");
     try {
       if (search && (!axis || plan.low === plan.high)) throw Error("Choose a variable and two different bounds.");
-      const count = search ? plan.count : 1;
-      const history: SearchRow[] = [];
-      let score = Infinity,
-        winner: Output | undefined,
-        chosen = 0;
-      for (let i = 0; i < count; i++) {
-        const input = search ? plan.low + ((plan.high - plan.low) * i) / (count - 1) : 0;
-        const copy = structuredClone(config);
-        if (search) axis!.set(copy, input);
-        const model = parse(copy);
-        const data = await planarSolver.run(model, "solve", job.signal, (msg) =>
-          status((search ? i + 1 + " / " + count + " · " : "") + msg),
-        );
-        if (job.signal.aborted) return;
-        if (!search) {
-          keep({ model, data });
-          return;
+      const model = parse(structuredClone(config));
+      if(search || ports){
+        if(ports){
+          launch(designPlan(model,plan.steps||10));
+        } else {
+          const study=newPlan(model,studyAdapter(model));
+          launch({...study,method:"Optimize",title:model.name+" · Parameter search",
+            axes:[{key:axis!.key,low:Math.min(plan.low,plan.high),high:Math.max(plan.low,plan.high),count:plan.count,spacing:"Linear"}],
+            metric:plan.reduction==="observable"?plan.observable:"Workbench measurement",
+            goal:plan.goal==="min"?"Minimize":plan.goal==="max"?"Maximize":"Target",target:plan.target,
+            constraint:plan.limit,limit:plan.ceiling});
         }
-        const limit = plan.limit ? data.observables.find(([k]) => k === plan.limit)?.[1] : undefined;
-        if (plan.limit && limit === undefined) throw Error("The constraint observable is unavailable.");
-        const value = data.reading![1];
-        const ok = limit === undefined || limit <= plan.ceiling;
-        const loss = plan.goal === "min" ? value : plan.goal === "max" ? -value : Math.abs(value - plan.target);
-        history.push({ input, value, limit, ok });
-        list([...history]);
-        if (ok && loss < score) {
-          score = loss;
-          chosen = i;
-          winner = { model, data };
-        }
+        return;
       }
-      if (!winner) throw Error("No sampled design meets the constraint.");
-
-      winner.data.metrics.push(["Best sampled " + plan.axis, numeric(history[chosen].input) + " " + axis!.unit]);
-      winner.data.searchRows = history;
-      keep(winner);
+      const data=await planarSolver.run(model,"solve",job.signal,status);
+      if(!job.signal.aborted)keep({model,data});
     } catch (e) {
       if (!job.signal.aborted) warn((e as Error).message);
     } finally {
@@ -253,7 +191,7 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
                 </p>
                 <div className="wb-pair">
                   {number("incident", "Left input mode", 1, 16, 1)}
-                  {number("steps", "Step budget", 0, 24, 1)}
+
                   {number("radius", "Filter radius · nm", 0, 1e5)}
                   {number("fill", "Max mean fill · %", 1, 100)}
                   {number("offset", "Permittivity ±", 0, 10)}
@@ -658,7 +596,7 @@ export function Workbench({ model, result, selected, apply, accept }: Props) {
               </button>
             )}
             <button type="submit" className="primary">
-              {ports ? "Optimize ports" : search ? "Run search" : "Solve and measure"}
+              {ports || search ? "Open study" : "Solve and measure"}
             </button>
             {best && (
               <button type="button" className="primary" onClick={() => accept(best)}>

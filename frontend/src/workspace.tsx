@@ -646,12 +646,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const refined = quantity ? await planarSolver.refine(p, quantity, p.adaptiveTarget ?? 1, job.signal, status) : null;
       const started = performance.now();
       if(refined)appendReading(refined.model,refined.data);
-      const out = refined?.data ?? await planarSolver.run(p, action, job.signal, status);
+      const forward=p.workbench?.kind==="ports" ? {...p,workbench:{...p.workbench,steps:0}} : p;
+      const out = refined?.data ?? await planarSolver.run(forward, action, job.signal, status);
       if (job.signal.aborted) return;
       const dest = action === "solve" ? "result" : "mesh";
       if (action === "solve") {
         if (!refined) solveTiming(p, out.cells.length, (performance.now()-started)/1000);
-        const completed = studies.record(refined?.model ?? p, out);
+        const completed = studies.record(refined?.model ?? forward, out);
         if (singleSolve.current?.background) return;
         if (refined) { set(refined.model); change(refined.model); }
         numberRun(completed);
@@ -1069,7 +1070,7 @@ export function Workspace(props: Props) {
             id="solve"
             busy={busy}
             blocked={blocked || (node === "sweep" && sweep?.start === sweep?.end)}
-            label={node === "sweep" ? sweepQueue.resumable(sweepKey) ? "Resume sweep" : "Run sweep" : p.workbench?.kind==="ports" ? "Optimize ports" : p.equations ? "Solve equations" : "Solve"}
+            label={node === "sweep" ? sweepQueue.resumable(sweepKey) ? "Resume sweep" : "Run sweep" : "Solve"}
             action={busy ? cancel : runStudy}
           />
         </>, toolbar)}
@@ -1121,7 +1122,7 @@ export function Workspace(props: Props) {
           close={() => open("")} apply={next => update(next)}/>
       ) : dialog && (
         <Modal heading={dialog} close={() => open("")}>
-          {dialog === "Workbench" && <Workbench model={p} result={result} selected={typeof node==="number"?node:-1}
+          {dialog === "Workbench" && <Workbench model={p} launch={plan=>{open("");book.launch.current(-1,plan)}} result={result} selected={typeof node==="number"?node:-1}
             apply={next=>{update(next,"domain");open("")}}
             accept={({model,data})=>{restore({project:model,data,run:studies.record(model,data)});open("")}}
           />}

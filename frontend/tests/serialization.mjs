@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { prepare, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+import { readFileSync } from "node:fs";
+import { importStudyYaml, exportStudyYaml, readPlan, prepare, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
 
 assert.equal(new Set(catalog.map(([name]) => name)).size, catalog.length);
 for (const [name] of catalog) {
@@ -40,6 +41,52 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   await assert.rejects(openArchive(new File([bytes],"invalid.ofem")), /ofem\/2/);
 }
 
+// Read candidate 1.0 artifacts without relying on the current catalog or writers.
+{
+  const base = new URL("../../tests/compatibility/v1.0/", import.meta.url);
+  for (const kind of ["section", "volume"]) {
+    const name = kind + ".ofem";
+    const archive = await openArchive(new File([readFileSync(new URL(name, base))], name));
+    assert.equal(archive.kind, kind);
+    assert.deepEqual(archive.model, archive.state.runs[0].project);
+    assert.equal(archive.state.runs[0].data.fields[0].unit, "K");
+  }
+  const bracket = readPlan(readFileSync(new URL("bracket.ofstudy", base), "utf8"));
+  assert.equal(bracket.method, "Topology optimization");
+  assert.equal(bracket.topology.fill, 40);
+  assert.equal(bracket.axes[0].count, 11);
+  const splitter = importStudyYaml(readFileSync(new URL("splitter.yaml", base), "utf8"));
+  assert.equal(splitter.source.workbench.kind, "ports");
+  assert.equal(splitter.metric, "Worst target miss (pp)");
+}
+
+// Exercise both catalog layouts with the same reader as user imports.
+{
+  const entries = JSON.parse(readFileSync(new URL("../src/generated-examples.json", import.meta.url)));
+  for (const {model, studies} of Object.values(entries)) {
+    for (const {id, plan} of studies) {
+      const loaded = importStudyYaml(exportStudyYaml({...plan, source:model}));
+      assert.deepEqual(importStudyYaml(exportStudyYaml(loaded)), loaded, id);
+    }
+  }
+  const file = new URL("../../examples/studies/adjoint-splitter.yml", import.meta.url);
+  const standalone = importStudyYaml(readFileSync(file, "utf8"));
+  assert.deepEqual(importStudyYaml(exportStudyYaml(standalone)), standalone);
+}
+
+// The guide download is a complete study, including the geometry.
+{
+  const file = new URL("../../docs/source/bracket-topology.yaml", import.meta.url);
+  const text = readFileSync(file, "utf8");
+  const plan = importStudyYaml(text);
+  assert.equal(plan.source.name, "Lightweight bracket");
+  assert.equal(plan.method, "Topology optimization");
+  assert.deepEqual(importStudyYaml(exportStudyYaml(plan)), plan);
+  assert.throws(() => importStudyYaml(text + "title: duplicate\n"), /unique keys/);
+  assert.throws(() => importStudyYaml(text + "extra: [&a value, *a]\n"));
+  assert.throws(() => importStudyYaml(text.replace("fill: 40", "fill: -1")));
+}
+
 // A legacy matching run stays current after the browser assigns solid IDs.
 {
   const model = preset("Twin bead capacitor");
@@ -53,14 +100,26 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
     options:{palette:"Auto"}, probes:[], hidden:[], quality:"wire", meshView:"Full mesh",
     report:[], study:{count:4}, position:0, level:0.5, low:0, high:1,
   };
-  async function reopen() {
-    const raw = new Blob([JSON.stringify({schema:"ofem/2",kind:"volume",model,state,saved:"2026-12-26",runtime:{studio:"x",engine:"y"}})]);
+  async function reopen(active = model) {
+    const raw = new Blob([JSON.stringify({schema:"ofem/2",kind:"volume",model:active,state,saved:"2026-12-26",runtime:{studio:"x",engine:"y"}})]);
     const bytes = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
     return openArchive(new File([bytes],"legacy.ofem"));
   }
   const archive = await reopen();
   assert.ok(archive.model.contacts.terminal.bodyId);
   assert.deepEqual(archive.model, archive.state.runs[0].project);
+  const legacy = preset("Lightweight bracket");
+  legacy.topology = {face:"z_max", flux:1e6, fill:35, radius:1, iterations:4};
+  delete legacy.complianceLoad;
+  const migrated = await reopen(legacy);
+  assert.equal(migrated.model.topology, undefined);
+  assert.deepEqual(migrated.state.runs, state.runs);
+  assert.equal(migrated.state.plans.length, 1);
+  const [study] = migrated.state.plans;
+  assert.equal(study.method, "Topology optimization");
+  assert.deepEqual(study.source, migrated.model);
+  assert.equal(study.topology.fill, 35);
+  assert.equal(study.axes[0].high, 4);
   data.volumes[0] = 0;
   await assert.rejects(reopen(), /Invalid tetrahedral mesh/);
   data.volumes[0] = 1/6;

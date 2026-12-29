@@ -1,0 +1,74 @@
+version: 1
+title: Bracket topology optimization
+method: Topology optimization
+axes:
+- key: Iteration budget
+  low: 0
+  high: 10
+  count: 11
+  spacing: Linear
+metric: Compliance (J)
+monitors:
+- Material fraction (%)
+- Compliance reduction (%)
+- Accepted design steps
+goal: Minimize
+target: 0
+constraint: ''
+direction: ≤
+limit: 0
+seed: 42
+draws: 12
+view:
+  mode: Field
+  field: Material fraction
+  camera: iso
+  display: Clip
+  axis: 1
+  position: 0.6
+  overlay: false
+topology:
+  fill: 40
+  radius: 1.1
+  face: z_max
+  flux: 1000000
+source:
+  format: 3
+  name: Lightweight bracket
+  size:
+  - 10
+  - 3
+  - 4
+  grid:
+  - 12
+  - 4
+  - 6
+  physics: solid
+  bg:
+    n: 1
+    loss: 0
+    k: 1.4
+    q: 0
+    sigma: 1
+    eps: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  pml: 0
+  wavelength: 1
+  solid:
+    young: 70
+    poisson: 0.3
+    contrast: 1
+    clamp: x_min
+    face: z_max
+    traction: -1
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 6
+  complianceLoad:
+    face: z_max
+    flux: 1000000.0

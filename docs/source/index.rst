@@ -22,6 +22,10 @@ Choose a starting point
      <a href="investigations.html"><img src="_static/investigation-capacitor.webp" alt="Electric field between spherical electrodes"><span>3D · Electrostatics</span><strong>Move two electrodes closer</strong>Compare the electric field at the center of the gap.</a>
    </nav>
 
+For a quick numerical check, :ref:`run the optical cavity <cavity-check>`
+and compare the transmitted power on two meshes. See :doc:`capabilities`
+to find which calculations run in Studio and which need Python.
+
 Build your own study
 --------------------
 

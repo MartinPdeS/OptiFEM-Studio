@@ -22,10 +22,13 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--example")
 parser.add_argument("--study")
+parser.add_argument("--check-studies", action="store_true", help="Run studies and verify sample counts without writing previews")
 parser.add_argument("--changed", action="store_true", help="Only render missing or changed captures")
 parser.add_argument("--part", type=int, default=0)
 parser.add_argument("--parts", type=int, default=1)
 args = parser.parse_args()
+if args.changed and args.check_studies:
+    parser.error("Choose either changed captures or the full study check")
 errors = []
 files = sorted(library.glob("*/example.yml"))
 matched = 0
@@ -34,7 +37,7 @@ with sync_playwright() as pw:
     for path in files[args.part :: args.parts]:
         item = yaml.safe_load(path.read_text())
         name = item["name"]
-        if args.study or (args.example and name != args.example):
+        if args.check_studies or args.study or (args.example and name != args.example):
             continue
         matched += 1
         receipt = path.parent / "capture.json"
@@ -125,6 +128,8 @@ with sync_playwright() as pw:
             if previous == dict(dashboard(study, model, image), samples=previous.get("samples")):
                 continue
         page = browser.new_page(viewport={"width": 1300, "height": 895})
+        issues = []
+        page.on("pageerror", lambda error, messages=issues: messages.append(str(error)))
         try:
             page.goto(f"http://127.0.0.1:{args.port}/?study=" + key)
             page.get_by_role("button", name="Start run").click(timeout=15000)
@@ -133,6 +138,12 @@ with sync_playwright() as pw:
             match = re.search(r"Completed (\d+) samples", status.inner_text())
             if not match:
                 raise ValueError(status.inner_text())
+            if args.check_studies:
+                expected = json.loads(receipt.read_text())["samples"]
+                if int(match[1]) != expected or issues:
+                    raise ValueError(f"{match[0]}, expected {expected}. Browser errors {issues}")
+                print("PASS", key, match[0], flush=True)
+                continue
             page.mouse.move(1, 1)
             page.wait_for_timeout(600)
             area = page.locator(".slot-grid:visible").first

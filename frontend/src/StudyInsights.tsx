@@ -7,6 +7,8 @@ import { studyLabels } from "./studyScale";
 const guidance: Record<Plan["method"], string> = {
   Sweep: "Follow one measurement across a range of input values.",
   "Design grid": "Test every combination of values and compare the results on a map.",
+  "Topology optimization": "Minimize compliance at a fixed material budget.",
+  "Port optimization": "Compare the adjoint design with its initial optical response.",
   Optimize: "Rank the sampled designs by your goal and constraint.",
   Sensitivity: "Estimate the slope from the two endpoints.",
   "Monte Carlo": "Sample the selected distributions. The seed reproduces the same inputs.",

@@ -1,4 +1,4 @@
-import { floorGrid } from "../vendor/scientific-studio";
+import { floorGrid, handleColors, registerPicker, wheelInput } from "../vendor/scientific-studio";
 import { frameVolume } from "./framing";
 import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
@@ -191,6 +191,7 @@ export function Cad(props: Props) {
 
     let copyOnMove = false;
     const transform = new TransformControls(cam, canvas);
+    transform.setColors(...handleColors);
     let dragging = false,
       edited = false;
     p.items.forEach((s, i) => {
@@ -828,12 +829,24 @@ export function Cad(props: Props) {
     canvas.addEventListener("pointerdown", startFace, true);
     canvas.addEventListener("pointerup", finishFace, true);
     canvas.addEventListener("pointercancel", finishFace, true);
+    const unregister=registerPicker(canvas,{
+      unit:"µm",
+      project:point=>{
+        const at=new T.Vector3(...point).project(cam);
+        return [(at.x+1)*canvas.clientWidth/2,(1-at.y)*canvas.clientHeight/2];
+      },
+      pick:e=>{
+        const sample=hit(e);
+        if(sample)return {point:sample.point.toArray()};
+      }
+    });
     canvas.ondblclick = (e) => {
       if (physics) {
         openSurface(e);
         return;
       }
       if (!editing || !body || hit(e)?.item !== selected) return;
+      rig.framePoint(body.center,size,Math.max(...body.size));
       const input = root
         .closest(".work3")
         ?.querySelector<HTMLInputElement>(
@@ -1130,6 +1143,7 @@ export function Cad(props: Props) {
       draw();
     };
     const orbit = bindOrbit(rig, cam, renderer, size, draw);
+    orbit.wheelInput=wheelInput;
     const workspace = root.closest(".work3");
     const previewMaterial = (event: Event) => {
       const ids = (event as CustomEvent<number[]>).detail;
@@ -1156,6 +1170,7 @@ export function Cad(props: Props) {
       canvas.removeEventListener("pointerdown", startFace, true);
       canvas.removeEventListener("pointerup", finishFace, true);
       canvas.removeEventListener("pointercancel", finishFace, true);
+      unregister();
       canvas.ondblclick = null;
       resize.disconnect();
       transform.removeEventListener("change", draw);

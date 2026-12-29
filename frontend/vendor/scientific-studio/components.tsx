@@ -1,4 +1,4 @@
-import { palettes, meshPresets } from "./index";
+import { palettes, meshPresets, meshAppearance, fieldDefaults, shellOpacity } from "./index";
 import { createPortal } from "react-dom";
 import {displayQuantity,parseQuantity} from "./index";
 import {useEffect,useMemo,useRef,useState,type Ref} from "react";
@@ -519,8 +519,8 @@ export function ViewportToolbar({
               key={axis}
               data-axis={axis}
               aria-label={label}
-              title={label}
-              data-help={label}
+              title={axis==="iso"?label+" · Shift-click for view options (Shift+V)":label}
+              data-help={axis==="iso"?label+" · Shift-click for view options (Shift+V)":label}
               onClick={() => focus(axis)}
             >
               {axis === "iso" ? (
@@ -1301,6 +1301,16 @@ export function PlaybackBar({controller,strip,recording=false,onEnd,children,pre
   );
 }
 
+export function PlaneOffset({position,minimum=0,span,unit,move}:{
+  position:number;minimum?:number;span:number;unit:string;move:(position:number)=>void;
+}){
+  return <>
+    <input aria-label="Plane position" data-help="Move the section along the selected normal, or Shift-drag up and down in the viewport."
+      type="range" min={minimum} max={1000} value={Math.round(position*1000)} onChange={e=>move(+e.target.value/1000)}/>
+    <span>{+((position-.5)*span).toPrecision(5)} {unit}</span>
+  </>;
+}
+
 export function PlanePlayer({axis,index,last,size,unit,offset,orient,seek,increment}: {
   axis:number; index:number; last:number; size:number; unit:string; offset:number;
   orient:(axis:number)=>void; seek:(index:number)=>void; increment?:number;
@@ -1341,32 +1351,58 @@ export type FieldAppearance = {
   transfer?: [number,number,number];
   cross?: boolean;
   normal?:PlaneNormal;
-  offset?:number;
   nestedLevels?: boolean;
   isolines?: boolean;
+  ghost?:boolean; shellOpacity?:number; overlay?:boolean; meshOpacity?:number; meshColor?:string;
+  contourLabels?:boolean; linked?:boolean; showMax?:boolean;
+  density?:number; animate?:boolean; arrows?:number; probeSeeds?:boolean;
+  paths?:boolean; sliceFlow?:boolean; local?:boolean;
+};
+type FieldObjects={
+  title:string; opacity:number; fade:(opacity:number)=>void;
+  items:{name:string;color:string;detail:string;visible:boolean}[];
+  toggle:(index:number|null,visible:boolean)=>void;
 };
 export type FieldControlsProps = {
   view: string;
   select: (view:FieldView)=>void;
   appearance: FieldAppearance;
   change: (patch:Partial<FieldAppearance>)=>void;
+  limits?:{low:number;high:number;manual:boolean;set:(bounds?:[number,number])=>void};
+  objects?:FieldObjects[];
   capabilities: {
     vectors?:boolean; displacement?:boolean; log?:boolean; signed?:boolean;
-    planeOffset?:boolean; oblique?:boolean; contours?:boolean; asinh?:boolean;
+    oblique?:boolean; contours?:boolean; asinh?:boolean;
+    mesh?:boolean; solids?:boolean; linked?:boolean; maximum?:boolean; light?:boolean;
+    arrows?:boolean; lines?:boolean; animate?:boolean; probes?:boolean;
+    surfaceRange?:boolean; flowName?:string;
   };
+  sampling?:{method:string;quadratic:boolean;set:(method:string)=>void};
+  phase?:{value:number;set:(value:number)=>void};
+  stream?:{mode:string;region:string;regions:string[];set:(mode:string,region:string)=>void};
   actions?:ReactNode;
-  children?:ReactNode;
+  mobility?:{value?:number;set:(value?:number)=>void};
+  nodalDifference?:boolean;
   settingsHost?:Element;
 };
 
 // Canvas implementations retain the native sample representation. The same
 // control tree drives both React editors and the standalone browser adapter.
-export function FieldControls({view,select,appearance,change,capabilities,actions,children,settingsHost}: FieldControlsProps) {
+export function FieldControls({view,select,appearance,change,capabilities,actions,mobility,nodalDifference,settingsHost,objects,limits,sampling,phase,stream}: FieldControlsProps) {
   const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
     key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
+  const scalar=view!=="Streamlines" && view!=="Deformation";
+  const mesh=capabilities.mesh && ["Slice","Clip","Surface","Deformation"].includes(view);
+  const solids=capabilities.solids && ["Slice","Isosurface","Streamlines"].includes(view);
+  const style=meshAppearance(!!capabilities.light);
+  const opacity=appearance.meshOpacity??style.meshOpacity;
+  const toggle=(key:keyof FieldAppearance,label:string)=><label>{label}
+    <input type="checkbox" checked={!!appearance[key]} onChange={e=>change({[key]:e.target.checked})}/>
+  </label>;
   const controls=<>
     <PlotSettingsHeading/>
-    <div className="viewport-appearance" id="colorTools">
+    <div className="studio-field-settings" id="colorTools">
+    <details open><summary>Appearance</summary><div className="viewport-appearance">
       <label>Palette
         <select id="palette" aria-label="Palette" disabled={capabilities.signed}
           value={capabilities.signed?"Balance":appearance.palette} onChange={event=>change({palette:event.target.value})}>
@@ -1381,18 +1417,69 @@ export function FieldControls({view,select,appearance,change,capabilities,action
           {capabilities.asinh && <option value="asinh">Asinh</option>}
         </select>
       </label>
+      {limits&&<label>Manual limits<input type="checkbox" checked={limits.manual}
+        onChange={e=>limits.set(e.target.checked?[limits.low,limits.high]:undefined)}/></label>}
+      {limits?.manual&&(["Minimum","Maximum"] as const).map((text,i)=>
+        <label key={text}>{text}<input type="number" step="any" key={i?limits.high:limits.low}
+          aria-label={text+" color limit"} defaultValue={i?limits.high:limits.low}
+          onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur()}}
+          onBlur={e=>{
+            const value=e.target.valueAsNumber;
+            const low=i?limits.low:value,high=i?value:limits.high;
+            if(Number.isFinite(value)&&high>low&&(appearance.mapping!=="log"||low>0)){
+              if(capabilities.signed&&value!==0)limits.set([-Math.abs(value),Math.abs(value)]);
+              else if(!capabilities.signed)limits.set([low,high]);
+              else e.target.value=String(i?limits.high:limits.low);
+            }
+            else e.target.value=String(i?limits.high:limits.low);
+          }}/></label>)}
+      {capabilities.surfaceRange&&view==="Surface"&&toggle("local","Surface range")}
+    </div></details>
+    {(mesh||solids||!!objects?.length)&&<details open><summary>Geometry</summary><div className="viewport-appearance">
+      {mesh&&toggle("overlay","Mesh overlay")}
+      {mesh&&appearance.overlay&&<>
+        <label>Mesh opacity<input type="range" min="0" max="1" step=".01" value={opacity} onChange={e=>change({meshOpacity:+e.target.value})}/></label>
+        <label>Edge color<input type="color" aria-label="Mesh edge color" value={appearance.meshColor??style.meshColor}
+          onChange={e=>change({meshColor:e.target.value})}/></label>
+        <button type="button" onClick={()=>change({meshColor:undefined,meshOpacity:undefined})}>Reset mesh style</button>
+      </>}
+      {solids&&toggle("ghost","Transparent solids")}
+      {solids&&appearance.ghost&&<label>Shell opacity<input type="range" min=".01" max=".95" step=".01"
+        value={appearance.shellOpacity??shellOpacity(view)} onChange={e=>change({shellOpacity:+e.target.value})}/></label>}
+      {objects?.map((group,i)=><details key={i} className="field-objects"><summary>{group.title} · {group.items.filter(item=>item.visible).length}/{group.items.length}</summary>
+        <label>All geometry<input type="checkbox" checked={group.items.every(item=>item.visible)}
+          ref={node=>{if(node)node.indeterminate=group.items.some(item=>item.visible)&&group.items.some(item=>!item.visible)}}
+          onChange={e=>group.toggle(null,e.target.checked)}/></label>
+        {!solids&&<label>Object opacity<input type="range" min=".05" max="1" step=".05" value={group.opacity} onChange={e=>group.fade(+e.target.value)}/></label>}
+        {group.items.map((item,k)=><label key={k} title={item.detail}><span style={{borderLeft:"3px solid "+item.color,paddingLeft:6}}>{item.name}</span>
+          <input type="checkbox" aria-label={item.name} checked={item.visible} onChange={e=>group.toggle(k,e.target.checked)}/></label>)}
+      </details>)}
+    </div></details>}
+    <details open className="field-visual"><summary>Visualization</summary><div className="viewport-appearance">
+      {sampling&&<label>Sampling<select value={sampling.method} onChange={e=>sampling.set(e.target.value)}>
+        {sampling.quadratic&&<option value="quadratic">Quadratic · by material</option>}
+        <option value="material">By material</option><option value="raw">Raw elements</option><option value="nodal">Smooth across all</option>
+      </select></label>}
+      {phase&&<label>Phase · {phase.value}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase.value} onChange={e=>phase.set(+e.target.value)}/></label>}
+      {stream&&<>
+        <label>Flow<select value={stream.mode} onChange={e=>stream.set(e.target.value,stream.region)}>
+          <option>Arrows</option><option>Streamlines</option></select></label>
+        <label>Region<select value={stream.region} onChange={e=>stream.set(stream.mode,e.target.value)}>
+          <option value="all">Whole sample</option>{stream.regions.map((text,i)=><option key={i} value={i}>{text}</option>)}</select></label>
+      </>}
+      {capabilities.flowName && view==="Surface"&&toggle("paths",capabilities.flowName+" lines")}
+      {capabilities.lines&&capabilities.probes&&toggle("probeSeeds","Seed at probes")}
+      {capabilities.lines&&!(capabilities.probes&&appearance.probeSeeds)&&<label>Line density<select value={appearance.density??fieldDefaults.density} onChange={e=>change({density:+e.target.value})}>
+        <option value={4}>Low</option><option value={6}>Medium</option><option value={9}>High</option></select></label>}
+      {view==="Streamlines"&&capabilities.animate&&toggle("animate","Animate direction")}
+      {view==="Slice"&&capabilities.linked&&toggle("linked","Linked section")}
       {view==="Slice" && <>
+
         <label id="sliceBox">Three planes<input type="checkbox" checked={!!appearance.cross}
           disabled={!!appearance.normal} onChange={e=>change({cross:e.target.checked})}/></label>
-        {capabilities.contours && <label>Isolines<input type="checkbox" checked={!!appearance.isolines}
-          onChange={e=>change({isolines:e.target.checked})}/></label>}
       </>}
       {capabilities.oblique && ["Slice","Clip","Volume"].includes(view) && <>
         <PlaneControl normal={appearance.normal} set={normal=>change({normal,cross:false})}/>
-        {appearance.normal && capabilities.planeOffset && <label>Plane position
-          <input type="range" min={0} max={1} step={.001} value={appearance.offset??.5}
-            onChange={event=>change({offset:+event.target.value})}/>
-        </label>}
       </>}
       {view==="Isosurface" && <label>Three levels<input type="checkbox" checked={!!appearance.nestedLevels}
         onChange={e=>change({nestedLevels:e.target.checked})}/></label>}
@@ -1407,8 +1494,30 @@ export function FieldControls({view,select,appearance,change,capabilities,action
             }}/>
         </label>)}
       </>}
+      {mobility&&<>
+        <label data-help="Steady drift from seeds at mobility × field. Playback is rescaled.">Trace positive charges
+          <input type="checkbox" checked={!!mobility.value} onChange={e=>mobility.set(e.target.checked?1e-4:undefined)}/>
+        </label>
+        {mobility.value&&<label>Mobility (m²/V·s)
+          <input type="number" step="any" min={1e-12} max={1e4} defaultValue={mobility.value}
+            onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur()}}
+            onBlur={e=>{if(e.target.validity.valid&&e.target.value)mobility.set(e.target.valueAsNumber);else e.target.value=String(mobility.value)}}/>
+        </label>}
+      </>}
+      {nodalDifference&&<p>Subtract compares nodal averages.</p>}
+    </div></details>
+    {scalar&&(capabilities.maximum||view==="Slice"&&(capabilities.contours||capabilities.arrows||capabilities.flowName))&&
+      <details open><summary>Annotations</summary><div className="viewport-appearance">
+        {capabilities.maximum&&toggle("showMax","Domain maximum")}
+        {view==="Slice"&&capabilities.contours&&<>
+          {toggle("isolines","Isolines")}
+          {appearance.isolines&&toggle("contourLabels","Label isolines")}
+        </>}
+        {view==="Slice"&&capabilities.flowName&&toggle("sliceFlow",capabilities.flowName+" lines")}
+        {view==="Slice"&&capabilities.arrows&&<label>Direction arrows<select value={appearance.arrows??0} onChange={e=>change({arrows:+e.target.value})}>
+          <option value={0}>Off</option><option value={6}>Sparse</option><option value={12}>Normal</option><option value={18}>Dense</option></select></label>}
+      </div></details>}
     </div>
-    {children}
   </>;
   return <>
     <FieldViews choices={choices.map(key=>({label:key,help:fieldViews[key],active:key===view,run:()=>select(key)}))}/>
@@ -1508,6 +1617,18 @@ export function ScientificViewport({id,className="",tools,scene,scale,playback,a
 }
 
 export function projectAxes(svg:SVGSVGElement,right:number[],down:number[]) {
+  const signs=right.map((_,i)=>{
+    const a=(i+1)%3,b=(i+2)%3;
+    return down[a]*right[b]-right[a]*down[b]<0?-1:1;
+  });
+  svg.querySelectorAll("polygon").forEach((face,i)=>{
+    const corners=[[1,1],[-1,1],[-1,-1],[1,-1]];
+    face.setAttribute("points",corners.map(([u,v])=>{
+      const c=[...signs];
+      c[(i+1)%3]*=u;c[(i+2)%3]*=v;
+      return [right,down].map(row=>12*row.reduce((sum,n,k)=>sum+n*c[k],0)).join(",");
+    }).join(" "));
+  });
   svg.querySelectorAll("g").forEach((group,i)=>{
     const x=right[i],y=down[i];
     group.setAttribute("visibility",Math.hypot(x,y)<.25?"hidden":"visible");
@@ -1524,6 +1645,8 @@ export function ViewAxes({axes,focus}:{axes?:Ref<SVGSVGElement>;focus?:(axis:str
       <line stroke="currentColor" strokeWidth="1.6"/>
       <text textAnchor="middle" dominantBaseline="central">{axis}</text>
     </g>)}
+    {focus&&["X","Y","Z"].map((axis,i)=><polygon key={"face"+axis} fill={["#f0747e","#35c79c","#629fff"][i]}
+      onClick={e=>focus((e.shiftKey?"-":"")+axis)}><title>{axis} view · Shift for opposite</title></polygon>)}
     <circle r="3" fill="var(--mute)" onClick={focus?()=>focus("Iso"):undefined}/>
   </svg>;
 }

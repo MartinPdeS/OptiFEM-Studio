@@ -16,11 +16,11 @@ OptiFEM-Studio
 **Draw a device, solve its fields and explore how the design changes the result.**
 OptiFEM Studio is a local, browser-based finite element workspace for
 photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-**112 gallery examples** or take your own 2D drawing or 3D model into
+**113 examples and 32 studies** or take your own 2D drawing or 3D model into
 a parameter study. The open-source
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
-`Documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ · `Example gallery <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `Study builder <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
+`Documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ · `Example gallery <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `Capabilities and limits <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/capabilities.html>`__ · `Study builder <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
 
 |mps-docs| |mps-python|
 
@@ -46,6 +46,22 @@ The study links below use port 8050. If you start Studio with
 ``OptiFEM-Studio --port 8051``, use that port in the links too.
 Press Ctrl+C in the terminal to stop the server.
 
+Check your first optical solve
+------------------------------
+
+Open the `EME cavity <http://127.0.0.1:8050/?example=EME%20cavity>`__
+and choose **Run study**. The map shows a mode inside the cavity.
+The curves show how much power leaves each end as the cavity length changes.
+
+At **3 µm** and **1550 nm**, the default single-mode calculation gives
+about **90.14% transmission** and **9.86% reflection**. Choose **Pin profile**,
+double **Resolution** from 12 to 24 and run again. Compare the curves
+and check that the two power fractions sum to one in **Export CSV**.
+
+The `cavity walkthrough <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/presets.html#explore-a-cavity>`__
+explains why power balance alone cannot establish accuracy. For a 3D solve,
+start with the `microbridge <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/getting_started.html>`__.
+
 From a model to a design
 ------------------------
 
@@ -54,12 +70,17 @@ physics, saved studies and results. Right-click a part to create a named
 selection. Use **Compare models and fields** to align two solves, share
 a color scale or save a view in the **Plot library** for a study.
 
-* `Heat sink design <http://127.0.0.1:8050/?volume&example=Heat%20sink%20design>`__
+**Solve** evaluates the current model. Use **Create study** to vary
+inputs, optimize material or compare designs. For example, open the
+`Lightweight bracket <http://127.0.0.1:8050/?volume&example=Lightweight%20bracket>`__
+to inspect its displacement under load. Then run its
+`topology study <http://127.0.0.1:8050/?study=bracket-topology>`__
+to see where material contributes most to stiffness.
+
+* `Heat sink topology <http://127.0.0.1:8050/?study=sink-topology>`__
   distributes conductive material under a 40% volume budget.
-* `Lightweight bracket <http://127.0.0.1:8050/?volume&example=Lightweight%20bracket>`__
-  minimizes linear elastic compliance under a transverse load.
-* `Wavelength demultiplexer <http://127.0.0.1:8050/?example=Wavelength%20demultiplexer>`__
-  and `Broadband mode splitter <http://127.0.0.1:8050/?example=Broadband%20mode%20splitter>`__
+* `Wavelength demultiplexer <http://127.0.0.1:8050/?study=demultiplexer-ports>`__
+  and `Broadband mode splitter <http://127.0.0.1:8050/?study=broadband-ports>`__
   optimize two output powers. Check the reported target misses before using
   a layout. Both grids participate in these optimizations.
 * `Two-stream mixer <http://127.0.0.1:8050/?study=mixer-design>`__,
@@ -304,7 +325,8 @@ shows how to replay a run and compare solvers in Python.
 
 **For photonic inverse design**, draw a design layer and open
 **Workbench → Port design** in the 2D editor. Set the desired output
-mode powers and choose **Optimize ports**. The reciprocal adjoint
+mode powers and choose **Open study**. Set **Design steps**, then
+choose **Open study → Start run**. The reciprocal adjoint
 guides the material distribution. Check both the target error and the
 change in power when the mesh is refined with permittivity held fixed.
 See the `two-mode design guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/workbench.html#design-a-two-mode-device>`__
@@ -320,7 +342,9 @@ domain to check sensitivity to the outer boundary.
 
 The `OptiFEM benchmark repository <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
 publishes the test inputs, limits and measurements. The following
-snapshot covers **OptiFEM 0.34.0**. Studio 0.35 uses the 0.39 engine series.
+snapshot covers **OptiFEM 0.34.0**. Studio 0.37.1 requires the 0.39 engine series.
+For a new 3D run, record the mesh size, assembly time, solve time and
+peak memory separately. See the `resource guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/resources.html>`__.
 
 .. list-table::
    :header-rows: 1
@@ -350,9 +374,9 @@ Explore the example gallery
    :alt: Studio gallery with computed fields in two and three dimensions
    :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html
 
-Browse the `OptiFEM Examples catalog <https://github.com/MartinPdeS/OptiFEM-Examples/tree/v0.35.0>`__
-for 112 editable models, 28 study dashboards and their validation records.
-Studio includes this snapshot for offline use.
+Studio bundles the `example definitions <https://github.com/MartinPdeS/OptiFEM-Studio/tree/master/examples>`__
+for offline use. The separate `OptiFEM Examples catalog <https://github.com/MartinPdeS/OptiFEM-Examples>`__
+can change independently. Use the bundled inputs to reproduce a gallery result.
 
 **Follow a particle through a flow cell.** Open **Particle flow cell**
 and choose **Solve**. Change the inlet speed and compare detector arrival
@@ -500,9 +524,16 @@ Save and share your work
 * **Project** (``.ofem``) saves the model, project studies and any
   included solution fields. Studio cannot import COMSOL projects.
 * **Export study** (``.ofstudy``) shares the setup, parameter bounds and
-  monitors. Choose **Import study** on the home page to run it elsewhere.
+  monitors. Choose **YAML** for an editable text version. **Import study**
+  accepts ``.ofstudy``, ``.yaml`` and ``.yml`` files.
 * **Export CSV** saves computed readings in their original sample order.
   Send it alongside the study file so others can compare their run with yours.
+
+**Before upgrading**, keep a copy of your projects and record the Studio
+and OptiFEM versions used to solve them. The current browser and batch
+readers require ``ofem/2``. Keep the original environment available for
+older archives. See the `project file guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/workspace.html>`__
+for saved fields, recovery and size limits.
 
 Contributing
 ------------

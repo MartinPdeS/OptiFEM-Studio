@@ -494,11 +494,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result=result,
     )
     design = project.get("topology")
-    if design is not None:
+    forward = project.get("complianceLoad")
+    if design is not None or forward is not None:
         from OptiFEM.device_physics import compliance_design
 
+        settings = design if design is not None else forward
         if (
-            not isinstance(design, dict)
+            not isinstance(settings, dict)
             or mode not in ("solid", "heat")
             or solids
             or any(project.get(k) for k in ("equations", "transient", "structural", "deposition"))
@@ -509,14 +511,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError("Disable contact and prestress for compliance design.")
         if not solid and (project.get("contacts") or project["bg"]["q"]):
             raise ValueError("Use a full-face sink and zero internal heating for heat sink design.")
-        density, response, history, error = compliance_design(
+        loads = dict(
             mesh=mesh,
-            face=solid["face"] if solid else design["face"],
+            face=solid["face"] if solid else settings["face"],
             fixed=solid["clamp"] if solid else project["sink"],
             intensity=(
                 _number(value=solid["traction"], low=-1e6, high=1e6) * 1e6
                 if solid
-                else _number(value=design["flux"], low=1e-8, high=1e15)
+                else _number(value=settings["flux"], low=1e-8, high=1e15)
             ),
             coefficient=(
                 _number(value=solid["young"], low=1e-9, high=1e6) * 1e9
@@ -524,21 +526,44 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 else _number(value=project["bg"]["k"], low=1e-9, high=1e9)
             ),
             poisson=_number(value=solid["poisson"], low=-0.99, high=0.49) if solid else None,
-            fill=_number(value=design["fill"], low=1, high=99) / 100,
-            radius=_number(value=design["radius"], low=1e-8, high=1e5) * 1e-6,
-            iterations=design["iterations"],
-            progress=progress,
         )
-        display(name="Material fraction", unit="%", values=density * 100)
         metrics = result["metrics"]
-        metrics.extend(
-            [
-                ["Material fraction (%)", float(np.average(density, weights=mesh.measures) * 100)],
-                ["Compliance reduction (%)", float(100 * (1 - history[-1] / history[0]))],
-                ["Seed gradient max absolute error", error],
-                ["Accepted design steps", len(history) - 1],
-            ]
-        )
+        if design is None or design.get("iterations") == 0:
+            from OptiFEM.device_physics import plane_load
+            from OptiFEM.material_design import material_response
+
+            if loads["face"] == loads["fixed"]:
+                raise ValueError("Select distinct loaded and fixed faces.")
+            normal, area = plane_load(mesh, loads["face"])
+            load = loads["intensity"] * (area[:, None] * normal if solid else area)
+            fraction = 1.0 if design is None else _number(value=design["fill"], low=1, high=99) / 100
+            density = np.full(len(mesh.cells), fraction)
+            response = material_response(
+                space=mesh,
+                fixed=loads["fixed"],
+                load=load,
+                poisson=loads["poisson"],
+                coefficient=loads["coefficient"] * (0.01 + 0.99 * density**3),
+            )
+            history = [1.0]
+        else:
+            density, response, history, error = compliance_design(
+                **loads,
+                fill=_number(value=design["fill"], low=1, high=99) / 100,
+                radius=_number(value=design["radius"], low=1e-8, high=1e5) * 1e-6,
+                iterations=design["iterations"],
+                progress=progress,
+            )
+            metrics.append(["Seed gradient max absolute error", error])
+        if design is not None:
+            display(name="Material fraction", unit="%", values=density * 100)
+            metrics.extend(
+                [
+                    ["Material fraction (%)", float(np.average(density, weights=mesh.measures) * 100)],
+                    ["Compliance reduction (%)", float(100 * (1 - history[-1] / history[0]))],
+                    ["Accepted design steps", len(history) - 1],
+                ]
+            )
         if solid:
             motion = response.state * 1e9
             magnitude = np.linalg.norm(motion, axis=1)
@@ -557,10 +582,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         return result
 
     if mode in ("fluid", "solid"):
-        try:
-            from OptiFEM.device_physics import flow_volume, loaded_solid
-        except ImportError as error:
-            raise ValueError("Update the OptiFEM engine to use 3D flow and finite strain.") from error
+        from OptiFEM.device_physics import flow_volume, loaded_solid
+
         controls = project.get(mode)
         if (
             not isinstance(controls, dict)
@@ -1044,37 +1067,34 @@ def _solve_ports(*, context: _VolumeStudy, guided, index, layers, loss, network,
         if faces is None:
             device = MaxwellVolume(mesh=mesh, port_axis=2, permittivity=settings["permittivity"])
         else:
-            try:
-                apertures = []
-                patches = project.get("portPatches", {})
-                if not isinstance(patches, dict) or set(patches) - set(faces):
-                    raise ValueError("Check guided port patch assignments.")
-                regions = [item["name"] for item in project["items"] if item["op"] == "layer"]
-                for face in faces:
-                    ids = mesh.face_indices(name=face)
-                    if face in patches:
-                        name = patches[face]
-                        if not isinstance(name, str) or regions.count(name) != 1:
-                            raise ValueError(f"Choose one uniquely named solid touching {face}.")
-                        region = mesh.cells[labels == regions.index(name) + 1]
-                        # Match entire exterior triangles, including the diagonal on a split quad.
-                        candidates = set(map(tuple, np.sort(mesh.boundary_facets[ids], axis=1)))
-                        owned = set()
-                        for corner in range(4):
-                            owned.update(
-                                candidates.intersection(map(tuple, np.sort(np.delete(region, corner, axis=1), axis=1)))
-                            )
-                        ids = ids[[tuple(row) in owned for row in np.sort(mesh.boundary_facets[ids], axis=1)]]
-                        if not len(ids):
-                            raise ValueError(f"{name} has no exterior aperture on {face}.")
-                    apertures.append(ids)
-                device = MaxwellVolume(
-                    mesh=mesh,
-                    port_faces=apertures,
-                    permittivity=settings["permittivity"],
-                )
-            except TypeError as error:
-                raise ValueError("Update the OptiFEM engine to choose guided port faces.") from error
+            apertures = []
+            patches = project.get("portPatches", {})
+            if not isinstance(patches, dict) or set(patches) - set(faces):
+                raise ValueError("Check guided port patch assignments.")
+            regions = [item["name"] for item in project["items"] if item["op"] == "layer"]
+            for face in faces:
+                ids = mesh.face_indices(name=face)
+                if face in patches:
+                    name = patches[face]
+                    if not isinstance(name, str) or regions.count(name) != 1:
+                        raise ValueError(f"Choose one uniquely named solid touching {face}.")
+                    region = mesh.cells[labels == regions.index(name) + 1]
+                    # Match entire exterior triangles, including the diagonal on a split quad.
+                    candidates = set(map(tuple, np.sort(mesh.boundary_facets[ids], axis=1)))
+                    owned = set()
+                    for corner in range(4):
+                        owned.update(
+                            candidates.intersection(map(tuple, np.sort(np.delete(region, corner, axis=1), axis=1)))
+                        )
+                    ids = ids[[tuple(row) in owned for row in np.sort(mesh.boundary_facets[ids], axis=1)]]
+                    if not len(ids):
+                        raise ValueError(f"{name} has no exterior aperture on {face}.")
+                apertures.append(ids)
+            device = MaxwellVolume(
+                mesh=mesh,
+                port_faces=apertures,
+                permittivity=settings["permittivity"],
+            )
         channels = device.ports(wavelength=settings["wavelength"])
         launch = project["guidedMode"] - 1
         if launch >= channels.left_count:
@@ -1278,11 +1298,6 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         backend=None if backend == "direct" else backend, precision="mixed" if backend == "metal" else "float64"
     )
     if backend == "schwarz":
-        from OptiFEM import SchwarzSolver
-        from inspect import signature
-
-        if "coarse" not in signature(SchwarzSolver).parameters:
-            raise ValueError("Update OptiFEM for two-level Schwarz or choose CPU CG.")
         compute.update(backend="cpu", preconditioner="schwarz")
     bias = None
     solve_start = perf_counter()
@@ -1356,10 +1371,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
 
     ac = project.get("ac")
     if ac is not None:
-        try:
-            from OptiFEM.field_loads import ac_conduction
-        except ImportError as exc:
-            raise ValueError("AC heating requires an OptiFEM build with field loads.") from exc
+        from OptiFEM.field_loads import ac_conduction
 
         axis = project["electrodes"]
         if axis not in ("x", "y", "z"):

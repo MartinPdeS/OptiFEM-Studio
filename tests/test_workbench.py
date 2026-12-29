@@ -78,3 +78,22 @@ def test_invalid_port_plan(router, key, value):
     router["workbench"][key] = value
     with pytest.raises(ValueError):
         calculate(project=router, solve=True)
+
+
+def test_ports_forward_and_study_seed(router, monkeypatch):
+    """The drawn layout uses one wavelength and the study owns the design seed."""
+    import OptiFEM as fem
+
+    router["workbench"]["steps"] = 0
+    with monkeypatch.context() as patch:
+        patch.setattr(fem, "PortOptimizer", None)
+        patch.setitem(router["workbench"], "end", 900)
+        patch.setitem(router["workbench"], "region", "deleted")
+        data = calculate(project=router, solve=True)
+    assert [f["name"] for f in data["fields"]] == ["|Ez|", "Relative permittivity"]
+    assert dict(data["observables"])["Power defect"] < 1e-8
+    router["workbench"]["designSample"] = True
+    seed = calculate(project=router, solve=True)
+    metrics = dict(seed["observables"])
+    assert metrics["Initial loss"] == metrics["Final loss"]
+    assert metrics["Mean fill (%)"] == pytest.approx(37)

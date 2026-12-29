@@ -1,4 +1,4 @@
-"""Optional local Studio workspace and chart checks."""
+"""Local Studio workspace and chart checks."""
 
 from unittest.mock import patch
 import numpy as np
@@ -8,8 +8,6 @@ from optifem_studio.studio import main, _simulate, _figures, create_app, _valida
 
 def test_local_dashboard():
     """Request the layout and compare the probe and raster data."""
-    pytest.importorskip("fastapi")
-    pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
 
     client = TestClient(create_app())
@@ -17,6 +15,8 @@ def test_local_dashboard():
     assert client.get("/examples").status_code == 200
     for asset in ("app.css", "app.js", "favicon.svg", "logo-light.svg", "logo-dark.svg"):
         assert client.get("/assets/" + asset).status_code == 200
+    devices = client.get("/api/devices").json()
+    assert devices["materialResponse"] and devices["projectedDesign"]
     settings = client.get("/api/examples").json()["EME cavity"]["settings"]
     response = client.post("/api/section/preset", json={"optifem": 1, "settings": settings})
     assert len(response.json()["profile"]["curves"][0]["x"]) == 101
@@ -38,7 +38,6 @@ def test_cavity_preset():
 @pytest.mark.parametrize(("arguments", "port"), [([], 8050), (["--port", "8051"], 8051)])
 def test_studio_command(arguments, port):
     """Keep the CLI on the loopback interface even with a custom port."""
-    pytest.importorskip("uvicorn")
     with patch("uvicorn.run") as run, patch("sys.argv", ["OptiFEM", *arguments]), patch("optifem_studio.studio.create_app") as create:
         main()
         run.assert_called_once_with(create.return_value, host="127.0.0.1", port=port, ws="websockets-sansio", access_log=False)
@@ -66,6 +65,9 @@ def test_studio_project():
     """Accept the full JSON schema and reject untrusted or incompatible inputs."""
     settings = dict.fromkeys(_INPUTS, 1)
     settings.update(preset="Pockels strip", symmetry="Full domain", gap=-5, r11=16.5)
+    for invalid in ({"optifem": 1}, {"optifem": True, "settings": settings}, {"optifem": 0, "settings": settings}):
+        with pytest.raises(ValueError):
+            _validate_project(data=invalid)
     for changes in ({}, {"r11": float("inf")}, {"unknown": 2}, {"symmetry": "Ex parity"}, {"gap": True}, {"height": None}):
         data = {"optifem": 1, "settings": settings | changes}
         if changes:

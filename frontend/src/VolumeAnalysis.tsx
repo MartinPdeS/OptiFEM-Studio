@@ -1,4 +1,4 @@
-import { PlanePlayer, ThresholdSlider } from "../vendor/scientific-studio/components";
+import { PlaneOffset, PlanePlayer, ThresholdSlider } from "../vendor/scientific-studio/components";
 import { useMemo } from "react";
 import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
@@ -90,22 +90,8 @@ export function VolumeAnalysis({ state }: { state: Props }) {
               {a.toUpperCase()}
             </button>
           ))}
-          <input
-            aria-label="Plane position"
-            data-help="Move the section along the selected normal, or Shift-drag up and down in the viewport."
-            type="range"
-            min={view === "Clip" || view === "Mesh" ? 1 : 0}
-            max={1000}
-            value={sample}
-            onChange={(e) => move(+e.target.value / 1000)}
-          />
-          <span>
-            {numeric(
-              (sample / 1000 - 0.5) *
-                (cutNormal ? cutNormal.reduce((sum, n, i) => sum + Math.abs(n) * p.size[i], 0) : p.size[axis]),
-            )}{" "}
-            µm
-          </span>
+          <PlaneOffset position={sample/1000} move={move} minimum={view==="Clip"||view==="Mesh"?1:0}
+            span={cutNormal?cutNormal.reduce((sum,n,i)=>sum+Math.abs(n)*p.size[i],0):p.size[axis]} unit="µm"/>
         </div>
       )}
       {["Isosurface", "Volume"].includes(view) && field && (

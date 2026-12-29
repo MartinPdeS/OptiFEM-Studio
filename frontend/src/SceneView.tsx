@@ -1,4 +1,4 @@
-import { floorGridLayers } from "../vendor/scientific-studio";
+import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
 import { frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
@@ -42,6 +42,7 @@ export function SceneView({
     draw?: (a: Vec, b: Vec, done: boolean) => void;
     move: (index: number, point: Vec) => void;
     outline?: Vec[];
+    clipRegion?: boolean;
   };
 }) {
   const anchor = useRef(meshAnchor);
@@ -243,7 +244,7 @@ export function SceneView({
       });
       draw();
     };
-    const pick = (event: MouseEvent) => {
+    const pick = (event: {clientX:number;clientY:number}) => {
       if(motion.current)return;
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(
@@ -321,6 +322,22 @@ export function SceneView({
       }
       return { x, y, z, data: { type: layer.type, meta: layer.meta }, value, label };
     };
+    viewport.orbit.wheelInput=wheelInput;
+    const unregister=registerPicker(canvas,{
+      unit:"µm",
+      project:point=>{
+        const at=new T.Vector3(...point).project(camera);
+        return [(at.x+1)*canvas.clientWidth/2,(1-at.y)*canvas.clientHeight/2];
+      },
+      pick:e=>{
+        const sample=pick(e);
+        if(sample)return {point:[sample.x,sample.y,sample.z],label:sample.label};
+      }
+    });
+    canvas.ondblclick=e=>{
+      const sample=pick(e);
+      if(sample)rig.framePoint([sample.x,sample.y,sample.z],size,size/3);
+    };
     // Capture on the persistent host so a redraw can replace the picked marker.
     let drag: { id: number; pin: number; origin: Vec; x: number; y: number } | undefined;
     const begin = (e: PointerEvent) => {
@@ -338,8 +355,22 @@ export function SceneView({
     };
     const track = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const done = e.type === "pointerup",
-        hit = pick(e);
+      const done = e.type === "pointerup";
+      let hit = pick(e);
+      // A cursor-anchored zoom can leave the release point just outside
+      // the slice. Intersect the drag with its boundary to subpixel accuracy.
+      if (!hit && done && drag.pin < 0 && actions.current?.clipRegion) {
+        const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+        let inside = 0, outside = 1;
+        while ((outside-inside)*Math.hypot(dx,dy) > .25) {
+          const t = (outside+inside)/2;
+          const sample = pick({clientX:drag.x+t*dx,clientY:drag.y+t*dy});
+          if (sample) {
+            inside = t;
+            hit = sample;
+          } else outside = t;
+        }
+      }
       if (hit) {
         const point: Vec = [hit.x, hit.y, hit.z];
         if (drag.pin >= 0) {
@@ -425,6 +456,8 @@ export function SceneView({
       scope?.removeEventListener("trace-point",highlight);
       dot.remove();
       tooltip.remove();
+      unregister();
+      canvas.ondblclick=null;
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
   }, [rig, size, comparison, perspective]);

@@ -236,7 +236,7 @@ export function DevicePhysics({ p, edit }: Editor) {
   return (
     <>
       <Group name="Mechanical analysis">
-        {(!p.topology || s.modalDensity !== undefined) && (
+        {(!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
           <Check
             label="Linear prestress and modes"
             value={s.modalDensity !== undefined}
@@ -299,7 +299,7 @@ export function DevicePhysics({ p, edit }: Editor) {
             })
           }
         />
-        {!p.topology && s.modalDensity === undefined && (
+        {!(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
           <NumberBox
             label="Load steps"
             min={1}
@@ -314,7 +314,7 @@ export function DevicePhysics({ p, edit }: Editor) {
           />
         )}
       </Group>
-      {(!p.topology || !!s.stop) && s.modalDensity === undefined && (
+      {(!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (
         <Group name="Frictionless contact">
           <Choice
             label="Rigid stop"
@@ -411,7 +411,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
     );
   if (!s) return null;
   return (
-    <Group name={s.modalDensity || p.topology ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group name={s.modalDensity || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
         label="Young modulus"
         unit="GPa"

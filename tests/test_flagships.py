@@ -10,8 +10,6 @@ from fastapi.testclient import TestClient
 from optifem_studio.flagships import STUDIES, run_flagship, export_study
 from optifem_studio.studio import create_app
 
-pytest.importorskip("OptiFEM.engineering")
-
 
 @pytest.mark.parametrize("name", STUDIES)
 def test_reference_and_history(name):

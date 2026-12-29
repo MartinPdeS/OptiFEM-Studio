@@ -3,11 +3,9 @@
 from fastapi.testclient import TestClient
 import numpy as np
 import pytest
-import OptiFEM as fem
 from optifem_studio.inverse import inverse_report
 from optifem_studio.studio import create_app
 
-pytestmark = pytest.mark.skipif(not hasattr(fem, "material_response"), reason="Requires material adjoints")
 design = dict(fill=40, margin=1, radius=1, bias=10, iterations=5, target=3)
 
 
@@ -59,7 +57,6 @@ def test_bad_inputs(key, value):
 
 
 def test_regulated_design():
-    pytest.importorskip("OptiFEM.topology")
     options = dict(design, kind="thermal", sharpness=2, feedback=50, partitions=4)
     result = inverse_report(project=options)
     assert result["materialFraction"] == pytest.approx(0.4)

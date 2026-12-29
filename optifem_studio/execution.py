@@ -4,17 +4,15 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from collections.abc import Mapping
 import json
-from pathlib import Path
 from time import perf_counter
 
 import OptiFEM
 
 from ._version import __version__
+from ._formats import CONTRACT, RUN
 from .builder import calculate
 from .refinement import refine_study
 
-
-CONTRACT = json.loads(Path(__file__).with_name("archive.json").read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True, init=False)
@@ -253,7 +251,7 @@ class Result:
     def record(self):
         """Versioned run record. Large field arrays are referenced once."""
         return dict(
-            schema="studio-run/1",
+            schema=RUN,
             kind=self.source.kind,
             study=self.study.definition(),
             inputs=self.source.inputs(),
@@ -270,10 +268,10 @@ class Result:
         """Recompute from a saved request, ignoring stored numerical outputs."""
         if (
             not isinstance(record, dict)
-            or record.get("schema") != "studio-run/1"
+            or record.get("schema") != RUN
             or not isinstance(record.get("study"), dict)
         ):
-            raise ValueError("Expected a studio-run/1 record")
+            raise ValueError(f"Expected a {RUN} record")
         study = Study(**record["study"])
         model = Model(project=record.get("inputs"), specimen=study.operation == "inverse")
         if record.get("kind") != model.kind:
@@ -281,5 +279,5 @@ class Result:
         return study.run(model, **resources)
 
     def payload(self):
-        """Keep older editor and streaming clients wire-compatible."""
+        """Return solver data, including the accepted mesh and convergence history for refinement."""
         return dict(self.details, model=self.model, data=self.data) if self.study.operation == "refine" else self.data

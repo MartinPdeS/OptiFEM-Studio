@@ -4,8 +4,9 @@ recursive-include tools *.py
 recursive-include examples *.yml *.json *.webp *.png
 recursive-include frontend *.ts *.tsx *.mjs *.json *.html *.css *.py
 prune frontend/node_modules
-recursive-include docs *.rst *.py *.svg *.png *.webp
+recursive-include docs *.yaml *.rst *.py *.svg *.png *.webp
 recursive-include tests *.py
+recursive-include tests/compatibility *.ofem *.ofstudy *.yaml *.json
 include ruff.toml AGENTS.md
 include CITATION.cff .zenodo.json pytest.ini .coveragerc
 recursive-include frontend/vendor LICENSE

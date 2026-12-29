@@ -247,8 +247,6 @@ def _mesh_request(model, settings):
     tags = dict(zip(names, model.tags, strict=True))
     intervals = controls.get("gap_intervals")
     if intervals:
-        if not hasattr(model.cad, "clearances"):
-            raise ValueError("Update OptiFEM for local gap sizing.")
         cutoff = spacing_m * intervals / model.cad.unit
         for pair in model.cad.clearances(regions={n: [tag] for n, tag in tags.items()}, cutoff=cutoff):
             if 0 < pair["distance"] < cutoff / 32:
@@ -260,10 +258,10 @@ def _mesh_request(model, settings):
 
 def _mesh_data(result, names, thermal, args, attempts):
     """Return labelled SI tetrahedra and the checks on the actual mesh."""
-    checked = getattr(result, "intersections_checked", False)
+    checked = result.intersections_checked
     if (args.get("strict") or args.get("intersections")) and not checked:
         raise ValueError("The engine did not confirm global intersection checks.")
-    if args.get("strict") and any(not 0 < (getattr(p, "deviation_bound_m", None) or 0) <= args["max_deviation"] for p in result.parts.values()):
+    if args.get("strict") and any(not 0 < (p.deviation_bound_m or 0) <= args["max_deviation"] for p in result.parts.values()):
         raise ValueError("The engine did not confirm the requested trimmed face bounds.")
     mesh = result.space
     ids = {name:i for i, name in enumerate(names, 1)}
@@ -282,10 +280,7 @@ def _mesh_data(result, names, thermal, args, attempts):
     )
 
     if thermal:
-        try:
-            from OptiFEM.cad_conduction import solve_cad_conduction
-        except ImportError as error:
-            raise ValueError("Update OptiFEM to a build with cad_conduction for STEP heat studies.") from error
+        from OptiFEM.cad_conduction import solve_cad_conduction
 
         if len(thermal["k"]) != len(names):
             raise ValueError("Supply a conductivity for each solid.")
@@ -314,15 +309,12 @@ def inspect_step(*, source, settings=None, thermal=None):
             if settings is None:
                 return report
             from OptiFEM.cad_verification import checked_cad_mesh
-            from inspect import signature
 
             if not isinstance(settings, dict):
                 raise ValueError("Check STEP mesh settings.")
             settings = settings.copy()
             analysis = settings.pop("analysis", None)
             tags, args, passes = _mesh_request(model, settings)
-            if set(args) - set(signature(checked_cad_mesh).parameters):
-                raise ValueError("Update OptiFEM for the selected STEP controls.")
             if passes == 1:
                 result = checked_cad_mesh(cad=model.cad, regions={n: [tag] for n,tag in tags.items()},
                                           spacing=settings["spacing"]*1e-3, **args)
@@ -336,15 +328,8 @@ def inspect_step(*, source, settings=None, thermal=None):
             # Fitting opens its own fresh CAD sessions. Rebind the inspected
             # solids and their face signatures on each pass before meshing.
             from OptiFEM.cad_verification import fit_imported_cad
-            if (set(args) | {"selections", "retry"}) - set(signature(fit_imported_cad).parameters):
-                raise ValueError("Update OptiFEM for the selected STEP retries.")
-            try:
-                fit = fit_imported_cad(path=source, selections=selections, spacing=settings["spacing"]*1e-6,
-                                       retry="profile", max_passes=passes, **args)
-            except ValueError as exc:
-                if "retry=" in str(exc):
-                    raise ValueError("Update OptiFEM for profile retries.") from exc
-                raise
+            fit = fit_imported_cad(path=source, selections=selections, spacing=settings["spacing"]*1e-6,
+                                   retry="profile", max_passes=passes, **args)
             result, checks = fit.result, fit.history
             sizes = [s*1e6 for s in fit.spacing_history_m]
             curves = fit.curvature_history
@@ -356,12 +341,7 @@ def inspect_step(*, source, settings=None, thermal=None):
         report["mesh"] = _mesh_data(result, list(tags), thermal, args, attempts)
         data = report["mesh"]
         if not thermal and len(result.space.cells) <= 12000:
-            try:
-                from OptiFEM.device_physics import planar_apertures
-            except ImportError as error:
-                if analysis is None:
-                    return report
-                raise ValueError("Update OptiFEM to use STEP ports or flow.") from error
+            from OptiFEM.device_physics import planar_apertures
 
             mesh = result.space
             patches = planar_apertures(mesh=mesh)[:64]

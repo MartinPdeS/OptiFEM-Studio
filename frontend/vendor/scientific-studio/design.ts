@@ -4,7 +4,7 @@ export const studioDesign = `
   color-scheme:dark;
   font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
   --studio-radius:5px;
-  --studio-sidebar-width:154px;
+  --studio-sidebar-width:168px;
   --studio-accent:var(--blue);
   --base:#131313; --panel:#1b1b1a; --raised:#282725; --area:#101111;
   --ink:#fff5e9; --mute:#c2bcb3; --line:#393734; --axis:#8d8982; --grid:#302f2e;
@@ -225,6 +225,16 @@ body #plot-settings input[type=checkbox]:disabled {opacity:.45;cursor:default}
 #isoBox {display:flex;align-items:center;gap:10px;padding:6px 12px;border-top:1px solid var(--line);font-size:12px}
 #isoBox input[type=range] {flex:1;min-width:40px;width:auto;accent-color:var(--blue)}
 #isoBox input[type=text] {width:94px;height:26px;font-size:12px;text-align:right}
+#plot-settings .studio-field-settings :is(label,select,button,input,summary) {font-family:inherit;font-weight:400;font-size:12px;line-height:16px;letter-spacing:normal}
+#plot-settings .studio-field-settings > details {border:0;border-top:1px solid var(--line);margin:0;padding:0;background:none}
+#plot-settings .studio-field-settings details summary {color:var(--ink);font-weight:600;cursor:pointer;padding:9px 0;font-size:12px}
+#plot-settings .studio-field-settings summary::marker {color:var(--blue)}
+#plot-settings .studio-field-settings .field-objects summary {color:var(--mute);font-weight:400;padding:3px 0}
+#plot-settings .field-objects label {padding-top:7px}
+#plot-settings .field-visual:has(>.viewport-appearance:empty) {display:none}
+#plot-settings .studio-field-settings .viewport-appearance {margin:1px 0 11px}
+#plot-settings .studio-field-settings input[type=color] {width:56%;min-width:0;height:26px;padding:2px;background:var(--base);border:1px solid var(--line);border-radius:5px}
+#plot-settings .studio-field-settings input[type=number] {width:56%;min-width:0}
 #plot-settings .viewport-appearance {display:grid;gap:8px;margin:10px 0}
 #plot-settings .viewport-appearance label {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0}
 #plot-settings .viewport-appearance select {width:56%;background:var(--raised);padding-inline:8px;height:28px;font-size:12px}
@@ -257,11 +267,12 @@ body #plot-settings input[type=checkbox]:disabled {opacity:.45;cursor:default}
   }
 }
 #plot-settings .studio-plot-heading {
+  position:sticky;top:-8px;z-index:2;background:var(--panel);
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
-  padding: 0 0 7px;
+  padding: 7px 0;
 }
 body .viewport-tools,body .view-choices[role=group] {
   display:flex;align-items:center;flex:none;gap:2px;pointer-events:auto;
@@ -851,4 +862,29 @@ body .time-strip:has([aria-label="Slice axis"]) output {flex:0 0 11ch;font-size:
   .activity-tabs button svg {display:none}
 }
 
+
+.studio-view-menu:popover-open {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0;
+  width:min(298px,90vw);max-height:min(65vh,300px);overflow:auto;
+  color:var(--ink);background:var(--panel,#202020);padding:7px;
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 32px #0005;
+}
+button.studio-stop-recording {position:absolute;z-index:16;left:12px;bottom:68px;padding:7px 10px;background:var(--panel);color:#e35f58}
+.studio-view-menu details {font-size:12px;align-self:center}
+.studio-view-menu summary {cursor:pointer;padding:7px}
+.studio-view-menu details[open] {grid-column:1/-1}
+.studio-view-menu details button:nth-child(even) {width:calc(100% - 35px)}
+.studio-view-menu button {font:inherit;font-size:12px;text-align:left;padding:7px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-view-menu button:hover {background:#ed983526}
+.studio-plane-grip,.studio-view-pin,[data-picking]::after {
+  position:absolute;z-index:12;pointer-events:none;color:white;background:#151515dc;
+  border-left:3px solid #ffa550;padding:3px 6px;font-size:12px;border-radius:3px;
+}
+[data-picking]::after {content:attr(data-picking) " · Click to pick · Esc to cancel";left:38%;top:12%}
+[data-picking] canvas {cursor:crosshair!important}
+.scientific-viewport:fullscreen {background:var(--area,#101112);--reserve:0px!important;width:100vw;height:100vh}
+body .scientific-viewport .orientation-axes {pointer-events:auto;cursor:pointer}
+.orientation-axes polygon {display:none;stroke:currentColor;stroke-width:1;fill-opacity:.38}
+.orientation-axes:hover polygon {display:block}
+.orientation-axes polygon:hover {fill-opacity:.95}
 `;

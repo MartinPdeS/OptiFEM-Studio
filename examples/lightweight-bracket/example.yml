@@ -4,7 +4,7 @@ description: Minimize compliance by distributing a fixed volume of elastic mater
   in a loaded support.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "Material fraction"
+thumbnail_caption: "Displacement"
 model:
   project_format_version: 3
   name: Lightweight bracket
@@ -42,10 +42,7 @@ model:
     gap: 0.3
     penalty: 50
     steps: 6
-  topology:
-    fill: 40
-    radius: 1.1
-    iterations: 10
+  compliance_load:
     face: z_max
     flux: 1000000.0
 schema_version: 2
@@ -55,7 +52,7 @@ visualization:
   default: solution
   plots:
     solution:
-      field: Material fraction
+      field: Displacement
       display: Clip
       axis: 1
       position: 0.6
@@ -66,5 +63,43 @@ visualization:
 validation:
   finite_fields: true
   required_fields:
-  - Material fraction
-studies: []
+  - Displacement
+studies:
+- id: bracket-topology
+  hint: Compare the initial design with successive optimization budgets.
+  order: 28
+  plan:
+    version: 1
+    title: Bracket topology optimization
+    method: Topology optimization
+    axes:
+    - key: Iteration budget
+      low: 0
+      high: 10
+      count: 11
+      spacing: Linear
+    metric: Compliance (J)
+    monitors:
+    - Material fraction (%)
+    - Compliance reduction (%)
+    - Accepted design steps
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    view:
+      mode: Field
+      field: Material fraction
+      camera: iso
+      display: Clip
+      axis: 1
+      position: 0.6
+      overlay: false
+    topology:
+      fill: 40
+      radius: 1.1
+      face: z_max
+      flux: 1000000

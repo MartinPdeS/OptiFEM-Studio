@@ -6,7 +6,7 @@ from .sensitivity import SensitivityStudy
 
 
 def design_ports(*, project, result, space, progress=None):
-    """Populate ordinary Studio mesh fields and observables from a port optimization."""
+    """Solve the drawn device or a requested adjoint design sample."""
     plan = project["workbench"]
     if (
         project["physics"] != {"optical": True, "electric": "off", "heat": False}
@@ -42,23 +42,48 @@ def design_ports(*, project, result, space, progress=None):
     if plan["modeA"] == plan["modeB"]:
         raise ValueError("Select two distinct output modes.")
     start = project["study"]["wavelength"]
-    if type(start) not in (float, int) or not 1 <= start <= 1e7 or (plan["samples"] > 1 and start >= plan["end"]):
+    forward = plan["steps"] == 0 and not plan.get("designSample")
+    if type(start) not in (float, int) or not 1 <= start <= 1e7:
+        raise ValueError("Choose a positive wavelength between 1 and 10,000,000 nm.")
+    if not forward and plan["samples"] > 1 and start >= plan["end"]:
         raise ValueError("Use a positive wavelength and an increasing band for multiple samples.")
     materials = [project["bg"], *(s["mat"] for s in project["items"])]
     if any(m.get("loss") or m.get("tensor") or m.get("model") or m.get("spectrum") for m in materials):
         raise ValueError("Use constant, real scalar indices for port optimization.")
+    labels = np.asarray(result["labels"])
+    eps = np.square([m["n"] for m in materials])
+    if forward:
+        # Forward solves use the drawn material at the model wavelength.
+        # Only the study runner requests the projected seed and adjoint.
+        device = fem.PlanarMaxwell(mesh=space, permittivity=eps[labels])
+        solved = device.ports(wavelength=start * 1e-9)
+        incoming = plan["incident"] - 1
+        if incoming >= solved.left_count or max(plan["modeA"], plan["modeB"]) > len(solved.beta) - solved.left_count:
+            raise ValueError("A selected mode is below cutoff. Check the mode numbers and wavelength.")
+        intensity = np.abs(solved.fields[space.cells, incoming].mean(axis=1))
+        result["fields"].extend([
+            dict(name="|Ez|", unit="V/m", values=intensity.tolist()),
+            dict(name="Relative permittivity", unit="1", values=eps[labels].tolist()),
+        ])
+        power = abs(solved.scattering[:, incoming]) ** 2
+        for key in ("modeA", "modeB"):
+            number = plan[key]
+            label = f"Mode {number} power (%)"
+            value = float(100 * power[solved.left_count + number - 1])
+            result["observables"].append([label, value])
+            result["metrics"].append([label, f"{value:.5g}"])
+        result["observables"].append(["Power defect", float(abs(power.sum() - 1))])
+        return
     matches = [i for i, s in enumerate(project["items"], 1) if s["name"] == plan["region"] and s["op"] == "layer"]
     if len(matches) != 1:
         raise ValueError("Select one uniquely named material layer in Workbench.")
     region = matches[0]
-    labels = np.asarray(result["labels"])
     mask = labels == region
     if not mask.any() or mask.sum() > 1800:
         raise ValueError("Resolve the design layer with 1–1,800 triangles.")
     x = space.points[:, 0]
     if np.any(np.isin(space.cells[mask], np.flatnonzero((x == x.min()) | (x == x.max())))):
         raise ValueError("Leave a fixed lead between the design region and each port.")
-    eps = np.square([m["n"] for m in materials])
     background = eps[labels]
     background[mask] = eps[0]
     if eps[region] == eps[0] or eps[region] <= plan["offset"]:

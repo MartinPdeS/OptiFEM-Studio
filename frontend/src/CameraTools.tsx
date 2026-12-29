@@ -15,5 +15,5 @@ export function OrientationAxes({ rig }: { rig: StudioCamera }) {
     draw(rig.pose);
     return rig.subscribe(draw);
   }, [rig]);
-  return <ViewAxes axes={axes}/>;
+  return <ViewAxes axes={axes} focus={axis=>rig.focus(axis.toLowerCase())}/>;
 }

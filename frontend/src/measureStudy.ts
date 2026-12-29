@@ -56,7 +56,9 @@ export function appendReading(project: Project, data: Result) {
   const plan = project.workbench;
   if (!plan || data.reading) return;
   if (plan.kind === "ports") {
-    if (data.fields[0]?.name !== "Design fill" || !data.observables.some(([name]) => name === "Final loss"))
+    const design = plan.steps > 0 || ("designSample" in plan && plan.designSample);
+    if (data.fields[0]?.name !== (design ? "Design fill" : "|Ez|") ||
+        !data.observables.some(([name]) => name === (design ? "Final loss" : "Power defect")))
       throw Error("The solver returned a different study. Restart Studio with the current workbench and solve again.");
     return;
   }

@@ -4,20 +4,13 @@ import argparse
 import json
 import os
 from pathlib import Path
-from .automation import read_table
+from .automation import _design_cases, read_table
 from .execution import Model, Study
-from .limits import setting
 
 
 def execute(design, directory, *, rank=0, ranks=1, resume=True, study=None):
     """Run a deterministic subset of an existing Studio design on shared storage."""
-    cases = design.get("cases")
-    if (
-        design.get("schema") != "studio-design/1"
-        or not isinstance(cases, list)
-        or not 1 <= len(cases) <= setting("MAX_CASES", 10000, 1000000)
-    ):
-        raise ValueError("Expected a bounded Studio design")
+    cases = _design_cases(design)
     if type(rank) != int or type(ranks) != int or not 0 <= rank < ranks:
         raise ValueError("Invalid rank or world size")
     directory = Path(directory)
@@ -29,7 +22,7 @@ def execute(design, directory, *, rank=0, ranks=1, resume=True, study=None):
         yield dict(
             index=i,
             file=path.name,
-            point=cases[i].get("point", {}),
+            point=cases[i]["point"],
             observables=record["observables"],
             verification=record["verification"],
         )

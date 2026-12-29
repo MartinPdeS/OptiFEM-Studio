@@ -1,5 +1,5 @@
-import { viewportDefaults } from "../vendor/scientific-studio";
-import { useState } from "react";
+import { bindView,planeDrag,viewportDefaults } from "../vendor/scientific-studio";
+import { useEffect,useRef,useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { CameraPath } from "./CameraPath";
 import { OrientationAxes } from "./CameraTools";
@@ -33,6 +33,22 @@ export function VolumeCanvas({ state }: { state: Props }) {
     error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
+  const activeView=()=>({
+    owner:rig, scope:"optifem."+view, pose:{camera:rig.pose,perspective},
+    settings:{options,position}, capture:captureScene,
+    plane:!boxed&&["Slice","Clip"].includes(view),
+    fit:()=>current&&!viewing?rig.framePoint(current.center,Math.max(...p.size),Math.max(...current.size)):rig.focus("iso"),
+    restore:(pose:{camera:typeof rig.pose,perspective:boolean},saved?:{options:typeof options,position:number})=>{
+      project(pose.perspective);
+      rig.restore("iso",pose.camera);
+      if(saved){configure(saved.options);move(saved.position)}
+    }
+  });
+  const adapter=useRef(activeView);
+  adapter.current=activeView;
+  useEffect(()=>{
+    if(canvas.current)return bindView(canvas.current,()=>adapter.current());
+  },[canvas]);
   return <>
     <div
       ref={canvas}
@@ -41,22 +57,9 @@ export function VolumeCanvas({ state }: { state: Props }) {
       data-result-field={viewing?field?.name:undefined}
       onPointerDownCapture={e => {
         if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !(["Clip","Slice"].includes(view) || view==="Volume" && (e.altKey || cutNormal)) || !(e.target as Element).closest(".plots3")) return;
-        e.stopPropagation();
-        const el = e.currentTarget;
-        el.setPointerCapture(e.pointerId);
-        const start = e.clientY;
-        const n = options.normal ?? [0,1,2].map(i=>Number(i===axis));
-        const elevation = Math.asin(Math.max(-1,Math.min(1,n[2])));
-        const azimuth = Math.atan2(n[1],n[0]);
-        el.onpointermove = event => {
-          if (event.pointerId !== e.pointerId) return;
-          if (e.altKey) {
-            const az = azimuth+(event.clientX-e.clientX)*2*Math.PI/el.clientWidth;
-            const tilt = Math.max(-Math.PI/2,Math.min(Math.PI/2,elevation+(start-event.clientY)*Math.PI/el.clientHeight));
-            configure({...options, cross:false, normal:[Math.cos(az)*Math.cos(tilt),Math.sin(az)*Math.cos(tilt),Math.sin(tilt)]});
-          } else move(Math.max(view === "Clip" ? .001 : 0, Math.min(1, position + (start-event.clientY)/el.clientHeight)));
-        };
-        el.onlostpointercapture = () => {el.onpointermove=null;el.onlostpointercapture=null;};
+        planeDrag(e.nativeEvent,e.currentTarget,options.normal??[0,1,2].map(i=>Number(i===axis)),position,
+          n=>configure({...options,cross:false,normal:[n[0],n[1],n[2]]}),
+          value=>move(Math.max(view==="Clip"?.001:0,value)));
       }}
       data-help={
         areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
@@ -140,6 +143,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                   return hit?layers[result.labels[hit.cell]-1]?.name??"Background":"";
                 },
                 outline:inspectionLine,
+                clipRegion:areaTool,
                 move:(i,point)=>setProbes(old=>old.map((v,k)=>i===k?point:v)),
                 draw:areaTool ? (a,b,done)=>{
                   outline(a===b?null:[a,b]);

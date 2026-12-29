@@ -1,3 +1,4 @@
+import { parseDocument, stringify } from "yaml";
 import { palettes, type Palette } from "./fieldScale";
 import type { Pose } from "../vendor/scientific-renderer";
 import { studyInputs, studyMetrics, refined } from "./experiment";
@@ -38,6 +39,8 @@ export const methods = [
   "Sweep",
   "Design grid",
   "Optimize",
+  "Topology optimization",
+  "Port optimization",
   "Sensitivity",
   "Monte Carlo",
   "Mesh convergence",
@@ -71,6 +74,7 @@ export const defaultView: StudyView = {
 };
 export type Plan = Settings & {
   view?: StudyView;
+  topology?: {fill:number; radius:number; face:string; flux:number};
   version: 1;
   title: string;
   source: Source;
@@ -110,7 +114,7 @@ export type Readings = Record<string, number>;
 export type StudyAdapter = {
   axes: Axis[];
   metrics: string[];
-  model: (values: Readings) => Source;
+  model: (values: Readings, forSolver?:boolean) => Source;
   solve: (
     values: Readings,
     signal: AbortSignal,
@@ -121,7 +125,16 @@ export type StudyAdapter = {
   ) => Promise<Readings>;
 };
 
-export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
+export function supportsTopology(p: Source) {
+  return p.format === 3 && !p.items.length && !p.equations && !p.transient && !p.deposition &&
+    ((p.physics==="solid" && !!p.solid && !p.solid.stop && p.solid.modalDensity===undefined) ||
+     (p.physics==="heat" && !p.bg.q && !p.contacts && !p.structural));
+}
+
+export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): StudyAdapter {
+  const topology=plan?.topology;
+  const portDesign=plan?.method==="Port optimization";
+  const design=!!topology || portDesign;
   if (source.format !== "preset") {
     const inputs = studyInputs(source);
     if (source.format === 2 && source.workbench?.kind === "ports") {
@@ -198,7 +211,18 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
           }),
         );
     }
-    const axes = inputs.map(({ key, unit, value }, i) => ({
+    if(source.format===2 && !source.equations && !source.flow){
+      if(source.physics.electric==="static")
+        [source.bg,...source.items.map(i=>i.mat)].forEach((mat,i)=>inputs.push({
+          key:(i?i+" · "+source.items[i-1].name:"Background")+" · Relative permittivity",unit:"1",value:mat.eps,
+          set:(p,n)=>{if(p.format===2)(i?p.items[i-1].mat:p.bg).eps=n;}
+        }));
+      if(source.physics.heat)source.bc.heat.forEach((bc,i)=>{
+        if(bc.type==="fixed") inputs.push({key:["Left","Right","Bottom","Top"][i]+" temperature",unit:"K",value:bc.value,
+          set:(p,n)=>{if(p.format===2)p.bc.heat[i].value=n;}});
+      });
+    }
+    const axes: Axis[] = inputs.map(({ key, unit, value }, i) => ({
       key: inputs.filter((a) => a.key === key).length > 1 ? key + " #" + (i + 1) : key,
       label: key,
       unit,
@@ -208,7 +232,8 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
     }));
     axes.forEach((a) => (a.label = a.key));
     axes.push({ key: "$mesh", label: "Resolution factor", unit: "×", value: 1, min: 0.1, max: 4 });
-    const model = (values: Readings) => {
+    if (design) axes.push({key:"Iteration budget",label:"Iteration budget",unit:"",value:0,min:0,max:portDesign?24:40,integer:true});
+    const model = (values: Readings,forSolver=false) => {
       if (values.$mesh !== undefined) {
         const mesh = refined(source, values.$mesh);
         if (mesh.format === 3 && mesh.physics === "scattering") delete mesh.waveSteps;
@@ -220,17 +245,24 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
         const v = values[axes[i].key];
         if (v !== undefined) axis.set(copy, v);
       });
+      // Resolve iteration settings only for the solver and exported replay.
+      if(forSolver && topology && copy.format===3) copy.topology={...topology,iterations:values["Iteration budget"]};
+      if(forSolver && portDesign && copy.format===2 && copy.workbench?.kind==="ports") Object.assign(copy.workbench,{steps:values["Iteration budget"],designSample:true});
       return copy.format === 2 ? resolve(copy) : prepare(copy);
     };
     return {
       axes,
       metrics:
         source.format === 2 && source.workbench?.kind === "ports"
-          ? ["Worst target miss (pp)", "Initial loss", "Final loss", "Mean fill (%)", "Seed gradient max absolute error"]
+          ? !portDesign && !source.workbench.steps
+            ? [`Mode ${source.workbench.modeA} power (%)`, `Mode ${source.workbench.modeB} power (%)`, "Power defect"]
+            : ["Worst target miss (pp)", "Initial loss", "Final loss", "Mean fill (%)", "Seed gradient max absolute error"]
+          : topology && source.format===3
+          ? studyMetrics({...source,topology:{...topology,iterations:1}}).filter(k=>!k.startsWith("Seed gradient")).concat("Accepted design steps")
           : studyMetrics(source),
       model,
       async solve(values, signal, status, monitor, describe, capture) {
-        const p = model(values);
+        const p = model(values,true);
         const issue = checks(p, null).find((f) => f.severity === "Error");
         if (issue) throw Error(issue.message);
         if (p.format === 2 && (p.w <= 0 || p.h <= 0 || p.items.some((item) => item.w <= 0 || item.h <= 0)))
@@ -242,6 +274,7 @@ export function studyAdapter(source: Source, catalog?: Catalog): StudyAdapter {
         const readings: Readings = Object.fromEntries(
           "observables" in data ? data.observables : data.metrics,
         );
+        if("observables" in data && data.reading) readings["Workbench measurement"]=data.reading[1];
         for (const field of data.fields) {
           const samples = ("cellValues" in field && field.cellValues) || field.values;
           readings["Peak |" + field.name + "| (" + field.unit + ")"] = samples.reduce(
@@ -523,6 +556,35 @@ export function newPlan(source: Source, adapter: StudyAdapter): Plan {
   };
 }
 
+// The forward snapshot stays independent of per-sample solver requests.
+export function designPlan(input: Source, budget?: number): Plan {
+  if (input.format==="preset") throw Error("Choose a 2D port model or a 3D design box.");
+  const source=structuredClone(input);
+  const ports=source.format===2;
+  const thermal=source.format===3 && source.physics==="heat";
+  const legacy=source.format===3 ? source.topology : undefined;
+  const steps=budget ?? legacy?.iterations ?? 10;
+  if (source.format===3 && legacy){
+    source.complianceLoad={face:legacy.face,flux:legacy.flux};
+    delete source.topology;
+  }
+  if(source.format===2 && source.workbench) source.workbench.steps=0;
+  const load=source.format===3 ? source.complianceLoad : undefined;
+  const method=ports?"Port optimization":"Topology optimization";
+  return {
+    ...newPlan(source,studyAdapter(source)),
+    title:(source.name+" · "+method).slice(0,100),method,
+    topology:source.format===3 ? {
+      fill:legacy?.fill??40,radius:legacy?.radius??Math.min(...source.size)*.35,
+      face:load?.face??(source.sink==="z_max"?"z_min":"z_max"),flux:load?.flux??1e6
+    }:undefined,
+    axes:[{key:"Iteration budget",low:0,high:steps,count:steps+1,spacing:"Linear"}],
+    metric:ports?"Final loss":thermal?"Thermal compliance (W K)":"Compliance (J)",
+    monitors:ports?["Mean fill (%)","Worst target miss (pp)"]:["Material fraction (%)","Compliance reduction (%)","Accepted design steps"],
+    view:{...defaultView,mode:"Field",field:ports?"Design fill":"Material fraction",display:"Surface"},
+  };
+}
+
 export function checkView(view:StudyView|undefined){
     if (
       view !== undefined &&
@@ -648,6 +710,18 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
     (!["Design grid", "Optimize", "Monte Carlo"].includes(method) && axes.length !== 1)
   )
     throw Error("Choose distinct inputs for each axis.");
+  if ((method==="Topology optimization") !== (plan.topology!==undefined)) throw Error("Topology controls require a topology study.");
+  if(method==="Topology optimization" || method==="Port optimization"){
+    const a=axes[0], t=plan.topology, p=plan.source;
+    if(a.key!=="Iteration budget" || a.spacing!=="Linear" || a.low!==0 || a.count!==a.high+1 || plan.links?.length || plan.verify || plan.strategy)
+      throw Error("Design samples must cover each iteration budget starting at zero.");
+    if(method==="Topology optimization"){
+      if(!t || !supportsTopology(p) || p.format!==3 || typeof t.face!=="string" || ![t.fill,t.radius,t.flux].every(Number.isFinite) ||
+        t.fill<1||t.fill>99||t.radius<1e-8||t.radius>1e5||t.flux<1e-8||t.flux>1e15||
+        !/^[xyz]_(min|max)$/.test(t.face) || (p.physics==="heat" && p.sink===t.face))
+        throw Error("Check the steady homogeneous box, material budget, radius and loaded face.");
+    } else if(p.format!==2 || p.workbench?.kind!=="ports") throw Error("Choose a port model.");
+  }
   const lists = axes.map((a) => {
     const axis = adapter.axes.find((item) => item.key === a.key);
     if (
@@ -733,6 +807,20 @@ export function readPlan(text: string, catalog?: Catalog): Plan {
     !/^[-a-z0-9_]+$/.test(p.id)
   )
     throw Error("Unknown study model.");
-  studyPoints(plan, studyAdapter(plan.source, catalog));
+  studyPoints(plan, studyAdapter(plan.source, catalog,plan));
   return plan;
+}
+
+export function exportStudyYaml(plan: Plan): string {
+  return stringify(plan,{lineWidth:100, aliasDuplicateObjects:false});
+}
+
+export function importStudyYaml(text:string,catalog?:Catalog): Plan {
+  if(new Blob([text]).size>4000000) throw Error("Study exceeds 4 MB.");
+  const document=parseDocument(text,{schema:"core",strict:true,uniqueKeys:true,stringKeys:true});
+  if(document.errors.length || document.warnings.length) throw Error("Invalid study YAML. Use one document with unique keys and standard values.");
+  const value=document.toJS({maxAliasCount:0});
+  const plan=value?.plan && value.source ? {...value.plan,source:value.source} : value;
+  if(!plan?.source) throw Error("Include the source model in the YAML study.");
+  return readPlan(JSON.stringify(plan),catalog);
 }

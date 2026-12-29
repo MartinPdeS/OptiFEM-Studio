@@ -16,7 +16,7 @@ const { outputFiles } = await build({
 });
 // A running Studio server can still be streaming the previous bundle during a rebuild.
 mkdirSync(outdir, { recursive: true });
-const notices = ["react", "react-dom", "scheduler", "lucide-react", "three"]
+const notices = ["react", "react-dom", "scheduler", "lucide-react", "three", "yaml"]
   .map((n) => n + "\n" + readFileSync("node_modules/" + n + "/LICENSE", "utf8"))
   .join("\n");
 for (const file of [

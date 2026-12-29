@@ -31,8 +31,6 @@ def blank_project():
 
 def test_builder_routes(blank_project):
     """Load an empty canvas, open examples and solve an actual drawing."""
-    pytest.importorskip("fastapi")
-    pytest.importorskip("httpx")
 
     client = TestClient(create_app())
     assert b"/assets/app.js" in client.get("/").content
@@ -220,8 +218,6 @@ def test_invalid_layer_grading(blank_project, grading):
 
 def test_layer_mesh_preflight(blank_project, monkeypatch):
     """Only preview may lower a requested density, and only on request."""
-    import sys
-
     monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (512, False))
     project = dict(blank_project, layerGrading=dict(growth=1.3, layers=3), fitDensity=True)
     project["study"]["res"] = 100
@@ -230,9 +226,7 @@ def test_layer_mesh_preflight(blank_project, monkeypatch):
     preview = calculate(project=project, solve=False)
     assert preview["resolution"] < 100 and len(preview["cells"]) <= preview["triangleLimit"]
     assert preview["layerMesh"]["shape"][0] == preview["resolution"]
-    monkeypatch.setitem(sys.modules, "OptiFEM.layer_mesh", None)
-    with pytest.raises(ValueError, match="layer_mesh support"):
-        calculate(project=project, solve=False)
+
 
 
 def test_incompatible_layer_grading(blank_project):
@@ -408,7 +402,6 @@ def test_step_upload_validation():
 def test_checked_step_inspection():
     """Keep distinct solid records even for repeated names and reject overlap."""
     pytest.importorskip("gmsh")
-    pytest.importorskip("OptiFEM.cad_import")
     from optifem_studio.assembly import inspect_assembly
 
     box = dict(name="Plate", op="layer", kind="box", center=[0, 0, 0], size=[2, 2, 1])
@@ -438,7 +431,6 @@ def test_checked_step_inspection():
 def test_editable_step_boxes(tmp_path):
     """Use actual vertices, including scaled B-splines, but reject rotated or curved parts."""
     pytest.importorskip("gmsh")
-    pytest.importorskip("OptiFEM.cad_import")
     from optifem_studio.assembly import inspect_assembly, inspect_step
 
     box = dict(name="Box", op="layer", kind="box", center=[-0.65, 0, 0], size=[1, 1.5, 0.8])
@@ -458,7 +450,6 @@ def test_checked_step_meshing(tmp_path):
     """Undeclared contacts and undersized settings cannot become a mesh."""
     import json
     pytest.importorskip("gmsh")
-    pytest.importorskip("OptiFEM.cad_verification")
     from OptiFEM import CAD
 
     source = tmp_path / "pair.step"
@@ -750,7 +741,6 @@ def test_step_thermal_refinement(tmp_path):
     """Two one-millimetre slabs in series have a known resistance and nodal field."""
     import json
     pytest.importorskip("gmsh")
-    pytest.importorskip("OptiFEM.cad_conduction")
     from OptiFEM import CAD
 
     source = tmp_path / "slabs.step"
@@ -807,7 +797,6 @@ def test_step_fit_and_bounds(tmp_path):
     """A cone requires a real profile retry before any thermal result is valid."""
     import json
     pytest.importorskip("gmsh")
-    pytest.importorskip("OptiFEM.cad_bounds")
     from OptiFEM import CAD
 
     source = tmp_path / "cone.step"

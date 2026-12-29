@@ -1,4 +1,4 @@
-import { viewportDefaults } from "../vendor/scientific-studio";
+import { fieldDefaults, viewportDefaults } from "../vendor/scientific-studio";
 import { HistoryButtons, ScientificViewport, type MeshMetric } from "../vendor/scientific-studio/components";
 import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
@@ -281,16 +281,13 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   });
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
-      ghost: true,
-      overlay: false,
-      cross: false,
+      ...fieldDefaults,
       arrows: 0,
       grid: viewportDefaults.grid,
       frame: viewportDefaults.frame,
       paths: true,
       local: true,
       camera: "iso",
-      palette: "Auto",
       revision: 0,
     },
   );
@@ -720,7 +717,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         } else if (plot.camera) rig.focus(plot.camera);
         configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
           overlay:plot.mesh ?? options.overlay, meshOpacity:plot.mesh_opacity,
-          cross:plot.cross ?? false, density:plot.density ?? 6,
+          cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
           paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
         threshold(plot.level ?? 0.45);
       }
@@ -801,6 +798,12 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       }
       const plan: Series = convergence ? {...study,kind:"convergence",second:undefined} : study;
       const inputs = batch ? variants(draft, plan) : [draft];
+      // Legacy projects kept the optimizer on the volume. A normal solve
+      // evaluates the unmodified solid under the same load.
+      for (const [i,model] of inputs.entries()) if(model.topology){
+        const {topology,...forward}=model;
+        inputs[i]={...forward,complianceLoad:{face:topology.face,flux:topology.flux}};
+      }
       if (
         batch &&
         plan.kind === "convergence" &&
@@ -1159,7 +1162,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
       direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
       phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
-      supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
+      supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, manual, lower, upper, figure
     },
     VolumeCanvas: {
       canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
@@ -1282,7 +1285,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         actions={<>
           <HistoryButtons canUndo={!!edits.past.length} canRedo={!!edits.future.length} step={undo} />
           <SolveAction busy={solving} blocked={blocked}
-            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.topology ? "Optimize material" : draft.equations ? "Solve equations" : "Solve"}
+            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : "Solve"}
             action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Series"})} />
         </>}
       >

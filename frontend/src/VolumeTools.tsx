@@ -1,10 +1,9 @@
 import { FieldControls, GeometryTools, MeshMetrics } from "../vendor/scientific-studio/components";
 import {
-  ScanLine, X, Waypoints,
+  ScanLine, X,
 } from "lucide-react";
-import { MeshStyleEditor } from "./MeshStyle";
 import { contactNames } from "./project3";
-import { Check, NumberBox, Choice } from "./controls";
+import { Choice } from "./controls";
 import { defaultMaximumMarker } from "./volumeView";
 import type { useVolumeWorkspace } from "./volume";
 
@@ -17,7 +16,7 @@ export function VolumeTools({ state }: { state: Props }) {
     qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
     show, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
     direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
-    phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
+    phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
   return <>
@@ -47,8 +46,19 @@ export function VolumeTools({ state }: { state: Props }) {
         view={view}
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
           log:min>0 && !signed && (!extent || extent[0]>0),signed,asinh:true,
-          oblique:!boxed,contours:method!=="raw"}}
-        appearance={{...options,isolines,mapping:useLog?"log":options.asinh?"asinh":"linear"}}
+          oblique:!boxed,contours:method!=="raw",mesh:true,light:state.light,solids:p.items.length>0,
+          linked:!companion,maximum:min<max,arrows:!!field.vectors,lines:!!hasLines,probes:!!probes.length,
+          animate:!(options.mobility&&field.name==="Electric field"),surfaceRange:!field.corner&&!!surface&&p.items.length===1,
+          flowName:flow&&(!delta||pair)?flow.name:undefined}}
+        limits={state.figure&&min<max?{low:state.figure.bottom,high:state.figure.top,manual:state.manual,set:bounds=>{
+          range(!!bounds);
+          if(bounds){state.lower(bounds[0]);state.upper(bounds[1])}
+        }}:undefined}
+        phase={imaginary?{value:phase,set:value=>{playPhase(false);setPhase(value)}}:undefined}
+        sampling={supportsSampling&&!diagnostic&&field.cellValues?{method,quadratic:!!quadratic,set:value=>{
+          setSampling(value);range(false);logarithm(false);
+        }}:undefined}
+        appearance={{...options,isolines,showMax:options.showMax??defaultMaximumMarker(view,field.name),mapping:useLog?"log":options.asinh?"asinh":"linear"}}
         change={({mapping,...patch})=>{
           if(mapping) logarithm(mapping==="log");
           configure({...options,...patch,asinh:mapping?mapping==="asinh":options.asinh});
@@ -69,118 +79,13 @@ export function VolumeTools({ state }: { state: Props }) {
                 }
                 show(v);
         }}
+        mobility={view==="Streamlines"&&field.name==="Electric field"?{
+          value:options.mobility,set:mobility=>configure({...options,mobility})
+        }:undefined}
+        nodalDifference={!!(supportsSampling&&delta&&!pair&&rawField?.cellValues)}
         actions={view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}>
-        <div className="group">
-          {view !== "Streamlines" && view !== "Deformation" && min < max && <label>Domain maximum
-            <input type="checkbox" checked={options.showMax ?? defaultMaximumMarker(view, field.name)} onChange={e=>configure({...options,showMax:e.target.checked})}/>
-          </label>}
-          {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
-              onChange={event=>{playPhase(false);setPhase(+event.target.value)}}/></label>}
-          {view === "Slice" && <>
-            {!companion && <label data-help="Inspect the same cutting plane face-on. Shift-drag to move both views.">
-              Linked section<input type="checkbox" checked={!!options.linked} onChange={e=>configure({...options,linked:e.target.checked})}/>
-            </label>}
-            {isolines && <label>Label isolines<input type="checkbox" checked={!!options.contourLabels} onChange={e=>configure({...options,contourLabels:e.target.checked})}/></label>}
-            {flow && (!delta || pair) && <label>{flow.name} lines<input type="checkbox" checked={!!options.sliceFlow} onChange={e=>configure({...options,sliceFlow:e.target.checked})}/></label>}
-          </>}
-          {view === "Streamlines" && <>
-            {field?.name==="Electric field" && <>
-              <Check label="Trace positive charges" value={!!options.mobility}
-                help="Steady drift from seeds at mobility × field. No inertia, diffusion or space charge. Playback is rescaled."
-                onChange={enabled=>configure({...options,mobility:enabled?1e-4:undefined})}/>
-              {options.mobility && <NumberBox label="Mobility" unit="m²/(V s)" fixedUnit min={1e-12} max={1e4} value={options.mobility}
-                onChange={mobility=>configure({...options,mobility})}/>}
-            </>}
-            {!(options.mobility && field?.name==="Electric field") && <label data-help="Moving markers show direction only. Their speed has no physical meaning.">Animate direction
-              <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
-            </label>}
-          </>}
-          {["Slice","Streamlines","Isosurface"].includes(view) && options.ghost && p.items.length>0 && <label>Shell opacity
-            <input aria-label="Shell opacity" type="range" min={0.01} max={0.95} step={0.01} value={options.shellOpacity??(view==="Streamlines" ? 0.18 : 0.16)} onChange={event=>configure({...options,shellOpacity:+event.target.value})}/>
-          </label>}
-          {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
-          {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
-            Seed at probes<input type="checkbox" checked={seeded} onChange={e=>configure({...options,probeSeeds:e.target.checked})}/>
-          </label>}
-          {hasLines && !seeded &&
-            <Choice label="Line density" choices={{4:"Low",6:"Medium",9:"High"}} value={String(options.density??6)}
-              onChange={v=>configure({...options,density:+v})}/>}
-          {view === "Surface" && !field?.corner && surface && p.items.length === 1 && (
-            <button
-              aria-pressed={options.local}
-              onClick={() => configure({ ...options, local: !options.local })}
-              title="Fit color limits to interpolated surface values"
-            >
-              Surface range
-            </button>
-          )}
-          {view === "Surface" && flow && (!delta || pair) && (
-            <button
-              aria-pressed={options.paths}
-              title={flow.name + " streamlines"}
-              onClick={() => configure({ ...options, paths: !options.paths })}
-            >
-              <Waypoints />
-              {flow.name} lines
-            </button>
-          )}
-          {supportsSampling && !diagnostic && field.cellValues && (
-            <Choice
-              label="Sampling"
-              value={method}
-              choices={{
-                ...(quadratic ? { quadratic: "Quadratic · by material" } : {}),
-                material: "By material",
-                raw: "Raw elements",
-                nodal: "Smooth across all",
-              }}
-              onChange={(value) => {
-                setSampling(value);
-                range(false);
-                logarithm(false);
-              }}
-            />
-          )}
-          {supportsSampling && delta && !pair && rawField?.cellValues && <p>Subtract compares nodal averages.</p>}
-          {view === "Slice" && (
-            <>
-              {field.vectors && (
-                <Choice
-                  label="Direction arrows"
-                  value={String(options.arrows)}
-                  choices={{ 0: "Off", 6: "Sparse", 12: "Normal", 18: "Dense" }}
-                  onChange={(v) => configure({ ...options, arrows: +v })}
-                />
-              )}
-            </>
-          )}
-          {["Slice", "Clip", "Surface", "Deformation"].includes(view) && (
-            <>
-              {view === "Slice" && (
-                <label className="check">
-                  Transparent solids
-                  <input
-                    type="checkbox"
-                    checked={!!options.ghost}
-                    onChange={(event) => configure({ ...options, ghost: event.target.checked })}
-                  />
-                </label>
-              )}
-              <label>
-                Mesh overlay
-                <input
-                  type="checkbox"
-                  checked={options.overlay}
-                  onChange={(e) => configure({ ...options, overlay: e.target.checked })}
-                />
-              </label>
-              {options.overlay && <MeshStyleEditor light={state.light} value={{meshColor:options.meshColor,meshOpacity:options.meshOpacity}}
-                change={({meshColor,meshOpacity})=>configure({...options,meshColor,meshOpacity})}/>}
-            </>
-          )}
-        </div>
-      </FieldControls>}
+          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}/>
+      }
     </div>
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
       <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>

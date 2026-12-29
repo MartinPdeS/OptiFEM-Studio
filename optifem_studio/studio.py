@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass, replace
 from functools import lru_cache
 import numpy as np
+from ._formats import CONTRACT
 from .limits import MODE_MAX
 from OptiFEM.eme import eigenmode_expansion
 from OptiFEM.geometries import DirectionalCoupler, StepIndexFiber, StripWaveguide
@@ -21,22 +22,12 @@ _PRESETS = {
     "Pockels strip": (0.8, 0.4, 5, 2.2, 1.44, 1.95, 20, 1),
     "EME cavity": (2, 1.2, 3, 2, 1.45, 1.96, 12, 1),
 }
-_LABELS = ("Width (µm)", "Height (µm)", "Gap (µm)", "Core index", "Cladding index", "Target index", "Resolution", "Modes")
 _FIELDS = ("Intensity", "Axial flux", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz")
 
 
-_COEFFICIENTS = (
-    ("sigma", "Core σ (S/m)", 25),
-    ("kappa", "Core k (W/m/K)", 5),
-    ("dndt", "dn/dT (1/K)", 1.8e-4),
-    ("epsilon", "Static εᵣ", 28),
-    ("r11", "r₁₁ (pm/V)", 30),
-)
-
-
+_COEFFICIENTS = dict(sigma=25, kappa=5, dndt=1.8e-4, epsilon=28, r11=30)
 _PARAMETERS = ("width", "height", "gap", "core", "cladding", "target", "resolution", "count")
-_SECTION_INPUTS = ("preset", *_PARAMETERS, "wavelength", "order", "symmetry")
-_INPUTS = (*_SECTION_INPUTS, *(key for key, _, _ in _COEFFICIENTS))
+_INPUTS = ("preset", *_PARAMETERS, "wavelength", "order", "symmetry", *_COEFFICIENTS)
 
 
 def _symmetries(*, preset):
@@ -51,10 +42,10 @@ def _symmetries(*, preset):
 
 def _validate_project(*, data):
     """Validate a guided study request."""
-    if not isinstance(data, dict) or data.get("optifem") != 1:
+    if not isinstance(data, dict) or type(data.get("optifem")) is not int or data["optifem"] != CONTRACT["guided"]:
         raise ValueError("Unsupported study format.")
-    values = data["settings"]
-    if not isinstance(values, dict) or set(values) != set(_INPUTS) or values["preset"] not in _PRESETS:
+    values = data.get("settings")
+    if not isinstance(values, dict) or set(values) != set(_INPUTS) or not isinstance(values["preset"], str) or values["preset"] not in _PRESETS:
         raise ValueError("Unknown study parameters.")
     if values["symmetry"] not in _symmetries(preset=values["preset"]) or values["order"] not in (1, 2):
         raise ValueError("Unknown solver selection.")
@@ -299,7 +290,6 @@ def create_app():
     -------
     fastapi.FastAPI
         Offline editor, guided studies, REST and WebSocket solver endpoints.
-        Install the optional GUI dependencies to use this factory.
     """
     from .server import application
 
@@ -313,14 +303,9 @@ def main() -> None:
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Choose a port between 1 and 65535")
-    try:
-        import uvicorn
+    import uvicorn
 
-        app = create_app()
-    except ModuleNotFoundError as error:
-        if error.name not in ("uvicorn", "websockets", "fastapi", "starlette"):
-            raise
-        parser.error('Install the GUI with python -m pip install "OptiFEM-Studio"')
+    app = create_app()
     uvicorn.run(app, host="127.0.0.1", port=args.port, ws="websockets-sansio", access_log=False)
 
 

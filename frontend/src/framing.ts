@@ -3,7 +3,7 @@ import { fitCamera, type ViewCamera } from "../vendor/scientific-renderer";
 // Keep an unobstructed initial frame, independent of any overlay's visibility,
 // width or drag position. Orbit and hit testing use the same projection.
 export function inspectorInset(root:HTMLElement) {
-  if (innerWidth<=900 || root.closest(".paired,.twin") || !root.closest(".float-host")) return 0;
+  if (globalThis.document?.fullscreenElement || innerWidth<=900 || root.closest(".paired,.twin") || !root.closest(".float-host")) return 0;
   return Math.min(325,innerWidth*.36);
 }
 

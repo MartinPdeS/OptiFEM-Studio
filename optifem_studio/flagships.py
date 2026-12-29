@@ -76,17 +76,14 @@ STUDIES = {
 
 def run_flagship(*, project, progress=None, sample=None):
     """Run a bounded case. A missed threshold returns a reviewable report."""
-    try:
-        from OptiFEM.engineering import (
-            heated_phase,
-            layered_box,
-            fiber_taper,
-            lp01_index,
-            difference_ports,
-            raster_permittivity,
-        )
-    except ImportError as error:
-        raise ValueError("Install OptiFEM 0.36 to run engineering studies.") from error
+    from OptiFEM.engineering import (
+        heated_phase,
+        layered_box,
+        fiber_taper,
+        lp01_index,
+        difference_ports,
+        raster_permittivity,
+    )
     if not isinstance(project, dict) or not isinstance(project.get("study"), str) or project["study"] not in STUDIES:
         raise ValueError("Choose a flagship study.")
     study = project["study"]

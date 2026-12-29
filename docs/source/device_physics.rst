@@ -214,8 +214,15 @@ Design under a material budget
 -------------------------------
 
 Open **Lightweight bracket** or **Heat sink design** and choose
-**Optimize material**. Adjust the material budget and filter radius
-in **Physics → Inverse design**. The design domain is an empty box
+**Solve**. The bracket returns displacement for a full solid. The heat
+sink returns temperature for a full conductor. The model keeps its
+mechanical load or heat flux when you open the attached study.
+
+In the model tree, expand **Studies** and select **Bracket topology
+optimization** or **Heat sink topology optimization**. Adjust **Material
+budget**, **Filter radius** and **Design steps**. Choose **Open study →
+Start run**. Select the first and last rows to compare material fraction
+and compliance. The design domain is an empty box
 with up to 4,000 tetrahedra. The structural case minimizes work under
 a prescribed face traction. The thermal case minimizes thermal compliance
 under a prescribed heat flux and a fixed-temperature sink.
@@ -228,8 +235,10 @@ Ten updates reduced simulated mechanical compliance by 80.7% and thermal
 compliance by 85.4%. Recheck any thresholded layout on a finer mesh before
 using it. The saved field is a continuous material distribution.
 
-In **Wavelength demultiplexer** or **Broadband mode splitter**, choose
-**Optimize ports**. The model uses a planar scalar electromagnetic
+In **Wavelength demultiplexer** or **Broadband mode splitter**, **Solve**
+evaluates the drawn insert at 920 nm. For the design history, open the
+attached **Port optimization** study and choose **Start run**.
+The model uses a planar scalar electromagnetic
 formulation. **Optimize on two meshes** gives equal weight to the original
 fabrication scenarios and the nominal refined solve. Children inherit
 their parent's design density. Four centered directional checks compare

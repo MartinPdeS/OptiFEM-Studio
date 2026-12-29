@@ -33,7 +33,7 @@
   },
   "Broadband mode splitter": {
     "error": null,
-    "inputs": "90ec2f41024a6b13a74a7d0383a5f5128822454a1fc4b1bfbe38f2e3fb946a0b"
+    "inputs": "006232064edf77780d20b298515c0410816ca8ecb7247982f9f4b7e700fc277a"
   },
   "Broadside cylinder": {
     "error": null,
@@ -181,7 +181,7 @@
   },
   "Heat sink design": {
     "error": null,
-    "inputs": "5e9b1c6ed5e783b467b08e32ac5721ff9e1042c322331e3f00b67efd735c9aaf"
+    "inputs": "d5616d115d595bb364fc6ba5719322c2a94a5b5eb5897804c968499fd196a75e"
   },
   "Heat spreader": {
     "error": null,
@@ -213,7 +213,7 @@
   },
   "Lightweight bracket": {
     "error": null,
-    "inputs": "41049f824bbe7974556768e75ec3c12c8e1f23590a879ff9bc5acede18b8ae54"
+    "inputs": "cedc9afe8a5b4c25d6ce972cf5f11d38962ffc77902f31818ccbf55835a33f63"
   },
   "Lossy overlay": {
     "error": null,
@@ -449,6 +449,6 @@
   },
   "Wavelength demultiplexer": {
     "error": null,
-    "inputs": "e2fa60870eb7097935e1a7fd42bf0164527a005c20cf284081092746561ac82b"
+    "inputs": "8e6012ec65f8182228b9814c9f2fb4b10b1568e4662507f72a11835ddfc3ebd5"
   }
 }

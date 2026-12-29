@@ -19,8 +19,8 @@ import sys
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.concurrency import run_in_threadpool
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from optifem_studio.execution import Model, Study
 from .studio import preset_view, _PRESETS, _PARAMETERS, _COEFFICIENTS, _symmetries
 
@@ -118,14 +118,14 @@ def application():
         from .flagships import STUDIES
         return {
             "flagships": STUDIES, "laboratory": laboratory.catalog(),
-            "materialResponse": hasattr(OptiFEM,"material_response"),
-            "projectedDesign": hasattr(getattr(OptiFEM, "material_design", None), "regulated_heater"),
+            "materialResponse": True,
+            "projectedDesign": True,
         }
 
     @app.get("/api/examples")
     async def presets():
         """Use the same preset defaults and reductions as the solver."""
-        return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values)), wavelength=1550, order=2, symmetry="Full domain", **{k: v for k, _, v in _COEFFICIENTS}), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
+        return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values, strict=True)), wavelength=1550, order=2, symmetry="Full domain", **_COEFFICIENTS), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
 
     async def heat_stream(payload, options):
         """Forward completed refinement levels, then one final mesh and nodal field."""

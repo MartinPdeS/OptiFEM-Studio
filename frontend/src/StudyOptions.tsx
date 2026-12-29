@@ -247,7 +247,7 @@ export function Measurements({ plan, labels, change }: { labels: string[] } & Pr
         <summary data-help="Check measurement limits or compare each sample with a finer mesh.">
           Verification · {checks.length + Number(!!plan.verify)}
         </summary>
-        {plan.source.format !== "preset" && plan.method !== "Mesh convergence" && (
+        {plan.source.format !== "preset" && !plan.topology && plan.method!=="Port optimization" && plan.method !== "Mesh convergence" && (
           <>
             <label>
               <input

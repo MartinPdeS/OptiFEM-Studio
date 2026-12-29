@@ -87,3 +87,12 @@ root containing `schema-fields.json`. Both capture and numerical validation
 write their reports to this directory. With sibling repositories, run
 `OPTIFEM_EXAMPLES="$PWD/../OptiFEM-Examples" make frontend` and start Studio.
 Use `make frontend` without the override to restore the bundled snapshot.
+
+## Preparing the 1.0 baseline
+
+Keep candidate projects and API examples in `tests/compatibility/v1.0/`.
+Run `python -m pytest tests/test_compatibility.py` and, from `frontend/`,
+`node tests/serialization.mjs`. Both run during the normal checks.
+Compare `python tests/test_compatibility.py` with the saved signatures
+before accepting an API change. See the developer guide for format and
+numerical checks. Freeze the reviewed fixtures when 1.0 ships.

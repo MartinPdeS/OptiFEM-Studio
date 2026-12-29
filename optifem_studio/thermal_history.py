@@ -56,10 +56,7 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
     transition = any("transition" in m for m in media)
     laws = {}
     if transition:
-        try:
-            from OptiFEM.materials import thermal_transition
-        except ImportError as exc:
-            raise ValueError("Update OptiFEM for thermal transitions.") from exc
+        from OptiFEM.materials import thermal_transition
         specs = [m.get("transition", {}) for m in media]
         if not all(isinstance(item, dict) for item in specs):
             raise ValueError("Check material transition parameters.")

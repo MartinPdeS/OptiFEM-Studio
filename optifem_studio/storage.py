@@ -7,12 +7,13 @@ import numpy as np
 import OptiFEM
 
 from ._version import __version__
+from ._formats import BINARY
 
 destination = ContextVar("studio_binary_result", default=None)
 
 
 def samples(values):
-    """Keep numerical buffers for binary runs and preserve legacy JSON output otherwise."""
+    """Keep numerical buffers for binary runs and return lists for the browser JSON transport."""
     return values if destination.get() is not None else values.tolist()
 
 
@@ -62,7 +63,7 @@ def save_result(result, store):
         data["timeline"] = timeline
     store.set_metadata(
         dict(
-            schema="studio-binary/1",
+            schema=BINARY,
             model=result.model,
             inputs=result.source.inputs(),
             study=result.study.definition(),
@@ -85,10 +86,11 @@ def run_to(model, path, *, study, resume=False, progress=None):
         with OptiFEM.ResultStore(path) as store:
             record = store.validate()
             if (
-                record.get("schema") != "studio-binary/1"
-                or record["inputs"] != model.inputs()
-                or record["study"] != study.definition()
-                or record["runtime"]
+                not isinstance(record, dict)
+                or record.get("schema") != BINARY
+                or record.get("inputs") != model.inputs()
+                or record.get("study") != study.definition()
+                or record.get("runtime")
                 != dict(engine=OptiFEM.__version__, studio=__version__, python=platform.python_version())
             ):
                 raise ValueError("Checkpoint does not match model, study or runtime")

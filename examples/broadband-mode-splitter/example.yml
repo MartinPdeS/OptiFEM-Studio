@@ -4,7 +4,7 @@ description: Optimize a filtered dielectric insert for equal power in two modes 
   three wavelengths. Check the seed adjoint and final target error.
 kind: section
 thumbnail: thumbnail.webp
-thumbnail_caption: "Design fill"
+thumbnail_caption: "Electric field magnitude"
 model:
   project_format_version: 2
   name: Broadband mode splitter
@@ -80,7 +80,7 @@ model:
     incident: 1
     modeA: 1
     modeB: 2
-    steps: 24
+    steps: 0
     two_mesh_objective: true
     samples: 3
     end: 1100
@@ -115,11 +115,43 @@ visualization:
   default: solution
   plots:
     solution:
-      field: Design fill
+      field: "|Ez|"
       display: Map
       palette: Auto
 validation:
   finite_fields: true
   required_fields:
-  - Design fill
-studies: []
+  - "|Ez|"
+studies:
+- id: broadband-ports
+  hint: Compare the initial design with successive optimization budgets.
+  order: 31
+  plan:
+    version: 1
+    title: Broadband port optimization
+    method: Port optimization
+    axes:
+    - key: Iteration budget
+      low: 0
+      high: 24
+      count: 25
+      spacing: Linear
+    metric: Final loss
+    monitors:
+    - Mean fill (%)
+    - Worst target miss (pp)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    view:
+      mode: Field
+      field: Design fill
+      camera: iso
+      display: Surface
+      axis: 1
+      position: 0.6
+      overlay: false

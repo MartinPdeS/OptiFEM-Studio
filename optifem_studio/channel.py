@@ -79,9 +79,6 @@ def solve_channel(*, space, labels, config, result, progress):
         if type(config.get("wallHeating", False)) is not bool:
             raise ValueError("Check turbulent heat transfer settings.")
         if config.get("wallHeating"):
-            from inspect import signature
-            if "wall_flux" not in signature(fem.turbulent_channel).parameters:
-                raise ValueError("Update OptiFEM to use turbulent heat transfer.")
             options.update(wall_flux=_number(value=config.get("wallFlux", 10000), low=-1e9, high=1e9),
                            inlet_bulk=_number(value=config["inlet"], low=1, high=5000),
                            heat_capacity=_number(value=config.get("specificHeat", 4180), low=1, high=1e6),

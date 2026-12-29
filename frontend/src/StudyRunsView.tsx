@@ -238,7 +238,7 @@ export function StudyRunsView({
                       disabled={!compatible || pending}
                       onClick={() =>
                         open(r, (restored, rows) => {
-                          const adapter = studyAdapter(restored.plan.source, catalog);
+                          const adapter = studyAdapter(restored.plan.source, catalog,restored.plan);
                           const points = studyPoints(restored.plan, adapter);
                           void enqueue(
                             restored.plan,

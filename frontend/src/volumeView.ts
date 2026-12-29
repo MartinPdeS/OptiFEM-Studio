@@ -1,3 +1,4 @@
+import { meshAppearance, shellOpacity } from "../vendor/scientific-studio";
 import studyLimits from "../../optifem_studio/limits.json";
 import { traceStreamline, type Layer, type Scale } from "../vendor/scientific-renderer";
 import { formatQuantity } from "./quantities";
@@ -107,7 +108,7 @@ export function volumeFigure(
   probes: Vec[],
 ) {
   const data: Layer[] = [];
-  const ink = light ? "#354563" : "#b9c9de";
+  const ink = meshAppearance(light).meshColor;
 
   const round = view === "Surface" && (field?.corner || options.overlay) ? [] : roundLayers(p);
   const surfaceView = view === "Surface";
@@ -171,7 +172,7 @@ export function volumeFigure(
         type: "surface",
         points,
         ...skin,
-        opacity: options.shellOpacity??0.16,
+        opacity: options.shellOpacity??shellOpacity(view),
       });
   }
   if (view === "Solids" || surfaceView || view === "Streamlines") {
@@ -218,7 +219,7 @@ export function volumeFigure(
                 ")"
               );
             }),
-            opacity: view === "Streamlines" ? options.shellOpacity??0.18 : 1,
+            opacity: view === "Streamlines" ? options.shellOpacity??shellOpacity(view) : 1,
           };
       data.push({
         type: "surface",
@@ -231,7 +232,7 @@ export function volumeFigure(
     });
   }
   function addMesh(wire: Vec[]) {
-    data.push({ type: "lines", line: { width: 1, color: options.meshColor ?? ink }, opacity: options.meshOpacity ?? 0.55, points: wire });
+    data.push({ type: "lines", line: { width: 1, color: options.meshColor ?? ink }, opacity: options.meshOpacity ?? meshAppearance(light).meshOpacity, points: wire });
   }
   let flaggedCells: number[] = [];
   let shell: number[][] = [];

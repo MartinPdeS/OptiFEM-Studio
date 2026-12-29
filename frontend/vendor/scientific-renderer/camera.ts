@@ -1,4 +1,4 @@
-import { Vector2, WebGLRenderer, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { MOUSE, Vector2, WebGLRenderer, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 type Point = { x: number; y: number; z: number };
@@ -9,6 +9,8 @@ const point = ({ x, y, z }: Vector3) => ({ x, y, z });
 const radius = 2.4;
 
 function preset(key: string): Pose {
+  const reverse=key.startsWith("-");
+  if(reverse)key=key.slice(1);
   const eye =
     key === "x"
       ? new Vector3(1, 0, 0)
@@ -18,7 +20,7 @@ function preset(key: string): Pose {
           ? new Vector3(0, 0, 1)
           : new Vector3(1.42, -1.6, 1.1);
   return {
-    eye: point(eye.setLength(radius)),
+    eye: point(eye.setLength(reverse?-radius:radius)),
     center: { x: 0, y: 0, z: 0 },
     up: key === "z" ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 },
     projection: { type: "orthographic" },
@@ -89,6 +91,12 @@ export class StudioCamera {
     this.pose = structuredClone(pose);
     this.notify(true, source);
   }
+  framePoint(at:number[],size:number,span:number) {
+    const center=new Vector3(...at).multiplyScalar(1.55/size);
+    const zoom=Math.max(1,Math.min(40,.78*size/Math.max(span,size/100)));
+    const eye=vector(this.pose.eye).sub(vector(this.pose.center)).setLength(radius/zoom).add(center);
+    this.restore("iso",{...this.pose,center:point(center),eye:point(eye)});
+  }
   focus(key: string) {
     this.stop();
     const start = this.pose,
@@ -131,7 +139,8 @@ const viewports = new WeakMap<HTMLCanvasElement, { renderer: WebGLRenderer; draw
 // control target stay unchanged, even if encoding fails.
 export function captureScene(canvas: HTMLCanvasElement, longEdge: number) {
   const viewport = viewports.get(canvas);
-  if (!viewport || Math.max(canvas.width, canvas.height) >= longEdge) return canvas;
+  if (!viewport) return canvas;
+  if(Math.max(canvas.width,canvas.height)>=longEdge){viewport.draw();return canvas}
   const { renderer, draw } = viewport;
   const { x, y } = renderer.getSize(new Vector2());
   const scale = longEdge / Math.max(x, y);
@@ -197,6 +206,7 @@ export function bindOrbit(
       orbit?.dispose();
       orbit = new OrbitControls(camera, canvas);
       orbit.enabled = enabled;
+      orbit.mouseButtons.MIDDLE=MOUSE.PAN;
       orbit.minZoom = 0.12;
       orbit.maxZoom = 80;
       orbit.addEventListener("start", rig.stop);
@@ -228,13 +238,39 @@ export function bindOrbit(
     );
     draw();
   }
+  // Translate parallel to the image plane so a picked point keeps its
+  // eye-space depth. Over empty space, anchor on the orbit target plane.
+  let wheelInput:((e:WheelEvent)=>{factor:number;point?:number[]})|undefined;
+  const wheel=(e:WheelEvent)=>{
+    if(!orbit.enabled)return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    rig.stop();
+    const rect=canvas.getBoundingClientRect();
+    const input=wheelInput?.(e);
+    const depth=(input?.point?new Vector3(...input.point):orbit.target.clone()).project(camera).z;
+    const anchor=new Vector3(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height,depth).unproject(camera);
+    const factor=input?.factor??Math.exp(-e.deltaY*.001);
+    const next=Math.max(.12,Math.min(80,camera.zoom*factor));
+    const forward=camera.getWorldDirection(new Vector3());
+    const delta=anchor.sub(orbit.target).projectOnPlane(forward).multiplyScalar(1-camera.zoom/next);
+    orbit.target.add(delta);
+    camera.position.add(delta);
+    camera.zoom=next;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    record();
+  };
+  canvas.addEventListener("wheel",wheel,{passive:false,capture:true});
   apply(rig.pose, true);
   const unsubscribe = rig.subscribe(apply);
   return {
+    set wheelInput(value: (e:WheelEvent)=>{factor:number;point?:number[]}) {wheelInput=value},
     set enabled(value: boolean) {
       orbit.enabled = value;
     },
     dispose() {
+      canvas.removeEventListener('wheel',wheel,true);
       viewports.delete(canvas);
       unsubscribe();
       orbit.dispose();

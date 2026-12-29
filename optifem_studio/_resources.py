@@ -202,8 +202,7 @@ class ScatteringBudget:
             raise ValueError("Choose automatic, direct or iterative Maxwell solution.")
         method = solver
         if solver == "auto":
-            planner = getattr(OptiFEM, "plan_scattering_solver", None)
-            method = planner(unknowns=unknowns, order=self.order) if planner else ("iterative" if unknowns >= 10000 else "direct")
+            method = OptiFEM.plan_scattering_solver(unknowns=unknowns, order=self.order)
         iterative = method != "direct"
         # Native geometry, element matrices, COO conversion and result arrays.
         # GMRES stores a 140-vector complex basis and vertex patch inverses.

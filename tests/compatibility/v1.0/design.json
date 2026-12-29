@@ -1,0 +1,76 @@
+{
+  "schema": "studio-design/1",
+  "title": "Python grid",
+  "cases": [
+    {
+      "point": {
+        "voltage": 1
+      },
+      "model": {
+        "format": 3,
+        "name": "Conducting block",
+        "size": [
+          4,
+          3,
+          2
+        ],
+        "grid": [
+          4,
+          3,
+          2
+        ],
+        "physics": "joule",
+        "bg": {
+          "sigma": 2,
+          "k": 1,
+          "eps": 1,
+          "n": 1,
+          "loss": 0,
+          "q": 0
+        },
+        "items": [],
+        "voltage": 1,
+        "electrodes": "x",
+        "sink": "z_min",
+        "temperature": 300,
+        "pml": 0,
+        "wavelength": 1
+      }
+    },
+    {
+      "point": {
+        "voltage": 2
+      },
+      "model": {
+        "format": 3,
+        "name": "Conducting block",
+        "size": [
+          4,
+          3,
+          2
+        ],
+        "grid": [
+          4,
+          3,
+          2
+        ],
+        "physics": "joule",
+        "bg": {
+          "sigma": 2,
+          "k": 1,
+          "eps": 1,
+          "n": 1,
+          "loss": 0,
+          "q": 0
+        },
+        "items": [],
+        "voltage": 2,
+        "electrodes": "x",
+        "sink": "z_min",
+        "temperature": 300,
+        "pml": 0,
+        "wavelength": 1
+      }
+    }
+  ]
+}

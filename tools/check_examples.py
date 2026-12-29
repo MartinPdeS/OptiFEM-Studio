@@ -102,8 +102,13 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
         centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
         if model.get("workbench", {}).get("kind") == "ports":
             obs = dict(result["observables"])
-            assert obs["Final loss"] < obs["Initial loss"]
-            assert obs["Seed gradient max absolute error"] < 1e-5
+            assert model["workbench"]["steps"] == 0
+            assert obs["Power defect"] < 1e-8 and "Final loss" not in obs
+            study = deepcopy(model)
+            study["workbench"]["steps"] = 3
+            optimized = dict(calculate(project=study, solve=True)["observables"])
+            assert optimized["Final loss"] < optimized["Initial loss"]
+            assert optimized["Seed gradient max absolute error"] < 1e-5
         elif name in ("Thermal cloak", "Thermal concentrator"):
             radius = np.linalg.norm(centers, axis=1)
             if name == "Thermal cloak":

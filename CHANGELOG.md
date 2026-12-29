@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Share the four plot settings sections, camera history, saved views, annotations and viewport exports with MomentRT Studio.
+- Keep region measurements when a drag ends just outside the slice.
+- Add guided studies for broadband ports, demultiplexer ports, bracket topology and heat sink topology.
+- Expand study exchange and replay checks with versioned project and study fixtures.
+
 ## [0.37.1] - 2026-12-29
 
 - Share 3D field controls, compact plot switches, orientation axes and the threshold slider with MomentRT Studio.
