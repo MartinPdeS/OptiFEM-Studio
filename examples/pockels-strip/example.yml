@@ -3,6 +3,7 @@ category: Coupled
 description: Reverse the bias and compare the effective index.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: directions
 thumbnail_caption: "Electric field"
 model:
   project_format_version: 2

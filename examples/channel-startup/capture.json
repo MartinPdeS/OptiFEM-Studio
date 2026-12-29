@@ -1,6 +1,7 @@
 {
   "inputs": "6f888bf96dcc7bfe2973368ff2c9439338fd35d145c1f6f86a8c8c1de9d12f4c",
   "thumbnail_colorbar": false,
+  "motion": "timeline",
   "images": {
     "thumbnail.webp": "eea4ca3afc2b9ff6c83984e0f36e17dcc82f9d44a2c679d7f7aa66502b324812",
     "time.webp": "eb742e7e0696e688af495e3bc1c3549611d9bf13e12ab516425943787fd016f7",

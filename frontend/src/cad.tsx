@@ -10,7 +10,7 @@ import { bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-r
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
 import { namedPlanes, boundary, contacts, contactLayer, exterior } from "./project3";
-import { color, numeric } from "./model";
+import { color, geometryColors, numeric } from "./model";
 import type { Mode } from "./modes";
 export type Tool = "select" | "translate" | "scale" | "rotate";
 type Props = {
@@ -189,6 +189,7 @@ export function Cad(props: Props) {
       return g;
     }
 
+    const tints = mode === "Geometry" || mode === "Study" ? geometryColors(p) : undefined;
     let copyOnMove = false;
     const transform = new TransformControls(cam, canvas);
     transform.setColors(...handleColors);
@@ -203,7 +204,7 @@ export function Cad(props: Props) {
       if (operand && !(editing && selected === i)) return;
       const mid = p.media?.findIndex((m) => m.id === s.medium) ?? i;
       const active = mode === "Materials" ? selected === i : selected === i && (editing || physics);
-      const tint = mode === "Materials" ? color(mid) : color(Math.max(layer - 1, 0) * 2);
+      const tint = mode === "Materials" ? color(mid) : tints?.[i] ?? color(Math.max(layer - 1, 0) * 2);
       const fittedGroup = group && mode !== "Geometry" && r;
       const tools: Body[] = [];
       if (group && !fittedGroup) {

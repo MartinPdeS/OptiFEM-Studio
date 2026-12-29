@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 import yaml
-from catalog_receipts import capture, dashboard, digest, animated_preview
+from catalog_receipts import capture, dashboard, digest, preview_motion
 
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
@@ -109,9 +109,21 @@ for path in sorted(library.glob("*/example.yml")):
                 raise ValueError(f"{option} requires a boolean on a volume example")
         if data.get("thumbnail_streamlines") and data.get("thumbnail_surface"):
             raise ValueError("Choose either streamlines or a surface for the thumbnail")
+        if "thumbnail_motion" in data:
+            motion = data["thumbnail_motion"]
+            if motion not in ("rotate", "directions", "wavefield", "redistribution") or data["kind"] == "guided":
+                raise ValueError("Choose rotate, directions, wavefield or redistribution for a field preview")
+            if motion == "directions" and data["kind"] != "section":
+                raise ValueError("Direction markers require a section example")
+            if data.get("thumbnail_streamlines"):
+                raise ValueError("Choose only one type of preview motion")
         model = data.get("model")
         if not isinstance(model, dict) or model.get("name", name) != name:
             raise ValueError("model must be a mapping with a matching name")
+        if data.get("thumbnail_motion") in ("wavefield", "redistribution") and (
+            data["kind"] != "volume" or model.get("physics") != "wave" or data.get("thumbnail_surface")
+        ):
+            raise ValueError("Wavefield previews require a Maxwell volume without a surface override")
         if data["kind"] == "section" and model.get("project_format_version") != 2:
             raise ValueError("section model must use project format 2")
         if data["kind"] == "volume" and model.get("project_format_version") != 3:
@@ -128,14 +140,22 @@ for path in sorted(library.glob("*/example.yml")):
         view = data["visualization"]
         if view["default"] not in view["plots"]:
             raise ValueError("Unknown default plot")
+        motion_is_lines = data.get("thumbnail_motion") == "redistribution"
+        if motion_is_lines:
+            if view["plots"][view["default"]]["display"] != "Wavefield":
+                raise ValueError("Redistribution previews must open in Wavefield")
         for plot in view["plots"].values():
             modes = {
                 "section": ["Map"],
-                "volume": ["Slice", "Surface", "Clip", "Isosurface", "Deformation"],
+                "volume": ["Slice", "Surface", "Clip", "Isosurface", "Deformation", "Wavefield"],
                 "guided": ["Profile"],
             }
             if plot["display"] not in modes[data["kind"]]:
                 raise ValueError("Unsupported plot display")
+            if plot["display"] == "Wavefield":
+                width = plot.get("line_width", 100)
+                if not motion_is_lines or type(width) is not int or not 25 <= width <= 200:
+                    raise ValueError("Wavefield requires a redistribution preview and line width from 25 to 200")
             if data["kind"] != "guided" and (
                 not plot.get("field")
                 or plot["palette"]
@@ -184,7 +204,8 @@ for path in sorted(library.glob("*/example.yml")):
         for study in data["studies"]:
             check_study(study, model)
         images = {"solution": image_url(image)}
-        if animated_preview(data):
+        motion = preview_motion(data)
+        if motion:
             images["time"] = image_url(path.parent / "time.webp")
         if data["kind"] != "guided":
             for mode in ("geometry", "mesh"):
@@ -198,6 +219,7 @@ for path in sorted(library.glob("*/example.yml")):
         entries[name] = {
             **data,
             "model": converted,
+            "motion": motion,
             "verified": verified and not pending,
             "failure": record.get("error") if record.get("inputs") == digest([converted, checks, view]) else None,
             "image": images["solution"],

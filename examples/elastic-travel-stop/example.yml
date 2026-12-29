@@ -4,7 +4,7 @@ description: Stretch a soft solid against a rigid stop. Vary clearance and compa
   the clamp and stop reactions.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "Displacement"
+thumbnail_caption: Displacement
 model:
   project_format_version: 3
   name: Elastic travel stop

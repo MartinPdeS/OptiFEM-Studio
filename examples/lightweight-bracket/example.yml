@@ -4,7 +4,7 @@ description: Minimize compliance by distributing a fixed volume of elastic mater
   in a loaded support.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "Displacement"
+thumbnail_caption: Displacement
 model:
   project_format_version: 3
   name: Lightweight bracket

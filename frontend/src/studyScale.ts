@@ -31,3 +31,27 @@ export function studyLabels(values: number[], digits = 5) {
   }
   return values.map(String);
 }
+
+// Reserve half an interval at either end of a heatmap. Keep physical spacing
+// for nonuniform sweeps and use the planned coordinates even during a run.
+export function gridAxis(grid: number[], start: number, end: number, cells: boolean, horizontal: boolean) {
+  if (grid.length < 2) return { position: () => (start + end) / 2, edges: [start, end], ticks: [] };
+  const last = grid.length - 1;
+  const low = grid[0] - (cells ? (grid[1] - grid[0]) / 2 : 0);
+  const high = grid[last] + (cells ? (grid[last] - grid[last - 1]) / 2 : 0);
+  const position = (v: number) => start + ((v - low) / (high - low)) * (end - start);
+  const points = grid.map(position);
+  const edges = [start, ...points.slice(1).map((v, i) => (points[i] + v) / 2), end];
+  const labels = studyLabels(grid, 4);
+  const ticks: { at: number; text: string }[] = [];
+  let previous = -Infinity;
+  for (const [i, text] of labels.entries()) {
+    const distance = Math.abs(points[i] - start);
+    const half = horizontal ? Math.min(37, text.length * 5) : 10;
+    const finalHalf = horizontal ? Math.min(37, labels[last].length * 5) : 10;
+    if (i !== last && (distance - half < previous || distance + half + 6 > Math.abs(points[last] - start) - finalHalf)) continue;
+    ticks.push({ at: points[i], text });
+    previous = distance + half + 6;
+  }
+  return { position, edges, ticks };
+}

@@ -1,13 +1,28 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 124 examples and 43 studies. For a first
+The bundled catalog contains 141 examples and 55 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
 
 Use **Card view** for field previews and **List view** for a compact catalog.
 Select **Solution**, **Geometry** or **Mesh** above the cards. The guided
 cavity has a single chart preview. Study cards show completed dashboards.
+
+Solution cards play short, pre-rendered loops while they are visible.
+Hover over a preview to identify the motion. **Time playback** follows
+the simulation timeline. **Displacement** previews cycle between the
+undeformed surface and the displaced shape at a fixed camera angle.
+The motion is magnified for visibility and the cycle duration is illustrative.
+Colours show the solved displacement magnitude throughout the cycle.
+Direction markers trace solved vectors at an
+illustrative speed. Rotating views move the camera around a fixed solution.
+For a planar field surface, height represents the plotted value.
+
+Choose **Pause previews** to see the saved still plots. The gallery starts
+paused when your system requests reduced motion. Geometry, mesh, the blank
+volume and the guided cavity chart stay still.
+
 A check mark indicates that the default solve passed its field and metric
 checks and the captured images match the saved inputs.
 
@@ -30,11 +45,15 @@ meshes. Check convergence before using a value in a design.
    :maxdepth: 1
    :caption: Worked studies
 
+   Sixteen engineering models <engineering_gallery>
    Guided ports, 3D flow and contact <device_physics>
    Three interactive investigations <investigations>
    Polarization in a biaxial guide <biaxial>
    Eight engineering studies <flagships>
    Optical heating and feedback <optical_feedback>
+
+For four photonic crystal design studies, see
+:ref:`Design with photonic crystals <photonic-design>` in the 3D guide.
 
 Five engineering experiments
 -----------------------------
@@ -90,8 +109,10 @@ How stiff should a bonded insert be?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 In **Overmolded dovetail joint**, a polymer transfers load between a flared
-insert and a fork. The default surface view isolates the inserts. The
-surrounding background, including the gap between inserts, is solid polymer.
+insert and a fork. Both **Surface** and **Deformation** isolate the inserts.
+Choose **Deformation** and **Animate deformation** to see how the two
+parts move under load. The surrounding material, including the gap between
+inserts, is solid polymer and remains part of the calculation.
 Switch to **Slice** at mid-depth along Z to inspect stress in the polymer.
 The 3 MPa default traction acts on 4 mm², so the clamp
 reaction should be 12 N. Run **Insert stiffness and tensile load** to
@@ -278,12 +299,76 @@ bursts, cooling hardware and device-specific ratings require separate checks.
 Metamaterials and structured light
 ----------------------------------
 
-Select **Metamaterials** in the home screen physics filter for four optical
-arrays and two thermal devices. Save a baseline with **Keep as reference**,
-change one parameter under **Geometry → Parameters**, then solve again.
-For the thermal devices, edit the solids directly.
+Select **Metamaterials** in the home screen physics filter for two
+millimetre-wave devices, three optical arrays and two thermal devices.
 
-The four 3D Maxwell studies use a 1.2 µm TEM excitation and lossless
+How can the same grating reflect or transmit near 300 GHz?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Start with **300 GHz grating mirror**. Each layer has three dielectric
+ribs on a 100 µm pitch. The ribs are 100 µm thick with a refractive
+index of 3.4. Three layers separated by 250 µm air gaps reflect most
+of the incident power at a free-space wavelength of 1000 µm.
+
+Run **Grating mirror rejection band**. Each row of the **Reflection**
+heatmap fixes the rib width. Read across all five wavelengths from
+900 to 1100 µm. The design goal is to use the least dielectric while
+reflecting at least 97% at every sampled wavelength. The weakest
+reflection is 88.96% for 30 µm ribs, 97.55% for 50 µm ribs and 97.27%
+for 70 µm ribs. Choose 50 µm among these options. Looking only at
+1000 µm would favour the wider ribs.
+
+Now open **Tunable air-gap filter**. Two of the same gratings form a
+Fabry–Pérot cavity. Adjust **gap** under **Geometry → Parameters**.
+Both gratings move symmetrically, keeping the cavity centred and
+the port locations fixed. Run **Air-gap filter tuning** and follow
+the brightest cell in each **Transmission** row.
+
+.. list-table:: Transmitted TEM power on the default grid
+   :header-rows: 1
+
+   * - Air gap
+     - At 1000 µm
+     - Best sampled wavelength
+     - At that wavelength
+   * - 450 µm
+     - 59.04%
+     - 950 µm
+     - 96.10%
+   * - 500 µm
+     - 98.93%
+     - 1000 µm
+     - 98.93%
+   * - 550 µm
+     - 48.49%
+     - 1100 µm
+     - 95.42%
+
+Only the 500 µm gap passes 95% at 1000 µm. The last row peaks at
+the edge of the sweep. Extend the range and reduce the wavelength
+step before estimating the peak location or bandwidth.
+
+**Check mesh sensitivity.** Both examples use Auxiliary GMRES and
+a 12 × 6 × 36 base grid. At 1000 µm, increasing it to 18 × 8 × 36
+changes nominal mirror reflection from 98.32% to 98.38% and nominal
+filter transmission from 98.93% to 99.35%. At the other two sampled
+maxima, transmission drops to 94.83% and 94.64% on the finer grid.
+Refine further before accepting a borderline design.
+
+**Read the fields.** The first solve opens the gallery’s **Scattering**
+view. To inspect the electric field, choose **Signed field**, select
+**Ey**, set the level to 60% and press **Play cycle**. Red and blue
+show the signed field during one slowed harmonic cycle. Compare the
+standing wave before the mirror with the field inside the cavity.
+The TEM fixture uses symmetry walls and one polarisation. The materials
+are lossless and nondispersive, so **Unreturned power (%)** checks
+numerical power balance. The studies do not model finite aperture
+edges, oblique incidence or material absorption.
+
+Optical arrays
+^^^^^^^^^^^^^^
+
+The three optical examples use a 1.2 µm TEM excitation and lossless
 dielectric bars with refractive index 2.4. Switch between the solid and
 the saved electric field magnitude slice in the gallery. Transmission below is
 the fraction of incident power in the transmitted TEM mode before and
@@ -303,9 +388,6 @@ mesh to the edited geometry.
    * - Asymmetric metasurface
      - Increase **bar** from 120 nm to 200 nm to restore equal lengths.
      - 91.4% → 85.9%
-   * - Fishnet metamaterial
-     - Double **rail** from 40 nm to 80 nm to narrow the apertures.
-     - 85.5% → 65.8%
    * - Crossed bilayer grating
      - Reduce **spacing** from 160 nm to 80 nm to bring the layers into contact.
      - 93.2% → 87.9%

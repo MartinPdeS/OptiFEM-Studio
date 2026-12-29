@@ -1,3 +1,4 @@
+import { Wavefield } from "./Wavefield";
 import { bindView,planeDrag,viewportDefaults } from "../vendor/scientific-studio";
 import { useEffect,useRef,useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
@@ -127,8 +128,12 @@ export function VolumeCanvas({ state }: { state: Props }) {
       ) : figure ? (
         <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
           {otherPlot && swipe && <Swipe/>}
-          {view==="Streamlines" && result && field && !otherPlot
-            ? <FlowScene perspective={perspective} rig={rig} figure={figure} data={result} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
+          {view==="Wavefield" && result && state.components.length>0
+            ? <Wavefield key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
+                components={state.components} tem={state.tem} rig={rig} perspective={perspective}
+                grid={gridVisible} frame={options.frame} shell={figure.contextShell} settings={options.wavefield}/>
+            : view==="Streamlines" && result && field && !otherPlot
+            ? <FlowScene perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
             : <div>
             {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
             <SceneView perspective={perspective}
@@ -231,6 +236,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                   ? field.corner
                     ? "Fitted faces · " + field.unit
                     : "Interpolated on boundary"
+                  : figure?.lineSource ? figure.lineSource+" lines · Color by "+field.name
                   : options.mobility && field.name==="Electric field" ? "Drift window · "+formatQuantity(figure!.trajectories.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0),"s",4) : options.animate ? "Direction markers · illustrative speed" : "Interpolated trajectories"}
               </span>
             </div>
@@ -261,11 +267,11 @@ export function VolumeCanvas({ state }: { state: Props }) {
             disabled:!(figure || cad) || (view==="Deformation" && cycling),
             help:view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : undefined,
             run:async () => {
-                const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
+                const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas, .wave-plot canvas");
                 if (design) {
                   const a = document.createElement("a");
                   a.href = captureScene(design,appearance.paper?3000:2160).toDataURL();
-                  a.download = p.name + ".png";
+                  a.download = p.name + (view==="Wavefield" ? "-wavefield.png" : ".png");
                   a.click();
                   return;
                 }
@@ -318,7 +324,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
 
 export function VolumeScale({state}:{state:Props}) {
   const {viewing,field,figure,fieldIndex,method,companion,range,manual,lower,upper,useLog}=state;
-  return viewing && field && figure ? <ScaleRange key={fieldIndex}
+  return state.view!=="Wavefield" && viewing && field && figure ? <ScaleRange key={fieldIndex}
         values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
         reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette} scaleFactor={figure.scaleFactor}
         unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}

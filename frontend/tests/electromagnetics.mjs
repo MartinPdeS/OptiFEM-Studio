@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,
   energyDensity,
   energyMaterials,
   projectField,
@@ -64,3 +65,71 @@ assert.deepEqual(samples3, rows);
 const flux = projectField(wave, samples3, "|E|", { quantity: "S", axis: "z", display: "Magnitude" }, 0);
 assert.deepEqual(flux.cellValues, [1]);
 assert.deepEqual(flux.values, [1, 1, 1, 1]);
+
+// The Re(E exp(-iωt)) quarter-cycle must recover +Im, with a fixed level.
+const tetra={points:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]],cells:[[0,1,2,3]]};
+const components=waveComponents([
+  {name:"Re Hx",unit:"A/m",values:[10,10,10,10]},
+  {name:"Im Hx",unit:"A/m",values:[1,1,1,1]},
+  {name:"Re Ex",unit:"V/m",values:[2,2,2,2]},
+  {name:"Re Ey",unit:"V/m",values:[-1,-1,-1,-1]},
+  {name:"Im Ey",unit:"V/m",values:[-1,1,-1,-1]},
+]);
+assert.deepEqual(components.map(c=>c.name),["Ey","Hx"]);
+const [negative,positive]=signedSurfaces(tetra,components[0],90,.5/Math.SQRT2);
+assert.ok(positive.points.length===3 && negative.points.length===3);
+assert.ok(positive.points.every(([x])=>Math.abs(x-.75)<1e-12));
+assert.ok(negative.points.every(([x])=>Math.abs(x-.25)<1e-12));
+assert.ok(signedSurfaces(tetra,components[0],0,.5/Math.SQRT2).every(s=>!s.triangles.length));
+assert.ok(validWaveSettings({component:"Ez",degrees:90,level:55,flow:true}));
+for (const invalid of [{degrees:360},{level:0},{strength:"false"},{component:"E"},{cutoff:100}])
+  assert.equal(validWaveSettings(invalid),false);
+
+// Centroid z=.25, input z=-.25. For n=1.5 and vacuum wavelength 3,
+// the unit incident phasor advances exactly a quarter cycle.
+const fixture={physics:"wave",items:[],bg:{n:1.5},wavelength:3};
+const solution={...tetra,labels:[0],volumes:[1/6]};
+const tem=temReference(fixture,solution);
+assert.equal(tem.homogeneous,true);
+for (const [n,loss,expected] of [[1.5,0,true],[1.6,0,false],[1.5,.1,false]]) {
+  const model={...fixture,items:[{op:"layer",mat:{n,loss}}]};
+  assert.equal(temReference(model,{...solution,labels:[1]}).homogeneous,expected);
+  assert.equal(temReference(model,solution).homogeneous,true);
+}
+assert.equal(temReference({...fixture,guidedMode:1},solution),undefined);
+assert.equal(temReference({...fixture,physics:"static"},solution),undefined);
+// Ey = i, Hx = -i n/Z0. A quadrature reference also catches missing conjugation.
+const admittance=1.5/376.730313668;
+for(const [ratio,expected] of [[1,0],[.5,-50],[0,-100],[-.25,-125],[1.5,50]]) {
+  const rows=[[0,0,0,0,1,0,0,0,0,-ratio*admittance,0,admittance/4]];
+  const field=redistributedPower(solution,rows,tem.incidentPower);
+  assert.ok(field.values.every(v=>Math.abs(v-expected)<1e-10));
+  assert.ok(Math.abs(field.vectors[0][2]-expected)<1e-10);
+  assert.ok(Math.abs(field.vectors[0][0]-25)<1e-10);
+  assert.equal(field.vectors[0][1],0);
+}
+const incident=[[0,0,0,0,1,0]];
+assert.ok(Math.hypot(...scatteredElectric(tetra,incident,tem.beta,.5)[0])<1e-14);
+assert.ok(Math.hypot(...scatteredElectric(tetra,incident,-tem.beta,.5)[0])>1.99);
+const combined=[[.2,.3,0,0,1.4,0]];
+const [residual]=scatteredElectric(tetra,combined,tem.beta,.5);
+assert.ok(Math.abs(Math.hypot(...residual)**2-.29)<1e-14);
+assert.equal(combined[0][4],1.4);
+assert.ok(validWaveSettings({scattering:true,scatteringFlow:false}));
+assert.equal(validWaveSettings({scattering:1}),false);
+
+const slab={op:"layer",kind:"box",mat:{n:2,loss:0},size:[1,1,.5],center:[0,0,0]};
+const stack={...fixture,size:[1,1,1],items:[slab]};
+const layered=temReference(stack,{...solution,labels:[1]});
+assert.ok(layered.layered);
+for(const patch of [{angle:10},{center:[.1,0,0]},{kind:"sphere"},{size:[.99,1,.5]}]){
+  assert.equal(temReference({...stack,items:[{...slab,...patch}]},{...solution,labels:[1]}).layered,false);
+}
+const axial=redistributedPower(solution,[[0,0,0,0,1,0,0,0,0,-.5*admittance,0,admittance/4]],tem.incidentPower,layered.layered);
+assert.deepEqual(axial.vectors[0].slice(0,2),[0,0]);
+assert.ok(Math.abs(axial.vectors[0][2]+50)<1e-10);
+assert.ok(axial.values.every(v=>Math.abs(v+50)<1e-10));
+assert.ok(validWaveSettings({scatteringCloud:true,lineDensity:6,lineWidth:50}));
+for (const bad of [{scatteringCloud:1},{lineDensity:8},{lineWidth:0},{lineWidth:201}]) {
+  assert.equal(validWaveSettings(bad),false);
+}

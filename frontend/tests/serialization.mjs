@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { importStudyYaml, exportStudyYaml, readPlan, prepare, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+import { importStudyYaml, exportStudyYaml, readPlan, prepare, memorySized, geometryColors, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+
+// Match properties even when the editor creates a separate record for every bar.
+{
+  const stack = prepare(preset("Photonic crystal woodpile"));
+  const [first, second] = stack.items;
+  assert.notEqual(first.medium, second.medium);
+  assert.equal(new Set(geometryColors(stack)).size, 1);
+  const record = stack.media.find(m => m.id === first.medium);
+  record.model = "dispersive";
+  assert.notEqual(geometryColors(stack)[0], geometryColors(stack)[1]);
+  second.medium = first.medium;
+  assert.equal(geometryColors(stack)[0], geometryColors(stack)[1]);
+  const slab = prepare(preset("Photonic crystal slab"));
+  assert.equal(new Set(geometryColors(slab)).size, 1);
+
+  const rails = project("Directional coupler");
+  rails.items[1].mat = Object.fromEntries(Object.entries(rails.items[0].mat).reverse());
+  rails.items[1].mat.q = 123;
+  assert.equal(new Set(geometryColors(rails)).size, 1);
+  rails.items[1].mat.k += 1;
+  assert.equal(new Set(geometryColors(rails)).size, 2);
+}
 
 assert.equal(new Set(catalog.map(([name]) => name)).size, catalog.length);
 for (const [name] of catalog) {
@@ -31,7 +53,9 @@ for (const name of examples) {
   const volume = preset(name);
   assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(volume))), volume);
   assert.equal(volume.name, name);
-  assert.ok(volume.grid.reduce((a, b) => a * b, 1) <= (volume.physics === "wave" ? 2000 : 12000));
+  const [nx, ny, nz] = volume.grid;
+  const wave = volume.physics === "wave";
+  assert.ok(memorySized(volume) || nx * ny * (nz + (wave ? volume.pml : 0)) <= (wave ? 2000 : 12000));
 }
 
 

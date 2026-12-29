@@ -103,7 +103,6 @@ export function useEM(
   active: boolean,
   point: Point | Vec | null | undefined,
   reference: Snapshot | null | undefined,
-  clearRange: () => void,
 ) {
   const source = data?.fields[index]?.name ?? "";
   const mode = Number(source.match(modal)?.[1]) || 0;
@@ -142,10 +141,8 @@ export function useEM(
   }, [choice, mode, magnetic, media, scattering]);
   const { quantity, axis, display } = selection;
   const temporal = display === "Real" && !!rows;
-  useEffect(() => {
-    play(false);
-    rotate(0);
-  }, [data, active, source, choice]);
+  useEffect(() => { rotate(0); }, [data]);
+  useEffect(() => { play(false); }, [data, active, source, choice]);
   useEffect(() => {
     if (!playing || !active || !temporal) return;
     const timer = setInterval(() => rotate((old) => (old + 12) % 360), 100 / speed);
@@ -179,10 +176,6 @@ export function useEM(
           : cellAt(data, point as Point),
     [point, data, rows],
   );
-  function update(next: Selection) {
-    clearRange();
-    choose(next);
-  }
   const panel =
     field && data && rows && summary ? (
       <div className="em-controls">
@@ -192,7 +185,6 @@ export function useEM(
             active={incident[0].toUpperCase() + incident.slice(1)}
             values={["Scattered", "Total", "Incident"]}
             choose={(v) => {
-              clearRange();
               select(data.fields.findIndex((f) => f.name === "|E " + v.toLowerCase() + "|"));
             }}
           />
@@ -203,7 +195,6 @@ export function useEM(
             values={data.phasors.map((_, i) => String(i + 1))}
             active={String(mode)}
             choose={(v) => {
-              clearRange();
               select(data.fields.findIndex((f) => f.name === "Mode " + v + " · |E|²"));
             }}
           />
@@ -219,7 +210,7 @@ export function useEM(
               : ["E", "Intensity"]
           }
           choose={(q) =>
-            update(
+            choose(
               q === "E" || q === "H"
                 ? { ...selection, quantity: q }
                 : { ...initial, quantity: q, axis: q === "S" ? axis : "Total" },
@@ -231,7 +222,7 @@ export function useEM(
             label="Component"
             active={axis}
             values={scattering ? ["Total", "x", "y", "z", "Pol"] : ["Total", "x", "y", "z"]}
-            choose={(v) => update({ ...selection, axis: v, display: v === "Total" ? "Magnitude" : display })}
+            choose={(v) => choose({ ...selection, axis: v, display: v === "Total" ? "Magnitude" : display })}
           />
         )}
         {axis !== "Total" && quantity !== "S" && (
@@ -239,7 +230,7 @@ export function useEM(
             label="Representation"
             active={display}
             values={["Magnitude", "Real", "Imaginary", "Phase"]}
-            choose={(v) => update({ ...selection, display: v })}
+            choose={(v) => choose({ ...selection, display: v })}
           />
         )}
         {temporal && active && (
@@ -325,6 +316,10 @@ export function useEM(
       return f.name === "|E|" ? [{ index: i, label: "Electromagnetic field", active: waveField.test(source) }] : [];
     return [{ index: i, label: f.name, active: index === i }];
   });
-  return { field, previous, priorIndex: prior?.id, mode, panel, options };
+  const vectorField = {
+    value: quantity==="H" ? "H" : "E",
+    select: (next:string) => choose({...selection,quantity:next==="H"?"H":"E"}),
+  };
+  return { field, rows, previous, vectorField, priorIndex: prior?.id, mode, panel, options };
 }
 export type EMControls = ReturnType<typeof useEM>;

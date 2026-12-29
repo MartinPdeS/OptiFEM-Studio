@@ -1,0 +1,180 @@
+name: Thermal printhead array
+category: Thermal
+description: Pulse three thin film resistors on a ceramic carrier. Compare the middle
+  pixel with its neighbors as heat spreads during a 2 ms print pulse.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Thermal printhead array
+  size_micrometers:
+  - 4000
+  - 2000
+  - 600
+  grid:
+  - 20
+  - 10
+  - 6
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 20
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 3000000
+  items:
+  - name: Left pixel
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -900
+    - 0
+    - 250
+    size_micrometers:
+    - 500
+    - 1000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 8
+      volumetric_heat_source: 200000000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3000000
+    points: []
+  - name: Center pixel
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 250
+    size_micrometers:
+    - 500
+    - 1000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 8
+      volumetric_heat_source: 200000000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3000000
+    points: []
+  - name: Right pixel
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 900
+    - 0
+    - 250
+    size_micrometers:
+    - 500
+    - 1000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 8
+      volumetric_heat_source: 200000000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3000000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 2000000
+    steps: 16
+    initial: 298.15
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 233
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.92
+      palette: Inferno
+      direction:
+      - 0.2
+      - -1
+      - 1.6
+      up: z
+      zoom: 1.13
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 411.2280765
+    tolerance: 0.6
+  - name: Volumetric source power (W)
+    expected: 30.0
+    tolerance: 0.2
+studies:
+- id: printhead-load
+  hint: Vary center pixel width and heat density while the adjacent pixels each dissipate
+    10 W. Screen for a 425 K ceiling.
+  order: 46
+  plan:
+    version: 1
+    title: Printhead pixel loading
+    method: Design grid
+    axes:
+    - key: Center pixel · X
+      low: 300
+      high: 700
+      count: 3
+      spacing: Linear
+    - key: 2 · Center pixel · Heat source
+      low: 100000000000.0
+      high: 250000000000.0
+      count: 4
+      spacing: Linear
+    metric: Volumetric source power (W)
+    monitors:
+    - Peak over time (K)
+    - Final peak temperature (K)
+    goal: Maximize
+    target: 0
+    constraint: Peak over time (K)
+    direction: ≤
+    limit: 425
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Center pixel · X
+      y: Volumetric source power (W)
+      widget: Model
+    - kind: Heatmap
+      x: Center pixel · X
+      second: 2 · Center pixel · Heat source
+      y: Peak over time (K)
+    - kind: Heatmap
+      x: Center pixel · X
+      second: 2 · Center pixel · Heat source
+      y: Volumetric source power (W)
+    - kind: Heatmap
+      x: Center pixel · X
+      second: 2 · Center pixel · Heat source
+      y: Final peak temperature (K)
+    layout: Grid

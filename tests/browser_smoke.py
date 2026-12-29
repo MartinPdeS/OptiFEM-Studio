@@ -89,7 +89,7 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 43
+    assert cards.count() == 55
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
@@ -344,13 +344,25 @@ def test_study_grid_axes(*, page):
     assert x.locator("option").count() == y.locator("option").count() == 2
     for kind in ("Surface", "Heatmap", "Contour"):
         panel.get_by_label("Plot type").select_option(kind)
+        marks = {"Surface": "svg polygon", "Heatmap": "svg g > rect[shape-rendering]", "Contour": "svg circle"}[kind]
         x.select_option("voltage")
         assert y.input_value() == "Neck · Y"
-        assert panel.locator("svg polygon" if kind == "Surface" else "svg circle").count() == (2 if kind == "Surface" else 6)
+        assert panel.locator(marks).count() == (2 if kind == "Surface" else 6)
         y.select_option("voltage")
         assert x.input_value() == "Neck · Y"
         panel.get_by_label("Plot reading").select_option("Joule power (W)")
-        assert panel.locator("svg polygon" if kind == "Surface" else "svg circle").count() == (2 if kind == "Surface" else 6)
+        assert panel.locator(marks).count() == (2 if kind == "Surface" else 6)
+        if kind == "Heatmap":
+            assert panel.locator("..").locator(".slot-bar strong").inner_text() == "Joule power (W)"
+            labels = panel.locator("svg text").all_text_contents()
+            assert all("…" not in label and "Heatmap" not in label for label in labels)
+            assert panel.locator("svg linearGradient stop").count() > 2
+            panel.get_by_label("Log scale").check()
+            with page.expect_download() as exported:
+                panel.get_by_role("button", name="SVG").click()
+            svg = exported.value.path().read_text()
+            assert "log₁₀ scale" in svg and "<linearGradient" in svg
+            panel.get_by_label("Log scale").uncheck()
 
 
 def test_study_activity(*, page):
@@ -1033,8 +1045,12 @@ def test_guided_workspace(*, page):
     page.locator("#canvas").click()
     assert not page.locator(".first-region").count()
     page.goto(url + "&example=Blank%20volume")
-    page.locator(".first-solid button").first.click()
-    assert not page.locator(".first-solid").count()
+    solids = page.locator(".geometry-card")
+    solids.get_by_text("0 bodies", exact=True).wait_for()
+    assert not solids.get_by_text("Add your first solid", exact=True).count()
+    solids.locator(".add3").click()
+    solids.locator(".addlist3").get_by_role("button", name="Box", exact=True).click()
+    solids.get_by_text("1 body", exact=True).wait_for()
     page.goto(url + "&example=Melting%20fuse%20film")
     page.locator("[data-view=materials]").click()
     page.get_by_role("button", name="Material library", exact=True).click()
@@ -1091,14 +1107,23 @@ def test_home(*, page):
     assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
     assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
     dimensions = page.get_by_role("group", name="Model dimension")
-    for width in (320, 390, 820, 1280):
+    for width in (320, 390, 820, 970, 971, 1101, 1280):
         page.set_viewport_size({"width": width, "height": 720})
         sizes = page.locator(".home-create").evaluate_all("els => els.map(el => [el.offsetWidth, el.offsetHeight])")
         assert len(sizes) == 3 and all(abs(w - sizes[0][0]) <= 1 and h == sizes[0][1] for w, h in sizes)
+        assert page.locator(".home-create").evaluate_all("""cards => cards.every(card => {
+            const art = card.querySelector('.home-diagram').getBoundingClientRect();
+            return [...card.querySelectorAll('strong, span')].every(label => {
+                const text = label.getBoundingClientRect();
+                return !text.width || text.right <= art.left || text.top >= art.bottom;
+            });
+        })"""), f"Project card artwork overlaps text at {width}px"
         top = page.locator(".home-grid").evaluate("el => el.offsetTop")
         for tab in ("2D", "3D", "Studies"):
             dimensions.get_by_role("button", name=tab, exact=True).click()
             assert page.url.endswith("?gallery=" + tab.lower())
+            heights = page.locator(".home-actions button").evaluate_all("buttons => buttons.map(b => b.offsetHeight)")
+            assert max(heights) - min(heights) <= 1
             assert page.locator(".home-grid").evaluate("el => el.offsetTop") == top
             assert page.locator(".home").evaluate("el => el.scrollWidth <= el.clientWidth")
     for theme in ("dark", "light"):
@@ -1124,12 +1149,15 @@ def test_home(*, page):
     search = page.get_by_label("Search examples")
     topic = page.get_by_label("Physics topic")
     topic.select_option(label="Metamaterials")
-    assert page.locator(".home-grid button.model:not(.experiment-card)").count() == 6
+    assert page.locator(".home-grid button.model:not(.experiment-card)").count() == 7
     assert page.locator('.home-grid .study-card[href="/?study=cloak-design"]').count() == 1
     assert not page.locator(".experiment-card").count()
     search.fill("ring")
     page.get_by_text("Split-ring metamaterial", exact=True).wait_for()
-    assert page.locator(".home-grid .model img").first.evaluate("img => img.decode().then(() => img.naturalWidth === 540)")
+    picture = page.locator(".home-grid .model img").first
+    page.get_by_role("button", name="Pause previews").click()
+    assert picture.evaluate("img => img.decode().then(() => img.naturalWidth === 540)")
+    page.get_by_role("button", name="Animate previews").click()
     topic.select_option(value="")
     search.fill("flagship")
     assert page.locator(".home-grid .model:not(.experiment-card)").count() == 8
@@ -1483,6 +1511,137 @@ def test_streamline_sources(page, volume):
     card.get_by_text("Place probes" if volume else "Place a probe").wait_for()
     source.select_option("domain")
     page.wait_for_function("s => +document.querySelector(s)?.dataset.lines > 0", arg=plot)
+
+
+def test_layered_wavefield(page):
+    """Keep full-width layers in the 3D lines view."""
+    page.goto(url + "&example=Photonic%20crystal%20cavity")
+    page.locator(".bar .primary").click()
+    page.locator('.studio-navigation [data-view=result][aria-pressed=true]').wait_for(timeout=90000)
+    card = page.locator(".wave-controls")
+    assert card.get_by_role("button", name="Scattering", exact=True).get_attribute("aria-pressed") == "true"
+    page.get_by_label("3D wavefield").wait_for()
+    assert "Along z" not in card.inner_text()
+    assert card.get_by_label("Show", exact=True).input_value() == "lines"
+    assert "ΔS" in page.locator(".wave-key").inner_text()
+    assert "Scattered |E|²" not in page.locator(".wave-key").inner_text()
+    with page.expect_download() as image:
+        page.get_by_role("button", name="Download plot as PNG").click()
+    assert image.value.path().read_bytes().startswith(b"\x89PNG")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.get_by_label("3D wavefield").is_visible()
+
+
+def test_split_ring_wavefield(page):
+    """Combine solved Maxwell layers, advance the cycle and export the camera view."""
+    page.goto(url + "&example=Split-ring%20metamaterial")
+    page.locator(".bar .primary").click()
+    page.locator('.studio-navigation [data-view=result][aria-pressed=true]').wait_for(timeout=90000)
+    bar = page.get_by_role("group", name="Field view", exact=True)
+    tab = bar.get_by_role("button", name="Wavefield", exact=True)
+    assert tab.get_attribute("aria-pressed") == "true"
+    assert page.get_by_label("Line width").input_value() == "150"
+    bar.get_by_role("button", name="Slice", exact=True).click()
+    settings = page.get_by_role("button", name="Plot settings", exact=True)
+    settings.click()
+    opacity = page.get_by_label("Shell opacity")
+    canvas = page.locator(".scene-view canvas").first
+    opacity.fill("0.01")
+    outline = canvas.screenshot()
+    opacity.fill("0.95")
+    assert canvas.screenshot() != outline
+    page.get_by_text("Transparent solids", exact=True).click()
+    opacity.wait_for(state="hidden")
+    assert canvas.screenshot() != outline
+    settings.click()
+    tab.click()
+    lab = page.locator(".wave-controls")
+    scene = page.get_by_label("3D wavefield")
+    scene.wait_for()
+    assert tab.get_attribute("aria-pressed") == "true"
+    assert bar.locator('[aria-pressed=true]').count() == 1
+    assert page.get_by_role("dialog", name="Wavefield").count() == 0
+    assert page.get_by_role("button", name="Plot settings").count() == 0
+    assert "Phase" not in lab.inner_text()
+    key = page.locator(".wave-key")
+    lab.get_by_role("button", name="Signed field", exact=True).click()
+    assert "Ey" in key.inner_text()
+    lab.get_by_role("button", name="Scattering", exact=True).click()
+    assert "ΔS" in key.inner_text() and "Scattered |E|²" not in key.inner_text()
+    assert "No scattered" not in key.inner_text()
+    assert "Reflected" not in lab.inner_text() and "Transmitted" not in key.inner_text()
+    assert lab.get_by_label("Cycle angle").count() == 0
+    redistribution = scene.screenshot()
+    lab.get_by_label("Line width").fill("50")
+    thin = scene.screenshot()
+    assert thin != redistribution
+    lab.get_by_label("Density", exact=True).select_option(label="Medium")
+    assert scene.screenshot() != thin
+    lab.get_by_label("Show", exact=True).select_option(label="Both")
+    assert "ΔS" in key.inner_text() and "Scattered |E|²" in key.inner_text()
+    lab.get_by_label("Show", exact=True).select_option(label="Field")
+    assert "ΔS" not in key.inner_text() and "Scattered |E|²" in key.inner_text()
+    assert lab.get_by_label("Line width").count() == 0
+    lab.get_by_label("Show", exact=True).select_option(label="Lines")
+    assert lab.get_by_label("Line width").input_value() == "50"
+    lab.get_by_role("button", name="Signed field", exact=True).click()
+    assert "Ey" in key.inner_text()
+    # Along z both sheets cover the centre. Reversing the field swaps
+    # their signs, and the farther sheet still contributes to the pixel.
+    page.emulate_media(reduced_motion="reduce")
+    page.get_by_role("button", name="Look along z", exact=True).click()
+    lab.get_by_label("Isosurface level").fill("1")
+    for angle in ("0", "180"):
+        lab.get_by_label("Cycle angle").fill(angle)
+        scene.screenshot()
+        red, green, blue, _ = scene.evaluate("""canvas => {
+            const ctx = document.createElement("canvas").getContext("2d");
+            ctx.drawImage(canvas, 0, 0, 128, 128);
+            return [...ctx.getImageData(64, 64, 1, 1).data];
+        }""")
+        if angle == "0":
+            assert blue > red > 55
+        else:
+            assert red > blue > green
+    lab.get_by_label("Isosurface level").fill("28")
+    page.get_by_role("button", name="Reset isometric view").click()
+    lab.get_by_label("Component").select_option(label="Ez")
+    lab.get_by_label("Cycle angle").fill("90")
+    assert "Ez" in key.inner_text() and "90°" in key.inner_text()
+    before = scene.screenshot()
+    lab.get_by_role("button", name="Play cycle").click()
+    page.wait_for_function("""() => document.querySelector('[aria-label="Cycle angle"]').value !== '90'""")
+    lab.get_by_role("button", name="Pause cycle").click()
+    lab.get_by_role("button", name="Field strength").click()
+    assert lab.get_by_label("Cycle angle").count() == 0
+    assert scene.screenshot() != before
+    # A camera parallel to a box axis must still integrate the field.
+    page.emulate_media(reduced_motion="reduce")
+    page.get_by_role("button", name="Look along z", exact=True).click()
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector(".wave-plot canvas");
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.drawImage(canvas, 0, 0, 128, 128);
+        const pixels = ctx.getImageData(0, 0, 128, 128).data;
+        let warm = 0;
+        for (let i=0; i<pixels.length; i+=4) if (pixels[i] > pixels[i+2]+15) warm++;
+        return warm > 50;
+    }""")
+    lab.get_by_label("Volume cutoff").fill("45")
+    lab.get_by_role("checkbox", name="Power flow").check()
+    assert "V²/m²" in key.inner_text() and "paths" in key.inner_text() and "· 0 paths" not in key.inner_text()
+    with page.expect_download() as image:
+        page.get_by_role("button", name="Download plot as PNG").click()
+    assert image.value.path().read_bytes().startswith(b"\x89PNG")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert lab.evaluate("e => e.scrollWidth <= e.clientWidth")
+    assert bar.evaluate("e => e.scrollWidth <= e.clientWidth")
+    bar.get_by_role("button", name="Slice", exact=True).click()
+    scene.wait_for(state="hidden")
+    page.get_by_role("button", name="Plot settings").wait_for()
+    tab.click()
+    assert lab.get_by_label("Volume cutoff").input_value() == "45"
+    assert lab.get_by_role("checkbox", name="Power flow").is_checked()
 
 
 def test_editor_workflows(*, page):
@@ -2045,7 +2204,12 @@ def test_editor_workflows(*, page):
             page.keyboard.press("Escape")
             assert "W/m²" in page.locator(".live-scale small").inner_text()
             fields.get_by_role("button", name="Temperature").click()
-            assert page.get_by_role("button", name="Slice", exact=True).get_attribute("aria-pressed") == "true"
+            assert page.get_by_role("button", name="Streamlines", exact=True).get_attribute("aria-pressed") == "true"
+            assert "Heat flux lines" in page.locator(".result-caption").inner_text()
+            assert "K" in page.locator(".live-scale small").inner_text()
+            settings.click()
+            assert page.get_by_label("Animate direction").is_checked()
+            page.keyboard.press("Escape")
         page.set_viewport_size({"width": 320, "height": 800})
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -2411,20 +2575,48 @@ def test_volume_time_playback(page, example, field, other, last):
     assert frame.input_value() == str(last)
 
 
-@pytest.mark.parametrize("name", ["Transient microheater", "Ceramic feedthrough"])
+def test_visible_gallery_previews(page):
+    """Scrolling loads clips on demand and drops the previous row back to posters."""
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.emulate_media(reduced_motion="no-preference")
+    clips = set()
+    page.on("request", lambda r: clips.add(r.url) if "-time.webp" in r.url else None)
+    page.goto(url.split("?")[0] + "?gallery=3d")
+    pictures = page.locator(".home-grid .model img.native-preview")
+    moving = page.locator(".home-grid img[data-motion]")
+    moving.first.wait_for()
+    first = moving.first.element_handle()
+    assert 0 < len(clips) < pictures.count() / 2
+    assert "thumbnail.webp" in pictures.last.get_attribute("src")
+    pictures.last.scroll_into_view_if_needed()
+    page.wait_for_function("img => img.src.includes('thumbnail.webp')", arg=first)
+    moving.first.wait_for()
+    assert moving.evaluate_all("imgs => imgs.every(img => img.getBoundingClientRect().bottom > 0)")
+    page.get_by_role("button", name="Pause previews").click()
+    assert moving.count() == 0
+
+
+@pytest.mark.parametrize("name", ["Transient microheater", "Ceramic feedthrough", "Thermal vias", "Soft cantilever", "300 GHz grating mirror", "Photonic crystal channel", "Split-ring metamaterial"])
 def test_animated_gallery(page, name):
-    """Timeline and streamline previews respect pause, mesh view and reduced motion."""
+    """Animated previews respect pause, mesh view and reduced motion."""
     page.emulate_media(reduced_motion="no-preference")
     page.goto(url.split("?")[0] + "?gallery=3d")
     page.get_by_label("Search examples").fill(name)
     picture = page.locator(".home-grid .model").filter(has_text=name).first.locator("img")
+    page.wait_for_function("img => img.src.includes('time.webp')", arg=picture.element_handle())
     picture.evaluate("img => img.decode()")
     assert "time.webp" in picture.get_attribute("src")
+    if name in {"300 GHz grating mirror", "Photonic crystal channel", "Split-ring metamaterial"}:
+        assert picture.get_attribute("data-motion") == "redistribution"
+        assert picture.get_attribute("alt") == "Power redistribution"
+        assert picture.get_attribute("data-full-frame") == "true"
     first = picture.screenshot()
     page.wait_for_timeout(950)
     assert picture.screenshot() != first
     page.get_by_role("button", name="Pause previews").click()
     assert "thumbnail.webp" in picture.get_attribute("src")
+    if picture.get_attribute("alt") == "Power redistribution":
+        assert picture.get_attribute("data-full-frame") == "true"
     page.get_by_role("button", name="Animate previews").click()
     assert "time.webp" in picture.get_attribute("src")
     modes = page.get_by_role("group", name="Example preview")
@@ -2533,6 +2725,12 @@ def test_optical_phase(*, page):
     assert map_button.bounding_box() == initial_position
     views.get_by_role("button", name="Vectors", exact=True).click()
     page.locator(".vector-view").wait_for()
+    page.locator(".em-controls").get_by_text("H", exact=True).click()
+    vector = page.get_by_role("group", name="Vector field", exact=True)
+    assert vector.get_by_role("button", name="H", exact=True).get_attribute("aria-pressed") == "true"
+    assert views.get_by_role("button", name="Vectors", exact=True).get_attribute("aria-pressed") == "true"
+    vector.get_by_role("button", name="E", exact=True).click()
+    assert page.locator(".em-controls").get_by_text("E", exact=True).get_attribute("aria-pressed") == "true"
     page.get_by_role("button", name="Zoom in").click()
     assert page.get_by_role("button", name="Fit view").inner_text() == "125%"
     page.get_by_role("button", name="Fit view").click()
@@ -2823,6 +3021,42 @@ def test_sweeps(*, page):
     assert page.locator("#solve").inner_text() == "Solve"
 
 
+def test_keep_volume_plot(page):
+    """Keep the chosen view, phase and explicit palette when switching fields."""
+    page.goto(url.split("?")[0] + "?gallery=3d")
+    page.get_by_label("Search examples").fill("Photonic crystal channel")
+    page.locator(".home-grid .model").get_by_text("Photonic crystal channel", exact=True).click()
+    page.locator(".bar .primary").click()
+    page.get_by_label("3D wavefield").wait_for(timeout=60000)
+    assert page.get_by_label("Line width").input_value() == "150"
+    assert "ΔS" in page.locator(".wave-key").inner_text()
+    page.get_by_role("button", name="Slice", exact=True).click()
+    quantity = page.get_by_role("group", name="Quantity", exact=True)
+    quantity.wait_for(timeout=60000)
+    settings = page.get_by_role("button", name="Plot settings", exact=True)
+    settings.click()
+    palette = page.get_by_label("Palette", exact=True)
+    palette.select_option("Viridis")
+    page.keyboard.press("Escape")
+    page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click()
+    page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
+    angle = page.get_by_label("Field angle")
+    angle.fill("72")
+    quantity.get_by_text("H", exact=True).click()
+    assert angle.input_value() == "72"
+    settings.click()
+    assert palette.input_value() == "Viridis"
+    page.keyboard.press("Escape")
+    lines = page.get_by_role("button", name="Streamlines", exact=True)
+    lines.click()
+    quantity.get_by_text("S", exact=True).click()
+    assert lines.get_attribute("aria-pressed") == "true"
+    quantity.get_by_text("Intensity", exact=True).click()
+    assert lines.get_attribute("aria-pressed") == "true"
+    assert "Power flow lines" in page.locator(".result-caption").inner_text()
+    page.locator(".flow-scene canvas").wait_for()
+
+
 def test_ports(*, page):
     """Exercise ports."""
     page.goto(url + "&example=Two-mode%20interference")
@@ -3052,6 +3286,30 @@ def test_volume_transfer(*, page):
     assert float(middle.input_value())==.85
     page.locator("#plot-settings").get_by_role("button",name="Reset",exact=True).click()
     assert float(middle.input_value())==.5
+
+
+def test_guided_cutoff_diagnostic(page):
+    """Recover a real two-mode solve through the suggested field and wavelength."""
+    page.goto(url + "&example=Two-mode%20interference")
+    page.get_by_role("button", name="Physics", exact=True).click()
+    wavelength = page.get_by_label("Vacuum wavelength", exact=True)
+    wavelength.fill("3 µm")
+    wavelength.press("Enter")
+    page.get_by_text("Excitation", exact=True).first.click()
+    page.locator(".bar .primary").click()
+    report = page.get_by_role("region", name="Diagnostics")
+    report.get_by_text("The guide is below cutoff").wait_for(timeout=40000)
+    assert "1.08 µm" in report.inner_text() and "second mode" in report.inner_text()
+    report.get_by_text("Numerical details").click()
+    assert "Guide is below cutoff" in report.inner_text()
+    report.get_by_role("button", name="Physics → Vacuum wavelength").click()
+    page.locator('input[aria-label="Vacuum wavelength"]:focus').wait_for()
+    assert float(wavelength.input_value()) == 3
+    wavelength.fill("1.08 µm")
+    wavelength.press("Enter")
+    page.locator(".bar .primary").click()
+    page.get_by_role("button", name="Scattering matrix").wait_for(timeout=60000)
+    assert not report.is_visible()
 
 
 def test_guided_network(*, page):
@@ -4386,6 +4644,7 @@ def test_mixer_pressure_constraint(*, page):
 @pytest.mark.parametrize("dimension,name", [("2D","Two-stream mixer"),("3D","Thermal vias")])
 def test_native_example_gallery(*, page, dimension, name):
     """Stored views use the same fields as the running editor and survive a personal save."""
+    page.emulate_media(reduced_motion="reduce")
     page.goto(url.split("?")[0]+"?gallery="+dimension.lower())
     page.get_by_label("Search examples").fill(name)
     card=page.locator(".home-grid .model").filter(has_text=name).first

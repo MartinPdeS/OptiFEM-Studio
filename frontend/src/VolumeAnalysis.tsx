@@ -46,14 +46,10 @@ export function VolumeAnalysis({ state }: { state: Props }) {
         <Options
           label="3D field"
           value={fieldIndex}
-          onPick={(nextValue) => {
-            pick(+nextValue);
-            range(false);
-            logarithm(false);
-          }}
+          onPick={nextValue => pick(+nextValue)}
         >
           {result!.fields.map((f, i) => (
-            <option key={i} value={i} disabled={view === "Streamlines" && !f.vectors}>
+            <option key={i} value={i}>
               {f.name} · {f.unit}
             </option>
           ))}

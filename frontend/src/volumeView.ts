@@ -6,18 +6,18 @@ import { formatQuantity } from "./quantities";
 import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayField } from "./tetra";
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
 import { extremePoint } from "./tetra";
-import { color } from "./model";
+import { color, geometryColors } from "./model";
 import { Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
-export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"];
+export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"];
 export function defaultMaximumMarker(view: string, fieldName: string) {
   return view === "Surface" && !/temperature/i.test(fieldName);
 }
 
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
-const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: string[] }>();
+const skins = new WeakMap<VolumeResult, { triangles: number[][]; exterior: number[][] }>();
 // The result is immutable. Reuse connectivity across selections, and keep
 // at most one full mesh representation per result in the run history.
 const displayedMesh = new WeakMap<VolumeResult, {
@@ -109,6 +109,7 @@ export function volumeFigure(
   probes: Vec[],
 ) {
   const data: Layer[] = [];
+  let deformationMesh: { layer: number; endpoints: number[] } | undefined;
   const ink = meshAppearance(light).meshColor;
 
   const round = view === "Surface" && (field?.corner || options.overlay) ? [] : roundLayers(p);
@@ -160,23 +161,25 @@ export function volumeFigure(
   const [base, ceiling] = options.thresholdRange ?? [low,high];
   const threshold = base + (ceiling - base) * level;
   const layers = p.items.filter((s) => s.op === "layer");
+  const tints = view === "Solids" ? geometryColors(p) : undefined;
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
-  if ((view === "Slice" || view === "Isosurface") && options.ghost) {
+  const deformObjects = view === "Deformation" && layers.length > 0;
+  const showShell = view === "Wavefield" || (view === "Streamlines" ? options.ghost !== false :
+    (view === "Slice" || view === "Isosurface") && options.ghost);
+  let contextShell;
+  if (deformObjects || (showShell && labels?.length)) {
     let skin = skins.get(r);
     if (!skin) {
       const triangles = meshFaces(r, (i) => labels[i] || -1);
-      skin = { triangles, facecolor: triangles.map((f) => color((f[3] - 1) * 2)) };
+      skin = { triangles, exterior: triangles.filter(face => face[5] === undefined) };
       skins.set(r, skin);
     }
-    if (skin.triangles.length)
-      data.push({
-        type: "surface",
-        points,
-        ...skin,
-        opacity: options.shellOpacity??shellOpacity(view),
-      });
+    if (showShell && skin.exterior.length) contextShell = {
+      points, triangles:skin.exterior, light:view !== "Wavefield" && light,
+      opacity:view === "Wavefield" ? .14 : options.shellOpacity ?? shellOpacity(view)
+    };
   }
-  if (view === "Solids" || surfaceView || view === "Streamlines") {
+  if (view === "Solids" || surfaceView) {
     round.forEach((s, i) => {
       const { vertices, triangles, rimCount } = curvedSurface(s);
       const intensity = surfaceView ? vertices.map((pt) => interpolate(r, values, pt)) : [];
@@ -189,7 +192,7 @@ export function volumeFigure(
         options.local &&
         layers.length === 1 &&
         max - min > 1e-10 * Math.max(1e-30, symmetric);
-      const tint = p.items[selected] === s ? "#ffb35f" : color(layers.indexOf(s) * 2);
+      const tint = p.items[selected] === s ? "#ffb35f" : tints?.[p.items.indexOf(s)] ?? color(layers.indexOf(s) * 2);
       const rgb = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16));
       // Shade only the design preview. Keep scalar colors independent of illumination.
       const paint = surfaceView
@@ -220,7 +223,7 @@ export function volumeFigure(
                 ")"
               );
             }),
-            opacity: view === "Streamlines" ? options.shellOpacity??shellOpacity(view) : 1,
+            opacity: 1,
           };
       data.push({
         type: "surface",
@@ -259,11 +262,16 @@ export function volumeFigure(
   }
   const faces = topology?.faces ?? [];
   if (view === "Deformation" && r.displacementNm && field) {
-    // The full solid includes the background. Its exterior is the mechanical boundary.
-    const faces = shells.get(r) ?? meshFaces(r, () => 1);
-    shells.set(r, faces);
+    // Match Surface view while retaining nodal indices for displacement.
+    // A homogeneous solid has no labelled parts, so use its exterior.
+    const objectFaces = deformObjects ? skins.get(r)?.triangles : undefined;
+    const faces = objectFaces?.length ? objectFaces : shells.get(r) ?? meshFaces(r, () => 1);
+    if (!objectFaces?.length) shells.set(r, faces);
     data.push({type:"surface", points, triangles:faces, intensity:values, scale});
-    if (options.overlay) addMesh(meshEdges(points, faces));
+    if (options.overlay) {
+      deformationMesh = { layer: data.length, endpoints: [] };
+      addMesh(meshEdges(points, faces, deformationMesh.endpoints));
+    }
   } else if (view === "Clip") {
     if (!options.crop) {
       shell = shells.get(r) ?? meshFaces(r, () => 1);
@@ -320,7 +328,7 @@ export function volumeFigure(
           name: p.items[item].name,
           points: nodes.map((n) => points[n]),
           triangles: part.map((f) => f.slice(0, 3).map((n) => indices.get(n)!)),
-          color: item === selected ? "#f6b95e" : color((part[0][3] - 1) * 2),
+          color: item === selected ? "#f6b95e" : tints?.[item] ?? color((part[0][3] - 1) * 2),
           opacity: whole && !topology?.poor.length ? 1 : 0.28,
         });
       }
@@ -448,11 +456,15 @@ export function volumeFigure(
       if (view === "Slice" && !normal && layers.length > smooth.size) {
         // Section triangles duplicate their vertices. Match endpoints in
         // physical coordinates to keep only interfaces between regions.
+        // Joined pieces of one material have no physical interface at their seam.
+        const media = layers.map((s,i) => !s.mat || smooth.has(i+1) ? i : JSON.stringify([s.medium,s.mat]));
+        const regions = [0, ...media.map(m => media.indexOf(m)+1)];
         const edges = new Map<string, number>(),
           outline: Vec[] = [];
         const keys = vertices.map((pt) => pt.map((v, k) => Math.round((v / p.size[k]) * 1e10)).join(","));
         triangles.forEach((tri, i) => {
-          const label = r.labels[owners[i]];
+          const region = r.labels[owners[i]];
+          const label = regions[region] ?? region;
           tri.forEach((a, j) => {
             const b = tri[(j + 1) % 3],
               key = [keys[a], keys[b]].sort().join("/");
@@ -555,7 +567,9 @@ export function volumeFigure(
     }
   }
   const layeredFlow = field?.name !== "Displacement" && field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
-  const flux = layeredFlow
+  // A scalar can color streamlines without defining the path direction.
+  const scalarLines = view==="Streamlines" && field && !field.vectors;
+  const flux = layeredFlow || scalarLines
     ? (companionVector(
         r.fields.filter((f) => f.vectors),
         p.physics === "wave" ? "Power flow" : (field?.name ?? ""),
@@ -570,6 +584,7 @@ export function volumeFigure(
     };
     const seeds = new StreamSeeds<Vec>(p.size,seedOptions,probes);
     const vectors = flux.vectors;
+    const lineValues = scalarLines ? values : flux.values;
     const peak = vectors.reduce((max, v) => Math.max(max, Math.hypot(...v)), 0);
 
     // Project cell vectors by volume before tracing the piecewise linear field.
@@ -594,7 +609,7 @@ export function volumeFigure(
       for (let m = 0; m < 4; m++) {
         const node = hit.nodes[m],
           weight = hit.weights[m];
-        magnitude += weight * flux.values[node];
+        magnitude += weight * lineValues[node];
         for (let k = 0; k < 3; k++) delta[k] += (weight * velocity[node][k]) / count[node];
       }
       const norm = Math.hypot(...delta);
@@ -602,7 +617,7 @@ export function volumeFigure(
     };
     const maxSteps = Math.min(1200, Math.max(32, Math.ceil(2*Math.hypot(...p.size)/step)));
     for (const seed of peak > 0 ? seeds.origins() : []) {
-      const mobility = view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
+      const mobility = !scalarLines && view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
       // Model distances are in µm and electric field is in V/m.
       const trajectory=traceStreamline(seed,step,directionAt,
         mobility ? (distance,norm)=>distance*1e-6/(mobility*norm) : undefined, maxSteps);
@@ -628,5 +643,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { data, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
+  return { data, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

@@ -1,7 +1,9 @@
 """Render catalog images with the packaged Studio application in Chromium."""
 
 import argparse
+import base64
 import io
+import math
 import sys
 import re
 import json
@@ -16,7 +18,7 @@ import yaml
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 sys.path.insert(0, str(root / "tools"))
-from catalog_receipts import capture, dashboard, animated_preview
+from catalog_receipts import capture, dashboard, preview_motion
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--port", type=int, default=8050)
@@ -42,9 +44,8 @@ with sync_playwright() as pw:
         name = item["name"]
         if args.check_studies or args.study or (args.example and name != args.example):
             continue
-        animated = animated_preview(item)
-        streamlines = item.get("thumbnail_streamlines", False)
-        if args.animations_only and not animated:
+        motion = preview_motion(item)
+        if args.animations_only and not motion:
             continue
         matched += 1
         receipt = path.parent / "capture.json"
@@ -94,7 +95,25 @@ with sync_playwright() as pw:
                         plot = item["visualization"]
                         if actual != plot["plots"][plot["default"]]["field"]:
                             raise ValueError(f"Unexpected result field {actual}")
-                        if item.get("thumbnail_surface"):
+                        if motion == "redistribution":
+                            # Capture the actual Run default. No gallery-specific field or camera changes.
+                            page.locator(".wave-key .flux-label").wait_for()
+                            page.locator(".wave-plot").evaluate("plot => plot.requestFullscreen()")
+                        elif motion == "wavefield":
+                            page.get_by_role("button", name="Wavefield", exact=True).click()
+                            page.get_by_label("3D wavefield", exact=True).wait_for()
+                            page.get_by_label("Isosurface level", exact=True).fill("60")
+                        elif motion == "deformation":
+                            page.get_by_role("button", name="Deformation", exact=True).click()
+                            page.get_by_role("button", name="Animate deformation").wait_for()
+                            page.get_by_role("button", name="Plot settings", exact=True).click()
+                            page.get_by_role("checkbox", name="Mesh overlay", exact=True).uncheck()
+                            page.keyboard.press("Escape")
+                            if item["model"].get("physics") == "scattering":
+                                page.get_by_role("button", name="Reset isometric view").click()
+                                page.locator(".plots3 canvas").first.hover()
+                                page.mouse.wheel(0, -320)
+                        elif item.get("thumbnail_surface"):
                             surface = page.get_by_role("button", name="Surface", exact=True)
                             surface.click()
                             if surface.get_attribute("aria-pressed") != "true":
@@ -105,13 +124,15 @@ with sync_playwright() as pw:
                                 if lines.count():
                                     lines.uncheck()
                                 page.keyboard.press("Escape")
-                        if streamlines:
+                        if motion in ("directions", "streamlines", "deformation"):
                             # Sample the renderer clock independently of screenshot latency.
-                            page.evaluate("""() => {
+                            page.evaluate("""deforming => {
                                 const raf = window.requestAnimationFrame.bind(window);
                                 window.previewTime = 0;
+                                if (deforming) performance.now = () => window.previewTime;
                                 window.requestAnimationFrame = cb => raf(() => cb(window.previewTime));
-                            }""")
+                            }""", motion == "deformation")
+                        if motion == "streamlines":
                             page.get_by_role("button", name="Streamlines", exact=True).click()
                             page.wait_for_function("() => +document.querySelector('.flow-scene')?.dataset.lines > 0")
                     elif mode == "geometry" and auto:
@@ -122,6 +143,8 @@ with sync_playwright() as pw:
                     target = page.locator(
                         (".cad canvas" if mode == "geometry" else ".plots3 canvas") if volume else "#canvas"
                     ).first
+                if mode == "solution" and motion in ("wavefield", "redistribution"):
+                    target = page.get_by_label("3D wavefield", exact=True)
                 target.wait_for()
                 if mode == "solution" and item["kind"] == "section":
                     target.evaluate("""(canvas, show) => {
@@ -133,7 +156,7 @@ with sync_playwright() as pw:
                 style = (
                     ""
                     if guided
-                    else "body * {visibility:hidden!important} #canvas,.plots3 canvas,.cad canvas {visibility:visible!important}"
+                    else "body * {visibility:hidden!important} #canvas,.plots3 canvas,.wave-plot canvas,.cad canvas {visibility:visible!important}"
                 )
                 im = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
                 im.thumbnail((540, 330), Image.Resampling.LANCZOS)
@@ -141,9 +164,36 @@ with sync_playwright() as pw:
                     raise ValueError("Empty " + mode + " image")
                 if not args.animations_only:
                     images[mode] = im
-                if animated and mode == "solution":
+                if motion and mode == "solution":
+                    rotating = motion in ("surface", "orbit", "redistribution")
+                    if motion == "surface":
+                        page.get_by_role("button", name="Surface", exact=True).click()
+                        target = page.locator(".field-lab .scene-view canvas").first
+                        target.wait_for()
+                    if motion == "directions":
+                        page.get_by_role("button", name="Streamlines", exact=True).click()
+                        page.wait_for_function("() => +document.querySelector('.stream-overlay')?.dataset.lines > 0")
                     slider = page.get_by_label("Time frame", exact=True)
-                    if streamlines:
+                    if rotating:
+                        # Drag the actual 3D viewport over a small arc. Reuse frames on the return trip.
+                        bounds = target.bounding_box()
+                        x = bounds["x"] + bounds["width"] * .42
+                        y = bounds["y"] + bounds["height"] * .52
+                        page.mouse.move(x, y)
+                        page.mouse.down()
+                        durations = [140] * 15
+                    elif motion == "wavefield":
+                        # Sample the signed field at the same angles as Play cycle.
+                        slider = page.get_by_label("Cycle angle", exact=True)
+                        durations = [125] * 30
+                    elif motion == "deformation":
+                        # The viewport cycles the solved nodal displacement over three seconds.
+                        page.get_by_role("button", name="Animate deformation").click()
+                        durations = [100] * 30
+                    elif motion == "directions":
+                        # Planar direction markers traverse each path in 4.2 seconds.
+                        durations = [150] * 28
+                    elif motion == "streamlines":
                         # One illustrative FlowScene cycle, excluding the repeated endpoint.
                         intervals = 28
                         durations = [100] * intervals
@@ -153,25 +203,53 @@ with sync_playwright() as pw:
                         durations = [round(3000 / intervals)] * intervals + [650]
                     frames = []
                     for i in range(len(durations)):
-                        if streamlines:
-                            page.evaluate("ms => {window.previewTime = ms}", i * 100)
+                        if rotating:
+                            turn = (math.sin(math.pi * i / (len(durations) - 1)) if motion == "redistribution"
+                                    else math.sin(math.pi * (i / (len(durations) - 1) - .5)))
+                            page.mouse.move(x + bounds["height"] * .05 * turn, y - bounds["height"] * .016 * turn)
+                        elif motion == "wavefield":
+                            slider.fill(str(12 * i))
+                        elif motion in ("streamlines", "directions", "deformation"):
+                            page.evaluate("ms => {window.previewTime = ms}", i * durations[0])
                         else:
                             slider.fill(str(round(i * last / intervals)))
                         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
-                        frame = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
-                        frame.thumbnail((432, 264), Image.Resampling.LANCZOS)
+                        if rotating or motion == "directions":
+                            # Composite only the solved canvas and its registered overlay, excluding controls.
+                            pixels = target.evaluate("""(canvas, arrows) => {
+                                const out = document.createElement('canvas');
+                                out.width = 360;
+                                out.height = Math.round(360 * canvas.clientHeight / canvas.clientWidth);
+                                const ctx = out.getContext('2d');
+                                ctx.fillStyle = '#131313';
+                                ctx.fillRect(0,0,out.width,out.height);
+                                ctx.imageSmoothingQuality='high';
+                                ctx.drawImage(canvas,0,0,out.width,out.height);
+                                if(arrows) ctx.drawImage(document.querySelector('.stream-overlay'),0,0,out.width,out.height);
+                                return out.toDataURL().split(',')[1];
+                            }""", motion == "directions")
+                            frame = Image.open(io.BytesIO(base64.b64decode(pixels))).convert("RGB")
+                        else:
+                            frame = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
+                            frame.thumbnail((432, 264), Image.Resampling.LANCZOS)
                         frames.append(frame)
+                    if rotating:
+                        page.mouse.up()
+                        if motion == "redistribution":
+                            page.evaluate("document.exitFullscreen()")
+                        frames += frames[-2:0:-1]
+                        durations += durations[-2:0:-1]
                     if all(frame == frames[0] for frame in frames[1:]):
                         raise ValueError("No visible change across time frames")
                     animation = io.BytesIO()
                     frames[0].save(animation, format="WEBP", save_all=True, append_images=frames[1:],
-                                   duration=durations, loop=0, quality=82)
+                                   duration=durations, loop=0, quality=74 if rotating else 82)
                     if getattr(Image.open(animation), "n_frames", 1) < 2:
                         raise ValueError("Time preview encoded as a still")
 
             if page_errors:
                 raise ValueError(page_errors)
-            if animated:
+            if motion:
                 (path.parent / "time.webp").write_bytes(animation.getvalue())
             for mode, im in images.items():
                 im.save(path.parent / (item["thumbnail"] if mode == "solution" else mode + ".webp"), quality=89)

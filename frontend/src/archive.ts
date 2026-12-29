@@ -1,3 +1,4 @@
+import { validWaveSettings, type WaveSettings } from "./waveLayers";
 import { validSeeds, type SeedOptions } from "./streamlines";
 import studyLimits from "../../optifem_studio/limits.json";
 import type {Plan} from "./studyPlan";
@@ -79,6 +80,7 @@ export type VolumeState = {
     density?: number;
     probeSeeds?: boolean;
     seeding?: SeedOptions;
+    wavefield?: WaveSettings;
     sliceFlow?: boolean;
     showMax?: boolean;
     arrows: number;
@@ -240,10 +242,11 @@ export async function openArchive(file: File): Promise<Payload> {
   if (payload.kind === "volume") {
     const s = payload.state;
     if (
-      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation"].includes(s.view) ||
+      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"].includes(s.view) ||
       ![0, 1, 2].includes(s.axis) ||
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
+      (s.options.wavefield !== undefined && !validWaveSettings(s.options.wavefield)) ||
       (s.options.seeding !== undefined && !validSeeds(s.options.seeding,3)) ||
       (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
         s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||

@@ -1,16 +1,17 @@
 import "./sync-shared.mjs";
 import "./tests/engineering-workflows.mjs";
+import "./tests/diagnostics.mjs";
 import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
+  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
   tolerancePairs, importLayout, designSolid, designBody, cellAt, traceFlow, flowTexture,
   checks, solveTiming, budgetGuide, previewRefinement, readDrawings, writeDrawings, recoverVolume, saveDraft, runJob,
   probeTriangle, isosurface, volumeFigure, phaseSamples, companionVector, fieldRange, peakMagnitude,
-  recoverCorners, fraction, crossing, levels, automaticPalette, polygonTarget, blank,
+  recoverCorners, fraction, crossing, levels, automaticPalette, palettes, polygonTarget, blank,
   item, referenceSamples, extremePoint, pathSample, onPath, triangleArea, derive,
   parameterInputs, expressions, geometry, bindDimension, constrain, dimensionInput, EditHistory,
   catalog, examples, previews,
@@ -40,6 +41,14 @@ import "./tests/playback.mjs";
 
 // The twin-bead electrode is held at 1 V. Numerical jitter must not fill the plot.
 {
+  const axis = gridAxis([900,950,1000,1050,1100], 0, 500, true, true);
+  assert.deepEqual(axis.edges, [0,100,200,300,400,500]);
+  assert.deepEqual(axis.ticks.map(t => t.at), [50,150,250,350,450]);
+  const uneven = gridAxis([1,2,4], 70, 0, true, false);
+  assert.equal(uneven.edges[2], (uneven.position(2) + uneven.position(4)) / 2);
+  const dense = gridAxis(Array.from({length:101}, (_, i) => i), 0, 374, true, true);
+  assert(dense.ticks.length < 20);
+  assert.equal(dense.ticks.at(-1).text, "100");
   const readings = [1.0000000000003753, 1.00000000000165];
   const scale = studyScale(readings);
   assert(scale.padded);
@@ -582,6 +591,10 @@ for (const log of [true,false]) {
 }
 assert.equal(automaticPalette("Temperature",false),"Inferno");
 assert.equal(automaticPalette("Δ Temperature",true),"Balance");
+const signedColors = palettes[automaticPalette("Pressure", true)];
+assert.equal(signedColors[(signedColors.length - 1) / 2], "#000000");
+assert.equal(signedColors[0], "#398aff");
+assert.equal(signedColors.at(-1), "#ff493d");
 assert.ok(Math.abs(phaseSamples([1],[2],90)[0]-2)<1e-12);
 assert.ok(Math.abs(phaseSamples([1],[2],180)[0]+1)<1e-12);
 assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temperature").name,"Heat flux");
@@ -644,6 +657,29 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
    assert.ok(figure.data.some(layer=>layer.type==="surface" && layer.triangles.length));
    assert.equal(figure.marks.some(mark=>mark.text.startsWith("Max ·")),expected);
  }
+ const inclusion = {...flagged,labels:mesh.cells.map((_,i)=>i===0?1:0),displacementNm:mesh.points.map(()=>[0,0,1])};
+ const joined = {...flagged,fields:[],labels:mesh.cells.map((_,i)=>i===0?1:2)};
+ const exteriorFaces = meshFaces(joined,()=>1);
+ for (const view of ["Slice","Isosurface","Streamlines","Wavefield"]) {
+   const shells = [.01,.95].map(shellOpacity =>
+     volumeFigure(preview,joined,view,field,2,.5,.5,false,-1,{ghost:true,shellOpacity},[]).contextShell);
+   assert.equal(shells[0].triangles.length,exteriorFaces.length);
+   assert.equal(shells[0].triangles,shells[1].triangles);
+   if (view!=="Wavefield") {
+     assert.deepEqual(shells.map(s=>s.opacity),[.01,.95]);
+     assert.equal(volumeFigure(preview,joined,view,field,2,.5,.5,false,-1,{ghost:false},[]).contextShell,undefined);
+   }
+ }
+ for (const physics of ["scattering", "solid"]) {
+   const pillar = {...preview,physics,items:[{op:"layer",kind:"box"}]};
+   const displaced = volumeFigure(pillar,inclusion,"Deformation",field,2,.5,.5,false,-1,{overlay:true},[]);
+   const skin = displaced.data.find(layer=>layer.type==="surface");
+   const {layer, endpoints} = displaced.deformationMesh;
+   assert.equal(endpoints.length, 12);
+   assert.deepEqual(endpoints.map(i=>mesh.points[i]), displaced.data[layer].points.filter(p=>Number.isFinite(p[0])));
+   assert.equal(skin.triangles.length,4);
+   assert.ok(skin.triangles.every(face=>face[4]===0));
+ }
  for (const view of ["Surface", "Slice", "Clip", "Deformation"]) {
    const result = {...flagged, displacementNm:mesh.points.map(()=>[0,0,0])};
    for (const opacity of [undefined, 0, 0.35, 1]) {
@@ -656,6 +692,13 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
    {...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
    "Streamlines",electric,2,.5,.5,false,-1,{seeding,density:seeding.density},[]).trajectories;
  const domainPaths=coverage({});
+ const colored=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},
+   {...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
+   "Streamlines",{...field,values:mesh.points.map(()=>17)},2,.5,.5,false,-1,{},[]);
+ assert.equal(colored.lineSource,"Electric field");
+ assert.ok(colored.trajectories.length>0);
+ assert.deepEqual(colored.trajectories.map(t=>t.points),domainPaths.map(t=>t.points));
+ assert.ok(colored.trajectories.every(t=>t.values.every(v=>Math.abs(v-17)<1e-10)));
  for (const axis of [1,2]) {
    assert.ok(domainPaths.some(path=>path.points[0][axis]<-.3));
    assert.ok(domainPaths.some(path=>path.points[0][axis]>.3));
@@ -871,6 +914,17 @@ linked.parameters = "pitch = width + gap\ngap = 160 nm\nwidth = 450 nm";
 linked.domainBindings = {w:"pitch * 10"};
 linked.items[0].bind = {x:"-pitch/2",w:"width"};
 assert.equal(resolve(linked).w,6.1);
+for (const [name, spacing, count] of [["300 GHz grating mirror", 300, 9], ["Tunable air-gap filter", 450, 6]]) {
+  const stack = preset(name);
+  const [rib, gap] = parameterInputs(stack);
+  rib.set(stack, 30);
+  gap.set(stack, spacing);
+  const layers = prepare(stack).items;
+  assert.equal(layers.length, count);
+  assert(layers.every(item => item.size[0] === 30));
+  assert.equal(layers[3].center[2] - layers[0].center[2] - 100, spacing);
+  assert.equal(layers[0].center[2], -layers.at(-1).center[2]);
+}
 const linkedVolume = extrude(linked);
 const inputs = parameterInputs(linkedVolume);
 assert.equal(inputs.length,2);

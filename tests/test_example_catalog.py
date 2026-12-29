@@ -115,10 +115,99 @@ def test_catalog_images():
     for name in ("Heat pulses", "Cylinder wake", "Transient microheater", "Lid-driven cavity",
                  "Split-fin micromixer", "Etched foil heater", "LED thermal via ring", "Ceramic feedthrough"):
         assert "time" in models[name]["images"]
-    assert "time" not in models["Thermal vias"]["images"]
+    for name, motion in {
+        "300 GHz grating mirror": "redistribution",
+        "Tunable air-gap filter": "redistribution",
+        "Crossed bilayer grating": "redistribution",
+        "Photonic crystal woodpile": "redistribution",
+        "Photonic crystal cavity": "redistribution",
+        "Photonic crystal channel": "redistribution",
+        "Photonic crystal slab": "redistribution",
+        "Photonic crystal vacancy": "redistribution",
+        "Asymmetric metasurface": "redistribution",
+        "Split-ring metamaterial": "redistribution",
+        "Thermal vias": "orbit",
+        "Thermal cloak": "directions",
+        "Soft cantilever": "deformation",
+        "Expanding photonic pillar": "deformation",
+        "Air-hole fiber": "surface",
+        "Ceramic feedthrough": "streamlines",
+        "Transient microheater": "timeline",
+    }.items():
+        assert models[name]["motion"] == motion
+        assert "time" in models[name]["images"]
+    for item in models.values():
+        if item["model"].get("physics") == "solid":
+            assert item["motion"] == "deformation"
+            assert item["thumbnail_caption"] == "Displacement"
+    for name in ("Blank volume", "EME cavity", "Annular heater", "Elliptical fiber"):
+        assert models[name]["motion"] is None
+        assert "time" not in models[name]["images"]
     assert len({study["id"] for study in studies}) == len(studies)
     for study in studies:
         assert (package / study["image"].split("?")[0].lstrip("/")).is_file()
+
+
+def test_grating_mirror_and_filter():
+    """Check rejection, cavity detuning and power balance against an empty fixture."""
+    models = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    mirror = models["300 GHz grating mirror"]
+    cavity = models["Tunable air-gap filter"]
+    empty = dict(calculate(project=dict(mirror["model"], items=[]), solve=True)["metrics"])
+    assert empty["Transmission"] == pytest.approx(1, abs=0.003)
+    for entry, parameter, wavelength, passes in [
+        (mirror, 30, 1100, False),
+        (mirror, 50, 900, True),
+        (cavity, 450, 1000, False),
+        (cavity, 500, 1000, True),
+        (cavity, 550, 1000, False),
+    ]:
+        model = entry["model"]
+        plan = entry["studies"][0]["plan"]
+        for item in model["items"]:
+            if entry is mirror:
+                item["size"][0] = parameter
+            else:
+                item["center"][2] = (1 if item["center"][2] > 0 else -1) * (parameter + item["size"][2]) / 2
+        metrics = dict(calculate(project=dict(model, wavelength=wavelength), solve=True)["metrics"])
+        assert metrics["Reflection"] + metrics["Transmission"] == pytest.approx(1, abs=0.001)
+        assert (metrics[plan["constraint"]] >= plan["limit"]) == passes
+
+
+def test_photonic_crystal_design_decisions():
+    """Prepare design variants with Studio's parameter bindings and solve the resulting physical solids."""
+    script = """
+    const {buildSync} = require("esbuild");
+    const source = buildSync({
+        stdin: {contents: 'export {preset} from "./src/solid"; export {prepare} from "./src/project3"; export {parameterInputs} from "./src/parameters";', resolveDir: process.cwd()},
+        bundle: true, format: "cjs", write: false
+    }).outputFiles[0].text;
+    const {preset, prepare, parameterInputs} = new Function("module", source + ";return module.exports;")({exports:{}});
+    const variants = [];
+    for (const [kind, values] of Object.entries({woodpile:[120,160], channel:[140,220], slab:[0,30], vacancy:[40,160]})) {
+        const model = preset("Photonic crystal " + kind);
+        const [axis] = parameterInputs(model);
+        for (const value of values) {
+            axis.set(model, value);
+            variants.push(prepare(model));
+        }
+    }
+    console.log(JSON.stringify(variants));
+    """
+    variants = json.loads(subprocess.check_output(["node", "-e", script], cwd=root / "frontend", text=True))
+    assert np.isclose(variants[0]["items"][0]["center"][2], -0.18)
+    assert np.isclose(variants[3]["items"][5]["center"][0], -0.15)
+    assert np.isclose(variants[4]["items"][1]["size"][2], 0.28)
+    assert np.isclose(variants[7]["items"][-1]["size"][2], 0.16)
+    results = []
+    for model in variants:
+        metrics = dict(calculate(project=model, solve=True)["metrics"])
+        assert metrics["Reflection"] + metrics["Transmission"] == pytest.approx(1, abs=0.003)
+        results.append(metrics)
+    assert results[0]["Reflection"] < 0.60 < results[1]["Reflection"]
+    assert -10 * np.log10(results[2]["Transmission"]) < 0.1 < -10 * np.log10(results[3]["Transmission"])
+    assert results[4]["Transmission"] < 0.95 < results[5]["Transmission"]
+    assert results[7]["Reflection"] - results[6]["Reflection"] == pytest.approx(0.021, abs=0.002)
 
 
 def test_processor_power_envelope():
@@ -229,3 +318,51 @@ def test_engineering_study_response(name):
         assert high["Peak over time (K)"] < low["Peak over time (K)"]
     else:
         assert high["Capacitance (pF)"] > low["Capacitance (pF)"]
+
+
+def test_gap_and_bias():
+    """Moving the pickup-facing surface changes capacitance. Voltage alone scales stored energy."""
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())["Capacitive displacement gauge"]
+    model = entry["model"]
+    pickup, target = model["items"][1:]
+    top = pickup["center"][2] + pickup["size"][2] / 2
+    capacitance = []
+    for thickness, gap in [(200, 500), (600, 300), (1000, 100)]:
+        target["size"][2] = thickness
+        assert target["center"][2] - thickness / 2 - top == gap
+        model["voltage"] = 1
+        metrics = dict(calculate(project=model, solve=True)["metrics"])
+        capacitance.append(metrics["Capacitance (pF)"])
+    assert np.all(np.diff(capacitance) > 0)
+    model["voltage"] = 4
+    driven = dict(calculate(project=model, solve=True)["metrics"])
+    assert driven["Stored energy (J)"] == pytest.approx(16 * metrics["Stored energy (J)"], rel=1e-6, abs=0)
+    assert driven["Capacitance (pF)"] == pytest.approx(capacitance[-1])
+
+
+def test_pulse_and_load_balances():
+    """Check heat input, terminal power and reaction force against independent balances."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    head = catalog["Thermal printhead array"]["model"]
+    for width in (300, 700):
+        head["items"][1]["size"][0] = width
+        response = dict(calculate(project=head, solve=True)["metrics"])
+        assert response["Volumetric source power (W)"] == pytest.approx(20 + width * 1e-6 * 1e-3 * 1e-4 * 2e11)
+
+    tab = catalog["Twin-weld battery tab"]["model"]
+    current = []
+    for diameter in (350, 650, 950):
+        tab["items"][2]["size"][:2] = [diameter, diameter]
+        response = dict(calculate(project=tab, solve=True)["metrics"])
+        current.append(response["Terminal current (A)"])
+        assert response["Joule power (W)"] == pytest.approx(current[-1] * tab["voltage"])
+    assert np.all(np.diff(current) > 0)
+
+    spar = catalog["Foam-filled box spar"]["model"]
+    displacement = []
+    for contrast in (10, 30):
+        spar["solid"]["contrast"] = contrast
+        response = dict(calculate(project=spar, solve=True)["metrics"])
+        assert response["Clamp reaction (N)"] == pytest.approx(1e6 * 4e-3 * 2e-3)
+        displacement.append(response["Peak displacement (nm)"])
+    assert displacement[1] < displacement[0]

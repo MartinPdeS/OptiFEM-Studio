@@ -1,3 +1,4 @@
+import { WavefieldControls } from "./Wavefield";
 import { StreamlineControls } from "./StreamlineControls";
 import { InspectorCard } from "./InspectorCard";
 import { RunInputs } from "./RunInputs";
@@ -41,18 +42,17 @@ export function VolumeResults({ state }: { state: Props }) {
                 <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
-            {field && (
+            {view==="Wavefield" && state.components.length ? (
+              <WavefieldControls key={run.id} components={state.components} tem={state.tem} options={state.options}
+                configure={state.configure} strengthAvailable={optics.rows?.[0]?.length===12}
+                powerAvailable={run.data.fields.some(f=>f.name==="Power flow" && f.vectors)}/>
+            ) : field && (
               <ResultFields optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
                 label="3D field"
                 fields={run.data.fields}
                 run={run.id}
                 index={fieldIndex}
-                select={(next) => {
-                  pick(next);
-                  range(false);
-                  logarithm(false);
-                  if (view === "Streamlines" && !run.data.fields[next].vectors) show("Slice");
-                }}
+                select={pick}
                 field={field}
                 min={min}
                 max={max}
@@ -76,7 +76,7 @@ export function VolumeResults({ state }: { state: Props }) {
                 <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {numeric(run.data.spectrumReading.estimate.center)} nm · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
                 <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
             </div>}
-            {field && <MeasurementSummary data={run.data} field={field}/>}
+            {view!=="Wavefield" && field && <MeasurementSummary data={run.data} field={field}/>}
                   {result.modal && (
                     <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
                       {result.modal.frequency && <PortAnalysis key={run.id} modal={result.modal} launch={mode=>{state.edit(d=>{d.guidedMode=mode; delete d.modeMix});go("Physics")}}/>}
@@ -223,7 +223,7 @@ export function VolumeResults({ state }: { state: Props }) {
                   compareTo(+v);split(false);
                   paired(true);
                   range(false);
-                  if (view === "Streamlines" || view==="Deformation") show("Slice");
+                  if (view === "Streamlines" || view==="Deformation" || view==="Wavefield") show("Slice");
                 }}
               />
             )}

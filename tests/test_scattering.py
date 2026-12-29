@@ -79,6 +79,10 @@ def test_expansion_feedback():
     result=calculate(project=project,solve=True)
     metrics=dict(result["metrics"])
     assert metrics["Peak displacement (nm)"] > 0
+    vectors = np.asarray(result["displacementNm"])
+    assert vectors.shape == (len(result["points"]), 3)
+    displacement = next(field for field in result["fields"] if field["name"] == "Displacement")
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), displacement["values"], rtol=1e-6)
     assert metrics["Largest |Δn|"] > 1e-6
     assert metrics["Feedback iterations"] > 1
     assert result["couplingDefects"][-1] < 1e-7

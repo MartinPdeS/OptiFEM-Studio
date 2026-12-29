@@ -4,7 +4,7 @@ description: Bend a clamped beam under a transverse dead load on its upper face.
   finite displacement and stress.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "Displacement"
+thumbnail_caption: Displacement
 model:
   project_format_version: 3
   name: Soft cantilever

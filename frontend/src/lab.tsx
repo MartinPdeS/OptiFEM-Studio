@@ -58,6 +58,7 @@ export function Lab({
   field,
   refRun,
   other = -1,
+  vectorField,
   style,
   limits,
   map,
@@ -67,6 +68,7 @@ export function Lab({
   field: number;
   refRun?: Reference;
   other?: number;
+  vectorField?: {value:string;select:(value:string)=>void};
   limits?: [number,number] | null;
   style: "Surface"|"Phase"|"Relative";
   map: Palette;
@@ -93,7 +95,6 @@ export function Lab({
   const [lines, contour] = useState(false);
   const [phase, rotate] = useState(0),
     [animate, play] = useState(false),
-    [component, vector] = useState("E"),
     [freq, speed] = useState(1);
   const surface = style==="Surface", vectors = style==="Phase", delta = style==="Relative";
   const f = data.fields[field],
@@ -131,6 +132,7 @@ export function Lab({
     return () => clearInterval(t);
   }, [animate, vectors, freq]);
   useEffect(()=>{ if(!vectors) play(false); },[vectors]);
+  const component = vectorField?.value ?? "E";
   const offset = component === "E" ? 0 : 6;
   const scale = useMemo(
     () => (vectors && phasors ? phasors : []).reduce((peak,v)=>Math.max(peak, Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),1e-30),
@@ -211,7 +213,7 @@ export function Lab({
       <div className="lab-tools">
         {vectors ? (
           <>
-            <Options label="Vector field" value={component} onPick={(nextValue) => vector(nextValue)}>
+            <Options label="Vector field" value={component} onPick={nextValue => vectorField?.select(nextValue)}>
               <option>E</option>
               <option>H</option>
             </Options>

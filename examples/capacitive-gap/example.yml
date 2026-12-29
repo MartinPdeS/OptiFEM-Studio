@@ -1,0 +1,178 @@
+name: Capacitive displacement gauge
+category: Electrical
+description: Measure capacitance between a circular target and a pickup on a glass
+  base. Vary target thickness at a fixed center height to close the air gap.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+model:
+  project_format_version: 3
+  name: Capacitive displacement gauge
+  size_micrometers:
+  - 5000
+  - 5000
+  - 2000
+  grid:
+  - 12
+  - 12
+  - 6
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Glass base
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -750
+    size_micrometers:
+    - 4600
+    - 4600
+    - 500
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.5
+    points: []
+  - name: Pickup
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -400
+    size_micrometers:
+    - 3200
+    - 3200
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    mesh_size_micrometers: 320
+  - name: Target
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 300
+    size_micrometers:
+    - 3800
+    - 3800
+    - 600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    mesh_size_micrometers: 320
+  voltage: 3
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Pickup
+      surface: true
+    ground:
+      body: Target
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 235
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.56
+      - -1
+      - 0.5
+      up: z
+      zoom: 1.14
+      opacity: 0.23
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Capacitance (pF)
+    expected: 0.4005163
+    tolerance: 0.005
+studies:
+- id: gauge-gap
+  hint: Compare capacitance and stored energy at three air gaps. Target thicknesses
+    of 200, 600 and 1000 µm give gaps of 500, 300 and 100 µm.
+  order: 47
+  plan:
+    version: 1
+    title: Target gap and readout voltage
+    method: Design grid
+    axes:
+    - key: Target · Z
+      low: 200
+      high: 1000
+      count: 3
+      spacing: Linear
+    - key: voltage
+      low: 1
+      high: 4
+      count: 4
+      spacing: Linear
+    metric: Capacitance (pF)
+    monitors:
+    - Peak electric field (V/m)
+    - Stored energy (J)
+    goal: Maximize
+    target: 0
+    constraint: Peak electric field (V/m)
+    direction: ≤
+    limit: 30000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Target · Z
+      y: Capacitance (pF)
+      widget: Model
+    - kind: Heatmap
+      x: Target · Z
+      second: voltage
+      y: Peak electric field (V/m)
+    - kind: Heatmap
+      x: Target · Z
+      second: voltage
+      y: Capacitance (pF)
+    - kind: Heatmap
+      x: Target · Z
+      second: voltage
+      y: Stored energy (J)
+    layout: Grid

@@ -247,7 +247,7 @@ export function meshFaces({ points, cells }: Mesh, region: (cell: number) => num
 
   return Array.from(faces.values());
 }
-export function meshEdges(points: Vec[], faces: number[][]) {
+export function meshEdges(points: Vec[], faces: number[][], endpoints?: number[]) {
   const wire: Vec[] = [],
     seen = new Set<number>();
   const gap: Vec = [NaN, NaN, NaN];
@@ -258,6 +258,7 @@ export function meshEdges(points: Vec[], faces: number[][]) {
         key = Math.min(a, b) * points.length + Math.max(a, b);
       if (seen.has(key)) continue;
       seen.add(key);
+      endpoints?.push(a, b);
       wire.push(points[a], points[b], gap);
     }
   return wire;

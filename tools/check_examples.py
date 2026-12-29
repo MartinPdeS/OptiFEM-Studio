@@ -66,12 +66,13 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
             transmission = {
                 "Split-ring metamaterial": 0.9401,
                 "Asymmetric metasurface": 0.9141,
-                "Fishnet metamaterial": 0.8555,
+                "300 GHz grating mirror": 0.0168076,
+                "Tunable air-gap filter": 0.9893202,
                 "Crossed bilayer grating": 0.9324,
-                "Photonic crystal woodpile": 0.9697,
-                "Photonic crystal slab": 0.7835,
-                "Photonic crystal channel": 0.9749,
-                "Photonic crystal vacancy": 0.9885,
+                "Photonic crystal woodpile": 0.3715642,
+                "Photonic crystal slab": 0.9761857,
+                "Photonic crystal channel": 0.9958197,
+                "Photonic crystal vacancy": 0.7183644,
             }
             if name in transmission:
                 np.testing.assert_allclose(metrics["Transmission"], transmission[name], atol=0.001)

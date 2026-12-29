@@ -1,3 +1,4 @@
+import { describeFailure, guidanceText } from "./diagnostics";
 import type {SampleEvidence} from "./delivery";
 import { parseDocument, stringify } from "yaml";
 import { palettes, type Palette } from "./fieldScale";
@@ -271,6 +272,10 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         if (issue) throw Error(issue.message);
         if (p.format === 2 && (p.w <= 0 || p.h <= 0 || p.items.some((item) => item.w <= 0 || item.h <= 0)))
           throw Error("Choose positive model dimensions.");
+        const failedSample=(error:unknown):never=>{
+          if (signal.aborted) throw error;
+          throw Error(guidanceText(describeFailure(p,"solve",error)),{cause:error});
+        };
         if (views && !monitor && !(p.format === 2 && p.workbench)) {
           const response = await runJob<SampleEvidence & {
             readings: Readings;
@@ -279,7 +284,7 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
             delivery: views.length ? "preview" : "metrics",
             previousMesh: previous?.profile?.geometry,
             fields: views.filter(v=>v.mode==="Field").map(v=>v.field),
-          });
+          }).catch(failedSample);
           const {readings, verification, profile, view} = response;
           if (!readings) throw Error("Restart Studio to enable compact study results.");
           if (view && profile.shared) {
@@ -294,8 +299,8 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         }
         const data =
           p.format === 2
-            ? await planarSolver.run(p, "solve", signal, status)
-            : await volumeSolver.run(p, "solve", signal, status);
+            ? await planarSolver.run(p, "solve", signal, status).catch(failedSample)
+            : await volumeSolver.run(p, "solve", signal, status).catch(failedSample);
         const readings: Readings = Object.fromEntries(
           "observables" in data ? data.observables : data.metrics,
         );

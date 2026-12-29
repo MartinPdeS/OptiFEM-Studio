@@ -4,6 +4,7 @@ description: Measure interdigitated capacitance and resolve fringing across 125 
   gaps.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Potential"
 model:
   project_format_version: 3

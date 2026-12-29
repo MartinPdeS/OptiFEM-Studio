@@ -4,6 +4,7 @@ description: Remove the conducting shell and compare the distortion of isotherms
   an insulating core.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: directions
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 2

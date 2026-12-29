@@ -1,0 +1,21 @@
+.wave-plot {overflow:hidden;background:#0b1019;color:#e5f1ff}
+.wave-plot canvas {position:absolute;inset:0;display:block}
+.wave-key {position:absolute;z-index:1;display:flex;gap:4px;left:14px;bottom:14px;flex-direction:column;align-items:start;pointer-events:none;max-width:95%;font-size:12px;font-variant-numeric:tabular-nums}
+.wave-key div {background:#101927dc;display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:5px}
+.wave-key span {display:flex;align-items:center;gap:4px}
+.wave-key .flux-label {display:inline}
+.wave-key i {width:11px;height:11px;border-radius:50%}
+.wave-key b {width:86px;height:7px;border-radius:4px}
+.wave-cycle {display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.wave-cycle input[type=range] {margin-left:auto;width:54%;min-width:0}
+.wave-cycle button svg {width:14px;height:14px}
+body :is(#viewport,.float-host) .studio-results-bar[data-wavefield] .plot-trigger {display:none}
+.wave-controls .wave-modes {display:flex;width:100%;flex-wrap:wrap}
+.wave-controls .wave-modes button {flex:1;padding-inline:4px;white-space:nowrap;font-size:12px}
+.wave-plot {container-type:inline-size}
+@container (max-width: 400px) {
+  .wave-key {left:6px;max-width:calc(100% - 12px);font-size:10px;bottom:7px}
+  .wave-key div {padding:4px;gap:4px;flex-wrap:wrap}
+  .wave-key b {width:40px}
+  .wave-key i {width:7px;height:7px}
+}

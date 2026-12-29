@@ -7,11 +7,11 @@ export function inspectorInset(root:HTMLElement) {
   return Math.min(325,innerWidth*.36);
 }
 
-export function frameVolume(host:HTMLElement, camera:ViewCamera, size:number) {
+export function frameVolume(host:HTMLElement, camera:ViewCamera, size:number, padding=1) {
   const w=host.clientWidth,h=host.clientHeight;
   if (!w || !h) return;
   const reserve=inspectorInset(host);
-  const unit=size*Math.max(.72/h,.82/(w-reserve));
+  const unit=size*padding*Math.max(.72/h,.82/(w-reserve));
   fitCamera(camera,size,w,h,unit,reserve);
 }
 

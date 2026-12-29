@@ -21,14 +21,17 @@ import {
   Layers,
   ArrowLeftRight,
 } from "lucide-react";
-import { useEffect, useRef, useMemo, useState, type ReactNode } from "react";
+import { useId, useEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { download, numeric } from "./model";
 import { NumberBox } from "./controls";
 import { derive } from "./derived";
 import { defaultView, studyAdapter, type Axis, type Plan } from "./studyPlan";
 import { layouts, plots, passes, type Plot, type Sample } from "./studyAlgorithms";
 import type { Run } from "./studyRuns";
-import { studyLabels, studyScale } from "./studyScale";
+import { palettes } from "./fieldScale";
+import { gridAxis, studyLabels, studyScale } from "./studyScale";
+
+const ramp = palettes.Viridis.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
 export function Sheet({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -67,6 +70,31 @@ export const gridKinds = ["Heatmap", "Surface", "Contour"];
 
 function readingLabel(plan: Plan, key: string) {
   return key === "Field monitor" && plan.field?.unit ? key + " (" + plan.field.unit + ")" : key;
+}
+
+// The card supplies the title on screen. Keep it with standalone figures too.
+function exportChart(svg: SVGSVGElement) {
+  const chart = svg.cloneNode(true) as SVGSVGElement;
+  if (!chart.hasAttribute("data-map")) {
+    const caption = chart.querySelector(".plot-caption");
+    if (caption) caption.textContent = svg.getAttribute("aria-label");
+    return chart;
+  }
+  const frame = svg.cloneNode(false) as SVGSVGElement;
+  frame.setAttribute("viewBox", "0 0 600 332");
+  const caption = document.createElementNS(svg.namespaceURI, "text");
+  caption.setAttribute("x", "15");
+  caption.setAttribute("y", "24");
+  caption.textContent = svg.getAttribute("aria-label");
+  chart.setAttribute("y", "32");
+  chart.setAttribute("height", "300");
+  frame.append(caption, chart);
+  return frame;
+}
+
+function plotReading(plan: Plan, plot: Plot, key: string) {
+  const formula = plot.expression?.trim();
+  return formula ? formula + (plot.unit ? " (" + plot.unit + ")" : "") : readingLabel(plan, key);
 }
 
 function PlotLabel({
@@ -451,6 +479,9 @@ export function Dashboard({
                 : plot.widget === "Best"
                   ? "Best design"
                   : (plot.widget ?? plot.kind);
+          const y = keys.includes(plot.y) ? plot.y : keys.includes(plan.metric) ? plan.metric : (keys[0] ?? "");
+          const gridPlot = !plot.widget && gridKinds.includes(plot.kind);
+          const title = plot.title || (gridPlot && plotReading(plan, plot, y)) || name;
           const properties = (
             <>
               <div className="study-heading">
@@ -555,7 +586,7 @@ export function Dashboard({
                         <Move size={14} />
                       </span>
                     )}
-                    <strong>{plot.title || name}</strong>
+                    <strong title={gridPlot ? name + " · " + title : title}>{title}</strong>
                     {(plot.widget === "Model" || (designing && !full)) && (
                         <button
                           title="Panel settings"
@@ -610,6 +641,7 @@ export function Dashboard({
                     <Panel
                       {...{ plan, index, pick, axes, plot, pairs, coordinates, shared, patch }}
                       rows={history}
+                      y="Objective score"
                       keys={["Objective score"]}
                       preview
                     />
@@ -626,6 +658,7 @@ export function Dashboard({
                         other,
                         plot,
                         keys,
+                        y,
                         pairs,
                         coordinates,
                         shared,
@@ -655,6 +688,7 @@ function Panel({
   shared,
   plot,
   keys,
+  y,
   pairs,
   coordinates,
   preview,
@@ -664,6 +698,7 @@ function Panel({
   plot: Plot;
   shared: Set<string>;
   keys: string[];
+  y: string;
   pairs: [string, string][];
   coordinates: Sample["point"][];
   preview: boolean;
@@ -686,7 +721,7 @@ function Panel({
   ];
   const x = map ? gridX : !axisKeys.includes(plot.x) ? "#Sample" : plot.x;
   const zKey = map ? partner(x, plot.second)! : "";
-  const y = keys.includes(plot.y) ? plot.y : keys.includes(plan.metric) ? plan.metric : (keys[0] ?? "");
+
   const readingUnit = (key: string) => readingLabel(plan, key).match(/ \((.*)\)$/)?.[1] ?? "";
   const compatibleCurves = keys.filter((key) => key !== y && readingUnit(key) === readingUnit(y));
   const curve = plot.curve && compatibleCurves.includes(plot.curve) ? plot.curve : undefined;
@@ -703,7 +738,7 @@ function Panel({
     key === "#Sample" ? i + 1 : inputs.has(key) ? r.point[key] : r.metrics[key];
   const expression = plot.expression?.trim();
   const reading = readingLabel(plan, y);
-  const ordinate = expression ? expression + (plot.unit ? " (" + plot.unit + ")" : "") : reading;
+  const ordinate = plotReading(plan, plot, y);
   const calculate = (samples: Sample[], key: string) => {
     const raw = samples.map((r) => r.metrics[key]);
     const values = expression
@@ -784,13 +819,22 @@ function Panel({
       if (!clusters.has(token)) clusters.set(token, []);
       clusters.get(token)!.push(p);
     }
-  const color = (v: number) => "hsl(" + (220 - 212 * domain.fraction(transform(v))) + ",75%,51%)";
+  const gradient = useId();
+  const color = (v: number) => {
+    const t = Math.max(0, Math.min(1, domain.fraction(transform(v)))) * (ramp.length - 1);
+    const i = Math.min(Math.floor(t), ramp.length - 2);
+    return "rgb(" + ramp[i].map((c, j) => Math.round(c + (ramp[i + 1][j] - c) * (t - i))).join(",") + ")";
+  };
   const label = (key: string) => {
     const a = axes.find((a) => a.key === key);
-    return a ? [a.label, a.unit].filter(Boolean).join(" · ") : readingLabel(plan, key);
+    if (!a) return readingLabel(plan, key);
+    const name = a.label.replace(/^Parameter · /, "");
+    const unit = a.unit === "um" ? "µm" : a.unit;
+    return name + (unit ? " (" + unit + ")" : "");
   };
 
-  const heading = [plot.title, kind, ordinate, log ? "log₁₀ scale" : ""].filter(Boolean).join(" · ");
+  const heading = [...new Set([plot.title, kind, ordinate, log ? "log₁₀ scale" : ""].filter(Boolean))].join(" · ");
+  const caption = [plot.title === ordinate ? "" : ordinate, log ? "log₁₀ scale" : ""].filter(Boolean).join(" · ");
   const comparisonLabel = overlay.length && other ? "Comparison · " + other.run.plan.title : "";
   const filename = plan.title + "-" + kind;
   const xmin = xs.ticks.at(-1)!,
@@ -814,20 +858,17 @@ function Panel({
   const peak = Math.max(1, ...bins.map((b) => b.length));
 
   const tx = (v: number) => 100 + 450 * domain.fraction(transform(v));
+  const heatmap = kind === "Heatmap";
+  const horizontal = gridAxis(xGrid, 102, 476, heatmap, true);
+  const vertical = gridAxis(zGrid, 232, 18, heatmap, false);
+  const xEdges = horizontal.edges, zEdges = vertical.edges;
   const projected = (a: number, b: number, v?: number) =>
     surface
       ? [
           87.5 + 300 * xs.fraction(a) + 125 * zs.fraction(b),
           244 - 80 * zs.fraction(b) - (v === undefined ? 0 : 108 * domain.fraction(transform(v))),
         ]
-      : [135 + 390 * xs.fraction(a), 225 - 175 * zs.fraction(b)];
-  const edges = (grid: number[], project: (n: number) => number, first: number, last: number) => [
-    first,
-    ...grid.slice(1).map((v, i) => (project(grid[i]) + project(v)) / 2),
-    last,
-  ];
-  const xEdges = kind === "Heatmap" ? edges(xGrid, (a) => 135 + 390 * xs.fraction(a), 112, 548) : [];
-  const zEdges = kind === "Heatmap" ? edges(zGrid, (z) => 225 - 175 * zs.fraction(z), 240, 35) : [];
+      : [horizontal.position(a), vertical.position(b)];
   const axesScales = parallel ? axes.map((a) => studyScale(rows.map((r) => r.point[a.key]))) : [];
   const properties = !preview && (
     <>
@@ -977,7 +1018,7 @@ function Panel({
   return (
     <article data-kind={kind} className="plot-panel" data-wide={!!plot.wide}>
       {!preview && (inspector ? createPortal(properties, inspector) : properties)}
-      {surface && valid && (preview || plot.title || expression) && <strong>{plot.title || ordinate}</strong>}
+      {map && valid && plot.title && plot.title !== ordinate && <small>{ordinate}</small>}
       {expression && (
         <small>
           f1 = {reading}
@@ -989,7 +1030,7 @@ function Panel({
       ) : !rows.length ? (
         <div className="board-empty">
           {map?<Grid2X2 size={26}/>:<ChartLine size={26}/>}
-          <strong>{ordinate || "Solve one sample to discover readings"}</strong>
+          <strong>{map ? "Waiting for samples" : ordinate || "Solve one sample to discover readings"}</strong>
           <small>{map ? label(x) + " × " + label(zKey) : curves ? label(x) : "Waiting for samples"}</small>
         </div>
       ) : requestedGrid && !map ? (
@@ -1003,6 +1044,7 @@ function Panel({
       ) : (
         <svg
           ref={ref}
+          data-map={map && !surface ? kind : undefined}
           aria-label={heading}
           xmlns="http://www.w3.org/2000/svg"
           viewBox={pan[0] + " " + pan[1] + " " + 600 / zoom + " " + 300 / zoom}
@@ -1021,7 +1063,10 @@ function Panel({
               ]);
           }}
         >
-          {!surface && <PlotLabel x="15" y="18" value={heading} width={additional.length ? 328 : 570} />}
+          <title>{heading}</title>
+          {!map && (
+            <PlotLabel className="plot-caption" x="15" y="18" value={caption} width={additional.length ? 328 : 570} />
+          )}
           {histogram || box ? (
             <>
               {domain.ticks.map((v, i) => (
@@ -1122,7 +1167,7 @@ function Panel({
             </>
           ) : map ? (
             <>
-              {!surface && lookup.size < coordinates.length && (
+              {kind === "Contour" && lookup.size < coordinates.length && (
                 <g stroke="#415569" strokeWidth="1" fill="none">
                   {xGrid.map((a) => (
                     <polyline key={"x" + a} points={zGrid.map((z) => projected(a, z).join(",")).join(" ")} />
@@ -1135,9 +1180,16 @@ function Panel({
               {zGrid.map((z, j) =>
                 xGrid.map((a, i) => {
                   const p = lookup.get(a + "/" + z);
-                  if (!p) return null;
+                  if (!p) return heatmap ? (
+                    <rect key={i + "-" + j} x={xEdges[i]} y={zEdges[j + 1]}
+                      width={xEdges[i + 1] - xEdges[i]} height={zEdges[j] - zEdges[j + 1]}
+                      fill="#202c39" stroke="#111923">
+                      <title>{label(x)} · {a}&#10;{label(zKey)} · {z}&#10;No result</title>
+                    </rect>
+                  ) : null;
                   const [cx, cy] = projected(a, z, p.y);
                   const corners =
+                    !heatmap &&
                     i &&
                     j &&
                     lookup.has(xGrid[i - 1] + "/" + z) &&
@@ -1170,7 +1222,7 @@ function Panel({
                   return (
                     <g key={i + "-" + j} onClick={() => pick(p.i)}>
                       <title>
-                        #{p.i + 1} · {a}, {z} · {p.y}
+                        {label(x)} · {a}&#10;{label(zKey)} · {z}&#10;{ordinate} · {p.y}
                       </title>
                       {kind === "Heatmap" && (
                         <rect
@@ -1179,6 +1231,7 @@ function Panel({
                           width={xEdges[i + 1] - xEdges[i]}
                           height={zEdges[j] - zEdges[j + 1]}
                           fill={color(p.y)}
+                          shapeRendering="crispEdges"
                         />
                       )}
                       {kind === "Contour" &&
@@ -1209,44 +1262,42 @@ function Panel({
                             ) : null;
                           }),
                         )}
-                      <circle
+                      {(!heatmap || p.i === index) && <circle
                         cx={cx}
                         cy={cy}
-                        r={p.i === index ? 6 : 3}
-                        fill={color(p.y)}
+                        r={p.i === index ? 6 : 4}
+                        strokeWidth={p.i === index ? 2 : 1}
+                        fill={p.i === index ? "#142130" : color(p.y)}
                         stroke={index === p.i ? "#fff" : "#182333"}
-                      />
+                      />}
                     </g>
                   );
                 }),
               )}
               {!surface && (
-                <>
-                  <PlotLabel
-                    x="12"
-                    y="268"
-                    width={228}
-                    value={label(x) + " · " + studyLabels([xGrid[0], xGrid.at(-1)!], 4).join("–")}
-                  />
-                  <PlotLabel
-                    x="12"
-                    y="286"
-                    width={228}
-                    value={label(zKey) + " · " + studyLabels([zGrid[0], zGrid.at(-1)!], 4).join("–")}
-                  />
-                  {studyLabels(summary, 4).map((text, i) => (
-                    <text
-                      key={i}
-                      x={290 + i * 64}
-                      y={i % 2 ? 267 : 285}
-                      fontSize={Math.min(plot.wide ? 12 : 16, 170 / text.length)}
-                      fill={color(summary[i])}
-                      textAnchor="middle"
-                    >
-                      {text}
-                    </text>
+                <g fontSize="16" pointerEvents="none">
+                  <defs>
+                    <linearGradient id={gradient} x1="0" y1="1" x2="0" y2="0">
+                      {palettes.Viridis.map((stop, i) => (
+                        <stop key={stop} offset={i / (ramp.length - 1)} stopColor={stop} />
+                      ))}
+                    </linearGradient>
+                  </defs>
+                  {horizontal.ticks.map(({ at, text }) => (
+                    <text key={text} x={at} y="255" textAnchor="middle" fontSize={Math.min(16, 120 / text.length)}>{text}</text>
                   ))}
-                </>
+                  {vertical.ticks.map(({ at, text }) => (
+                    <text key={text} x="91" y={at + 5} textAnchor="end" fontSize={Math.min(16, 90 / text.length)}>{text}</text>
+                  ))}
+                  <text x="289" y="284" textAnchor="middle" fontSize={Math.min(18, 660 / label(x).length)}>{label(x)}</text>
+                  <text transform="translate(24 125) rotate(-90)" textAnchor="middle" fontSize={Math.min(18, 345 / label(zKey).length)}>{label(zKey)}</text>
+                  <rect x="497" y={domain.span ? 18 : 117} width="14" height={domain.span ? 214 : 16}
+                    rx="3" fill={domain.span ? "url(#" + gradient + ")" : color(points[0].y)} />
+                  {studyLabels(domain.ticks.map((v) => log ? 10 ** v : v), 3).map((text, i) => (
+                    <text key={i} x="520" y={237 - 214 * domain.fraction(domain.ticks[i])}
+                      fontSize={Math.min(16, 117 / text.length)}>{text}</text>
+                  ))}
+                </g>
               )}
             </>
           ) : (
@@ -1403,7 +1454,7 @@ function Panel({
           {axes.map((a, i) => "p" + (i + 1) + " = " + label(a.key)).join(" · ")}
         </small>
       )}
-      <div className="plot-actions">
+      <div className="plot-actions plot-toolbar">
         <label>
           <input
             type="checkbox"
@@ -1411,7 +1462,7 @@ function Panel({
             checked={!!log}
             onChange={(e) => patch({ log: e.target.checked })}
           />{" "}
-          Log {map ? "Z" : "Y"}
+          Log scale
         </label>
         {valid && (
           <>
@@ -1435,26 +1486,30 @@ function Panel({
               Reset
             </button>
             <button
-              onClick={() => download(new XMLSerializer().serializeToString(ref.current!), filename + ".svg")}
+              className="plot-export"
+              title="Download SVG"
+              onClick={() => download(new XMLSerializer().serializeToString(exportChart(ref.current!)), filename + ".svg")}
             >
               SVG
             </button>
             <button
+              title="Download PNG"
               onClick={() => {
+                const clone = exportChart(ref.current!);
+                const height = clone.viewBox.baseVal.height / clone.viewBox.baseVal.width * 2400;
                 const img = new Image();
                 img.onload = () => {
                   const canvas = document.createElement("canvas");
                   canvas.width = 2400;
-                  canvas.height = 1200;
-                  canvas.getContext("2d")!.drawImage(img, 0, 0, 2400, 1200);
+                  canvas.height = height;
+                  canvas.getContext("2d")!.drawImage(img, 0, 0, 2400, height);
                   const a = document.createElement("a");
                   a.href = canvas.toDataURL();
                   a.download = filename + ".png";
                   a.click();
                 };
-                const clone = ref.current!.cloneNode(true) as SVGSVGElement;
                 clone.setAttribute("width", "2400");
-                clone.setAttribute("height", "1200");
+                clone.setAttribute("height", String(height));
                 clone.style.width = "2400px";
                 img.src =
                   "data:image/svg+xml;charset=utf-8," +
@@ -1507,8 +1562,8 @@ export function Report({
   const table = rows.map((r) => [...inputs.map((k) => r.point[k]), ...keys.map((k) => r.metrics[k])]);
   const values = rows.map((r) => r.metrics[plan.metric]).filter(Number.isFinite);
   const figures = useMemo(() => {
-    const figures = [...(dashboard?.querySelectorAll(".plot-panel svg") ?? [])].map((svg) =>
-      new XMLSerializer().serializeToString(svg),
+    const figures = [...(dashboard?.querySelectorAll<SVGSVGElement>(".plot-panel > svg") ?? [])].map((svg) =>
+      new XMLSerializer().serializeToString(exportChart(svg)),
     );
     if (!figures.length) {
       const primary = dashboard?.closest(".study-output")?.querySelector("svg.study-series");

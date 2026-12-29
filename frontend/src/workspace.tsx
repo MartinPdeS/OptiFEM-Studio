@@ -1,3 +1,4 @@
+import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
 import { HistoryButtons } from "../vendor/scientific-studio/components";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
@@ -23,11 +24,11 @@ import { Commands } from "./ViewportTools";
 import { StudioInspector, usePanelState } from "./StudioInspector";
 import {
   adaptiveQuantity, supportsTime, Shape, numeric, Project, Result, Selection, Curve, Point,
-  View, Tool, color, title, tidyShape, download,
+  View, Tool, color, geometryColors, title, tidyShape, download,
 } from "./model";
 import { saveSectionSnapshot } from "./results/sectionSnapshot";
 import {
-  solveTiming, SolverError, type Diagnostic, SweepQueue, planarSolver, runJob, parameterList,
+  solveTiming, SweepQueue, planarSolver, runJob, parameterList,
   Scan as SweepData,
 } from "./solver";
 import { checks, type Finding } from "./checks";
@@ -119,13 +120,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     [fit, reset] = useState(0);
   const [progress, setProgress] = useState(""),
     [error, message] = useState(""),
-    [failure, setFailure] = useState<Diagnostic & {operation: "mesh" | "solve"}>(),
+    [failure, setFailure] = useState<Guidance & {operation: "mesh" | "solve"}>(),
     [scan, setScan] = useState<SweepData | null>(session?.scan ?? null);
   const [storedReference, setReference] = useState<Reference | null>(session?.reference ?? null),
     [runId, numberRun] = useState(session?.runId ?? 0),
     [paired, pair] = useState(session?.paired ?? true);
   const [representation, display] = useState<"Map"|"Surface"|"Phase"|"Paths">("Map");
-  const optics = useEM(solution,p,field,setField,active && view==="result" && representation!=="Phase",point,storedReference,()=>{ limits(null); if(representation==="Phase")display("Map"); });
+  const optics = useEM(solution,p,field,setField,active && view==="result" && representation!=="Phase",point,storedReference);
   const result = useMemo(() => {
     if (!solution) return null;
     if (index !== last) return sectionFrame(solution,index);
@@ -449,13 +450,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     if (compare || view!=="result" || (representation==="Paths" && !channel?.z) || (representation==="Phase" && !phaseAvailable)) display("Map");
   },[compare,view,representation,phaseAvailable,channel?.z]);
   const [placingProbe, setPlacingProbe] = useProbePlacement([active, view, field, runId, path, point, alternate, drawer]);
-  const displayKey = useRef({ field, runId, w: p.w, h: p.h });
+  const displayKey = useRef({ unit:current?.unit, runId, w: p.w, h: p.h });
   useEffect(() => {
     const previous = displayKey.current;
-    if (previous.field !== field || previous.runId !== runId) limits(null);
+    if (previous.unit !== current?.unit || previous.runId !== runId) limits(null);
     if (previous.w !== p.w || previous.h !== p.h) drawPath(null);
-    displayKey.current = { field, runId, w: p.w, h: p.h };
-  }, [field, runId, p.w, p.h]);
+    displayKey.current = { unit:current?.unit, runId, w: p.w, h: p.h };
+  }, [current?.unit, runId, p.w, p.h]);
   const useLog = log && !optics.field?.signed && low >= 0 && high > low;
   const map =
     palette === "Auto"
@@ -523,9 +524,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   }
   function reportFailure(operation: "mesh" | "solve", cause: unknown) {
     const title = operation === "solve" ? "Solve failed" : "Mesh build failed";
-    const diagnostic = cause instanceof SolverError && cause.diagnostic
-      ? cause.diagnostic
-      : {title, detail: cause instanceof Error ? cause.message.trim() : String(cause)};
+    const diagnostic = describeFailure(p, operation, cause);
     setFailure({...diagnostic, operation});
     studies.log(title + " · See Diagnostics");
     panel("Diagnostics");
@@ -872,10 +871,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     if (active && mode === reviewTarget.mode) {
       // Opening Mesh starts a preview that temporarily disables its inputs.
       if (busy) return;
-      const control = document.querySelector<HTMLElement>(`#section-panel [aria-label="${reviewTarget.field}"]`);
-      const input = control?.querySelector<HTMLElement>("button[aria-pressed=true]") ?? control;
-      input?.focus({preventScroll:true});
-      input?.scrollIntoView({block:"nearest"});
+      focusSetting("section-panel",reviewTarget.field);
     }
     setReviewTarget(undefined);
   }, [active, mode, busy, reviewTarget]);
@@ -892,6 +888,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     go(issue.mode);
     if (issue.item !== undefined) choose(issue.item < 0 ? "domain" : issue.item);
   }
+  const regionColors = useMemo(() => geometryColors(p), [p]);
   const regions = (
     <>
       {row("domain", "Domain", <Box />, node === "domain" ? "" : p.w + " × " + p.h + " µm")}
@@ -902,7 +899,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
             {row(
               i,
               (s.group ? "↳ " : "") + s.name,
-              <Icon style={{ color: color(i) }} />,
+              <Icon style={{ color: mode === "Geometry" ? regionColors[i] : color(i) }} />,
               s.op !== "layer" ? s.op : p.physics.optical ? (s.mat.tensor ? "εᵣ" : "n " + numeric(s.mat.n, 5)) : "",
             )}
             <button
@@ -955,7 +952,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
       sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
-      pick, assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
+      pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
       panel, issues
     },
     PlanarInspector: {book, seeding, setSeeding, vector, flowLines, texture, point, alternate,
@@ -975,7 +972,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
       contour, contourLabels, showLabels, scaleBar, showBar
     },
-    PlanarCanvas: {seeding,
+    PlanarCanvas: {seeding,vectorField:optics.vectorField,
       locked, tools, measure, meshStyle,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
@@ -1008,7 +1005,7 @@ export function Workspace(props: Props) {
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
     sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
-    pick, assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
+    pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
     panel, issues
   } = panels.shell;
   return (
@@ -1116,7 +1113,6 @@ export function Workspace(props: Props) {
         ...Object.fromEntries((result?.fields ?? []).map((field,index) => ["Field · " + field.name + " · " + (index+1), () => {
           go("Results");
           setField(index);
-          limits(null);
         }])),
       }}/> : dialog === "Parameters" ? (
         <ParameterDialog model={p} initial={typeof node === "number" ? node : -1}

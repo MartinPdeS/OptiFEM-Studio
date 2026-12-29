@@ -7,6 +7,11 @@ independent. The separate **Surface** option in the cross-section
 editor uses height to display a scalar.
 
 **Geometry** shows the original solids and their Boolean operations.
+Solids with matching material properties share a base color, even when
+their material records are separate. Selecting a solid highlights just
+that part. Matching colors do not link material edits. Use **Materials**
+to check which solids share an assignment.
+
 In **Comb capacitor**, click the **Drive** bar and then click any
 finger to edit it individually. Hover over a face to see which part
 you will select. In **Perforated bridge**, click the inside wall of
@@ -398,8 +403,10 @@ the visible field. Each pick ends placement.
 Escape cancels it. Numbers on the plot match the readings in the
 drawer. The last two probes define a line profile. Hover over **Profile**
 to locate samples in the volume. Select another field
-to update the readings at the same positions. Selecting a scalar field
-while viewing **Streamlines** switches the plot to **Slice**. The volume
+to update the readings at the same positions. In **Streamlines**, selecting a
+scalar field colors the paths by that field. The caption identifies the
+vector that sets their direction. For example, choose **Temperature**
+to see temperature along heat flux lines. The volume
 integral uses cell samples when available. Surface integrals use nodal
 values over the region's entire fitted boundary.
 
@@ -456,6 +463,63 @@ symmetric through the cycle. Select **H** for magnetic components or
 lossless, nondispersive material model. The CSV button exports centroid
 samples. Mesh interpolation can change displayed extrema.
 
+For **Split-ring metamaterial**, the first solve opens **Wavefield** with
+the same scattering lines as the gallery. **Signed field** starts with the electric
+component of greatest nodal amplitude. Try **Ez** at **90°** and raise
+**Level** to isolate the stronger lobes. The play button shows the real
+part of the complex component times exp(−iωt). The two surfaces use
+equal and opposite thresholds relative to the peak component amplitude
+over the entire cycle. At **1%**, the red (+1%) and blue (−1%) surfaces
+can nearly coincide where the field changes sign rapidly. Increase **Level**
+to separate them. A surface disappears when no element crosses its threshold.
+
+Switch to **Field strength** for a volume of the squared electric field
+magnitude in V²/m². Adjust **Cutoff** to isolate stronger regions.
+Both displays offer **Power flow** to overlay the time-averaged Poynting
+vector. Arrowheads indicate direction.
+
+For a TEM wave in a stack of full-width rectangular layers, such as
+**Photonic crystal cavity**, **Scattering** keeps the 3D view. The lines
+show only the axial change in power flow. Transverse flow vanishes by
+symmetry in this geometry, so Studio excludes transverse mesh errors
+from the tracing direction. The colors still show the solved axial change.
+
+For a TEM excitation with lateral features, select **Scattering** to see
+how the geometry redistributes power. The default **Lines** view traces the difference between
+the time-averaged Poynting vector of the total field and the uniform incident
+flux along +z. This difference includes interference. Its curves show
+changes in flow, so a loop alone does not establish circulating net power.
+Use **Power flow** in **Signed field** to inspect the total flow.
+
+The curve colors show the change in longitudinal power density as a
+percentage of incident power density. Blue means a decrease and orange
+an increase. At −50%, half the incident density still flows forward.
+At −100% the longitudinal flow is zero. Below −100% it reverses.
+The color range is symmetric about zero and follows the sampled curves.
+To reduce clutter, tracing stops below 6% of the peak change in vector
+magnitude and omits paths shorter than four samples. Adjust **Density** to seed more lines
+or **Width** to make individual paths easier to follow. Choose **Field**
+to isolate the scattered field or **Both** to overlay the lines on it. The **Measurements** card reports the TEM
+reflection and transmission.
+
+Inside the box the volume shows the squared magnitude of the scattered
+electric field. Studio subtracts the analytic incident field at each cell
+centroid before computing the squared norm and averaging onto nodes.
+The incident field is y-polarized with amplitude 1 V/m, zero phase at
+the input and propagation constant 2π times the background index divided
+by the vacuum wavelength. Values below 23% of the displayed peak are hidden.
+Numerical phase errors can leave a residual even in an empty fixture.
+If the mesh has no optical contrast, Studio reports the peak residual
+and hides both the volume and curves. Refine the mesh before interpreting
+weak features.
+
+The camera button saves the current
+3D view as a PNG without controls. Select **Slice** to return to the
+standard field and measurement controls.
+
+These displays use nodal projections and can smooth material interfaces.
+Check the mesh and compare cell values before interpreting peak fields.
+
 For **Mie sphere**, select **Total** in the source row, then **E → Pol →
 Real** for the instantaneous projection on the input polarization axis.
 Switch between **Scattered**, **Total** and **Incident** without solving
@@ -510,6 +574,9 @@ It draws triangles through these crossings. Shading helps reveal the shape.
 Every point on the surface represents the same field level.
 
 Open **Plot settings** to change the palette and scale across field views.
+**Auto** picks a palette for each field. An explicit palette stays selected
+when you change fields. Manual color limits carry over between components
+with the same units and reset when the units change.
 Use **Asinh** to see small variations alongside large peaks, including
 signed data. **Log** requires positive values. In **Slice**, enable
 **Three planes** to compare perpendicular sections. In **Isosurface**,
@@ -523,7 +590,9 @@ coefficient. The threshold hides lower values. In **Plot settings**, enable
 **Oblique plane**. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
-Adjust **Shell opacity** when transparent solids obscure the field. With **Probes → Place probe** active,
+In **Slice**, **Isosurface** and **Streamlines**, lower **Shell opacity** to
+leave the geometry outline visible with almost no fill. Disable **Transparent
+solids** to hide the shell and its edges. With **Probes → Place probe** active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
@@ -776,6 +845,16 @@ study checks total powers and stops if the channel count changes.
 Export the result JSON for the complete complex matrix, outgoing rows
 and incoming columns, lower end first, encoded as real and imaginary pairs.
 
+If a guide is below cutoff, open **Diagnostics** and use
+**Physics → Vacuum wavelength** to focus the setting. The shortcut leaves
+the value unchanged. Shorten the wavelength or widen the guide. For the
+empty **Two-mode interference** guide, the second mode needs a vacuum
+wavelength below approximately 1.2 µm. Try 1.08 µm and solve again.
+Studio estimates a trial wavelength only for the first two modes of
+an empty rectangular guide with full end ports. For custom apertures
+and dielectric structures, check every port cross-section.
+**Numerical details** retains the original solver message.
+
 Open **Results → Scattering matrix** to inspect magnitudes and phases.
 Click an entry to select an input column and output row. A guided
 lower-end input can become the sole excitation for the next solve.
@@ -856,63 +935,112 @@ grid cells the absolute complex transmission errors were approximately
 0.0602, 0.0144 and 0.00634. The dielectric slab test also compares both
 complex amplitudes with the two-interface analytical solution.
 
-Explore five photonic crystals
--------------------------------
+.. _photonic-design:
 
-On the home screen select **3D**, then **Photonic crystals** in the
-physics filter. Start with **Photonic crystal woodpile**. Rotate the
-four layers to see how alternating bars cross and how the next parallel
-layer shifts by half a period. Select **Solve** and inspect the electric
-field between the bars in **Results**.
+Design with photonic crystals
+-----------------------------
+
+Choose **3D → Photonic crystals** on the home screen. Open a model
+to edit individual solids or open its study and choose **Start run**.
+Each of the four studies below solves three geometries at five
+wavelengths. Read across a row to compare wavelengths at fixed geometry.
+Read down a column to compare fabrication choices at one wavelength.
+
+The models use a single TEM excitation, symmetry walls, air and a
+lossless dielectric with a constant refractive index of 3.45. Reflection
+and transmission are fractions of incident TEM power. These finite
+fixtures measure port response. Establishing an infinite-crystal band
+gap or confinement to the missing row requires additional analysis.
+Choose **Wavefield → Signed field → Ey** and **Play cycle** to inspect the signed field.
+The animation follows the phase of a harmonic solution.
+
+Can a thinner woodpile reflect more light?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Woodpile reflector thickness**, the four crossed layers stay in
+contact as **layer** changes. Parallel layers are offset by half the
+120 nm pitch. Require at least 60% reflection at each sampled wavelength
+between 1.45 and 1.65 µm. For layer heights of 120, 160 and 200 nm, the
+weakest reflections are 24.21%, 61.12% and 43.79%. Only the 640 nm total
+stack passes this screen. The **Unreturned power** panel measures the
+numerical power imbalance in this lossless model.
 
 .. figure:: _static/woodpile.png
-   :alt: Four alternating layers of dielectric bars in the 3D editor.
+   :alt: Reflection, transmission and power imbalance across three woodpile heights and five wavelengths.
 
-   The woodpile contains fourteen independently editable bars. The
-   colors distinguish solids with the same dielectric properties.
+   The middle row meets the reflection target across all five columns.
+   A single best sample cannot establish performance across the band.
 
-Compare the woodpile with a missing hole in **slab**, a missing row of
-posts in **channel**, or a missing cube in **vacancy**. For the layered
-mirror case, follow the **Photonic crystal cavity** study in
-:doc:`flagships`.
+How wide can the channel be?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The table reports transmitted TEM power as a fraction of incident power
-at each preset wavelength. Keep the geometry and transverse mesh fixed.
-In **Mesh**, double the z interval count and solve again.
+In **Channel clearance and insertion loss**, the two inner rows of
+posts move symmetrically. The ten outer posts stay fixed. At 1.55 µm,
+the 60 and 140 nm clearances both meet a 0.1 dB insertion loss budget.
+The 220 nm opening transmits only 83.40% there, yet passes 99.86% at
+1.60 µm. Extend the sweep beyond that endpoint to locate the peak.
+Insertion loss is :math:`-10\log_{10}(T)` for transmitted power fraction
+:math:`T`. Reflected power contributes to insertion loss even in a
+lossless material.
+
+Should the etch go all the way through?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Membrane etch endpoint**, fourteen square holes share one etch
+depth. The centre site stays solid. Increasing **residual** leaves a
+thicker floor while keeping the top openings fixed. At 1.55 µm,
+through-holes transmit 85.91%. A 30 nm floor transmits 97.62% and a
+60 nm floor transmits 93.97%. For a 95% target choose a 250 nm etch
+in the 280 nm membrane. Repeat at 1.65 µm before specifying a band.
+
+Which wavelength reveals a damaged cell?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Optical inspection of a damaged cell**, the upper centre site of
+a two-layer lattice contains a 40, 100 or 160 nm tall block. The intact
+reference is the 160 nm cube. Compare the absolute difference in
+reflection between the intact and 40 nm rows. The strongest sampled
+contrast occurs at 1.30 µm, where reflection changes from 24.89% to
+22.70%. The largest reflection alone occurs at a different wavelength.
+Remove **Inspection site** to simulate a completely empty vacancy.
+
+Check the mesh before choosing a specification
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Change the base grid in **Mesh** and repeat the same geometry and
+wavelength. The following comparisons use Auxiliary GMRES.
 
 .. list-table::
    :header-rows: 1
 
-   * - Crystal
-     - Wavelength (µm)
-     - z intervals
-     - Original
-     - Refined
-   * - Woodpile
-     - 1.08
-     - 12 → 24
-     - 0.9697
-     - 0.9691
-   * - Slab
-     - 1.10
-     - 8 → 16
-     - 0.7835
-     - 0.7793
-   * - Channel
-     - 1.05
-     - 18 → 36
-     - 0.9749
-     - 0.9741
-   * - Vacancy
-     - 1.20
-     - 8 → 16
-     - 0.9885
-     - 0.9885
+   * - Measurement
+     - Base grid → finer grid
+     - Base
+     - Finer
+   * - Woodpile reflection, 160 nm layers at 1.55 µm
+     - 8 × 8 × 16 → 12 × 12 × 24
+     - 62.84%
+     - 65.98%
+   * - Channel transmission, 140 nm opening at 1.55 µm
+     - 12 × 4 × 24 → 18 × 6 × 36
+     - 99.58%
+     - 99.00%
+   * - Slab transmission, 30 nm floor at 1.55 µm
+     - 10 × 6 × 12 → 15 × 9 × 18
+     - 97.62%
+     - 97.25%
+   * - Inspection contrast at 1.30 µm, percentage points
+     - 9 × 9 × 14 → 14 × 14 × 21
+     - 2.19
+     - 2.06
 
-These finite structures sit in a driven guide. The comparison measures
-sensitivity to axial resolution alone. Check the transverse mesh before
-interpreting local field peaks. Transmission at one wavelength cannot
-establish a band gap for an infinite crystal.
+For inspection, the absolute reflected powers shift by more than the
+defect signal on refinement. Compare matched meshes and reference
+samples before setting an absolute detector threshold. Two meshes give
+a sensitivity check. Refine both wavelength and mesh resolution before
+drawing conclusions about a continuous band.
+
+For the fifth model, follow **Photonic crystal cavity** in :doc:`flagships`.
 
 Other volume experiments
 ------------------------

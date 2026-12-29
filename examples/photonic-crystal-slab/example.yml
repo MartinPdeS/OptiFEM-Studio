@@ -1,20 +1,21 @@
 name: Photonic crystal slab
 category: Maxwell
-description: Inspect a missing air hole in a perforated dielectric membrane.
+description: Choose an etch stop for a 280 nm perforated optical membrane. Compare through-holes
+  with blind holes that leave a thin dielectric floor.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_caption: Power redistribution
 model:
   project_format_version: 3
   name: Photonic crystal slab
   size_micrometers:
   - 0.5
   - 0.3
-  - 0.4
+  - 0.84
   grid:
   - 10
   - 6
-  - 8
+  - 12
   physics: wave
   background_material:
     refractive_index: 1
@@ -33,288 +34,402 @@ model:
     size_micrometers:
     - 0.5
     - 0.3
-    - 0.2
+    - 0.28
     operation: layer
     material:
-      refractive_index: 2
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
   - kind: box
-    name: Air hole 1
+    name: Etch 1
     center_micrometers:
     - -0.2
     - -0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 2
+    name: Etch 2
     center_micrometers:
     - -0.2
     - 0
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 3
+    name: Etch 3
     center_micrometers:
     - -0.2
     - 0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 4
+    name: Etch 4
     center_micrometers:
     - -0.1
     - -0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 5
+    name: Etch 5
     center_micrometers:
     - -0.1
     - 0
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 6
+    name: Etch 6
     center_micrometers:
     - -0.1
     - 0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 7
+    name: Etch 7
     center_micrometers:
     - 0
     - -0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 8
+    name: Etch 8
     center_micrometers:
     - 0
     - 0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 9
+    name: Etch 9
     center_micrometers:
     - 0.1
     - -0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 10
+    name: Etch 10
     center_micrometers:
     - 0.1
     - 0
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 11
+    name: Etch 11
     center_micrometers:
     - 0.1
     - 0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 12
+    name: Etch 12
     center_micrometers:
     - 0.2
     - -0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 13
+    name: Etch 13
     center_micrometers:
     - 0.2
     - 0
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   - kind: box
-    name: Air hole 14
+    name: Etch 14
     center_micrometers:
     - 0.2
     - 0.1
-    - 0
+    - 0.015
     size_micrometers:
-    - 0.05
-    - 0.05
-    - 0.2
+    - 0.07
+    - 0.07
+    - 0.25
     operation: subtract
     material:
-      refractive_index: 1.5
+      refractive_index: 1
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 1
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - 280 nm - residual
+    center_bindings:
+    - ''
+    - ''
+    - residual / 2
   voltage: 2
   electrodes: x
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1.1
+  wavelength_micrometers: 1.55
+  linear_solver: auxiliary
+  parameters: residual = 30 nm
 schema_version: 2
 catalog_order: 62
 new: true
@@ -323,11 +438,15 @@ visualization:
   plots:
     solution:
       field: '|E|'
-      display: Slice
+      display: Wavefield
+      line_width: 150
       axis: 2
-      position: 0.5
-      palette: Auto
-      direction: [0.42, -0.8, 1.6]
+      position: 0.54
+      palette: Inferno
+      direction:
+      - 0.42
+      - -0.8
+      - 1.6
       up: z
       zoom: 0.96
       opacity: 0.42
@@ -335,4 +454,62 @@ validation:
   finite_fields: true
   required_fields:
   - '|E|'
-studies: []
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.0238056
+    tolerance: 0.001
+  - name: Transmission
+    expected: 0.9761857
+    tolerance: 0.001
+studies:
+- id: slab-etch
+  order: 53
+  hint: At 1.55 µm, which residual thickness transmits at least 95%? Subtract that thickness from
+    280 nm to set the etch depth. Check the neighbouring wavelengths.
+  plan:
+    version: 1
+    title: Membrane etch endpoint
+    method: Design grid
+    axes:
+    - key: Parameter · residual
+      low: 0
+      high: 60
+      count: 3
+      spacing: Linear
+    - key: wavelength
+      low: 1.45
+      high: 1.65
+      count: 5
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    - Unreturned power (%)
+    goal: Maximize
+    target: 0
+    constraint: Transmission
+    direction: ≥
+    limit: 0.95
+    seed: 42
+    draws: 15
+    layout: Grid
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · residual
+      y: Transmission
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · residual
+      y: Reflection
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · residual
+      y: Unreturned power (%)
+thumbnail_motion: redistribution

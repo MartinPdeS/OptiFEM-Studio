@@ -1,7 +1,7 @@
-.welcome,.first-region div,.first-solid div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.welcome,.first-region div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .welcome{margin-bottom:16px;gap:18px}
 .welcome h1{font-size:23px;margin:0;font-weight:630;letter-spacing:-.7px}
-.welcome span,.lesson-hint,.first-region span,.first-solid p{color:var(--mute);line-height:1.55}
+.welcome span,.lesson-hint,.first-region span{color:var(--mute);line-height:1.55}
 .home .home-create{height:clamp(120px,10vw,155px);box-shadow:none}
 .home .home-create strong{font-size:17px}
 .home .home-grid .model{transition:border-color .15s,background .15s}
@@ -10,11 +10,9 @@
 .first-region{position:absolute;z-index:4;left:50%;top:48%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:9px;width:min(90%,420px);text-align:center;pointer-events:none}
 .first-region>svg{color:var(--blue);margin-bottom:4px}
 .first-region strong{font-size:20px;letter-spacing:-.4px}
-.first-region div,.first-solid div{justify-content:center;gap:6px;margin-top:8px;pointer-events:auto}
-:is(.first-region,.first-solid) div button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:7px;font-size:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
-:is(.first-region,.first-solid) div button:hover{color:var(--blue);border-color:var(--blue)}
-.first-solid{background:var(--base);padding:14px 10px;border-radius:8px;margin:10px 0;border:1px solid var(--line)}
-.first-solid div button{padding:8px 6px}
+.first-region div{justify-content:center;gap:6px;margin-top:8px;pointer-events:auto}
+.first-region div button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:7px;font-size:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.first-region div button:hover{color:var(--blue);border-color:var(--blue)}
 .study-ready{color:var(--mute);font-size:12px;line-height:1.4;margin-inline:auto}
 .board-empty>svg{color:var(--mute);opacity:.7;margin-bottom:6px;justify-self:center}
 @media(max-height:550px),(max-width:650px){.panel-intro,.first-region>svg,.study-ready,.welcome span{display:none}.first-region strong{font-size:15px}.first-region span{font-size:12px}.first-region div button{padding:6px}}

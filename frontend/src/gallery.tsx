@@ -1,13 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LayoutGrid, List, Pause, Play, Star, Search, ArrowUpRight, X } from "lucide-react";
-import { exampleData } from "./exampleData";
+import { exampleData, type Example } from "./exampleData";
 
 const savedKey = "ofem:gallery-favorites";
 const cards = new Map(exampleData.map((entry) => [entry.name, entry]));
+const previewLabels = {
+  redistribution: "Rotating view",
+  wavefield: "Wavefield · one phase cycle",
+  deformation: "Magnified static displacement cycle",
+  timeline: "Time playback",
+  streamlines: "Direction markers",
+  directions: "Direction markers",
+  orbit: "Rotating view",
+  surface: "Rotating field surface",
+};
+
+function GalleryImage({ entry, mode, caption, animate }: {
+  entry: Example; mode: string; caption: string; animate: boolean;
+}) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [visible, setVisible] = useState(false);
+  const clip = entry.images.time;
+  useEffect(() => {
+    if (!clip || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([record]) => {
+      setVisible(record.isIntersecting && record.intersectionRatio >= 0.1);
+    }, { threshold: 0.1 });
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, [clip]);
+  const playing = animate && visible && mode === "solution" && !!clip;
+  const motion = playing ? entry.motion : null;
+  return (
+    <img ref={ref}
+      className={entry.kind === "guided" ? "guided-preview" : "native-preview"}
+      data-full-frame={(entry.kind === "section" || entry.motion === "redistribution") && mode === "solution"}
+      data-motion={motion ?? undefined}
+      loading="lazy"
+      decoding="async"
+      src={playing ? clip : entry.images[mode]}
+      alt={caption}
+      title={motion ? caption + " · " + previewLabels[motion] : caption}
+    />
+  );
+}
+
 export function useLibrary(models = true) {
   const [view, choose] = useState("solution");
   const [motion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)"));
   const [animate, setAnimate] = useState(() => !motion.matches);
+  const [foreground, setForeground] = useState(() => !document.hidden);
+  useEffect(() => {
+    const update = () => setForeground(!document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
   useEffect(() => {
     const update = () => setAnimate(!motion.matches);
     motion.addEventListener("change", update);
@@ -18,16 +65,7 @@ export function useLibrary(models = true) {
     const mode = entry.images[view] ? view : "solution";
     const caption = mode === "solution" ? entry.thumbnail_caption : mode === "mesh" ? "Mesh" : "Geometry";
     return {
-      image: (
-        <img
-          className={entry.kind === "guided" ? "guided-preview" : "native-preview"}
-          data-full-frame={entry.kind === "section" && mode === "solution"}
-          loading="lazy"
-          src={animate && mode === "solution" && entry.images.time ? entry.images.time : entry.images[mode]}
-          alt={caption}
-          title={caption}
-        />
-      ),
+      image: <GalleryImage entry={entry} mode={mode} caption={caption} animate={animate && foreground} />,
       caption: (
         <>
           {caption}
@@ -169,7 +207,8 @@ export function exampleTopics(name: string, group: string): string[] {
     [
       "Split-ring metamaterial",
       "Asymmetric metasurface",
-      "Fishnet metamaterial",
+      "300 GHz grating mirror",
+      "Tunable air-gap filter",
       "Crossed bilayer grating",
       "Thermal cloak",
       "Thermal concentrator",

@@ -1038,6 +1038,7 @@ def _solve_scattering(
             metrics.append(["Largest |Δn|", float(abs(shift).max())])
             if coupled.deformation is not None:
                 motion = coupled.deformation.displacement * 1e9
+                result["displacementNm"] = output_samples(motion)
                 magnitude = np.linalg.norm(motion, axis=1)
                 fields.append(
                     dict(

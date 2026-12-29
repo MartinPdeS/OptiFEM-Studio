@@ -1,3 +1,4 @@
+import { describeFailure, guidanceText, type Guidance } from "./diagnostics";
 import { modeLabel } from "./modeLabel";
 import type { Volume, VolumeResult } from "./solid";
 import { useRunList, useSolverJob } from "./useSimulation";
@@ -5,7 +6,7 @@ import { useRef, useState } from "react";
 import { Project, Result, download, numeric, adaptiveQuantity } from "./model";
 import type { Finding } from "./checks";
 import { Reference } from "./analysis";
-import { planarSolver, type Diagnostic } from "./solver";
+import { planarSolver } from "./solver";
 import { X, Play, Square, ChevronDown } from "lucide-react";
 
 export function pythonScript(p: Project) {
@@ -96,7 +97,8 @@ export function useActivityQueue<Model extends Project | Volume, Output>(
           if(controller.signal.aborted)break;
           const message=model.name+" · "+(error as Error).message;
           log(message);
-          reportError(message);
+          const report=describeFailure(model,"solve",error);
+          reportError(model.name+" · "+guidanceText(report));
         }
         queue(items=>items.slice(1));
       }
@@ -249,7 +251,7 @@ export function Dock<Model extends Project | Volume>({
   progress,
 }: {
   issues: Finding[];
-  failure?: Diagnostic;
+  failure?: Guidance;
   review: (issue: Finding, field?: string) => void;
   tab: string;
   open: (s: string) => void;
@@ -261,11 +263,11 @@ export function Dock<Model extends Project | Volume>({
   progress: string;
 }) {
   const { queue, jobs, stage, start, stop, logs } = studies;
-  const target = failure?.parameter && ({
+  const target = failure?.target ?? (failure?.parameter && ({
     duration: {mode:"Study", field:"Duration"},
     resolution: {mode:"Mesh", field:"Resolution"},
     model: {mode:"Physics", field:"Flow model"},
-  } as const)[failure.parameter];
+  } as const)[failure.parameter]);
   return (
     <ActivityPanel tab={tab} open={open} logs={logs} progress={stage || progress}>
         {tab === "Queue" && (
@@ -302,12 +304,13 @@ export function Dock<Model extends Project | Volume>({
         {tab === "Diagnostics" && failure && (
           <section className="diagnostic-issue" role="alert">
             <strong>{failure.title}</strong>
+            {failure.showDetail && failure.advice && <p>{failure.detail}</p>}
             <p>{failure.advice || failure.detail}</p>
             {target && <button data-help="Focus this setting without changing its value."
               onClick={() => review({mode:target.mode, message:failure.detail, severity:"Error"},target.field)}>
-              {modeLabel(target.mode)} → {target.field}
+              {target.field ? modeLabel(target.mode)+" → "+target.field : "Review "+modeLabel(target.mode)}
             </button>}
-            {failure.advice && <details>
+            {failure.advice && !failure.showDetail && <details>
               <summary>Numerical details</summary>
               <p>{failure.detail}</p>
             </details>}

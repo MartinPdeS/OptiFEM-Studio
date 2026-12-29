@@ -4,6 +4,7 @@ description: Extract heat through both walls with k–ω SST. Compare the outlet
   and bulk temperatures, then change turbulent Prandtl number.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: directions
 thumbnail_caption: "Speed"
 model:
   project_format_version: 2

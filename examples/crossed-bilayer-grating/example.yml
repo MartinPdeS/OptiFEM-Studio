@@ -4,7 +4,8 @@ description: Vary the separation of two orthogonal subwavelength gratings and co
   transmission.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_caption: Power redistribution
+thumbnail_motion: redistribution
 model:
   project_format_version: 3
   name: Crossed bilayer grating
@@ -224,7 +225,8 @@ visualization:
   plots:
     solution:
       field: '|E|'
-      display: Slice
+      display: Wavefield
+      line_width: 150
       axis: 2
       position: 0.5
       palette: Auto

@@ -4,7 +4,7 @@ import { SpectrumInput } from "./SpectrumInput";
 import { opticalSample } from "../spectra";
 import { useState } from "react";
 import { Star, Trash2 } from "lucide-react";
-import { color, numeric, type Project, type Material } from "../model";
+import { color, materialKey, numeric, type Project, type Material } from "../model";
 import { indexAt, solids } from "../parameters";
 import { MaterialSlope, NumberBox, Choice, PermittivityTensor } from "../controls";
 import { MaterialRegions } from "./regions";
@@ -59,7 +59,7 @@ export function SectionRegions({
           id: i,
           name: item?.name ?? "Background",
           // Section assignments are copies. Heat generation belongs to the region.
-          material: p.equations ? undefined : JSON.stringify(Object.entries(mat).filter(([key]) => key !== "q").sort(([a],[b]) => a.localeCompare(b))),
+          material: p.equations ? undefined : materialKey(mat),
           active: i < 0 ? !ids.length : ids.includes(i),
           description,
           tint: i < 0 ? undefined : color(i),

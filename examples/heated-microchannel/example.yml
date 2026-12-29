@@ -3,6 +3,7 @@ category: Fluid flow
 description: Compare thermal development along a hot wall at different speeds.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: directions
 thumbnail_caption: "Speed"
 model:
   project_format_version: 2

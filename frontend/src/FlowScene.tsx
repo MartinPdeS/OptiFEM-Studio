@@ -3,9 +3,9 @@ import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { streamTube, tubeValue, bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
-import { meshFaces } from "./tetra";
+import { GeometryShell } from "./geometryShell";
 import { palettes, fraction } from "./fieldScale";
-import type { Vec, VolumeResult } from "./solid";
+import type { Vec } from "./solid";
 import { formatQuantity } from "./quantities";
 import type { VolumeState } from "./archive";
 
@@ -14,7 +14,6 @@ export function FlowScene({
   figure,
   options,
   size,
-  data,
   unit,
   light,
   log,
@@ -24,7 +23,6 @@ export function FlowScene({
   figure: ReturnType<typeof volumeFigure>;
   options: VolumeState["options"];
   size: Vec;
-  data: VolumeResult;
   unit: string;
   light: boolean;
   log: boolean;
@@ -62,34 +60,7 @@ export function FlowScene({
       grid.material.opacity = 0.22;
       scene.add(grid);
     }
-    if (options.ghost !== false) {
-      const skin = meshFaces(data, (i) => data.labels[i] || -1);
-      const shell = new T.BufferGeometry();
-      shell.setAttribute(
-        "position",
-        new T.Float32BufferAttribute(
-          skin.flatMap((f) => f.slice(0, 3).flatMap((i) => data.points[i])),
-          3,
-        ),
-      );
-      shell.computeVertexNormals();
-      scene.add(
-        new T.Mesh(
-          shell,
-          new T.MeshStandardMaterial({
-            color: light ? 0x447296 : 0x9ecaee,
-            transparent: true,
-            opacity: options.shellOpacity??0.18,
-            depthWrite: false,
-            side: T.DoubleSide,
-          }),
-        ),
-      );
-      scene.add(new T.HemisphereLight(0xffffff, 0x8394ae, 2));
-      const key = new T.DirectionalLight(0xffffff, 1.8);
-      key.position.set(1, -2, 4);
-      scene.add(key);
-    }
+    if (figure.contextShell) scene.add(new GeometryShell(figure.contextShell));
     const ramp = colors.map((color) => new T.Color(color));
     const tracks: { path: T.CatmullRomCurve3; marker: T.Mesh; offset: number; seconds?:number[] }[] = [];
     const bead = new T.SphereGeometry(length * 0.007, 10, 8);
@@ -234,7 +205,7 @@ export function FlowScene({
       markerMaterial.dispose();
       paint.dispose();
     };
-  }, [rig, perspective, figure, options, size, data, light, log, colors, probes, unit]);
+  }, [rig, perspective, figure, options, size, light, log, colors, probes, unit]);
   return (
     <div
       ref={panel}

@@ -4,7 +4,7 @@ introduction: |-
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
   photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-  **124 examples and 43 studies** or take your own 2D drawing or 3D model into
+  **141 examples and 55 studies** or take your own 2D drawing or 3D model into
   a parameter study. The open-source
   `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -356,6 +356,21 @@ sections:
     Studio bundles the `example definitions <https://github.com/MartinPdeS/OptiFEM-Studio/tree/master/examples>`__
     for offline use. The separate `OptiFEM Examples catalog <https://github.com/MartinPdeS/OptiFEM-Examples>`__
     can change independently. Use the bundled inputs to reproduce a gallery result.
+
+    **Test a photonic fabrication decision.** Find the widest
+    `channel <http://127.0.0.1:8050/?study=channel-passband>`__ below
+    0.1 dB insertion loss at 1550 nm, or select a
+    `woodpile thickness <http://127.0.0.1:8050/?study=woodpile-reflector>`__
+    that reflects at least 60% at five wavelengths. Compare
+    `etch depths <http://127.0.0.1:8050/?study=slab-etch>`__ and
+    `inspect a damaged cell <http://127.0.0.1:8050/?study=vacancy-inspection>`__
+    using matched reference and defect geometries.
+
+    **Turn a mirror into a filter.** In the
+    `300 GHz grating mirror study <http://127.0.0.1:8050/?study=mirror-band>`__,
+    find the narrowest ribs that reflect at least 97% at five wavelengths.
+    Then run the `tunable air-gap filter <http://127.0.0.1:8050/?study=filter-tuning>`__
+    to see how two gratings transmit near resonance as their spacing changes.
 
     **Follow a particle through a flow cell.** Open **Particle flow cell**
     and choose **Solve**. Change the inlet speed and compare detector arrival

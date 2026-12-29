@@ -1582,3 +1582,30 @@ dialog.study-builder {
   color: var(--blue);
   font-size: 1.15em;
 }
+
+.plot-slot .plot-toolbar {
+  gap: 2px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.plot-slot .plot-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 8px;
+}
+.study-columns .plot-slot .plot-toolbar button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--mute);
+  min-height: 28px;
+  padding: 3px 7px;
+}
+.study-columns .plot-slot .plot-toolbar button:hover {
+  background: var(--panel);
+  border-color: currentColor;
+  color: inherit;
+}
+.plot-toolbar .plot-export {
+  margin-left: auto;
+}

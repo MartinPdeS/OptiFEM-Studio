@@ -1,3 +1,4 @@
+import { GeometryShell, type Shell } from "./geometryShell";
 import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
 import { frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
@@ -12,7 +13,9 @@ import type { Vec } from "./solid";
 import { numeric } from "./model";
 
 export type SceneData = {
+  contextShell?: Shell;
   heightMap?: boolean;
+  deformationMesh?: { layer: number; endpoints: number[] };
   domain: Vec;
   data: Layer[];
   marks: { at: Vec; text: string; contour?:boolean }[];
@@ -101,8 +104,16 @@ export function SceneView({
       tags.length = 0;
     }
     let animation=0;
+    let shell: GeometryShell | undefined;
     let previous: SceneData | undefined;
     update.current = (next) => {
+      const spec = next.contextShell, prior = previous?.contextShell;
+      if (spec?.triangles !== prior?.triangles || spec?.points !== prior?.points || spec?.light !== prior?.light) {
+        shell?.dispose();
+        shell = spec && new GeometryShell(spec);
+        if (shell) scene.add(shell);
+      }
+      if (shell && spec) shell.fill.uniforms.alpha.value = spec.opacity;
       const outline = actions.current?.outline;
       for (const line of guides) {
         line.visible = !!outline?.length;
@@ -195,6 +206,7 @@ export function SceneView({
       clearTags();
       const layers = next.data;
       scene.add(...guides);
+      if (shell) scene.add(shell);
       for (const layer of layers) viewport.add(layer, next.domain);
       if (next.grid) {
         const light = document.documentElement.classList.contains("light");
@@ -214,16 +226,27 @@ export function SceneView({
           layer.triangles.forEach((face,i)=>{
             for(let k=0;k<3;k++) offsets.set(vectors[face[k]],9*i+3*k);
           });
-          // Animate the load factor in one existing GPU buffer. Physical
-          // coordinates and solver samples remain unchanged for export.
+          const buffers = [{geometry, position, rest, offsets}];
+          // Mesh segments share the displacement of the surface nodes.
+          if (next.deformationMesh) {
+            const {layer, endpoints} = next.deformationMesh;
+            const geometry = objects[layer].geometry;
+            const position = geometry.getAttribute("position") as T.BufferAttribute;
+            const offsets = new Float32Array(position.array.length);
+            endpoints.forEach((node, i) => offsets.set(vectors[node], 3 * i));
+            buffers.push({geometry, position, rest: new Float32Array(position.array), offsets});
+          }
+          // Physical coordinates and solver samples remain unchanged for export.
           const start=performance.now();
           const move=(time:number)=>{
             if (!motion.current) return;
             const {playing,factor}=motion.current;
             const scale=factor*0.001*(playing ? (1+Math.cos((time-start)*Math.PI/1500))/2 : 1);
-            for(let i=0;i<rest.length;i++) position.array[i]=rest[i]+offsets[i]*scale;
-            position.needsUpdate=true;
-            geometry.boundingSphere=null;
+            for (const {geometry, position, rest, offsets} of buffers) {
+              for(let i=0;i<rest.length;i++) position.array[i]=rest[i]+offsets[i]*scale;
+              position.needsUpdate=true;
+              geometry.boundingSphere=null;
+            }
             draw();
             if(playing)animation=requestAnimationFrame(move);
           };
@@ -447,6 +470,7 @@ export function SceneView({
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
       cancelAnimationFrame(animation);
       framing.disconnect();
+      shell?.dispose();
       viewport.dispose();
       clearTags();
       for (const line of guides) {

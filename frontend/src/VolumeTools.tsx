@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FieldControls, GeometryTools, MeshMetrics } from "../vendor/scientific-studio/components";
 import {
-  ScanLine, X,
+  ScanLine, Waves, X,
 } from "lucide-react";
 import { contactNames } from "./project3";
 import { Choice } from "./controls";
@@ -19,8 +21,14 @@ export function VolumeTools({ state }: { state: Props }) {
     phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
+  const bar=useRef<HTMLDivElement>(null);
+  const [choices,setChoices]=useState<Element|null>(null);
+  // FieldControls owns the scrolling group and the responsive icon layout.
+  useLayoutEffect(()=>{
+    setChoices(state.canWave ? bar.current?.querySelector(".view-choices") ?? null : null);
+  },[state.canWave]);
   return <>
-    <div className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "v-tools studio-results-bar" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
+    <div ref={bar} data-wavefield={view==="Wavefield" || undefined} className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "v-tools studio-results-bar" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
         <GeometryTools tool={tool} selected={!!current && multi<0} measuring={measuring}
           disabled={presentation} change={changeTool} measure={measure}
@@ -45,7 +53,7 @@ export function VolumeTools({ state }: { state: Props }) {
       {mode==="Results" && field && <FieldControls
         view={view}
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
-          log:min>0 && !signed && (!extent || extent[0]>0),signed,asinh:true,
+          log:min>0 && !signed && (!extent || extent[0]>0),asinh:true,
           oblique:!boxed,contours:method!=="raw",mesh:true,light:state.light,solids:p.items.length>0,
           linked:!companion,maximum:min<max,arrows:!!field.vectors,lines:false,probes:false,
           animate:!(options.mobility&&field.name==="Electric field"),surfaceRange:!field.corner&&!!surface&&p.items.length===1,
@@ -83,8 +91,14 @@ export function VolumeTools({ state }: { state: Props }) {
           value:options.mobility,set:mobility=>configure({...options,mobility})
         }:undefined}
         nodalDifference={!!(supportsSampling&&delta&&!pair&&rawField?.cellValues)}
-        actions={view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}/>
+        actions={<>
+          {state.canWave && choices && createPortal(
+            <button type="button" aria-label="Wavefield" title="Wavefield" aria-pressed={view==="Wavefield"}
+              data-help="Inspect signed field lobes or electric field strength with optional power flow."
+              onClick={()=>show("Wavefield")}><Waves aria-hidden="true"/><span>Wavefield</span></button>,choices)}
+          {view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
+          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
+        </>}/>
       }
     </div>
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">

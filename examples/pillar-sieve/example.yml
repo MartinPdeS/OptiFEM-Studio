@@ -1,0 +1,332 @@
+name: Staggered pillar sieve
+category: Fluid flow
+description: Track point tracers through offset rows of cylindrical posts and compare
+  the paths through the edge and center gaps.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Staggered pillar sieve
+  width_micrometers: 480
+  height_micrometers: 180
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Post 1.1
+    kind: circle
+    operation: layer
+    center_x_micrometers: -120
+    center_y_micrometers: -60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 1.2
+    kind: circle
+    operation: layer
+    center_x_micrometers: -120
+    center_y_micrometers: 0
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 1.3
+    kind: circle
+    operation: layer
+    center_x_micrometers: -120
+    center_y_micrometers: 60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 2.1
+    kind: circle
+    operation: layer
+    center_x_micrometers: -60
+    center_y_micrometers: -30
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 2.2
+    kind: circle
+    operation: layer
+    center_x_micrometers: -60
+    center_y_micrometers: 30
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 3.1
+    kind: circle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: -60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 3.2
+    kind: circle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 3.3
+    kind: circle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 4.1
+    kind: circle
+    operation: layer
+    center_x_micrometers: 60
+    center_y_micrometers: -30
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 4.2
+    kind: circle
+    operation: layer
+    center_x_micrometers: 60
+    center_y_micrometers: 30
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 5.1
+    kind: circle
+    operation: layer
+    center_x_micrometers: 120
+    center_y_micrometers: -60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 5.2
+    kind: circle
+    operation: layer
+    center_x_micrometers: 120
+    center_y_micrometers: 0
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Post 5.3
+    kind: circle
+    operation: layer
+    center_x_micrometers: 120
+    center_y_micrometers: 60
+    width_micrometers: 34
+    height_micrometers: 34
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 58
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 86
+    speed: 3
+    density: 1000
+    viscosity: 1
+    particles: 21
+    spread: 88
+    offset: 0
+    steps: 0
+    duration: 410
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+schema_version: 2
+catalog_order: 222
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Ocean
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0.0
+    tolerance: 0.001
+  - name: Pressure drop (Pa)
+    expected: 14.5025636
+    tolerance: 0.12
+studies: []

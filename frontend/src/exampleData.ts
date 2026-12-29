@@ -2,7 +2,8 @@ import type { Palette } from "./fieldScale";
 import type { Plan } from "./studyPlan";
 export type ExamplePlot = {
   field?: string;
-  display: "Map" | "Slice" | "Surface" | "Clip" | "Isosurface" | "Deformation" | "Profile";
+  display: "Map" | "Slice" | "Surface" | "Clip" | "Isosurface" | "Deformation" | "Wavefield" | "Profile";
+  line_width?: number;
   axis?: number;
   position?: number;
   camera?: string;
@@ -37,6 +38,7 @@ export type Example = {
   failure?: string;
   image: string;
   thumbnail_caption: string;
+  motion?: "redistribution" | "wavefield" | "deformation" | "timeline" | "streamlines" | "orbit" | "surface" | "directions" | null;
 };
 export const exampleData = Object.values(generated) as unknown as Example[];
 exampleData.sort((a, b) => a.catalog_order - b.catalog_order);

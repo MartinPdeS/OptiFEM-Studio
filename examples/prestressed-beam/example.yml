@@ -4,7 +4,7 @@ description: Compress a cantilever and study how prestress changes its first res
   frequency and buckling load.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "First mode amplitude"
+thumbnail_caption: Displacement
 model:
   project_format_version: 3
   name: Prestressed beam

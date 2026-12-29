@@ -23,6 +23,7 @@ import {
   clamp,
   numeric,
   color,
+  geometryColors,
 } from "./model";
 
 type Props = {
@@ -356,6 +357,7 @@ export function Drawing(props: Props) {
       ctx.lineTo(u, v);
       ctx.stroke();
     }
+    const tints = view === "design" && !props.materialsOnly ? geometryColors(p) : undefined;
     function paintLayers() {
       // Paint each additive path through its subsequent cuts. Later unions
       // start a new contribution, so an earlier cut cannot eat a later union.
@@ -373,7 +375,7 @@ export function Drawing(props: Props) {
             ctx.clip(clip,"evenodd");
           } else ctx.clip(clip);
         }
-        ctx.fillStyle=color(layer);
+        ctx.fillStyle = tints?.[layer] ?? color(layer);
         ctx.fill(path(shape));
         ctx.restore();
       }

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Explore 141 examples and 55 studies across photonics, thermal design, fluid flow and structural mechanics.
+- Open ten photonic crystal and metamaterial examples in the same 3D scattering view shown in the gallery. Adjust line width and density or overlay the scattered electric field.
+- Inspect signed electromagnetic fields through a phase cycle, view field strength in 3D and follow power flow around material boundaries.
+- Keep the selected plot and palette when switching fields. Color streamlines by a scalar such as temperature while tracing the associated vector field.
+- Get more specific model diagnostics with suggested settings to change.
+- Compare woodpile thickness, channel insertion loss, membrane etch depth and optical defect contrast in four photonic crystal studies with animated wavefield previews.
+
 ## [0.38.0] - 2026-12-29
 
 - Explore 124 examples and 43 studies, including hydrodynamic focusing, thermal via sizing, capacitive sensing and bonded inserts.

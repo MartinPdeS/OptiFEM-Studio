@@ -1,20 +1,22 @@
 name: Photonic crystal woodpile
 category: Maxwell
-description: Explore four crossed layers of dielectric bars with a half-period offset.
+description: Design a four-layer crossed-bar reflector for a fibre-optic test fixture. Find the thinnest
+  stack that returns 60% of incident power across five wavelengths.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_motion: redistribution
+thumbnail_caption: Power redistribution
 model:
   project_format_version: 3
   name: Photonic crystal woodpile
   size_micrometers:
   - 0.48
   - 0.48
-  - 0.72
+  - 1.2
   grid:
   - 8
   - 8
-  - 12
+  - 16
   physics: wave
   background_material:
     refractive_index: 1
@@ -25,277 +27,391 @@ model:
     relative_permittivity: 1
   items:
   - kind: box
-    name: Bar 1
+    name: Layer 1 · bar 1
     center_micrometers:
     - 0
     - -0.18
-    - -0.18
+    - -0.24
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -1.5 * layer
   - kind: box
-    name: Bar 2
+    name: Layer 1 · bar 2
     center_micrometers:
     - 0
     - -0.06
-    - -0.18
+    - -0.24
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -1.5 * layer
   - kind: box
-    name: Bar 3
+    name: Layer 1 · bar 3
     center_micrometers:
     - 0
     - 0.06
-    - -0.18
+    - -0.24
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -1.5 * layer
   - kind: box
-    name: Bar 4
+    name: Layer 1 · bar 4
     center_micrometers:
     - 0
     - 0.18
-    - -0.18
+    - -0.24
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -1.5 * layer
   - kind: box
-    name: Bar 5
+    name: Layer 2 · bar 1
     center_micrometers:
     - -0.18
     - 0
-    - -0.06
+    - -0.08
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -0.5 * layer
   - kind: box
-    name: Bar 6
+    name: Layer 2 · bar 2
     center_micrometers:
     - -0.06
     - 0
-    - -0.06
+    - -0.08
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -0.5 * layer
   - kind: box
-    name: Bar 7
+    name: Layer 2 · bar 3
     center_micrometers:
     - 0.06
     - 0
-    - -0.06
+    - -0.08
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -0.5 * layer
   - kind: box
-    name: Bar 8
+    name: Layer 2 · bar 4
     center_micrometers:
     - 0.18
     - 0
-    - -0.06
+    - -0.08
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - -0.5 * layer
   - kind: box
-    name: Bar 9
+    name: Layer 3 · bar 1
     center_micrometers:
     - 0
     - -0.12
-    - 0.06
+    - 0.08
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 0.5 * layer
   - kind: box
-    name: Bar 10
+    name: Layer 3 · bar 2
     center_micrometers:
     - 0
     - 0
-    - 0.06
+    - 0.08
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 0.5 * layer
   - kind: box
-    name: Bar 11
+    name: Layer 3 · bar 3
     center_micrometers:
     - 0
     - 0.12
-    - 0.06
+    - 0.08
     size_micrometers:
     - 0.48
     - 0.06
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 0.5 * layer
   - kind: box
-    name: Bar 12
+    name: Layer 4 · bar 1
     center_micrometers:
     - -0.12
     - 0
-    - 0.18
+    - 0.24
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 1.5 * layer
   - kind: box
-    name: Bar 13
+    name: Layer 4 · bar 2
     center_micrometers:
     - 0
     - 0
-    - 0.18
+    - 0.24
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 1.5 * layer
   - kind: box
-    name: Bar 14
+    name: Layer 4 · bar 3
     center_micrometers:
     - 0.12
     - 0
-    - 0.18
+    - 0.24
     size_micrometers:
     - 0.06
     - 0.48
-    - 0.12
+    - 0.16
     operation: layer
     material:
-      refractive_index: 1.8
+      refractive_index: 3.45
       loss: 0
       thermal_conductivity: 5
       volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
     points: []
+    bindings:
+    - ''
+    - ''
+    - layer
+    center_bindings:
+    - ''
+    - ''
+    - 1.5 * layer
   voltage: 2
   electrodes: x
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1.08
+  wavelength_micrometers: 1.55
+  linear_solver: auxiliary
+  parameters: layer = 160 nm
 schema_version: 2
 catalog_order: 61
 new: true
@@ -304,13 +420,76 @@ visualization:
   plots:
     solution:
       field: '|E|'
-      display: Slice
+      display: Wavefield
+      line_width: 150
       axis: 1
       position: 0.5
-      camera: iso
-      palette: Auto
+      palette: Inferno
+      direction:
+      - 0.6
+      - -1
+      - 0.8
+      up: z
+      zoom: 1.18
 validation:
   finite_fields: true
   required_fields:
   - '|E|'
-studies: []
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.6283889
+    tolerance: 0.001
+  - name: Transmission
+    expected: 0.3715642
+    tolerance: 0.001
+studies:
+- id: woodpile-reflector
+  order: 51
+  hint: Read the weakest reflection in each row. Which stack clears 60% at every wavelength? Multiply
+    layer height by four to get total thickness.
+  plan:
+    version: 1
+    title: Woodpile reflector thickness
+    method: Design grid
+    axes:
+    - key: Parameter · layer
+      low: 120
+      high: 200
+      count: 3
+      spacing: Linear
+    - key: wavelength
+      low: 1.45
+      high: 1.65
+      count: 5
+      spacing: Linear
+    metric: Reflection
+    monitors:
+    - Transmission
+    - Unreturned power (%)
+    goal: Maximize
+    target: 0
+    constraint: Reflection
+    direction: ≥
+    limit: 0.6
+    seed: 42
+    draws: 15
+    layout: Grid
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Reflection
+      widget: Model
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · layer
+      y: Reflection
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · layer
+      y: Transmission
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · layer
+      y: Unreturned power (%)

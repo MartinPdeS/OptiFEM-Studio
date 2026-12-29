@@ -1,7 +1,12 @@
 import { triangleArea, type Result } from "./model";
 
-import { palettes, type Palette } from "../vendor/scientific-studio";
-export { palettes, type Palette };
+import { palettes as sharedPalettes, type Palette } from "../vendor/scientific-studio";
+export type { Palette };
+
+export const palettes = {
+  ...sharedPalettes,
+  Balance: ["#398aff", "#135acf", "#082f76", "#000000", "#790e17", "#cc2025", "#ff493d"],
+};
 
 export function automaticPalette(name: string, signed: boolean): Palette {
   if (/phase/i.test(name)) return "Phase";

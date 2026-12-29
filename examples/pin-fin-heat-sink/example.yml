@@ -1,6 +1,7 @@
 name: Pin-fin heat sink
 category: Thermal
-description: Trace heat from a buried die through nine fins to a cold lid.
+description: Trace heat from a buried die through staggered rows of round pins to a cold lid.
+  Four wider pins sit along the centerline of the spreader.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: "Temperature"
@@ -12,9 +13,9 @@ model:
   - 3
   - 2
   grid:
+  - 32
   - 24
-  - 18
-  - 16
+  - 10
   physics: heat
   background_material:
     refractive_index: 1
@@ -54,7 +55,7 @@ model:
     - 2.5
     - 0.4
     operation: layer
-    material:
+    material: &spreader
       refractive_index: 1.5
       loss: 0
       thermal_conductivity: 120
@@ -62,176 +63,103 @@ model:
       relative_permittivity: 8
       electrical_conductivity: 50
     points: []
-  - kind: box
-    name: Fin 1
-    center_micrometers:
-    - -1.25
-    - -0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 1
+    center_micrometers: [-1.5, -0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 2
-    center_micrometers:
-    - -1.25
-    - 0
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 2
+    center_micrometers: [-0.75, -0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 3
-    center_micrometers:
-    - -1.25
-    - 0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 3
+    center_micrometers: [0.0, -0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 4
-    center_micrometers:
-    - 0
-    - -0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 4
+    center_micrometers: [0.75, -0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 5
-    center_micrometers:
-    - 0
-    - 0
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 5
+    center_micrometers: [1.5, -0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 6
-    center_micrometers:
-    - 0
-    - 0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 6
+    center_micrometers: [-1.125, 0, 0.5]
+    size_micrometers: [0.56, 0.56, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 7
-    center_micrometers:
-    - 1.25
-    - -0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 7
+    center_micrometers: [-0.375, 0, 0.5]
+    size_micrometers: [0.56, 0.56, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 8
-    center_micrometers:
-    - 1.25
-    - 0
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 8
+    center_micrometers: [0.375, 0, 0.5]
+    size_micrometers: [0.56, 0.56, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
     points: []
-  - kind: box
-    name: Fin 9
-    center_micrometers:
-    - 1.25
-    - 0.75
-    - 0.5
-    size_micrometers:
-    - 0.5
-    - 0.5
-    - 1
+  - kind: cylinder
+    name: Pin 9
+    center_micrometers: [1.125, 0, 0.5]
+    size_micrometers: [0.56, 0.56, 1]
     operation: layer
-    material:
-      refractive_index: 1.5
-      loss: 0
-      thermal_conductivity: 120
-      volumetric_heat_source: 0
-      relative_permittivity: 8
-      electrical_conductivity: 50
+    material: *spreader
+    points: []
+  - kind: cylinder
+    name: Pin 10
+    center_micrometers: [-1.5, 0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
+    operation: layer
+    material: *spreader
+    points: []
+  - kind: cylinder
+    name: Pin 11
+    center_micrometers: [-0.75, 0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
+    operation: layer
+    material: *spreader
+    points: []
+  - kind: cylinder
+    name: Pin 12
+    center_micrometers: [0.0, 0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
+    operation: layer
+    material: *spreader
+    points: []
+  - kind: cylinder
+    name: Pin 13
+    center_micrometers: [0.75, 0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
+    operation: layer
+    material: *spreader
+    points: []
+  - kind: cylinder
+    name: Pin 14
+    center_micrometers: [1.5, 0.75, 0.5]
+    size_micrometers: [0.4, 0.4, 1]
+    operation: layer
+    material: *spreader
     points: []
   voltage: 2
   electrodes: x

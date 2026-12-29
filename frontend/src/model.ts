@@ -115,6 +115,36 @@ export type Result = {
 export type Curve = { field: string; caption: string; segments: number[][]; length: number; vertical: boolean };
 export const faces = ["Left", "Right", "Bottom", "Top"];
 export const color = (i: number) => ["#539fe4", "#f1a969", "#56cbb1", "#b195ed", "#e6798b", "#9ace7a"][i % 6];
+
+// A region's heat source is a load. Imported properties can arrive in any key order.
+export function materialKey(material: Material | import("./solid").Medium) {
+  return JSON.stringify(material, (field, value) => {
+    if (field === "q") return undefined;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]]));
+  });
+}
+
+// Material equality is visual only. Keep the original regions and editable records independent.
+export function geometryColors(project: Project | import("./solid").Volume) {
+  const media = new Map(project.format === 3 ? project.media?.map(m => [m.id, m]) : []);
+  const groups = new Map<string, string>();
+  let tint = color(0);
+  return project.items.map(item => {
+    // Boolean tools contribute to the preceding solid.
+    if (item.op !== "layer") return tint;
+    const record = "medium" in item && item.medium ? media.get(item.medium) : undefined;
+    const material = record ? { ...record.mat, model: record.model, spectrum: record.spectrum } : item.mat;
+    const key = materialKey(material);
+    if (!groups.has(key)) {
+      const index = groups.size;
+      groups.set(key, color(project.format === 3 ? [0, 2, 4, 3, 5, 1][index % 6] : index));
+    }
+    tint = groups.get(key)!;
+    return tint;
+  });
+}
+
 export const numeric = (v: number, places = 5) => String(+v.toPrecision(places));
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 export const title = (v: string) => v[0].toUpperCase() + v.slice(1);

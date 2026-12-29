@@ -51,14 +51,6 @@ export function VolumeGeometry({ state }: { state: Props }) {
             )}
           </div>
         </div>
-        {!draft.items.length && <div className="first-solid">
-          <strong>Add your first solid</strong>
-          <p>Choose a primitive here or use Assembly to import a STEP model.</p>
-          <div>{Object.entries(kinds).slice(0,3).map(([k,name],i)=>{
-            const Icon=[Box,Cylinder,CircleDot][i];
-            return <button key={k} aria-label={"Add first " + name.toLowerCase()} disabled={solving} onClick={()=>create(k as Body["kind"])}><Icon size={16}/>{name}</button>
-          })}</div>
-        </div>}
         {draft.items.length > 0 && regions}
         </InspectorCard>
         {multi >= 0 && (

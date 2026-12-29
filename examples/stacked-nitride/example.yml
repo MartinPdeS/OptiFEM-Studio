@@ -1,0 +1,114 @@
+name: Vertically coupled nitride guides
+category: Photonics
+description: Compare even and odd supermodes across an oxide spacer between two silicon
+  nitride layers at 1550 nm.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode 1 · |E|²
+model:
+  project_format_version: 2
+  name: Vertically coupled nitride guides
+  width_micrometers: 4.4
+  height_micrometers: 3.8
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Lower rail
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: -0.32
+    width_micrometers: 1.3
+    height_micrometers: 0.38
+    points: []
+    material:
+      refractive_index: 2.0
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Upper rail
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0.32
+    width_micrometers: 1.3
+    height_micrometers: 0.38
+    points: []
+    material:
+      refractive_index: 2.0
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    optical: true
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 32
+    order: 2
+    count: 2
+    target: 1.95
+    wavelength_nanometers: 1550
+schema_version: 2
+catalog_order: 227
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+  metrics:
+  - name: Mode 1 Re(neff)
+    expected: 1.7151722
+    tolerance: 0.0005
+  - name: Mode splitting
+    expected: 0.0741742
+    tolerance: 0.003
+studies: []

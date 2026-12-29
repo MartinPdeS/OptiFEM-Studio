@@ -9,6 +9,9 @@ calculation, select **Rectangle**, click the canvas to place it, then choose **S
 **Geometry** draws the shapes and cuts from your project. The grid and
 region labels start hidden. Use **Toggle grid** and **Toggle region
 labels** on the canvas to show them. Snapping works with the grid hidden.
+Shapes with matching material properties share a fill color. Each shape
+remains independently editable. Changing a region's heat source leaves
+its material color unchanged.
 
 #. In **Domain**, set the dimensions and background index. The origin
    is at the center with positive y upwards.
