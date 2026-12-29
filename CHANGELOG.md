@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-29
+
 - Explore 141 examples and 55 studies across photonics, thermal design, fluid flow and structural mechanics.
 - Open ten photonic crystal and metamaterial examples in the same 3D scattering view shown in the gallery. Adjust line width and density or overlay the scattered electric field.
 - Inspect signed electromagnetic fields through a phase cycle, view field strength in 3D and follow power flow around material boundaries.
@@ -436,7 +438,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.39.0
 [0.38.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.38.0
 [0.37.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.3
 [0.37.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.2
