@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.37.2] - 2026-12-29
+
 - Share the four plot settings sections, camera history, saved views, annotations and viewport exports with MomentRT Studio.
 - Keep region measurements when a drag ends just outside the slice.
 - Add guided studies for broadband ports, demultiplexer ports, bracket topology and heat sink topology.
@@ -413,7 +415,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.37.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.37.2...HEAD
+[0.37.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.2
 [0.37.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.1
 [0.37.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.0
 [0.36.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.36.0
