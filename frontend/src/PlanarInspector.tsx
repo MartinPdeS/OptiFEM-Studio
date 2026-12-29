@@ -40,9 +40,6 @@ export function PlanarInspector({ state }: { state: Props }) {
   return <>
   <div className="model2 dock inspector-scroll" id={active ? "section-panel" : undefined} key={mode}>
     <nav>
-      <button className="wb-entry" disabled={busy || locked} onClick={()=>open("Workbench")}>
-        Workbench <small>{p.workbench?.kind==="ports"?"Port design":p.workbench?.kind==="search"?"Parameter search":"Configure"} ↗</small>
-      </button>
       {mode === "Physics" &&
         !p.equations &&
         (node === "boundary" || p.physics.heat || p.physics.optical || p.physics.electric !== "off") && (

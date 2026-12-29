@@ -3566,13 +3566,28 @@ def test_flagship_studies(*, page):
     panel.get_by_text("Python script").wait_for(timeout=60000)
 
 
+def open_workbench(page):
+    """Use command search from either the drawing or results."""
+    page.locator(".model2 nav").first.wait_for(state="attached")
+    assert not page.locator(".model2 nav button").filter(has_text="Workbench").count()
+    page.get_by_label("Search model commands", exact=True).first.click()
+    page.get_by_label("Search commands").fill("Workbench")
+    page.keyboard.press("Enter")
+    page.locator(".wb-study").wait_for()
+
+
+def test_workbench_command(page):
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    open_workbench(page)
+
+
 @pytest.mark.usefixtures("demo_assets")
 def test_editable_splitter(*, page):
     """Edit a preset, optimize the drawn insert and recover its study and fields."""
     page.goto(url.split("?")[0] + "?experiment=splitter")
     page.get_by_text("Target a 70/30 split", exact=True).click()
     page.get_by_text("Open as editable project", exact=True).click()
-    page.locator(".wb-entry").click()
+    open_workbench(page)
     panel = page.locator(".wb-study")
     assert panel.get_by_label("Start A").input_value() == "70"
     panel.get_by_label("Start A").fill("65")
@@ -3585,7 +3600,7 @@ def test_editable_splitter(*, page):
     builder.get_by_role("button", name="Start run").click()
     builder.locator(".study-run-status").filter(has_text="Completed 4 samples").wait_for(timeout=60000)
     popup.value.close()
-    page.locator(".wb-entry").click()
+    open_workbench(page)
     panel.get_by_label("Start A").fill("65")
     panel.get_by_text("Apply settings", exact=True).click()
     page.locator("#solve").click()
@@ -3602,7 +3617,7 @@ def test_editable_splitter(*, page):
         page.goto(url.split("?")[0])
         page.locator("input[type=file]").first.set_input_files(destination)
         page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
-        page.locator(".wb-entry").click()
+        open_workbench(page)
         assert panel.get_by_label("Start A").input_value() == "65"
         assert state["runs"][0]["project"]["workbench"]["steps"] == 0
 
@@ -3612,7 +3627,7 @@ def test_workbench_heat(*, page):
     """Search the heater bias and evaluate a line integral on the selected drawing."""
     page.goto(url.split("?")[0] + "?experiment=flagships")
     page.get_by_text("Open as editable project", exact=True).click()
-    page.locator(".wb-entry").click()
+    open_workbench(page)
     panel = page.locator(".wb-study")
     panel.get_by_label("Uniform samples").fill("3")
     with page.expect_popup() as popup:
@@ -3624,7 +3639,7 @@ def test_workbench_heat(*, page):
     popup.value.close()
     page.locator("#solve").click()
     page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
-    page.locator(".wb-entry").click()
+    open_workbench(page)
     panel.get_by_role("button", name="Measure", exact=True).click()
     panel.get_by_label("Readout").select_option("line")
     panel.get_by_label("Field expression").fill("abs(f1)")

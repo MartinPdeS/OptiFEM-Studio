@@ -11,21 +11,6 @@
   flex: 1 1 210px;
   white-space: normal;
 }
-.work2 .model2 nav .wb-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  color: var(--blue);
-  background: var(--tint);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-}
-.wb-entry small {
-  color: var(--mute);
-}
 dialog:has(.wb-study) {
   max-width: 98vw;
   max-height: 95dvh;

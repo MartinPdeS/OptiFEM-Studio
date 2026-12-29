@@ -1,7 +1,9 @@
 2D Workbench
 ============
 
-Open a 2D drawing and choose **Workbench** in the inspector.
+Open a 2D drawing, choose **Search model commands** in the toolbar
+and search for **Workbench**. You can also open command search with
+:kbd:`Ctrl+K` or :kbd:`Command+K`.
 
 Each section has one active Workbench configuration. **Apply settings**
 updates the drawing without solving. **Solve and measure** previews a
