@@ -91,12 +91,9 @@ to see where material contributes most to stiffness.
   and `Prestressed beam <http://127.0.0.1:8050/?volume&example=Prestressed%20beam>`__
   demonstrate coupled thermal flow and load-dependent vibration.
 
-Use the matching development engine for these examples.
-
 Three 3D studies to explore
 ---------------------------
 
-These development examples need the matching OptiFEM engine checkout.
 Switch between **Solution**, **Geometry** and **Mesh** in the gallery.
 Each preview comes from the same Studio renderer and saved inputs as the
 editor. Study cards show actual completed dashboards. Use **Save as
@@ -317,7 +314,7 @@ covers constraints, field probes, seeded random draws and resuming an interrupte
 
 **Design a regulated heat spreader.** Open
 `Inverse design <http://127.0.0.1:8050/?design=material>`__ with
-the matching development engine. Set a 40% material budget, four
+OptiFEM 0.39.x. Set a 40% material budget, four
 Schwarz regions, projection sharpness 2 and heater feedback 50 %/K.
 Choose **Optimize material** and inspect the gradient checks, power
 and mesh history. The `engineering guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/engineering.html#model-study-and-result>`__

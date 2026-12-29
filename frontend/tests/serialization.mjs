@@ -87,7 +87,7 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   assert.throws(() => importStudyYaml(text.replace("fill: 40", "fill: -1")));
 }
 
-// A legacy matching run stays current after the browser assigns solid IDs.
+// Name-based batch contacts stay consistent across matching runs.
 {
   const model = preset("Twin bead capacitor");
   const data = {
@@ -103,23 +103,19 @@ for (const schema of ["ofem/1", "ofem/3", null]) {
   async function reopen(active = model) {
     const raw = new Blob([JSON.stringify({schema:"ofem/2",kind:"volume",model:active,state,saved:"2026-12-26",runtime:{studio:"x",engine:"y"}})]);
     const bytes = await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).blob();
-    return openArchive(new File([bytes],"legacy.ofem"));
+    return openArchive(new File([bytes],"batch.ofem"));
   }
   const archive = await reopen();
   assert.ok(archive.model.contacts.terminal.bodyId);
   assert.deepEqual(archive.model, archive.state.runs[0].project);
-  const legacy = preset("Lightweight bracket");
-  legacy.topology = {face:"z_max", flux:1e6, fill:35, radius:1, iterations:4};
-  delete legacy.complianceLoad;
-  const migrated = await reopen(legacy);
-  assert.equal(migrated.model.topology, undefined);
-  assert.deepEqual(migrated.state.runs, state.runs);
-  assert.equal(migrated.state.plans.length, 1);
-  const [study] = migrated.state.plans;
-  assert.equal(study.method, "Topology optimization");
-  assert.deepEqual(study.source, migrated.model);
-  assert.equal(study.topology.fill, 35);
-  assert.equal(study.axes[0].high, 4);
+  // A resolved solver request remains intact. Only an explicit Study
+  // definition belongs in the list of project studies.
+  const sample = preset("Lightweight bracket");
+  sample.topology = {face:"z_max", flux:1e6, fill:35, radius:1, iterations:4};
+  const reopened = await reopen(sample);
+  assert.deepEqual(reopened.model, sample);
+  assert.deepEqual(reopened.state.runs, state.runs);
+  assert.equal(reopened.state.plans, undefined);
   data.volumes[0] = 0;
   await assert.rejects(reopen(), /Invalid tetrahedral mesh/);
   data.volumes[0] = 1/6;

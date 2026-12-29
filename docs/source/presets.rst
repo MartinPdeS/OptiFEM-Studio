@@ -94,7 +94,7 @@ the overlapping interval. The number of length samples stays fixed.
 
 For more sections see the `engine EME guide <https://martinpdes.github.io/OptiFEM/docs/latest/eme.html>`__.
 The :doc:`capability matrix <capabilities>` distinguishes the preset from
-the development engine's Python tools.
+the Python tools in OptiFEM 0.39.1.
 
 Bias a strip
 ^^^^^^^^^^^^

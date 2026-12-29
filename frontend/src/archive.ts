@@ -265,7 +265,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
     )
       throw Error("Invalid volume settings.");
-    // Migrate matching legacy snapshots together. A fresh ID per snapshot
+    // Batch inputs can reference contacts by name. A fresh ID per snapshot
     // would mark the solution stale immediately after reopening the file.
     if (Object.values(payload.model.contacts ?? {}).some(t => typeof t !== "string" && "body" in t && !t.bodyId)) {
       const snapshot = JSON.stringify(payload.model);
@@ -403,20 +403,6 @@ export async function openArchive(file: File): Promise<Payload> {
       )
     )
       throw Error("Invalid result arrays.");
-  }
-  // Older ofem/2 projects embedded the optimizer in the active model.
-  // Never rewrite saved results or the exact inputs used for those runs.
-  const active=payload.model;
-  const legacySteps=active.format===3 ? active.topology?.iterations :
-    active.workbench?.kind==="ports" ? active.workbench.steps : undefined;
-  if(legacySteps && Number.isInteger(legacySteps) && legacySteps>0 &&
-      legacySteps<=(active.format===3?40:24) && (state.plans?.length??0)<12){
-    const {designPlan}=await import("./studyPlan");
-    const migrated=designPlan(active,legacySteps);
-    if(migrated.source.format===active.format && !state.plans?.some(p=>p.title===migrated.title)){
-      state.plans=[...(state.plans??[]),migrated];
-      payload.model=structuredClone(migrated.source);
-    }
   }
   return payload;
 }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep saved solver inputs intact when opening projects. The archive reader no longer creates optimization studies from individual solver requests.
+- Document the OptiFEM 0.39.1 requirements for binary study storage, mode expansion and open ports.
+
 ## [0.37.2] - 2026-12-29
 
 - Share the four plot settings sections, camera history, saved views, annotations and viewport exports with MomentRT Studio.

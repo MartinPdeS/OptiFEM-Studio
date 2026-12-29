@@ -557,17 +557,13 @@ export function newPlan(source: Source, adapter: StudyAdapter): Plan {
 }
 
 // The forward snapshot stays independent of per-sample solver requests.
-export function designPlan(input: Source, budget?: number): Plan {
+export function designPlan(input: Source, steps = 10): Plan {
   if (input.format==="preset") throw Error("Choose a 2D port model or a 3D design box.");
   const source=structuredClone(input);
   const ports=source.format===2;
   const thermal=source.format===3 && source.physics==="heat";
-  const legacy=source.format===3 ? source.topology : undefined;
-  const steps=budget ?? legacy?.iterations ?? 10;
-  if (source.format===3 && legacy){
-    source.complianceLoad={face:legacy.face,flux:legacy.flux};
-    delete source.topology;
-  }
+  // Per-sample solver controls must never become part of a new source model.
+  if (source.format === 3) delete source.topology;
   if(source.format===2 && source.workbench) source.workbench.steps=0;
   const load=source.format===3 ? source.complianceLoad : undefined;
   const method=ports?"Port optimization":"Topology optimization";
@@ -575,7 +571,7 @@ export function designPlan(input: Source, budget?: number): Plan {
     ...newPlan(source,studyAdapter(source)),
     title:(source.name+" · "+method).slice(0,100),method,
     topology:source.format===3 ? {
-      fill:legacy?.fill??40,radius:legacy?.radius??Math.min(...source.size)*.35,
+      fill:40,radius:Math.min(...source.size)*.35,
       face:load?.face??(source.sink==="z_max"?"z_min":"z_max"),flux:load?.flux??1e6
     }:undefined,
     axes:[{key:"Iteration budget",low:0,high:steps,count:steps+1,spacing:"Linear"}],

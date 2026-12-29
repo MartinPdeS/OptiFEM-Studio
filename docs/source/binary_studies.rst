@@ -1,8 +1,14 @@
 Binary studies and cluster jobs
 ===============================
 
-Use matching development checkouts of Studio and OptiFEM with the Studio
-``results`` and engine ``studies`` extras. Check for ``OptiFEM.ResultStore``
+Binary storage requires OptiFEM 0.39.1 or later in the 0.39 series.
+Install the Studio ``results`` and engine ``studies`` extras together.
+
+.. code-block:: console
+
+   python -m pip install "OptiFEM-Studio[results]" "OptiFEM[studies]>=0.39.1,<0.40"
+
+Check for ``OptiFEM.ResultStore``
 before submitting jobs to workers with older installations. The editor's
 standard JSON workflow is unchanged.
 

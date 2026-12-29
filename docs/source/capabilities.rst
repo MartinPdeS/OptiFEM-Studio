@@ -1,7 +1,7 @@
 Capability matrix
 =================
 
-Studio 0.37.1 requires OptiFEM 0.39.x. The engine can also run independently
+Studio 0.37.x requires OptiFEM 0.39.x. The engine can also run independently
 from Python. New engine functions may appear in a development checkout
 before a release or a corresponding Studio editor.
 
@@ -18,20 +18,20 @@ Choose a workflow
    * - How does a cavity transmit light?
      - :ref:`Sweep the cavity length <cavity-check>` with identical ports,
        a uniform middle section and propagating modes. Export power fractions.
-     - In the development engine, use ``EMEPlan`` for repeated length
+     - In OptiFEM 0.39.1, use ``EMEPlan`` for repeated length
        sweeps and decaying internal modes. Use ``adaptive_expansion`` for
        a taper. Both require compatible transverse meshes.
    * - Where does power leave a 3D junction?
      - Choose :doc:`guided port faces <device_physics>` and inspect the
        scattering matrix. The leads require lossless isotropic materials
        and conducting rims.
-     - For open, absorbing leads the development engine has a separate
+     - For open, absorbing leads OptiFEM 0.39.1 has a separate
        ``MaxwellVolume.open_ports`` path. Check aperture coverage, mode
        identity and sensitivity to the absorbing layer.
    * - Is a small fiber loss credible?
      - Compare :ref:`fiber loss <fiber-loss-check>` on successive meshes.
        Identify the same field pattern and check the outer boundary.
-     - The development engine's ``qualify_nested_fiber`` tests one
+     - OptiFEM 0.39.1's ``qualify_nested_fiber`` tests one
        six-tube design. Inspect signed loss in dB/km, mesh drift and
        absorber sensitivity before quoting a value. A small eigenproblem
        residual alone cannot resolve leakage.
@@ -56,7 +56,7 @@ Choose a workflow
        and boundary conditions. Studio cannot read COMSOL project files.
 
 Check the Python environment used to launch Studio before following a
-development example. This prints the engine path and the available
+Python example. This prints the engine path and the available
 entry points. It does not test optional solver dependencies.
 
 .. code-block:: python

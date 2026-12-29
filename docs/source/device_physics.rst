@@ -1,7 +1,6 @@
 Guided ports, 3D flow and contact
 =================================
 
-These development examples require matching OptiFEM and Studio checkouts.
 Open the **3D** gallery to edit a model. Choose **Studies** for the three
 17-point sweeps below. Orange identifies the drive and cyan identifies
 outlets or the fixed support. The pink plane marks the mechanical stop.

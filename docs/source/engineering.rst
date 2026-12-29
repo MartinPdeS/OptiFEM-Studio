@@ -448,7 +448,7 @@ Regulated heat spreader
 -----------------------
 
 Open the `inverse design workspace <http://127.0.0.1:8050/?design=material>`_
-with the matching development engine. Choose **Heat spreader**, four
+with OptiFEM 0.39.x. Choose **Heat spreader**, four
 Schwarz regions, projection sharpness 2 and feedback 50 %/K. Select
 **Optimize material**. Compare the sensor temperature rise, power, mesh
 history and material fraction. The design has 12 by 6 sites. The display
