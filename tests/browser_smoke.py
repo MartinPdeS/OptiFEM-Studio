@@ -5,6 +5,7 @@ import csv
 import os
 import gzip
 import json
+import math
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -77,7 +78,17 @@ def demo_assets(page, demo_bundle):
     page.context.route("**/assets/app.css", lambda route: route.fulfill(path=demo_bundle / "app.css"))
 
 
-def test_study_gallery(*, page):
+@pytest.fixture(scope="session")
+def catalog_studies():
+    """Read the study definitions used in the packaged gallery."""
+    source = Path(__file__).resolve().parents[1] / "frontend" / "src"
+    models = json.loads((source / "generated-examples.json").read_text())
+    studies = json.loads((source / "generated-studies.json").read_text())
+    studies.extend(study for model in models.values() for study in model["studies"])
+    return {"/?study=" + study["id"]: study["plan"] for study in studies}
+
+
+def test_study_gallery(*, page, catalog_studies):
     """Every public study opens in the editor builder, including after following an old link."""
     base = url.split("?")[0]
     requests = []
@@ -90,15 +101,22 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 57
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
-    for card in cards.all():
+    links = cards.evaluate_all("cards => cards.map(c => c.getAttribute('href'))")
+    assert sorted(links) == sorted(catalog_studies)
+    for card, link in zip(cards.all(), links, strict=True):
         caption = card.locator(".caption").inner_text()
         samples = int(caption.split()[-2])
-        assert 11 <= samples <= 100
+        plan = catalog_studies[link]
+        expected = (
+            plan["draws"] if plan.get("strategy") or plan["method"] == "Monte Carlo"
+            else math.prod(axis["count"] for axis in plan["axes"])
+        )
+        assert samples == expected
         card.click()
         builder = page.get_by_role("dialog", name="Study builder")
         builder.get_by_text(f"· {samples} samples", exact=False).wait_for()
+        assert not builder.get_by_role("button", name="Examples", exact=True).count()
         assert builder.locator(".studio-home img").evaluate("img => img.decode().then(() => img.naturalWidth > 0)")
         assert builder.get_by_role("button", name="Start run").is_enabled()
         builder.get_by_role("heading", name="Measurements", exact=True).wait_for()
@@ -580,14 +598,15 @@ def test_study_sampling(*, page):
     assert "Unchecked" not in builder.locator("tbody").inner_text()
 
 
-def test_study_insights(*, page):
+def test_study_insights(*, page, catalog_studies):
     """Preview real inputs, resume a partial sweep and compare readings by original sample ID."""
     base = url.split("?")[0]
     page.goto(base + "?gallery=studies")
     page.get_by_label("Study filter").select_option(label="Design grid")
-    assert page.locator(".study-card").count() == 3
+    links = page.locator(".study-card").evaluate_all("cards => cards.map(c => c.getAttribute('href'))")
+    assert sorted(links) == sorted(link for link, plan in catalog_studies.items() if plan["method"] == "Design grid")
     page.get_by_label("Search examples").fill("joule power")
-    page.locator(".study-card").click()
+    page.locator('.study-card[href="/?study=bridge-map"]').click()
     builder = page.locator(".study-builder")
     builder.get_by_role("button", name="Edit study", exact=True).click()
     headers = builder.locator(".parameter-heading")
@@ -1077,6 +1096,55 @@ def test_guided_workspace(*, page):
     assert page.locator(".field-list [aria-pressed=true]").inner_text().startswith("Liquid fraction")
 
 
+def test_field_engineering_gallery(*, page):
+    """Filter the engineering models and load each native field and mesh preview."""
+    page.goto(url.split("?")[0])
+    page.emulate_media(reduced_motion="reduce")
+    topics = page.get_by_role("complementary", name="Filter by physics")
+    for topic, models in {
+        "Optics": ["Eight-core fiber ring", "Dual-slot refractometer", "Bonded laser interface",
+                   "Telecom window coating", "Multimode nitride bus"],
+        "Electromagnetics": ["Microwave post filter", "Sandwich radome panel", "Terahertz cross resonator",
+                             "Coplanar signal launch", "Twin-lead cable"],
+        "DC": ["DC strain gauge bridge", "DC conductivity cell", "Slotted DC busbar",
+               "Staggered DC via chain", "Laser-trimmed DC resistor"],
+    }.items():
+        topics.get_by_role("button", name=topic).click()
+        for view in ("Solution", "Geometry", "Mesh"):
+            page.get_by_role("group", name="Example preview").get_by_role("button", name=view).click()
+            for model in models:
+                card = page.locator(".home-grid .model").filter(has_text=model)
+                assert card.locator(".preview-check").count() == 1
+                image = card.locator("img")
+                image.scroll_into_view_if_needed()
+                assert image.evaluate("async img => { await img.decode(); return img.naturalWidth > 0 }")
+
+
+def test_showcase_mesh(*, page):
+    """Inspect native section and volume meshes without changing the open project."""
+    page.goto(url.split("?")[0])
+    cards = page.locator(".showcase-strip article")
+    assert cards.count() == 5
+    for name in ("Thermo-optic silicon switch", "Plasmonic bowtie nanoantenna"):
+        cards.filter(has_text=name).get_by_text("Inspect mesh").click()
+        dialog = page.get_by_role("dialog", name=name)
+        canvas = dialog.locator("canvas")
+        canvas.wait_for(timeout=60000)
+        original = canvas.evaluate("el => el.toDataURL()")
+        dialog.get_by_text("Feature close-up").click()
+        page.wait_for_function("original => document.querySelector('dialog canvas').toDataURL() !== original", arg=original)
+        dialog.get_by_label("Quality", exact=True).uncheck()
+        if "bowtie" in name:
+            dialog.get_by_label("Section normal").select_option("0")
+            dialog.get_by_text("physical tetrahedra", exact=False).wait_for()
+        else:
+            dialog.get_by_text("Run convergence").click()
+            dialog.locator("tbody tr").nth(2).wait_for(timeout=90000)
+            dialog.get_by_text("Mode splitting", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="detached")
+
+
 def test_home(*, page):
     """Exercise the public gallery and project navigation."""
     page.goto(url.split("?")[0])
@@ -1148,8 +1216,12 @@ def test_home(*, page):
     assert dimensions.get_by_role("button", name="Studies").get_attribute("aria-pressed") == "true"
     dimensions.get_by_role("button", name="All", exact=True).click()
     search = page.get_by_label("Search examples")
-    topic = page.get_by_label("Physics topic")
-    topic.select_option(label="Metamaterials")
+    topics = page.get_by_role("complementary", name="Filter by physics")
+    assert topics.get_by_text("All physics").locator("span").inner_text() == page.locator(".home-tools [role=status]").inner_text()
+    page.locator(".home-grid .model").last.scroll_into_view_if_needed()
+    assert page.locator(".home-tools").bounding_box()["y"] >= 0
+    topics.get_by_role("button", name="Metamaterials").click()
+    assert int(topics.get_by_text("Metamaterials").locator("span").inner_text()) == page.locator(".home-grid .model").count()
     assert page.locator(".home-grid button.model:not(.experiment-card)").count() == 7
     assert page.locator('.home-grid .study-card[href="/?study=cloak-design"]').count() == 1
     assert not page.locator(".experiment-card").count()
@@ -1157,22 +1229,25 @@ def test_home(*, page):
     page.get_by_text("Split-ring metamaterial", exact=True).wait_for()
     picture = page.locator(".home-grid .model img").first
     page.get_by_role("button", name="Pause previews").click()
-    assert picture.evaluate("img => img.decode().then(() => img.naturalWidth === 540)")
+    assert picture.evaluate("""async img => {
+        await img.decode();
+        return img.src.includes("thumbnail.webp") && img.naturalWidth <= 540 && img.naturalHeight <= 330 &&
+            (img.naturalWidth === 540 || img.naturalHeight === 330);
+    }""")
     page.get_by_role("button", name="Animate previews").click()
-    topic.select_option(value="")
+    topics.get_by_role("button", name="All physics").click()
     search.fill("flagship")
     assert page.locator(".home-grid .model:not(.experiment-card)").count() == 8
     assert not page.locator(".home-grid .experiment-card").count()
     search.fill("photonic crystals")
     page.get_by_role("button", name="3D", exact=True).click()
-    topic = page.get_by_label("Physics topic")
-    topic.select_option(label="Photonics")
+    topics.get_by_role("button", name="Photonics").click()
     assert page.locator(".home-grid .model").count() == 5
     search.fill("")
-    topic.select_option(label="Photonic crystals")
+    topics.get_by_role("button", name="Photonic crystals").click()
     assert page.locator(".home-grid .model").count() == 5
     page.get_by_text("Photonic crystal woodpile", exact=True).wait_for()
-    topic.select_option(value="")
+    topics.get_by_role("button", name="All physics").click()
     search.fill("plume")
     page.get_by_text("Buoyant cavity", exact=True).wait_for()
     search.fill("no-such-example-9773")
@@ -1679,7 +1754,7 @@ def test_editor_workflows(*, page):
                 assert dock.bounding_box()["y"] > 400
                 assert dock.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
                 if width >= 1151:
-                    assert bar.locator(".file-actions span:visible").count() >= 4
+                    assert bar.locator(".file-actions span:visible").all_text_contents() == ["New", "Open", "Save"]
             assert bar.evaluate("""header => {
                 const title = header.querySelector(".project-title input").getBoundingClientRect();
                 const solve = header.querySelector(".primary").getBoundingClientRect();
@@ -1691,7 +1766,8 @@ def test_editor_workflows(*, page):
                     title.right <= solve.left && Math.abs(title.top - solve.top) <= 3 &&
                     solve.right <= innerWidth && header.clientHeight < 85;
             }"""), (example, width)
-            for action in ("Open", "Save", "Examples", "New project", "Switch theme"):
+            assert not bar.get_by_role("button", name="Examples", exact=True).count()
+            for action in ("Open", "Save", "New project", "Switch theme"):
                 assert bar.get_by_role("button", name=action, exact=True).is_visible()
         rail = page.get_by_role("group", name="Workspace", exact=True)
         assert not rail.locator(".rail-toggle").count()
@@ -2526,6 +2602,26 @@ def test_scattering_post(*, browser, errors):
     post.close()
 
 
+def test_newton_history(page):
+    """Choose load control and inspect an actual nonlinear equilibrium."""
+    from inspect import signature
+    from OptiFEM.device_physics import loaded_solid
+
+    if "continuation" not in signature(loaded_solid).parameters:
+        pytest.skip("This engine predates continuation diagnostics")
+    page.goto(url + "&example=Compression%20twist%20coupling")
+    page.get_by_role("button", name="Physics", exact=True).click()
+    control = page.get_by_label("Continuation", exact=True)
+    assert control.input_value() == "auto"
+    control.select_option("load")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=120000)
+    page.get_by_text("Solver diagnostics", exact=True).click()
+    page.get_by_text("Newton history", exact=False).click()
+    page.locator("summary").filter(has_text="Load 100%").click()
+    page.get_by_role("columnheader", name="Damping").wait_for()
+
+
 @pytest.mark.parametrize("name,scale", [("Compression twist coupling", "3×"), ("Double diamond flexure", "2.5×")])
 def test_compression_preview(page, name, scale):
     """Check that the magnified preview can be compared with the true motion."""
@@ -2603,18 +2699,14 @@ def test_volume_physics(*, page):
     page.get_by_role("button", name="Plot settings", exact=True).click()
     page.get_by_text("Trace positive charges", exact=True).click()
     page.get_by_text("Drift window", exact=False).first.wait_for()
-    page.goto(url)
-    page.get_by_role("button", name="Examples", exact=True).click()
-    page.locator("dialog .model").filter(has_text="Expanding photonic pillar").click()
+    page.goto(url.split("?")[0] + "?volume&example=Expanding%20photonic%20pillar")
     page.locator(".studio-navigation [data-view=physics]").click()
     page.get_by_text("Index / strain", exact=True).first.wait_for()
     assert "∇·u" in page.locator(".governing").first.inner_text()
     page.locator(".bar .primary").click()
     page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
     assert "Solved" in page.locator("footer").inner_text()
-    page.goto(url)
-    page.get_by_role("button", name="Examples", exact=True).click()
-    page.locator("dialog .model").filter(has_text="Mie sphere").click()
+    page.goto(url.split("?")[0] + "?volume&example=Mie%20sphere")
     page.locator(".bar .primary").click()
     page.wait_for_selector("footer:has-text('Solved'),[role=alert]", timeout=95000)
     print(page.locator("footer").inner_text())
@@ -2761,7 +2853,7 @@ def test_heat_pulses(*, page):
     """Exercise heat pulses."""
     page.goto(url.split("?")[0])
     page.get_by_label("Search examples").fill("Heat pulses")
-    page.locator(".home-grid .model").click()
+    page.locator('.home-grid .model[data-dimension="2D"]').click()
     timeline = page.get_by_role("slider", name="Time frame")
     timeline.wait_for()
     assert timeline.input_value() == "40"
@@ -3035,9 +3127,9 @@ def test_commands_and_layout(*, page):
             page.locator("[data-view=design]").click()
             assert not page.locator(".tree3 button").count()
             page.locator("[data-view=physics]").click()
-            assert page.locator("body").inner_text().count("Heat transfer") == 1
+            page.get_by_label("Selected fields").get_by_text("Heat transfer", exact=True).wait_for()
             page.locator("[data-view=study]").click()
-            assert page.locator("body").inner_text().count("Heat transfer") == 1
+            page.get_by_role("contentinfo").get_by_label("Heat transfer", exact=True).wait_for()
             assert not page.locator(".v-tools").is_visible()
         visible_panel = page.locator(panel)
         original = page.viewport_size
@@ -4720,7 +4812,7 @@ def test_model_tree(*, page, dimension):
 
 def test_compare_plot_library(*, page):
     """Reuse a deformation plot between result comparisons and study design."""
-    page.goto(url + "&example=Elastic%20travel%20stop")
+    page.goto(url + "&example=Double%20diamond%20flexure")
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=60000)
     page.keyboard.press("Control+k")
@@ -4908,6 +5000,7 @@ def test_field_tools(page, volume):
         drawer.get_by_label("Comparison mode").select_option("0")
         assert "100%" in drawer.inner_text()
     page.get_by_role("button", name="Checks", exact=True).click()
+    page.locator(".quality-summary > summary").click()
     page.get_by_text("Field coverage", exact=True).wait_for()
 
 

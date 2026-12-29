@@ -1,0 +1,163 @@
+name: Microwave post filter
+category: Maxwell
+description: Two staggered rows of ceramic posts scatter a TEM wave. Sweep the free-space wavelength
+  around 6 mm and track transmission.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+model:
+  project_format_version: 3
+  name: Microwave post filter
+  size_micrometers:
+  - 2400.0
+  - 1200.0
+  - 5400.0
+  grid:
+  - 24
+  - 6
+  - 45
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Post 1.1
+    center_micrometers:
+    - -800.0
+    - 0.0
+    - -900.0
+    size_micrometers:
+    - 400.0
+    - 1200.0
+    - 600.0
+    operation: layer
+    material:
+      refractive_index: 2.65
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 7.0225
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Post 1.2
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -900.0
+    size_micrometers:
+    - 400.0
+    - 1200.0
+    - 600.0
+    operation: layer
+    material:
+      refractive_index: 2.65
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 7.0225
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Post 1.3
+    center_micrometers:
+    - 800.0
+    - 0.0
+    - -900.0
+    size_micrometers:
+    - 400.0
+    - 1200.0
+    - 600.0
+    operation: layer
+    material:
+      refractive_index: 2.65
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 7.0225
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Post 2.1
+    center_micrometers:
+    - -400.0
+    - 0.0
+    - 900.0
+    size_micrometers:
+    - 400.0
+    - 1200.0
+    - 600.0
+    operation: layer
+    material:
+      refractive_index: 2.65
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 7.0225
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Post 2.2
+    center_micrometers:
+    - 400.0
+    - 0.0
+    - 900.0
+    size_micrometers:
+    - 400.0
+    - 1200.0
+    - 600.0
+    operation: layer
+    material:
+      refractive_index: 2.65
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 7.0225
+      electrical_conductivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 6000.0
+  linear_solver: auxiliary
+schema_version: 2
+catalog_order: 264
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      field: '|E|'
+      palette: Inferno
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: x
+      zoom: 1.36
+      opacity: 0.32
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.6189666
+    tolerance: 0.0003
+  - name: Transmission
+    expected: 0.3810221
+    tolerance: 0.0003
+studies: []
+thumbnail_motion: rotate

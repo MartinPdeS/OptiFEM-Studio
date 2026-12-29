@@ -432,3 +432,148 @@
 
 .library-tools .completed-hint {height:32px;align-items:center;color:var(--mute);font-size:12px}
 .example-entry .preview-failure {color:#eb796a;font-style:normal}
+
+.physics-topics { display: none; }
+.catalog-results { min-width: 0; }
+@media (min-width: 1101px) {
+  .home-tools .compact-topics { display: none; }
+  .catalog-layout {
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr);
+    gap: 22px;
+  }
+  .physics-topics {
+    position: sticky;
+    top: 72px;
+    align-self: start;
+    display: grid;
+    max-height: calc(100dvh - 146px);
+    overflow: auto;
+    border-right: 1px solid var(--line);
+    padding-right: 12px;
+    gap: 2px;
+  }
+  .physics-topics h2 {
+    margin: 8px 10px 12px;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  .physics-topics button {
+    justify-content: space-between;
+    padding: 0 10px;
+    height: 33px;
+    font-weight: 500;
+  }
+  .physics-topics span { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .physics-topics button[aria-pressed=true] { background: var(--tint); color: var(--blue); }
+  .physics-topics button[aria-pressed=true] span { color: inherit; }
+  .home-grid { grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 14px; }
+}
+@media (min-height: 600px) {
+  .home-tools {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--area);
+    margin: 14px 0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .home { scroll-padding-top: 160px; }
+}
+@media (min-width: 1101px) {
+  .home { scroll-padding-top: 72px; }
+}
+
+.showcases { margin-top: 24px; }
+.showcases h2 { font-size: 16px; margin: 0 0 10px; }
+.showcase-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(200px, 1fr));
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  gap: 12px;
+}
+.showcase-strip article {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  overflow: hidden;
+  scroll-snap-align: start;
+}
+.showcase-strip button {
+  display: flex;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  padding: 9px 12px;
+  height: auto;
+  white-space: normal;
+  justify-content: center;
+  align-items: center;
+  color: var(--blue);
+}
+.showcase-strip button:first-child {
+  flex: 1;
+  padding: 0 0 10px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.showcase-strip img { width: 100%; aspect-ratio: 540/330; object-fit: contain; background: #141414; }
+.showcase-strip strong { padding: 4px 12px 0; font-size: 13px; }
+.showcase-strip small { padding: 0 12px; font-size: 11px; opacity: .8; margin-top: auto; }
+.mesh-inspector {
+  width: min(94vw, 980px);
+  max-height: 94dvh;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  font-size: 13px;
+}
+.mesh-inspector::backdrop { background: #050e1db5; }
+.mesh-inspector :is(header,footer,.mesh-tools,label) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mesh-inspector :is(header,footer,.mesh-tools) { justify-content: space-between; }
+.mesh-inspector h2 { margin: 0; }
+.mesh-inspector p { line-height: 1.5; margin: 10px 0; }
+.mesh-inspector label { gap: 5px; }
+.mesh-inspector input[type=range] { width: 85px; }
+.mesh-inspector canvas {
+  position: static;
+  touch-action: pan-y;
+  display: block;
+  width: min(100%, 83vh);
+  height: auto;
+  background: #081524;
+  margin: 12px auto;
+  border-radius: 8px;
+  cursor: crosshair;
+}
+.mesh-tools i {
+  display: inline-block;
+  width: 100px;
+  height: 9px;
+  background: linear-gradient(90deg, #d81818, #d8d818, #18d818, #18d8d8);
+}
+.mesh-inspector table { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.mesh-inspector tr > :first-child { text-align: left; }
+.mesh-inspector footer { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.mesh-tools select { width: auto; }
+.mesh-inspector :is(footer,.mesh-tools) button {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 6px 10px;
+}
+.mesh-inspector footer button:first-child, .mesh-inspector button:hover { color: var(--blue); border-color: currentColor; }
+.mesh-inspector [role=alert] { color: var(--blue); }

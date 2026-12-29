@@ -60,9 +60,11 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
         elif model["physics"] == "wave":
             assert metrics["Relative residual"] < 1e-8
             power = metrics["Reflection"] + metrics["Transmission"]
-            np.testing.assert_allclose(power, 0.672 if name == "Absorbing window" else 1, atol=0.005)
-            if name == "Absorbing window":
-                np.testing.assert_allclose(metrics["Unreturned power (%)"], 32.8, atol=0.5)
+            # Both lossy fixtures dissipate part of the incident power.
+            absorption = {"Absorbing window": 32.8, "Microwave interference shield": 44.77}.get(name, 0)
+            np.testing.assert_allclose(power, 1 - absorption / 100, atol=0.005)
+            if absorption:
+                np.testing.assert_allclose(metrics["Unreturned power (%)"], absorption, atol=0.5)
             transmission = {
                 "Split-ring metamaterial": 0.9401,
                 "Asymmetric metasurface": 0.9141,
@@ -76,6 +78,9 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
             }
             if name in transmission:
                 np.testing.assert_allclose(metrics["Transmission"], transmission[name], atol=0.001)
+        elif model["physics"] == "scattering":
+            assert metrics["Scattering (µm²)"] > 0
+            assert metrics["Energy mismatch (%)"] < 1
         elif model["physics"] == "fluid":
             assert metrics["Final relative update"] < 1e-8
             if model["fluid"].get("buoyancy"):
@@ -96,6 +101,10 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
                 )
         elif model["physics"] in ("static", "current"):
             assert np.ptp(fields["Potential"]) > 0
+        elif name == "Contaminant breakthrough filter":
+            # The custom transport equation uses the scalar solver and reports concentration.
+            assert np.ptp(fields["Tracer"]) > 0
+            np.testing.assert_allclose(metrics["Peak Tracer at +X (1)"], 0.22157, atol=0.001)
         else:
             assert fields["Temperature"].max() > model["temperature"]
         print(name, len(result["cells"]), "tetrahedra")

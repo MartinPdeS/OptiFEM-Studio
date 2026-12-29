@@ -142,10 +142,8 @@ enabling Joule heating adds σ|∇V|² to the heat source. Material colors
 and field palettes keep their own scales.
 
 
-#. Open **Examples** to browse the 3D gallery. Filter by physics or
-   search for a model or field. Escape closes the gallery without
-   changing the model. Selecting a card replaces the current project
-   and clears its saved results. Choose **Buried heat source** and select the heater
+#. Choose **3D** in the home gallery. Filter by physics or search for a
+   model or field. Open **Buried heat source** and select the heater
    in the viewport or tree. Drag a **Move** arrow to reposition it.
    On an independent, unrotated box, click a highlighted face and drag
    it to change the size while keeping the opposite face fixed. The same
@@ -666,7 +664,7 @@ predict sparse fill. Set **Available RAM share** in Mesh. See
 Free-space scattering
 ^^^^^^^^^^^^^^^^^^^^^
 
-Open **Examples → Broadside cylinder** and choose **Solve**. The incident
+Open **Gallery → Broadside cylinder** and choose **Solve**. The incident
 wave travels along +x across a finite z-directed cylinder. The first
 plot shows the scattered electric amplitude on the central xy plane.
 The white curve marks the design boundary. **Scattering post** uses a

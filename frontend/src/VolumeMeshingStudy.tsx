@@ -2,7 +2,7 @@ import studyLimits from "../../optifem_studio/limits.json";
 import { useMemo } from "react";
 import type { Volume, VolumeResult } from "./solid";
 import { sphereVolumes } from "./inspection";
-import { AccuracyTarget, Choice, NumberBox, Group } from "./controls";
+import { AccuracyTarget, Check, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
 import { supportsSensitivity } from "./LiveDesign";
 import { Experiment } from "./experiment";
@@ -75,6 +75,8 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     check, go
   } = state;
   const {lab,openLab}=state.book;
+  const nonlinear = p.physics==="solid" && p.solid && !p.solid.freestanding &&
+    p.solid.modalDensity===undefined && !p.topology && !p.complianceLoad;
   return <>
     {mode === "Mesh" && (
       <>
@@ -91,6 +93,16 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           }}
           targets={mesh?.localTargets}
         />
+        {nonlinear && <Group name="Solid elements">
+          <Choice label="Displacement basis" value={String(p.solid!.order ?? 1)}
+            choices={{1:"P1 · Linear",2:"P2 · Quadratic"}}
+            help="P2 adds a displacement node on each edge. Mesh counts still refer to the original tetrahedra."
+            onChange={v=>edit(d=>{d.solid!.order=v==="2"?2:1;})}/>
+          <Check label="Smooth solid mesh" value={!!p.solid!.smooth}
+            help="Optimize the fitted base mesh before element refinement. Changing this setting clears previous subdivisions."
+            onChange={v=>edit(d=>{d.solid!.smooth=v;delete d.bisections;})}/>
+          {draft.adaptiveTarget && <small>Adaptive refinement alternates local traction jumps with global checks.</small>}
+        </Group>}
         <MeshContacts {...state} />
         {mesh && <SphereVolumes model={draft} mesh={mesh} />}
         {adaptiveMetric && draft.adaptiveTarget && <Group name="Refinement target" help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
@@ -100,7 +112,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
         </Group>}
         {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
         {mesh && (!scattering || mesh.planningMiB || mesh.solverPlan === "Matrix-free GMRES") && <Group name="Mesh cost">
-        {mesh?.solverPlan === "Matrix-free GMRES" && <div className="metric">Solver<b>{mesh.solverPlan}</b></div>}
+        {(mesh?.solverPlan === "Matrix-free GMRES" || (nonlinear && mesh.solverPlan)) && <div className="metric">Solver<b>{mesh.solverPlan}</b></div>}
         {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
         {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
           Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
@@ -136,6 +148,15 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     )}
     {mode === "Study" && (
       <>
+        {nonlinear && <Group name="Finite-strain solver">
+          <Choice label="Tangent solver" value={p.solid!.tangentSolver ?? "direct"}
+            choices={{direct:"Sparse LU",gmres:"Schwarz GMRES"}}
+            onChange={v=>edit(d=>{d.solid!.tangentSolver=v==="gmres"?"gmres":"direct";})}/>
+          <Check label="Monitor stability" value={!!p.solid!.stability}
+            help="Compute the lowest tangent stiffness eigenvalue after each converged step. This adds a sparse factorization per step."
+            onChange={v=>edit(d=>{d.solid!.stability=v;})}/>
+          <small>GMRES and stability monitoring require SciPy. A nonpositive stiffness flags a possible instability.</small>
+        </Group>}
         {p.physics!=="solid" && p.physics!=="fluid" && !p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
           {!wave && !scattering && (
             <>

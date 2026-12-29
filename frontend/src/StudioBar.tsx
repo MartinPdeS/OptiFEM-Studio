@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { physicsMarks } from "./modes";
-import { FileActions, StudioLogo, ThemeButton } from "../vendor/scientific-studio/components";
-import { Keyboard, Search } from "lucide-react";
+import { StudioLogo, ThemeButton } from "../vendor/scientific-studio/components";
+import { FolderOpen, Keyboard, Plus, Save, Search } from "lucide-react";
 
 const desktop = matchMedia("(min-width: 901px)");
 function subscribeDesktop(notify: () => void) {
@@ -22,10 +22,9 @@ type BarProps = {
   onCommands?: () => void;
   onShortcuts?: () => void;
   onNew?: () => void;
-  onExamples: () => void;
   onOpen: () => void;
   onSave: () => void;
-  disableExamples?: boolean;
+  disableNew?: boolean;
   disableSave?: boolean;
   localCopy?: ReactNode;
   actions?: ReactNode;
@@ -46,8 +45,8 @@ export function StudioHome({light, onHome, label = "Workspace home"}: {
 }
 
 export function StudioBar({
-  home, dimension, physics, light, onHome, onCommands, onShortcuts, onNew, onExamples, onOpen, onSave,
-  disableExamples, disableSave, localCopy, actions, mountActions, children,
+  home, dimension, physics, light, onHome, onCommands, onShortcuts, onNew, onOpen, onSave,
+  disableNew, disableSave, localCopy, actions, mountActions, children,
 }: BarProps) {
   const logo = <img src={"/assets/logo-" + (light ? "light" : "dark") + ".svg"} alt="OptiFEM" />;
   const settings = (
@@ -65,8 +64,19 @@ export function StudioBar({
         {children}
       </div>
       <div className="file-actions">
-        <FileActions onExamples={onExamples} onNew={onNew} onOpen={onOpen} onSave={onSave}
-          disableExamples={disableExamples} disableSave={disableSave} volume={dimension==="3D"} />
+        {onNew && (
+          <button data-studio-file="" className="new" disabled={disableNew} title="New project" aria-label="New project" onClick={onNew}>
+            <Plus className="icon" size={16} /><span>New</span>
+          </button>
+        )}
+        <button data-studio-file="" className="open" aria-label="Open" onClick={onOpen}
+          title={dimension === "3D" ? "Open 3D project or extrude drawing" : "Open project"}>
+          <FolderOpen className="icon" size={16} /><span>Open</span>
+        </button>
+        <button data-studio-file="" className="save-project" title={dimension === "3D" ? "Save 3D project" : "Save project"}
+          aria-label="Save" disabled={disableSave} onClick={onSave}>
+          <Save className="icon" size={16} /><span>Save</span>
+        </button>
         {localCopy}
         {onCommands && <button aria-label="Search model commands" title="Search commands" onClick={onCommands}><Search /></button>}
       </div>

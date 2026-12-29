@@ -223,6 +223,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
     for level in range(levels):
         if progress:
             progress(stage=f"Mesh {level + 1}/{levels} · {step}")
+        proposed_grid = model.get("grid")
         result, stop = _solve_level(
             model=model,
             accepted=accepted,
@@ -235,6 +236,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         if stop:
             reason = stop
             break
+        if volume and model["physics"] == "solid" and model["grid"] != proposed_grid:
+            step = "Global · intermediate mesh"
         weights = result.pop("_goalWeights", None)
         row, stop = _measure_level(
             model=model,
@@ -307,7 +310,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
             continue
         if (
             volume
-            and model["physics"] not in ("fluid", "solid")
+            and (model["physics"] not in ("fluid", "solid") or (model["physics"] == "solid" and indicators is not None))
             and not wave
             and not transient
             and not model.get("equations")
@@ -323,6 +326,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
                 limit = np.searchsorted(np.cumsum(indicators[ranking]), indicators.sum() / 2) + 1
                 selection = ranking[: min(limit, 1500)].tolist()
                 step = f"Local · {len(selection)} cells"
+                if model["physics"] == "solid":
+                    step = f"Traction jump · {len(selection)} cells"
             record = dict(mesh=result["meshId"], cells=selection)
             if selection != "all":
                 flux = _target_flux(result=result, quantity=quantity)
@@ -395,14 +400,18 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
                 continue
         step = "Global"
         if volume:
-            dynamic = (wave and model.get("linearSolver", "auto") in ("auto", "matrix_free", "auxiliary")) or (
-                model.get("compute") in ("cpu", "auto")
-                and not (
-                    wave
-                    or scattering
-                    or model.get("transient")
-                    or model.get("equations")
-                    or model.get("feedback") is not None
+            dynamic = (
+                (model["physics"] == "solid" and model.get("solid", {}).get("tangentSolver") == "gmres")
+                or (wave and model.get("linearSolver", "auto") in ("auto", "matrix_free", "auxiliary"))
+                or (
+                    model.get("compute") in ("cpu", "auto")
+                    and not (
+                        wave
+                        or scattering
+                        or model.get("transient")
+                        or model.get("equations")
+                        or model.get("feedback") is not None
+                    )
                 )
             )
             axis_limit = 2**31 - 1 if dynamic or scattering else 48
@@ -462,7 +471,13 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         peak = jumps.max()
         relative = 100 * np.sqrt(jumps / peak) if peak else np.zeros_like(jumps)
         field = dict(
-            name="Refinement indicator" if planar else "Flux jump indicator", unit="%", values=relative.tolist()
+            name="Refinement indicator"
+            if planar
+            else "Traction jump indicator"
+            if project["physics"] == "solid"
+            else "Flux jump indicator",
+            unit="%",
+            values=relative.tolist(),
         )
         if volume:
             cells = np.asarray(data["cells"])
@@ -523,7 +538,9 @@ def _target_flux(*, result, quantity):
 
 
 def _spatial_indicators(*, model, planar, quantity, result):
-    """Select the local flux or planar residual for the requested observable."""
+    """Select the local flux, solid traction jump or planar residual."""
+    if "_tractionScores" in result:
+        return np.asarray(result.pop("_tractionScores"))
     flux = _target_flux(result=result, quantity=quantity)
     indicators = (
         _planar_scores(result=result, project=model, quantity=quantity)
@@ -606,8 +623,8 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
     """Retry a proposed mesh within budget while leaving the accepted mesh intact."""
     volume, wave, scattering = target.volume, target.wave, target.scattering
     optical, quantity = target.optical, target.quantity
-    # If a jump in resolution is too expensive, bisect the requested
-    # spacing change before giving up. Never coarsen the accepted mesh.
+    # Bisect a failed refinement without changing the load or solver tolerances.
+    # Only a converged mesh with additional elements can enter the history.
     for attempt in range(3):
         try:
             peak_goal = (
@@ -631,8 +648,14 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
             if accepted and optical:
                 return None, "Optical mode changed"
             raise
-        except ValueError as error:
-            if accepted is None or not any(
+        except (ValueError, OptiFEM.ConvergenceError) as error:
+            if accepted is None:
+                raise
+            newton = isinstance(error, OptiFEM.ConvergenceError)
+            if newton:
+                if not (volume and model["physics"] == "solid" and "Finite strain Newton" in str(error)):
+                    raise
+            elif not any(
                 text in str(error)
                 for text in (
                     "tetrahedra",
@@ -647,8 +670,11 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                 )
             ):
                 raise
+            if newton and getattr(error, "history", None):
+                accepted["data"]["failedNewtonHistory"] = error.history
+            reason = str(error) if newton else "Mesh limit reached"
             if scattering or (wave and model.get("pml")) or model.get("bisections") or attempt == 2:
-                return None, "Mesh limit reached"
+                return None, reason
             previous_model = accepted["model"]
             if volume:
                 model["grid"] = [(old + new) // 2 for old, new in zip(previous_model["grid"], model["grid"])]
@@ -666,9 +692,10 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                     if item.get("refinement", 1) != old.get("refinement", 1):
                         item["refinement"] = old.get("refinement", 1)
             if model == previous_model or (not volume and model["study"]["res"] == previous_model["study"]["res"]):
-                return None, "Mesh limit reached"
+                return None, reason
             if progress:
-                progress(stage=f"Mesh {level + 1}/{levels} · Reducing refinement to fit")
+                message = "Retrying intermediate mesh after Newton failure" if newton else "Reducing refinement to fit"
+                progress(stage=f"Mesh {level + 1}/{levels} · {message}")
 
 
 def _measure_level(*, model, result, target, step, history, accepted):

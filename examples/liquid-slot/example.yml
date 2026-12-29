@@ -1,0 +1,179 @@
+name: Dual-slot refractometer
+category: Photonics
+description: Change the liquid index in two 100 nm slots and compare the effective index of
+  the guided mode at 1550 nm.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode 1 · |E|²
+model:
+  project_format_version: 2
+  name: Dual-slot refractometer
+  width_micrometers: 2.5
+  height_micrometers: 1.55
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: rectangle
+    center_x_micrometers: -0.34
+    center_y_micrometers: 0
+    width_micrometers: 0.24
+    height_micrometers: 0.3
+    points: []
+    operation: layer
+    name: Silicon rail 1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 12.1104
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    bind:
+      center_x_micrometers: -(240 nm + gap)
+  - kind: rectangle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 0.24
+    height_micrometers: 0.3
+    points: []
+    operation: layer
+    name: Silicon rail 2
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 12.1104
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    bind:
+      center_x_micrometers: 0 nm
+  - kind: rectangle
+    center_x_micrometers: 0.34
+    center_y_micrometers: 0
+    width_micrometers: 0.24
+    height_micrometers: 0.3
+    points: []
+    operation: layer
+    name: Silicon rail 3
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 12.1104
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    bind:
+      center_x_micrometers: 240 nm + gap
+  - kind: rectangle
+    center_x_micrometers: -0.17
+    center_y_micrometers: 0
+    width_micrometers: 0.1
+    height_micrometers: 0.3
+    points: []
+    operation: layer
+    name: Liquid left
+    material:
+      refractive_index: 1.33
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 1.7689
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    bind:
+      center_x_micrometers: -(120 nm + gap / 2)
+      width_micrometers: gap
+    local_refinement: 2
+  - kind: rectangle
+    center_x_micrometers: 0.17
+    center_y_micrometers: 0
+    width_micrometers: 0.1
+    height_micrometers: 0.3
+    points: []
+    operation: layer
+    name: Liquid right
+    material:
+      refractive_index: 1.33
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 1.7689
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    bind:
+      center_x_micrometers: (120 nm + gap / 2)
+      width_micrometers: gap
+    local_refinement: 2
+  physics:
+    optical: true
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 66
+    order: 2
+    count: 4
+    target: 2.05
+    wavelength_nanometers: 1550
+  parameters: gap = 100 nm
+schema_version: 2
+catalog_order: 259
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Map
+      mesh: false
+      field: Mode 1 · |E|²
+      palette: Inferno
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+  metrics:
+  - name: Mode 1 Re(neff)
+    expected: 1.976103
+    tolerance: 0.0002
+  - name: Mode 1 area (µm²)
+    expected: 0.181612
+    tolerance: 0.0018
+studies: []
+thumbnail_motion: rotate

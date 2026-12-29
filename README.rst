@@ -16,7 +16,7 @@ OptiFEM-Studio
 **Draw a device, solve its fields and explore how the design changes the result.**
 OptiFEM Studio is a local, browser-based finite element workspace for
 photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-**161 examples and 74 studies** or take your own 2D drawing or 3D model into
+**181 examples and 77 studies** or take your own 2D drawing or 3D model into
 a parameter study. The open-source
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -417,7 +417,7 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 
 **STEP requirements.** Install the engine's CAD extra in the same
 environment as Studio with
-``python -m pip install "OptiFEM[cad]>=0.39.0,<0.40"``.
+``python -m pip install "OptiFEM[cad]>=0.39.2,<0.40"``.
 
 **Check a STEP assembly.** In the 3D editor, choose **Geometry →
 Assembly → Choose STEP file**. Use trusted, self-contained text

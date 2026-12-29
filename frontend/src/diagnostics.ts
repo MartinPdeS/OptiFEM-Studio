@@ -37,6 +37,8 @@ export function focusSetting(panelId:string, field:string) {
 export function describeFailure(model:Project | Volume, operation:"solve"|"mesh"|"edit", cause:unknown):Guidance {
   const detail=(cause instanceof Error ? cause.message : String(cause)).trim();
   const supplied=cause instanceof SolverError ? cause.diagnostic : undefined;
+  if (supplied?.newtonHistory?.length)
+    return {...supplied,showDetail:true,target:{mode:"Physics",field:"Continuation"}};
   if (supplied?.advice) {
     if (model.format===3 && supplied.parameter==="resolution")
       return {...supplied,target:spacing};

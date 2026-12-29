@@ -1,7 +1,7 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 161 examples and 74 studies. For a first
+The bundled catalog contains 181 examples and 77 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
 
@@ -45,6 +45,7 @@ meshes. Check convergence before using a value in a design.
    :maxdepth: 1
    :caption: Worked studies
 
+   Optics, electromagnetics and DC <field_engineering>
    Sixteen engineering models <engineering_gallery>
    Guided ports, 3D flow and contact <device_physics>
    Three interactive investigations <investigations>
@@ -112,7 +113,7 @@ show elapsed simulation time.
 Five engineering experiments
 -----------------------------
 
-Find each model in **Examples** and select **Solve**. Open the corresponding
+Find each model in the home gallery and select **Solve**. Open the corresponding
 study in **Studies** and choose **Start run** to compare twelve combinations.
 The thresholds are illustrative design targets. Check mesh sensitivity and
 material properties before applying these results to hardware.
@@ -218,7 +219,7 @@ interpreting the peak field. The study limit is an illustrative filter.
 Three design decisions in 3D
 -----------------------------
 
-Search **Examples** for a model below and choose **Solve**. To compare
+Search the home gallery for a model below and choose **Solve**. To compare
 designs, open its named study under **Studies** and choose **Start run**.
 The heatmaps show 12 combinations each. The limits are illustrative and
 the results refer to the tested grid. Check material data and refine the
@@ -553,7 +554,7 @@ frames. Use **Publish → Detector CSV** for interpolated arrivals.
 Turbulent channel
 -----------------
 
-Search **Examples** for **Turbulent channel**, open it and choose **Solve**.
+Search the home gallery for **Turbulent channel**, open it and choose **Solve**.
 The smooth walls are 10 mm apart and the modeled segment is 40 mm long.
 The flow is already developed at the entrance. The friction Reynolds
 number uses the half-height and friction speed.

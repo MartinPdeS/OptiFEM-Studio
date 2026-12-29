@@ -1,0 +1,308 @@
+name: EV battery module busbar
+category: Electrical
+description: Trace current between opposite lugs of a scaled battery interconnect. Compare the
+  eight parallel welded tabs and inspect crowding at the takeoff.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Current density
+model:
+  project_format_version: 3
+  name: EV battery module busbar
+  size_micrometers:
+  - 8000.0
+  - 4000.0
+  - 800.0
+  grid:
+  - 52
+  - 26
+  - 8
+  physics: current
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Collector
+    center_micrometers:
+    - 0
+    - 0
+    - -300
+    size_micrometers:
+    - 7000
+    - 3600
+    - 200
+    operation: layer
+    material: &id001
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: &id002 []
+  - kind: box
+    name: Busbar
+    center_micrometers:
+    - -500.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 7000.0
+    - 3400.0
+    - 200.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+  - kind: box
+    name: Takeoff
+    center_micrometers:
+    - 3500.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 1000.0
+    - 1200.0
+    - 200.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+  - kind: box
+    name: Tab 1
+    center_micrometers:
+    - -3200.0
+    - -900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 2
+    center_micrometers:
+    - -3200.0
+    - 900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 3
+    center_micrometers:
+    - -1500.0
+    - -900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 4
+    center_micrometers:
+    - -1500.0
+    - 900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 5
+    center_micrometers:
+    - 200.0
+    - -900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 6
+    center_micrometers:
+    - 200.0
+    - 900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 7
+    center_micrometers:
+    - 1900.0
+    - -900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Tab 8
+    center_micrometers:
+    - 1900.0
+    - 900.0
+    - 0.0
+    size_micrometers:
+    - 500.0
+    - 600.0
+    - 400.0
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 58000000.0
+    points: []
+    mesh_size_micrometers: 85.0
+  - kind: box
+    name: Supply
+    center_micrometers:
+    - -3750
+    - 0
+    - -300
+    size_micrometers:
+    - 500
+    - 1200
+    - 200
+    operation: layer
+    material: *id001
+    points: *id002
+  voltage: 0.001
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  compute: cpu
+  wall_layers:
+    face: z_max
+    count: 3
+    first: 15.0
+  contacts:
+    terminal:
+      body: Supply
+      surface: true
+    ground:
+      body: Takeoff
+      surface: true
+schema_version: 2
+catalog_order: 277
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Current density
+      display: Surface
+      axis: 2
+      position: 0.5
+      direction:
+      - 0.2
+      - -1
+      - 0.78
+      up: z
+      zoom: 1.38
+      range:
+      - 0
+      - 12000000
+      palette: Thermal
+      opacity: 0.25
+      mesh: true
+      mesh_opacity: 0.23
+validation:
+  finite_fields: true
+  required_fields:
+  - Current density
+  metrics:
+  - name: Resistance (Ω)
+    expected: 0.0001321688
+    tolerance: 2.64e-07
+studies: []

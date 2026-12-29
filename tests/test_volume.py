@@ -1027,6 +1027,107 @@ def test_volume_speed_playback(volume, tolerance):
     assert timeline["ranges"] == [[0, speed.max()]]
 
 
+@pytest.mark.parametrize("persistent", [False, True])
+def test_refine_solid_retries_newton(volume, monkeypatch, persistent):
+    """Retry a failed mesh at full load and count only converged solutions."""
+    volume.update(physics="solid", grid=[4, 3, 3], solid=dict(
+        young=.001, poisson=0., face="x_max", clamp="x_min",
+        contrast=1, traction=.1, stop=None, steps=3))
+    attempts = []
+
+    def limited_solve(*, project, solve, progress):
+        attempts.append(project["grid"].copy())
+        if len(attempts) == 3 or (persistent and len(attempts) > 3):
+            failure = fem.ConvergenceError("Finite strain Newton iteration did not converge")
+            failure.history = [dict(method="load", start=.9, load=1., accepted=False, residuals=[.05], damping=[])]
+            raise failure
+        return calculate(project=project, solve=solve, progress=progress)
+
+    monkeypatch.setattr("optifem_studio.refinement.calculate", limited_solve)
+    readings = []
+    run = refine_study(project=volume, quantity="Peak displacement (nm)", levels=3, on_level=readings.append)
+    report = run["data"]["refinement"]
+    assert attempts == [[4, 3, 3], [5, 4, 4], [7, 5, 5], [6, 4, 4]]
+    assert volume["grid"] == [4, 3, 3]
+    assert run["model"]["solid"] == volume["solid"]
+    assert report["passed"] == (not persistent)
+    assert len(readings) == len(report["history"]) == (2 if persistent else 3)
+    if persistent:
+        assert "Newton" in report["reason"]
+        assert run["model"]["grid"] == [5, 4, 4]
+        assert run["data"]["failedNewtonHistory"][0]["residuals"] == [.05]
+    else:
+        assert "failedNewtonHistory" not in run["data"]
+        assert "intermediate" in readings[-1]["step"]
+        assert run["model"]["grid"] == [6, 4, 4]
+    for row in readings:
+        assert row["value"] == pytest.approx(4000 * (.1 + np.sqrt(1.01) - 1), rel=1e-7)
+
+
+def test_solid_continuation_history(volume):
+    """Keep the iteration history serializable and separate from mesh measurements."""
+    from inspect import signature
+    from OptiFEM.device_physics import loaded_solid
+
+    volume.update(physics="solid", grid=[4, 3, 3], solid=dict(
+        young=.001, poisson=0., face="x_max", clamp="x_min",
+        contrast=1, traction=-.1, stop=None, steps=3, continuation="arc"))
+    if "continuation" not in signature(loaded_solid).parameters:
+        with pytest.raises(ValueError, match="Update OptiFEM"):
+            calculate(project=volume, solve=True)
+        return
+    result = calculate(project=volume, solve=True)
+    history = json.loads(json.dumps(result["newtonHistory"], allow_nan=False))
+    assert any(step["method"] == "arc" for step in history)
+    assert history[-1]["load"] == 1 and history[-1]["accepted"]
+    assert history[-1]["residuals"][-1] <= 1e-9
+    assert dict(result["metrics"])["Clamp reaction (N)"] == pytest.approx(6e-7)
+
+
+def test_adaptive_solid_replay(volume):
+    """Rebuild the same locally marked solid and preserve its material volumes."""
+    from inspect import signature
+    from OptiFEM.device_physics import loaded_solid
+
+    if "indicators" not in signature(loaded_solid).parameters:
+        pytest.skip("This engine predates traction indicators")
+    volume.update(physics="solid", grid=[4, 3, 3], adaptiveTarget=1, solid=dict(
+        young=.001, poisson=.27, face="x_max", clamp="x_min",
+        contrast=3, traction=.01, stop=None, steps=2, smooth=True))
+    volume["items"] = [dict(kind="box", center=[0, 0, 0], size=[2, 1, 1], op="layer", mat=volume["bg"])]
+    base = calculate(project=volume, solve=False)
+    run = refine_study(project=volume, quantity="Peak displacement (nm)", levels=3)
+    history = run["data"]["refinement"]["history"]
+    assert history[1]["step"].startswith("Traction jump")
+    assert history[2]["step"] == "Global"
+    assert run["data"]["fields"][-1]["name"] == "Traction jump indicator"
+    replay = calculate(project=run["model"], solve=False)
+    assert replay["meshId"] == run["data"]["meshId"]
+    np.testing.assert_allclose(np.bincount(replay["labels"], weights=replay["volumes"]),
+                               np.bincount(base["labels"], weights=base["volumes"]))
+    assert "bisections" not in volume
+
+
+def test_quadratic_solid_monitor(volume):
+    """Report edge unknowns and stability while retaining the four-node display mesh."""
+    from inspect import signature
+    from OptiFEM.device_physics import loaded_solid
+
+    volume.update(physics="solid", grid=[3, 3, 2], solid=dict(
+        young=.001, poisson=0., face="x_max", clamp="x_min", order=2, tangentSolver="gmres",
+        contrast=1, traction=.01, stop=None, steps=2, stability=True))
+    if "linear_solver" not in signature(loaded_solid).parameters:
+        with pytest.raises(ValueError, match="Update OptiFEM"):
+            calculate(project=volume, solve=True)
+        return
+    data = calculate(project=volume, solve=True)
+    assert data["solidDofs"] > 3 * len(data["points"])
+    assert len(data["displacementNm"]) == len(data["points"])
+    assert all(len(field["values"]) == len(data["points"]) for field in data["fields"])
+    assert all(a["lowestStiffness"] > 0 and a["linearIterations"] for a in data["newtonHistory"] if a["accepted"])
+    assert dict(data["metrics"])["Peak displacement (nm)"] == pytest.approx(4000 * (.01 + np.sqrt(1.0001) - 1))
+
+
 def test_stop_units(volume):
     volume.update(physics="solid",grid=[4,3,3],solid=dict(young=.001,poisson=0.,face="x_max",clamp="x_min",
         contrast=1,traction=.1,stop=None,gap=.2,penalty=50,steps=3))

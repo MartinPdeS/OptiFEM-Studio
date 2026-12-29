@@ -68,6 +68,7 @@ function QualityOverview({assessment}:{assessment:Assessment}){
   const {checks,refinement,missing}=assessment;
   const rows=[
     ["Solver",checks.filter(c=>/residual|solver warnings/i.test(c.label))],
+    ["Stability",checks.filter(c=>c.label==="Minimum tangent stiffness")],
     ["Conservation",checks.filter(c=>/imbalance|power defect|excess outgoing|reciprocity/i.test(c.label))],
     ["Field & mesh",checks.filter(c=>/Field samples|Elements below|boundary error/.test(c.label))],
     ["Reference",checks.filter(c=>c.label.includes("against uniform field"))],

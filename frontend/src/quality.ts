@@ -29,6 +29,16 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
     const mode=/^(Mode \d+) · residual$/.exec(key);
     if(mode)residuals.push([mode[1],Number(value)]);
   }
+  if("volumes" in data && data.newtonHistory?.length) {
+    const stiffness = data.newtonHistory.filter(a=>a.accepted && a.lowestStiffness!==undefined).map(a=>a.lowestStiffness!);
+    if(stiffness.length) {
+      const lowest=Math.min(...stiffness);
+      checks.push({label:"Minimum tangent stiffness",value:lowest.toExponential(2)+" N/m",pass:lowest>0});
+    }
+    const final = data.newtonHistory.at(-1)!;
+    const value = final.residuals.at(-1);
+    if(value!==undefined) residuals.push(["Newton",value]);
+  }
   if(relative) residuals.push(["Relative",Number(relative[1])]);
   else if(data.verification?.checks["relative residual"])
     residuals.push(["Relative",data.verification.checks["relative residual"].value]);
@@ -95,7 +105,8 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
       continue;
     }
     if(check.label==="Time step comparison")continue;
-    if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
+    if (check.label==="Minimum tangent stiffness") guidance.add("A nonpositive stiffness was sampled. Inspect the load path and supports before assuming stable equilibrium.");
+    else if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
     else if (check.label.endsWith("boundary error")) guidance.add("Inspect prescribed values on shared edges and verify the units of fixed conditions.");
     else if (check.label==="Flow imbalance") guidance.add("Check inlet and outlet clearance. Refine the smallest open gap and compare the fluxes again.");
     else if (check.label==="Heat imbalance") guidance.add("Compare integrated heating with the heat removed at sinks. Check the source units and refine near the heat source.");

@@ -1,0 +1,135 @@
+name: Terahertz cross resonator
+category: Maxwell
+description: Tune the arms of a dielectric cross on a thin membrane. Inspect power redistribution
+  and reflection at a 300 µm wavelength.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Power redistribution
+model:
+  project_format_version: 3
+  name: Terahertz cross resonator
+  size_micrometers:
+  - 120
+  - 120
+  - 180
+  grid:
+  - 18
+  - 18
+  - 24
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Membrane
+    center_micrometers:
+    - 0
+    - 0
+    - 16.875
+    size_micrometers:
+    - 120
+    - 120
+    - 11.25
+    operation: layer
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 2.3104
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Horizontal arm
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 100
+    - 20
+    - 22.5
+    operation: layer
+    material:
+      refractive_index: 3.2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 10.24
+      electrical_conductivity: 1
+    points: []
+    bindings:
+    - span
+    - ''
+    - ''
+  - kind: box
+    name: Vertical arm
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 20
+    - 100
+    - 22.5
+    operation: layer
+    material:
+      refractive_index: 3.2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 10.24
+      electrical_conductivity: 1
+    points: []
+    bindings:
+    - ''
+    - span
+    - ''
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 300
+  linear_solver: auxiliary
+  parameters: span = 100 um
+schema_version: 2
+catalog_order: 266
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Wavefield
+      axis: 2
+      position: 0.5
+      direction:
+      - -0.5
+      - -1
+      - 0.6
+      up: z
+      zoom: 1.2
+      opacity: 0.25
+      field: '|E|'
+      palette: Inferno
+      line_width: 160
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.1412169
+    tolerance: 0.0003
+  - name: Transmission
+    expected: 0.8587275
+    tolerance: 0.0003
+studies: []
+thumbnail_motion: redistribution

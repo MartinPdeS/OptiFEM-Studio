@@ -1,0 +1,199 @@
+name: Coplanar signal launch
+category: Electrical
+description: Inspect the fringing field across the slots of a DC-biased coplanar line. Compare
+  capacitance as the center trace widens.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Electric field
+model:
+  project_format_version: 3
+  name: Coplanar signal launch
+  size_micrometers:
+  - 3000
+  - 1200
+  - 1200
+  grid:
+  - 60
+  - 20
+  - 24
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Substrate
+    center_micrometers:
+    - 0
+    - 0
+    - -300
+    size_micrometers:
+    - 3000
+    - 1200
+    - 600
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 4
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Left return
+    center_micrometers:
+    - -1050
+    - 0
+    - 50
+    size_micrometers:
+    - 900
+    - 1200
+    - 100
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Right return
+    center_micrometers:
+    - 1050
+    - 0
+    - 50
+    size_micrometers:
+    - 900
+    - 1200
+    - 100
+    operation: union
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Signal
+    center_micrometers:
+    - 0
+    - 0
+    - 50
+    size_micrometers:
+    - 600
+    - 1200
+    - 100
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 1
+    points: []
+  voltage: 5
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  contacts:
+    terminal:
+      body: Signal
+      surface: true
+    ground:
+      body: Left return
+      surface: true
+  compute: cpu
+schema_version: 2
+catalog_order: 267
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.14
+      - -1
+      - 0.3
+      up: z
+      zoom: 1.34
+      opacity: 0.25
+      field: Electric field
+      palette: Inferno
+      paths: true
+      density: 6
+      mesh: true
+      mesh_opacity: 0.18
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  - Electric field
+  - Electric displacement
+  metrics:
+  - name: Capacitance (pF)
+    expected: 0.08257575
+    tolerance: 0.00017
+studies:
+- id: launch-width
+  order: 75
+  hint: Widen the signal trace while the returns stay fixed. Compare capacitance with the slot
+    field at 5 V.
+  plan:
+    version: 1
+    title: Coplanar line loading
+    method: Sweep
+    axes:
+    - key: Signal · X
+      low: 300
+      high: 900
+      count: 7
+      spacing: Linear
+    metric: Capacitance (pF)
+    monitors:
+    - Peak electric field (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    layout: Grid
+    plots:
+    - kind: Line
+      x: Signal · X
+      y: Capacitance (pF)
+      widget: Model
+    - kind: Line
+      x: Signal · X
+      y: Capacitance (pF)
+    - kind: Line
+      x: Signal · X
+      y: Capacitance (pF)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Electric field
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Signal · X
+      y: Peak electric field (V/m)

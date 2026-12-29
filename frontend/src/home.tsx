@@ -1,3 +1,4 @@
+import { Showcases } from "./Showcases";
 import { GalleryFilters, GallerySearch } from "../vendor/scientific-studio/components";
 import {MyExamples} from "./PersonalExamples";
 import { StudyBuilder, studyPrefix } from "./StudyBuilder";
@@ -55,16 +56,31 @@ const starters = studyExamples.map((study) => ({
 }));
 
 const featured = [
+  "Eight-core fiber ring",
+  "Terahertz cross resonator",
+  "Slotted DC busbar",
+  "Dual-slot refractometer",
+  "Coplanar signal launch",
   "SiC traction inverter module",
   "Pin-fin microchannel cold plate",
   "Multilayer ceramic chip capacitor",
   "Three-port junction",
   "Turning microchannel",
+  "Microwave post filter",
+  "DC conductivity cell",
+  "Multimode nitride bus",
+  "Staggered DC via chain",
+  "Twin-lead cable",
   "Compression twist coupling",
   "Double diamond flexure",
   "MEMS pressure switch",
   "Split-ring metamaterial",
   "Thermal cloak",
+  "Bonded laser interface",
+  "DC strain gauge bridge",
+  "Sandwich radome panel",
+  "Laser-trimmed DC resistor",
+  "Telecom window coating",
   "Octagonal holey fiber",
   "Asymmetric metasurface",
   "Lid-driven cavity",
@@ -178,6 +194,21 @@ export function Home({
     .trim()
     .replace(/meta[ -]+material/g, "metamaterial")
     .split(/\s+/);
+  const topicCounts = new Map<string, number>();
+  function matchesTopic(categories: string[]) {
+    for (const category of ["", ...categories]) {
+      topicCounts.set(category, (topicCounts.get(category) ?? 0) + 1);
+    }
+    return !topic || !!method || categories.includes(topic);
+  }
+  useLayoutEffect(() => {
+    const container = home.current;
+    const section = container?.querySelector(".discover");
+    if (!container || !section) return;
+    const offset = section.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    if (offset < 0) container.scrollTop += offset;
+  }, [dimension, topic, query, guided, library.only, library.list]);
+
   const visible = gallery.filter((model) => {
     if (!library.accepts(model.name)) return false;
     if(guided && !lessons[model.name]) return false;
@@ -194,8 +225,8 @@ export function Home({
       .toLowerCase();
     return (
       (dimension === "All" || dimension === model.dimension) &&
-      (!topic || categories.includes(topic)) &&
-      terms.every((term) => text.includes(term))
+      terms.every((term) => text.includes(term)) &&
+      matchesTopic(categories)
     );
   });
   visible.sort(
@@ -204,9 +235,6 @@ export function Home({
   const studies = (guided ? [] : starters).filter(
     (study) => library.accepts(study.name) &&
       (dimension === "All" || dimension === "Studies") &&
-      (method
-        ? study.method === method
-        : !topic || exampleTopics(study.model, study.group).includes(topic)) &&
       terms.every((term) =>
         [
           study.name,
@@ -228,10 +256,10 @@ export function Home({
           .join(" ")
           .toLowerCase()
           .includes(term),
-      ),
+      ) && matchesTopic(exampleTopics(study.model, study.group)) && (!method || study.method === method),
   );
   studies.sort((a,b)=>library.compare(a.name,b.name,a.group,b.group));
-  const experiments = (library.only?[]:lab?.entries ?? []).filter((entry) => {
+  const experiments = (library.only || guided?[]:lab?.entries ?? []).filter((entry) => {
     const categories = exampleTopics(entry.name, entry.group);
     const text = [
       entry.name,
@@ -245,8 +273,8 @@ export function Home({
       .toLowerCase();
     return (
       (dimension === "All" || dimension === "Studies") &&
-      (!topic || categories.includes(topic)) &&
-      terms.every((term) => text.includes(term))
+      terms.every((term) => text.includes(term)) &&
+      matchesTopic(categories) && !method
     );
   });
   const [saved, refresh] = useState<{ key: string; plan: Plan }[]>([]);
@@ -291,16 +319,17 @@ export function Home({
       window.removeEventListener("study-saved", reload);
     };
   }, [lab?.catalog]);
-  const personal = saved.filter(
-    ({ plan }) => !library.only &&
+  const matchingSaved = saved.filter(
+    ({ plan }) => !guided && !library.only &&
       (dimension === "Studies" || dimension === "All") &&
-      (method ? plan.method === method : !topic) &&
       terms.every((t) =>
         [plan.title, plan.source.name, plan.method, plan.metric].join(" ").toLowerCase().includes(t),
       ),
   );
+  const personal = matchingSaved.filter(({ plan }) => method ? plan.method === method : !topic);
   const [personalCount,setPersonalCount]=useState(0);
   const count = (!guided && !topic && !library.only ? personalCount : 0) + visible.length + studies.length + experiments.length + personal.length;
+  const allCount = (topicCounts.get("") ?? 0) + matchingSaved.length + (!library.only && !guided ? personalCount : 0);
   const filters = Array.from(new Set([...topics, ...(lab?.entries ?? []).map((e) => e.group)])).sort();
   function volume(name: string) {
     const url = "/?volume&example=" + encodeURIComponent(name);
@@ -571,6 +600,7 @@ export function Home({
             apply={createProject}
           />
         )}
+        <Showcases open={(name,isVolume)=>isVolume?volume(name):launch(name)} />
         <section className="discover">
           <div className="home-tools">
             <h1>
@@ -616,7 +646,7 @@ export function Home({
                 </optgroup>
               </select>
             ) : (
-              <Options label="Physics topic" value={topic} onPick={(nextValue) => setTopic(nextValue)}>
+              <Options className="compact-topics" label="Physics topic" value={topic} onPick={(nextValue) => setTopic(nextValue)}>
                 <option value="">All physics</option>
                 {filters.map((value) => (
                   <option key={value}>{value}</option>
@@ -624,6 +654,19 @@ export function Home({
               </Options>
             )}
           </div>
+          <div className="catalog-layout">
+            <aside className="physics-topics" aria-label="Filter by physics">
+              <h2>Physics</h2>
+              {["", ...filters].map((value) => (
+                <button key={value} aria-pressed={topic === value}
+                  disabled={!!value && value !== topic && !topicCounts.has(value)}
+                  onClick={() => setTopic(value)}>
+                  {value || "All physics"}
+                  <span>{value ? topicCounts.get(value) ?? 0 : allCount}</span>
+                </button>
+              ))}
+            </aside>
+            <div className="catalog-results">
           {DEMO_TESTS && lab && (dimension === "Studies" || dimension === "All") && !lab.catalog && (
             <div role="status">
               {lab.failed ? (
@@ -634,7 +677,11 @@ export function Home({
             </div>
           )}
           {library.tools}
-          {!guided && !topic && !library.only && <MyExamples onCount={setPersonalCount} open={drop} dimension={dimension} query={query}/>}
+          {!guided && !library.only && (
+            <div hidden={!!topic}>
+              <MyExamples onCount={setPersonalCount} open={drop} dimension={dimension} query={query} />
+            </div>
+          )}
           {!count && (!DEMO_TESTS || lab?.catalog || dimension === "2D" || dimension === "3D") && (
             <div>
               No matching examples.{" "}
@@ -802,6 +849,8 @@ export function Home({
               })}
           </div>
           <p>Captured in Studio at the saved model settings · Color scales vary by example</p>
+            </div>
+          </div>
         </section>
       </div>
     </div>

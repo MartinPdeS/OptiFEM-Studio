@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Choose linear or quadratic displacement elements, adaptive load stepping and arc-length continuation for finite-strain solids. Inspect the load–displacement curve, Newton residuals, damping and retry history.
+- Refine solid meshes using traction jumps, smooth the fitted mesh and monitor tangent stiffness for signs of instability. Install the results extra for SciPy support for stability monitoring and Schwarz GMRES.
+- Explore 20 new examples and three new studies in the gallery, with updated guides and engineering showcases.
+- Require OptiFEM 0.39.2 or later in the 0.39 series.
+
 ## [0.41.0] - 2026-12-29
 
 - Open a six-switch traction inverter, a pin-fin cold plate or a multilayer chip capacitor from the featured gallery. Inspect the solved fields and sweep one operating condition in each system.

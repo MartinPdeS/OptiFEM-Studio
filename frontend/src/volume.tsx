@@ -57,12 +57,10 @@ import {
 } from "./project3";
 import { Series, variants, parameters } from "./panels3";
 import {
-  Contact, FaceMode, BoundaryTarget, Vec, Volume, Body, body, examples, volumeCatalog,
-  volumeAdditions, preset, activePhysics, VolumeResult, extrude,
+  Contact, FaceMode, BoundaryTarget, Vec, Volume, Body, body, examples,
+  preset, activePhysics, VolumeResult, extrude,
 } from "./solid";
 import { useEffect, useRef, useState, useMemo, useDeferredValue } from "react";
-import { Gallery } from "./gallery";
-import { Modal } from "./controls";
 import { geometryColors, numeric, parse } from "./model";
 import { roundLayers } from "./surfaces";
 import { volumeFigure } from "./volumeView";
@@ -171,7 +169,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [adding, addMenu] = useState(false);
   const [multi, second] = useState(-1);
   const [context, menu] = useState<[number, number] | null>(null);
-  const [library, browse] = useState(false);
   const [keymap, commands] = useState(false);
   const [editingFaces, setEditingFaces] = useState(false);
   const [contact, chooseContact] = useState<Contact>("sink");
@@ -368,7 +365,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [sampling, setSampling] = useState(session?.sampling ?? "quadratic");
   const supportsSampling = view === "Slice" || view === "Clip" || view === "Surface";
   const quadratic = view === "Slice" && !!rawField?.quadratic;
-  const diagnostic = rawField?.name === "Flux jump indicator" || rawField?.unit === "rad";
+  const diagnostic = rawField?.name === "Flux jump indicator" || rawField?.name === "Traction jump indicator" || rawField?.unit === "rad";
   const method = diagnostic && supportsSampling ? "raw" : !supportsSampling ? "nodal" : sampling === "quadratic" && !quadratic ? "material" : sampling;
   const source = pair ? rawField : (delta ?? rawField);
   const field = useMemo(
@@ -592,7 +589,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   function edit(change: (draft: Volume) => void, id = selected) {
     const next = structuredClone(draft);
     change(next);
-    if (next.bisections && (next.physics!==draft.physics || next.transient || next.equations ||
+    if (next.bisections && (next.physics!==draft.physics || next.solid?.freestanding!==draft.solid?.freestanding || next.solid?.modalDensity!==draft.solid?.modalDensity || next.transient || next.equations ||
         JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings,next.featureSizing,next.wallLayers]) !==
         JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings,draft.featureSizing,draft.wallLayers]))) delete next.bisections;
     try { replace(next, id); } catch(error){ fail((error as Error).message); }
@@ -1001,7 +998,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }, [draft, mesh, !!run, solving, error, mode]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (library || document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if(tab){panel("");return}
         if (!left && !placingProbe && !measuring && !presentation && !surfaceMenu && !context && !adding && !areaTool) toggleLeft(true);
@@ -1164,7 +1161,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   return {
     shell: {
       book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
-      browse, solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+      solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
       sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
@@ -1173,7 +1170,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
       displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
       assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
-      mark, context, library, keymap, commands, kinds, create, multi, changeTool, runId,
+      mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
       present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
     },
     VolumeGeometry: {
@@ -1238,7 +1235,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
   const panels = useVolumeWorkspace(props);
   const {
     book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
-    browse, solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+    solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
     sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
@@ -1247,7 +1244,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
     displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
     assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
-    mark, context, library, keymap, commands, kinds, create, multi, changeTool, runId,
+    mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
     present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
   function snapshot(){
@@ -1324,8 +1321,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         }}
         light={light}
         onHome={() => location.assign("/")}
-        onExamples={() => browse(true)}
-        disableExamples={solving}
+        disableNew={solving}
         onOpen={() => input.current?.click()}
         localCopy={<SaveExample disabled={solving} snapshot={snapshot}/>}
         onSave={()=>saveArchive(snapshot(),draft.name).catch(e=>fail(e.message))}
@@ -1534,21 +1530,6 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         >
           <button onClick={() => hide(p.items.map((_, j) => j).filter((j) => j !== selected))}>Isolate</button>
         </div>
-      )}
-      {library && (
-        <Modal heading="3D examples" close={() => browse(false)}>
-          <Gallery
-            catalog={volumeCatalog.filter(([name]) => name !== "Blank volume")}
-            additions={volumeAdditions}
-            note="Replaces current model and results"
-            open={(name) => {
-              load(preset(name));
-              orient(2);
-              move(0.5);
-              browse(false);
-            }}
-          />
-        </Modal>
       )}
       {keymap&&<Commands close={()=>commands(false)} actions={{
         "Model tree": () => showTree(true),

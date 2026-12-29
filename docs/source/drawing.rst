@@ -272,7 +272,7 @@ A nodal temperature peak can exceed the highest cell average.
 Explore the example library
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Search **Explore examples** on the home screen by name, physics or field.
+Search the home gallery by name, physics or field.
 Use **2D** or **3D** to narrow the results. A card opens an editable
 model, except for **EME cavity**, which opens the guided studio.
 Choose **Mesh** to see how the geometry is discretized, then
@@ -338,7 +338,7 @@ archive format.
 Experiments to try
 ^^^^^^^^^^^^^^^^^^
 
-Choose **New** in the example library to browse the 24 additions.
+Search the home gallery for the models below.
 The models use illustrative coefficients and a mesh chosen for quick
 exploration. Refine the mesh and increase the domain before drawing
 quantitative conclusions, especially for small mode splittings.

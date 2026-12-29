@@ -14,8 +14,7 @@ import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { HardDrive, Check } from "lucide-react";
-import { Gallery } from "./gallery";
-import { project, ExampleName, catalog, additions } from "./catalog";
+import { project, ExampleName, catalog } from "./catalog";
 import { blank, Project } from "./model";
 import { Modal } from "./controls";
 import { Workspace } from "./workspace";
@@ -220,7 +219,6 @@ function App() {
         onHome={() => goHome(true)}
         onNew={() => add(blank())}
         onOpen={() => input.current?.click()}
-        onExamples={() => show("Examples")}
         onSave={() => active && save(active.doc)}
         disableSave={!active || "settings" in active.doc && !active.doc.settings.order}
         localCopy={active && "format" in active.doc && (<>
@@ -343,10 +341,8 @@ function App() {
         ),
       )}
       {modal && (
-        <Modal close={() => show("")} heading={modal === "Examples" ? "Example library" : modal}>
-          {modal === "Examples" ? (
-            <Gallery catalog={catalog} additions={additions} open={launch} note="Opens in a new tab" />
-          ) : modal === "Unreadable drawings backed up" ? (
+        <Modal close={() => show("")} heading={modal}>
+          {modal === "Unreadable drawings backed up" ? (
             <p>Some entries could not be opened. The original collection is preserved in browser storage under a key containing “unreadable”. Save your open projects as .ofem files before clearing browser data.</p>
           ) : modal === "Browser storage full" ? (
             <p>Save an .ofem file to keep this model.</p>

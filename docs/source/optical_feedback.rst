@@ -1,7 +1,7 @@
 Optical heating and feedback
 ============================
 
-Open **Examples**, search for one of the three names below and press
+Open the home gallery, search for one of the three names below and press
 **Solve**. Select a field in **Results**. The left panels show the
 solution and the right panels show the physical tetrahedral mesh on the
 same plane. Each model starts at 293.15 K and 2 GW/m² with a 1 µm wave.

@@ -1,3 +1,4 @@
+import { NewtonHistory } from "./NewtonHistory";
 import { useEffect, useRef, useState } from "react";
 import { NumberBox } from "./controls";
 import { Options } from "./options";
@@ -55,6 +56,9 @@ export function Verification({model,data,complete,disabled,quick,runId,showIndic
   const {quantities,wave,scattering,unavailable}=plan;
   const [quantity,select]=useState(plan.quantity);
   const [target,setTarget]=useState(plan.target);
+  const solid=model.format===3 && model.physics==="solid" && model.solid && !model.solid.freestanding &&
+    model.solid.modalDensity===undefined && !model.topology && !model.complianceLoad;
+  const [local,setLocal]=useState(!!model.adaptiveTarget);
   const [stage,show]=useState("");
   const [mesh,setMesh]=useState(0);
   const [elapsed,setElapsed]=useState(0);
@@ -79,7 +83,7 @@ export function Verification({model,data,complete,disabled,quick,runId,showIndic
   const top=Math.max(limit,...changes.map(r=>r.change!))*1.18;
   const y=(v:number)=>130-112*v/top;
   const x=(i:number)=>53+390*i/Math.max(1,history.length-1);
-  const indicator=data.fields.findIndex(f=>["Flux jump indicator","Refinement indicator"].includes(f.name));
+  const indicator=data.fields.findIndex(f=>["Flux jump indicator","Traction jump indicator","Refinement indicator"].includes(f.name));
   const monitored=stage || interrupted ? quantity : study?.quantity ?? quantity;
   const baselineValue=("volumes" in data ? data.metrics : data.observables).find(([name])=>name===quantity)?.[1];
   async function start(auxiliary=false){
@@ -93,7 +97,8 @@ export function Verification({model,data,complete,disabled,quick,runId,showIndic
     fail("");
     update([]);
     try {
-      const inputs=auxiliary && model.format===3 ? {...model,linearSolver:"auxiliary"} : model;
+      const inputs=auxiliary && model.format===3 ? {...model,linearSolver:"auxiliary"} :
+        solid && model.format===3 ? {...model,adaptiveTarget:local?target:undefined} : model;
       const run=await runJob<VerifiedRun,Reading>({model:inputs,quantity,tolerance:target,streamLevels:true},
         "refine",job.signal,message=>{
           // Earlier workers report mesh stages but only return measurements at the end.
@@ -151,6 +156,10 @@ export function Verification({model,data,complete,disabled,quick,runId,showIndic
           ? "Checks reflected and transmitted power." : model.twoPort ? "Checks all four complex TEM coefficients." : "Checks complex S11 and S21 relative to the incident wave."}</small>}
         {scattering && <small>Checks each cross section, energy balance and solver residual.</small>}
         {quantity?.endsWith(" Re(neff)") && <small>Checks every tracked real effective index.</small>}
+        {solid && model.format===3 && !model.bisections?.length && <Options label="Mesh refinement" caption="Mesh refinement"
+          value={local?"traction":"global"} onPick={v=>setLocal(v==="traction")}>
+          <option value="global">Global</option><option value="traction">Traction jumps + global</option>
+        </Options>}
         <div className="verify-target" role="group" aria-label="Mesh change target">
           {[2,1,.1].map(t=><button key={t} aria-pressed={t===target} onClick={()=>setTarget(t)}>{t}%</button>)}
         </div>
@@ -215,6 +224,10 @@ export function Verification({model,data,complete,disabled,quick,runId,showIndic
           </table>
         </div>
         {!stage && !interrupted && study && <>
+          {"volumes" in data && data.failedNewtonHistory && <>
+            <strong>Failed refinement attempt</strong>
+            <NewtonHistory attempts={data.failedNewtonHistory}/>
+          </>}
           <p><b>{study.reason}</b> · {study.criterion ?? "Relative change"} · target {limit}%</p>
           {study.temporal?.map(row=><div key={row.steps}>Time check · {row.steps} steps · {+row.change.toPrecision(3)}%</div>)}
           <details onToggle={e=>setCompare(e.currentTarget.open)}><summary>Inspect mesh {baseline?"comparison":"geometry"}</summary>

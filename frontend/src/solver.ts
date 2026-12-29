@@ -5,6 +5,7 @@ import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
 export type Diagnostic = {
+  newtonHistory?: VolumeResult["newtonHistory"];
   title: string;
   detail: string;
   advice?: string;

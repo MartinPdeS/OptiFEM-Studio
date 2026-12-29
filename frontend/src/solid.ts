@@ -40,7 +40,7 @@ export type Volume = {
   portFaces?: string[];
   portPatches?:Record<string,string>;
   fluid?: {timeTolerance?:number;buoyancy?:{capacity:number;conductivity:number;expansion:number;hot:number;cold:number;tolerance:number};inlet:string; outlet:string|null; model:keyof typeof closures; density:number; speed:number; viscosity:number; scale:number; drag:number; steps:number; duration:number};
-  solid?: {freestanding?:boolean;drive?:{body:string;force:number;gauge?:string[]};acceleration?:number;density?:number;modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
+  solid?: {order?:1|2;tangentSolver?:"direct"|"gmres";smooth?:boolean;stability?:boolean;continuation?:"auto"|"load"|"arc";freestanding?:boolean;drive?:{body:string;force:number;gauge?:string[]};acceleration?:number;density?:number;modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
   format: 3;
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
@@ -103,6 +103,9 @@ export type Scalar = {
 export type VolumeResult = {
   spectrumReading?: {metric:string; estimate:string | {center:number; width:number; q:number; minimum:boolean}};
   optimization?:{second?:{parameter:string;unit:string;values:number[];columns:number};objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
+  failedNewtonHistory?: VolumeResult["newtonHistory"];
+  solidDofs?:number;
+  newtonHistory?: {lowestStiffness?:number;peakMeters?:number;linearIterations?:number[];method:"load"|"arc";start:number;load:number;accepted:boolean;residuals:number[];damping:number[]}[];
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;
@@ -288,6 +291,11 @@ export function parseVolume(input: unknown): Volume {
         !(t.capacity>0&&t.conductivity>0&&t.hot>t.cold&&t.cold>0&&t.expansion>=0&&t.tolerance>0)||
         f.model!=="newtonian"||f.duration||f.outlet||f.drag)throw Error("Invalid buoyancy settings.");
   }
+  if(s && ((s.order!==undefined && ![1,2].includes(s.order)) ||
+      (s.tangentSolver!==undefined && !["direct","gmres"].includes(s.tangentSolver)) ||
+      [s.smooth,s.stability].some(v=>v!==undefined && typeof v!=="boolean")))
+    throw Error("Invalid solid solver settings.");
+  if(s?.continuation!==undefined && !["auto","load","arc"].includes(s.continuation)) throw Error("Invalid continuation method.");
   if(s?.modalDensity!==undefined&&(!Number.isFinite(s.modalDensity)||s.modalDensity<=0||s.stop))throw Error("Invalid prestress settings.");
   if ((p.physics==="fluid" || f!==undefined) && (!f || !Object.hasOwn(closures,f.model) || !Object.hasOwn(planes,f.inlet) ||
       (f.outlet!==null && (!Object.hasOwn(planes,f.outlet) || f.outlet===f.inlet)) ||

@@ -1,3 +1,4 @@
+import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
 import { StreamlineControls } from "./StreamlineControls";
 import { InspectorCard } from "./InspectorCard";
@@ -25,6 +26,9 @@ export function VolumeResults({ state }: { state: Props }) {
     keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
     relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
   } = state;
+  const attempts = result?.newtonHistory;
+  const last = attempts?.at(-1);
+  const unstable = attempts?.find(a=>a.accepted && a.lowestStiffness!==undefined && a.lowestStiffness<=0);
   return <>
     {mode === "Results" && (
       <>
@@ -34,6 +38,11 @@ export function VolumeResults({ state }: { state: Props }) {
           </>
         ) : (
           <>
+            {unstable && <div className="adaptive-outcome" role="alert">
+              <strong>Stability warning</strong>
+              <small>At {numeric(100*unstable.load,5)}% load, the lowest tangent stiffness was {unstable.lowestStiffness!.toExponential(3)} N/m.
+                Review the load path before relying on this equilibrium.</small>
+            </div>}
             {run.data.refinement && <div className="adaptive-outcome" role="status"
               data-help={run.data.refinement.quantity + " · Target " + run.data.refinement.tolerance + "% over two changes. See Checks for every mesh."}>
               <strong>{run.data.refinement.reason}</strong>
@@ -120,6 +129,19 @@ export function VolumeResults({ state }: { state: Props }) {
                   <div className="metric">
                     Solved at<b>{run.time}</b>
                   </div>
+                  {result.solidDofs!==undefined && <>
+                    <div className="metric">Solid solver<b>{result.solverPlan}</b></div>
+                    <div className="metric">Displacement DOFs<b>{result.solidDofs.toLocaleString()}</b></div>
+                    {run.project.solid?.order===2 && <small>Peak displacement includes edge nodes. The viewport samples corner nodes. Cell stress uses the quadrature average.</small>}
+                  </>}
+                  {attempts && last && <>
+                    <div className="metric">Final relative residual<b>{last.residuals.at(-1)?.toExponential(2)}</b></div>
+                    <div className="metric">Newton updates<b>{attempts.reduce((sum,a)=>sum+a.damping.length,0)}</b></div>
+                    <div className="metric">Retried increments<b>{attempts.filter(a=>!a.accepted).length}</b></div>
+                    {attempts.some(a=>a.accepted && a.load<a.start && a.method==="arc") &&
+                      <p>Load decreased along the equilibrium path. Check for a turning point before assuming stability.</p>}
+                    <NewtonHistory attempts={attempts}/>
+                  </>}
                   {result.resources?.elapsedSeconds !== undefined && (
                     <div className="metric">
                       Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>

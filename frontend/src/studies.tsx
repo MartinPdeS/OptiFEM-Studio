@@ -1,3 +1,4 @@
+import { NewtonHistory } from "./NewtonHistory";
 import { describeFailure, guidanceText, type Guidance } from "./diagnostics";
 import { modeLabel } from "./modeLabel";
 import type { Volume, VolumeResult } from "./solid";
@@ -306,6 +307,7 @@ export function Dock<Model extends Project | Volume>({
             <strong>{failure.title}</strong>
             {failure.showDetail && failure.advice && <p>{failure.detail}</p>}
             <p>{failure.advice || failure.detail}</p>
+            {failure.newtonHistory && <NewtonHistory attempts={failure.newtonHistory}/>}
             {target && <button data-help="Focus this setting without changing its value."
               onClick={() => review({mode:target.mode, message:failure.detail, severity:"Error"},target.field)}>
               {target.field ? modeLabel(target.mode)+" → "+target.field : "Review "+modeLabel(target.mode)}

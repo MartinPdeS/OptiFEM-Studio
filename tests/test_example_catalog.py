@@ -520,3 +520,43 @@ def test_transient_face_readouts(name, axis, metric):
     peak = dict(result["metrics"])[metric]
     assert peak == pytest.approx(frames[-1, face].max())
     assert frames[0, face].max() < peak < frames[-1].max()
+
+
+def test_telecom_window_matching():
+    """Quarter-wave films match both air interfaces at the design wavelength."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    model = catalog["Telecom window coating"]["model"]
+    window, *films = model["items"]
+    index = window["mat"]["n"]
+    assert index * window["size"][2] == pytest.approx(0.75 * model["wavelength"])
+    for film in films:
+        assert film["mat"]["n"] ** 2 == pytest.approx(index)
+        assert film["mat"]["n"] * film["size"][2] == pytest.approx(0.25 * model["wavelength"])
+
+    # An odd quarter-wave slab in air has reflectance ((n² - 1) / (n² + 1))².
+    bare = dict(calculate(project=dict(model, items=[window]), solve=True)["metrics"])
+    coated = dict(calculate(project=model, solve=True)["metrics"])
+    reference = ((index**2 - 1) / (index**2 + 1)) ** 2
+    coarse = dict(calculate(project=dict(model, items=[window], grid=[6, 5, 32]), solve=True)["metrics"])
+    assert bare["Reflection"] == pytest.approx(reference, rel=0.01)
+    assert abs(bare["Reflection"] - reference) < 0.5 * abs(coarse["Reflection"] - reference)
+    assert coated["Reflection"] < 0.001
+    for metrics in (bare, coated):
+        assert metrics["Reflection"] + metrics["Transmission"] == pytest.approx(1, abs=0.001)
+
+
+def test_dc_bridge_balance():
+    """Changing only the gauge arm should move its sense pad off half supply."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    model = catalog["DC strain gauge bridge"]["model"]
+    gauge = next(item for item in model["items"] if item["name"] == "Gauge 1")
+    for conductivity, expected in [(800, 4 / 9), (1000, 0.5)]:
+        gauge["mat"]["sigma"] = conductivity
+        result = calculate(project=model, solve=True)
+        centers = np.asarray(result["points"])[np.asarray(result["cells"])].mean(axis=1)
+        potential = np.asarray(next(f["values"] for f in result["fields"] if f["name"] == "Potential"))
+        # Average over the open ends of the high-conductivity sense pads.
+        for y, volts in [(-150, 0.5), (150, expected)]:
+            pad = (abs(centers[:, 0]) < 80) & (abs(centers[:, 1] - y) < 40)
+            assert potential[pad].mean() == pytest.approx(volts, abs=0.002)
+        assert result["currentImbalance"] < 1e-5

@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
+from inspect import signature
 from math import prod
 from time import perf_counter
 import numpy as np
@@ -95,6 +96,26 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         and not project.get("equations")
         and project.get("feedback") is None
     )
+    solid_options = project.get("solid") if mode == "solid" else None
+    nonlinear = (
+        isinstance(solid_options, dict)
+        and not solid_options.get("freestanding")
+        and "modalDensity" not in solid_options
+        and not project.get("topology")
+        and not project.get("complianceLoad")
+    )
+    iterative = nonlinear and solid_options.get("tangentSolver") == "gmres"
+    degree = 1
+    if nonlinear:
+        degree = solid_options.get("order", 1)
+        if (
+            type(degree) is not int
+            or degree not in (1, 2)
+            or solid_options.get("tangentSolver", "direct") not in ("direct", "gmres")
+        ):
+            raise ValueError("Choose P1 or P2 and direct or GMRES for the solid tangent.")
+        if any(type(solid_options.get(key, False)) is not bool for key in ("stability", "smooth")):
+            raise ValueError("Choose valid solid stability and smoothing settings.")
     backend = project.get("compute", "direct")
     if backend == "schwarz" and not scalable and mode not in ("wave", "scattering"):
         raise ValueError("Choose CPU CG for transient, feedback or custom equation models.")
@@ -119,7 +140,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     divisions = triple(
         values=project["grid"],
         low=2,
-        high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan or custom else 48),
+        high=(2**31 - 1 if mode == "scattering" or cpu_plan or guide_plan or custom or iterative else 48),
     )
     if np.any(divisions != divisions.astype(int)):
         raise ValueError("Use whole numbers of mesh intervals.")
@@ -146,6 +167,20 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if bricks * 6 > budget:
             raise ValueError(
                 f"Mesh preview needs at least {bricks * 6:,} tetrahedra including PML. The {resources.limit:,} MiB RAM budget allows {budget:,}. Reduce intervals or raise the RAM share."
+            )
+    elif nonlinear and (iterative or degree == 2 or solid_options.get("stability")):
+        # Include element assembly, sparse copies and overlapping local factors.
+        # Monitoring also requires a full tangent factorization.
+        memory = working_memory(available_memory()[0], project.get("ramPercent", 40))
+        allowance = 32768 if degree == 1 else 196608
+        if solid_options.get("stability") or not iterative:
+            allowance *= 2
+        budget = min((2**31 - 1) // 900, max(0, memory - 128) * 1048576 // allowance)
+        if not iterative:
+            budget = min(40000, budget)
+        if bricks * 6 > budget:
+            raise ValueError(
+                f"Solid mesh exceeds the RAM budget of {budget:,} tetrahedra. Reduce resolution or increase the available memory share."
             )
     elif custom:
         memory = working_memory(available_memory()[0], project.get("ramPercent", 40))
@@ -288,8 +323,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if not isinstance(refinement, list) or len(refinement) >= REFINEMENT_MAX:
         raise ValueError("Invalid refinement history")
     for record in refinement:
-        if mode not in ("heat", "current", "joule", "static") or not isinstance(record, dict):
-            raise ValueError("Element refinement requires a scalar volume")
+        if (mode not in ("heat", "current", "joule", "static") and not nonlinear) or not isinstance(record, dict):
+            raise ValueError("Element refinement requires a scalar volume or finite-strain solid")
         identity = sha256(mesh.points.tobytes())
         identity.update(mesh.cells.tobytes())
         identity.update(labels.tobytes())
@@ -478,6 +513,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError(
                 f"Estimate {estimate} MiB exceeds the configured RAM budget. Reduce intervals or local refinement."
             )
+    if nonlinear:
+        result["solverPlan"] = f"P{degree} · " + ("Schwarz GMRES" if iterative else "Direct")
+        if iterative or degree == 2 or solid_options.get("stability"):
+            result["planningMiB"] = 128 + (len(cells) * allowance + 1048575) // 1048576
     if not solve:
         return result
 
@@ -614,7 +653,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             or not 1 <= controls["steps"] <= 100
         ):
             raise ValueError("Choose 1–100 increments.")
-        if len(mesh.cells) > 40000:
+        if not iterative and len(mesh.cells) > 40000:
             raise ValueError("Reduce the direct mesh to at most 40,000 tetrahedra.")
         metrics = result["metrics"]
         steps = controls["steps"]
@@ -826,8 +865,27 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 if factor is not None:
                     metrics.append(["Buckling load factor", float(factor)])
             else:
+                continuation = controls.get("continuation", "auto")
+                options = {}
+                # Released 0.39 engines predate continuation and iteration histories.
+                parameters = signature(loaded_solid).parameters
+                if "continuation" in parameters:
+                    options = dict(continuation=continuation, history=[])
+                elif continuation != "auto":
+                    raise ValueError("Update OptiFEM to use the selected continuation method.")
+                adaptive = bool(project.get("adaptiveTarget") or refinement)
+                indicators = {} if adaptive else None
+                if "linear_solver" in parameters:
+                    options.update(
+                        linear_solver=controls.get("tangentSolver", "direct"),
+                        stability=controls.get("stability", False),
+                        indicators=indicators,
+                    )
+                elif degree == 2 or iterative or controls.get("stability") or adaptive:
+                    raise ValueError("Update OptiFEM to use the selected solid mechanics settings.")
+                space = mesh.quadratic() if degree == 2 else mesh
                 response, pressure, force, depth, reaction = loaded_solid(
-                    mesh=mesh,
+                    mesh=space,
                     young=modulus * 1e9 * np.where(labels > 0, ratio, 1.0),
                     poisson=_number(value=controls["poisson"], low=-0.99, high=0.49),
                     clamp=controls["clamp"],
@@ -835,13 +893,27 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                     traction=_number(value=controls["traction"], low=-1e6, high=1e6) * 1e6,
                     steps=steps,
                     stop=wall,
+                    **options,
                 )
+                if options:
+                    result["newtonHistory"] = options["history"]
+                result["solidDofs"] = 3 * len(space.points)
+                if indicators is not None:
+                    result["_tractionScores"] = indicators["traction"].tolist()
+                # Enrichment appends shared edge nodes. Studio's linear geometry and
+                # refinement IDs use the original vertices. Metrics use every DOF.
+                if wall:
+                    pressure = pressure[: len(mesh.points)]
             motion = response.displacement * 1e9
             magnitude = np.linalg.norm(motion, axis=1)
             display(
-                name="Displacement", unit="nm", values=magnitude, nodal=True, vectors=motion[mesh.cells].mean(axis=1)
+                name="Displacement",
+                unit="nm",
+                values=magnitude[: len(mesh.points)],
+                nodal=True,
+                vectors=motion[mesh.cells].mean(axis=1),
             )
-            result["displacementNm"] = output_samples(motion[keep])
+            result["displacementNm"] = output_samples(motion[: len(mesh.points)][keep])
             display(name="Von Mises stress", unit="MPa", values=response.von_mises * 1e-6)
             metrics.extend(
                 [

@@ -1,7 +1,7 @@
 Preset studio
 =============
 
-Open **Examples** and choose **EME cavity** for the workflows below.
+Open the home gallery and choose **EME cavity** for the workflows below.
 
 Build and compare a study
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -56,7 +56,7 @@ of ten decades. Choose linear scaling to inspect field signs.
 Explore a cavity
 ^^^^^^^^^^^^^^^^
 
-How much light passes through a 3 µm cavity? Open **Examples → EME cavity**.
+How much light passes through a 3 µm cavity? Open **Gallery → EME cavity**.
 Studio places one uniform section between two identical ports. **Core index**
 sets the middle section and **Cladding index** sets both ports. The map
 shows a transverse mode of the middle section. To see the effect of

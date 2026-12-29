@@ -340,8 +340,14 @@ export function DevicePhysics({ p, edit }: Editor) {
           }
         />}
         {!s.freestanding && !(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
+          <>
+          <Choice label="Continuation" value={s.continuation ?? "auto"}
+            choices={{auto:"Automatic",load:"Adaptive load",arc:"Arc length"}}
+            onChange={v=>edit(d=>{d.solid!.continuation=v as "auto"|"load"|"arc";})}/>
+          <small>Automatic switches to arc length after a failed load step. Arc length can follow a turning point. Check stability separately.</small>
           <NumberBox
             label="Load steps"
+            help="Initial number of equal increments. The solver can reduce a step and recover after convergence."
             min={1}
             max={100}
             integer
@@ -352,6 +358,7 @@ export function DevicePhysics({ p, edit }: Editor) {
               })
             }
           />
+          </>
         )}
       </Group>
       {!s.freestanding && (!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (

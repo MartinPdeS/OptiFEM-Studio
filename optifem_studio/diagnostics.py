@@ -8,7 +8,7 @@ class SolverFailure(TypedDict):
     """Terminal error with optional inspector guidance."""
 
     error: str
-    diagnostic: NotRequired[dict[str, str]]
+    diagnostic: NotRequired[dict[str, object]]
 
 
 def solver_failure(*, error: Exception) -> SolverFailure:
@@ -33,6 +33,13 @@ def solver_failure(*, error: Exception) -> SolverFailure:
             "advice": "Check the boundary conditions and retry on a coarser mesh before increasing resolution.",
             "parameter": "resolution",
         }
+        if history := getattr(error, "history", None):
+            result["diagnostic"] = {
+                "title": "Full load was not reached",
+                "detail": message,
+                "advice": "Review the load path and supports. Try smaller initial steps or arc length for a turning point.",
+                "newtonHistory": history,
+            }
     elif diagnostic := getattr(error, "diagnostic", None):
         result["diagnostic"] = diagnostic
     elif isinstance(error, KeyError):

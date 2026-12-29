@@ -1,7 +1,7 @@
 Sixteen engineering models
 ==========================
 
-Search **Examples** by the model names below. Run the default simulation
+Search the home gallery by the model names below. Run the default simulation
 first, then change one input and compare the same observable. For a
 two-parameter comparison, search **Studies** for the study title in
 italics. Each of the six studies runs twelve combinations.

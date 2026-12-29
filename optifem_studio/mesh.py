@@ -198,10 +198,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
-        # Preserve port grids and smooth only scalar meshes.
+        # Preserve port grids. Solid smoothing is opt-in and precedes refinement.
         passes = 0
         if scalar and (features or any(targets)):
             passes = 2 if features or caps else 1
+        if mode == "solid" and project.get("solid", {}).get("smooth"):
+            passes = 2
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

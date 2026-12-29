@@ -1,0 +1,174 @@
+name: Telecom window coating
+category: Maxwell
+description: Compare reflection at 1550 nm with and without two quarter-wave matching films
+  on a high-index optical window.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+model:
+  project_format_version: 3
+  name: Telecom window coating
+  size_micrometers:
+  - 0.45
+  - 0.35
+  - 1.55
+  grid:
+  - 12
+  - 10
+  - 64
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Optical window
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 0.45
+    - 0.35
+    - 0.290625
+    operation: layer
+    material:
+      refractive_index: 4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 16
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Input film
+    center_micrometers:
+    - 0
+    - 0
+    - -0.2421875
+    size_micrometers:
+    - 0.45
+    - 0.35
+    - 0.19375
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 4
+      electrical_conductivity: 1
+    points: []
+  - kind: box
+    name: Output film
+    center_micrometers:
+    - 0
+    - 0
+    - 0.2421875
+    size_micrometers:
+    - 0.45
+    - 0.35
+    - 0.19375
+    operation: layer
+    material:
+      refractive_index: 2
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 4
+      electrical_conductivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.55
+  linear_solver: auxiliary
+schema_version: 2
+catalog_order: 263
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.45
+      - -1
+      - 0.48
+      up: x
+      zoom: 1.48
+      opacity: 0.25
+      field: '|E|'
+      palette: Ocean
+      mesh: true
+      mesh_opacity: 0.08
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 7.63e-05
+    tolerance: 1.0e-05
+  - name: Transmission
+    expected: 0.999923
+    tolerance: 1.0e-05
+studies:
+- id: coating-band
+  order: 74
+  hint: Compare reflected power on both sides of 1550 nm. Repeat with a finer mesh before
+    locating the minimum.
+  plan:
+    version: 1
+    title: Telecom coating bandwidth
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 1.4
+      high: 1.7
+      count: 7
+      spacing: Linear
+    metric: Reflection
+    monitors:
+    - Transmission
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    layout: Grid
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Reflection
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    - kind: Line
+      x: wavelength
+      y: Reflection
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: '|E|'
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: wavelength
+      y: Transmission

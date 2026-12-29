@@ -22,9 +22,13 @@ Choose **New 2D drawing** for a cross section or **New 3D model** for a
 volume. Cyan marks planar models and amber marks volumes. The same
 dimension badge appears beside the project name in the editor.
 
-Use **2D** or **3D** beside **Examples** to narrow the gallery. Combine
-the dimension with a physics topic or a search term. To open a saved
-simulation, use **Open project** or drop an .ofem file onto the page.
+Choose **2D**, **3D** or **Studies** in the home gallery. Search by name
+or field. The **Physics** sidebar shows how many results match each topic.
+On smaller screens, choose a topic from the dropdown. Select the OptiFEM
+logo to return home from an editor.
+
+To open a saved simulation, use **Open project** or drop an .ofem file
+onto the page.
 
 .. figure:: _static/examples-gallery.png
    :alt: Studio home with planar and volume launch cards and eight flagship examples

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutGrid, List, Pause, Play, Star, Search, ArrowUpRight, X } from "lucide-react";
+import { LayoutGrid, List, Pause, Play, Star } from "lucide-react";
 import { exampleData, type Example } from "./exampleData";
+import type { Project } from "./model";
+import type { Volume } from "./solid";
 
 const savedKey = "ofem:gallery-favorites";
 const cards = new Map(exampleData.map((entry) => [entry.name, entry]));
@@ -200,9 +202,16 @@ export function useLibrary(models = true) {
   };
 }
 
-type Entry<Name extends string> = readonly [Name, string, string];
 export function exampleTopics(name: string, group: string): string[] {
   const topics = [group];
+  const model = cards.get(name)?.model as Project | Volume | undefined;
+  const electric = model?.format === 2 ? model.physics.electric : model?.physics;
+  if (electric === "current" || (electric === "joule" && model?.format === 3 && !model.ac))
+    topics.push("DC");
+  if (group === "Maxwell" || electric === "static") topics.push("Electromagnetics");
+  const opticalWave = group === "Maxwell" && model?.format === 3 && model.wavelength < 100;
+  if (opticalWave || group === "Propagation" || (model?.format === 2 && model.physics.optical))
+    topics.push("Optics");
   if (
     [
       "Split-ring metamaterial",
@@ -216,104 +225,9 @@ export function exampleTopics(name: string, group: string): string[] {
   )
     topics.push("Metamaterials");
   if (name.startsWith("Photonic crystal ")) topics.push("Photonic crystals");
-  if (group === "Maxwell" && name !== "Empty TEM guide") topics.push("Photonics");
+  if (group === "Maxwell" && name !== "Empty TEM guide" && model?.format === 3 && model.wavelength <= 1000)
+    topics.push("Photonics");
   return topics;
-}
-
-export function Gallery<Name extends string>({
-  open,
-  catalog,
-  additions = [],
-  note,
-}: {
-  open: (name: Name) => void;
-  catalog: readonly Entry<Name>[];
-  additions?: readonly Entry<Name>[];
-  note: string;
-}) {
-  const [category, filter] = useState("All"),
-    [query, search] = useState("");
-  const library = useLibrary();
-  const visible = (category === "New" ? additions : catalog)
-    .filter(
-      (entry) =>
-        library.accepts(entry[0]) &&
-        (category === "All" || category === "New" || exampleTopics(entry[0], entry[1]).includes(category)) &&
-        [...entry, ...exampleTopics(entry[0], entry[1]), cards.get(entry[0])?.thumbnail_caption]
-          .join(" ")
-          .toLowerCase()
-          .includes(
-            query
-              .toLowerCase()
-              .trim()
-              .replace(/meta[ -]+material/g, "metamaterial"),
-          ),
-    )
-    .sort((a, b) => library.compare(a[0], b[0], a[1], b[1]));
-  return (
-    <div className="gallery">
-      <div className="filters">
-        <div className="categories">
-          {[
-            "All",
-            ...(additions.length ? ["New"] : []),
-            ...new Set(catalog.flatMap(([name, group]) => exampleTopics(name, group))),
-          ].map((group) => (
-            <button key={group} aria-pressed={category === group} onClick={() => filter(group)}>
-              {group}
-            </button>
-          ))}
-        </div>
-        <div className="search">
-          <Search />
-          <input
-            placeholder="Find an example"
-            aria-label="Find an example"
-            type="search"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </div>
-      </div>
-      {library.tools}
-      <div data-list={library.list} className="models" key={category + ":" + query}>
-        {visible.map(([name, group, hint]) => (
-          <div className="example-entry" key={name}>
-            <button className="model" onClick={() => open(name)}>
-              {library.preview(name).image}
-              <span className="caption">
-                {group} · {library.preview(name).caption}
-              </span>
-              <strong>
-                {name}
-                <ArrowUpRight />
-              </strong>
-              <span>{hint}</span>
-            </button>
-            {library.favorite(name)}
-            <Benchmark name={name} />
-          </div>
-        ))}
-        {!visible.length && (
-          <div className="no-match">
-            No matching examples
-            <button
-              onClick={() => {
-                search("");
-                filter("All");
-                library.reset();
-              }}
-            >
-              <X /> Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="gallery-note">
-        {visible.length} of {catalog.length} · {note} · Individual color scales
-      </div>
-    </div>
-  );
 }
 
 const benchmarks: Record<string, [string, string]> = {
