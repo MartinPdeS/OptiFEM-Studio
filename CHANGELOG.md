@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-29
+
 - Choose linear or quadratic displacement elements, adaptive load stepping and arc-length continuation for finite-strain solids. Inspect the load–displacement curve, Newton residuals, damping and retry history.
 - Refine solid meshes using traction jumps, smooth the fitted mesh and monitor tangent stiffness for signs of instability. Install the results extra for SciPy support for stability monitoring and Schwarz GMRES.
 - Explore 20 new examples and three new studies in the gallery, with updated guides and engineering showcases.
@@ -461,7 +463,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.0
 [0.41.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.41.0
 [0.40.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.39.0
