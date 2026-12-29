@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-29
+
 - Open a six-switch traction inverter, a pin-fin cold plate or a multilayer chip capacitor from the featured gallery. Inspect the solved fields and sweep one operating condition in each system.
 - Improve the framing and colour contrast of six engineering previews.
 
@@ -454,7 +456,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.41.0
 [0.40.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.39.0
 [0.38.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.38.0
