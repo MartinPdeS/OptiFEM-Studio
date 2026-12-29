@@ -1,7 +1,7 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 143 examples and 57 studies. For a first
+The bundled catalog contains 161 examples and 74 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
 
@@ -54,6 +54,60 @@ meshes. Check convergence before using a value in a design.
 
 For four photonic crystal design studies, see
 :ref:`Design with photonic crystals <photonic-design>` in the 3D guide.
+
+Three component studies
+-----------------------
+
+These examples use representative dimensions and material properties.
+The numbers below describe the supplied meshes and loads. They are
+simulation results without manufacturer measurements.
+
+**SiC traction inverter module** models heat spreading in a three-phase
+power stage. Five silicon carbide dies each dissipate 8 W. The V high-side
+die dissipates 14 W during a 100 ms pulse. The underside of the copper
+base stays at 60 °C. In **Switch loss imbalance**, compare the six-die
+total with the peak temperature. Electrical switching losses are inputs.
+
+**Pin-fin microchannel cold plate** models the pressure required to drive
+coolant through 17 pins in five staggered rows. At a 20 mm/s inlet speed,
+the planar calculation predicts about 52 Pa of pressure drop. Use
+**Cold plate pressure budget** to compare inlet and gap speeds. The
+calculation omits cover friction, manifolds and heat transfer.
+
+**Multilayer ceramic chip capacitor** has eight alternating plates and
+seven dielectric gaps. In **Chip capacitor bias**, compare 2 V with 4 V.
+The linear dielectric gives twice the peak field and four times the
+energy. The simplified stack uses thick plates to resolve their ends.
+Treat edge peaks as mesh dependent.
+
+Six design questions
+--------------------
+
+Search for each example by name, solve it, then open its attached study.
+The four steady solutions use a rotating preview. The filter and detector
+show elapsed simulation time.
+
+* **Four-port waveguide crossing** — How much power leaks sideways?
+  The input is 1 W. Compare forward power at +Z with both X ports.
+  The default model sends about 0.84 W forward and 0.13 W sideways.
+* **Microwave interference shield** — Is the missing power reflected or
+  absorbed? At a wavelength of 10 mm the two sheets transmit about 4.3%
+  and reflect 51%. Subtract both fractions from one to estimate absorption.
+* **Microfluidic gradient generator** — How much pressure does it take to
+  preserve two distinct streams? Watch the outlet dye deviation as you
+  increase inlet speed. The mean stays close to one half.
+* **Contaminant breakthrough filter** — When does tracer reach the outlet?
+  Compare the maximum concentration on the +X face with the volume mean.
+  The inlet steps to one. The beds remove tracer by first-order reaction
+  with constant capacity-independent rates. The model describes transport
+  delay and leakage through gaps, without bed saturation.
+* **Guarded plate capacitor** — How does pad width affect capacitance?
+  The frame and pad share a terminal, so the charge includes both.
+  Inspect the electric field near the guard edges as the gap narrows.
+* **Pulsed hot-spot detector** — Can a cool surface hide a hot interior?
+  During the 20 ms heating interval, compare the maximum temperature
+  anywhere over time with the hottest point on the +Z face at the end.
+  The pixels report local temperature without electrical readout.
 
 Five engineering experiments
 -----------------------------

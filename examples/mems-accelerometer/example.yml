@@ -1,0 +1,300 @@
+name: MEMS accelerometer
+category: Mechanics
+description: Apply base acceleration to a silicon proof mass suspended on folded springs.
+  Measure the static inertial displacement and inspect stress at the spring roots.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: MEMS accelerometer
+  size_micrometers:
+  - 1000
+  - 1000
+  - 60
+  grid:
+  - 26
+  - 26
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Proof mass
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 250.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 500
+    - 480
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -390.0
+    - 100.0
+    - 0.0
+    size_micrometers:
+    - 220
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper outer spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - 290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper fold
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -80.0
+    - 470.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 60
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper return spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 140.0
+    - 340.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 200
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -390.0
+    - -100.0
+    - 0.0
+    size_micrometers:
+    - 220
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower outer spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - -290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower fold
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -80.0
+    - -470.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 60
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower return spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 140.0
+    - -340.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 200
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 169
+    poisson: 0.22
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+    density: 2330
+    acceleration: 9806.65
+schema_version: 2
+catalog_order: 248
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 5600
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 15.18
+    tolerance: 0.4554
+  - name: Clamp reaction (N)
+    expected: 0.0005110975
+    tolerance: 5.111e-07
+studies:
+- id: proof-mass-load
+  hint: Vary base acceleration from 100 to 1000 standard gravities and inspect proof
+    mass travel.
+  order: 64
+  plan:
+    version: 1
+    title: Accelerometer response
+    method: Sweep
+    axes:
+    - key: Acceleration
+      low: 980.665
+      high: 9806.65
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Acceleration
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Acceleration
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Acceleration
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Acceleration
+      y: Peak von Mises (MPa)
+    layout: Grid

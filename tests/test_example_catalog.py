@@ -438,3 +438,85 @@ def test_compression_mechanisms(name):
     for factor in (1, scale):
         deformed = (points + factor * delta)[cells]
         assert np.all(np.linalg.det(deformed[:, 1:] - deformed[:, :1]) / initial > 0)
+
+
+@pytest.mark.parametrize("name", [
+    "MEMS microgripper", "Re-entrant auxetic lattice", "Conventional honeycomb",
+    "Compliant motion inverter", "Bimetal thermal actuator", "Folded flexure stage",
+    "Chiral rotor lattice", "Aircraft wing box", "MEMS accelerometer",
+])
+def test_engineering_mechanisms(name):
+    """Check motion direction, units and the magnified geometry of the new mechanisms."""
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    model = entry["model"]
+    result = calculate(project=model, solve=True)
+    metrics = dict(result["metrics"])
+    for check in entry["validation"]["metrics"]:
+        assert metrics[check["name"]] == pytest.approx(check["expected"], abs=check["tolerance"])
+    points = np.asarray(result["points"])
+    cells = np.asarray(result["cells"])
+    labels = np.asarray(result["labels"])
+    delta = np.asarray(result["displacementNm"]) / 1000  # µm
+    x, y, z = points.T
+    ux, uy, uz = delta.T
+    end = np.isclose(x, x.max())
+    assert np.allclose(delta[np.isclose(x, x.min())], 0)
+    if model["physics"] == "solid":
+        assert np.all(labels > 0)
+
+    if name == "MEMS microgripper":
+        assert uy[end & (y > 0)].mean() < 0 < uy[end & (y < 0)].mean()
+        assert metrics["Travel gain"] == pytest.approx(metrics["Jaw closure (nm)"] / metrics["Drive travel (nm)"])
+    elif name in ("Re-entrant auxetic lattice", "Conventional honeycomb"):
+        assert ux[end].mean() < 0
+        width_change = uy[y > 0.95 * y.max()].mean() - uy[y < 0.95 * y.min()].mean()
+        assert width_change < -1 if name.startswith("Re-entrant") else width_change > 0.5
+    elif name == "Compliant motion inverter":
+        assert ux[end].mean() < -1
+        assert ux[(x > 400) & (y < 0)].mean() > 1
+    elif name == "Bimetal thermal actuator":
+        assert uz[end].mean() < -20
+        model["structural"]["regionExpansion"] = model["structural"]["expansion"]
+        matched = calculate(project=model, solve=True)
+        assert abs(np.asarray(matched["displacementNm"])[end, 2].mean()) < 1000
+    elif name == "Folded flexure stage":
+        assert ux[end].mean() < -0.3
+        assert abs(uy[end].mean()) < 0.01 * abs(ux[end].mean())
+    elif name == "Chiral rotor lattice":
+        rotations = []
+        for i, body in enumerate(model["items"], 1):
+            if body["name"].startswith("Rotor"):
+                nodes = np.unique(cells[labels == i])
+                radius = (x + 1j * y)[nodes]
+                rotations.append(np.vdot(radius - radius.mean(), (ux + 1j * uy)[nodes]).imag)
+        assert np.sign(rotations).tolist() == [-1, 1, 1, -1]
+    elif name == "Aircraft wing box":
+        assert uz[end & (y > 0)].mean() > uz[end & (y < 0)].mean() > 20
+    else:
+        mass = sum(result["volumes"]) * 1e-18 * model["solid"]["density"]
+        assert metrics["Clamp reaction (N)"] == pytest.approx(mass * model["solid"]["acceleration"])
+        assert ux[end].mean() < 0
+
+    scale = entry["visualization"]["plots"]["solution"]["deformation_scale"]
+    rest, shown = points[cells], (points + scale * delta)[cells]
+    ratio = np.linalg.det(shown[:, 1:] - shown[:, :1]) / np.linalg.det(rest[:, 1:] - rest[:, :1])
+    assert np.all(ratio > 0)
+
+
+@pytest.mark.parametrize(
+    "name, axis, metric",
+    [
+        ("Contaminant breakthrough filter", 0, "Peak Tracer at +X (1)"),
+        ("Pulsed hot-spot detector", 2, "Top surface peak (K)"),
+    ],
+)
+def test_transient_face_readouts(name, axis, metric):
+    """Compare the study readout to the last animation frame on the observation face."""
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    result = calculate(project=entry["model"], solve=True)
+    coordinates = np.asarray(result["points"])[:, axis]
+    frames = np.asarray(result["timeline"]["samples"][0])
+    face = np.isclose(coordinates, coordinates.max())
+    peak = dict(result["metrics"])[metric]
+    assert peak == pytest.approx(frames[-1, face].max())
+    assert frames[0, face].max() < peak < frames[-1].max()

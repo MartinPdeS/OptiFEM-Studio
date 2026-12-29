@@ -71,6 +71,74 @@ behavior at low Reynolds number. It does not establish accuracy for
 developed turbulence. Inspect divergence and balance as well as the final
 relative update.
 
+How far do the jaws move?
+-------------------------
+
+Open **MEMS microgripper**, choose **Solve** and look along Z. Play
+**Deformation**. The orange end of each arm moves toward the other jaw.
+Switch to **True scale** to see how little the silicon actually deflects.
+
+In **Physics**, the drive applies −20 mN along X, distributed uniformly
+through the shuttle. The two anchor ends are fixed. On the gallery mesh
+the shuttle travels 0.151 µm and the gap closes by 1.33 µm, giving a
+travel gain of about 8.85. Studio averages displacement over the volume
+of each jaw and projects the relative displacement along the line joining
+their original centers. The gain divides this closure by the magnitude
+of the mean shuttle travel along the drive axis.
+
+Open **Gripper hinge thickness** in **Studies**. Both hinges use the
+same width parameter. Compare closure and peak von Mises stress over
+the seven widths. Inspect the hinge roots on a finer mesh before drawing
+conclusions about peak stress. The model describes free travel up to
+contact. It does not calculate the gripping force on a workpiece.
+
+Which lattice narrows under compression?
+-----------------------------------------
+
+.. list-table::
+   :widths: 50 50
+   :header-rows: 1
+
+   * - Re-entrant auxetic lattice
+     - Conventional honeycomb
+   * - .. image:: ../../examples/reentrant-lattice/time.webp
+          :alt: Re-entrant cells contract across the compression direction
+     - .. image:: ../../examples/honeycomb-reference/time.webp
+          :alt: Conventional honeycomb widens across the compression direction
+
+Apply the same −0.1 MPa traction at the right edge of each lattice.
+Look along Z and follow the upper and lower rows. The inward knees
+bring those rows closer together. Outward knees move them apart.
+Compare the direction of motion. The loaded areas and display
+magnifications differ between the two structures.
+
+In **Chiral rotor lattice**, the arms connect away from the hub centers.
+Follow the corners of neighboring hubs to see opposite rotations.
+In **Compliant motion inverter**, compression of the upper pad drives
+the lower pad outward. The flexure at the root acts as the pivot.
+
+What moves the carriage?
+------------------------
+
+* **Folded flexure stage** uses mirrored springs to guide the carriage.
+  In **Folded spring width**, vary all four beams together.
+* **MEMS accelerometer** applies a static inertial force density opposite
+  the base acceleration. At 1,000 standard gravities the proof mass moves
+  about 15 nm along negative X. This is a static sensitivity estimate.
+* **Aircraft wing box** applies 80 kPa of upward traction to the top
+  skin. Compare tip motion above the front and rear spars, then change
+  the rear spar thickness in **Wing box rear spar**.
+* **Bimetal thermal actuator** bonds a brass facing to a steel backing.
+  Both layers share an effective elastic modulus. Their thermal expansion
+  coefficients differ. Set **Region expansion** to 12 µm/(m·K) to match
+  the backing and observe how much bending remains.
+
+**Freestanding parts** uses small-strain elasticity on the drawn bodies.
+A connected face joins adjacent bodies and empty gaps carry no load.
+Each component must have a load path to the fixed plane. Face traction
+acts only on material at the outermost plane. Magnified animations
+interpolate a static solution. They do not model vibration or contact.
+
 How does compression produce twist?
 ------------------------------------
 

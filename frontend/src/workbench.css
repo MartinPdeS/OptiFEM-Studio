@@ -993,6 +993,12 @@ label.number > div > input:not([type="checkbox"]) {
 [data-results] .overlays {padding-left:6px;border-left:1px solid var(--line)}
 .work2 .plots[hidden] {display:none}
 .work2 .stage > .field-lab {flex:1; min-height:0; height:auto; min-width:0; background:var(--area)}
+.field-lab > .viewport-tools:has([data-axis]) {
+  align-self:flex-start;
+  margin-inline:10px;
+  max-width:calc(100% - 20px);
+  flex-wrap:wrap;
+}
 .field-lab .lab-tools {order:3; border-top:1px solid var(--line); padding:4px 8px; background:var(--panel); gap:5px}
 .field-lab .lab-tools button {border:none}
 .field-lab .lab-tools button[aria-pressed=true] {background:var(--tint);color:var(--accent)}

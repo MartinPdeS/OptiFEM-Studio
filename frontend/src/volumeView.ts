@@ -163,7 +163,7 @@ export function volumeFigure(
   const layers = p.items.filter((s) => s.op === "layer");
   const tints = view === "Solids" ? geometryColors(p) : undefined;
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
-  const deformObjects = view === "Deformation" && layers.length > 0;
+  const deformObjects = view === "Deformation" && layers.length > 0 && p.structural?.regionExpansion === undefined;
   const showShell = view === "Wavefield" || (view === "Streamlines" ? options.ghost !== false :
     (view === "Slice" || view === "Isosurface") && options.ghost);
   let contextShell;

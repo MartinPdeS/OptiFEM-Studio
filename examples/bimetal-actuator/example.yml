@@ -1,0 +1,142 @@
+name: Bimetal thermal actuator
+category: Mechanics
+description: Heat a bonded brass and steel strip from within. Compare its curvature
+  with a matched-expansion strip at the same temperature. Both layers use a common
+  effective elastic modulus.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Bimetal thermal actuator
+  size_micrometers:
+  - 8000
+  - 1600
+  - 400
+  grid:
+  - 28
+  - 6
+  - 6
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 48
+    volumetric_heat_source: 200000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Brass facing
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 100.0
+    size_micrometers:
+    - 8000
+    - 1600
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 110
+      volumetric_heat_source: 200000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: x_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  structural:
+    young: 130
+    poisson: 0.3
+    clamp: x_min
+    expansion: 12
+    region_expansion: 19
+schema_version: 2
+catalog_order: 244
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.3
+      - -1
+      - 0.27
+      up: z
+      zoom: 1.12
+      deformation_scale: 32
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  - Temperature
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 27265
+    tolerance: 817.95
+  - name: Peak temperature (K)
+    expected: 374.22
+    tolerance: 0.3
+studies:
+- id: bimetal-mismatch
+  hint: Vary the facing expansion around the steel value of 12 µm/(m·K). Compare bending
+    and thermal stress.
+  order: 60
+  plan:
+    version: 1
+    title: Thermal expansion mismatch
+    method: Sweep
+    axes:
+    - key: Region expansion
+      low: 8
+      high: 24
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Region expansion
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Region expansion
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Region expansion
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Region expansion
+      y: Peak von Mises (MPa)
+    layout: Grid

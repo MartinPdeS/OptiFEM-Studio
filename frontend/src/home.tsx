@@ -55,6 +55,9 @@ const starters = studyExamples.map((study) => ({
 }));
 
 const featured = [
+  "SiC traction inverter module",
+  "Pin-fin microchannel cold plate",
+  "Multilayer ceramic chip capacitor",
   "Three-port junction",
   "Turning microchannel",
   "Compression twist coupling",

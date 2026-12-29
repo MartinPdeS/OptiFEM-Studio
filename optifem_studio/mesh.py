@@ -53,6 +53,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     base_target = max(spacing) * (1 if mode == "wave" else 0.8)
     targets = []
     caps = {}
+    profiles = []
     for i, s in enumerate(solids):
         name = str(i)
         center = triple(values=s["center"])
@@ -90,6 +91,8 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 if vertices.ndim != 2 or vertices.shape[1] != 2 or not 3 <= len(vertices) <= 32 or not np.all(abs(vertices) <= 0.5):
                     raise ValueError("Use 3–32 polygon vertices in the normalized footprint.")
                 polygon = (center[:2] + (2 * vertices * radii[:2]) @ rotation[:2, :2].T) * 1e-6
+                if lower[2] == -size[2] / 2 and upper[2] == size[2] / 2:
+                    profiles.append(polygon)
             sample.add_footprint(name, lower * 1e-6, upper * 1e-6, polygon)
             caps[i] = (lower[2], upper[2])
             planes.extend(z * 1e-6 for z in caps[i] if abs(z) < size[2] / 2)
@@ -111,6 +114,40 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         targets.append(float(target))
         if target:
             sample.refine_region(name, target * 1e-6, 0)
+    if (
+        mode == "solid" and project.get("solid", {}).get("freestanding")
+        and profiles and len(profiles) == len(solids) and all(s["op"] == "layer" for s in solids)
+    ):
+        # Sweep a conforming section for through-cut profiles. A sampled volume
+        # can lose narrow ligaments or join opposite sides of a slot.
+        from OptiFEM.core.planar import fill_planar
+
+        limit = budget // (3 * int(grid[2]))
+        pitch = min(*targets, *spacing[:2]) * 1e-6
+        nodes, segments, seeds = {}, set(), {}
+        for i, outline in enumerate(profiles):
+            # A point just inside the first edge works even for concave profiles.
+            edges = np.roll(outline, -1, axis=0) - outline
+            signed = np.sum(outline[:, 0] * edges[:, 1] - outline[:, 1] * edges[:, 0])
+            inward = np.array([-edges[0, 1], edges[0, 0]]) * np.sign(signed)
+            seeds[str(i)] = outline[:2].mean(axis=0) + inward * 1e-5
+            ids = []
+            for start, edge in zip(outline, edges):
+                count = max(1, int(np.ceil(np.linalg.norm(edge) / pitch - 1e-8)))
+                if count > limit or len(nodes) > limit:
+                    raise ValueError("Increase the spacing of the extruded profiles.")
+                for point in start + np.arange(count)[:, None] * edge / count:
+                    key = tuple(np.round(point, 14))
+                    ids.append(nodes.setdefault(key, len(nodes)))
+            segments.update(tuple(sorted(pair)) for pair in zip(ids, ids[1:] + ids[:1]))
+        xy, triangles, labels = fill_planar(
+            points=list(nodes), segments=sorted(segments), regions=seeds, spacing=pitch, max_cells=limit
+        )
+        heights = np.linspace(-size[2] / 2, size[2] / 2, grid[2] + 1) * 1e-6
+        stack = OptiFEM.TetrahedralMesh.extrude(
+            points=xy, triangles=triangles, heights=heights, labels=labels, names=list(seeds)
+        )
+        return FunctionSpace(points=stack.points, cells=stack.cells), 1 << stack.labels, caps, targets
     if scalar and features and caps:
         # Keep thin extrusions and gaps between caps resolved in z only.
         # Subdivide consecutive intervals to avoid extra cuts near shared ends.

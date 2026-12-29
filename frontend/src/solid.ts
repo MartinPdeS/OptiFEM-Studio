@@ -40,7 +40,7 @@ export type Volume = {
   portFaces?: string[];
   portPatches?:Record<string,string>;
   fluid?: {timeTolerance?:number;buoyancy?:{capacity:number;conductivity:number;expansion:number;hot:number;cold:number;tolerance:number};inlet:string; outlet:string|null; model:keyof typeof closures; density:number; speed:number; viscosity:number; scale:number; drag:number; steps:number; duration:number};
-  solid?: {modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
+  solid?: {freestanding?:boolean;drive?:{body:string;force:number;gauge?:string[]};acceleration?:number;density?:number;modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
   format: 3;
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
@@ -50,7 +50,7 @@ export type Volume = {
   deposition?:{shape:Vec;samples:number[];watts:number};
   bisections?: {mesh:string; cells:number[] | "all"; metric?:number[][]}[];
   ac?: {frequency:number; lossTangent:number};
-  structural?: {pressure?:number; loadedFace?:string; young:number; poisson:number; expansion:number; clamp:string};
+  structural?: {regionExpansion?:number;pressure?:number; loadedFace?:string; young:number; poisson:number; expansion:number; clamp:string};
   transient?: { duration:number; steps:number; initial:number };
   feedback?: number;
   irradiance?: number;
@@ -156,7 +156,7 @@ export type VolumeResult = {
 };
 export const physics = {
   fluid: "3D fluid flow",
-  solid: "Finite strain and contact",
+  solid: "Solid mechanics",
   heat: "Heat transfer",
   static: "Electrostatics",
   current: "DC conduction",
@@ -299,6 +299,12 @@ export function parseVolume(input: unknown): Volume {
       ![s.young,s.poisson,s.contrast,s.steps,s.traction,s.gap,s.penalty].every(Number.isFinite) ||
       !Number.isInteger(s.steps) || s.steps<1 || s.steps>100 || s.young<=0 || s.contrast<=0 || s.gap<0 || s.penalty<=0 || s.poisson<-.99 || s.poisson>.49))
     throw Error("Invalid solid settings.");
+  if (s && ((s.freestanding !== undefined && typeof s.freestanding !== "boolean") ||
+      (s.freestanding && (s.stop || s.modalDensity !== undefined)) ||
+      (s.drive && (!s.freestanding || typeof s.drive.body !== "string" || !Number.isFinite(s.drive.force) ||
+        (s.drive.gauge && (!Array.isArray(s.drive.gauge) || s.drive.gauge.length !== 2 || !s.drive.gauge.every(n => typeof n === "string"))))) ||
+      (s.acceleration !== undefined && (s.drive || !s.freestanding || !Number.isFinite(s.acceleration) || !Number.isFinite(s.density) || s.density! <= 0))))
+    throw Error("Invalid freestanding load.");
   if (p.featureSizing !== undefined && typeof p.featureSizing !== "boolean") throw Error("Invalid feature sizing.");
   if (p.wallLayers !== undefined) {
     const wall = p.wallLayers;
@@ -363,7 +369,7 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Invalid element refinement history.");
   if (p.structural !== undefined) {
     const s = p.structural;
-    if (!s || ![s.young,s.poisson,s.expansion].every(Number.isFinite) || s.young <= 0 ||
+    if (!s || (s.regionExpansion !== undefined && !Number.isFinite(s.regionExpansion)) || ![s.young,s.poisson,s.expansion].every(Number.isFinite) || s.young <= 0 ||
         s.poisson <= -1 || s.poisson >= 0.5 || !/^[xyz]_(min|max)$/.test(s.clamp))
       throw Error("Invalid thermal expansion settings.");
   }

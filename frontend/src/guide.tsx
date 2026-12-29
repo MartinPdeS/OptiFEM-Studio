@@ -78,7 +78,10 @@ export function equationRows(model: Project | Volume) {
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
     const ac = model.format === 3 && model.ac;
     if (model.format===3 && model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
-    if (model.format===3 && model.physics==="solid") rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
+    if (model.format===3 && model.physics==="solid") {
+      if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
+      else rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
+    }
     if (current) rows.push(ac ? ["current", "AC conduction", "∇·[(σ + ωε tan δ + iωε)∇V] = 0"] : ["current", "DC conduction", "∇·(σ∇V) = 0"]);
     if (electrostatic) rows.push(["static", "Electrostatics", "∇·(ε∇V) = 0"]);
     if (optical) {

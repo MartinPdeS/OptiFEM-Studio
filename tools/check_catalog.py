@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from time import perf_counter
 import numpy as np
 from fastapi.testclient import TestClient
@@ -30,10 +31,16 @@ report = root / "build" / "catalog.json"
 report.parent.mkdir(exist_ok=True)
 records = []
 catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+previous = library / "validation.json"
+cached = json.loads(previous.read_text()) if "--changed" in sys.argv and previous.exists() else {}
 checks = {}
 for dimension, name, model in models:
     entry = catalog[name]
     spec = entry["validation"]
+    fingerprint = digest([entry["model"], spec, entry["visualization"]])
+    if cached.get(name) == {"inputs": fingerprint, "error": None}:
+        checks[name] = cached[name]
+        continue
     start = perf_counter()
     error = None
     try:
@@ -66,7 +73,6 @@ for dimension, name, model in models:
                     raise ValueError(f"{check['name']} outside tolerance: {measured}")
     except Exception as exception:
         error = f"{type(exception).__name__} {exception}"
-    fingerprint = digest([entry["model"], spec, entry["visualization"]])
     checks[name] = {"inputs": fingerprint, "error": error}
     records.append(dict(dimension=dimension, name=name, seconds=perf_counter() - start, error=error))
     report.write_text(json.dumps(records, indent=2), encoding="utf-8")

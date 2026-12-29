@@ -1,0 +1,347 @@
+name: Folded flexure stage
+category: Mechanics
+description: Push the carriage along X. Two mirrored folded springs accommodate the
+  stroke while resisting lateral drift and yaw.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Folded flexure stage
+  size_micrometers:
+  - 1000
+  - 1000
+  - 60
+  grid:
+  - 24
+  - 24
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Carriage
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 300.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 400
+    - 280
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -390.0
+    - 100.0
+    - 0.0
+    size_micrometers:
+    - 220
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - 180 um + beam
+    - ''
+    - ''
+    center_bindings:
+    - -410 um + beam / 2
+    - ''
+    - ''
+  - name: Upper outer spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - 290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - beam
+    - ''
+    - ''
+    center_bindings:
+    - -320 um + beam / 2
+    - ''
+    - ''
+  - name: Upper fold
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -80.0
+    - 470.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 60
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper return spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 140.0
+    - 290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - beam
+    - ''
+    - ''
+    center_bindings:
+    - 160 um - beam / 2
+    - ''
+    - ''
+  - name: Lower anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -390.0
+    - -100.0
+    - 0.0
+    size_micrometers:
+    - 220
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - 180 um + beam
+    - ''
+    - ''
+    center_bindings:
+    - -410 um + beam / 2
+    - ''
+    - ''
+  - name: Lower outer spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - -290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - beam
+    - ''
+    - ''
+    center_bindings:
+    - -320 um + beam / 2
+    - ''
+    - ''
+  - name: Lower fold
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -80.0
+    - -470.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 60
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower return spring
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 140.0
+    - -290.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 300
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - beam
+    - ''
+    - ''
+    center_bindings:
+    - 160 um - beam / 2
+    - ''
+    - ''
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.32
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -0.25
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+  parameters: beam = 40 um
+schema_version: 2
+catalog_order: 245
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Magma
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 260
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 361
+    tolerance: 10.83
+  - name: Clamp reaction (N)
+    expected: 0.0042
+    tolerance: 4.2e-06
+studies:
+- id: stage-beams
+  hint: Change all four beams together. Inspect the trade-off between carriage travel
+    and peak stress.
+  order: 61
+  plan:
+    version: 1
+    title: Folded spring width
+    method: Sweep
+    axes:
+    - key: Parameter · beam
+      low: 28
+      high: 40
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Parameter · beam
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Parameter · beam
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Parameter · beam
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Parameter · beam
+      y: Peak von Mises (MPa)
+    layout: Grid

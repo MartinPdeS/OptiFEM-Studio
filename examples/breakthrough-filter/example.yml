@@ -1,0 +1,205 @@
+name: Contaminant breakthrough filter
+category: Transport
+description: Watch a concentration step travel through staggered reactive beds. Look
+  for contaminant reaching the far end through gaps in the filter.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Tracer
+model:
+  project_format_version: 3
+  name: Contaminant breakthrough filter
+  size_micrometers:
+  - 4
+  - 2
+  - 0.6
+  grid:
+  - 32
+  - 16
+  - 4
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Reactive bed
+    center_micrometers:
+    - -0.875
+    - -0.3125
+    - 0
+    size_micrometers:
+    - 0.5
+    - 1.375
+    - 0.6
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Second bed
+    center_micrometers:
+    - 0.125
+    - 0.3125
+    - 0
+    size_micrometers:
+    - 0.5
+    - 1.375
+    - 0.6
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Third bed
+    center_micrometers:
+    - 1.125
+    - -0.3125
+    - 0
+    size_micrometers:
+    - 0.5
+    - 1.375
+    - 0.6
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.3
+  equations:
+  - name: Tracer
+    unit: '1'
+    diffusion: 2.0e-09
+    reaction: 0
+    source: 0
+    drift:
+    - 0.01
+    - 0
+    - 0
+    coupling:
+    - 0
+    regions:
+      '1':
+        diffusion: 2.0e-09
+        reaction: 22000
+        source: 0
+    faces:
+    - kind: fixed
+      value: 1
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    evolution:
+      duration: 0.00055
+      steps: 40
+schema_version: 2
+catalog_order: 253
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: Tracer
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Viridis
+      direction:
+      - 0.24
+      - -0.58
+      - 1
+      up: z
+      zoom: 1.32
+      opacity: 0.19
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Tracer
+  metrics:
+  - name: Peak Tracer at +X (1)
+    expected: 0.22157
+    tolerance: 0.001
+  - name: Mean Tracer (1)
+    expected: 0.48956
+    tolerance: 0.001
+studies:
+- id: filter-arrival
+  hint: Extend the observation window. Compare the peak outlet concentration with
+    the average across the entire cartridge.
+  order: 68
+  plan:
+    version: 1
+    title: Contaminant arrival
+    method: Sweep
+    axes:
+    - key: Integration duration
+      low: 0.0001
+      high: 0.0007
+      count: 7
+      spacing: Linear
+    metric: Peak Tracer at +X (1)
+    monitors:
+    - Mean Tracer (1)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Integration duration
+      y: Peak Tracer at +X (1)
+      widget: Model
+    - kind: Line
+      x: Integration duration
+      y: Peak Tracer at +X (1)
+    - kind: Line
+      x: Integration duration
+      y: Peak Tracer at +X (1)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Tracer
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Integration duration
+      y: Mean Tracer (1)
+    layout: Grid

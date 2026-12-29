@@ -15,6 +15,10 @@
     "error": null,
     "inputs": "6c7c5ea2ba7704b38f769ecc3c78d51ef8d720df1d3635ed4da0b058614988ef"
   },
+  "Aircraft wing box": {
+    "error": null,
+    "inputs": "bb4115eb32332acdd9e523ce4c68f7b08594c51d32b42bfdf97565c1206312a9"
+  },
   "Annular heater": {
     "error": null,
     "inputs": "e95bdad3c34eef89be2b6b6eec20785ba0636bf6742f5e34c454a25a20651464"
@@ -30,6 +34,10 @@
   "Biaxial guide": {
     "error": null,
     "inputs": "1a5cc44e673bb983876c1c017bf7af3786a29740a06f1bff9d27e49f2eb8ee2c"
+  },
+  "Bimetal thermal actuator": {
+    "error": null,
+    "inputs": "ba8faefc856a1b99a2ea3a0b09ee2d906dd1d95b31ab28109013df767f71b225"
   },
   "Blank volume": {
     "error": null,
@@ -83,9 +91,17 @@
     "error": null,
     "inputs": "5ed4cdcab21f001fbde9b2976318b75bb8c5f411efeca265912227446f18f855"
   },
+  "Chiral rotor lattice": {
+    "error": null,
+    "inputs": "c7fc67ff7ea0b38fc02647f86b0a780fa40e55392d5c51f303d311a24dda4936"
+  },
   "Comb capacitor": {
     "error": null,
     "inputs": "4c97ee21e49114eab60cabc5dafbef29b7bf26c34ffc2edc029deb3fd2a37982"
+  },
+  "Compliant motion inverter": {
+    "error": null,
+    "inputs": "75f46b788f0db9b3cf07d9fe6bb920d9dd328f858fb455ecedbe0c7e736828bb"
   },
   "Compression twist coupling": {
     "error": null,
@@ -99,9 +115,17 @@
     "error": null,
     "inputs": "7e8a8ae78bf0e2b226b8b2c219e0cdd05f8005e322edf2e986ab9a67610f7c9b"
   },
+  "Contaminant breakthrough filter": {
+    "error": null,
+    "inputs": "8246d9198410d988c6d14261b2b3b67c4fad42acbb7270b7ffbee58d66c61511"
+  },
   "Convection cooling": {
     "error": null,
     "inputs": "ed3a8787799aa1c872a1ebbc489373f21f92f5b719fb49565d289c1c54129c01"
+  },
+  "Conventional honeycomb": {
+    "error": null,
+    "inputs": "000540d28f8a8e38255f52eacc02d013ffa8095ee1a0abd5369fa0136b7de118"
   },
   "Coolant filter fouling": {
     "error": null,
@@ -215,6 +239,14 @@
     "error": null,
     "inputs": "205ef674a6fec003a3f6346484595383bb08a1db2677a6cf905939a8fd226b72"
   },
+  "Folded flexure stage": {
+    "error": null,
+    "inputs": "24becba2c4513eaa542f91a7543910fe2ce8dd82a32746dc3d55dedd3a290817"
+  },
+  "Four-port waveguide crossing": {
+    "error": null,
+    "inputs": "3a6753cabe76565df0f6e0679f37d47fbd447f52f249ca1c8e35e08772d6949b"
+  },
   "Fuse link": {
     "error": null,
     "inputs": "87308e8afae430ecf6e135ad3278b358f6f1c27673e69cfcc9dc71edafa1b892"
@@ -222,6 +254,10 @@
   "Graded-index fiber": {
     "error": null,
     "inputs": "ce9627756d849fd58d7087c6eed086d58da42c640094a2af6c84c9765d0749b2"
+  },
+  "Guarded plate capacitor": {
+    "error": null,
+    "inputs": "a41b240c5c8e127dd0acaa86e3909c8133b31619ece7f5278418093bca418f3e"
   },
   "Heat capacity race": {
     "error": null,
@@ -287,6 +323,14 @@
     "error": null,
     "inputs": "82a252010a622d65a5b7c45d90763d6fff192d6487a52ba312863f2cac5ab2aa"
   },
+  "MEMS accelerometer": {
+    "error": null,
+    "inputs": "9b78b2e30a20a1b10aa3351e93cd3794a44d5a9f8bfd4e6c343a2d44d7519185"
+  },
+  "MEMS microgripper": {
+    "error": null,
+    "inputs": "7a3f367527f32700d45ca16b5ad527670a36752d9beae8a887bfed917ad6dd6c"
+  },
   "MEMS pressure switch": {
     "error": null,
     "inputs": "eb141abe1cc8cc664d974e2c2f5376db0ad03d2ce79e87c9745009a285110e8e"
@@ -299,9 +343,21 @@
     "error": null,
     "inputs": "3f18e3a75838d1076e26d5fa3bf00aa2348c1061fec2cecf27a38f03582a7a9c"
   },
+  "Microfluidic gradient generator": {
+    "error": null,
+    "inputs": "e2e41dcffa3d805a17bca6c6db147f05bda040868c55b3e9a850374fea2aad62"
+  },
+  "Microwave interference shield": {
+    "error": null,
+    "inputs": "a10931fbca9489f555468f66992313023e4497cb39d3bfc2f7ca3a587da89ab8"
+  },
   "Mie sphere": {
     "error": null,
     "inputs": "a6ee2a90808aca8f887500d984e8a469cbd01641995fbca0bd56db0539fb3f0a"
+  },
+  "Multilayer ceramic chip capacitor": {
+    "error": null,
+    "inputs": "001807f3c2265882fa35209e3b396f31ba9050ec0b9a79d07fe7b317fffcd3c3"
   },
   "Nitride at 780 nm": {
     "error": null,
@@ -351,6 +407,10 @@
     "error": null,
     "inputs": "e098b4f1a25dc56f57a832ada2a43ed9af61e5ad39ccb23cf8b04d530289cbba"
   },
+  "Pin-fin microchannel cold plate": {
+    "error": null,
+    "inputs": "27e2a12e65873e0f90165ffb85bcf4f522a581511b21f158caca59a4b5db0344"
+  },
   "Plasmonic nanorod dimer": {
     "error": null,
     "inputs": "b9b59f5eac9b3cd27eec4eb9d305723a2e49bca5190806cd19a9cf52ca7e48ec"
@@ -367,6 +427,10 @@
     "error": null,
     "inputs": "a5e21b36c68a1e47ef91f5d3810398cc49fcb9d1ee4b79bb886513ae57ad7086"
   },
+  "Pulsed hot-spot detector": {
+    "error": null,
+    "inputs": "702d46123d49e6c1669b96b1a6a25e8d257288ed358c9726481254968024124e"
+  },
   "Push-pull modulator": {
     "error": null,
     "inputs": "a67c71a3a82e5bcf712dbd6ae2ce07600d31ad760a6e0a33c8149e4bb5df89db"
@@ -374,6 +438,10 @@
   "Quadrupole electrodes": {
     "error": null,
     "inputs": "b4ad615ae93a6eb96763afc6c0d9ced364314f62ff376ccabf86e575162ac150"
+  },
+  "Re-entrant auxetic lattice": {
+    "error": null,
+    "inputs": "e5b08d01bc6c49baf9adf60b7b6288eda0d6d0aa926d196d7d928f90ef88d73c"
   },
   "Reactive screen": {
     "error": null,
@@ -422,6 +490,10 @@
   "Seven-core fiber": {
     "error": null,
     "inputs": "26314a2a69c237c5242d3f0cf0522da977e6412af0c2a107b04e5e26ec67924c"
+  },
+  "SiC traction inverter module": {
+    "error": null,
+    "inputs": "07e92f3840bd7d20ec03e28fbb7847cca59003be64542c0a3a949bb997a427c3"
   },
   "Silicon strip": {
     "error": null,

@@ -260,7 +260,7 @@ export function VolumePhysics({ state }: { state: Props }) {
           </Group>
         )}
         {!p.transient && ["heat","joule"].includes(p.physics) && (p.structural || p.topology) && (
-          <Group name="Mechanical settings" help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
+          <Group name="Mechanical settings" help="Elastic stiffness is uniform. Expansion can differ inside drawn regions. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
             {p.topology && <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
               expansion(d,enabled);
             })}/>}
@@ -269,6 +269,15 @@ export function VolumePhysics({ state }: { state: Props }) {
               <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
               <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
               <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>
+              {p.items.length > 0 && <>
+                <Check label="Separate region expansion" value={p.structural.regionExpansion !== undefined}
+                  onChange={enabled=>edit(d=>{
+                    if (enabled) d.structural!.regionExpansion=d.structural!.expansion;
+                    else delete d.structural!.regionExpansion;
+                  })}/>
+                {p.structural.regionExpansion !== undefined && <NumberBox label="Region expansion" unit="µm/(m·K)"
+                  value={p.structural.regionExpansion} onChange={v=>edit(d=>d.structural!.regionExpansion=v)}/>}
+              </>}
               <Check label="Face pressure" value={p.structural.pressure !== undefined} onChange={enabled => edit(d => {
                 const solid = d.structural!;
                 if (enabled) {

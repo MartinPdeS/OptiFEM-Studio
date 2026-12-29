@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Open a six-switch traction inverter, a pin-fin cold plate or a multilayer chip capacitor from the featured gallery. Inspect the solved fields and sweep one operating condition in each system.
+- Improve the framing and colour contrast of six engineering previews.
+
+- Explore a four-port crossing, microwave shield, gradient generator, reactive filter, guarded capacitor and buried hot spot. Each example includes an animated preview and a seven-point study.
+
+- Explore nine animated mechanical examples and eight studies, including a MEMS gripper, an accelerometer, a bimetal actuator and a comparison of conventional and auxetic honeycombs.
+- Solve freestanding elastic parts with face traction, distributed drive force or base acceleration. Measure jaw closure and travel gain or assign separate thermal expansion coefficients to bonded layers.
+- Keep the Surface and 3D paths toolbars compact on narrow and wide plots.
+
 ## [0.40.0] - 2026-12-29
 
 - Save PNG images from the Export menu in 2D and 3D, including Surface and 3D paths in planar projects. Export animations as looping GIFs or videos with independent frame rates from 5 to 30 fps. Video export uses MP4 or WebM depending on browser support.

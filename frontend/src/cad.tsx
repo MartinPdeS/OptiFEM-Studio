@@ -469,12 +469,19 @@ export function Cad(props: Props) {
         layer.position.z = (p.size[2] + depth) / 2;
         scene.add(layer);
       }
+      if (solid && (solid.drive || solid.acceleration !== undefined)) {
+        const axis = "xyz".indexOf(solid.face[0]);
+        const origin = p.items.find(s => s.name === solid.drive?.body)?.center ?? [0,0,0];
+        const sign = Math.sign(solid.drive?.force ?? -solid.acceleration!) * (solid.face.endsWith("max") ? 1 : -1);
+        if (sign) scene.add(new T.ArrowHelper(new T.Vector3().setComponent(axis,sign),
+          new T.Vector3(...origin),size*.2,0xf1a855,size*.05,size*.04));
+      }
       names.forEach((name, j) => {
         const axis = Math.floor(j / 2),
           sign = j % 2 ? -1 : 1;
         const assignedContacts = contacts(p).filter((k) => boundary(p, k) === name);
         const key = assignedContacts.includes(contact) ? contact : assignedContacts[0];
-        const driven = name===ports?.[0] || (fluid?.buoyancy?name==="x_min":name===fluid?.inlet) || name===solid?.face;
+        const driven = name===ports?.[0] || (fluid?.buoyancy?name==="x_min":name===fluid?.inlet) || (name===solid?.face && !solid.drive && solid.acceleration === undefined);
         const active = ports ? ports.includes(name) : fluid ? driven || name===(fluid.buoyancy?"x_max":fluid.outlet) :
           solid ? driven || name===solid.clamp : p.physics === "scattering" ? false : wave ? axis === 2 : !!key;
         if (!plane && !active && name!==solid?.stop) return;

@@ -207,8 +207,14 @@ export function studyInputs(base: Model) {
       axes.push({key:label,unit,value:base.fluid[key],set:(p,n)=>{(p as Volume).fluid![key]=n}});
     }
   }
+  if (base.format===3 && base.structural?.regionExpansion !== undefined)
+    axes.push({key:"Region expansion",unit:"µm/(m·K)",value:base.structural.regionExpansion,set:(p,n)=>{(p as Volume).structural!.regionExpansion=n}});
   if (base.format===3 && !base.equations && base.physics==="solid" && base.solid) {
+    if (base.solid.drive) axes.push({key:"Drive force",unit:"mN",value:base.solid.drive.force,set:(p,n)=>{(p as Volume).solid!.drive!.force=n}});
+    if (base.solid.acceleration !== undefined) axes.push({key:"Acceleration",unit:"m/s²",value:base.solid.acceleration,set:(p,n)=>{(p as Volume).solid!.acceleration=n}});
     for(const [key,label,unit] of [["traction","Traction","MPa"],["young","Young modulus","GPa"],["poisson","Poisson ratio",""],["gap","Clearance","µm"],["penalty","Penalty","MPa/µm"],["contrast","Region stiffness ratio",""]] as const){
+      if (key==="traction" && (base.solid.drive || base.solid.acceleration!==undefined)) continue;
+      if (key==="contrast" && base.solid.freestanding) continue;
       if ((!base.solid.stop && (key==="gap"||key==="penalty")) || (key==="contrast" && !base.items.length)) continue;
       axes.push({key:label,unit,value:base.solid[key],set:(p,n)=>{(p as Volume).solid![key]=n}});
     }
@@ -264,7 +270,12 @@ export function studyMetrics(base: Model) {
   if(base.format===3&&base.topology)return ["Compliance reduction (%)","Material fraction (%)","Seed gradient max absolute error",
     ...(base.physics==="heat"?["Peak temperature (K)","Thermal compliance (W K)"]:["Peak displacement (nm)","Compliance (J)"])];
   const known: string[] = [];
-  if (base.equations) known.push(...base.equations.map((eq) => "Mean " + eq.name + " (" + eq.unit + ")"));
+  if (base.equations) {
+    for (const eq of base.equations) {
+      known.push(`Mean ${eq.name} (${eq.unit})`);
+      if (base.format === 3 && eq.drift[0] > 0) known.push(`Peak ${eq.name} at +X (${eq.unit})`);
+    }
+  }
   else if (base.format === 3) {
     if (base.physics === "wave"&&!base.guidedMode) known.push("Transmission", "Reflection", "Unreturned power (%)");
     if (base.physics === "wave"&&base.guidedMode) known.push("Transmission", "Reflection", ...(base.portFaces??[]).map(face=>"Outgoing "+face+" (W)"));
@@ -272,13 +283,14 @@ export function studyMetrics(base: Model) {
     if(base.physics==="fluid"&&base.fluid?.timeTolerance)known.push("Accepted steps","Maximum local velocity defect");
     if(base.physics==="fluid"&&base.fluid?.buoyancy)known.push("Coupling residual","Coupling iterations");
     if(base.physics==="solid"&&base.solid?.modalDensity)known.push("Prestressed frequency (Hz)",...(base.solid.traction<0?["Buckling load factor"]:[]));
+    if (base.physics === "solid" && base.solid?.drive) known.push("Drive travel (nm)", ...(base.solid.drive.gauge ? ["Jaw closure (nm)", "Travel gain"] : []));
     if (base.physics === "solid") known.push("Peak displacement (nm)", "Peak von Mises (MPa)", "Clamp reaction (N)", ...(base.solid?.stop?["Stop reaction (N)","Penetration (nm)"]:[]));
     if (base.physics === "scattering") {
       if (base.irradiance !== undefined) known.push("Peak temperature (K)", "Absorbed power (W)");
       known.push("Scattering (µm²)", "Absorption (µm²)", "Extinction (µm²)");
     }
     if (base.transient) {
-      known.push("Final peak temperature (K)", "Peak over time (K)");
+      known.push("Final peak temperature (K)", "Peak over time (K)", "Top surface peak (K)");
       if (base.physics === "heat") known.push("Volumetric source power (W)");
       if(base.media?.some(m=>m.mat.transition)) known.push("Peak liquid fraction");
     } else if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");

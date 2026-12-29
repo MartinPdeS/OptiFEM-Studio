@@ -4,7 +4,7 @@ introduction: |-
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
   photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-  **143 examples and 57 studies** or take your own 2D drawing or 3D model into
+  **161 examples and 74 studies** or take your own 2D drawing or 3D model into
   a parameter study. The open-source
   `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -75,6 +75,9 @@ sections:
       `Thermal cloak <http://127.0.0.1:8050/?study=cloak-design>`__ and
       `Absorbing film <http://127.0.0.1:8050/?study=absorber-design>`__
       open ready-to-run studies with editable objectives and parameter bounds.
+    * `MEMS microgripper <http://127.0.0.1:8050/?volume&example=MEMS%20microgripper>`__
+      converts a short shuttle stroke into inward jaw travel. Sweep both hinge
+      widths in `Gripper hinge thickness <http://127.0.0.1:8050/?study=jaw-gain>`__.
     * `Buoyant cavity <http://127.0.0.1:8050/?volume&example=Buoyant%20cavity>`__
       and `Actuator pushrod <http://127.0.0.1:8050/?volume&example=Actuator%20pushrod>`__
       demonstrate coupled thermal flow and load-dependent vibration.

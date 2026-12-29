@@ -1,0 +1,397 @@
+name: MEMS microgripper
+category: Mechanics
+description: Pull the central shuttle toward the anchors. Two compliant levers close
+  the jaws around an empty gap. Compare jaw travel with drive travel before contact.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: MEMS microgripper
+  size_micrometers:
+  - 1000
+  - 600
+  - 60
+  grid:
+  - 28
+  - 18
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Shuttle
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -335.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 130
+    - 200
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -370.0
+    - 220.0
+    - 0.0
+    size_micrometers:
+    - 260
+    - 100
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper hinge
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -190.0
+    - 220.0
+    - 0.0
+    size_micrometers:
+    - 100
+    - 40
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - ''
+    - hinge
+    - ''
+  - name: Upper rocker
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -90.0
+    - 165.0
+    - 0.0
+    size_micrometers:
+    - 100
+    - 210
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper link
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -205.0
+    - 80.0
+    - 0.0
+    size_micrometers:
+    - 130
+    - 40
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper arm
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 200.0
+    - 220.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper jaw
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 470.0
+    - 162.5
+    - 0.0
+    size_micrometers:
+    - 60
+    - 195
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -370.0
+    - -220.0
+    - 0.0
+    size_micrometers:
+    - 260
+    - 100
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower hinge
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -190.0
+    - -220.0
+    - 0.0
+    size_micrometers:
+    - 100
+    - 40
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+    bindings:
+    - ''
+    - hinge
+    - ''
+  - name: Lower rocker
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -90.0
+    - -165.0
+    - 0.0
+    size_micrometers:
+    - 100
+    - 210
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower link
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -205.0
+    - -80.0
+    - 0.0
+    size_micrometers:
+    - 130
+    - 40
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower arm
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 200.0
+    - -220.0
+    - 0.0
+    size_micrometers:
+    - 480
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower jaw
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 470.0
+    - -162.5
+    - 0.0
+    size_micrometers:
+    - 60
+    - 195
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 169
+    poisson: 0.22
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+    drive:
+      body: Shuttle
+      force_millinewtons: -20
+      gauge:
+      - Upper jaw
+      - Lower jaw
+  parameters: hinge = 40 um
+schema_version: 2
+catalog_order: 241
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Magma
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 70
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 725
+    tolerance: 21.75
+  - name: Clamp reaction (N)
+    expected: 0.02
+    tolerance: 2.0e-05
+  - name: Jaw closure (nm)
+    expected: 1334.46
+    tolerance: 15
+  - name: Travel gain
+    expected: 8.85
+    tolerance: 0.12
+studies:
+- id: jaw-gain
+  hint: Vary both hinges together. Compare jaw closure, drive travel and peak stress
+    at a fixed 20 mN pull.
+  order: 57
+  plan:
+    version: 1
+    title: Gripper hinge thickness
+    method: Sweep
+    axes:
+    - key: Parameter · hinge
+      low: 36
+      high: 48
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Jaw closure (nm)
+    - Drive travel (nm)
+    - Travel gain
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Parameter · hinge
+      y: Jaw closure (nm)
+      widget: Model
+    - kind: Line
+      x: Parameter · hinge
+      y: Jaw closure (nm)
+    - kind: Line
+      x: Parameter · hinge
+      y: Drive travel (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Parameter · hinge
+      y: Peak von Mises (MPa)
+    layout: Grid

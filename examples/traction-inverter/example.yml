@@ -1,0 +1,340 @@
+name: SiC traction inverter module
+category: Thermal
+description: Six silicon carbide switches share a ceramic substrate and cooled copper
+  base. Overload the middle high-side switch during a 100 ms pulse and compare it
+  with its neighbours.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: SiC traction inverter module
+  size_micrometers:
+  - 9600
+  - 6400
+  - 2000
+  grid:
+  - 24
+  - 16
+  - 12
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 0.6
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1600000
+  items:
+  - kind: box
+    name: Copper base
+    center_micrometers:
+    - 0
+    - 0
+    - -650
+    size_micrometers:
+    - 9600
+    - 6400
+    - 700
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 390
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3450000
+    points: []
+  - kind: box
+    name: Ceramic insulator
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 9400
+    - 6200
+    - 600
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3000000
+    points: []
+  - kind: box
+    name: U copper island
+    center_micrometers:
+    - -3000
+    - 0
+    - 450
+    size_micrometers:
+    - 2700
+    - 5600
+    - 300
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 390
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3450000
+    points: []
+  - kind: box
+    name: V copper island
+    center_micrometers:
+    - 0
+    - 0
+    - 450
+    size_micrometers:
+    - 2700
+    - 5600
+    - 300
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 390
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3450000
+    points: []
+  - kind: box
+    name: W copper island
+    center_micrometers:
+    - 3000
+    - 0
+    - 450
+    size_micrometers:
+    - 2700
+    - 5600
+    - 300
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 390
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3450000
+    points: []
+  - kind: box
+    name: U high
+    center_micrometers:
+    - -3000
+    - 1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 10000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  - kind: box
+    name: U low
+    center_micrometers:
+    - -3000
+    - -1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 10000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  - kind: box
+    name: V high
+    center_micrometers:
+    - 0
+    - 1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 17500000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  - kind: box
+    name: V low
+    center_micrometers:
+    - 0
+    - -1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 10000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  - kind: box
+    name: W high
+    center_micrometers:
+    - 3000
+    - 1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 10000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  - kind: box
+    name: W low
+    center_micrometers:
+    - 3000
+    - -1450
+    - 700
+    size_micrometers:
+    - 2000
+    - 2000
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 300
+      volumetric_heat_source: 10000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2200000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 333.15
+  absorbing_layer: 0
+  transient:
+    duration: 100000000
+    steps: 24
+    initial: 333.15
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 256
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Surface
+      axis: 2
+      position: 0.85
+      palette: Inferno
+      direction:
+      - 0.45
+      - -1
+      - 0.88
+      up: z
+      zoom: 1.28
+      cross: false
+      opacity: 0.25
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Volumetric source power (W)
+    expected: 54
+    tolerance: 1.0e-06
+  - name: Peak over time (K)
+    expected: 367.114
+    tolerance: 0.05
+studies:
+- id: inverter-imbalance
+  hint: Five dies dissipate 8 W each. Sweep the sixth from 4 to 16 W and compare the
+    peak die temperature with total loss.
+  order: 71
+  plan:
+    version: 1
+    title: Switch loss imbalance
+    method: Sweep
+    axes:
+    - key: 8 · V high · Heat source
+      low: 5000000000.0
+      high: 20000000000.0
+      count: 7
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 8 · V high · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 8 · V high · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 8 · V high · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 2
+        position: 0.85
+        overlay: false
+    - kind: Line
+      x: 8 · V high · Heat source
+      y: Volumetric source power (W)
+    layout: Grid

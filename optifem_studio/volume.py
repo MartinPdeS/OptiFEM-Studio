@@ -183,6 +183,15 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if bricks > brick_limit:
             raise ValueError(f"Reduce the mesh to {brick_limit:,} bricks including PML.")
     large = cpu_plan or (scalable and backend in ("metal", "cuda"))
+    freestanding = False
+    if mode == "solid" and "solid" in project:
+        controls = project["solid"]
+        if not isinstance(controls, dict) or type(controls.get("freestanding", False)) is not bool:
+            raise ValueError("Check the solid analysis settings.")
+        freestanding = controls.get("freestanding", False)
+        if "drive" in controls or "acceleration" in controls:
+            if not freestanding or ("drive" in controls and "acceleration" in controls):
+                raise ValueError("Choose one load type for freestanding parts.")
     solids = project["items"]
     if not isinstance(solids, list) or len(solids) > 24:
         raise ValueError("Use up to 24 solids.")
@@ -260,6 +269,20 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         labels[mask] = i
     if any(not np.any(labels == i) for i in range(1, len(media))):
         raise ValueError("A region vanished after combining solids. Check overlaps and resolution.")
+
+    if freestanding:
+        # Keep fitted interfaces and remove unused nodes along with the surrounding void.
+        selected = labels > 0
+        if not selected.any():
+            raise ValueError("Draw at least one body for freestanding elasticity.")
+        nodes, connectivity = np.unique(mesh.cells[selected].ravel(), return_inverse=True)
+        mesh = FunctionSpace(points=mesh.points[nodes], cells=connectivity.reshape(-1, 4))
+        labels = labels[selected]
+        points = mesh.points * 1e6
+        centers = centers[selected]
+        physical = physical[selected]
+        if compound:
+            primitive_bits = primitive_bits[selected]
 
     refinement = project.get("bisections", [])
     if not isinstance(refinement, list) or len(refinement) >= REFINEMENT_MAX:
@@ -592,7 +615,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         ):
             raise ValueError("Choose 1–100 increments.")
         if len(mesh.cells) > 40000:
-            raise ValueError("Reduce the direct nonlinear mesh to at most 40,000 tetrahedra.")
+            raise ValueError("Reduce the direct mesh to at most 40,000 tetrahedra.")
         metrics = result["metrics"]
         steps = controls["steps"]
         if mode == "fluid":
@@ -705,7 +728,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 )
         else:
             if progress:
-                progress(stage="Finite strain · load increments and contact")
+                progress(
+                    stage="Freestanding elasticity" if freestanding else "Finite strain · load increments and contact"
+                )
             wall = None
             if controls.get("stop") is not None:
                 wall = (
@@ -715,7 +740,65 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 )
             modulus = _number(value=controls["young"], low=1e-9, high=1e6)
             ratio = _number(value=controls["contrast"], low=1e-6, high=1e6)
-            if "modalDensity" in controls:
+            if freestanding:
+                from OptiFEM import ElasticSolid
+
+                if wall or "modalDensity" in controls:
+                    raise ValueError("Freestanding statics do not include contact or modes.")
+                clamp, face = controls["clamp"], controls["face"]
+                planes = {a + side for a in "xyz" for side in ("_min", "_max")}
+                if face not in planes or clamp not in planes or face == clamp:
+                    raise ValueError("Choose distinct fixed and loaded planes.")
+                solid = ElasticSolid(
+                    space=mesh,
+                    young=modulus * 1e9,
+                    poisson=_number(value=controls["poisson"], low=-0.99, high=0.49),
+                    clamp=clamp,
+                )
+                normal = np.eye(3)["xyz".index(face[0])] * (1 if face.endswith("max") else -1)
+                if "drive" in controls:
+                    drive = controls["drive"]
+                    names = [item["name"] for item in solids if item["op"] == "layer"]
+                    if not isinstance(drive, dict) or names.count(drive.get("body")) != 1:
+                        raise ValueError("Select one uniquely named drive body.")
+                    pad = labels == names.index(drive["body"]) + 1
+                    force = _number(value=drive.get("force"), low=-1e9, high=1e9) * 1e-3
+                    force_density = pad[:, None] * (force * normal / mesh.measures[pad].sum())
+                    response = solid.solve(body_force=force_density)
+                    # Volume-average the linear displacement over each measuring pad.
+                    displacement = response.displacement[mesh.cells].mean(axis=1)
+                    travel = np.average(displacement[pad], axis=0, weights=mesh.measures[pad]) @ normal
+                    metrics.append(["Drive travel (nm)", float(abs(travel) * 1e9)])
+                    gauge = drive.get("gauge")
+                    if gauge is not None:
+                        if (
+                            not isinstance(gauge, list)
+                            or len(gauge) != 2
+                            or gauge[0] == gauge[1]
+                            or any(names.count(n) != 1 for n in gauge)
+                        ):
+                            raise ValueError("Select two distinct jaw bodies.")
+                        locations, shifts = [], []
+                        for name in gauge:
+                            region = labels == names.index(name) + 1
+                            locations.append(np.average(centers[region], axis=0, weights=mesh.measures[region]))
+                            shifts.append(np.average(displacement[region], axis=0, weights=mesh.measures[region]))
+                        axis = locations[1] - locations[0]
+                        if np.linalg.norm(axis) == 0:
+                            raise ValueError("Jaw centers must be separated.")
+                        closure = (shifts[0] - shifts[1]) @ axis / np.linalg.norm(axis)
+                        metrics.append(["Jaw closure (nm)", float(closure * 1e9)])
+                        if travel:
+                            metrics.append(["Travel gain", float(closure / abs(travel))])
+                elif "acceleration" in controls:
+                    acceleration = _number(value=controls["acceleration"], low=-1e9, high=1e9)
+                    density = _number(value=controls.get("density"), low=1e-9, high=1e7)
+                    response = solid.solve(body_force=-density * acceleration * normal)
+                else:
+                    traction = _number(value=controls["traction"], low=-1e6, high=1e6) * 1e6
+                    response = solid.solve(tractions={face: traction * normal})
+                reaction = response.reactions[np.unique(mesh.boundary_facets[mesh.face_indices(name=clamp)])].sum(0)
+            elif "modalDensity" in controls:
                 from OptiFEM.device_physics import prestressed_solid
 
                 if wall:
@@ -820,6 +903,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         for name, unit, values in solved:
             display(name=name, unit=unit, values=values, nodal=True)
         metrics.extend(means)
+        for equation, (name, unit, values) in zip(project["equations"], solved, strict=True):
+            if equation["drift"][0] > 0:
+                outlet = mesh.boundary_facets[mesh.face_indices(name="x_max")]
+                metrics.append([f"Peak {name} at +X ({unit})", float(values[outlet].max())])
         metrics.append(["Relative residual", residual])
         result["studySeconds"] = perf_counter() - started
         return result
@@ -1502,10 +1589,12 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         if deposition is not None:
             display(name="Imported heating", unit="W/m³", values=absorbed)
         display(name="Heat flux", unit="W/m²", values=np.linalg.norm(flux, axis=1), vectors=flux)
+        top = mesh.boundary_facets[mesh.face_indices(name="z_max")]
         metrics.extend(
             [
                 ["Final peak temperature (K)", float(history[-1].max())],
                 ["Peak over time (K)", extrema[1]],
+                ["Top surface peak (K)", float(history[-1, top].max())],
                 ["Max iterations per step", iterations],
             ]
         )
@@ -1664,10 +1753,14 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
                 pressure = _number(value=structural["pressure"], low=-1e6, high=1e6) * 1e6
                 normal = np.eye(3)["xyz".index(face[0])] * (1 if face.endswith("max") else -1)
                 loads[face] = -pressure * normal
+            expansion = _number(value=structural.get("expansion"), low=-1e4, high=1e4)
+            if "regionExpansion" in structural:
+                region = _number(value=structural["regionExpansion"], low=-1e4, high=1e4)
+                expansion = np.where(labels > 0, region, expansion)
             deformation = solid.solve(
                 tractions=loads,
                 temperature_change=thermal.values[mesh.cells].mean(axis=1) - project["temperature"],
-                expansion=_number(value=structural.get("expansion"), low=-1e4, high=1e4) * 1e-6,
+                expansion=expansion * 1e-6,
             )
             motion = deformation.displacement * 1e9
             magnitude = np.linalg.norm(motion, axis=1)

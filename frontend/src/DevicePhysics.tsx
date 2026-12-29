@@ -232,11 +232,38 @@ export function DevicePhysics({ p, edit }: Editor) {
     );
   }
   if (p.physics !== "solid" || !s) return null;
+  const bodies = p.items.filter(item => item.op === "layer").map(item => item.name);
+  const regions = Object.fromEntries(bodies.map(name => [name, name]));
   const free = Object.fromEntries(Object.entries(planes).filter(([k]) => k !== s.clamp));
   return (
     <>
       <Group name="Mechanical analysis">
-        {(!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
+        {!(p.topology || p.complianceLoad) && (bodies.length > 0 || s.freestanding) &&
+          <Check label="Freestanding parts" value={!!s.freestanding}
+            help="Use small-strain elasticity on the drawn parts. Gaps are empty and touching faces are bonded."
+            onChange={enabled => edit(d => {
+              const solid = d.solid!;
+              solid.freestanding = enabled;
+              if (enabled) {
+                solid.stop = null;
+                delete solid.modalDensity;
+              } else {
+                delete solid.drive;
+                delete solid.acceleration;
+                delete solid.density;
+              }
+            })}/>}
+        {s.freestanding && <Choice label="Loading" value={s.drive ? "drive" : s.acceleration !== undefined ? "base" : "traction"}
+          choices={{traction:"Face traction",drive:"Body force",base:"Base acceleration"}}
+          onChange={kind=>edit(d=>{
+            const solid=d.solid!;
+            delete solid.drive;
+            delete solid.acceleration;
+            delete solid.density;
+            if (kind==="drive") solid.drive={body:bodies[0] ?? "",force:1};
+            if (kind==="base") Object.assign(solid,{acceleration:9.80665,density:2330});
+          })}/>}
+        {!s.freestanding && (!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
           <Check
             label="Linear prestress and modes"
             value={s.modalDensity !== undefined}
@@ -279,7 +306,7 @@ export function DevicePhysics({ p, edit }: Editor) {
           }
         />
         <Choice
-          label="Loaded face"
+          label={s.drive || s.acceleration !== undefined ? "Direction" : "Loaded face"}
           value={s.face}
           choices={free}
           onChange={(v) =>
@@ -288,7 +315,20 @@ export function DevicePhysics({ p, edit }: Editor) {
             })
           }
         />
-        <NumberBox
+        {s.drive ? <>
+          <Choice label="Driven body" choices={regions} value={s.drive.body} onChange={v=>edit(d=>d.solid!.drive!.body=v)}/>
+          <NumberBox label="Drive force" unit="mN" value={s.drive.force} onChange={v=>edit(d=>d.solid!.drive!.force=v)}
+            help="Distribute this force uniformly over the driven body. Negative values reverse the selected direction."/>
+          {bodies.length>=2 && <Check label="Measure jaw closure" value={!!s.drive.gauge}
+            help="Project relative mean travel onto the line between the two initial jaw centers."
+            onChange={v=>edit(d=>{if(v)d.solid!.drive!.gauge=bodies.slice(0,2);else delete d.solid!.drive!.gauge;})}/>}
+          {s.drive.gauge?.map((body,i)=><Choice key={i} label={"Jaw "+(i+1)} choices={regions} value={body}
+            onChange={v=>edit(d=>d.solid!.drive!.gauge![i]=v)}/>)}
+        </> : s.acceleration !== undefined ? <>
+          <NumberBox label="Acceleration" unit="m/s²" value={s.acceleration} onChange={v=>edit(d=>d.solid!.acceleration=v)}
+            help="The equivalent static inertial load opposes the imposed base acceleration."/>
+          <NumberBox label="Mass density" unit="kg/m³" min={1e-9} value={s.density!} onChange={v=>edit(d=>d.solid!.density=v)}/>
+        </> : <NumberBox
           label="Traction"
           unit="MPa"
           value={s.traction}
@@ -298,8 +338,8 @@ export function DevicePhysics({ p, edit }: Editor) {
               d.solid!.traction = v;
             })
           }
-        />
-        {!(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
+        />}
+        {!s.freestanding && !(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
           <NumberBox
             label="Load steps"
             min={1}
@@ -314,7 +354,7 @@ export function DevicePhysics({ p, edit }: Editor) {
           />
         )}
       </Group>
-      {(!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (
+      {!s.freestanding && (!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (
         <Group name="Frictionless contact">
           <Choice
             label="Rigid stop"
@@ -411,7 +451,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
     );
   if (!s) return null;
   return (
-    <Group name={s.modalDensity || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group name={s.freestanding || s.modalDensity || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
         label="Young modulus"
         unit="GPa"
@@ -434,6 +474,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           })
         }
       />
+      {s.freestanding ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : <>
       <NumberBox
         label="Region stiffness ratio"
         value={s.contrast}
@@ -447,7 +488,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
       <p className="reading">
         The solid fills the domain. Added bodies are bonded inclusions with the modulus multiplied by this ratio.
         Near incompressibility can cause locking.
-      </p>
+      </p></>}
     </Group>
   );
 }
