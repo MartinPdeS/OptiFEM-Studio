@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Install the locked frontend dependencies in test and coverage jobs so the photonic crystal tests can run on clean runners.
+
 ## [0.42.1] - 2026-12-29
 
 - Keep batch solves from failing on Windows when redirected output cannot display units such as Ω.

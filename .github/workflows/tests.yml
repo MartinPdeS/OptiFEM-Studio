@@ -12,10 +12,15 @@ permissions:
 
 jobs:
   tests:
-    uses: MartinPdeS/MPSActions/.github/workflows/run_tests.yml@v2
-    with:
-      python-versions: '["3.12", "3.13", "3.14"]'
-      install-command: |
-        bash tools/install_engine.sh
-        python -m pip install -e ".[testing]"
-      test-command: python -m pytest -q
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tests
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pytest -q

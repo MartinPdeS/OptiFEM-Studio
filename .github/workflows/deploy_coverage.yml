@@ -9,17 +9,23 @@ permissions:
   contents: read
 
 jobs:
-  engine:
-    uses: ./.github/workflows/engine.yml
   coverage:
-    needs: engine
+    runs-on: ubuntu-latest
     if: github.event_name == 'push' || (github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]')
     permissions:
       contents: write
       pull-requests: write
-    uses: MartinPdeS/MPSActions/.github/workflows/publish_coverage.yml@v2
-    with:
-      python-version: "3.13"
-      coverage-package: optifem_studio
-    secrets:
-      _GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-tests
+        with:
+          python-version: "3.13"
+      - run: make coverage PYTHON=python
+      - uses: py-cov-action/python-coverage-comment-action@a05be3d2e8a6272d3ef5fb2840ab20368bb2eb71
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINIMUM_GREEN: 90
+          MINIMUM_ORANGE: 50
+          COVERAGE_PATH: .
