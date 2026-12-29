@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-29
+
 - Keep batch solves from failing on Windows when redirected output cannot display units such as Ω.
 - Read catalog files as UTF-8, include PyYAML in the testing extra and stabilize mesh checks on runners with limited available memory.
 
@@ -466,7 +468,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.1...HEAD
+[0.42.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.1
 [0.42.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.0
 [0.41.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.41.0
 [0.40.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.40.0
