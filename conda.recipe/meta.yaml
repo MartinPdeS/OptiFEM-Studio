@@ -1,6 +1,6 @@
 package:
   name: optifem-studio
-  version: "0.37.2"
+  version: "0.37.3"
 
 source:
   path: ..

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.37.3] - 2026-12-29
+
 - Keep saved solver inputs intact when opening projects. The archive reader no longer creates optimization studies from individual solver requests.
 - Document the OptiFEM 0.39.1 requirements for binary study storage, mode expansion and open ports.
 
@@ -418,7 +420,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.37.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.37.3...HEAD
+[0.37.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.3
 [0.37.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.2
 [0.37.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.1
 [0.37.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.0
