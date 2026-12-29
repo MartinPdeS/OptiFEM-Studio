@@ -30,12 +30,14 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
     if(mode)residuals.push([mode[1],Number(value)]);
   }
   if(relative) residuals.push(["Relative",Number(relative[1])]);
+  else if(data.verification?.checks["relative residual"])
+    residuals.push(["Relative",data.verification.checks["relative residual"].value]);
   if ("volumes" in data && data.networkCheck) {
     const network = data.networkCheck;
     if (network.reverseResidual !== undefined) residuals.push(["Reverse", network.reverseResidual]);
-    checks.push({label:"Port reciprocity",value:network.reciprocity.toExponential(2),pass:network.reciprocity<=1e-3});
+    checks.push({label:"Port reciprocity",value:network.reciprocity.toExponential(2),pass:network.reciprocity>=0 && network.reciprocity<=1e-3});
     const defect = network.lossless ? network.defect : network.excess;
-    checks.push({label:network.lossless?"Coherent power defect":"Excess outgoing power",value:(100*defect).toPrecision(3)+"%",pass:defect<=1e-3});
+    checks.push({label:network.lossless?"Coherent power defect":"Excess outgoing power",value:(100*defect).toPrecision(3)+"%",pass:defect>=0 && defect<=1e-3});
   }
   for(const [name,value] of residuals)
     checks.push({label:name+" residual",value:value.toExponential(2),pass:Number.isFinite(value)&&value>=0&&value<=1e-6});
@@ -53,22 +55,46 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   const supported = !!study && study.history.length >= 3 && Number.isFinite(study.tolerance) && study.tolerance > 0
     && study.history.every(row => Number.isFinite(row.value) && Number.isSafeInteger(row.elements) && row.elements > 0)
     && last.every(row => row.change != null && row.change >= 0 && row.change <= study.tolerance)
-    && (!time || (time.change >= 0 && time.change <= study.tolerance));
+    && (!time || (study.temporal?.length===1 && time.change >= 0 && time.change <= study.tolerance));
   const failed=findings>0||checks.some(c=>!c.pass);
-  const complete=residuals.length>0&&boundaries.length>0&&balances.some(([,v])=>v!==undefined);
-  const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":complete?"Passed":"Partial";
+  // Eigenmodes have no injected power. A two-port test already checks the power budget.
+  const network="volumes" in data && data.networkCheck;
+  const eigenmode="phasors" in data && !!data.phasors?.length;
+  const ports="volumes" in data && (data.ports || data.modal);
+  const fixedValues=!!(data.scaledResidual && Object.keys(data.scaledResidual).length) ||
+    data.heatImbalance!==undefined || data.currentImbalance!==undefined || data.chargeImbalance!==undefined;
+  const timed=!!data.timeline || ("channel" in data && !!data.channel?.last);
+  const missing = [
+    !residuals.length && "solver residual",
+    fixedValues && !boundaries.length && "boundary values",
+    !network && (!eigenmode || fixedValues) && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
+    timed && !time && "time step comparison",
+  ].filter((value): value is string => !!value);
+  const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
   const mesh = !study ? "No refinement study" : study.passed && !supported ? "Insufficient evidence for the saved mesh target"
     : study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason);
   if(study)checks.push({label:"Refinement · "+study.quantity,value:study.reason,pass:!!study.passed && supported});
-  const missing = [
-    !residuals.length && "solver residual",
-    !boundaries.length && "boundary values",
-    !balances.some(([,v])=>v!==undefined) && "balance",
-  ].filter((value): value is string => !!value);
+  if(time)checks.push({label:"Time step comparison",value:time.change.toPrecision(3)+"% at "+time.steps+" steps",
+    pass:time.change>=0 && time.change<=study!.tolerance && study!.temporal?.length===1});
   const guidance = new Set<string>();
+  const rise=study?.quantity==="Peak above sink (K)" ? study.history.at(-1)?.value : undefined;
+  // Only change the explanation for very small rises. Keep all acceptance criteria intact.
+  if(rise!==undefined && Math.abs(rise)<1e-6 && (status==="Review" || status==="Refine")){
+    const previous=study!.history.at(-2)?.value;
+    const delta=previous===undefined ? "" : " The last two meshes differ by "+Math.abs(previous-rise).toExponential(2)+" K.";
+    guidance.add("Peak temperature rise is "+rise.toExponential(2)+" K."+delta+
+      " If you expected heating, check the source power, units and heated region before refining again.");
+  }
   for (const check of checks) {
     if (check.pass) continue;
-    if(check.label.startsWith("Refinement ·"))continue;
+    if(check.label.startsWith("Refinement ·")){
+      guidance.add(study?.reason==="Increase time steps" || study?.reason==="Time check exceeds budget"
+        ? "Increase the time step count in Solver and repeat the spatial check."
+        : study?.reason==="Level limit reached" ? "Increase Maximum meshes in Mesh and repeat the study. Two consecutive changes must meet the "+study.tolerance+"% target."
+        : "Review the last changes. Refine the smallest features in Mesh and repeat the check for the same quantity.");
+      continue;
+    }
+    if(check.label==="Time step comparison")continue;
     if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
     else if (check.label.endsWith("boundary error")) guidance.add("Inspect prescribed values on shared edges and verify the units of fixed conditions.");
     else if (check.label==="Flow imbalance") guidance.add("Check inlet and outlet clearance. Refine the smallest open gap and compare the fluxes again.");

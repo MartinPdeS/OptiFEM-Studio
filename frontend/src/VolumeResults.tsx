@@ -114,7 +114,7 @@ export function VolumeResults({ state }: { state: Props }) {
                     </>
                   )}
             </InspectorCard>}
-            <ResultCheck data={run.data} warnings={displayedFindings.length} open={()=>inspector.current?.("Checks")}/>
+            <ResultCheck model={run.project} earlier={stale} data={run.data} warnings={displayedFindings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")}/>
             <RunInputs project={run.project} run={run.id}/>
             {result && <InspectorCard title="Solver diagnostics" expanded={false} className="reading3">
                   <div className="metric">

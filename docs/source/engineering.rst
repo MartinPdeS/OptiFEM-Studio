@@ -94,23 +94,26 @@ the value in a design. This comparison tests wavelength sampling only.
 Check a result before using it
 ------------------------------
 
-After a solve **Results → Solution quality** displays a short assessment. Open
-it to review measured quantities and export a verification record.
-**Mesh unchecked** means there is no refinement history. **Refine**
-means the requested change criterion was not met. **Partial** indicates
-missing tests. **Review** flags a failed numerical screen or an open model warning.
+After solving, read **Results → Solution quality**. **Verify solution**
+starts a mesh study for the displayed quantity and target. To choose another
+quantity or target first, open **Verification** in the sidebar. If the run
+needs review, inspect the flagged checks before spending time on refinement.
+
+**Mesh unchecked** means there is no refinement history. **Target not met**
+means the study did not demonstrate convergence. **Incomplete evidence**
+identifies missing tests. **Needs review** flags a failed check or model
+warning. **Selected checks passed** applies only to the reported checks.
+Solve again after changing the inputs to assess the edited model.
 
 For scalar heat and electrical solves, Studio divides the maximum
 absolute free-node residual by the sum of absolute fixed-node reactions
 when available. Solver relative residuals use the solver's own scaling.
 The screening thresholds are 1e-6 for these ratios, 1% for available
 balance defects and 1e-8 K or V for prescribed-node errors.
-**Passed** requires residual, balance and boundary evidence as well
-as a successful mesh study. Studio checks the last two changes and any
-final time comparison against the saved target. Missing checks are
-listed separately. After a successful study, **Improve accuracy**
-proposes half the previous tolerance with a minimum target of 0.001%.
-Check the monitored quantity before running it again.
+Studio checks the last two mesh changes and any final time comparison
+against the saved target. Missing checks are listed separately. After a
+successful study, **Run again** proposes half the previous tolerance with
+a minimum target of 0.001%. Check the monitored quantity before repeating.
 
 A two-port or guided-mode run adds reciprocity and coherent power
 checks. Studio compares the scattering matrix with its transpose and
@@ -125,30 +128,23 @@ error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated
 estimator.
 
-#. Open **Perforated bridge** in 3D and solve. Open **Solution quality** and select
-   **Joule power (W)** under **Adaptive refinement**. Leave the change
-   target at 1% and click **Improve accuracy**.
-#. Reopen the quality panel on the resulting run. Read the value and element
-   count at each step. The updated bridge example gave
-   the following results.
-
-   =============== ========== ========== =======
-   Mesh            Tetrahedra Power (µW) Change
-   =============== ========== ========== =======
-   Baseline            74,866    22.3631       —
-   Local · Bridge     100,970    22.3304  0.147%
-   Global             160,782    22.2985  0.143%
-   =============== ========== ========== =======
-
-#. Inspect the other warnings independently. This run still has elements
-   with quality below 0.1. Repeat with peak temperature selected if that
-   is the quantity that matters for your design.
+#. Open **Perforated bridge** in 3D and solve. Open **Verification** and
+   select **Joule power (W)** under **Mesh convergence**. Leave the change
+   target at 1% and click **Start verification**.
+#. Follow the changes as each mesh completes. The chart shows the target
+   and the table gives the measured values. Cancelling leaves the original
+   solution intact. A completed study adds a run to **Runs**.
+#. Open **Inspect mesh comparison** to compare the original and accepted
+   meshes while both runs are available. **Show refinement indicator**,
+   when available, highlights regions to inspect on the solved model.
+#. Review any remaining warnings independently. Use **Export verification**
+   for a JSON record. Repeat with peak temperature selected if that is the
+   quantity that matters for your design.
 
 .. figure:: _static/solution-quality.png
-   :alt: Perforated bridge results with residuals, conservation and boundary checks
+   :alt: Perforated bridge verification with successive changes in Joule power
 
-   The change in Joule power meets the selected target. A remaining
-   mesh-quality warning keeps the overall assessment at **Review**.
+   In this run the last two changes in Joule power met the 1% target.
 
 For a new 3D study, select **Mesh → Adaptive** before pressing
 **Solve**. Single steady runs monitor peak rise above the sink for heat,

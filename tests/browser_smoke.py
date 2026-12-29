@@ -5,6 +5,7 @@ import csv
 import os
 import gzip
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
@@ -89,7 +90,7 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 55
+    assert cards.count() == 57
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
@@ -1220,7 +1221,7 @@ def test_planar_workspace(*, page):
     page.locator(".home-grid .model").click()
     assert not page.locator("footer .node-count, footer .element-count").count()
     view_controls = page.get_by_role("group", name="Viewport controls")
-    assert view_controls.get_by_role("button", name="Snapshot").count() == 1
+    assert view_controls.get_by_role("button", name="Export", exact=True).count() == 1
     view_controls.get_by_role("button", name="Zoom in").click()
     assert view_controls.get_by_role("button", name="Fit view").inner_text() == "125%"
     view_controls.get_by_role("button", name="Fit view").click()
@@ -1526,7 +1527,8 @@ def test_layered_wavefield(page):
     assert "ΔS" in page.locator(".wave-key").inner_text()
     assert "Scattered |E|²" not in page.locator(".wave-key").inner_text()
     with page.expect_download() as image:
-        page.get_by_role("button", name="Download plot as PNG").click()
+        page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
+        page.get_by_role("button", name="Still image PNG").click()
     assert image.value.path().read_bytes().startswith(b"\x89PNG")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.get_by_label("3D wavefield").is_visible()
@@ -1631,7 +1633,8 @@ def test_split_ring_wavefield(page):
     lab.get_by_role("checkbox", name="Power flow").check()
     assert "V²/m²" in key.inner_text() and "paths" in key.inner_text() and "· 0 paths" not in key.inner_text()
     with page.expect_download() as image:
-        page.get_by_role("button", name="Download plot as PNG").click()
+        page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
+        page.get_by_role("button", name="Still image PNG").click()
     assert image.value.path().read_bytes().startswith(b"\x89PNG")
     page.set_viewport_size({"width": 390, "height": 844})
     assert lab.evaluate("e => e.scrollWidth <= e.clientWidth")
@@ -2131,7 +2134,8 @@ def test_editor_workflows(*, page):
                             page.get_by_label("Three levels").uncheck()
                             page.get_by_label("Close plot settings").click()
             with page.expect_download() as exported:
-                page.get_by_role("button", name="Download plot as PNG").click()
+                page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
+                page.get_by_role("button", name="Still image PNG").click()
             assert exported.value.path().read_bytes().startswith(b"\x89PNG")
             page.get_by_role("button", name="Measure slice region").click()
             page.mouse.move(center_x-45, center_y-30)
@@ -2278,6 +2282,95 @@ def test_picking(*, browser, errors, perspective):
     comb.close()
 
 
+def test_verification_stage_progress(*, page):
+    """Keep the mesh number when a worker sends stages without live measurements."""
+
+    def legacy_worker(socket):
+        server = socket.connect_to_server()
+
+        def progress(payload):
+            if json.loads(payload)["action"]!="refine":
+                server.send(payload)
+                return
+            for stage in ("Mesh 1/4 · Baseline", "Mesh 2/4 · Global", "3D Maxwell · edge assembly and sparse solve"):
+                socket.send(json.dumps({"stage": stage}))
+
+        socket.on_message(progress)
+
+    page.route_web_socket("**/api/run", legacy_worker)
+    page.goto(url + "&example=Photonic%20crystal%20cavity")
+    page.locator(".bar .primary").click()
+    page.get_by_role("button", name="Verification", exact=True).click()
+    panel = page.locator(".verification-workspace")
+    panel.get_by_role("button", name="Start verification").click()
+    panel.get_by_text("Mesh 2 of 4", exact=False).wait_for()
+    panel.get_by_text("3D Maxwell", exact=False).wait_for()
+    assert "0 meshes complete" not in panel.inner_text()
+    assert "This solver reports values" in panel.inner_text()
+    panel.get_by_role("button", name="Cancel verification").click()
+    panel.get_by_text("Verification cancelled.", exact=False).wait_for()
+
+
+def test_maxwell_verification_retry(*, page):
+    """Retry a failed Maxwell refinement with the original target and completed readings intact."""
+    requests = []
+
+    def worker(socket):
+        server = socket.connect_to_server()
+
+        def receive(payload):
+            if json.loads(payload)["action"]!="refine":
+                server.send(payload)
+                return
+            requests.append(json.loads(payload)["project"])
+            if len(requests)>1:
+                server.send(payload)
+                return
+            socket.send(json.dumps({"sample": {"step": "Baseline", "elements": 4608, "value": 0.996247, "change": None}}))
+            socket.send(json.dumps({"stage": "Mesh 2/4 · Global"}))
+            socket.send(json.dumps({"error": "Maxwell matrix_free solve missed tolerance 1e-08"}))
+
+        socket.on_message(receive)
+
+    page.route_web_socket("**/api/run", worker)
+    page.goto(url + "&example=Photonic%20crystal%20cavity")
+    page.locator(".bar .primary").click()
+    page.get_by_role("button", name="Verification", exact=True).click()
+    panel = page.locator(".verification-workspace")
+    panel.get_by_role("button", name="Start verification").click()
+    panel.locator("[role=alert]").first.wait_for()
+    assert "Verification stopped at mesh 2" in panel.inner_text(), panel.inner_text()
+    assert "0.996247" in panel.inner_text()
+    panel.get_by_role("button", name="Retry with Auxiliary GMRES").click()
+    panel.get_by_role("button", name="Run again").wait_for(timeout=90000)
+    assert requests[1]["model"]["linearSolver"] == "auxiliary"
+    assert requests[1]["tolerance"] == requests[0]["tolerance"] == 1
+    assert panel.locator(".verify-table tbody tr").count() == 4
+
+
+def test_quick_verification(*, page):
+    """Keep the original planar solve and export the refined measurement."""
+    page.goto(url.replace("?volume", "?example=Twin%20heaters"))
+    page.locator("#solve").click()
+    readings = []
+    page.on("websocket", lambda socket: socket.on(
+        "framereceived", lambda frame: readings.append(json.loads(frame)["sample"])
+        if isinstance(frame, str) and frame.startswith('{"sample":') else None
+    ))
+    page.get_by_role("button", name="Verify solution", exact=True).click()
+    panel = page.locator(".verification-workspace")
+    panel.get_by_role("button", name="Run again").wait_for(timeout=90000)
+    panel.get_by_text("Inspect mesh comparison").click()
+    panel.locator(".verify-meshes canvas").nth(1).wait_for()
+    with page.expect_download() as exported:
+        panel.get_by_role("button", name="Export verification").click()
+    report = json.loads(exported.value.path().read_text())
+    assert report["refinement"]["sourceRun"] == 1
+    history = report["refinement"]["history"]
+    assert len(history) >= 3
+    assert readings == [{key: row[key] for key in ("step", "value", "elements", "change")} for row in history]
+
+
 def test_microbridge(*, browser, errors):
     """Exercise microbridge."""
     bridge = browser.new_page(viewport={"width": 1440, "height": 920})
@@ -2285,17 +2378,23 @@ def test_microbridge(*, browser, errors):
     bridge.goto(url + "&example=Perforated%20bridge")
     bridge.locator(".bar .primary").click()
     bridge.locator("[data-view=result][aria-pressed=true]").wait_for()
-    checks = bridge.get_by_role("button", name="Checks", exact=True)
-    checks.click()
-    bridge.get_by_text("Improve accuracy", exact=True).click()
-    bridge.locator("dialog[open]").wait_for(state="hidden", timeout=90000)
-    checks.click()
+    bridge.get_by_role("button", name="Verification", exact=True).click()
+    panel = bridge.locator(".verification-workspace")
+    assert "Starting mesh" in panel.inner_text()
+    panel.get_by_role("button", name="Start verification").click()
+    panel.get_by_text("Verification in progress", exact=True).wait_for()
+    assert not panel.locator(".verify-heading").is_visible()
+    assert not panel.get_by_role("button", name="Export verification").is_visible()
+    panel.get_by_role("button", name="Run again").wait_for(timeout=90000)
     assert "Target met" in bridge.get_by_label("Solution quality").inner_text()
     assert float(bridge.get_by_label("Change target", exact=True).input_value()) == 0.5
     history = bridge.locator(".verify-study").inner_text()
     assert "Target met" in history and "Local · Bridge" in history and "Global" in history
-    bridge.keyboard.press("Escape")
-    bridge.get_by_text("Flux jump indicator", exact=True).click()
+    panel.get_by_text("Inspect mesh comparison").click()
+    panel.locator(".verify-meshes canvas").first.wait_for()
+    assert panel.locator(".verify-meshes canvas").count() == 2
+    panel.get_by_role("button", name="Show refinement indicator").click()
+    assert bridge.locator("[data-result-field]:visible").first.get_attribute("data-result-field") == "Flux jump indicator"
     bridge.get_by_role("button", name="Clip", exact=True).click()
     bridge.get_by_label("Clipping box", exact=True).check()
     limit = bridge.get_by_label("X maximum", exact=True)
@@ -2425,6 +2524,36 @@ def test_scattering_post(*, browser, errors):
     post.get_by_label("Nz", exact=True).press("Tab")
     post.get_by_text("Matrix-free GMRES", exact=True).wait_for(timeout=15000)
     post.close()
+
+
+@pytest.mark.parametrize("name,scale", [("Compression twist coupling", "3×"), ("Double diamond flexure", "2.5×")])
+def test_compression_preview(page, name, scale):
+    """Check that the magnified preview can be compared with the true motion."""
+    page.goto(url + "&example=" + name.replace(" ", "%20"))
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=120000)
+    factor = page.get_by_role("button", name=scale, exact=True)
+    factor.click()
+    page.get_by_role("button", name="True scale", exact=True).click()
+    assert factor.is_visible()
+    page.get_by_role("button", name="Animate deformation").click()
+    page.get_by_role("button", name="Stop deformation").click()
+    export = page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True)
+    assert not page.get_by_role("button", name="Camera path").count()
+    export.click()
+    with page.expect_download(timeout=90000) as clip:
+        page.get_by_role("button", name="Animated GIF").click()
+    assert clip.value.suggested_filename == name + "-Deformation.gif"
+    data = clip.value.path().read_bytes()
+    assert data.startswith(b"GIF89a") and b"NETSCAPE2.0" in data
+    assert data.count(b"\x21\xf9\x04") >= 30
+    assert page.get_by_role("button", name="Animate deformation").is_enabled()
+    page.set_viewport_size({"width": 390, "height": 844})
+    export.click()
+    for label in ("Export", "Still image PNG", "Animated GIF"):
+        button = page.get_by_role("button", name=label, exact=True)
+        assert button.is_visible()
+        assert button.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
 
 
 def test_volume_physics(*, page):
@@ -2596,7 +2725,7 @@ def test_visible_gallery_previews(page):
     assert moving.count() == 0
 
 
-@pytest.mark.parametrize("name", ["Transient microheater", "Ceramic feedthrough", "Thermal vias", "Soft cantilever", "300 GHz grating mirror", "Photonic crystal channel", "Split-ring metamaterial"])
+@pytest.mark.parametrize("name", ["Transient microheater", "Ceramic feedthrough", "Thermal vias", "Reinforced trim tab", "300 GHz grating mirror", "Photonic crystal channel", "Split-ring metamaterial"])
 def test_animated_gallery(page, name):
     """Animated previews respect pause, mesh view and reduced motion."""
     page.emulate_media(reduced_motion="no-preference")
@@ -2704,6 +2833,28 @@ def test_heat_pulses(*, page):
     assert all(label.endswith(" · 0 ns") for label in time_labels.all_inner_texts())
 
 
+@pytest.mark.parametrize(("name", "fps"), [("Particle flow cell", 5), ("Elliptical fiber", 15)])
+def test_planar_gif(page, name, fps):
+    """Export a time history or a vector cycle without changing the selected frame."""
+    page.goto(url.split("?")[0] + "?example=" + name.replace(" ", "%20"))
+    page.locator("#solve").click()
+    if name == "Particle flow cell":
+        slider = page.get_by_label("Time frame", exact=True)
+        slider.fill("20", timeout=90000)
+    else:
+        page.get_by_role("group", name="Field view").get_by_role("button", name="Vectors", exact=True).click(timeout=60000)
+    tools = page.locator(".viewport-tools")
+    tools.get_by_role("button", name="Export", exact=True).click()
+    rate = page.get_by_role("combobox", name="GIF frame rate")
+    assert rate.input_value() == "10"
+    rate.select_option(str(fps))
+    with page.expect_download(timeout=90000) as clip:
+        page.get_by_role("button", name="Animated GIF").click()
+    assert_gif_timing(clip.value.path(), fps)
+    if name == "Particle flow cell":
+        assert slider.input_value() == "20"
+
+
 def test_optical_phase(*, page):
     """Exercise optical phase."""
     page.goto(url.split("?")[0] + "?example=Elliptical%20fiber")
@@ -2715,8 +2866,8 @@ def test_optical_phase(*, page):
     views.get_by_role("button", name="Surface", exact=True).click()
     page.locator(".field-lab .scene-view canvas").wait_for()
     page.get_by_role("button", name="Look along x").click()
-    export_view = page.locator(".lab-tools").get_by_role("button", name="Export", exact=True)
-    formats = page.get_by_role("group", name="Export viewport")
+    export_view = page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True)
+    formats = page.get_by_role("dialog", name="Export", exact=True)
     export_view.click()
     assert formats.is_visible() and not formats.get_by_text("Animated SVG").count()
     page.keyboard.press("Escape")
@@ -3786,8 +3937,39 @@ def test_pinned_inspectors(*, page, query, volume):
     assert panel.bounding_box()["x"] >= camera.bounding_box()["x"] + camera.bounding_box()["width"]
 
 
-def test_camera_path(*, page):
-    """Compose a camera move and record the rendered 3D canvas."""
+@pytest.mark.parametrize("name", ["Transient microheater", "Empty TEM guide"])
+def test_volume_gif(page, name):
+    """Time histories and phase playback use the same export menu as deformation."""
+    page.goto(url + "&example=" + name.replace(" ", "%20"))
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=90000)
+    if name == "Empty TEM guide":
+        page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click()
+        page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
+    page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
+    fps = page.get_by_role("combobox", name="GIF frame rate")
+    assert fps.input_value() == "10"
+    rate = 5 if name == "Transient microheater" else 15
+    fps.select_option(str(rate))
+    assert page.get_by_role("button", name="Animated GIF").is_visible()
+    with page.expect_download(timeout=90000) as clip:
+        page.get_by_role("button", name="Animated GIF").click()
+    assert_gif_timing(clip.value.path(), rate)
+
+
+def assert_gif_timing(path, rate):
+    data = path.read_bytes()
+    assert data.startswith(b"GIF89a")
+    # GIF graphic control extensions store the delay in hundredths of a second.
+    fields = re.findall(rb"\x21\xf9\x04.(..).\x00\x2c", data, re.DOTALL)
+    delays = [int.from_bytes(field, "little") for field in fields]
+    assert len(delays) == 3 * rate
+    assert sum(delays) == 300
+    assert max(delays) - min(delays) <= 1
+
+
+def test_presentation_export(*, page):
+    """Export shaded geometry without offering a nonexistent animation."""
     page.goto(url+"&example=Thermal%20vias")
     page.get_by_role("button", name="Presentation view").click()
     page.get_by_role("button", name="Assembly appearance").click()
@@ -3795,20 +3977,12 @@ def test_camera_path(*, page):
     page.locator(".display-tools select").select_option(label="Radial")
     page.get_by_label("Contact shadows").check()
     page.get_by_label("Opacity", exact=True).fill("0.6")
-    camera = page.get_by_role("button", name="Camera path",exact=True)
-    camera.click()
-    page.get_by_text("Add view",exact=True).click()
-    page.get_by_role("button",name="Look along x").click()
-    page.wait_for_timeout(450)
-    camera.click()
-    page.get_by_text("Add view",exact=True).click()
-    panel=page.get_by_role("dialog",name="Camera path")
-    panel.get_by_role("slider").fill("1")
-    panel.get_by_text("Preview",exact=True).click()
-    panel.get_by_text("Stop",exact=True).click()
-    with page.expect_download(timeout=20000) as download:
-        panel.get_by_text("Export video",exact=True).click()
-    assert download.value.path().stat().st_size>1000
+    assert not page.get_by_role("button", name="Camera path").count()
+    page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
+    assert not page.get_by_role("button", name="Animated GIF").count()
+    with page.expect_download() as image:
+        page.get_by_role("button", name="Still image PNG").click()
+    assert image.value.path().read_bytes().startswith(b"\x89PNG")
 
 
 def test_section_positions(*, page):
@@ -4496,8 +4670,8 @@ def test_device_gallery(*, page):
 @pytest.mark.parametrize("name,setting,quantity", [
     ("Turning microchannel", "Drive speed", "Pressure"),
     ("Lid-driven cavity", "LES constant", "Effective viscosity"),
-    ("Elastic travel stop", "Clearance", "Contact pressure"),
-    ("Soft cantilever", "Traction", "Von Mises stress"),
+    ("MEMS pressure switch", "Clearance", "Contact pressure"),
+    ("Reinforced trim tab", "Traction", "Von Mises stress"),
 ])
 def test_device_editor(*, page, name, setting, quantity):
     page.goto(url + "&example=" + name.replace(" ", "%20"))

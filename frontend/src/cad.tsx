@@ -214,6 +214,9 @@ export function Cad(props: Props) {
       }
       const g = fittedGroup ? fitted(exterior(fittedGroup, layer)) : designSolid(s, tools);
       const ghost = operand || (physics && scope > 0 && method !== "surface") || (mode === "Materials" && !active && selected >= 0);
+      // Bonded inserts can share coplanar skin. Match the solver's last-layer
+      // precedence without moving the CAD vertices or their picking surfaces.
+      const depthBias = p.physics === "solid" && !ghost ? 4 * (layers.length - layer) : 0;
       const material = new T.MeshStandardMaterial({
         color: active && editing ? 0xffbe66 : tint,
         roughness: 0.64,
@@ -221,9 +224,9 @@ export function Cad(props: Props) {
         side: T.DoubleSide,
         transparent: ghost,
         opacity: ghost ? 0.23 : 1,
-        polygonOffset: operand,
+        polygonOffset: operand || depthBias > 0,
         polygonOffsetFactor: operand ? -1 : 0,
-        polygonOffsetUnits: operand ? -1 : 0,
+        polygonOffsetUnits: operand ? -1 : depthBias,
         depthWrite: !ghost,
       });
       const solid = new T.Mesh(g, material);
@@ -491,6 +494,10 @@ export function Cad(props: Props) {
             side: T.DoubleSide,
             transparent: true,
             depthWrite: false,
+            // The boundary plane may coincide exactly with the outer plate.
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -4,
             opacity: active ? 0.29 : 0.025,
           }),
         );
@@ -509,7 +516,10 @@ export function Cad(props: Props) {
           if (driven && fluid && !fluid.outlet) direction.set(0,0,0).setComponent((axis+1)%3,1);
           else if (driven) direction.multiplyScalar(solid?Math.sign(solid.traction):-1);
           const length = size*.25;
-          if(direction.lengthSq()) scene.add(new T.ArrowHelper(direction,side.position.clone().addScaledVector(direction,-length*.5),length,
+          // Keep the entire traction arrow outside the solid. Compression
+          // ends at the loaded face and tension starts there.
+          const offset = solid ? (solid.traction < 0 ? -length : 0) : -length*.5;
+          if(direction.lengthSq()) scene.add(new T.ArrowHelper(direction,side.position.clone().addScaledVector(direction,offset),length,
             driven ? 0xf1a855 : 0x32b5ce, length*.28, length*.18));
         }
         if (plane || (key && !props.mark)) targets.push(side);

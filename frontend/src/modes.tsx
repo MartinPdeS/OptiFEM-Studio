@@ -4,7 +4,7 @@ import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  Waves,
+  ShieldCheck, Waves,
   Zap,
   Flame,
   Cable,
@@ -28,6 +28,7 @@ export function Modes({
   go,
   busy,
   solved,
+  verify,
   children,
 }: {
   children?: React.ReactNode;
@@ -35,6 +36,7 @@ export function Modes({
   go: (m: Mode) => void;
   busy?: boolean;
   solved: boolean;
+  verify: () => void;
 }) {
   return (
     <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
@@ -54,6 +56,11 @@ export function Modes({
           const next=modes.find(name=>views[name].key===key);
           if(next && next!==mode) go(next);
         }}>
+      {solved && <button type="button" data-studio-nav="" aria-label="Verification" title="Verification"
+        disabled={busy} data-help="Review the solved run, compare meshes and export numerical evidence."
+        onClick={()=>{if(mode!=="Results")go("Results");verify()}}>
+        <ShieldCheck className="icon" size={17}/><span>Verification</span>
+      </button>}
       {children}
     </WorkspaceNavigation>
   );

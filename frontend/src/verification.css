@@ -1,0 +1,80 @@
+.quality-card,.verification-workspace,.verification-state {
+  --ok:#51d7b3;--bad:#ff9b80;--wait:var(--blue);
+  font-variant-numeric:tabular-nums;
+}
+.light :is(.quality-card,.verification-workspace,.verification-state){--ok:#00735a;--bad:#b0301e}
+.quality-overview{display:grid;gap:6px;min-width:0}
+.quality-overview>div,.verify-row{display:flex;align-items:baseline;gap:6px;font-size:12px}
+.quality-overview>div:before,.verify-row:before{content:"✓";color:var(--ok);font-weight:700}
+.quality-overview [data-state=pending]:before{content:"○";color:var(--wait)}
+.quality-overview [data-state=fail]:before,.verify-row[data-state=fail]:before{content:"!";color:var(--bad)}
+.quality-overview b,.verify-row b{margin-left:auto;font-weight:550;overflow-wrap:anywhere}
+.quality-overview [data-state=pending] b{color:var(--mute)}
+.quality-card>small{display:block;color:var(--mute);line-height:1.45;margin:9px 0}
+body .quality-card button:is(.verify-link,.verify-more){display:flex;width:100%;justify-content:center;align-items:center;gap:7px;min-height:29px;font-size:12px}
+body .quality-card button.verify-link{color:var(--blue);background:var(--tint);font-weight:600}
+body .quality-card button.verify-more{color:var(--mute)}
+.studio-navigation dialog .modal:has(.verification-workspace){width:min(980px,94vw);max-height:92dvh;padding:18px 22px}
+.studio-navigation .verification-workspace fieldset{display:flex;flex-direction:column;gap:14px;min-width:0;max-width:100%}
+.verification-workspace :is(h3,h4,p,figure){margin:0}
+.verification-workspace :is(small,figcaption,.monitor-label,.verification-tools){color:var(--mute);font-size:12px;line-height:1.45}
+.verification-workspace h4{font-size:14px;font-weight:600;color:var(--ink)}
+.verification-workspace h3{font-size:21px;font-weight:600;margin:3px 0;color:var(--blue)}
+:is(.verify-heading,.verification-state)[data-status=Passed] :is(h3,b),.verification-state[data-status=Passed]{color:var(--ok)}
+.verify-heading:is([data-status=Review],[data-status=Refine]) h3,.verification-state[data-status=Review],.verify-row[data-state=fail]{color:var(--bad)}
+.verify-heading{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:center}
+.verify-heading p,.verify-trend p{color:var(--mute);font-size:12px}
+.verify-heading .quality-overview{gap:4px;padding-left:18px;border-left:1px solid var(--line)}
+.verify-actions:empty{display:none}
+.verify-actions p,.verify-study [role=alert]{padding:10px 12px;border-left:3px solid var(--bad);background:var(--base)}
+.verification-workspace :is(.verify-study,.verify-details){display:grid;grid-template-columns:minmax(230px, .75fr) minmax(0,1.35fr);gap:14px;margin:0;padding:0;border:0;align-items:start}
+.verification-workspace .verify-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+.verification-workspace :is(.verify-setup,.verify-trend,.run-evidence,.quality-summary){background:var(--base);padding:16px;display:grid;gap:10px;align-content:start;margin:0;border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.verification-workspace .verify-trend{align-self:stretch}
+.verify-setup :is(select,progress){width:100%;max-width:100%;min-width:0}
+.verify-setup progress{accent-color:var(--blue)}
+.verify-setup .direct-options{flex-wrap:wrap}
+.verify-target,.verification-tools,.verify-meshes,.verify-baseline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.studio-navigation .verification-workspace .verify-target button{flex:1;justify-content:center;border:1px solid var(--line);background:var(--raised)}
+.studio-navigation .verification-workspace .verify-target button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);background:var(--tint)}
+.studio-navigation .verification-workspace button.primary{background:var(--blue);color:var(--base);font-weight:650;justify-content:center;min-height:36px}
+.studio-navigation .verification-workspace :is(.verification-tools,.verify-indicator) button{color:var(--blue);background:var(--tint);justify-content:center}
+.verify-indicator{display:grid;gap:5px}
+.verify-chart{color:var(--ok);width:100%}
+.verify-chart text{font:12px system-ui;fill:var(--ink)}
+.verify-table{overflow:auto;min-width:0}
+.verify-table tr+tr td,.verify-row+.verify-row{border-top:1px solid var(--line)}
+.verify-row{padding-top:4px}
+.verify-row span:last-child{color:var(--ok);min-width:48px;text-align:right}
+.verify-row[data-state=fail] span:last-child{color:inherit}
+.verify-baseline strong{font-size:20px}
+.verify-baseline>*{flex:1;min-width:0}
+.verify-meshes figure{flex:1;min-width:0}
+.verification-workspace figure canvas{display:block;width:100%;height:auto;position:static;background:#0b1521;border-radius:6px}
+.verification-workspace figcaption{margin-top:5px}
+.verification-workspace summary{cursor:pointer;color:var(--blue);font-size:12px}
+.verification-workspace .example-reference,.verification-workspace .verify-raw{order:5;margin:0}
+.verification-workspace .verify-raw p{margin:5px 0}
+@media(max-width:730px){
+  .studio-navigation dialog .modal:has(.verification-workspace){padding:12px;width:95vw}
+  .verification-workspace :is(.verify-heading,.verify-study,.verify-details){grid-template-columns:minmax(0,1fr);gap:10px}
+  .verify-heading .quality-overview{border:0;padding:0}
+  .verification-workspace :is(.verify-setup,.verify-trend,.quality-summary,.run-evidence){padding:11px}
+  .verification-tools{flex-wrap:wrap}
+}
+
+.studio-navigation .verification-workspace{width:100%;min-width:0;box-sizing:border-box}
+.studio-navigation dialog .modal:has(.verification-workspace){overflow-x:hidden}
+.verification-workspace fieldset{margin-inline:0;padding-inline:0}
+.verification-workspace .verify-heading{grid-template-columns:repeat(2,minmax(0,1fr))}
+.verification-workspace .verify-heading p{overflow-wrap:anywhere}
+@media(max-width:730px){
+  .verification-workspace .verify-heading{grid-template-columns:minmax(0,1fr)}
+  .studio-navigation dialog .modal:has(.verification-workspace){padding-right:26px}
+}
+
+/* Keep the saved verdict and export separate from incoming measurements. */
+.studio-navigation .verification-workspace fieldset:has(.verify-setup progress,.verify-setup h4[role=alert])>:not(.verify-study){display:none}
+.verification-workspace details.quality-summary:not([open]){display:block}
+.verification-workspace details.quality-summary>summary{font-size:14px;font-weight:600}
+.verification-workspace .verify-actions p{line-height:1.55}

@@ -115,7 +115,7 @@ export function Profile({ profile, reference = [] }: { profile: ProfileData; ref
   );
 }
 
-export function FieldMap({ field, click, cameraTools }: { cameraTools?: boolean; field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
+export function FieldMap({ field, click, cameraTools }: { cameraTools?: React.ReactNode; field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
   const { ref, w, h } = usePlotSize(!!field.surface),
     id = useId();
   const [rig] = useState(() => new StudioCamera("iso"));
@@ -232,7 +232,7 @@ export function FieldMap({ field, click, cameraTools }: { cameraTools?: boolean;
     return v != null && Number.isFinite(v) ? { x: x[i], y: y[j], v } : null;
   };
   if (field.surface) return <>
-    {cameraTools && <ViewportToolbar focus={key=>rig.focus(key)}/>}
+    {cameraTools && <ViewportToolbar focus={key=>rig.focus(key)}>{cameraTools}</ViewportToolbar>}
     <SceneView fig={plot.scene} rig={rig} />
   </>;
   return (

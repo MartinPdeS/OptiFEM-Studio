@@ -10,6 +10,7 @@ export type ExamplePlot = {
   direction?: [number, number, number];
   up?: "x" | "y" | "z";
   zoom?: number;
+  deformation_scale?: number;
   opacity?: number;
   mesh?: boolean;
   mesh_opacity?: number;

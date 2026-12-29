@@ -4,7 +4,7 @@ import "./tests/diagnostics.mjs";
 import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization,
+  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, auditRun, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -1057,6 +1057,18 @@ const accurate={...assessed,refinement:{history:historyRows,passed:true,toleranc
 for (const override of [{history:historyRows.slice(1)}, {tolerance:.02}, {temporal:[{change:.2}]}, {history:[...historyRows,{value:NaN,elements:1,change:0}]}])
   assert.equal(assessSolution({...accurate,refinement:{...accurate.refinement,...override}}).status,"Refine");
 assert.equal(assessSolution(accurate).status,"Passed");
+const portStudy={metrics:[["Relative residual",1e-10]],volumes:[],networkCheck:{lossless:true,reciprocity:0,defect:0.0001},refinement:accurate.refinement};
+assert.equal(assessSolution(portStudy).status,"Passed");
+assert.equal(assessSolution({...portStudy,networkCheck:undefined,ports:{}}).status,"Partial");
+assert.equal(assessSolution({...accurate,timeline:{}}).status,"Partial");
+assert.equal(assessSolution({...portStudy,networkCheck:undefined,phasors:[{}]}).status,"Passed");
+const coldRun=auditRun({...accurate,points:[[0,0]],cells:[[0]],quality:[1],fields:[{values:[300]}],
+  scaledResidual:{Thermal:.0172},verification:{checks:{"Thermal residual":{value:.0172,limit:1e-6,status:"fail"}}},
+  refinement:{...accurate.refinement,quantity:"Peak above sink (K)",passed:false,reason:"Level limit reached",
+    history:historyRows.map((row,i)=>({...row,value:i===2?9.87598e-10:1.0043e-9}))}});
+assert.equal(coldRun.status,"Review");
+assert.equal(coldRun.checks.filter(c=>c.label==="Thermal residual").length,1);
+assert.match(coldRun.guidance[0],/source power/);
 assert.equal(assessSolution(accurate,1).status,"Review");
 assert.equal(assessSolution({...accurate,heatImbalance:2}).status,"Review");
 assert.equal(assessSolution({...accurate,boundaryError:{K:0.1}}).status,"Review");

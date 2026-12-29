@@ -153,7 +153,7 @@ export function runJob<T,S=Result>(
         }
         msg = decodeMessage<T,S>(event.data);
         if ("sample" in msg) {
-          if (!sample || (action !== "track" && action !== "flagship")) throw Error("Unexpected solver sample.");
+          if (!sample || (action !== "track" && action !== "flagship" && action !== "refine")) throw Error("Unexpected solver sample.");
           return sample(msg.sample);
         }
         if ("stage" in msg) return progress(msg.stage);

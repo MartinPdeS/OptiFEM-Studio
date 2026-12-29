@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Save PNG images from the Export menu in 2D and 3D, including Surface and 3D paths in planar projects. Export animations as looping GIFs or videos with independent frame rates from 5 to 30 fps. Video export uses MP4 or WebM depending on browser support.
+- Watch opposing diagonal ribs twist a coupling and paired diamond cells widen under compression. Switch between magnified and true-scale displacement.
+- Review solution quality in Results, follow live mesh changes in Verification, compare the original and refined meshes and export the numerical checks.
+- Replace three uniform beam examples with a MEMS pressure switch, a reinforced trim tab and an actuator pushrod. Sweep contact clearance, reinforcement stiffness and compressive thrust.
+
 ## [0.39.0] - 2026-12-29
 
 - Explore 141 examples and 55 studies across photonics, thermal design, fluid flow and structural mechanics.

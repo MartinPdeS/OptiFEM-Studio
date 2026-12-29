@@ -7,6 +7,10 @@
     "error": null,
     "inputs": "20bc0f22d94ae4dafc7d8d29820c7904b504cd9fb206a5e21ef727d113dde532"
   },
+  "Actuator pushrod": {
+    "error": null,
+    "inputs": "cfa0b26c087e7d84626fc2f5b53a8201cd23889a2f1212a1f17e038fe8f02c8d"
+  },
   "Air-hole fiber": {
     "error": null,
     "inputs": "6c7c5ea2ba7704b38f769ecc3c78d51ef8d720df1d3635ed4da0b058614988ef"
@@ -83,6 +87,10 @@
     "error": null,
     "inputs": "4c97ee21e49114eab60cabc5dafbef29b7bf26c34ffc2edc029deb3fd2a37982"
   },
+  "Compression twist coupling": {
+    "error": null,
+    "inputs": "457b61247507acf009e86f584207d8a1c5dc5d7a7719849933540a41f250ccfc"
+  },
   "Concentric capacitor": {
     "error": null,
     "inputs": "e565eb432b3196b8472e49eabadde7cae988adb3918c7f48c1176d554403fc79"
@@ -151,6 +159,10 @@
     "error": null,
     "inputs": "8e8a593e64b5a1d6aa5345c0b2e8d213e2882addf8e9145afdcf4169da1e0cdf"
   },
+  "Double diamond flexure": {
+    "error": null,
+    "inputs": "b400dc19df715e3218f2775f17d7ec45e88b5b4c11f21039786197489dfddaa2"
+  },
   "Drifting plume": {
     "error": null,
     "inputs": "cfe2d0e3f2f08ae6a998102d6d7e7a87a18ef752d0d0a906b965205e63344e20"
@@ -170,10 +182,6 @@
   "EME cavity": {
     "error": null,
     "inputs": "07965a66ccec596d161b8f772501ab0982d7b031ca562204fbc723d4a9c89dc2"
-  },
-  "Elastic travel stop": {
-    "error": null,
-    "inputs": "a353674629ef0743ae9e7ac6419500ba5fc351d4badd7a655714a363d69080af"
   },
   "Elliptical fiber": {
     "error": null,
@@ -279,6 +287,10 @@
     "error": null,
     "inputs": "82a252010a622d65a5b7c45d90763d6fff192d6487a52ba312863f2cac5ab2aa"
   },
+  "MEMS pressure switch": {
+    "error": null,
+    "inputs": "eb141abe1cc8cc664d974e2c2f5376db0ad03d2ce79e87c9745009a285110e8e"
+  },
   "Melting fuse film": {
     "error": null,
     "inputs": "d32824310da969bd02fc915808930e6000463714e7f68a793eb703d18fed0ae3"
@@ -351,10 +363,6 @@
     "error": null,
     "inputs": "e7a7dd433f338a3f9c6e2dd8ec320fb492acc5a63e6d2da772f36ca92470e395"
   },
-  "Prestressed beam": {
-    "error": null,
-    "inputs": "95ccb9b239ba5ed5b8dcc526208e6057732de74314fbf9a059d6b25494bb3303"
-  },
   "Processor power burst": {
     "error": null,
     "inputs": "a5e21b36c68a1e47ef91f5d3810398cc49fcb9d1ee4b79bb886513ae57ad7086"
@@ -374,6 +382,10 @@
   "Reinforced sensor support": {
     "error": null,
     "inputs": "daa678729ac4f8bea366006be5a6c588a95c0508a0b351d2bc57e7c0702b45c8"
+  },
+  "Reinforced trim tab": {
+    "error": null,
+    "inputs": "0cb6ed212e7a70414a990a22242584316bfadb51b77357943c4d73ce749ec018"
   },
   "Resistive plug": {
     "error": null,
@@ -418,10 +430,6 @@
   "Slot waveguide": {
     "error": null,
     "inputs": "e72870b0d1199faef5cdeac63fa5c387865f123a7b8ad940b32a9db9a71e067d"
-  },
-  "Soft cantilever": {
-    "error": null,
-    "inputs": "2887cb2f4e1d07535c64889d36da153a9540073d03ccc35b8ab32488ca4d8b8b"
   },
   "Split-fin micromixer": {
     "error": null,

@@ -7,9 +7,10 @@ type Field = VolumeResult["fields"][number];
 export function useFieldPhase(
   sourceField: Field | undefined,
   imaginary: Field["imaginary"] | Field | undefined,
-  runId: number, fieldIndex: number, view: string, refId: number, mode: string,
+  runId: number, fieldIndex: number, view: string, refId: number, mode: string, exportPhase?: number,
 ) {
-  const [phase,setPhase] = useState(0);
+  const [currentPhase,setPhase] = useState(0);
+  const phase = exportPhase ?? currentPhase;
   const [playingPhase,playPhase] = useState(false);
   useEffect(()=>{setPhase(0);playPhase(false);},[runId,fieldIndex,view,refId,mode]);
   useEffect(()=>{

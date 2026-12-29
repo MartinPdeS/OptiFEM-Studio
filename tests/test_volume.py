@@ -317,9 +317,11 @@ def test_cylinder_cap_and_invalid_face(volume):
 
 def test_refine_temperature(volume):
     """The quadratic temperature rise tends to 1 K and independent balances close."""
-    verified = refine_study(project=volume, quantity="Peak above sink (K)")
+    readings = []
+    verified = refine_study(project=volume, quantity="Peak above sink (K)", on_level=readings.append)
     data = verified["data"]
     history = data["refinement"]["history"]
+    assert readings == [{key: row[key] for key in ("step", "value", "elements", "change")} for row in history]
     errors = [abs(row["value"] - 1) for row in history]
     assert errors[-1] < errors[0] and errors[-1] < 0.02
     assert data["refinement"]["reason"] == "Target met"

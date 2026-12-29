@@ -205,7 +205,7 @@ export function PlanarInspector({ state }: { state: Props }) {
             select={setField}
             other={other}
           />
-          <ResultCheck plan={solved.workbench} data={result} warnings={findings.length} open={()=>inspector.current?.("Checks")} />
+          <ResultCheck model={solved} data={result} warnings={findings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")} />
           <RunInputs project={solved} run={runId} />
           <InspectorCard title="Solver diagnostics" expanded={false}>
             <div className="metric">Nodes<b>{result.points.length.toLocaleString()}</b></div>

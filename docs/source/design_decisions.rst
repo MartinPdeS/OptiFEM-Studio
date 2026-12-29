@@ -110,7 +110,7 @@ Verify the result
 Open **Checks**. Expand **Field coverage** to review sample counts and
 finiteness. Inspect low-quality elements, available residuals, conservation
 checks and boundary errors. A missing diagnostic stays unreported.
-**Improve accuracy** runs refinements for a supported observable. Inspect
+**Verification → Start verification** runs refinements for a supported observable. Inspect
 the last two changes and any time-step check against the requested target.
 A small change in one quantity cannot establish accuracy for every field.
 **Export verification** includes the inputs, available findings and checks.

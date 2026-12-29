@@ -87,7 +87,13 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
         elif model["physics"] == "solid":
             assert metrics["Peak displacement (nm)"] > 0
             if model["solid"]["stop"]:
-                np.testing.assert_allclose(metrics["Clamp reaction (N)"]+metrics["Stop reaction (N)"],1.6e-6,rtol=1e-6)
+                solid = model["solid"]
+                normal = "xyz".index(solid["face"][0])
+                area_um2 = np.prod(np.delete(model["size"], normal))
+                applied_n = abs(solid["traction"]) * area_um2 * 1e-6  # MPa × µm²
+                np.testing.assert_allclose(
+                    metrics["Clamp reaction (N)"] + metrics["Stop reaction (N)"], applied_n, rtol=1e-6
+                )
         elif model["physics"] in ("static", "current"):
             assert np.ptp(fields["Potential"]) > 0
         else:

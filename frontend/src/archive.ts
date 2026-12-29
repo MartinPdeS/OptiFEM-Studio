@@ -340,6 +340,9 @@ export async function openArchive(file: File): Promise<Payload> {
       throw Error("Invalid measurement.");
     const study = r.refinement;
     if (study !== undefined && (!study || typeof study.quantity !== "string" || typeof study.reason !== "string" ||
+        (study.sourceRun !== undefined && (!Number.isSafeInteger(study.sourceRun) || study.sourceRun < 1)) ||
+        (study.temporal !== undefined && (!Array.isArray(study.temporal) || study.temporal.some(row => !row ||
+          !Number.isSafeInteger(row.steps) || row.steps < 1 || !Number.isFinite(row.value) || !Number.isFinite(row.change)))) ||
         !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > studyLimits.refinementMax ||
         study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
           (row.residual !== undefined && !Number.isFinite(row.residual)) ||

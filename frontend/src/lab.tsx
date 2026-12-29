@@ -1,12 +1,16 @@
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { fieldRange, peakMagnitude } from "./fieldScale";
+import { AnimationOptions, type ExportFrames } from "./AnimationOptions";
+import { downloadCanvas } from "../vendor/scientific-studio";
+import { captureScene } from "../vendor/scientific-renderer";
 import { Options } from "./options";
-import { useId, useEffect, useMemo, useRef, useState } from "react";
+import { ExportMenu } from "./ExportMenu";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Project, Result, Point, numeric, download } from "./model";
 import { palettes, Reference, Palette } from "./analysis";
 import { FieldMap } from "./FieldPlots";
 
-import { ChevronDown, Download, FileImage, Film, Printer, Play, Pause } from "lucide-react";
+import { FileImage, Film, Printer, Play, Pause } from "lucide-react";
 
 // Rasterize the triangles on an equal-spacing physical grid. No nearest-centroid lookup across interfaces.
 function raster(p: Project, data: Result, values: number[], smooth: boolean) {
@@ -59,7 +63,7 @@ export function Lab({
   refRun,
   other = -1,
   vectorField,
-  style,
+  style, frames, animated,
   limits,
   map,
 }: {
@@ -70,10 +74,11 @@ export function Lab({
   other?: number;
   vectorField?: {value:string;select:(value:string)=>void};
   limits?: [number,number] | null;
+  frames?: ExportFrames;
+  animated?: boolean;
   style: "Surface"|"Phase"|"Relative";
   map: Palette;
 }) {
-  const exportId = useId();
   const lab = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const preparePrint = () => {
@@ -138,7 +143,28 @@ export function Lab({
     () => (vectors && phasors ? phasors : []).reduce((peak,v)=>Math.max(peak, Math.hypot(v[offset], v[offset + 1], v[offset + 3], v[offset + 4])),1e-30),
     [phasors, offset, vectors],
   );
-  const angle = (phase * Math.PI) / 180;
+  const [exportError, setExportError] = useState("");
+  const exporting = frames && frames.exportIndex !== null;
+  const angle = exporting ? 2 * Math.PI * frames.exportIndex! / frames.exportCount : (phase * Math.PI) / 180;
+  async function capture(video: boolean) {
+    const scene = lab.current?.querySelector<HTMLCanvasElement>(".scene-view canvas");
+    if (scene) return captureScene(scene, video ? 1440 : 900);
+    const source = frame.current ?? lab.current!.querySelector<SVGSVGElement>(".field-map svg")!;
+    const svg = source.cloneNode(true) as SVGSVGElement;
+    const canvas = document.createElement("canvas");
+    const size = video ? 1440 : 900;
+    const {width, height} = svg.viewBox.baseVal;
+    canvas.width = Math.max(1, Math.round(size * width / Math.max(width, height)));
+    canvas.height = Math.max(1, Math.round(size * height / Math.max(width, height)));
+    svg.setAttribute("width", String(canvas.width));
+    svg.setAttribute("height", String(canvas.height));
+    svg.setAttribute("color", getComputedStyle(source).color);
+    const image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await image.decode();
+    canvas.getContext("2d")!.drawImage(image, 0, 0);
+    return canvas;
+  }
   function animation() {
     if (!frame.current || !phasors) return;
     const image = frame.current.cloneNode(true) as SVGSVGElement;
@@ -207,9 +233,20 @@ export function Lab({
       download(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${image.height}"><image width="${width}" height="${image.height}" href="${image.toDataURL()}"/></svg>`,p.name+".svg");
     }
   }
+  const exports = <ExportMenu exportIndex={frames?.exportIndex ?? null} exportCount={frames?.exportCount ?? 0}
+    cancel={() => frames?.setExportIndex(null)} png={async () => {
+      try { downloadCanvas(await capture(true), p.name + "-" + style + ".png"); }
+      catch { setExportError("Could not export this plot."); }
+    }}>
+    {frames && ((vectors && phasors) || (surface && animated)) &&
+      <AnimationOptions frames={frames} capture={capture} fail={setExportError} filename={p.name + "-" + style}/>}
+    <button onClick={save} data-help="Download the current view as an SVG figure."><FileImage /> SVG</button>
+    {vectors && phasors && <button onClick={animation} data-help="Download one repeating cycle at the selected playback speed."><Film /> Animated SVG</button>}
+    <button onClick={() => window.print()} data-help="Choose Save as PDF in the browser print dialog."><Printer /> Print / PDF</button>
+  </ExportMenu>;
   return (
     <div ref={lab} className="field-lab">
-      {vectors && <ViewportToolbar zoom={{value:zoom,set:setZoom,fit:()=>setZoom(1)}}/>}
+      {vectors && <ViewportToolbar zoom={{value:zoom,set:setZoom,fit:()=>setZoom(1)}}>{exports}</ViewportToolbar>}
       <div className="lab-tools">
         {vectors ? (
           <>
@@ -240,17 +277,8 @@ export function Lab({
           </>
         )}
         <div className="grow"/>
-        <button className="export-trigger" aria-label="Export" popoverTarget={exportId} data-help="Export the current viewport as a figure or print it.">
-          <Download /><span>Export</span><ChevronDown />
-        </button>
-        <div key={style} id={exportId} className="view-exports" popover="auto" role="group" aria-label="Export viewport"
-          onClickCapture={event => {
-            if ((event.target as Element).closest("button")) event.currentTarget.hidePopover();
-          }}>
-          <button onClick={save} data-help="Download the current view as an SVG figure."><FileImage /> SVG</button>
-          {vectors && phasors && <button onClick={animation} data-help="Download one repeating cycle at the selected playback speed."><Film /> Animated SVG</button>}
-          <button onClick={() => window.print()} data-help="Choose Save as PDF in the browser print dialog."><Printer /> Print / PDF</button>
-        </div>
+        {exportError && <span role="alert">{exportError}</span>}
+        {delta && exports}
       </div>
       <small className="field-caption">{vectors
         ? "Mode "+(mode+1)+" · "+component+"⊥ · arrow scale "+numeric(scale)+(component==="E"?" V/m":" A/m")
@@ -301,7 +329,7 @@ export function Lab({
           })}
         </svg>
       ) : (
-        <FieldMap field={fig} cameraTools />
+        <FieldMap field={fig} cameraTools={surface && exports} />
       )}
     </div>
   );

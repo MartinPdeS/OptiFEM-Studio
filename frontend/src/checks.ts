@@ -4,7 +4,7 @@ import type { Volume, VolumeResult } from "./solid";
 import { validate, type Issue } from "./project3";
 import { checkEquations } from "./equations";
 
-export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; resolveGap?: boolean };
+export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; resolveGap?: boolean; refinement?: boolean };
 export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
   const findings: Finding[] = [];
   if (model.format === 3) {
@@ -115,7 +115,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
       if (imbalance !== undefined && imbalance > 1)
         findings.push({mode:"Study",severity:"Warning",message:label+" imbalance exceeds 1%. Check the contacts and solver residuals."});
     if (mesh.refinement && mesh.refinement.reason !== "Target met")
-      findings.push({mode:"Mesh",severity:"Warning",message:mesh.refinement.reason+". Mesh sensitivity target was not demonstrated."});
+      findings.push({mode:"Mesh",severity:"Warning",refinement:true,message:mesh.refinement.reason+". Mesh sensitivity target was not demonstrated."});
     for (const [name,value] of mesh.metrics)
       if ((name === "Relative residual" || name.endsWith(" · residual")) && Number(value) > 1e-5)
         findings.push({mode:"Study",severity:"Warning",message:name+" exceeds 10⁻⁵. Check solver convergence."});

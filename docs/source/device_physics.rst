@@ -71,18 +71,63 @@ behavior at low Reynolds number. It does not establish accuracy for
 developed turbulence. Inspect divergence and balance as well as the final
 relative update.
 
+How does compression produce twist?
+------------------------------------
+
+Open **Compression twist coupling** and run the model. The two end
+plates are connected by diagonal ribs on opposite sides of the midplane.
+The upper and lower ribs slope in opposite directions. A 0.12 MPa
+compressive load on the 6 × 4 mm end produces 2.88 N of thrust. Look
+along X and play **Deformation** to see the loaded plate rotate.
+
+The view starts at **3×**. Click the scale button to see **True scale**.
+The animation interpolates between the unloaded and solved shapes.
+It illustrates static motion. It does not predict vibration or the
+time needed to reach equilibrium. The peak displacement is 0.613 mm
+on the gallery grid and 0.616 mm on a 10 × 8 × 5 grid.
+
+How do two diamond cells share travel?
+--------------------------------------
+
+In **Double diamond flexure**, look down Z and compare the distance
+between the upper and lower knees of each cell. The end plates move
+closer together while both cells widen. Switch from **2.5×** to
+**True scale** and inspect **Von Mises stress** near the corners.
+Peak displacement changes from 0.555 mm on the 12 × 8 × 2 grid to
+0.569 mm on a 14 × 8 × 3 grid.
+
+Both examples show the stiff parts inside a softer bonded matrix.
+The spaces between ribs contain material. The matrix contributes to
+the stiffness even when hidden in the deformation view.
+
 When does the stop engage?
 --------------------------
 
-Open **Elastic travel stop**. A tensile traction of 0.1 MPa on 16 µm²
-applies 1.6 µN. With 0.5 µm clearance, the default solution divides this
-load between the clamp (0.781 µN) and the rigid stop (0.819 µN). Increase
-clearance until the reaction vanishes, or choose **Rigid stop → None**.
-**When does the stop engage?** sweeps the gap from 0 to 1.2 µm.
+Open **MEMS pressure switch**. A 10 kPa pressure on the 100 × 50 µm
+upper face pushes a stiff paddle toward a rigid plane. The first 25 µm
+of the strip forms the hinge. At 0.6 µm clearance, the clamp carries
+40.8 µN and the stop carries 9.2 µN. Their sum matches the applied 50 µN.
+Run **When does the stop engage?** from 0.25 to 1.5 µm. Contact persists
+at 1 µm and disappears by 1.125 µm. Select a smaller clearance and
+rotate the paddle to inspect **Contact pressure** on its underside.
+The last sample has zero pressure everywhere. This model predicts mechanical
+contact only. It does not calculate electrical resistance.
 
-**Soft cantilever** applies negative traction to the upper face. Inspect
-**Deformation** and **Von Mises stress**. The load uses the reference face
-area and direction. The compressible neo-Hookean solid fills the domain.
+How stiff should the trim tab be?
+---------------------------------
+
+Open **Reinforced trim tab**. A uniform pressure of 20 kPa applies 1.44 N
+to a 9 × 8 mm tab. Compare the corners of the free edge in **Deformation**.
+The corner along the spar moves less. Switch to **Von Mises stress** to
+see where the two ribs transfer load.
+
+Run **Trim tab travel and stress**. Increasing the reinforcement modulus
+from six to eight times the matrix modulus cuts peak travel from 37.3 to
+32.2 µm. The latter is the first sample below the 35 µm travel limit,
+but peak stress rises from 1.47 to 1.65 MPa. Refine the mesh before
+choosing a design, especially near sharp rib ends.
+
+Both examples use the reference face area and direction. The compressible neo-Hookean solid fills the domain.
 Added bodies act as bonded inclusions with a shared stiffness ratio.
 Use load increments for the damped Newton solve. Linear tetrahedra can
 lock near incompressibility. Contact is frictionless against one fixed
@@ -116,16 +161,16 @@ not an independent reference.
      - 7×4×4 · 325.8
      - 9×6×6 · 379.7
      - 11×8×8 · 421.6
-   * - Stop reaction (µN)
-     - 9×4×4 · 0.8183
-     - 12×5×5 · 0.8190
-     - 15×6×6 · 0.8193
-   * - Cantilever peak displacement (nm)
-     - 11×3×3 · 894
-     - 15×4×4 · 1,022
-     - 19×5×5 · 1,097
+   * - Switch stop reaction (µN)
+     - 12×6×3 · 7.28
+     - 16×8×4 · 9.19
+     - 20×10×5 · 10.10
+   * - Trim tab peak displacement (µm)
+     - 12×8×3 · 22.55
+     - 18×8×4 · 26.04
+     - 24×12×6 · 29.86
 
-Pressure spans and cantilever displacement still change appreciably.
+Pressure spans, contact force and tab displacement still change appreciably.
 For the turning channel the global flow mismatch stayed below 10⁻⁹ percent
 on all three meshes even as the pressure span changed.
 
@@ -205,10 +250,17 @@ is the root mean square nodal velocity difference divided by the drive
 speed. Accepted steps keep the two-half-step state. Check final observables
 with a tighter tolerance to assess accumulated error.
 
-**Prestressed beam** uses small-strain equilibrium and initial-stress
-geometric stiffness. Compare the first frequency under tension and
-compression. The default load gives about 159 kHz and a linear buckling
-factor of 15.8. The modal amplitude is normalized. Deformation shows the
+**Actuator pushrod** uses small-strain equilibrium and initial-stress
+geometric stiffness. A stiff spine connects two end fittings in a polymer
+rod. The model assumes a uniform density of 1,400 kg/m³. Run **Pushrod
+thrust and resonance** to keep the first mode above a 7.4 kHz drive band.
+At −6 MPa the 2.4 × 1.6 mm end carries 23.04 N. The first frequency is
+7.437 kHz and the linear buckling factor is 7.90. At −7 MPa the frequency
+falls below the limit. At the default load, increasing the X grid setting
+from 12 to 16 shifts the predicted resonance from 7.848 to 7.437 kHz.
+That shift exceeds the 37 Hz margin above the drive band. Use this sweep
+to compare loads. A design decision requires further refinement.
+The modal amplitude is normalized. Deformation shows the
 static motion. The analysis excludes follower loads, contact and
 postbuckling and supports up to 2,000 displacement unknowns.
 

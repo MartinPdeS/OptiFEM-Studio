@@ -1,3 +1,6 @@
+import { AnimationOptions, type ExportFrames } from "./AnimationOptions";
+import { ExportMenu } from "./ExportMenu";
+import { downloadCanvas } from "../vendor/scientific-studio";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import {formatQuantity} from "./quantities";
 import {NumberBox} from "./controls";
@@ -88,7 +91,7 @@ export function FocusDesign({sample,apply}:{sample:number;apply:(lower:number,up
 }
 
 type Paths=Pick<FocusReport,"points"|"stops"|"time"> & {detector?:number;release?:number[];walls?:number[];sampleCount?:number};
-export function ChannelPaths({channel,frame,width,height,depth,cells,vertices}:{cells:number[][];vertices:number[][];channel:NonNullable<import("./model").Result["channel"]>;frame:number;width:number;height:number;depth:number}){
+export function ChannelPaths({channel,frame,width,height,depth,cells,vertices, ...output}:{name:string;frames:ExportFrames;fail:(text:string)=>void;cells:number[][];vertices:number[][];channel:NonNullable<import("./model").Result["channel"]>;frame:number;width:number;height:number;depth:number}){
   const walls=useMemo(()=>{
     const boundary=new Map<number,[number,number]>();
     for(const triangle of cells)for(let k=0;k<3;k++){
@@ -113,17 +116,17 @@ export function ChannelPaths({channel,frame,width,height,depth,cells,vertices}:{
     detector:channel.detector,release:channel.release
   }),[channel,walls]);
   const domain=useMemo<[number,number,number]>(()=>[width,height,depth],[width,height,depth]);
-  return <div className="field-lab"><TrajectoryScene channel={paths} domain={domain} frame={Math.min(frame,channel.last)}/>
+  return <div className="field-lab"><TrajectoryScene output={output} channel={paths} domain={domain} frame={Math.min(frame,channel.last)}/>
     <small className="field-caption">Particle paths · {numeric(depth)} µm deep · {channel.sheath ? "Gold sample · Teal sheath" : "Color by injection depth"} · Gold detector</small></div>
 }
 
-function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;domain?:[number,number,number]}){
+function TrajectoryScene({channel,frame,domain,output}:{output?:{name:string;frames:ExportFrames;fail:(text:string)=>void};channel:Paths;frame:number;domain?:[number,number,number]}){
   const mount=useRef<HTMLDivElement>(null);
   const focus=useRef<(key:string)=>void>(()=>{});
   const paint=useRef<(frame:number)=>void>(()=>{});
   useEffect(()=>{
     const host=mount.current!;
-    const gl=new T.WebGLRenderer({antialias:true});
+    const gl=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:!!domain});
     gl.setPixelRatio(Math.min(2,window.devicePixelRatio));
     gl.setClearColor(0x0b1628);
     gl.domElement.setAttribute("aria-label","Rotate the flow cell");
@@ -226,7 +229,14 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
   },[channel,domain]);
   useEffect(()=>paint.current(frame),[frame,channel]);
   return <>
-    {domain && <ViewportToolbar focus={key=>focus.current(key)}/>}
+    {domain && output && <ViewportToolbar focus={key=>focus.current(key)}>
+      <ExportMenu exportIndex={output.frames.exportIndex} exportCount={output.frames.exportCount}
+        cancel={()=>output.frames.setExportIndex(null)}
+        png={()=>downloadCanvas(mount.current!.querySelector("canvas")!, output.name+"-paths.png")}>
+        <AnimationOptions frames={output.frames} filename={output.name+"-paths"} fail={output.fail}
+          capture={()=>mount.current!.querySelector("canvas")!}/>
+      </ExportMenu>
+    </ViewportToolbar>}
     <div style={domain?{flex:1,minHeight:0,position:"relative"}:{height:220}} ref={mount}/>
   </>;
 }

@@ -204,11 +204,16 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const run = mode === "Results" ? (runs.find((r) => r.id === runId) ?? runs[0]) : undefined;
   const reference = runs.find((r) => r.id === refId);
   const p = run?.project ?? draft;
-  const optics = useEM(run?.data,p,fieldIndex,pick,mode==="Results",probes.at(-1),reference);
   const [timeIndex,seek] = useState(session?.timeIndex ?? Infinity);
   const timeline = view !== "Streamlines" && run?.data.timeline?.samples[fieldIndex] ? run.data.timeline : undefined;
   const lastFrame = (timeline?.samples[0].length ?? 1)-1;
-  const frame = Math.min(timeIndex,lastFrame);
+  const [exportIndex, setExportIndex] = useState<number | null>(null);
+  const [exportCount, setExportCount] = useState(30);
+  const exportPhase = exportIndex !== null && !timeline ? exportIndex * 360 / exportCount : undefined;
+  const optics = useEM(run?.data,p,fieldIndex,pick,mode==="Results",probes.at(-1),reference,exportPhase);
+  const frame = exportIndex !== null && timeline && exportCount > 1
+    ? Math.round(exportIndex * lastFrame / (exportCount - 1)) : Math.min(timeIndex,lastFrame);
+  useEffect(() => setExportIndex(null), [runId, mode, view, fieldIndex, refId]);
   const activeField = run?.data.fields[fieldIndex];
   const refIndex = reference?.data.fields.findIndex(f=>f.name===activeField?.name && f.unit===activeField.unit) ?? -1;
   const refTimeline = reference?.data.timeline?.samples[refIndex] ? reference.data.timeline : undefined;
@@ -331,12 +336,15 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const motion=run?.data.displacementNm;
   const amplification=useMemo(()=>{
     const peak=motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
-    return peak ? Math.max(1,0.12*Math.min(...p.size)*1000/peak) : 1;
-  },[motion,p.size]);
+    if (!peak) return 1;
+    const scale=defaultPlot(run?.project.name ?? "")?.deformation_scale;
+    return scale ?? Math.max(1,0.12*Math.min(...p.size)*1000/peak);
+  },[motion,p.size,run]);
   useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
   useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
   const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
-    useFieldPhase(sourceField, imaginary, runId, fieldIndex, view, refId, mode);
+    useFieldPhase(sourceField, imaginary, runId, fieldIndex, view, refId, mode,
+      optics.temporal ? undefined : exportPhase);
   const [relative, percent] = useState(session?.relative ?? false);
   const referenceField = useMemo(() => {
     if (!run || !reference || !rawField || run.project.size.some((size,i) => size !== reference.project.size[i])) return;
@@ -1208,7 +1216,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
       activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
-      trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
+      trueScale, amplification, cycling, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
       error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail, meshView, setMeshView
@@ -1415,12 +1423,16 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         }}
       />
       <div className="studio-body">
-      <Modes solved={!!runs.length} mode={mode} go={go}>
+      <Modes verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
         <StudyEntry book={book} seriesActive={mode === "Series"}
           openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
           busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
           <Inspector
           locate={jump}
+          runId={run?.id}
+          earlier={!!run && !!runLabels[runs.indexOf(run)]?.stale}
+          showIndicator={index=>{pick(index);range(false);logarithm(false);show("Slice")}}
+          history={runs}
           ref={inspector}
           model={draft}
           solved={run?.project}
@@ -1431,7 +1443,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           verified={({model,data})=>{
             if(model.format!==3 || !("volumes" in data))return;
             const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
-            publish([entry]);
+            publish([entry],true);
             if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
             summary([]);
             displayRun(entry);

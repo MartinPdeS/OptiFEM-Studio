@@ -152,6 +152,10 @@ for path in sorted(library.glob("*/example.yml")):
             }
             if plot["display"] not in modes[data["kind"]]:
                 raise ValueError("Unsupported plot display")
+            if "deformation_scale" in plot:
+                scale = plot["deformation_scale"]
+                if plot["display"] != "Deformation" or type(scale) not in (int, float) or not math.isfinite(scale) or scale < 1:
+                    raise ValueError("Deformation scale requires a deformation plot and a finite factor of at least one")
             if plot["display"] == "Wavefield":
                 width = plot.get("line_width", 100)
                 if not motion_is_lines or type(width) is not int or not 25 <= width <= 200:

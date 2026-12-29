@@ -1,0 +1,149 @@
+name: MEMS pressure switch
+category: Mechanics
+description: Press a stiff paddle on a compliant hinge toward a fixed electrode. Sweep
+  the clearance to find where contact opens and the hinge carries the full load.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: MEMS pressure switch
+  size_micrometers:
+  - 100
+  - 50
+  - 20
+  grid:
+  - 16
+  - 8
+  - 4
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Switch paddle
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 12.5
+    - 0
+    - 0
+    size_micrometers:
+    - 75
+    - 50
+    - 20
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.1
+    poisson: 0.3
+    contrast: 4
+    clamp: x_min
+    face: z_max
+    traction: -0.01
+    stop: z_min
+    gap: 0.6
+    penalty: 5
+    steps: 4
+schema_version: 2
+catalog_order: 203
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.18
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.6
+      - -1
+      - 0.8
+      up: z
+      zoom: 1.12
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  - Contact pressure
+  metrics:
+  - name: Clamp reaction (N)
+    expected: 4.08053e-05
+    tolerance: 1.0e-07
+  - name: Stop reaction (N)
+    expected: 9.19469e-06
+    tolerance: 1.0e-07
+  - name: Penetration (nm)
+    expected: 6.92
+    tolerance: 0.1
+studies:
+- id: stop-gap
+  hint: Follow load transfer from the clamp to the rigid stop as the clearance closes.
+  order: 23
+  plan:
+    version: 1
+    title: When does the stop engage?
+    method: Sweep
+    axes:
+    - key: Clearance
+      low: 0.25
+      high: 1.5
+      count: 11
+      spacing: Linear
+    metric: Stop reaction (N)
+    monitors:
+    - Clamp reaction (N)
+    - Penetration (nm)
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Clearance
+      y: Stop reaction (N)
+      widget: Model
+    - kind: Line
+      x: Clearance
+      y: Stop reaction (N)
+    - kind: Line
+      x: Clearance
+      y: Stop reaction (N)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Contact pressure
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Clearance
+      y: Clamp reaction (N)
+    layout: Grid

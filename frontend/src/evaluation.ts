@@ -153,6 +153,21 @@ export function auditRun(data: Solution, findings = 0, plan?: import("./model").
   }));
   const poor = quality.reduce((n, q) => n + Number(!Number.isFinite(q) || q < limits.poorQuality), 0);
   const assessment = assessSolution(data, findings, plan);
+  // Merge the engine limit with the corresponding Studio check. Preserve a failure from either.
+  const numerical = new Map(assessment.checks.map(check=>[check.label,check]));
+  for(const [name,test] of Object.entries(data.verification?.checks ?? {})){
+    if(name==="unconverged" || (test.status==="pass" && !name.includes("against uniform field")))continue;
+    const aliases:Record<string,string>={
+      "relative residual":"Relative residual",reverseResidual:"Reverse residual",
+      "boundary K":"Temperature boundary error","boundary V":"Potential boundary error",
+      heatImbalance:"Heat imbalance",currentImbalance:"Current imbalance",chargeImbalance:"Charge imbalance",
+      "Energy mismatch (%)":"Energy imbalance","Flux mismatch (%)":"Flow imbalance",
+      reciprocity:"Port reciprocity",defect:"Coherent power defect",excess:"Excess outgoing power",
+    };
+    const label=aliases[name]??name;
+    const prior=numerical.get(label);
+    numerical.set(label,{label,value:test.value.toPrecision(3)+" / "+test.limit,pass:test.status==="pass" && prior?.pass!==false});
+  }
   const checks = [
     ...(findings ? [{ label: "Editor findings", value: String(findings), pass: false }] : []),
     {
@@ -165,12 +180,7 @@ export function auditRun(data: Solution, findings = 0, plan?: import("./model").
       value: poor + " / " + data.cells.length,
       pass: !!data.cells.length && !poor && quality.length === data.cells.length,
     },
-    ...(data.verification && Object.keys(data.verification.checks).length ? [{
-      label: "Numerical limits",
-      value: data.verification.passed ? "Passed" : "Review",
-      pass: data.verification.passed,
-    }] : []),
-    ...assessment.checks,
+    ...numerical.values(),
   ];
   return {
     ...assessment,

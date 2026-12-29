@@ -119,23 +119,58 @@
   .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
   .work2:not(.swapped) .float-host > .stage > .plots:not([hidden]) {left:var(--reserve);right:0}
 }
-.camera-path {
+@media(max-width:600px) {
+  :is(.work2,.work3) .viewport-tools[data-floating]:has(.volume-export) {
+    max-width:calc(100vw - var(--studio-sidebar-width) - 12px);
+    flex-wrap:wrap;
+    justify-content:center;
+    border-radius:12px;
+  }
+}
+.volume-export {
   position:fixed;
-  inset:auto 14px 80px auto;
+  inset:auto;
   margin:0;
-  width:min(290px,calc(100vw - 28px));
-  max-height:60dvh;
-  overflow:auto;
-  padding:12px;
+  padding:5px;
+  width:min(232px,calc(100vw - 16px));
   border:1px solid var(--line);
   border-radius:10px;
-  color:var(--ink);
   background:var(--panel);
-  box-shadow:0 12px 36px #0004;
+  color:var(--ink);
+  box-shadow:0 6px 26px #0004;
 }
-.camera-path :is(.path-views,label) {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
-.camera-path button {border:1px solid var(--line);border-radius:6px;padding:5px 8px}
-.camera-path > button + button {margin-left:6px}
+.volume-export button {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  padding:9px 10px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:inherit;
+}
+.volume-export .animation-export {display:flex;align-items:center;gap:3px}
+.volume-export .animation-export button {flex:1;white-space:nowrap}
+.volume-export .animation-export select {
+  width:72px;
+  height:26px;
+  flex:none;
+  margin-right:10px;
+  padding:4px 3px 4px 6px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--raised);
+  color:var(--ink);
+  font:500 11px system-ui;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+}
+.volume-export .animation-export select:is(:hover,:focus-visible) {border-color:var(--blue)}
+.volume-export button:is(:hover,:focus-visible) {background:var(--tint);color:var(--blue)}
+.volume-export button {justify-content:flex-start;text-align:left;min-height:34px}
+.volume-export button svg {width:16px;height:16px;flex:0 0 16px}
+.volume-export button span {margin-left:auto;color:var(--mute);font-size:11px;font-weight:600}
 
 .float-host .v-center > .display-tools {
   display:none;

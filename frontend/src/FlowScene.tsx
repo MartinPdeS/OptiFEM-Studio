@@ -11,7 +11,7 @@ import type { VolumeState } from "./archive";
 
 export function FlowScene({
   rig, perspective,
-  figure,
+  figure, progress,
   options,
   size,
   unit,
@@ -20,6 +20,7 @@ export function FlowScene({
   probes,
 }: {
   rig: StudioCamera; perspective:boolean;
+  progress?: number;
   figure: ReturnType<typeof volumeFigure>;
   options: VolumeState["options"];
   size: Vec;
@@ -30,6 +31,8 @@ export function FlowScene({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const renderer = useRef<T.WebGLRenderer | null>(null);
+  const playback = useRef(progress);
+  useLayoutEffect(() => { playback.current = progress; }, [progress]);
   const colors = palettes[figure.palette];
   useLayoutEffect(() => {
     const gl=rig.attach(panel.current!,"Streamlines");
@@ -177,9 +180,9 @@ export function FlowScene({
     const duration=tracks.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
     if (tracks.length)
       gl.setAnimationLoop((time) => {
-        const elapsed=(time/4000%1)*duration;
+        const elapsed=(playback.current ?? time/4000%1)*duration;
         for (const {path,marker,offset,seconds} of tracks) {
-          if(!seconds){path.getPointAt((time/2800+offset)%1,marker.position);continue;}
+          if(!seconds){path.getPointAt(((playback.current ?? time/2800)+offset)%1,marker.position);continue;}
           const k=seconds.findIndex(t=>t>elapsed);
           marker.visible=k>0;
           if(k>0)path.getPoint((k-1+(elapsed-seconds[k-1])/(seconds[k]-seconds[k-1]))/(seconds.length-1),marker.position);

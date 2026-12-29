@@ -128,7 +128,7 @@ def test_catalog_images():
         "Split-ring metamaterial": "redistribution",
         "Thermal vias": "orbit",
         "Thermal cloak": "directions",
-        "Soft cantilever": "deformation",
+        "Reinforced trim tab": "deformation",
         "Expanding photonic pillar": "deformation",
         "Air-hole fiber": "surface",
         "Ceramic feedthrough": "streamlines",
@@ -366,3 +366,75 @@ def test_pulse_and_load_balances():
         assert response["Clamp reaction (N)"] == pytest.approx(1e6 * 4e-3 * 2e-3)
         displacement.append(response["Peak displacement (nm)"])
     assert displacement[1] < displacement[0]
+
+
+def test_switch_contact_balance():
+    """The stop unloads as the gap opens while total vertical force stays fixed."""
+    model = json.loads((root / "frontend/src/generated-examples.json").read_text())["MEMS pressure switch"]["model"]
+    applied = 10_000 * 100e-6 * 50e-6
+    for gap in (0.6, 1.5):
+        model["solid"]["gap"] = gap
+        metrics = dict(calculate(project=model, solve=True)["metrics"])
+        stop = metrics["Stop reaction (N)"]
+        assert metrics["Clamp reaction (N)"] + stop == pytest.approx(applied)
+        if gap == 0.6:
+            assert 0 < stop < applied
+            assert 0 < metrics["Penetration (nm)"] < 10
+        else:
+            assert stop == metrics["Penetration (nm)"] == 0
+
+
+def test_trim_tab_twist():
+    """The free corner along the spar moves less than the opposite corner."""
+    model = json.loads((root / "frontend/src/generated-examples.json").read_text())["Reinforced trim tab"]["model"]
+    result = calculate(project=model, solve=True)
+    x, y, z = np.asarray(result["points"]).T
+    tip = (x == x.max()) & (z == z.max())
+    dz = np.asarray(result["displacementNm"])[:, 2]
+    assert dz[tip & (y == y.min())].item() < 0
+    assert dz[tip & (y == y.max())].item() < dz[tip & (y == y.min())].item()
+
+
+def test_pushrod_resonance_limit():
+    """An additional MPa crosses the drive band while linear buckling remains above load."""
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())["Actuator pushrod"]
+    plan = entry["studies"][0]["plan"]
+    for traction in (-6, -7):
+        model = entry["model"]
+        model["solid"]["traction"] = traction
+        metrics = dict(calculate(project=model, solve=True)["metrics"])
+        assert metrics[plan["metric"]] == pytest.approx(abs(traction) * 2.4 * 1.6)
+        assert (metrics[plan["constraint"]] >= plan["limit"]) == (traction == -6)
+        assert metrics["Buckling load factor"] > 1
+
+
+@pytest.mark.parametrize("name", ["Compression twist coupling", "Double diamond flexure"])
+def test_compression_mechanisms(name):
+    """Distinguish twist and transverse opening from uniform axial shortening."""
+    entry = json.loads((root / "frontend/src/generated-examples.json").read_text())[name]
+    result = calculate(project=entry["model"], solve=True)
+    points = np.asarray(result["points"])
+    delta = np.asarray(result["displacementNm"]) / 1000  # µm
+    x, y, z = points.T
+    ux, uy, uz = delta.T
+    end = np.isclose(x, x.max())
+    assert ux[end].mean() < -300
+    if name == "Compression twist coupling":
+        # Fit an in-plane rotation of the moving face about its centroid.
+        before = (y + 1j * z)[end]
+        after = before + (uy + 1j * uz)[end]
+        angle = np.angle(np.vdot(before - before.mean(), after - after.mean()), deg=True)
+        assert -6 < angle < -3
+    else:
+        for center in (-2000, 2000):
+            knees = (abs(x - center) < 400) & (abs(y) > 1500) & (abs(y) <= 1800.01)
+            assert uy[knees & (y > 0)].mean() - uy[knees & (y < 0)].mean() > 80
+
+    # Check that the magnified preview preserves tetrahedron orientation.
+    cells = np.asarray(result["cells"])
+    scale = entry["visualization"]["plots"]["solution"]["deformation_scale"]
+    rest = points[cells]
+    initial = np.linalg.det(rest[:, 1:] - rest[:, :1])
+    for factor in (1, scale):
+        deformed = (points + factor * delta)[cells]
+        assert np.all(np.linalg.det(deformed[:, 1:] - deformed[:, :1]) / initial > 0)

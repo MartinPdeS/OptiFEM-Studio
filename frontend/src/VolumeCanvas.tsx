@@ -2,7 +2,7 @@ import { Wavefield } from "./Wavefield";
 import { bindView,planeDrag,viewportDefaults } from "../vendor/scientific-studio";
 import { useEffect,useRef,useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
-import { CameraPath } from "./CameraPath";
+import { VolumeExport } from "./VolumeExport";
 import { OrientationAxes } from "./CameraTools";
 import { formatQuantity } from "./quantities";
 import { Swipe } from "./ResultTools";
@@ -34,6 +34,8 @@ export function VolumeCanvas({ state }: { state: Props }) {
     error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
+  const deformationFactor = trueScale ? 1 : amplification;
+  const cycleFraction = state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
   const activeView=()=>({
     owner:rig, scope:"optifem."+view, pose:{camera:rig.pose,perspective},
     settings:{options,position}, capture:captureScene,
@@ -131,15 +133,16 @@ export function VolumeCanvas({ state }: { state: Props }) {
           {view==="Wavefield" && result && state.components.length>0
             ? <Wavefield key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
                 components={state.components} tem={state.tem} rig={rig} perspective={perspective}
-                grid={gridVisible} frame={options.frame} shell={figure.contextShell} settings={options.wavefield}/>
+                grid={gridVisible} frame={options.frame} shell={figure.contextShell} settings={state.exportIndex === null ? options.wavefield :
+                  {...options.wavefield, degrees: state.exportIndex * 360 / state.exportCount}}/>
             : view==="Streamlines" && result && field && !otherPlot
-            ? <FlowScene perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
+            ? <FlowScene progress={state.exportIndex === null ? undefined : state.exportIndex/state.exportCount} perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
             : <div>
             {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
             <SceneView perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
               fig={figure}
-              deformation={view==="Deformation" && motion ? {vectors:motion,factor:trueScale?1:amplification,playing:cycling}:undefined}
+              deformation={view==="Deformation" && motion ? {vectors:motion,factor:deformationFactor*cycleFraction,playing:cycling && state.exportIndex === null}:undefined}
               rig={rig}
               interaction={viewing?{
                 region:point=>{
@@ -263,60 +266,56 @@ export function VolumeCanvas({ state }: { state: Props }) {
           presentation={mode==="Geometry" ? {active:presentation,
             help:"Orbit and export shaded geometry without handles, edges or axes. Switch off to edit.",
             run:()=>{measure(false);present(!presentation)}} : undefined}
-          snapshot={{
-            disabled:!(figure || cad) || (view==="Deformation" && cycling),
-            help:view==="Deformation" && cycling ? "Stop playback to export the solved displacement." : undefined,
-            run:async () => {
-                const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas, .wave-plot canvas");
-                if (design) {
-                  const a = document.createElement("a");
-                  a.href = captureScene(design,appearance.paper?3000:2160).toDataURL();
-                  a.download = p.name + (view==="Wavefield" ? "-wavefield.png" : ".png");
-                  a.click();
-                  return;
-                }
-                if (figure)
-                  try {
-                    const plot = new Image();
-                    plot.src = await captureVolume(3600,2520,light);
-                    await plot.decode();
-                    const sheet = document.createElement("canvas");
-                    sheet.width = 3600;
-                    sheet.height = 2700;
-                    const pen = sheet.getContext("2d")!;
-                    pen.fillStyle = light ? "#ffffff" : "#101a28";
-                    pen.fillRect(0, 0, sheet.width, sheet.height);
-                    pen.scale(2, 2);
-                    pen.fillStyle = light ? "#152535" : "#e0eaf8";
-                    pen.font = "600 30px system-ui";
-                    pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
-                    pen.font = "22px system-ui";
-                    pen.fillStyle = light ? "#435972" : "#a8c6df";
-                    const quantity = viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
-                    const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
-                      : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
-                      : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
-                    pen.fillText(
-                      (p.equations ? "Custom equations" : physicsChoices[activePhysics(p)]) +
-                        "  ·  " +
-                        quantity +
-                        extra,
-                      42,
-                      85,
-                      1650,
-                    );
-                    pen.drawImage(plot, 0, 90, 1800, 1260);
-                    const anchor = document.createElement("a");
-                    anchor.href = sheet.toDataURL("image/png");
-                    anchor.download = p.name + "-" + view + ".png";
-                    anchor.click();
-                  } catch {
-                    fail("Could not export this plot.");
-                  }
+        >
+          {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
+          <VolumeExport state={state} png={async () => {
+            const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas, .wave-plot canvas");
+            if (design) {
+              const a = document.createElement("a");
+              a.href = captureScene(design,appearance.paper?3000:2160).toDataURL();
+              a.download = p.name + (view==="Wavefield" ? "-wavefield.png" : ".png");
+              a.click();
+              return;
             }
-          }}>
-            {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
-            {((mode==="Geometry" && presentation) || (viewing && figure)) && <CameraPath rig={rig} canvas={canvas}/>}
+            if (figure)
+              try {
+                const plot = new Image();
+                plot.src = await captureVolume(3600,2520,light);
+                await plot.decode();
+                const sheet = document.createElement("canvas");
+                sheet.width = 3600;
+                sheet.height = 2700;
+                const pen = sheet.getContext("2d")!;
+                pen.fillStyle = light ? "#ffffff" : "#101a28";
+                pen.fillRect(0, 0, sheet.width, sheet.height);
+                pen.scale(2, 2);
+                pen.fillStyle = light ? "#152535" : "#e0eaf8";
+                pen.font = "600 30px system-ui";
+                pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
+                pen.font = "22px system-ui";
+                pen.fillStyle = light ? "#435972" : "#a8c6df";
+                const quantity = viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
+                const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
+                  : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
+                  : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
+                pen.fillText(
+                  (p.equations ? "Custom equations" : physicsChoices[activePhysics(p)]) +
+                    "  ·  " +
+                    quantity +
+                    extra,
+                  42,
+                  85,
+                  1650,
+                );
+                pen.drawImage(plot, 0, 90, 1800, 1260);
+                const anchor = document.createElement("a");
+                anchor.href = sheet.toDataURL("image/png");
+                anchor.download = p.name + "-" + view + ".png";
+                anchor.click();
+              } catch {
+                fail("Could not export this plot.");
+              }
+          }}/>
         </ViewportToolbar>
       )}
   </>;

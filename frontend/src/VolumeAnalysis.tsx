@@ -35,7 +35,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
   };
   return <>
     {viewing && run?.data.timeline && (timeline ?
-      <Timeline key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+      <Timeline allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
       <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns
         <button onClick={()=>{pick(0);range(false);logarithm(false);if(view==="Streamlines")state.show("Slice");}}>
           Show {run.data.fields[0].name} playback

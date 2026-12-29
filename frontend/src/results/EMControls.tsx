@@ -103,6 +103,7 @@ export function useEM(
   active: boolean,
   point: Point | Vec | null | undefined,
   reference: Snapshot | null | undefined,
+  exportPhase?: number,
 ) {
   const source = data?.fields[index]?.name ?? "";
   const mode = Number(source.match(modal)?.[1]) || 0;
@@ -148,7 +149,7 @@ export function useEM(
     const timer = setInterval(() => rotate((old) => (old + 12) % 360), 100 / speed);
     return () => clearInterval(timer);
   }, [playing, active, temporal, speed]);
-  const angle = temporal ? degrees : 0;
+  const angle = temporal ? exportPhase ?? degrees : 0;
   const field = useMemo(
     () => (data && rows ? projectField(data, rows, source, selection, angle, media) : undefined),
     [data, rows, source, selection, angle, media],
@@ -320,6 +321,6 @@ export function useEM(
     value: quantity==="H" ? "H" : "E",
     select: (next:string) => choose({...selection,quantity:next==="H"?"H":"E"}),
   };
-  return { field, rows, previous, vectorField, priorIndex: prior?.id, mode, panel, options };
+  return { field, rows, previous, temporal, vectorField, priorIndex: prior?.id, mode, panel, options };
 }
 export type EMControls = ReturnType<typeof useEM>;

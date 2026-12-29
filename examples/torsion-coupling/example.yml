@@ -1,0 +1,170 @@
+name: Compression twist coupling
+category: Mechanics
+description: Compress a bonded coupling with opposing diagonal ribs above and below
+  its midplane. Look along the load axis to see the end plate rotate as it moves inward.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Compression twist coupling
+  size_micrometers:
+  - 8000
+  - 6000
+  - 4000
+  grid:
+  - 8
+  - 6
+  - 4
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Fixed plate
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3500.0
+    - 0
+    - 0
+    size_micrometers:
+    - 1000
+    - 6000
+    - 4000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Moving plate
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3500.0
+    - 0
+    - 0
+    size_micrometers:
+    - 1000
+    - 6000
+    - 4000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper diagonal
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 1500
+    size_micrometers:
+    - 6000
+    - 6000
+    - 1000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - 0.25
+    - - 0.5
+      - 0.5
+    - - -0.5
+      - -0.25
+  - name: Lower diagonal
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -1500
+    size_micrometers:
+    - 6000
+    - 6000
+    - 1000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - 0.25
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.25
+    - - -0.5
+      - 0.5
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.001
+    poisson: 0.33
+    contrast: 18
+    clamp: x_min
+    face: x_max
+    traction: -0.12
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 10
+schema_version: 2
+catalog_order: 239
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.13
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Magma
+      direction:
+      - 1
+      - -0.75
+      - 0.64
+      up: z
+      zoom: 1.1
+      deformation_scale: 3
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Clamp reaction (N)
+    expected: 2.88
+    tolerance: 0.0001
+  - name: Peak displacement (nm)
+    expected: 613397
+    tolerance: 5000
+studies: []

@@ -143,8 +143,8 @@ class _RefinementTarget:
     stochastic: bool
 
 
-def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
-    """Track a selected observable across up to five fitted meshes.
+def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, on_level=None):
+    """Track a selected observable across successive fitted meshes.
 
     Parameters
     ----------
@@ -159,6 +159,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
         Number of solves including the baseline, between three and ten.
     progress : callable, optional
         Receives solver stages as keyword arguments.
+    on_level : callable, optional
+        Receives a compact reading for each accepted spatial mesh.
 
     Returns
     -------
@@ -246,6 +248,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None):
             reason = stop
             break
         history.append(row)
+        if on_level is not None:
+            on_level({key: row[key] for key in ("step", "value", "elements", "change")})
         accepted = dict(model=model, data=result)
         indicators = _spatial_indicators(
             model=model,

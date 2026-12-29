@@ -4,7 +4,7 @@ introduction: |-
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
   photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-  **141 examples and 55 studies** or take your own 2D drawing or 3D model into
+  **143 examples and 57 studies** or take your own 2D drawing or 3D model into
   a parameter study. The open-source
   `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
@@ -76,7 +76,7 @@ sections:
       `Absorbing film <http://127.0.0.1:8050/?study=absorber-design>`__
       open ready-to-run studies with editable objectives and parameter bounds.
     * `Buoyant cavity <http://127.0.0.1:8050/?volume&example=Buoyant%20cavity>`__
-      and `Prestressed beam <http://127.0.0.1:8050/?volume&example=Prestressed%20beam>`__
+      and `Actuator pushrod <http://127.0.0.1:8050/?volume&example=Actuator%20pushrod>`__
       demonstrate coupled thermal flow and load-dependent vibration.
 
 

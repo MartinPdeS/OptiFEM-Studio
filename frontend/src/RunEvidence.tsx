@@ -17,16 +17,14 @@ export function RunEvidence({data}: {data: Result | VolumeResult}) {
     ? {quantity:selected[0], measured:selected[1], reference:+reference, absoluteTolerance:+tolerance,
        difference, passed:difference<=+tolerance} : undefined;
   return <section className="run-evidence" aria-label="Numerical evidence">
-    <strong>Numerical evidence</strong>
-    <p>{checks.length ? checks.filter(([,v])=>v.status==="pass").length+" of "+checks.length+" numerical checks passed"
-      : verification?.reason ?? "No recorded numerical checks"}</p>
+    <h4>Reference and solver data</h4>
+    {!checks.length && verification?.reason && <p>{verification.reason}</p>}
     {checks.length>0 && <details>
       <summary>Values and limits</summary>
       {checks.map(([name,v])=><div key={name} className="evidence-row">
         <span>{name} · {v.status}</span><b>{numeric(v.value,4)} / {numeric(v.limit,4)}</b>
       </div>)}
     </details>}
-    <p>{refinement ? "Mesh · "+refinement.quantity+" · "+refinement.reason : "Mesh convergence unchecked"}</p>
     {selected && <details>
       <summary>Compare with a reference</summary>
       <label>Observable<select aria-label="Observable" value={selected[0]} onChange={e=>{select(e.target.value);enter("");target("")}}>

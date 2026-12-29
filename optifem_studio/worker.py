@@ -15,6 +15,11 @@ def emit(*, stage):
     print(json.dumps({"stage": stage}), flush=True)
 
 
+def checkpoint(data):
+    """Stream a completed measurement before the job finishes."""
+    print(json.dumps({"sample": data}, allow_nan=False, separators=(",", ":")), flush=True)
+
+
 def execute(*, request, cache):
     """Emit one terminal result or error after any progress messages."""
     try:
@@ -37,9 +42,6 @@ def execute(*, request, cache):
         if request["action"] == "flagship":
             from .flagships import export_study, run_flagship
 
-            def checkpoint(data):
-                print(json.dumps({"sample":data},allow_nan=False,separators=(",",":")),flush=True)
-
             result=measured=run_flagship(project=model,progress=emit,sample=checkpoint)
             result["files"]=export_study(report=result)
         elif request["action"] == "track":
@@ -58,12 +60,15 @@ def execute(*, request, cache):
                 except ModeSweepError as error:
                     raise RuntimeError(f"Sample {index + 1} of {len(models)} failed. {index} completed. {error}") from error
                 previous = fixed
-                print(json.dumps({"sample": sample}, allow_nan=False, separators=(",", ":")), flush=True)
+                checkpoint(sample)
                 del sample
             result = measured = {"count": len(models)}
         elif request["action"] == "refine":
             options = request["project"]
-            refined = Study("refine", options["quantity"], options["tolerance"]).run(Model(project=options["model"]), progress=emit)
+            refined = Study("refine", options["quantity"], options["tolerance"])._run(
+                Model(project=options["model"]), progress=emit,
+                on_level=checkpoint if options.get("streamLevels") is True else None,
+            )
             result = refined.payload()
             result["data"]["verification"] = refined.verify()
             measured = result["data"]

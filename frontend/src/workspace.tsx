@@ -26,7 +26,10 @@ import {
   adaptiveQuantity, supportsTime, Shape, numeric, Project, Result, Selection, Curve, Point,
   View, Tool, color, geometryColors, title, tidyShape, download,
 } from "./model";
-import { saveSectionSnapshot } from "./results/sectionSnapshot";
+import { downloadCanvas } from "../vendor/scientific-studio";
+import { ExportMenu } from "./ExportMenu";
+import { AnimationOptions } from "./AnimationOptions";
+import { sectionSnapshot } from "./results/sectionSnapshot";
 import {
   solveTiming, SweepQueue, planarSolver, runJob, parameterList,
   Scan as SweepData,
@@ -94,7 +97,11 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const timeline = solution?.timeline;
   const channel=solution?.channel;
   const last = timeline ? timeline.samples[0].length - 1 : channel?.last??0;
-  const index = Math.min(frame, last);
+  const [exportIndex, setExportIndex] = useState<number | null>(null);
+  const [exportCount, setExportCount] = useState(30);
+  const frames = {exportIndex, setExportIndex, exportCount, setExportCount};
+  const exportPhase = exportIndex !== null && !last ? exportIndex * 360 / exportCount : undefined;
+  const index = exportIndex !== null && last ? Math.round(exportIndex * last / (exportCount - 1)) : Math.min(frame, last);
   function data(next: Result | null) {
     setSolution(next);
     seek(next?.channel?.positions ? Math.round(next.channel.last*.43) : Number.MAX_SAFE_INTEGER);
@@ -126,7 +133,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     [runId, numberRun] = useState(session?.runId ?? 0),
     [paired, pair] = useState(session?.paired ?? true);
   const [representation, display] = useState<"Map"|"Surface"|"Phase"|"Paths">("Map");
-  const optics = useEM(solution,p,field,setField,active && view==="result" && representation!=="Phase",point,storedReference);
+  const optics = useEM(solution,p,field,setField,active && view==="result" && representation!=="Phase",point,storedReference,exportPhase);
   const result = useMemo(() => {
     if (!solution) return null;
     if (index !== last) return sectionFrame(solution,index);
@@ -463,7 +470,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       ? automaticPalette(current?.name ?? "", minimum < 0 && maximum > 0)
       : palette;
   function exportPNG() {
-    saveSectionSnapshot(p.name, view, current?.name, runId, reference);
+    downloadCanvas(sectionSnapshot(p.name, view, current?.name, runId, reference), p.name + "-" + view + ".png");
   }
   const [edits] = useState(() => {
     const history=new EditHistory<Project>(Infinity);
@@ -756,7 +763,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         invoke(keys[k]);
         return;
       }
-      if (k === "escape" && document.querySelector(".view-exports:popover-open")) return;
+      if (k === "escape" && document.querySelector(".volume-export:popover-open")) return;
       if (k === "escape" && alternate) { display("Map"); return; }
       if (k === "escape" && tab) {
         panel("");
@@ -939,11 +946,27 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       rewind={(i) => update(structuredClone(edits.past[i]), "domain")}
     />
   );
+  const animated = active && view === "result" && (last > 0 || optics.temporal);
+  useEffect(() => setExportIndex(null), [animated, runId, field, paired, solution, representation, view, optics.vectorField?.value]);
   const viewportTools = (
     <ViewportToolbar floating zoom={{value:zoom,set:zoomTo,fit:fitView}}
-      snapshot={{run:exportPNG,label:"Snapshot"}}
       grid={view==="design" ? {active:grid,run:()=>showGrid(!grid)} : undefined}
-      labels={view==="design" ? {active:labels,run:()=>label(!labels)} : undefined} />
+      labels={view==="design" ? {active:labels,run:()=>label(!labels)} : undefined}>
+      <ExportMenu exportIndex={exportIndex} exportCount={exportCount} cancel={() => setExportIndex(null)} png={exportPNG}>
+        {animated && <AnimationOptions frames={frames} filename={p.name + "-result"} fail={message} capture={() => {
+          const caption = timeNs !== undefined ? numeric(timeNs, 5) + " ns"
+            : timeMs !== undefined ? numeric(timeMs, 5) + " ms" : numeric(exportPhase!) + "°";
+          const source = sectionSnapshot(p.name, view, current?.name, runId, reference, " · " + caption);
+          const scale = Math.min(1, 1200 / source.width, 900 / source.height);
+          if (scale === 1) return source;
+          const image = document.createElement("canvas");
+          image.width = Math.round(source.width * scale);
+          image.height = Math.round(source.height * scale);
+          image.getContext("2d")!.drawImage(source, 0, 0, image.width, image.height);
+          return image;
+        }}/>}
+      </ExportMenu>
+    </ViewportToolbar>
   );
   const docked = desktop;
   return {
@@ -972,7 +995,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
       contour, contourLabels, showLabels, scaleBar, showBar
     },
-    PlanarCanvas: {seeding,vectorField:optics.vectorField,
+    PlanarCanvas: {frames, animated, seeding,vectorField:optics.vectorField,
       locked, tools, measure, meshStyle,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
@@ -1012,12 +1035,15 @@ export function Workspace(props: Props) {
     <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="studio-body">
       <div className="workflow">
-        <Modes solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
+        <Modes verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <StudyEntry book={book} seriesActive={node === "sweep"}
             openSeries={!p.flow && parameterList(p).length ? () => { choose("sweep"); expand(false); } : undefined}
             busy={busy||locked} source={p} apply={m=>{if(m.format===2)update(m,"study")}}/>
           <Inspector
             locate={locate}
+            runId={runId}
+            history={studies.runs}
+            showIndicator={index=>{setField(index);panels.PlanarCanvas.limits(null);panels.PlanarTools.display("Map")}}
             ref={inspector}
             model={p}
             warnings={findings}
@@ -1025,7 +1051,7 @@ export function Workspace(props: Props) {
             field={field}
             verified={({model,data})=>{
               if(model.format===2 && "observables" in data)
-                restore({project:model, data, run:studies.record(model,data)});
+                restore({project:model, data, run:studies.record(model,data,true)});
             }}
             reviewing={mode === "Results" && !!current}
             canPublish={mode === "Results"}
@@ -1121,7 +1147,7 @@ export function Workspace(props: Props) {
         <Modal heading={dialog} close={() => open("")}>
           {dialog === "Workbench" && <Workbench model={p} launch={plan=>{open("");book.launch.current(-1,plan)}} result={result} selected={typeof node==="number"?node:-1}
             apply={next=>{update(next,"domain");open("")}}
-            accept={({model,data})=>{restore({project:model,data,run:studies.record(model,data)});open("")}}
+            accept={({model,data})=>{restore({project:model,data,run:studies.record(model,data,true)});open("")}}
           />}
           {dialog === "Shortcuts" && (
             <div className="commands">

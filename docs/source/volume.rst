@@ -385,7 +385,7 @@ In **Clip**, enable **Clipping box** in the field sidebar. Adjust the two
 ends of X, Y and Z to expose the six faces of a smaller volume. The
 readouts show positions in µm. **Reset bounds** restores the whole domain.
 Paired results share the box. Cropping changes the view only. Field extrema
-and region integrals still cover their original domains. The camera button
+and region integrals still cover their original domains. **Export → Still image**
 exports a 3600 × 2700 PNG of the result, including the scale and run labels.
 
 In **Slice**, open **Integrals** to measure the full plane. The mean and
@@ -513,7 +513,7 @@ If the mesh has no optical contrast, Studio reports the peak residual
 and hides both the volume and curves. Refine the mesh before interpreting
 weak features.
 
-The camera button saves the current
+**Export → Still image** saves the current
 3D view as a PNG without controls. Select **Slice** to return to the
 standard field and measurement controls.
 
@@ -555,11 +555,9 @@ Trace charges and view motion
   The cycle interpolates between the original and solved shape. It does
   not predict vibration frequencies. Stop playback to export the full
   displacement with the scale factor in the PNG caption.
-* **Transient microheater**. With temperature selected, choose **Export
-  animation** in the timeline. Studio records a 1920 × 1080 video with the
-  field name, time in ns and color scale. The browser selects MP4 or WebM
-  according to the available encoders. Use the time labels for physical
-  time because recording speed depends on rendering performance.
+* **Transient microheater**. With temperature selected, choose **Export**
+  and **Animated GIF** to download a loop of the temperature history.
+  Use the time slider in Studio to inspect the physical time of each frame.
 
 Inspect a dielectric sphere
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -619,7 +617,7 @@ of the design sphere and the selected plane. **Mesh** shows the actual
 element boundaries used by the solver.
 
 Use X, Y or Z in the lower-right viewport controls to view along an axis. The orbit button restores the
-isometric view. The camera button exports a PNG with the current
+isometric view. **Export → Still image** exports a PNG with the current
 view, quantity and units. Toggle the model panel or use the expand button to focus on the scene.
 
 Static volume studies
@@ -1408,14 +1406,24 @@ to return to a recorded field. Static results have no time bar.
 
 Use **Perspective projection** in the camera toolbar to switch between
 perspective and orthographic views without changing the solved field.
-The exported PNG includes the field name, unit and numerical color scale.
+Use **Export** in the 3D toolbar to save the current view.
 
-In presentation view or a 3D result, open **Camera path** and choose
-**Add view**. Orbit or zoom, reopen the control and add up to eight views.
-Set the time per move, preview and export. Video records the main 3D canvas
-at its current resolution, excluding HTML labels and controls. The browser
-chooses an available WebM or MP4 encoder. Keyframes last for the current
-view session.
+* **Still image (PNG)** saves a single image. For deformation, stop
+  playback first if you want the full displacement.
+* **Animated GIF** appears for deformation, time histories, moving
+  streamline markers and fields with phase playback, including signed
+  wavefields. Choose the view and magnification before exporting.
+  The selector beside **Animated GIF** sets the frame rate from 5 to 30 fps.
+  The default is 10 fps. Each loop lasts three seconds. Higher rates add
+  frames and can increase file size. Time histories use the nearest solved
+  samples, including the first and last. Playback speed is illustrative.
+* **Video** records the same views and captions at 1440 × 960 pixels.
+  Studio offers MP4 when the browser supports it, or WebM when available.
+  Choose 5 to 30 fps beside **Video**, independently of the GIF setting.
+  The default is 10 fps. Browsers using real-time recording can drop
+  frames if the plot takes longer to render than the frame interval.
+
+Keep the view open during export. Click **Cancel** to discard the animation.
 
 AC heating under pressure
 -------------------------

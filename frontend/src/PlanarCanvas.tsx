@@ -20,8 +20,8 @@ export function PlanarCanvas({ state }: { state: Props }) {
     locked, tools, measure, setTool, previous, limits
   } = state;
   return <>
-    {alternate && active && representation==="Paths" && result?.channel?.z && <ChannelPaths cells={result.cells} vertices={result.points} channel={result.channel} frame={index} width={p.w} height={p.h} depth={p.flow!.depth}/>}
-    {alternate && active && representation!=="Paths" && current && result && <Lab vectorField={state.vectorField} style={representation==="Phase"?"Phase":"Surface"} limits={current.unit==="rad" || current.name.startsWith("Mode ") ? [low,high] : bounds} p={p} data={result} field={field} map={map} />}
+    {alternate && active && representation==="Paths" && result?.channel?.z && <ChannelPaths frames={state.frames} name={p.name} fail={message} cells={result.cells} vertices={result.points} channel={result.channel} frame={index} width={p.w} height={p.h} depth={p.flow!.depth}/>}
+    {alternate && active && representation!=="Paths" && current && result && <Lab frames={state.frames} animated={state.animated} vectorField={state.vectorField} style={representation==="Phase"?"Phase":"Surface"} limits={current.unit==="rad" || current.name.startsWith("Mode ") ? [low,high] : bounds} p={p} data={result} field={field} map={map} />}
     <div data-result-field={view==="result"?current?.name:undefined} hidden={alternate} className={"plots " + (compare ? swipe?"paired swiping":"paired" : "")}>
       {compare && swipe && <Swipe key={runId}/>}
       {(compare ? [false, true] : [false]).map((ref) => (

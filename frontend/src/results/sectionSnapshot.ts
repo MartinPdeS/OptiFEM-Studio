@@ -1,9 +1,8 @@
-import { downloadCanvas } from "../../vendor/scientific-studio";
 import { title, type View } from "../model";
 import type { Reference } from "../analysis";
 
-export function saveSectionSnapshot(
-  name: string, view: View, field: string | undefined, runId: number, reference: Reference | null,
+export function sectionSnapshot(
+  name: string, view: View, field: string | undefined, runId: number, reference: Reference | null, caption = "",
 ) {
   const canvases = Array.from(
     document.querySelectorAll<HTMLCanvasElement>(".workspace:not([hidden]) .viewport canvas:not(.stream-overlay)"),
@@ -24,7 +23,7 @@ export function saveSectionSnapshot(
     ctx.fillText(
       label +
         " · " +
-        (field && view === "result" ? "Run " + (i && reference ? reference.run : runId) + " · " + field : title(view)),
+        (field && view === "result" ? "Run " + (i && reference ? reference.run : runId) + " · " + field : title(view)) + caption,
       x + 14 * devicePixelRatio,
       header * 0.69,
       canvas.width - 28 * devicePixelRatio,
@@ -34,5 +33,5 @@ export function saveSectionSnapshot(
     if(stream)ctx.drawImage(stream,x,header,canvas.width,canvas.height);
     x += canvas.width;
   });
-  downloadCanvas(image, name + "-" + view + ".png");
+  return image;
 }

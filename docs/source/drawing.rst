@@ -107,7 +107,7 @@ exceeds the preview budget, Studio shows the reduced resolution before solving.
 For an optical guide choose **Mesh → Adaptive**, set the percentage
 target and solve. Each tracked real effective index must change by
 at most that percentage of its finer value on two consecutive steps.
-Open **Solution quality → Adaptive refinement → Breakdown** to see
+Open **Verification → Mesh convergence → Breakdown** to see
 which mode limits the study. Selecting **Mode splitting** checks the
 gap itself. Mesh stability alone cannot rule out a boundary effect.
 
@@ -118,7 +118,7 @@ absorption length scale. Inspect both sides of narrow gaps before solving.
 Overlapping outlines and unsupported shapes retain the fitted grid path.
 
 Open **Particle flow cell**, select **Mesh → Adaptive**, choose **Standard**
-and press **Solve**. Open **Checks → Adaptive refinement** to compare the
+and press **Solve**. Open **Verification → Mesh convergence** to compare the
 element count, pressure drop and particle sensitivity. To return to a
 fixed grid, select Coarse, Medium, Fine or Extra Fine.
 
@@ -528,6 +528,13 @@ switch views in place. Press Escape to return to **Map**.
   **Δ / local (%)** uses the local absolute reference on a common grid,
   masking samples at or below one billionth of the peak.
 * Find particle paths and detector crossings in **Publish**.
+* In **Surface** and **3D paths**, rotate the plot first. Choose **Export**
+  beside the camera controls to save the current angle as a PNG.
+* For maps and surfaces with time or phase playback, **3D paths** and
+  optical **Vectors**, choose **Animated GIF** or **Video**. Each has
+  its own frame rate selector from 5 to 30 fps, initially set to 10 fps.
+  The animation covers one cycle or time history in three seconds.
+  The menu shows MP4 or WebM depending on browser support.
 * In **Surface**, **Vectors** or **Δ / local (%)**, open **Export** to save
   the viewport as **SVG**. Raster maps and WebGL surfaces can appear as
   embedded images. **Vectors** also offers **Animated SVG**.

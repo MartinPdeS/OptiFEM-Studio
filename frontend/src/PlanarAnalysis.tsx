@@ -51,9 +51,9 @@ export function PlanarAnalysis({ state }: { state: Props }) {
     )}
     {!alternate && viewportTools}
     <div className="under" hidden={view !== "design" && !(active && view === "result" && (timeline?.samples[field] || channel))}>
-      {active && view==="result" && channel && <Timeline allowExport={!alternate} key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
+      {active && view==="result" && channel && <Timeline allowExport={false} key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
       {active && view === "result" && timeline?.samples[field] && (
-        <Timeline allowExport={!alternate} key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
+        <Timeline allowExport={false} key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
       )}
       {view === "design" && (
         <>
