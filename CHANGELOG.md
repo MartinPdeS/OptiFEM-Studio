@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-29
+
 - Save PNG images from the Export menu in 2D and 3D, including Surface and 3D paths in planar projects. Export animations as looping GIFs or videos with independent frame rates from 5 to 30 fps. Video export uses MP4 or WebM depending on browser support.
 - Watch opposing diagonal ribs twist a coupling and paired diamond cells widen under compression. Switch between magnified and true-scale displacement.
 - Review solution quality in Results, follow live mesh changes in Verification, compare the original and refined meshes and export the numerical checks.
@@ -443,7 +445,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.39.0
 [0.38.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.38.0
 [0.37.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.3
