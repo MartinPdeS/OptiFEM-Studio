@@ -62,7 +62,10 @@ Zero drag leaves the entire volume open.
 The solver uses stabilized linear tetrahedra, an incompressible velocity
 and pressure system and Picard iterations. Choose laminar or mixing length
 for steady or transient flow. WALE and Smagorinsky require time stepping.
-Transient runs start from rest and report the last backward Euler step.
+Transient runs start from rest. Select **Speed** and click **Play time**
+to see the flow develop. For adaptive runs, Studio linearly interpolates
+nodal speed between accepted steps at the requested output times.
+Pressure, velocity vectors and streamlines show the final solution.
 Check the time step independently of the mesh. The cavity tests closure
 behavior at low Reynolds number. It does not establish accuracy for
 developed turbulence. Inspect divergence and balance as well as the final

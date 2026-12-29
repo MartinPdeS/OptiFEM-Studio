@@ -32,54 +32,6 @@
 .color-controls input[inputmode="decimal"] {
   width: 104px;
 }
-.governing.active-fields .connection {
-  font: 12px/1.35 system-ui;
-  color: var(--mute);
-  padding: 3px 4px 3px 15px;
-  position: relative;
-  margin: -4px 0 -4px 15px;
-  border-left: 1px dashed var(--mute);
-}
-.governing.active-fields .connection[data-connected="true"] {
-  border-left: 2px solid var(--accent);
-}
-.governing.active-fields .connection:before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: -4px;
-  width: 6px;
-  height: 6px;
-  border-right: 1px solid var(--mute);
-  border-bottom: 1px solid var(--mute);
-  transform: rotate(45deg);
-}
-.governing.active-fields .connection button {
-  position: static;
-  margin: 0;
-  padding: 2px 0;
-  color: var(--accent);
-  white-space: normal;
-}
-.governing.active-fields .connection .check {
-  font: 12px/1.4 system-ui;
-  margin: 0;
-  min-height: 27px;
-  color: var(--ink);
-  cursor: pointer;
-}
-.governing.active-fields .connection p {
-  font-size: 12px;
-}
-.governing.active-fields .connection .number {
-  display: flex;
-  flex-wrap: wrap;
-}
-.governing.active-fields .connection .number > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .promote {
   margin: 8px 0;
   width: 100%;

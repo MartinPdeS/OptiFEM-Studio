@@ -392,16 +392,22 @@
   object-fit:contain;
   background:#101216;
 }
-.example-entry .model img.native-preview {object-view-box:inset(0 26% 0 0);object-position:center}
+.example-entry .model img.native-preview:not([data-full-frame=true]) {object-view-box:inset(0 26% 0 0);object-position:center}
 .example-entry .model .card-monitor {white-space:normal;overflow-wrap:anywhere}
 .library-tools .preview-switch button {width:auto;padding:0 12px}
 .library-tools .preview-switch {gap:3px}
+@media (max-width:950px) {
+  .library-tools .preview-switch .preview-motion {flex:0 0 32px;padding:0}
+  .preview-motion span {display:none}
+  .library-tools .preview-switch button {padding-inline:6px}
+}
 @media (max-width:560px) {
   .library-tools .preview-switch {width:100%;margin-bottom:4px}
   .library-tools .preview-switch button {flex:1}
 }
 .personal-form {display:grid;gap:12px;width:min(420px,80vw);padding:16px}
 .personal-form label {display:grid;gap:5px}
+.personal-form label.check {display:flex;align-items:center;gap:8px;cursor:pointer}
 .personal-form img {width:100%;height:160px;object-fit:contain;background:var(--area)}
 .personal-form small {color:var(--mute)}
 .personal-gallery {padding:8px 0 16px}

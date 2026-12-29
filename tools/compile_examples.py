@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 import yaml
-from catalog_receipts import capture, dashboard, digest
+from catalog_receipts import capture, dashboard, digest, animated_preview
 
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
@@ -102,6 +102,13 @@ for path in sorted(library.glob("*/example.yml")):
         name = data["name"]
         if name in entries or data["kind"] not in ("section", "volume", "guided"):
             raise ValueError("duplicate name or unsupported kind")
+        if "thumbnail_colorbar" in data and (data["kind"] != "section" or type(data["thumbnail_colorbar"]) is not bool):
+            raise ValueError("thumbnail_colorbar requires a boolean on a section example")
+        for option in ("thumbnail_streamlines", "thumbnail_surface"):
+            if option in data and (data["kind"] != "volume" or type(data[option]) is not bool):
+                raise ValueError(f"{option} requires a boolean on a volume example")
+        if data.get("thumbnail_streamlines") and data.get("thumbnail_surface"):
+            raise ValueError("Choose either streamlines or a surface for the thumbnail")
         model = data.get("model")
         if not isinstance(model, dict) or model.get("name", name) != name:
             raise ValueError("model must be a mapping with a matching name")
@@ -177,6 +184,8 @@ for path in sorted(library.glob("*/example.yml")):
         for study in data["studies"]:
             check_study(study, model)
         images = {"solution": image_url(image)}
+        if animated_preview(data):
+            images["time"] = image_url(path.parent / "time.webp")
         if data["kind"] != "guided":
             for mode in ("geometry", "mesh"):
                 images[mode] = image_url(path.parent / (mode + ".webp"))

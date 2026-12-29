@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookPlus, Trash2 } from "lucide-react";
 import { archiveBlob, downloadBlob, openArchive, type Payload } from "./archive";
-import { Modal } from "./controls";
+import { Check, Modal } from "./controls";
 
 type Personal = {
   id: string;
@@ -35,7 +35,7 @@ function library<T>(mode: IDBTransactionMode, operation: (tx: IDBTransaction) =>
 }
 
 export function SaveExample({ snapshot, disabled }: { snapshot: () => Payload; disabled?: boolean }) {
-  const [draft, set] = useState<{ card: Personal; project: Payload }>();
+  const [draft, set] = useState<{ card: Personal; project: Payload; previews?: string[]; colorbar: boolean }>();
   const [error, warn] = useState("");
   const [saving, busy] = useState(false);
   return (
@@ -60,11 +60,28 @@ export function SaveExample({ snapshot, disabled }: { snapshot: () => Payload; d
           image.width = 540;
           image.height = Math.round((image.width * canvas.height) / canvas.width);
           const ctx = image.getContext("2d")!;
-          ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
-          ctx.fillRect(0, 0, image.width, image.height);
-          ctx.drawImage(canvas, 0, 0, image.width, image.height);
-          const view =
-            canvas.closest<HTMLElement>("[data-result-field]")?.dataset.resultField ??
+          const field = canvas.closest<HTMLElement>("[data-result-field]")?.dataset.resultField;
+          const planar = project.kind === "section" && canvas.id === "canvas" && !!field;
+          const previews: string[] = [];
+          // Freeze both choices at the same time step, then restore the editor before the next paint.
+          try {
+            for (const show of planar ? [false, true] : [false]) {
+              if (planar) {
+                canvas.dataset.thumbnailColorbar = String(show);
+                canvas.dispatchEvent(new Event("capture-resolution"));
+              }
+              ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
+              ctx.fillRect(0, 0, image.width, image.height);
+              ctx.drawImage(canvas, 0, 0, image.width, image.height);
+              previews.push(image.toDataURL("image/webp", 0.9));
+            }
+          } finally {
+            if (planar) {
+              delete canvas.dataset.thumbnailColorbar;
+              canvas.dispatchEvent(new Event("capture-resolution"));
+            }
+          }
+          const view = field ??
             (document.querySelector(".studio-navigation [data-view=mesh][aria-pressed=true]") ? "Mesh" : "Geometry");
           warn("");
           set({
@@ -76,9 +93,11 @@ export function SaveExample({ snapshot, disabled }: { snapshot: () => Payload; d
               dimension: project.kind === "section" ? "2D" : "3D",
               view,
               studies: project.state.plans?.length ?? 0,
-              thumbnail: image.toDataURL("image/webp", 0.9),
+              thumbnail: previews[0],
             },
             project,
+            previews: planar ? previews : undefined,
+            colorbar: false,
           });
         }}
       >
@@ -109,6 +128,10 @@ export function SaveExample({ snapshot, disabled }: { snapshot: () => Payload; d
               }}
             >
               <img src={draft.card.thumbnail} alt="Current view" />
+              {draft.previews && <Check label="Show colorbar in thumbnail" value={draft.colorbar}
+                onChange={colorbar => set({
+                  ...draft, colorbar, card: {...draft.card, thumbnail: draft.previews![Number(colorbar)]},
+                })}/>}
               <small>
                 {draft.card.dimension} · {draft.card.view} · {draft.card.studies} attached studies
               </small>

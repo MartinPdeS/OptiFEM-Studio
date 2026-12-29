@@ -199,6 +199,29 @@ class Result:
         if self.data.get("linearSolve", {}).get("warnings"):
             values["solver warnings"] = len(self.data["linearSolve"]["warnings"])
             defaults["solver warnings"] = 0
+        # A homogeneous box with full opposing electrodes has a linear
+        # potential, exactly representable even on a coarse simplex mesh.
+        project = self.model
+        if (
+            project.get("format") == 3 and project.get("physics") in ("current", "joule", "static")
+            and project.get("items") == [] and project.get("voltage")
+            and not any(project.get(key) for key in ("contacts", "equations", "transient", "ac", "topology"))
+            and project.get("feedback") is None
+        ):
+            lengths = [x * 1e-6 for x in project["size"]]
+            length = lengths["xyz".index(project["electrodes"])]
+            field = project["voltage"] / length
+            factor = lengths[0] * lengths[1] * lengths[2] * field**2
+            if project["physics"] == "static":
+                reference = 0.5 * 8.8541878128e-12 * project["bg"]["eps"] * factor
+                quantity = "Stored energy (J)"
+            else:
+                reference = project["bg"]["sigma"] * factor
+                quantity = "Joule power (W)"
+            if quantity in self.observables and reference > 0:
+                label = quantity + " relative error against uniform field"
+                values[label] = abs(self.observables[quantity] / reference - 1)
+                defaults[label] = 1e-6
         if limits is None and not defaults:
             return {"passed": False, "checks": {}, "reason": "No applicable numerical evidence"}
         report = OptiFEM.verify_checks(values=values, limits=defaults if limits is None else limits)

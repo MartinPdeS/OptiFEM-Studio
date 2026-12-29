@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { LiveDesign } from "./LiveDesign";
 import { bindDimension } from "./geometry";
 import { ProfileEditor } from "./ProfileEditor";
@@ -20,8 +21,8 @@ export function VolumeGeometry({ state }: { state: Props }) {
   return <>
     {mode === "Geometry" && (
       <>
+        <InspectorCard title="Solids" status={draft.items.length===1 ? "1 body" : draft.items.length+" bodies"} className="geometry-card">
         <div className="title3">
-          <strong>Solids</strong>
           <div onPointerDown={(e) => e.stopPropagation()}>
             <button
               className="parameter-link"
@@ -59,6 +60,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
           })}</div>
         </div>}
         {draft.items.length > 0 && regions}
+        </InspectorCard>
         {multi >= 0 && (
           <Group name={"Combine with " + p.items[multi].name}>
             <div className="segments3">

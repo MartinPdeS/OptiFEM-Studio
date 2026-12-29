@@ -137,6 +137,8 @@ export type VolumeResult = {
   networkCheck?: {reciprocity:number; excess:number; defect:number; lossless:boolean; reverseResidual?:number; passed:boolean};
   reusedThermalSystem?: boolean;
   peakBytes?: number;
+  profile?: import("./delivery").Profile;
+  verification?: import("./delivery").Evidence;
   ratios: number[];
   cells: number[][];
   labels: number[];

@@ -89,7 +89,7 @@ def test_study_gallery(*, page):
     page.reload()
     cards = page.locator(".study-card")
     cards.first.wait_for()
-    assert cards.count() == 32
+    assert cards.count() == 43
     assert not page.locator(".experiment-card, .experiment-page, .saved-study, .study-library [role=alert]").count()
     for card in cards.all():
         caption = card.locator(".caption").inner_text()
@@ -386,7 +386,9 @@ def test_study_activity(*, page):
     assert "Triangle quality" in diagnostics.inner_text()
     assert "1 passed · 2 failed · 0 unchecked" in diagnostics.inner_text()
     diagnostics.get_by_role("button", name="Inspect next failed sample").click()
-    assert "Sample 1" in diagnostics.inner_text() and "Triangle quality" not in diagnostics.inner_text()
+    assert "Sample 1" in diagnostics.inner_text() and "Triangle quality" in diagnostics.inner_text()
+    assert "metrics ·" in diagnostics.inner_text()
+    assert diagnostics.locator(".bins span").count() == 10
     builder.get_by_role("button", name="Samples", exact=True).click()
     assert diagnostics.is_visible()
     page.keyboard.press("Escape")
@@ -1269,18 +1271,23 @@ def test_planar_workspace(*, page):
     assert workspace.get_attribute("data-physics") == "joule"
     joule_color = workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')")
     choices = page.get_by_role("group", name="Available physics")
+    picker = page.get_by_role("button", name="Add or replace physics")
+    assert not choices.count()
+    picker.click()
     assert "Temperature T" in equations.inner_text()
     choices.get_by_role("button", name="Replace DC conduction with Electrostatics").click()
     assert workspace.get_attribute("data-physics") == "coupled"
     assert page.locator(".studio-bar").get_attribute("data-physics") == "coupled"
     assert workspace.evaluate("el => getComputedStyle(el).getPropertyValue('--physics-accent')") != joule_color
     assert "ε∇V" in equations.inner_text() and "σ|∇V|²" not in equations.inner_text()
+    picker.click()
     choices.get_by_role("button", name="Replace Electrostatics with DC conduction").click()
+    picker.click()
     choices.get_by_role("button", name="Optical modes").press("Space")
     assert "∇×∇×E" in equations.inner_text()
     page.get_by_role("button", name="Remove Optical modes").click()
     assert "∇×∇×E" not in equations.inner_text()
-    page.get_by_text("DC current → Joule heat", exact=True).click()
+    page.locator(".transfer-map").get_by_role("button", name="Current to Heat via Joule").click()
     assert "σ|∇V|²" not in equations.inner_text()
     page.locator(".physics-sections").get_by_role("button", name="Boundaries", exact=True).click()
     page.locator(".physics-sections button[aria-pressed=true]:has-text('Boundaries')").wait_for()
@@ -1451,6 +1458,33 @@ def open_editor_tool(page, name):
                 raise
 
 
+@pytest.mark.parametrize("volume", [False, True])
+def test_streamline_sources(page, volume):
+    """Check coverage and source controls on solved maps and volumes."""
+    page.goto(url + "&example=Thermal%20vias" if volume else url.split("?")[0] + "?example=Twin%20heaters")
+    page.locator(".bar .primary" if volume else "#solve").click()
+    page.locator('.studio-navigation [data-view=result][aria-pressed=true]').wait_for(timeout=45000)
+    page.get_by_role("button", name="Streamlines", exact=True).click()
+    card = page.locator(".stream-settings:visible")
+    source = card.get_by_label("Seed from")
+    assert source.input_value() == "domain"
+    plot = ".flow-scene" if volume else "canvas.stream-overlay"
+    page.wait_for_function("s => +document.querySelector(s)?.dataset.lines > 0", arg=plot)
+    source.select_option("plane")
+    if not volume:
+        card.get_by_label("Seed line position").wait_for()
+    source.select_option("boundary")
+    card.get_by_label("Seed face" if volume else "Seed edge").wait_for()
+    for density in [4, 9]:
+        card.get_by_label("Line density").select_option(str(density))
+        expected = density**2 if volume else density * 3
+        page.locator(f'{plot}[data-lines="{expected}"]').wait_for()
+    source.select_option("probes")
+    card.get_by_text("Place probes" if volume else "Place a probe").wait_for()
+    source.select_option("domain")
+    page.wait_for_function("s => +document.querySelector(s)?.dataset.lines > 0", arg=plot)
+
+
 def test_editor_workflows(*, page):
     """Exercise editor workflows."""
     search = page.get_by_label("Search examples")
@@ -1470,7 +1504,7 @@ def test_editor_workflows(*, page):
     page.goto(url.split("?")[0])
     for example, button in (("Drifting plume", "#solve.primary"), ("Thermal vias", ".bar .primary")):
         search.fill(example)
-        page.locator(".home-grid .model").click()
+        page.locator(".home-grid .model").get_by_text(example, exact=True).click()
         page.locator(".studio-navigation [data-view=design][aria-pressed=true]").wait_for()
         bar = page.locator("header.studio-bar")
         assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
@@ -2344,6 +2378,64 @@ def test_equation_archives(*, page):
             page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for()
 
 
+@pytest.mark.parametrize("example,field,other,last", [
+    ("Transient%20microheater", "Temperature", "Heat flux", 24),
+    ("Processor%20power%20burst", "Temperature", "Heat flux", 20),
+    ("Power%20connector%20pulse", "Temperature", "Heat flux", 20),
+    ("Coolant%20filter%20fouling", "Speed", "Pressure", 8),
+    ("Lid-driven%20cavity", "Speed", "Pressure", 6),
+])
+def test_volume_time_playback(page, example, field, other, last):
+    """Restart from the final frame, pause, scrub and recover from a final-only field."""
+    page.goto(url + "&example=" + example)
+    page.locator(".bar .primary").click()
+    frame = page.get_by_label("Time frame", exact=True)
+    frame.wait_for(timeout=60000)
+    assert frame.input_value() == str(last)
+    play = page.get_by_role("button", name="Play", exact=True)
+    assert play.evaluate("e => getComputedStyle(e, '::after').content.includes('time')")
+    play.click()
+    page.wait_for_function("""() => {
+        const slider = document.querySelector('[aria-label="Time frame"]')
+        return +slider.value > 0 && +slider.value < +slider.max
+    }""")
+    page.get_by_role("button", name="Pause", exact=True).click()
+    frame.press("Home")
+    assert frame.input_value() == "0"
+    page.get_by_role("group", name="3D field").get_by_role("button", name=other).click()
+    assert not frame.count()
+    assert not play.count()
+    page.get_by_role("button", name=f"Show {field} playback").click()
+    frame.wait_for()
+    frame.press("End")
+    assert frame.input_value() == str(last)
+
+
+@pytest.mark.parametrize("name", ["Transient microheater", "Ceramic feedthrough"])
+def test_animated_gallery(page, name):
+    """Timeline and streamline previews respect pause, mesh view and reduced motion."""
+    page.emulate_media(reduced_motion="no-preference")
+    page.goto(url.split("?")[0] + "?gallery=3d")
+    page.get_by_label("Search examples").fill(name)
+    picture = page.locator(".home-grid .model").filter(has_text=name).first.locator("img")
+    picture.evaluate("img => img.decode()")
+    assert "time.webp" in picture.get_attribute("src")
+    first = picture.screenshot()
+    page.wait_for_timeout(950)
+    assert picture.screenshot() != first
+    page.get_by_role("button", name="Pause previews").click()
+    assert "thumbnail.webp" in picture.get_attribute("src")
+    page.get_by_role("button", name="Animate previews").click()
+    assert "time.webp" in picture.get_attribute("src")
+    modes = page.get_by_role("group", name="Example preview")
+    modes.get_by_role("button", name="Mesh").click()
+    assert "mesh.webp" in picture.get_attribute("src")
+    modes.get_by_role("button", name="Solution").click()
+    page.emulate_media(reduced_motion="reduce")
+    page.get_by_role("button", name="Animate previews").wait_for()
+    assert "thumbnail.webp" in picture.get_attribute("src")
+
+
 def test_heat_pulses(*, page):
     """Exercise heat pulses."""
     page.goto(url.split("?")[0])
@@ -2909,6 +3001,26 @@ def test_compose_figure(*, page):
     assert downloading.value.suggested_filename.endswith(".png")
 
 
+def test_sheath_focusing(*, page):
+    """Edit a pump independently and inspect the resulting tracer playback."""
+    page.goto(url.split("?")[0] + "?example=Hydrodynamic%20focusing%20flow%20cell")
+    page.locator("[data-view=physics]").click()
+    assert page.get_by_label("Sample flow", exact=True).input_value() == "2"
+    upper = page.get_by_label("Upper sheath", exact=True)
+    upper.fill("5")
+    upper.press("Tab")
+    assert page.get_by_label("Lower sheath", exact=True).input_value() == "3"
+    page.get_by_text("Expected outlet 10.00 nL/s").wait_for()
+    page.locator("#solve").click()
+    frame = page.get_by_label("Time frame", exact=True)
+    frame.wait_for(timeout=45000)
+    frame.fill("20")
+    assert frame.input_value() == "20"
+    page.get_by_role("button", name="3D paths", exact=True).click()
+    page.get_by_text("Gold sample · Teal sheath", exact=False).wait_for()
+    assert page.get_by_label("Rotate the flow cell").evaluate("c => c.width > 10")
+
+
 def test_flow_depth_playback(*, page):
     """Use one physical timeline when orbiting the extruded channel."""
     page.goto(url.split("?")[0]+"?example=Particle%20flow%20cell")
@@ -3464,10 +3576,9 @@ def test_section_positions(*, page):
     page.keyboard.press("Escape")
     controls = page.locator(".plane-controls")
     controls.get_by_role("slider").fill("0")
-    controls.get_by_role("button", name="Play", exact=True).click()
-    page.wait_for_function("document.querySelector('.plane-controls input').valueAsNumber > 0")
-    controls.get_by_role("button", name="Pause", exact=True).click()
-    assert "µm" in controls.locator("output").inner_text()
+    assert not page.get_by_role("button", name="Play", exact=True).count()
+    assert not page.locator(".time-strip").count()
+    assert "µm" in controls.text_content()
     for axis, value in zip("XYZ", ["245","650","810"]):
         controls.get_by_text(axis, exact=True).click()
         controls.get_by_role("slider").fill(value)
@@ -3903,6 +4014,13 @@ def test_python_exchange(page, tmp_path, slug):
         builder.get_by_text("Download design.json", exact=True).click()
     design = read_table(exported.value.path())
     assert len(design["cases"]) == 5
+    with page.expect_download() as notebook:
+        builder.get_by_text("Download study.ipynb", exact=True).click()
+    cells = json.loads(notebook.value.path().read_text())["cells"]
+    code = "\n".join(cell["source"] for cell in cells)
+    subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True, timeout=90)
+    replay = read_table(tmp_path / "run/results.json")
+    assert replay["cases"] == design["cases"]
     table = run_design(design, tmp_path)
     output = tmp_path / "results.json"
     write_table(table, output)
@@ -4055,6 +4173,18 @@ def test_study_saved_views(*, page):
     builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
     assert len(sockets) == 3
+    stored = page.evaluate("""() => new Promise(resolve => {
+        const db = indexedDB.open('ofem-study-runs');
+        db.onsuccess = () => {
+            const req = db.result.transaction('views').objectStore('views').getAll();
+            req.onsuccess = () => {
+                resolve([req.result.filter(r=>r.mesh).length,req.result.filter(r=>r.geometry).length,
+                         req.result.filter(r=>r.data?.profile.shared).length]);
+                db.result.close();
+            };
+        };
+    })""")
+    assert stored == [1, 3, 2]
     sockets.clear()
     page.reload()
     builder.get_by_role("button", name="Runs", exact=True).click()
@@ -4274,6 +4404,18 @@ def test_native_example_gallery(*, page, dimension, name):
         assert page.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
     page.get_by_role("button",name="Save as example",exact=True).click()
     form=page.locator(".personal-form")
+    toggle = form.get_by_role("checkbox", name="Show colorbar in thumbnail")
+    if dimension == "2D":
+        assert not toggle.is_checked()
+        preview = form.locator("img")
+        original = preview.get_attribute("src")
+        toggle.check()
+        assert preview.get_attribute("src") != original
+        toggle.uncheck()
+        assert preview.get_attribute("src") == original
+        assert page.locator("#canvas").get_attribute("data-thumbnail-colorbar") is None
+    else:
+        assert not toggle.count()
     form.get_by_label("Name",exact=True).fill("Saved "+dimension)
     assert "1 attached" in form.inner_text()
     form.get_by_role("button",name="Save to my examples").click()
@@ -4423,3 +4565,154 @@ def test_study_topology_yaml(*, page):
     builder = page.locator(".study-builder")
     builder.get_by_role("button", name="Start run").click()
     builder.locator(".study-run-status").filter(has_text="Completed 3 samples").wait_for(timeout=45000)
+
+
+@pytest.mark.parametrize("volume", [False, True])
+def test_sidebar_cards(page, volume):
+    """Keep switches below the selected fields and above the changing equations."""
+    page.goto(url + "&example=Self-heating%20microbridge" if volume else url.split("?")[0] + "?example=Current%20bottleneck")
+    sidebar = page.locator(".inspector-scroll:visible")
+    for view, title in (("design", "Solids" if volume else "Regions"), ("materials", "Material regions"),
+                        ("physics", "Active physics")):
+        page.locator(f".studio-navigation [data-view={view}]").click()
+        first = sidebar.locator(".inspector-card").first
+        assert title in first.locator("summary").first.inner_text()
+        first.locator("summary").first.click()
+        assert not first.evaluate("el => el.open")
+        first.locator("summary").first.click()
+    graph = sidebar.locator("details.inspector-card:has(.active-fields) + details.transfer-map")
+    assert "Coupling map" in graph.locator("summary").inner_text()
+    assert not sidebar.locator(".active-fields input").count()
+    for width in (390, 1366):
+        page.set_viewport_size({"width":width, "height":820})
+        assert graph.evaluate("el=>el.scrollWidth <= el.clientWidth + 1")
+    if volume:
+        assert graph.get_by_role("button", name="Current to Heat").is_disabled()
+    feedback = graph.get_by_role("button", name="Heat to Current")
+    before = feedback.get_attribute("aria-pressed")
+    top = feedback.bounding_box()["y"]
+    height = first.bounding_box()["height"]
+    feedback.click()
+    assert first.bounding_box()["height"] == height
+    assert feedback.bounding_box()["y"] == top
+    assert feedback.get_attribute("aria-pressed") != before
+    assert ("ρ(T)" in sidebar.locator(".transfer-map + .model-equations").inner_text()) == (before == "false")
+    assert sidebar.get_by_label("Resistivity slope α", exact=True).is_visible() == (before == "false")
+    feedback.click()
+    sidebar.get_by_role("button", name="Boundaries", exact=True).click()
+    assert not graph.count()
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_optical_coupling_layout(page, width):
+    """The clicked transfer stays put as new fields and settings appear below it."""
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(url + "&example=Mie%20sphere")
+    page.locator(".studio-navigation [data-view=physics]").click()
+    sidebar = page.locator("#volume-panel")
+    fields = sidebar.locator(".selected-fields")
+    graph = sidebar.locator(".transfer-map")
+    equations = sidebar.locator(".transfer-map + .model-equations")
+    fields.scroll_into_view_if_needed()  # Wait for the mobile inspector to slide into place.
+    initial = fields.bounding_box()
+    assert "Free-space scattering" in fields.inner_text()
+    assert not sidebar.get_by_label("Irradiance", exact=True).count()
+    for name, term, setting in [
+        ("Optics to Heat", "Heat transfer", "Irradiance"),
+        ("Heat to Optics", "Index shift", "dn/dT"),
+        ("Heat to Elasticity", "Thermal expansion", "Index / strain"),
+    ]:
+        switch = graph.get_by_role("button", name=name)
+        position = switch.bounding_box()
+        switch.click()
+        assert switch.get_attribute("aria-pressed") == "true"
+        assert switch.bounding_box() == position
+        assert fields.bounding_box() == initial
+        assert term in equations.inner_text()
+        assert sidebar.get_by_label(setting, exact=True).is_visible()
+    graph.get_by_role("button", name="Optics to Heat").click()
+    assert fields.bounding_box() == initial
+    assert graph.get_by_role("button").count() == 1
+    assert "Heat transfer" not in equations.inner_text()
+    assert not sidebar.get_by_label("Index / strain", exact=True).count()
+
+
+def test_scientific_workflow(page, tmp_path):
+    """Edit a transfer, solve, compare a reference and replay without Studio."""
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator(".studio-navigation [data-view=physics]").click()
+    transfer = page.locator(".transfer-map button").filter(has_text="Joule")
+    transfer.click()
+    assert transfer.get_attribute("aria-pressed") == "false"
+    transfer.click()
+    assert transfer.get_attribute("aria-pressed") == "true"
+    page.locator("#solve").click()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=60000)
+    drawer = page.locator(".results-drawer:visible")
+    drawer.get_by_role("button", name="Evaluate", exact=True).click()
+    drawer.get_by_label("Check dimensions").check()
+    drawer.get_by_label("Field expression").fill("f1/max(f1)")
+    drawer.get_by_text("Evaluate expression").click()
+    drawer.get_by_text("Export measurements").wait_for()
+    drawer.get_by_text("Measurement library", exact=False).click()
+    drawer.get_by_label("Measurement name").fill("Normalized")
+    drawer.get_by_text("Save measurement", exact=True).click()
+    drawer.get_by_label("Field expression").fill("f1+f2")
+    drawer.get_by_text("Evaluate expression").click()
+    drawer.get_by_text("Cannot add", exact=False).wait_for()
+    drawer.get_by_role("button", name="Normalized", exact=True).click()
+    assert drawer.get_by_label("Field expression").input_value() == "f1/max(f1)"
+    page.get_by_role("button", name="Checks", exact=True).click()
+    evidence = page.locator(".run-evidence")
+    evidence.get_by_text("Compare with a reference").click()
+    evidence.get_by_label("Observable", exact=True).select_option(label="Joule power (W/m)")
+    evidence.get_by_label("Reference value").fill("0")
+    evidence.get_by_label("Absolute tolerance").fill("0")
+    evidence.get_by_text("Outside tolerance", exact=False).wait_for()
+    with page.expect_download() as exported:
+        evidence.get_by_text("Save reference check").click()
+    power = json.loads(exported.value.path().read_text())["comparison"]["measured"]
+    evidence.get_by_text("Performance ·", exact=False).click()
+    assert evidence.locator("meter").count() == 5
+    page.get_by_label("Close dialog").click()
+    page.get_by_role("button", name="Publish", exact=True).click()
+    with page.expect_download() as native:
+        page.get_by_text("Native OptiFEM Python").click()
+    output = subprocess.check_output([sys.executable, native.value.path()], cwd=tmp_path, text=True)
+    assert float(output.split("Joule power (W/m) ")[1].splitlines()[0]) == pytest.approx(power, rel=1e-8)
+
+
+def test_python_mesh_evidence(page, tmp_path):
+    """Import three ordered resolutions and evaluate the same two-change rule as Studio."""
+    from optifem_studio.automation import read_table
+
+    page.goto(url.split("?")[0] + "?study=current-bottleneck")
+    builder = page.locator(".study-builder")
+    builder.get_by_role("button", name="Edit study", exact=True).click()
+    builder.get_by_label("Samples", exact=True).fill("2")
+    builder.get_by_label("Samples", exact=True).blur()
+    builder.get_by_text("Verification ·", exact=False).click()
+    builder.get_by_label("Mesh check per sample").check()
+    builder.get_by_label("Evidence", exact=True).select_option("two")
+    builder.get_by_text("Require numerical checks").click()
+    builder.get_by_role("button", name="Open study", exact=True).click()
+    builder.get_by_role("button", name="Python", exact=True).click()
+    with page.expect_download() as exported:
+        builder.get_by_text("Download study.py", exact=True).click()
+    subprocess.run([sys.executable, exported.value.path()], cwd=tmp_path, check=True, timeout=90)
+    path = tmp_path / "run/results.json"
+    table = read_table(path)
+    assert len(table["rows"]) == 6
+    builder.get_by_label("Import Python results").set_input_files(path)
+    builder.get_by_text("Completed 2 samples", exact=True).wait_for()
+    builder.get_by_role("button", name="Report", exact=True).click()
+    with page.expect_download() as result:
+        builder.get_by_role("dialog", name="Study report").get_by_role("button", name="JSON", exact=True).click()
+    report = json.loads(result.value.path().read_text())
+    for i, row in enumerate(report["rows"]):
+        metrics = row["metrics"]
+        values = [r["metrics"][report["plan"]["metric"]] for r in table["rows"][3*i:3*i+3]]
+        changes = [abs(100 * (b-a)/a) for a, b in zip(values, values[1:])]
+        assert metrics["Mesh change 2 (%)"] == pytest.approx(changes[1])
+        assert metrics["Mesh check"] == int(max(changes) <= 1)
+        assert metrics["Limits passed"] == int(metrics["Numerical checks"] == 1)

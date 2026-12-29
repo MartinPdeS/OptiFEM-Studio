@@ -652,6 +652,18 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
      assert.ok(figure.data.some(layer=>layer.type==="lines" && layer.points.length && layer.opacity===(opacity ?? .55)),view);
    }
  }
+ const coverage = seeding => volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},
+   {...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
+   "Streamlines",electric,2,.5,.5,false,-1,{seeding,density:seeding.density},[]).trajectories;
+ const domainPaths=coverage({});
+ for (const axis of [1,2]) {
+   assert.ok(domainPaths.some(path=>path.points[0][axis]<-.3));
+   assert.ok(domainPaths.some(path=>path.points[0][axis]>.3));
+ }
+ assert.ok(coverage({density:9}).length>coverage({density:4}).length);
+ assert.ok(coverage({source:"plane"}).every(path=>path.points.every(p=>p[2]===0)));
+ assert.equal(coverage({source:"boundary",face:0}).length,36);
+ assert.deepEqual(coverage({source:"probes"}),[]);
  const drift=volumeFigure({size:[1,1,1],grid:[8,8,8],items:[]},{...mesh,volumes:mesh.cells.map(()=>1/6),fields:[electric]},
    "Streamlines",electric,0,.5,.5,false,-1,{probeSeeds:true,mobility:1e-4},[[0,0,0]]).trajectories[0];
  assert.ok(drift.points.length>4);
@@ -772,6 +784,14 @@ assert.ok(across>along*2);
 assert.ok(flowTexture(squareMesh,[[0,0],[0,0]],2,2,32).pixels.every(x=>x===0));
 const lines=traceFlow(squareMesh,[[1,0],[1,0]],2,2);
 assert.ok(lines.length>0);
+const uniform=[[1,0],[1,0]];
+assert.deepEqual(traceFlow(squareMesh,uniform,2,2),lines);
+assert.ok(traceFlow(squareMesh,uniform,2,2,{density:9}).length>lines.length);
+assert.equal(traceFlow(squareMesh,uniform,2,2,{source:"boundary",face:0}).length,18);
+const [both]=traceFlow(squareMesh,uniform,2,2,{source:"probes"},[0,.333]);
+assert.ok(both[0][0]<-.95 && both.at(-1)[0]>.95 && both.every(p=>p[1]===.333));
+const filtered=traceFlow(squareMesh,[[1,0],[.01,0]],2,2,{minimum:.5});
+assert.ok(filtered.length && filtered.every(line=>line.every(p=>cellAt(squareMesh,p)===0)));
 for(const line of lines) for(const [i,[x,y]] of line.entries()){
   assert.ok(Math.abs(x)<=1 && Math.abs(y)<=1);
   assert.equal(y,line[0][1]);
@@ -1153,4 +1173,22 @@ assert.deepEqual(assessSolution(accurate).guidance,[]);
     }
     assert(Math.min(...rows.map(r=>r.metrics.y))<.003,strategy);
   }
+}
+
+// SI conversions, inferred units and dimensional failures in field measurements.
+{
+  const fields = [
+    {name:"E", unit:"V/m", values:[2,4]},
+    {name:"J", unit:"mA/m²", values:[500,250]},
+    {name:"T", unit:"K", values:[300,310]},
+  ];
+  const heat = derive(fields, "f1*f2", "Q", "", true);
+  assert.equal(heat.unit, "W/m³");
+  assert.deepEqual(heat.values, [1,1]);
+  assert.deepEqual(derive(fields,"f1*f2","Q","mW/m³",true).values,[1000,1000]);
+  assert.deepEqual(derive(fields,"f3/max(f3)","ratio","1",true).values,[300/310,1]);
+  assert.equal(derive(fields,"sqrt(f1^2)","field","",true).unit,"V/m");
+  assert.throws(()=>derive(fields,"f1+f3","bad","",true),/different dimensions/);
+  assert.throws(()=>derive(fields,"sin(f3)","bad","",true),/dimensionless/);
+  assert.throws(()=>derive(fields,"f3","bad","V",true),/compatible/);
 }

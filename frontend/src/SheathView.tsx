@@ -87,7 +87,7 @@ export function FocusDesign({sample,apply}:{sample:number;apply:(lower:number,up
   </details>;
 }
 
-type Paths=Pick<FocusReport,"points"|"stops"|"time"> & {detector?:number;release?:number[];walls?:number[]};
+type Paths=Pick<FocusReport,"points"|"stops"|"time"> & {detector?:number;release?:number[];walls?:number[];sampleCount?:number};
 export function ChannelPaths({channel,frame,width,height,depth,cells,vertices}:{cells:number[][];vertices:number[][];channel:NonNullable<import("./model").Result["channel"]>;frame:number;width:number;height:number;depth:number}){
   const walls=useMemo(()=>{
     const boundary=new Map<number,[number,number]>();
@@ -99,20 +99,22 @@ export function ChannelPaths({channel,frame,width,height,depth,cells,vertices}:{
     for(const [a,b] of boundary.values()){
       const [x,y]=vertices[a],[u,v]=vertices[b],z=depth/2;
       if(Math.abs(x-u)<1e-8 && Math.abs(Math.abs(x)-width/2)<1e-8)continue;
+      if(channel.sheath && Math.abs(y-v)<1e-8 && Math.abs(Math.abs(y)-height/2)<1e-8)continue;
       result.push(x,y,-z,u,v,-z,u,v,z,x,y,-z,u,v,z,x,y,z);
     }
     return result;
-  },[vertices,cells,depth,width]);
+  },[vertices,cells,depth,width,height,channel.sheath]);
   const paths=useMemo<Paths>(()=>({
     walls,
-    points:channel.positions!.map((row,k)=>row.map(([x,y],i)=>[x,y,channel.z![k][i]])),
+    sampleCount:channel.sheath ? channel.positions![0].length : undefined,
+    points:channel.positions!.map((row,k)=>row.map<[number,number,number]>(([x,y],i)=>[x,y,channel.z![k][i]]).concat(channel.sheath?.[k]??[])),
     time:channel.positions!.map((_,k)=>k*channel.duration/channel.last),
     stops:channel.stops??channel.exits??channel.positions![0].map(()=>null),
     detector:channel.detector,release:channel.release
   }),[channel,walls]);
   const domain=useMemo<[number,number,number]>(()=>[width,height,depth],[width,height,depth]);
   return <div className="field-lab"><TrajectoryScene channel={paths} domain={domain} frame={Math.min(frame,channel.last)}/>
-    <small className="field-caption">Particle paths · {numeric(depth)} µm deep · Color by injection depth · Gold detector</small></div>
+    <small className="field-caption">Particle paths · {numeric(depth)} µm deep · {channel.sheath ? "Gold sample · Teal sheath" : "Color by injection depth"} · Gold detector</small></div>
 }
 
 function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;domain?:[number,number,number]}){
@@ -189,13 +191,13 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
       plane.position.set(x,y,30);
       scene.add(plane);
     }
-    const dots=new T.InstancedMesh(new T.SphereGeometry(2.1/scale,12,8),new T.MeshBasicMaterial({color:0xffe6aa}),channel.stops.length);
+    const dots=new T.InstancedMesh(new T.SphereGeometry(2.1/scale,12,8),new T.MeshBasicMaterial({color:0xffe6aa}),channel.points[0].length);
     dots.frustumCulled=false;
     scene.add(dots);
     const matrix=new T.Matrix4();
     const traces=channel.points[0].map((seed,i)=>{
       const vertices=channel.points.map(row=>new T.Vector3(...row[i]));
-      const line=new T.Line(new T.BufferGeometry().setFromPoints(vertices),new T.LineBasicMaterial({color:seed[2]<(domain?-domain[2]*.08:25)?0x46dfce:seed[2]>(domain?domain[2]*.08:35)?0xc292ff:0x54b8ff,transparent:true,opacity:.72}));
+      const line=new T.Line(new T.BufferGeometry().setFromPoints(vertices),new T.LineBasicMaterial({color:channel.sampleCount!==undefined ? (i<channel.sampleCount?0xffbb51:0x2de4d8) : seed[2]<(domain?-domain[2]*.08:25)?0x46dfce:seed[2]>(domain?domain[2]*.08:35)?0xc292ff:0x54b8ff,transparent:true,opacity:.72}));
       scene.add(line);
       return line;
     });
@@ -205,6 +207,7 @@ function TrajectoryScene({channel,frame,domain}:{channel:Paths;frame:number;doma
         const start=channel.release?.[i]??0;
         line.geometry.setDrawRange(start,Math.max(0,index+1-start));
         if(index<start)return;
+        if(domain && channel.sampleCount!==undefined && i>=channel.sampleCount && channel.points[index][i][0]>=domain[0]/2-1e-8)return;
         if((channel.stops[i]??Infinity)>channel.time[index])dots.setMatrixAt(dots.count++,matrix.makeTranslation(...channel.points[index][i]));
       });
       dots.instanceMatrix.needsUpdate=true;

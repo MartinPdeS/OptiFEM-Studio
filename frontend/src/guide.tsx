@@ -1,6 +1,6 @@
 import { InspectorCard } from "./InspectorCard";
 import type { Project } from "./model";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Plus, ArrowLeftRight, X, SquareFunction } from "lucide-react";
 import { PhysicsMark, physicsMarks } from "./modes";
 import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume } from "./solid";
@@ -8,7 +8,7 @@ import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume
 type Field = Exclude<Volume["physics"], "joule" | "scattering" | "fluid" | "solid">;
 type EquationKind = Field | "fluid" | "solid" | "joule" | "equations" | "scattering";
 type Editor = { custom: () => void } & (
-  | { dimension: 2; link: (key: "joule" | "thermal" | "pockels") => React.ReactNode; toggle: (kind: Field | "flow") => void }
+  | { dimension: 2; toggle: (kind: Field | "flow") => void }
   | { dimension: 3; select: (kind: PhysicsChoice) => void }
 );
 const quantities = {
@@ -111,16 +111,19 @@ export function equationRows(model: Project | Volume) {
   return rows;
 }
 
-export function ModelEquations({ model, editor }: { model: Project | Volume; editor?: Editor }) {
+export function ModelEquations({ model, editor, children }: { model: Project | Volume; editor?: Editor; children?: React.ReactNode }) {
   const [choosing, choose] = useState(false);
-  if(model.format===2 && model.flow)return <section className="governing active-fields" aria-label="Governing equations"><div>
+  if(model.format===2 && model.flow) {
+    const flow = <section className="governing active-fields" aria-label="Governing equations"><div>
     <PhysicsMark kind="flow"/>{model.flow.wake ? <span><small>Unsteady wake · Smagorinsky</small>νₜ = (Cₛ Δ)² |S|</span> : model.flow.turbulent ? <span><small>Turbulent mean flow · {model.flow.turbulence==="sst"?"k–ω SST":"Cess"}</small>∂ᵧ[(μ + μₜ) ∂ᵧU] = ∂ₓp</span> : <span><small>{model.flow.depth?"3D flow · Midplane":"Fluid flow"}</small>∇ · u = 0<br/>{!!model.flow.steps && "ρ ∂u/∂t + "}ρ(u · ∇)u = −∇p + {model.flow.closure && model.flow.closure!=="newtonian"?"∇ · (2μₑ S)":"μ∇²u"}</span>}
     {model.flow.turbulent && model.flow.wallHeating && <span><small>Wall heating</small>ρ cₚ U ∂ₓT = ∂ᵧ(kₑ ∂ᵧT)</span>}
     {editor?.dimension===2 && <button aria-label="Remove fluid flow" onClick={()=>editor.toggle("flow")}><X/></button>}
   </div></section>;
+    return editor ? <InspectorCard title="Active physics" tone="field">{flow}</InspectorCard> : flow;
+  }
   const rows = equationRows(model);
   if (!editor && !rows.length) return null;
-  const singleField = rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
+  const singleField = !editor && rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
   const choices: PhysicsChoice[] = ["heat", "static", "current", "joule", "electrothermal", "wave", "scattering"];
   if(model.format===3) choices.push("fluid","solid");
   const options = choices.filter((kind) =>
@@ -131,78 +134,66 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
   const electric = model.format === 2 ? model.physics.electric : "off";
   const replacement = electric === "current" ? "static" : electric === "static" ? "current" : null;
   const additions = options.filter((kind) => kind !== replacement);
-  const heading = model.equations ? "Custom equations"
-    : model.format === 3 && model.physics === "joule" ? physicsChoices[activePhysics(model)]
-    : model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined
-      ? model.opticalFeedback ? "Thermo-optic feedback" : "Optical heating"
-      : "Active physics";
   const equations = (
-      <section className={editor ? "governing active-fields" : "governing"} aria-label="Governing equations">
-        {!rows.length && <p>Choose a field below to start the model.</p>}
-        {rows.map(([kind, name, formula], i) => (
-          <Fragment key={i}>
-            {editor?.dimension === 2 &&
-              model.format === 2 &&
-              kind === "heat" &&
-              model.physics.electric === "current" &&
-              editor.link("joule")}
-            {editor?.dimension === 2 && model.format === 2 && kind === "wave" && (
-              <>
-                {model.physics.heat && editor.link("thermal")}
-                {model.physics.electric !== "off" && editor.link("pockels")}
-              </>
-            )}
-            {editor?.dimension === 3 && model.format === 3 && kind === "heat" && i > 0 && (
-              <section className="connection" data-connected="true">
-                {model.physics !== "joule"
-                  ? model.opticalFeedback ? "Absorption ↔ temperature" : "Absorption → temperature"
-                  : model.feedback !== undefined
-                    ? "DC conduction ↔ Heat transfer"
-                    : "DC current → Joule heat"}
-              </section>
-            )}
-            <div>
-              {editor && <PhysicsMark kind={kind} />}
-              <span>
-                <small>{singleField ? quantities[kind] : name}</small>
-                {formula}
-                {editor && !singleField && quantities[kind] && <em>{quantities[kind]}</em>}
-              </span>
-              {editor?.dimension === 2 && kind !== "equations" && kind !== "fluid" && kind !== "solid" && kind !== "joule" && kind !== "scattering" && (
-                <button
-                  type="button"
-                  aria-label={"Remove " + name}
-                  data-help={"Remove " + name + " and its connections from this model."}
-                  onClick={() => editor.toggle(kind)}
-                >
-                  <X />
-                </button>
-              )}
-            </div>
-          </Fragment>
-        ))}
-      </section>
+    <section className="governing" aria-label="Governing equations">
+      {rows.map(([kind, name, formula], i) => (
+        <div key={i}>
+          <small>{singleField ? quantities[kind] : name}
+            {editor && !singleField && quantities[kind] && " · " + quantities[kind]}
+          </small>
+          {formula}
+        </div>
+      ))}
+    </section>
   );
+  if (!editor) return equations;
+
+  // Only directly selected fields belong above the switches. Couplings can
+  // add equations or change their length without moving the control in use.
+  const selected = rows.filter(([kind]) =>
+    kind !== "equations" && kind !== "joule" &&
+    !(model.format === 3 && model.physics === "scattering" && kind === "heat")
+  );
+  const showChoices = choosing || rows.length === 0;
   return (
     <>
-      {editor ? <InspectorCard title={heading} tone="field">{equations}</InspectorCard> : equations}
-
-      {editor && (
+      <InspectorCard title={model.equations ? "Custom equations" : "Active physics"} tone="field">
+        {model.equations ? equations : (
+          <section className="active-fields selected-fields" aria-label="Selected fields">
+            {!rows.length && <p>Choose a field to start the model.</p>}
+            {selected.map(([kind, name]) => (
+              <div key={kind}>
+                <PhysicsMark kind={kind}/>
+                <span><small>{name}</small><em>{quantities[kind]}</em></span>
+                {editor.dimension === 2 && (kind === "heat" || kind === "current" || kind === "static" || kind === "wave") && (
+                  <button type="button" aria-label={"Remove " + name}
+                    data-help={"Remove " + name + " and its connections from this model."}
+                    onClick={() => editor.toggle(kind)}>
+                    <X/>
+                  </button>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         <section className="physics-actions">
-          {!model.equations && editor.dimension === 3 && (
-            <button
-              data-help="Switch the 3D model to another physics configuration."
-              className="choose-physics"
-              aria-expanded={choosing}
-              onClick={() => choose(!choosing)}
-            >
-              <ArrowLeftRight /> Change physics
+          {!model.equations && rows.length > 0 && (
+            <button type="button" className="choose-physics" aria-expanded={showChoices}
+              aria-label={editor.dimension === 3 ? "Change physics" : "Add or replace physics"}
+              onClick={() => choose(!choosing)}>
+              {editor.dimension === 3 ? <ArrowLeftRight/> : <Plus/>}
+              {editor.dimension === 3 ? "Change physics" : "Add or replace"}
             </button>
           )}
-          {(choosing || editor.dimension === 2) && !model.equations && (
+          <button type="button" data-help="Define up to four coupled scalar fields and their boundary conditions."
+            aria-label={model.equations ? "Edit equations" : "Custom equations…"} onClick={editor.custom}>
+            {model.equations && <SquareFunction/>}
+            {model.equations ? "Edit equations" : "Custom equations…"}
+          </button>
+          {showChoices && !model.equations && (
             <div role="group" aria-label="Available physics">
               {editor.dimension === 2 && additions.length > 0 && <h3>Add physics</h3>}
-              {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>editor.toggle("flow")}><PhysicsMark kind="flow"/><span>Fluid flow<small>Velocity and pressure · replaces current physics</small></span></button>}
+              {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>{choose(false);editor.toggle("flow")}}><PhysicsMark kind="flow"/><span>Fluid flow<small>Velocity and pressure · replaces current physics</small></span></button>}
               {additions.map((kind) => {
                 const label = model.format === 2 && kind === "wave" ? "Optical modes" : physicsChoices[kind];
                 return (
@@ -239,7 +230,7 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
                 <>
                   <h3>Replace {physics[electric]}</h3>
                   <button
-                    onClick={() => editor.toggle(replacement)}
+                    onClick={() => { editor.toggle(replacement); choose(false); }}
                     aria-label={"Replace " + physics[electric] + " with " + physics[replacement]}
                   >
                     <PhysicsMark kind={replacement} />
@@ -250,14 +241,11 @@ export function ModelEquations({ model, editor }: { model: Project | Volume; edi
               )}
             </div>
           )}
-          <button
-            data-help="Define up to four coupled scalar fields and their boundary conditions."
-            onClick={editor.custom}
-          >
-            <SquareFunction />
-            {model.equations ? "Edit equations" : "Custom equations…"}
-          </button>
         </section>
+      </InspectorCard>
+      {children}
+      {!model.equations && rows.length > 0 && (
+        <InspectorCard title="Governing equations" className="model-equations">{equations}</InspectorCard>
       )}
     </>
   );

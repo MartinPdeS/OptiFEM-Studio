@@ -107,6 +107,26 @@ def test_exchange_boundary(model):
         calculate(project=model, solve=True)
 
 
+@pytest.mark.parametrize("model", [3], indirect=True)
+def test_volume_equation_playback(model):
+    """Both fields retain their boundary values and their own decay rates."""
+    row = model["equations"][0]
+    row.update(initial=1, diffusion=1e-12, storage=1, reaction=1000, coupling=[0, 0])
+    model["equations"].append(dict(row, name="v", initial=2, reaction=2000))
+    row["evolution"] = dict(steps=4, duration=.001)
+    data = calculate(project=model, solve=True)
+    timeline = data["timeline"]
+    assert timeline["duration"] == 1e6
+    series = np.asarray(timeline["samples"])
+    assert series.shape == (2, 5, len(data["points"]))
+    x = np.asarray(data["points"])[:, 0]
+    for i, field in enumerate(data["fields"]):
+        np.testing.assert_allclose(series[i, 0], np.where(x == x.min(), 0, np.where(x == x.max(), 1, i+1)))
+        np.testing.assert_allclose(series[i, -1], field["values"])
+        assert series[i, 0].mean() > series[i, 1].mean() > series[i, -1].mean()
+        assert timeline["ranges"][i] == [series[i].min(), series[i].max()]
+
+
 def test_transient_storage(model):
     """Compare insulated decay with backward Euler and the exact exponential."""
     row = model["equations"][0]

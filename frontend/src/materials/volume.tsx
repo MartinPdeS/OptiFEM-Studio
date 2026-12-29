@@ -48,6 +48,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
             : ["sigma"];
   return (
     <>
+      <InspectorCard title="Material regions" className="region-card">
       <MaterialRegions
         caption={canAssign && !pair ? "Material" : undefined}
         editing={canAssign && !mixed}
@@ -72,6 +73,8 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
           };
         })}
       />
+      </InspectorCard>
+      {(canAssign || !p.equations) && <InspectorCard title="Material assignment">
       {canAssign && (
         <div className="region-editor">
           {pair ? (
@@ -111,6 +114,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
         assign={(item,selection,elastic)=>edit(d=>assignVolume(d,targets,item,selection,elastic))}>
         <ProjectMaterials p={p} selected={selected} edit={edit}/>
       </Library>}
+      </InspectorCard>}
       {mixed ? null : p.equations ? (
         <RegionCoefficients rows={p.equations} region={items.indexOf(selected)} />
       ) : (

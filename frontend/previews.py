@@ -16,7 +16,7 @@ import yaml
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 sys.path.insert(0, str(root / "tools"))
-from catalog_receipts import capture, dashboard
+from catalog_receipts import capture, dashboard, animated_preview
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--port", type=int, default=8050)
@@ -24,9 +24,12 @@ parser.add_argument("--example")
 parser.add_argument("--study")
 parser.add_argument("--check-studies", action="store_true", help="Run studies and verify sample counts without writing previews")
 parser.add_argument("--changed", action="store_true", help="Only render missing or changed captures")
+parser.add_argument("--animations-only", action="store_true", help="Refresh time previews without changing posters")
 parser.add_argument("--part", type=int, default=0)
 parser.add_argument("--parts", type=int, default=1)
 args = parser.parse_args()
+if args.animations_only and (args.study or args.check_studies):
+    parser.error("Choose either animations or study dashboards")
 if args.changed and args.check_studies:
     parser.error("Choose either changed captures or the full study check")
 errors = []
@@ -39,12 +42,29 @@ with sync_playwright() as pw:
         name = item["name"]
         if args.check_studies or args.study or (args.example and name != args.example):
             continue
+        animated = animated_preview(item)
+        streamlines = item.get("thumbnail_streamlines", False)
+        if args.animations_only and not animated:
+            continue
         matched += 1
         receipt = path.parent / "capture.json"
+        if args.animations_only:
+            previous = json.loads(receipt.read_text())
+            previous["images"].pop("time.webp", None)
+            if previous != capture(item, path.parent, posters_only=True):
+                raise ValueError(f"{name} has stale posters. Refresh the complete example first.")
+        solution_only = False
         if args.changed and receipt.exists():
             try:
-                if json.loads(receipt.read_text()) == capture(item, path.parent):
+                previous = json.loads(receipt.read_text())
+                expected = capture(item, path.parent)
+                if previous == expected:
                     continue
+                # Gallery-only appearance changes leave the geometry and mesh intact.
+                for key in ("thumbnail_colorbar", "thumbnail_surface"):
+                    previous.pop(key, None)
+                    expected.pop(key, None)
+                solution_only = previous == expected
             except FileNotFoundError:
                 pass
         guided = item["kind"] == "guided"
@@ -60,7 +80,7 @@ with sync_playwright() as pw:
             images = {}
             auto = not volume and item["model"].get("transient")
             modes = ["solution", "mesh", "geometry"] if auto else ["geometry", "solution", "mesh"]
-            for mode in ["solution"] if guided else modes:
+            for mode in ["solution"] if guided or solution_only or args.animations_only else modes:
                 if guided:
                     page.get_by_role("button", name="Run study").click()
                     page.locator(".charts h3").wait_for(timeout=260000)
@@ -74,6 +94,26 @@ with sync_playwright() as pw:
                         plot = item["visualization"]
                         if actual != plot["plots"][plot["default"]]["field"]:
                             raise ValueError(f"Unexpected result field {actual}")
+                        if item.get("thumbnail_surface"):
+                            surface = page.get_by_role("button", name="Surface", exact=True)
+                            surface.click()
+                            if surface.get_attribute("aria-pressed") != "true":
+                                raise ValueError("Surface view was not selected")
+                            if plot["plots"][plot["default"]].get("paths") is None:
+                                page.get_by_role("button", name="Plot settings", exact=True).click()
+                                lines = page.locator(".field-visual").get_by_role("checkbox", name=re.compile(r" lines$"))
+                                if lines.count():
+                                    lines.uncheck()
+                                page.keyboard.press("Escape")
+                        if streamlines:
+                            # Sample the renderer clock independently of screenshot latency.
+                            page.evaluate("""() => {
+                                const raf = window.requestAnimationFrame.bind(window);
+                                window.previewTime = 0;
+                                window.requestAnimationFrame = cb => raf(() => cb(window.previewTime));
+                            }""")
+                            page.get_by_role("button", name="Streamlines", exact=True).click()
+                            page.wait_for_function("() => +document.querySelector('.flow-scene')?.dataset.lines > 0")
                     elif mode == "geometry" and auto:
                         page.get_by_role("button", name="Geometry", exact=True).first.click()
                     elif mode == "mesh":
@@ -83,6 +123,11 @@ with sync_playwright() as pw:
                         (".cad canvas" if mode == "geometry" else ".plots3 canvas") if volume else "#canvas"
                     ).first
                 target.wait_for()
+                if mode == "solution" and item["kind"] == "section":
+                    target.evaluate("""(canvas, show) => {
+                        canvas.dataset.thumbnailColorbar = String(show);
+                        canvas.dispatchEvent(new Event("capture-resolution"));
+                    }""", item.get("thumbnail_colorbar", False))
                 page.mouse.move(0, 0)
                 page.wait_for_timeout(330 if volume else 140)
                 style = (
@@ -94,9 +139,40 @@ with sync_playwright() as pw:
                 im.thumbnail((540, 330), Image.Resampling.LANCZOS)
                 if max(channel[1] - channel[0] for channel in im.getextrema()) < 12:
                     raise ValueError("Empty " + mode + " image")
-                images[mode] = im
+                if not args.animations_only:
+                    images[mode] = im
+                if animated and mode == "solution":
+                    slider = page.get_by_label("Time frame", exact=True)
+                    if streamlines:
+                        # One illustrative FlowScene cycle, excluding the repeated endpoint.
+                        intervals = 28
+                        durations = [100] * intervals
+                    else:
+                        last = int(slider.get_attribute("max"))
+                        intervals = min(20, last)
+                        durations = [round(3000 / intervals)] * intervals + [650]
+                    frames = []
+                    for i in range(len(durations)):
+                        if streamlines:
+                            page.evaluate("ms => {window.previewTime = ms}", i * 100)
+                        else:
+                            slider.fill(str(round(i * last / intervals)))
+                        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                        frame = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
+                        frame.thumbnail((432, 264), Image.Resampling.LANCZOS)
+                        frames.append(frame)
+                    if all(frame == frames[0] for frame in frames[1:]):
+                        raise ValueError("No visible change across time frames")
+                    animation = io.BytesIO()
+                    frames[0].save(animation, format="WEBP", save_all=True, append_images=frames[1:],
+                                   duration=durations, loop=0, quality=82)
+                    if getattr(Image.open(animation), "n_frames", 1) < 2:
+                        raise ValueError("Time preview encoded as a still")
+
             if page_errors:
                 raise ValueError(page_errors)
+            if animated:
+                (path.parent / "time.webp").write_bytes(animation.getvalue())
             for mode, im in images.items():
                 im.save(path.parent / (item["thumbnail"] if mode == "solution" else mode + ".webp"), quality=89)
             (path.parent / "capture.json").write_text(json.dumps(capture(item, path.parent), indent=2) + "\n")
@@ -116,7 +192,7 @@ with sync_playwright() as pw:
         for path in folder.glob("*.yml"):
             study = yaml.safe_load(path.read_text())
             studies.append((study, study["source"]))
-    for study, model in studies[args.part :: args.parts]:
+    for study, model in [] if args.animations_only else studies[args.part :: args.parts]:
         key = study["id"]
         if args.study and key != args.study:
             continue

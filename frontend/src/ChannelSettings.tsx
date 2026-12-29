@@ -23,7 +23,7 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
     {flow.transport!=="none" && <NumberBox label={flow.transport==="heat"?"Thermal diffusivity":"Dye diffusivity"} value={flow.diffusivity} unit="mm²/s" min={.0001} max={10000} onChange={diffusivity=>update({diffusivity})}/>}
   </Group>;
   if(panel==="Study")return <Group name="Fluid flow">
-    {!flow.turbulent && !flow.wake && <Choice label="Flow regime" value={flow.steps?"startup":"steady"} choices={{steady:"Steady",startup:"Startup"}} onChange={value=>update({steps:value==="steady"?0:12})} help="Startup ramps the inlet from rest to full speed over the first half of the duration."/>}
+    {!flow.focusing && !flow.turbulent && !flow.wake && <Choice label="Flow regime" value={flow.steps?"startup":"steady"} choices={{steady:"Steady",startup:"Startup"}} onChange={value=>update({steps:value==="steady"?0:12})} help="Startup ramps the inlet from rest to full speed over the first half of the duration."/>}
     {!!flow.steps && <NumberBox label="Time steps" integer min={4} max={40} value={flow.steps} onChange={steps=>update({steps})}/>}
     {(flow.wake || !!flow.steps || !!flow.particles) && <NumberBox label="Duration" unit="ms" help={flow.wake?"Sets the time span of 25 saved frames after warm-up. Longer windows show more cycles with less detail per cycle.":"Observation time for particles and startup. Tracking steps adjust automatically to the solved speed."} min={.0001} value={flow.duration} onChange={duration=>update({duration})}/>}
   </Group>;
@@ -39,12 +39,22 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
         <NumberBox label="Friction Re" value={flow.frictionRe} min={180} max={5200} help="Friction velocity times half-height divided by kinematic viscosity. This sets wall stress and the mean flow speed." onChange={frictionRe=>update({frictionRe})}/>
         <small>Steady mean flow · No instantaneous eddies</small>
       </> : <>
-      {!flow.wake && <Choice label="Domain" value={flow.depth?"volume":"plane"} choices={{plane:"Planar",volume:"Finite depth"}} help="Sweep the drawing into a 3D duct. Results show the center plane and projected particle paths." onChange={v=>update({depth:v==="volume"?project.h*.6:0})}/>}
+      {!flow.wake && !flow.focusing && <Choice label="Domain" value={flow.depth?"volume":"plane"} choices={{plane:"Planar",volume:"Finite depth"}} help="Sweep the drawing into a 3D duct. Results show the center plane and projected particle paths." onChange={v=>update({depth:v==="volume"?project.h*.6:0})}/>}
       {!!flow.depth && <>
         <NumberBox label="Channel depth" unit="µm" min={.001} max={1e5} value={flow.depth} onChange={depth=>update({depth})}/>
         <Choice label="Depth intervals" choices={{2:"2",4:"4",6:"6",8:"8"}} value={String(flow.layers)} onChange={v=>update({layers:+v})}/>
       </>}
-      <NumberBox label="Left inlet" help="Speed at the channel center. It falls to zero at both walls. Increasing it raises the Reynolds number." unit="mm/s" min={.001} max={200} value={flow.speed} onChange={speed=>update({speed})}/>
+      {!flow.wake && <Check label="Sheath focusing" value={flow.focusing}
+        help="Use finite depth and steady flow. Leave one opening on each edge for the sample, opposed sheath streams and outlet."
+        onChange={on=>update(on ? {focusing:true,depth:flow.depth||50,steps:0,transport:"none",
+          sampleRate:flow.sampleRate,lowerSheath:flow.lowerSheath,upperSheath:flow.upperSheath} : {focusing:false})}/>}
+      {flow.focusing ? <>
+        <NumberBox label="Sample flow" value={flow.sampleRate} unit="nL/s" min={.001} max={1000} onChange={sampleRate=>update({sampleRate})}/>
+        <NumberBox label="Upper sheath" value={flow.upperSheath} unit="nL/s" min={0} max={1000} onChange={upperSheath=>update({upperSheath})}/>
+        <NumberBox label="Lower sheath" value={flow.lowerSheath} unit="nL/s" min={0} max={1000} onChange={lowerSheath=>update({lowerSheath})}/>
+        <small>Left sample · Teal sheath paths · Right outlet</small>
+        <small>Expected outlet {(flow.sampleRate+flow.upperSheath+flow.lowerSheath).toPrecision(4)} nL/s</small>
+      </> : <NumberBox label="Left inlet" help="Speed at the channel center. It falls to zero at both walls. Increasing it raises the Reynolds number." unit="mm/s" min={.001} max={200} value={flow.speed} onChange={speed=>update({speed})}/>}
       {flow.wake ? <small>2D wake · Extrapolated outlet</small> : <small>Right outlet · Free traction</small>}<br/><small>Walls and solids · No slip</small>
       </>}
     </Group>
@@ -60,11 +70,12 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
           <small>Compare the outlet wall and bulk temperatures in Results. Nusselt uses twice the full gap as hydraulic diameter.</small>
         </>}
       </>}
-      {!flow.turbulent && !flow.wake && <Choice label="Scalar" value={flow.transport} choices={{none:"None",heat:"Heat",dye:"Dye"}} help="Heat or dye travels with the fluid without changing its properties. Dye enters in the upper half." onChange={transport=>update({transport,diffusivity:transport==="dye"?.012:.143})}/>}
+      {!flow.focusing && !flow.turbulent && !flow.wake && <Choice label="Scalar" value={flow.transport} choices={{none:"None",heat:"Heat",dye:"Dye"}} help="Heat or dye travels with the fluid without changing its properties. Dye enters in the upper half." onChange={transport=>update({transport,diffusivity:transport==="dye"?.012:.143})}/>}
       {flow.transport==="heat" && <>
         <NumberBox label="Inlet temperature" unit="K" value={flow.inlet} min={1} max={5000} onChange={inlet=>update({inlet})}/>
         <NumberBox label="Wall temperature" unit="K" value={flow.wall} min={1} max={5000} onChange={wall=>update({wall})}/>
       </>}
+      {flow.focusing && <small>At least two sample particles must all reach the detector to report span and center. Extend Duration if crossings are missing.</small>}
       <Check label="Track particles" value={!!flow.particles} help="Release particles at the inlet. Marker size is illustrative. Set the observation time in Study." onChange={on=>update({particles:on?channelDefaults.particles:0})}/>
       {!!flow.particles && <>
         <NumberBox label="Particles" help="More particles sample more paths without changing the solved fluid velocity." integer min={1} max={64} value={flow.particles} onChange={particles=>update({particles})}/>

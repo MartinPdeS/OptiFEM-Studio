@@ -1,0 +1,246 @@
+name: Capacitive wetting sensor
+category: Electrical
+description: Explore how a cylindrical liquid patch changes capacitance across interleaved
+  electrodes buried under 300 µm of glass.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+model:
+  project_format_version: 3
+  name: Capacitive wetting sensor
+  size_micrometers:
+  - 6000
+  - 6000
+  - 2400
+  grid:
+  - 14
+  - 14
+  - 6
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Liquid
+    kind: cylinder
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 4000
+    - 4000
+    - 2400
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 22
+    operation: layer
+    points: []
+    mesh_size_micrometers: 340
+  - name: Glass
+    kind: box
+    center_micrometers:
+    - 0
+    - 0
+    - -600
+    size_micrometers:
+    - 6000
+    - 6000
+    - 1200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    operation: layer
+    points: []
+  - name: Drive
+    kind: extrusion
+    center_micrometers:
+    - -600.0
+    - 0.0
+    - -450
+    size_micrometers:
+    - 3800
+    - 4800
+    - 300
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    operation: layer
+    points:
+    - - -0.5
+      - -0.5
+    - - -0.3684210526315789
+      - -0.5
+    - - -0.3684210526315789
+      - -0.4166666666666667
+    - - 0.5
+      - -0.4166666666666667
+    - - 0.5
+      - -0.3125
+    - - -0.3684210526315789
+      - -0.3125
+    - - -0.3684210526315789
+      - 0.10416666666666667
+    - - 0.5
+      - 0.10416666666666667
+    - - 0.5
+      - 0.20833333333333334
+    - - -0.3684210526315789
+      - 0.20833333333333334
+    - - -0.3684210526315789
+      - 0.5
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 340
+  - name: Sense
+    kind: extrusion
+    center_micrometers:
+    - 600.0
+    - 0.0
+    - -450
+    size_micrometers:
+    - 3800
+    - 4800
+    - 300
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    operation: layer
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.3684210526315789
+      - 0.5
+    - - 0.3684210526315789
+      - 0.4166666666666667
+    - - -0.5
+      - 0.4166666666666667
+    - - -0.5
+      - 0.3125
+    - - 0.3684210526315789
+      - 0.3125
+    - - 0.3684210526315789
+      - -0.10416666666666667
+    - - -0.5
+      - -0.10416666666666667
+    - - -0.5
+      - -0.20833333333333334
+    - - 0.3684210526315789
+      - -0.20833333333333334
+    - - 0.3684210526315789
+      - -0.5
+    - - 0.5
+      - -0.5
+    mesh_size_micrometers: 340
+  voltage: 3
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Drive
+      surface: true
+    ground:
+      body: Sense
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 220
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.3125
+      palette: Ocean
+      direction:
+      - 0.32
+      - -1
+      - 2.1
+      up: z
+      zoom: 1.08
+      opacity: 0.12
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Capacitance (pF)
+    expected: 0.81677
+    tolerance: 0.01
+studies:
+- id: wetting-response
+  hint: Sweep liquid footprint and bias. Separate the capacitance response to wetting
+    from the field increase with voltage.
+  order: 41
+  plan:
+    version: 1
+    title: Wetted area and sensor response
+    method: Design grid
+    axes:
+    - key: Liquid · diameter
+      low: 1500
+      high: 4500
+      count: 4
+      spacing: Linear
+    - key: voltage
+      low: 1
+      high: 5
+      count: 3
+      spacing: Linear
+    metric: Capacitance (pF)
+    monitors:
+    - Stored energy (J)
+    - Peak electric field (V/m)
+    goal: Maximize
+    target: 0
+    constraint: Stored energy (J)
+    direction: ≤
+    limit: 6.0e-12
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Liquid · diameter
+      y: Capacitance (pF)
+      widget: Model
+    - kind: Heatmap
+      x: Liquid · diameter
+      second: voltage
+      y: Stored energy (J)
+    - kind: Heatmap
+      x: Liquid · diameter
+      second: voltage
+      y: Capacitance (pF)
+    - kind: Heatmap
+      x: Liquid · diameter
+      second: voltage
+      y: Peak electric field (V/m)
+    layout: Grid

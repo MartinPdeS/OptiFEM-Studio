@@ -1,5 +1,4 @@
-import { PlaneOffset, PlanePlayer, ThresholdSlider } from "../vendor/scientific-studio/components";
-import { useMemo } from "react";
+import { PlaneOffset, ThresholdSlider } from "../vendor/scientific-studio/components";
 import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
 import { Timeline } from "./transient";
@@ -19,20 +18,13 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeAnalysis"];
 
 export function VolumeAnalysis({ state }: { state: Props }) {
   const {
-    viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex,
+    viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex,
     pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
     actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
     options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
     min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
     setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
   } = state;
-  const solved=useMemo(()=>{
-    if(!run || !state.sourceField || run.data.fields[fieldIndex]===state.sourceField)return run?.data;
-    const fields=run.data.fields.slice();
-    fields[fieldIndex]=state.sourceField;
-    return {...run.data,fields};
-  },[run,state.sourceField,fieldIndex]);
-  const spatial = viewing && view==="Slice" && !timeline && !cutNormal && !boxed;
   const selectAxis = (i:number) => {
     if(view==="Slice" && options.cross){
       const sections=axes.map((_,k)=>k===axis?sample/1000:options.sections?.[k]??.5);
@@ -43,11 +35,13 @@ export function VolumeAnalysis({ state }: { state: Props }) {
   };
   return <>
     {viewing && run?.data.timeline && (timeline ?
-      <Timeline key={run.id} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
-      <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
-    {spatial && <div className="plane-controls"><PlanePlayer axis={axis} index={sample} last={1000} increment={10}
-      size={p.size[axis]} unit="µm" offset={-p.size[axis]/2} orient={selectAxis} seek={value=>move(value/1000)}/></div>}
-    <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={spatial && !expanded && !imaginary || view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
+      <Timeline key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+      <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns
+        <button onClick={()=>{pick(0);range(false);logarithm(false);if(view==="Streamlines")state.show("Slice");}}>
+          Show {run.data.fields[0].name} playback
+        </button>
+      </small>)}
+    <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines") && !seedPlane && !expanded)}>
       {expanded && viewing && (
         <Options
           label="3D field"
@@ -77,7 +71,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
       {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
         data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
         onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
-      {!spatial && (view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
+      {(view==="Volume" && cutNormal || !boxed && ["Slice", "Clip"].includes(view) || ((view==="Streamlines" || view==="Surface") && seedPlane) || (view === "Mesh" && meshView === "Section")) && (
         <div className={view === "Mesh" ? "studio-mesh-section" : "plane-controls"}>
           {view!=="Volume" && axes.map((a, i) => (
             <button
@@ -110,16 +104,16 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
       panels={{
         Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,
-        Evaluate:<Evaluate key={run.id+"-"+fieldIndex} model={run.project} data={solved!} index={fieldIndex}/>,
+        Evaluate:<Evaluate key={run.id+"-"+fieldIndex} model={run.project} data={state.inspectorData!} index={fieldIndex}/>,
         Distribution:<Distribution key={field.name} data={run.data} field={field}/>,
         Polarization:run.data.ports && <Polarization data={run.data} probe={probes.at(-1)}/>,
-        Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit="K"/>,
+        Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit={field.unit}/>,
         "Time history":trace && timeline && <section>
           <div className="spread">
-            <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} K</span>
-            <button onClick={()=>download(["time_ns,temperature_K",...trace.map(([t],i)=>[i*timeline.duration/lastFrame,t].join(","))].join("\n"),"temperature-history.csv")}>Export trace</button>
+            <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} {field.unit}</span>
+            <button onClick={()=>download([`time_ns,${field.name.toLowerCase()}_${field.unit}`,...trace.map(([t],i)=>[i*timeline.duration/lastFrame,t].join(","))].join("\n"),`${field.name.toLowerCase()}-history.csv`)}>Export trace</button>
           </div>
-          <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit="K" seek={seek}/>
+          <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit={field.unit} seek={seek}/>
         </section>,
         Probes:<section className="measure3">
               {field && <ProbeActions min={min} max={max} active={placingProbe}

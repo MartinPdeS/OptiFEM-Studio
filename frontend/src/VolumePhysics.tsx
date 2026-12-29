@@ -1,8 +1,9 @@
+import { CouplingGraph, expansion } from "./CouplingGraph";
 import { Materials3 } from "./materials/volume";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { contacts } from "./project3";
 import { Boundaries } from "./panels3";
-import { ResistivitySlope, Check, NumberBox, Choice, Group } from "./controls";
+import { Check, NumberBox, Choice, Group } from "./controls";
 import { DevicePhysics, DeviceMaterials } from "./DevicePhysics";
 import { planes, selectPhysics } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
@@ -41,7 +42,9 @@ export function VolumePhysics({ state }: { state: Props }) {
                   }),
               }
         }
-      />
+      >
+        {!boundaries && <CouplingGraph model={p} edit={edit}/>}
+      </ModelEquations>
     )}
     {mode==="Physics"&&p.physics==="heat"&&p.complianceLoad&&
       <Group name="Surface heating">
@@ -50,9 +53,9 @@ export function VolumePhysics({ state }: { state: Props }) {
       </Group>}
     {mode==="Physics" && device && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
-      <NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
+      <Group name="Heat source"><NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
         help="Total absorbed power from the imported spatial map. Added to material heating. Set to zero to disable."
-        onChange={watts=>edit(d=>{d.deposition!.watts=watts})}/>}
+        onChange={watts=>edit(d=>{d.deposition!.watts=watts})}/></Group>}
     {boundaries && (
       <Boundaries
         p={p}
@@ -71,6 +74,36 @@ export function VolumePhysics({ state }: { state: Props }) {
     )}
     {mode === "Physics" && !boundaries && !p.equations && (
       <>
+        {scattering && p.irradiance !== undefined && (
+          <Group name="Optical heating">
+            <NumberBox
+              label="Irradiance"
+              help="Set thermal conductivity k in Materials. Optical fields stay normalized to 1 V/m."
+              unit="W/m²"
+              min={0}
+              max={1e16}
+              value={p.irradiance}
+              onChange={(v) => edit((d) => (d.irradiance = v))}
+            />
+            <NumberBox
+              label="All outer walls"
+              unit="K"
+              min={0}
+              value={p.temperature}
+              onChange={(v) => edit((d) => (d.temperature = v))}
+            />
+          </Group>
+        )}
+        {scattering && p.opticalFeedback && <Group name="Optical feedback">
+          <NumberBox label="dn/dT" unit="10⁻⁶/K" help="Index slope of every inclusion relative to the wall temperature. The background index stays fixed." min={-1e5} max={1e5} value={p.opticalFeedback.slope} onChange={v => edit(d => d.opticalFeedback!.slope = v)}/>
+          {p.opticalFeedback.expansion !== undefined && <>
+            <Check label="Move optical mesh" value={!!p.opticalFeedback.moving} help="Update the optical field on displaced interior vertices. Absorber boundaries stay fixed." onChange={v=>edit(d=>{d.opticalFeedback!.moving=v})}/>
+            <NumberBox label="Expansion" unit="10⁻⁶/K" help="The physical domain is a solid clamped at −Z." min={-1e4} max={1e4} value={p.opticalFeedback.expansion} onChange={v => edit(d => d.opticalFeedback!.expansion = v)}/>
+            <NumberBox label="Index / strain" help="Change of inclusion index per unit volumetric strain." min={-100} max={100} value={p.opticalFeedback.strain!} onChange={v => edit(d => d.opticalFeedback!.strain = v)}/>
+            <NumberBox label="Young modulus" unit="GPa" min={1e-6} max={1e5} value={p.opticalFeedback.young!} onChange={v => edit(d => d.opticalFeedback!.young = v)}/>
+            <NumberBox label="Poisson ratio" min={-0.99} max={0.499} value={p.opticalFeedback.poisson!} onChange={v => edit(d => d.opticalFeedback!.poisson = v)}/>
+          </>}
+        </Group>}
         {(scattering || wave) && (
           <Group name="Excitation">
             <NumberBox
@@ -84,48 +117,6 @@ export function VolumePhysics({ state }: { state: Props }) {
             {scattering ? (
               <>
                 {p.items.filter(item=>item.op==="layer").length>1 && <Check label="Forces by particle" value={!!p.particleForces} help="Maxwell stress per unit irradiance. Use isolated bodies with a full host layer and check mesh convergence." onChange={v=>edit(d=>{d.particleForces=v})}/>}
-                <Choice label="Optical coupling"
-                  help="Heating transfers absorbed power once. Feedback repeats Maxwell and heat solves until the refractive index settles."
-                  value={p.irradiance === undefined ? "off" : !p.opticalFeedback ? "heat" : p.opticalFeedback.expansion === undefined ? "index" : "strain"}
-                  choices={{off:"Optics only",heat:"Optical heating",index:"Index feedback",strain:"Expansion feedback"}}
-                  onChange={v => edit(d => {
-                    if (v === "off") delete d.irradiance;
-                    else d.irradiance ??= 1e9;
-                    const slope = d.opticalFeedback?.slope ?? 100;
-                    if (v === "strain") d.opticalFeedback = {slope,expansion:12,strain:-0.5,young:70,poisson:0.2};
-                    else if (v === "index") d.opticalFeedback = {slope};
-                    else delete d.opticalFeedback;
-                  })}/>
-                {p.opticalFeedback && <>
-                  <NumberBox label="dn/dT" unit="10⁻⁶/K" help="Index slope of every inclusion relative to the wall temperature. The background index stays fixed." min={-1e5} max={1e5} value={p.opticalFeedback.slope} onChange={v => edit(d => d.opticalFeedback!.slope = v)}/>
-                  {p.opticalFeedback.expansion !== undefined && <>
-                    <Check label="Move optical mesh" value={!!p.opticalFeedback.moving} help="Update the optical field on displaced interior vertices. Absorber boundaries stay fixed." onChange={v=>edit(d=>{d.opticalFeedback!.moving=v})}/>
-                    <NumberBox label="Expansion" unit="10⁻⁶/K" help="The physical domain is a solid clamped at −Z." min={-1e4} max={1e4} value={p.opticalFeedback.expansion} onChange={v => edit(d => d.opticalFeedback!.expansion = v)}/>
-                    <NumberBox label="Index / strain" help="Change of inclusion index per unit volumetric strain." min={-100} max={100} value={p.opticalFeedback.strain!} onChange={v => edit(d => d.opticalFeedback!.strain = v)}/>
-                    <NumberBox label="Young modulus" unit="GPa" min={1e-6} max={1e5} value={p.opticalFeedback.young!} onChange={v => edit(d => d.opticalFeedback!.young = v)}/>
-                    <NumberBox label="Poisson ratio" min={-0.99} max={0.499} value={p.opticalFeedback.poisson!} onChange={v => edit(d => d.opticalFeedback!.poisson = v)}/>
-                  </>}
-                </>}
-                {p.irradiance !== undefined && (
-                  <>
-                    <NumberBox
-                      label="Irradiance"
-                      help="Set thermal conductivity k in Materials. Optical fields stay normalized to 1 V/m."
-                      unit="W/m²"
-                      min={0}
-                      max={1e16}
-                      value={p.irradiance}
-                      onChange={(v) => edit((d) => (d.irradiance = v))}
-                    />
-                    <NumberBox
-                      label="All outer walls"
-                      unit="K"
-                      min={0}
-                      value={p.temperature}
-                      onChange={(v) => edit((d) => (d.temperature = v))}
-                    />
-                  </>
-                )}
                 {["Azimuth", "Elevation", "Polarization"].map((label, i) => (
                   <NumberBox
                     key={label}
@@ -268,12 +259,11 @@ export function VolumePhysics({ state }: { state: Props }) {
             </>}
           </Group>
         )}
-        {!p.transient && ["heat","joule"].includes(p.physics) && (
-          <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
-            <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
-              if (enabled) d.structural = {young: 70, poisson: 0.33, expansion: 23, clamp: "z_min"};
-              else delete d.structural;
-            })}/>
+        {!p.transient && ["heat","joule"].includes(p.physics) && (p.structural || p.topology) && (
+          <Group name="Mechanical settings" help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only. Larger models use matrix-free elasticity.">
+            {p.topology && <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
+              expansion(d,enabled);
+            })}/>}
             {p.structural && <>
               <Choice label="Fixed face" value={p.structural.clamp} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.clamp = v)}/>
               <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
@@ -294,18 +284,6 @@ export function VolumePhysics({ state }: { state: Props }) {
                 <NumberBox label="Pressure" unit="MPa" min={-1e6} max={1e6} help="Positive pressure acts inward. Negative pressure pulls outward." value={p.structural.pressure} onChange={v => edit(d => d.structural!.pressure = v)}/>
               </>}
             </>}
-          </Group>
-        )}
-        {p.physics === "joule" && p.feedback !== undefined && (
-          <Group name="Resistivity">
-            <ResistivitySlope
-              value={p.feedback}
-              set={(value) =>
-                edit((d) => {
-                  d.feedback = value;
-                })
-              }
-            />
           </Group>
         )}
         {contacts(p).includes("sink") && (

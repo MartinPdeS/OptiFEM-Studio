@@ -243,13 +243,17 @@ export function studyInputs(base: Model) {
   });
   if(base.format===2 && base.flow){
     const flow={...channelDefaults,...base.flow};
+    if(flow.focusing){
+      for(const [key,label] of [["sampleRate","Sample flow"],["lowerSheath","Lower sheath"],["upperSheath","Upper sheath"]] as const)
+        axes.push({key:label,unit:"nL/s",value:flow[key],set:(p,n)=>{(p as Project).flow![key]=n}});
+    }
     if(flow.turbulent && flow.wallHeating){
       for(const [key,label,unit] of [["wallFlux","Wall flux","W/m²"],["eddyPr","Turbulent Pr",""],["fluidK","Fluid conductivity","W/m K"]] as const)
         axes.push({key:label,unit,value:flow[key],set:(p,v)=>{(p as Project).flow![key]=v}});
     }
     const settings=[["speed","Inlet speed","mm/s"],["duration","Duration","ms"],["diameter","Particle diameter","µm"],["detector","Detector position","%"],["viscosity","Viscosity","mPa s"],["depth","Channel depth","µm"],["frictionRe","Friction Reynolds number",""]] as const;
     for(const [key,label,unit] of settings){
-      if((key==="speed" && flow.turbulent)||(key==="frictionRe"&&!flow.turbulent)||(key==="depth"&&!flow.depth)||(["detector","diameter"].includes(key)&&!flow.particles)) continue;
+      if((key==="speed" && (flow.turbulent || flow.focusing))||(key==="frictionRe"&&!flow.turbulent)||(key==="depth"&&!flow.depth)||(["detector","diameter"].includes(key)&&!flow.particles)) continue;
       axes.push({key:label,unit,value:flow[key],set:(p,n)=>{(p as Project).flow![key]=n}});
     }
   }
@@ -275,19 +279,25 @@ export function studyMetrics(base: Model) {
     }
     if (base.transient) {
       known.push("Final peak temperature (K)", "Peak over time (K)");
+      if (base.physics === "heat") known.push("Volumetric source power (W)");
       if(base.media?.some(m=>m.mat.transition)) known.push("Peak liquid fraction");
     } else if (base.physics === "joule" || base.physics === "heat") known.push("Peak temperature (K)");
     if (base.ac) known.push("Active power (W)", "Reactive power (var)", "Terminal current RMS (A)");
-    else if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)");
+    else if (base.physics === "joule" || base.physics === "current") known.push("Joule power (W)", "Terminal current (A)");
     if (base.structural?.pressure !== undefined) known.push("Clamp reaction (N)");
     if (base.structural) known.push("Peak displacement (nm)", "Peak von Mises (MPa)");
-    if (base.physics === "static") known.push("Peak |Electric field| (V/m)");
+    if (base.physics === "static") known.push("Peak |Electric field| (V/m)", "Peak electric field (V/m)", "Stored energy (J)", "Capacitance (pF)");
   } else {
     if (base.physics.optical) {
       if (base.bend) known.push("Mode 1 attenuation (dB/m)");
       if (base.study.count === 2 && base.items.length === 2 && base.items.every((item) => item.op === "layer"))
         known.push("Ideal transfer at 50 µm");
       known.push("Mode 1 Re(neff)");
+    }
+    if (base.flow?.focusing) {
+      known.push("Outlet flow (nL/s)", "Maximum inlet drop (Pa)", "Pressure drop (Pa)", "Flux mismatch (%)", "Sheath flow (nL/s)");
+      if(base.flow.particles) known.push("Detector count");
+      if(base.flow.particles>1) known.push("Tracer span (µm)", "Band center (µm)", "Center error (µm)");
     }
     if (base.flow?.transport==="dye")known.push("Outlet dye deviation","Outlet dye mean","Pressure drop (Pa)","Flux mismatch (%)");
     if (base.flow?.turbulent && base.flow.wallHeating) known.push("Outlet bulk temperature (K)", "Outlet wall temperature (K)", "Nusselt number");

@@ -412,3 +412,4 @@ import "./navigation.css";
 import "./inspectorCards.css";
 
 import "./workspaceDesign.css";
+import "./couplingGraph.css";

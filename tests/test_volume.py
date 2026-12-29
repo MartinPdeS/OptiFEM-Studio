@@ -60,6 +60,7 @@ def test_joule_volume(volume):
     data = calculate(project=volume, solve=True)
     metrics = dict(data["metrics"])
     assert metrics["Joule power (W)"] == pytest.approx(12e-6)
+    assert metrics["Terminal current (A)"] == pytest.approx(6e-6)
     assert metrics["Resistance (Ω)"] == pytest.approx(4 / 12e-6)
     assert metrics["Peak above sink (K)"] == pytest.approx(metrics["Peak temperature (K)"] - 300)
     # The exact temperature profile is quadratic. Test P1 peak convergence.
@@ -76,6 +77,7 @@ def test_joule_volume(volume):
     capacitor = calculate(project=volume, solve=True)
     expected_energy = 0.5 * 8.8541878128e-12 * (5e5)**2 * 24e-18
     assert dict(capacitor["metrics"])["Stored energy (J)"] == pytest.approx(expected_energy, rel=1e-7, abs=0)
+    assert dict(capacitor["metrics"])["Capacitance (pF)"] == pytest.approx(8.8541878128 * 6e-12 / 4e-6, rel=1e-7)
     fields = capacitor["fields"]
     np.testing.assert_allclose(fields[1]["values"], 5e5, rtol=1e-10)
 
@@ -1000,10 +1002,27 @@ def test_tetrahedral_flow(volume):
     assert metrics["Flux imbalance (%)"] < 1e-5
     assert metrics["Peak viscosity ratio"] == pytest.approx(1)
     assert np.asarray(data["fields"][0]["vectors"]).shape == (len(data["cells"]),3)
+    assert "timeline" not in data
     volume["fluid"].update(model="wale",steps=2,duration=1,outlet=None)
     metrics = dict(calculate(project=volume,solve=True)["metrics"])
     assert metrics["Peak viscosity ratio"] > 1
     assert "Inflow (m³/s)" not in metrics
+
+
+@pytest.mark.parametrize("tolerance", [None, .05])
+def test_volume_speed_playback(volume, tolerance):
+    """Keep initial rest and final speed on the same display grid for either integrator."""
+    volume.update(physics="fluid", grid=[5,4,4], fluid=dict(inlet="x_min", outlet=None, density=1000,
+        viscosity=.001, model="newtonian", scale=.1, drag=0, speed=.02, duration=30, steps=6, timeTolerance=tolerance))
+    data = calculate(project=volume, solve=True)
+    timeline = data["timeline"]
+    assert timeline["duration"] == 30000
+    speed, = np.asarray(timeline["samples"])
+    assert speed.shape == (7, len(data["points"]))
+    assert not speed[0].any()
+    assert np.any(speed[1] > 0)
+    np.testing.assert_array_equal(speed[-1], data["fields"][0]["values"])
+    assert timeline["ranges"] == [[0, speed.max()]]
 
 
 def test_stop_units(volume):

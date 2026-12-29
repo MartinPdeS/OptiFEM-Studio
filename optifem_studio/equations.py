@@ -8,7 +8,7 @@ from .limits import EQUATION_MAX
 from ._resources import available_memory, scalar_capacity, working_memory
 
 
-def solve_equations(*, space, labels, equations, progress=None, memory=None):
+def solve_equations(*, space, labels, equations, progress=None, memory=None, history=None):
     """Solve coupled diffusion, reaction and transport on a shared linear mesh.
 
     Parameters
@@ -21,6 +21,8 @@ def solve_equations(*, space, labels, equations, progress=None, memory=None):
         One to eight scalar fields with SI coefficients and Cartesian face data.
     memory : int, optional
         Per-job budget in MiB.
+    history : list, optional
+        Collect the constrained initial state and each transient field by node.
     progress : callable, optional
         Receives solver stages.
 
@@ -154,11 +156,17 @@ def solve_equations(*, space, labels, equations, progress=None, memory=None):
     elif timing is not None:
         system = fem.PDEProblem(operator=operator, load=load, **problem)
     if nonlinear or timing is not None:
-        initial = np.repeat([_number(value=row.get("initial", 0)) for row in equations], len(space.points))
+        initial = np.repeat([float(_number(value=row.get("initial", 0))) for row in equations], len(space.points))
         if timing is None:
             result = system.solve(initial=initial)
         else:
+            if history is not None:
+                indices = np.stack([mixed.dofs(field=row["name"]) for row in equations])
+                initial[problem["dofs"]] = problem["values"]
+                history.append(initial[indices])
             for i, result in enumerate(system.integrate(initial=initial, times=np.linspace(0, duration, steps + 1)), 1):
+                if history is not None:
+                    history.append(result.values[indices])
                 if progress:
                     progress(stage=f"Integrating fields · {i}/{steps}")
         relative = result.norms[-1] / result.norms[0] if result.norms[0] else 0.

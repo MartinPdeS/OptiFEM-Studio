@@ -3,6 +3,7 @@ category: Thermal
 description: Inspect the temperature inside the unheated center of a hot ring.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

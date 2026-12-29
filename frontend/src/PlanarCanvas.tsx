@@ -104,6 +104,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
             vectors={vectors}
             texture={texture}
             streamlines={flowLines && !!vector}
+            seeding={state.seeding}
             selectRegion={i=>{
               setMeasurement({run:runId,label:i});
               if(drawer!=="Probes")openDrawer("Integrals");

@@ -731,39 +731,6 @@
   background: var(--area);
   color: var(--accent);
 }
-.connection .check {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 34px;
-}
-.connection .check input[type="checkbox"] {
-  order: 1;
-  appearance: none;
-  width: 30px;
-  height: 17px;
-  border-radius: 12px;
-  background: var(--mute);
-  flex-shrink: 0;
-  padding: 3px;
-  cursor: pointer;
-}
-.connection .check input:checked {
-  background: var(--accent);
-}
-.connection .check input:before {
-  content: "";
-  display: block;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--panel);
-}
-.connection .check input:checked:before {
-  transform: translateX(13px);
-}
-
 .work2 .time-strip {
   flex: 0 0 40px;
   padding: 0 14px;
@@ -916,6 +883,7 @@ label.number > div > input:not([type="checkbox"]) {
 .field-summary {padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
 .field-summary .metric {font-size:12px;padding:4px 0}
 .trace-dot {position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;width:11px;height:11px;background:white;border:2px solid #142339;box-shadow:0 0 0 1px white}
+.stream-overlay:not([data-lines="0"]) + .flow-empty {display:none}
 .work2 .viewport .stream-overlay {background:transparent;inset:0;pointer-events:none;clip-path:inset(0 0 40px)}
 .swiping {--split:50%;overflow:hidden}
 .swiping > .viewport,.plots3.swiping > div {position:absolute;inset:0;width:100%;height:100%}
@@ -959,7 +927,17 @@ label.number > div > input:not([type="checkbox"]) {
   overflow-x:auto; border-top:1px solid var(--line); font-variant-numeric:tabular-nums;
 }
 .work3 .v-controls output { white-space:nowrap; font-size:12px; }
-.work3 .time-final {color:var(--mute);flex-basis:26px}
+.work3 .time-final {color:var(--mute);white-space:nowrap}
+:is(.work2,.work3) .time-strip:has([aria-label="Time frame"]) {
+  background:var(--panel);
+}
+:is(.work2,.work3) .time-strip:has([aria-label="Time frame"]) button:is([aria-label="Play"],[aria-label="Pause"]) {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-width:98px;background:var(--tint);color:var(--accent);border:1px solid currentColor;
+}
+:is(.work2,.work3) .time-strip:has([aria-label="Time frame"]) button:is([aria-label="Play"],[aria-label="Pause"])::after {
+  content:attr(aria-label) " time";white-space:nowrap;
+}
 
 .domain-range strong { white-space: normal; }
 .metric-delta { display:block; text-align:right; color:var(--blue); font-variant-numeric:tabular-nums; }

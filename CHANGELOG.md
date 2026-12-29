@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Explore 124 examples and 43 studies, including hydrodynamic focusing, thermal via sizing, capacitive sensing and bonded inserts.
+- Set independent sample and sheath flow rates, track particles in 3D and measure the focused band at a downstream detector.
+- Preview time-dependent results, electric field streamlines and temperature surfaces in the gallery. Pause previews or use reduced motion.
+- Inspect physics couplings, control streamline seeds and review mesh convergence evidence across study samples.
+- Export studies as Python scripts or Jupyter notebooks and generate native OptiFEM scripts for supported planar models.
+- Transfer solver arrays in binary frames and return compact study measurements.
+
 ## [0.37.3] - 2026-12-29
 
 - Keep saved solver inputs intact when opening projects. The archive reader no longer creates optimization studies from individual solver requests.

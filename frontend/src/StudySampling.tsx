@@ -59,7 +59,6 @@ export function StudySampling({
   const optical = data && "opticalBudget" in data ? data.opticalBudget : undefined;
   const volume = data && "resources" in data ? data.resources : undefined;
   const memory =
-    metrics?.["Peak process memory (MiB)"] ??
     metrics?.["Estimated memory (MiB)"] ??
     volume?.peakMiB ??
     optical?.estimatedMiB;

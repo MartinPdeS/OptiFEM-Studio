@@ -209,7 +209,10 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
             triangle_limit = min(triangle_limit, 12000)
         if flow.get("depth"):
             layers = _number(value=flow.get("layers", 4), low=2, high=8)
-            triangle_limit = min(triangle_limit, int(min(24000, 120000 / max(1, flow_steps)) / (3 * layers)))
+            # Focusing nozzles can occupy most of the drawing. Only the fluid
+            # triangles are extruded and solve_channel checks their count first.
+            if not flow.get("focusing"):
+                triangle_limit = min(triangle_limit, int(min(24000, 120000 / max(1, flow_steps)) / (3 * layers)))
     elif time is not None:
         steps = time["steps"]
         if type(steps) is not int or not 1 <= steps <= 200:

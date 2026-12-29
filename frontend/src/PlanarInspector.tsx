@@ -1,3 +1,5 @@
+import { StreamlineControls } from "./StreamlineControls";
+import { CouplingGraph } from "./CouplingGraph";
 import { MeshSlot } from "./StudioInspector";
 import { useState, useRef, useEffect } from "react";
 import { ResultCheck } from "./inspector";
@@ -9,7 +11,7 @@ import { peakMagnitude } from "./fieldScale";
 import { RegionCoefficients } from "./materials/regions";
 import { SectionAssignment, SectionRegions } from "./materials/section";
 import { HeatStudy } from "./transient";
-import { LinkControl, Properties } from "./controls";
+import { Properties } from "./controls";
 import { InspectorCard } from "./InspectorCard";
 import { RunInputs } from "./RunInputs";
 import { Experiment } from "./experiment";
@@ -65,7 +67,6 @@ export function PlanarInspector({ state }: { state: Props }) {
               ? undefined
               : {
                   dimension: 2,
-                  link: (link) => <LinkControl link={link} p={p} edit={edit} />,
                   custom: () => inspector.current?.("Equations"),
                   toggle: (kind) =>
                     edit((d) => {
@@ -84,15 +85,18 @@ export function PlanarInspector({ state }: { state: Props }) {
                     }),
                 }
           }
-        />
+        >
+          {node === "physics" && <CouplingGraph model={p} edit={edit}/>}
+        </ModelEquations>
       )}
       {mode === "Materials" && !p.flow && (
+        <InspectorCard title="Material regions" className="region-card">
         <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
+        </InspectorCard>
       )}
       {mode === "Geometry" && (
-        <>
+        <InspectorCard title="Regions" status={p.items.length===1 ? "1 shape" : p.items.length+" shapes"} className="geometry-card">
           <div className="dock-title">
-            Regions
             <button
               className="parameter-link"
               data-help="Define named lengths and use expressions to drive dimensions."
@@ -102,10 +106,10 @@ export function PlanarInspector({ state }: { state: Props }) {
             </button>
           </div>
           {p.items.length > 0 && <div className="tree">{regions}</div>}
-        </>
+        </InspectorCard>
       )}
       {mode === "Study" && !p.flow && time && (
-        <div className="study-choice">
+        <InspectorCard title="Study type" className="study-choice">
           <StudyModes choices={{single: "Steady", time: "Transient"}} value={p.transient ? "time" : "single"}
           onChange={value => {
             if ((value === "time") !== !!p.transient) {
@@ -116,7 +120,7 @@ export function PlanarInspector({ state }: { state: Props }) {
               update(next, "study");
             } else choose("study");
           }}/>
-        </div>
+        </InspectorCard>
       )}
       {reference && mode !== "Results" && (
         <div className="stored">
@@ -129,7 +133,8 @@ export function PlanarInspector({ state }: { state: Props }) {
       )}
     </nav>
     <aside>
-      {mode === "Materials" && !p.flow && (
+      {mode === "Materials" && !p.flow && (!p.equations || locked) && (
+        <InspectorCard title="Material assignment">
         <div className="region-editor">
           {ids.length > 1 && <strong>{ids.length} regions</strong>}
           {locked ? (
@@ -150,11 +155,16 @@ export function PlanarInspector({ state }: { state: Props }) {
             )
           )}
         </div>
+        </InspectorCard>
       )}
       {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
       {node === "result" && result && current ? (
         <>
           <Results optics={optics}
+            streamlineControls={state.flowLines && !state.texture && !state.alternate && state.vector?.planar &&
+              <StreamlineControls settings={state.seeding} change={state.setSeeding} probes={state.point?1:0}
+                planar={{name:state.vector.name,unit:state.vector.unit,
+                  peak:state.vector.planar.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0)}}/>}
             difference={relative => {
               if (!previous || !solution || !reference) return;
               try {
@@ -228,15 +238,14 @@ export function PlanarInspector({ state }: { state: Props }) {
             </section></MeshSlot>
           )}
           {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
-            <section className="group">
-              Triangle {cell}
+            <InspectorCard className="group" title={"Triangle " + cell}>
               <p>Nodes · {result.cells[cell].join(", ")}</p>
               <p>Area · {numeric(triangleArea(result, cell), 5)} µm²</p>
               <p>
                 Quality {result.quality[cell].toFixed(5)}
                 {target !== result.labels[cell] - 1 && " · " + (p.items[result.labels[cell] - 1]?.name ?? "Background")}
               </p>
-            </section>
+            </InspectorCard>
           )}
           {node === "mesh" && !result && (error || failure) && !busy && (
             <button onClick={() => calculate("mesh")}>Retry mesh</button>

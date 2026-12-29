@@ -1,3 +1,4 @@
+import { StreamSeeds, type SeedOptions } from "./streamlines";
 import { meshAppearance, shellOpacity } from "../vendor/scientific-studio";
 import studyLimits from "../../optifem_studio/limits.json";
 import { traceStreamline, type Layer, type Scale } from "../vendor/scientific-renderer";
@@ -14,7 +15,6 @@ export function defaultMaximumMarker(view: string, fieldName: string) {
   return view === "Surface" && !/temperature/i.test(fieldName);
 }
 
-const axes = ["x", "y", "z"];
 // Only the cut moves during a slice drag. Retain the immutable outer
 // triangles with the result so playback does not traverse every tetrahedron.
 const skins = new WeakMap<VolumeResult, { triangles: number[][]; facecolor: string[] }>();
@@ -82,6 +82,7 @@ export function volumeFigure(
     transfer?: [number,number,number];
     density?: number;
     probeSeeds?: boolean;
+    seeding?: SeedOptions;
     mobility?: number;
     showMax?: boolean;
     local: boolean;
@@ -561,13 +562,13 @@ export function volumeFigure(
       ) ?? r.fields.find((f) => f.vectors))
     : field;
   if ((view === "Streamlines" || layeredFlow) && flux?.vectors) {
-    const flowAxis = layeredFlow
-      ? p.physics === "wave"
-        ? 2
-        : flux.name === "Heat flux"
-          ? axes.indexOf(p.sink[0])
-          : axes.indexOf(p.electrodes)
-      : axis;
+    const seedOptions: SeedOptions = {
+      source: options.probeSeeds && probes.length ? "probes" : "domain",
+      density: options.density,
+      ...options.seeding,
+      axis, position,
+    };
+    const seeds = new StreamSeeds<Vec>(p.size,seedOptions,probes);
     const vectors = flux.vectors;
     const peak = vectors.reduce((max, v) => Math.max(max, Math.hypot(...v)), 0);
 
@@ -584,6 +585,7 @@ export function volumeFigure(
     const step = Math.min(...p.size.map((s, i) => s / grid[i])) * 0.35;
     const paths: Vec[] = [],
       colors: number[] = [];
+    const cutoff = Math.max(1e-10,options.seeding?.minimum ?? 0)*peak;
     const directionAt = (point: Vec) => {
       const hit = locate(r, point);
       if (!hit) return;
@@ -596,31 +598,20 @@ export function volumeFigure(
         for (let k = 0; k < 3; k++) delta[k] += (weight * velocity[node][k]) / count[node];
       }
       const norm = Math.hypot(...delta);
-      if (norm > 1e-10 * peak) return { dir: delta.map((d) => d / norm), magnitude, norm };
+      if (norm > 0 && norm >= cutoff) return { dir: delta.map((d) => d / norm), magnitude, norm };
     };
-    const u = (flowAxis + 1) % 3,
-      v = (flowAxis + 2) % 3;
-    const seeds = [4, 6, 9].includes(options.density ?? 0) ? options.density! : 6;
-    const origins: Vec[] = [];
-    if (options.probeSeeds && probes.length) origins.push(...probes);
-    else
-      for (let i = 1; i <= seeds; i++)
-        for (let j = 1; j <= seeds; j++) {
-          const seed: Vec = [0, 0, 0];
-          seed[flowAxis] = layeredFlow ? 0 : plane;
-          seed[u] = p.size[u] * (i / (seeds + 1) - 0.5);
-          seed[v] = p.size[v] * (j / (seeds + 1) - 0.5);
-          origins.push(seed);
-        }
-    for (const seed of origins) {
+    const maxSteps = Math.min(1200, Math.max(32, Math.ceil(2*Math.hypot(...p.size)/step)));
+    for (const seed of peak > 0 ? seeds.origins() : []) {
       const mobility = view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
       // Model distances are in µm and electric field is in V/m.
       const trajectory=traceStreamline(seed,step,directionAt,
-        mobility ? (distance,norm)=>distance*1e-6/(mobility*norm) : undefined);
+        mobility ? (distance,norm)=>distance*1e-6/(mobility*norm) : undefined, maxSteps);
       if (trajectory.points.length > 1) {
+        seeds.cover(trajectory.points);
         trajectories.push(trajectory);
         paths.push(...trajectory.points, [NaN, NaN, NaN]);
         colors.push(...trajectory.values, low);
+        if (trajectories.length >= 2*(seedOptions.density ?? 6)**2 && seedOptions.source !== "probes") break;
       }
     }
     data.push({

@@ -31,3 +31,60 @@ body .inspector-card > .inspector-card {margin:8px 0 0}
   color:#873900;
   background:#ffead8;
 }
+
+/* Each card owns its inset. Keep the lists and controls aligned with its title. */
+body .inspector-scroll .inspector-card :is(.physics-actions,.region-editor,.material-regions,.dock-title,.tree,.tree3) {
+  padding:0;
+  margin:0;
+  border:0;
+}
+body .inspector-scroll .geometry-card :is(.title3,.dock-title) {
+  display:flex;
+  justify-content:flex-end;
+  min-height:28px;
+  margin-bottom:5px;
+}
+body .inspector-scroll .geometry-card {overflow:visible}
+body .inspector-scroll .inspector-card .physics-actions h3:first-child {margin-top:0}
+body .inspector-scroll .inspector-card .browse-materials {width:100%;margin:6px 0}
+body .inspector-scroll .inspector-card .region-editor:empty {display:none}
+body .inspector-scroll .inspector-card .region-editor select {max-width:100%}
+
+/* Keep model selection separate from the equations produced by the couplings. */
+.inspector-scroll .selected-fields > div {
+  padding:4px 2px;
+  background:none;
+  border:none;
+  align-items:center;
+}
+.inspector-scroll .selected-fields small {display:block;margin:0;line-height:1.35}
+.inspector-scroll .selected-fields > div:has(button) small {padding-right:0}
+.inspector-scroll .selected-fields > div button {
+  display:grid;
+  place-items:center;
+  padding:6px;
+  color:var(--mute);
+  background:none;
+  border:none;
+}
+.inspector-scroll .selected-fields > div button:hover {color:var(--ink);background:var(--area)}
+body .inspector-scroll .inspector-card .selected-fields + .physics-actions {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  padding-top:8px;
+}
+.inspector-scroll .physics-actions > button {
+  justify-content:center;
+  padding:7px 4px;
+  gap:5px;
+  height:auto;
+  font-size:12px;
+  white-space:normal;
+}
+.inspector-scroll .physics-actions > div {grid-column:1/-1}
+.inspector-scroll .physics-actions > button:only-of-type {grid-column:1/-1}
+.inspector-scroll .model-equations .governing > div + div {
+  border-top:1px solid var(--line);
+  padding-top:8px;
+}
+.inspector-scroll .model-equations .governing small {font-size:12px}

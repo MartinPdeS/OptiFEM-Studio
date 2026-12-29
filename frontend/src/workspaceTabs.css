@@ -61,8 +61,6 @@
   background: radial-gradient(circle at calc(100% - 8px) center, var(--base) 5px, transparent 6px) var(--accent);
   border-color: var(--accent);
 }
-/* Coupling controls also appear outside the inspectors in the guide. */
-:is(.work2 .model2, .work3 .v-left) .connection .check input::before {content: none}
 @media (forced-colors: active) {
   :is(.work2 .model2, .work3 .v-left) label.check input[type=checkbox] {appearance: auto}
 }

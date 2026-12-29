@@ -1,6 +1,7 @@
 """Flow-cell checks through the Studio project boundary."""
 
 import json
+from pathlib import Path
 import numpy as np
 import pytest
 from optifem_studio.builder import calculate
@@ -244,3 +245,43 @@ def test_wale_startup(channel):
     channel["flow"]["steps"] = 0
     with pytest.raises(ValueError, match="Startup"):
         calculate(project=channel, solve=True)
+
+
+def test_sheath_balance():
+    """Only sample trajectories count at the detector, including with a pump off."""
+    catalog = Path(__file__).resolve().parents[1] / "frontend/src/generated-examples.json"
+    project = json.loads(catalog.read_text())["Hydrodynamic focusing flow cell"]["model"]
+    results = {}
+    for lower, upper in [(3, 3), (1, 5), (5, 1), (0, 0)]:
+        project["flow"].update(lowerSheath=lower, upperSheath=upper)
+        result = calculate(project=project, solve=True)
+        metrics = dict(result["observables"])
+        results[lower, upper] = metrics
+        assert metrics["Detector count"] == 17
+        assert metrics["Outlet flow (nL/s)"] == pytest.approx(2 + lower + upper)
+        assert metrics["Flux mismatch (%)"] < 1e-5
+        paths = result["channel"]
+        if lower + upper:
+            assert np.shape(paths["sheath"]) == (len(paths["positions"]), 14, 3)
+        else:
+            assert not any(paths["sheath"])
+    assert results[3, 3]["Injection span (µm)"] == pytest.approx(42)
+    assert results[3, 3]["Tracer span (µm)"] < results[0, 0]["Tracer span (µm)"] / 3
+    assert results[3, 3]["Center error (µm)"] < 0.2
+    assert results[1, 5]["Band center (µm)"] < -6
+    assert results[5, 1]["Band center (µm)"] == pytest.approx(-results[1, 5]["Band center (µm)"], abs=0.25)
+
+    # The solid shoulders occupy most of the planar mesh. Only fluid
+    # triangles consume the extrusion budget.
+    project["flow"].update(layers=8, lowerSheath=3, upperSheath=3)
+    refined = calculate(project=project, solve=True)
+    assert refined["volumeCounts"]["tetrahedra"] == 24 * len(refined["cells"])
+    assert dict(refined["observables"])["Tracer span (µm)"] == pytest.approx(results[3, 3]["Tracer span (µm)"], rel=0.05)
+
+    project["flow"].update(layers=4, duration=1, upperSheath=0)
+    incomplete = calculate(project=project, solve=True)
+    assert "Tracer span (µm)" not in dict(incomplete["observables"])
+    assert len(incomplete["channel"]["sheath"][0]) == 7
+    project["flow"]["detector"] = 20
+    with pytest.raises(ValueError, match="downstream"):
+        calculate(project=project, solve=True)

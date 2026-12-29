@@ -95,9 +95,35 @@ export function FlowScene({
     const bead = new T.SphereGeometry(length * 0.007, 10, 8);
     const markerMaterial = new T.MeshBasicMaterial({ color: light ? 0x15273b : 0xffffff });
     const paint = new T.MeshBasicMaterial({ vertexColors: true });
+    // Camera-space depth relative to the model centre stays stable while orbiting and zooming.
+    const fade = options.seeding?.depthFade !== false;
+    for (const material of [paint,markerMaterial]) {
+      material.transparent=fade;
+      material.depthWrite=!fade;
+      material.onBeforeCompile=shader=>{
+        // A contrasting rim keeps the darkest end of the palette visible.
+        if (material===paint) {
+          shader.vertexShader="varying float rim;\n"+shader.vertexShader.replace(
+            "#include <project_vertex>", `#include <project_vertex>
+            rim = 1.0 - abs(normalize(normalMatrix * normal).z);`);
+          shader.fragmentShader="varying float rim;\n"+shader.fragmentShader.replace(
+            "#include <opaque_fragment>", `outgoingLight = mix(outgoingLight, vec3(${light?"0.02":"0.62"}), 0.6 * rim * rim);
+            #include <opaque_fragment>`);
+        }
+        if (fade) {
+          shader.uniforms.domainSize={value:length};
+          shader.vertexShader="uniform float domainSize; varying float lineDepth;\n"+shader.vertexShader.replace(
+            "#include <project_vertex>", `#include <project_vertex>
+            lineDepth = (viewMatrix[3].z - mvPosition.z) / domainSize;`);
+          shader.fragmentShader="varying float lineDepth;\n"+shader.fragmentShader.replace(
+            "#include <opaque_fragment>", `diffuseColor.a *= 1.0 - 0.75 * smoothstep(-0.25, 0.55, lineDepth);
+            #include <opaque_fragment>`);
+        }
+      };
+    }
     const tubes:T.Mesh[]=[];
     for (const { points, values, seconds } of figure.trajectories) {
-      const {path,geometry:tube}=streamTube(points,length*0.0032,"samples");
+      const {path,geometry:tube}=streamTube(points,length*(figure.trajectories.length>90 ? .0019 : .0027),"samples");
       const segments = points.length - 1;
 
       const rgb: number[] = [];
@@ -212,10 +238,10 @@ export function FlowScene({
   return (
     <div
       ref={panel}
-      className="flow-scene"
-      data-help={figure.trajectories[0]?.seconds?"Positive tracers drift from the seed plane or probes. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
+      className="flow-scene" data-lines={figure.trajectories.length}
+      data-help={figure.trajectories[0]?.seconds?"Positive tracers drift from the selected seeds. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
     >
-      {!figure.trajectories.length && <span className="flow-empty">No flow at these seeds. Move the seed plane.</span>}
+      {!figure.trajectories.length && <span className="flow-empty">No paths at these seeds. Check the source and minimum magnitude.</span>}
       <div className="flow-scale colorbar" data-palette={figure.palette}>
         <span>{formatQuantity(figure.bottom, unit, 4)}</span>
         <i style={{ background: "linear-gradient(90deg," + colors.join(",") + ")" }} />

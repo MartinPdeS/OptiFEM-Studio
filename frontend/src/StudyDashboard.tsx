@@ -1570,12 +1570,12 @@ export function Report({
                 const projects = rows.map((r) => adapter.model({...plan.fixed, ...r.point},true));
                 const code = [
                   "import json",
-                  "from optifem_studio.builder import calculate",
+                  "from optifem_studio.execution import Model",
                   "# Replay base solves in run order. Geometry in µm and wavelengths in nm (2D) or µm (3D).",
                   "projects = json.loads(" + JSON.stringify(JSON.stringify(projects)) + ")",
                   "for sample, project in enumerate(projects, 1):",
-                  "    result = calculate(project=project, solve=True)",
-                  '    print(sample, result.get("observables", result.get("metrics")))',
+                  "    result = Model(project=project).solve()",
+                  '    print(sample, result.observables, result.verify())',
                 ].join("\n");
                 if (format === "Python") download(code, filename + ".py");
                 else

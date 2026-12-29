@@ -3,6 +3,7 @@ category: Thermal
 description: Trace heat from a buried heater through a spreading plate.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

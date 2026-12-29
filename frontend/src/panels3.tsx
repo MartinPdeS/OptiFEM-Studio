@@ -70,7 +70,7 @@ export function Boundaries({
     typeof value === "string" ? !layer && value : "plane" in value && layer && contactLayer(p, value) === layer && value.plane;
   const keys = contacts(p);
   return (
-    <Group>
+    <Group name="Boundary conditions">
       {keys.map((k) => {
         const target = boundary(p, k);
         const summary =
@@ -609,7 +609,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     setStudy({ ...study, second:undefined, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
   }
   return (
-    <Group>
+    <Group name="Study type">
       {(series || timed) && <StudyModes
         value={p.transient ? "time" : study.kind === "pml" ? "sweep" : study.kind === "sensitivity" ? "optimization" : study.kind}
         choices={series ? {sweep:"Sweep", optimization:"Optimize"} : {single:"Steady", time:"Transient"}}

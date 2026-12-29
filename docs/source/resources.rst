@@ -76,6 +76,29 @@ to CAD only and accept up to 86,400 seconds. Ordinary solver workers
 can run until completion or cancellation. The scattering time budget
 is an estimate filter. Use operating system limits for hard isolation.
 
+Result delivery and timing
+--------------------------
+
+Interactive solves request full results. Studio packs large numerical
+arrays into binary frames and reconstructs the arrays for visualization.
+Older clients can still request JSON. Study runs choose a compact response
+automatically. Scalar runs receive readings, verification and mesh quality
+summaries. Mesh and field panels request previews with the original mesh
+and only the needed fields and vector companions. Identical coordinates
+and connectivity can be reused across samples and are stored once per
+run. Field expression monitors and Workbench measurements still use the
+full response. Compact transfer reduces browser work while the solver
+still constructs its solution in memory.
+
+Open **Checks → Performance** after an ordinary solve. Model execution,
+verification and reduction, packing and browser decoding are timed
+separately. The remainder includes queueing, worker startup, transfer and
+scheduling. Rendering is excluded. Worker peak memory covers the lifetime
+of a reusable worker up to the reading, including earlier requests.
+**Save timing data** exports the measurements. The byte count describes
+the binary payload before any WebSocket compression. For repeatable
+packing comparisons run ``python tools/result_delivery.py`` in the checkout.
+
 Local calibration
 -----------------
 

@@ -3,6 +3,7 @@ category: Coupled
 description: Watch two unequal absorbers change index as they heat each other.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

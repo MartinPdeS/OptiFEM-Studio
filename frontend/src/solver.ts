@@ -1,3 +1,4 @@
+import { unpack, type Delivery, type Profile } from "./delivery";
 import { appendReading } from "./measureStudy";
 import type { Volume, VolumeResult } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
@@ -105,13 +106,15 @@ export function runJob<T,S=Result>(
   signal: AbortSignal,
   progress: (stage: string) => void,
   sample?: (data: S) => void,
+  output?: Delivery,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new Error("Cancelled"));
       return;
     }
-    const request = JSON.stringify({ action, project });
+    const started = performance.now();
+    const request = JSON.stringify({ action, project, ...(action === "solve" ? output ?? {delivery:"full"} : {}) });
     const cached = previews.get(request);
     if (cached) {
       previews.delete(request);
@@ -122,6 +125,8 @@ export function runJob<T,S=Result>(
     const url = new URL("/api/run", location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
+    socket.binaryType = "arraybuffer";
+    let header: {binary:number;profile:Profile} | undefined;
     const cancel = () => {
       socket.close();
       reject(new Error("Cancelled"));
@@ -132,6 +137,20 @@ export function runJob<T,S=Result>(
       if (signal.aborted) return;
       let msg: JobMessage<T,S>;
       try {
+        if (header) {
+          const begin = performance.now();
+          if (!(event.data instanceof ArrayBuffer) || event.data.byteLength !== header.binary)
+            throw Error("Incomplete solver result.");
+          const result = unpack(event.data);
+          const finish = performance.now();
+          result.profile = {...header.profile, bytes:header.binary, decodeMs:finish-begin, elapsedMs:finish-started};
+          resolve(result);
+          return;
+        }
+        if (typeof event.data === "string" && event.data.startsWith('{"binary":')) {
+          header = JSON.parse(event.data);
+          return;
+        }
         msg = decodeMessage<T,S>(event.data);
         if ("sample" in msg) {
           if (!sample || (action !== "track" && action !== "flagship")) throw Error("Unexpected solver sample.");

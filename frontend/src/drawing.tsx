@@ -1,3 +1,4 @@
+import { streamlineColors, type SeedOptions } from "./streamlines";
 import { inspectorInset, positionRefinement } from "./framing";
 import studyLimits from "../../optifem_studio/limits.json";
 import { polygonTarget, type PolygonTarget } from "./polygonSnap";
@@ -28,6 +29,7 @@ type Props = {
   embedded?: boolean;
   channelFrame?:number;
   streamlines:boolean;
+  seeding?:SeedOptions;
   texture?:boolean;
   selectRegion:(index:number)=>void;
   selectedCell: number;
@@ -117,10 +119,11 @@ export function Drawing(props: Props) {
     if(!props.active||!vectors||!data)return;
     const target=flowCanvas.current!,ctx=target.getContext("2d")!;
     const worker=new Worker("/assets/flowWorker.js");
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animate=props.seeding?.animate ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    delete target.dataset.lines;
     let frame=0;
-    worker.onmessage=({data:lines}:{data:Point[][]|{pixels:Uint8ClampedArray;width:number;height:number}})=>{
-      if(!Array.isArray(lines)){
+    worker.onmessage=({data:lines}:{data:{lines:Point[][];magnitudes:number[][];peak:number}|{pixels:Uint8ClampedArray;width:number;height:number}})=>{
+      if("pixels" in lines){
         const image=document.createElement("canvas");
         image.width=lines.width;image.height=lines.height;
         image.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(lines.pixels),lines.width,lines.height),0,0);
@@ -138,17 +141,25 @@ export function Drawing(props: Props) {
         paint();
         return;
       }
+      target.dataset.lines=String(lines.lines.length);
       const path=new Path2D();
-      for(const line of lines){
+      const colors=streamlineColors.map(()=>new Path2D());
+      lines.lines.forEach((line,j)=>{
         path.moveTo(...line[0]);
-        for(let i=1;i<line.length;i++)path.lineTo(...line[i]);
-      }
-      let last=-Infinity;
+        for(let i=1;i<line.length;i++){
+          path.lineTo(...line[i]);
+          const band=Math.round(lines.magnitudes[j][i]/lines.peak*(colors.length-1));
+          colors[band].moveTo(...line[i-1]);
+          colors[band].lineTo(...line[i]);
+        }
+      });
+      let last=-Infinity, previous:typeof transform.current|undefined;
       const paint=(time:number)=>{
         frame=requestAnimationFrame(paint);
-        if(time-last<32 || !target.clientWidth)return;
+        if(time-last<32 || !target.clientWidth || (!animate && previous===transform.current))return;
         last=time;
-        const {cx,cy,scale,width,height}=transform.current;
+        previous=transform.current;
+        const {cx,cy,scale,width,height}=previous;
         const ratio=window.devicePixelRatio||1;
         if(target.width!==Math.round(width*ratio))target.width=Math.round(width*ratio);
         if(target.height!==Math.round(height*ratio))target.height=Math.round(height*ratio);
@@ -156,21 +167,41 @@ export function Drawing(props: Props) {
         ctx.clearRect(0,0,width,height);
         ctx.translate(cx,cy);
         ctx.scale(scale,-scale);
-        ctx.lineWidth=2.3/scale;
-        ctx.strokeStyle="rgba(10,20,36,.55)";
-        ctx.setLineDash([]);
+        ctx.lineCap="round";
+        ctx.lineWidth=3.1/scale;
+        ctx.strokeStyle="rgba(10,20,36,.65)";
         ctx.stroke(path);
-        ctx.lineWidth=1.3/scale;
-        ctx.strokeStyle="white";
-        ctx.setLineDash([9/scale,8/scale]);
-        ctx.lineDashOffset=reduced?0:-time*.035/scale;
-        ctx.stroke(path);
+        ctx.lineWidth=1.6/scale;
+        colors.forEach((segments,i)=>{
+          ctx.strokeStyle=streamlineColors[i];
+          ctx.stroke(segments);
+        });
+        // Arrowheads follow increasing sample indices, including for static figures.
+        ctx.fillStyle="white";
+        ctx.strokeStyle="rgba(10,20,36,.8)";
+        ctx.lineWidth=1/scale;
+        ctx.beginPath();
+        lines.lines.forEach((line,i)=>{
+          const progress=animate ? (time/4200+i*.618)%1 : .55;
+          const index=progress*(line.length-1), a=line[Math.floor(index)], b=line[Math.floor(index)+1];
+          const dx=b[0]-a[0],dy=b[1]-a[1], length=Math.hypot(dx,dy)*scale;
+          if (!length) return;
+          const x=a[0]+(index%1)*dx, y=a[1]+(index%1)*dy, u=dx/length,v=dy/length;
+          ctx.moveTo(x+5*u,y+5*v);
+          ctx.lineTo(x-4*u+3*v,y-4*v-3*u);
+          ctx.lineTo(x-4*u-3*v,y-4*v+3*u);
+          ctx.closePath();
+        });
+        ctx.fill();
+        ctx.stroke();
       };
       frame=requestAnimationFrame(paint);
     };
-    worker.postMessage({texture:props.texture,mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
+    worker.postMessage({texture:props.texture,mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h,
+      settings:props.seeding,probe:props.seeding?.source==="probes" ? props.point : null});
     return ()=>{worker.terminate();cancelAnimationFrame(frame);ctx.resetTransform();ctx.clearRect(0,0,target.width,target.height)};
-  },[props.active,props.texture,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
+  },[props.active,props.texture,vectors,data?.points,data?.cells,props.project.w,props.project.h,props.seeding,
+    props.seeding?.source==="probes" ? props.point : null]);
   const resultLayer = useRef<ResultLayer | null>(null);
   const raster = useRef<FieldRaster | null>(null);
   useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);
@@ -582,12 +613,14 @@ export function Drawing(props: Props) {
         panX = 0;
         panY = 0;
       }
-      const reserve=inspectorInset(canvas);
+      const thumbnail = results && canvas.dataset.thumbnailColorbar !== undefined;
+      const colorbar = !thumbnail || canvas.dataset.thumbnailColorbar === "true";
+      const reserve = thumbnail ? 0 : inspectorInset(canvas);
       const side=canvas.closest(".swapped") ? -1 : 1;
       cx = (width + side*reserve) / 2 + 6 + panX;
-      cy = height / 2 - 15 + panY;
+      cy = height / 2 - (thumbnail ? (colorbar ? 27 : 6) : 15) + panY;
       // Keep fit bounds stable across tabs and clear of the desktop tool dock.
-      const verticalInset = props.embedded ? 94 : matchMedia("(min-width: 901px)").matches ? 238 : 182;
+      const verticalInset = thumbnail ? (colorbar ? 128 : 86) : props.embedded ? 94 : matchMedia("(min-width: 901px)").matches ? 238 : 182;
       scale = Math.min((width - reserve - 86) / p.w, (height - verticalInset) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
@@ -624,7 +657,7 @@ export function Drawing(props: Props) {
       ctx.rect(left, top, w, h);
       ctx.clip();
       ctx.beginPath();
-      ctx.rect(0, 0, width, height - (results ? 42 : 0));
+      ctx.rect(0, 0, width, height - (results && colorbar ? 42 : 0));
       ctx.clip();
       ctx.strokeStyle = ink("grid");
       ctx.lineWidth = 0.6;
@@ -700,6 +733,21 @@ export function Drawing(props: Props) {
         }
         const left = Math.floor(index);
         const ratio = index - left;
+        const sheath = modelData?.channel?.sheath;
+        if(sheath){
+          ctx.strokeStyle="#2de4d8";
+          ctx.fillStyle="#86fff4";
+          ctx.lineWidth=1.5;
+          for(const [i,[x,y]] of sheath[left].entries()){
+            ctx.beginPath();
+            for(let t=0;t<=left;t++) ctx.lineTo(px(sheath[t][i][0]),py(sheath[t][i][1]));
+            ctx.stroke();
+            if(Math.abs(x-p.w/2)<p.w*1e-8)continue;
+            ctx.beginPath();
+            ctx.arc(px(x),py(y),2.6,0,Math.PI*2);
+            ctx.fill();
+          }
+        }
         for(const [i,position] of positions[left].entries()){
           const next = positions[Math.ceil(index)][i];
           const x = position[0] + ratio * (next[0] - position[0]);
@@ -712,7 +760,7 @@ export function Drawing(props: Props) {
           }
           if (ratio) ctx.lineTo(px(x),py(y));
           ctx.lineWidth=1.2;
-          ctx.strokeStyle="rgba(255,255,255,.62)";
+          ctx.strokeStyle=p.flow?.focusing?"#ffbb51":"rgba(255,255,255,.62)";
           ctx.stroke();
           if(Math.abs(x-p.w/2)<p.w*1e-8)continue;
           ctx.beginPath();
@@ -921,31 +969,34 @@ export function Drawing(props: Props) {
           const decade = 10 ** Math.floor(Math.log10(target));
           const length = (target/decade >= 5 ? 5 : target/decade >= 2 ? 2 : 1)*decade;
           const start = width-48-length*scale;
+          const barY = height - (colorbar ? 49 : 14);
           ctx.save();
           ctx.strokeStyle = ctx.fillStyle = ink("ink");
           ctx.lineWidth=1.5;
-          segment(start,height-49,width-48,height-49);
-          for (const x of [start,width-48]) segment(x,height-53,x,height-45);
+          segment(start,barY,width-48,barY);
+          for (const x of [start,width-48]) segment(x,barY-4,x,barY+4);
           ctx.textAlign="right";
-          ctx.fillText(numeric(length)+" µm",start-7,height-45);
+          ctx.fillText(numeric(length)+" µm",start-7,barY+4);
           ctx.restore();
         }
-        // Keep the exported legend within the width covered by the live controls.
-        const legendWidth=width-reserve;
-        ctx.save();
-        if(side>0)ctx.translate(reserve,0);
-        const grad = ctx.createLinearGradient(46, 0, legendWidth - 46, 0);
-        colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
-        ctx.fillStyle = lo === hi ? shade(0.5) : grad;
-        ctx.fillRect(46, height - 31, legendWidth - 92, 8);
-        ctx.fillStyle = ink("mute");
-        ctx.textAlign = "left";
-        ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
-        ctx.textAlign = "right";
-        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), legendWidth - 46, height - 6);
-        ctx.textAlign = "center";
-        ctx.fillText((log ? "log · " : "") + field.unit, legendWidth / 2, height - 6);
-        ctx.restore();
+        if (colorbar) {
+          // Keep the exported legend within the width covered by the live controls.
+          const legendWidth=width-reserve;
+          ctx.save();
+          if(side>0)ctx.translate(reserve,0);
+          const grad = ctx.createLinearGradient(46, 0, legendWidth - 46, 0);
+          colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
+          ctx.fillStyle = lo === hi ? shade(0.5) : grad;
+          ctx.fillRect(46, height - 31, legendWidth - 92, 8);
+          ctx.fillStyle = ink("mute");
+          ctx.textAlign = "left";
+          ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
+          ctx.textAlign = "right";
+          ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), legendWidth - 46, height - 6);
+          ctx.textAlign = "center";
+          ctx.fillText((log ? "log · " : "") + field.unit, legendWidth / 2, height - 6);
+          ctx.restore();
+        }
       }
       if (view === "design" && (selected === "boundary" || selected === "physics")) {
         const edges = [
@@ -1537,7 +1588,10 @@ export function Drawing(props: Props) {
         id={!props.embedded && props.active && !props.reference ? "canvas" : undefined}
         tabIndex={0}
       />
-      {vectors && <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>}
+      {vectors && <>
+        <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>
+        {!props.texture && <span className="flow-empty" role="status">No paths at these seeds. Check the source and minimum magnitude.</span>}
+      </>}
       <span ref={pointer} hidden className="trace-dot"/>
       <span ref={coords} className="coords" />
     </>

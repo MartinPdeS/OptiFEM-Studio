@@ -4,6 +4,7 @@ description: Minimize compliance by distributing a fixed volume of conductor fro
   a hot face to a cooled mount.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

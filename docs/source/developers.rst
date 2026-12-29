@@ -126,6 +126,23 @@ actual mesh faces even on curved solids. The separate mesh thumbnail is
 unchanged. Run ``make previews EXAMPLE="Directional coupler"`` with the
 edited model's name to refresh its images.
 
+Section thumbnails use the full canvas and omit the field colorbar by
+default. Set ``thumbnail_colorbar: true`` alongside ``thumbnail_caption`` in
+``example.yml`` to include the colorbar in the still and animated solution
+previews. Run ``make previews CHANGED=1`` to refresh them. This setting
+does not change the editor, the length scale or the numerical checks.
+
+Set ``thumbnail_surface: true`` alongside ``thumbnail_caption`` to show a
+volume field on the model surfaces in the gallery. The still and animated
+previews share this setting. The editor keeps its saved display mode.
+Set ``paths: true`` in the solution plot to include vector lines.
+Choose at most one thumbnail mode per example.
+
+For a volume with a vector field, set ``thumbnail_streamlines: true``
+alongside ``thumbnail_caption`` to capture a loop of markers moving along
+the solved streamlines. The still preview uses the same view. Marker speed
+is illustrative. The editor keeps its original solution plot.
+
 For a volume choose ``Slice``, ``Surface``, ``Clip``, ``Isosurface`` or
 ``Deformation``, an axis (0, 1 or 2) and normalized position (0 to 1).
 Use a ``camera`` preset (``iso``, ``x``, ``y`` or ``z``) or specify a

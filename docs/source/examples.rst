@@ -1,7 +1,7 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 113 examples and 32 studies. For a first
+The bundled catalog contains 124 examples and 43 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
 
@@ -11,8 +11,10 @@ cavity has a single chart preview. Study cards show completed dashboards.
 A check mark indicates that the default solve passed its field and metric
 checks and the captured images match the saved inputs.
 
-In the 2D or 3D editor, choose **Save as example** next to Save. Enter
-a name, category and description. The current view, project and attached
+In the 2D or 3D editor, choose **Save as example** next to Save. For a 2D
+field, select **Show colorbar in thumbnail** to include the field range and
+unit. The preview updates immediately and the editor keeps its colorbar.
+Enter a name, category and description. The current view, project and attached
 studies are stored under **My examples** in this browser. Download the
 project for a portable backup before clearing site data.
 
@@ -33,6 +35,245 @@ meshes. Check convergence before using a value in a design.
    Polarization in a biaxial guide <biaxial>
    Eight engineering studies <flagships>
    Optical heating and feedback <optical_feedback>
+
+Five engineering experiments
+-----------------------------
+
+Find each model in **Examples** and select **Solve**. Open the corresponding
+study in **Studies** and choose **Start run** to compare twelve combinations.
+The thresholds are illustrative design targets. Check mesh sensitivity and
+material properties before applying these results to hardware.
+
+Can a passive mixer meet a pressure budget?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Split-fin micromixer**, two streams pass five staggered fins. The colors
+show steady dye fraction. The moving markers follow the velocity field.
+Run **Mixing under a pressure budget** and compare inlet speeds from 1 to
+4 mm/s at three center fin heights. The default 56 µm fin at 2 mm/s costs
+about 9 Pa. Smaller outlet deviation indicates more uniform dye distribution.
+Check the flux-weighted mean as well. On the default mesh it is about 0.47,
+so refine the inlet and check numerical diffusion before interpreting small
+differences in uniformity.
+
+Where does a foil heater run hot?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Etched foil heater**, six slots cut into opposite sides of a film
+force current around narrow turns. Compare **Current density** with
+**Temperature** during the 100 ms pulse. **Foil heater pulse sizing**
+varies the third slot width and voltage. At 1 V the default film dissipates
+about 2.63 W. With fixed conductivity, doubling voltage quadruples power.
+Refine the slot corners before drawing conclusions about local hot spots.
+
+How much does a central thermal via help?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**LED thermal via ring** applies 2.88 W of heat to a 1.2 mm square die.
+A copper pad connects it to nine filled vias. The board underside stays
+at 25 °C. In **LED cooling and via diameter**, keep die heating at
+10 GW/m³ and compare center via diameters of 400 and 800 µm. At 150 ms
+the peak falls from about 309 to 306 K. The input specifies waste heat
+directly. The model does not predict optical efficiency.
+
+Can a buried electrode detect a wet patch?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Capacitive wetting sensor** places interleaved electrodes under 300 µm
+of glass. A cylindrical patch represents a liquid with relative permittivity
+22. In **Wetted area and sensor response**, increase its diameter from
+1.5 to 4.5 mm at fixed voltage. Capacitance rises from about 0.70 to
+0.85 pF. At fixed diameter the stored energy scales with voltage squared.
+This electrostatic approximation omits ionic conduction and wetting dynamics.
+
+How stiff should a bonded insert be?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In **Overmolded dovetail joint**, a polymer transfers load between a flared
+insert and a fork. The default surface view isolates the inserts. The
+surrounding background, including the gap between inserts, is solid polymer.
+Switch to **Slice** at mid-depth along Z to inspect stress in the polymer.
+The 3 MPa default traction acts on 4 mm², so the clamp
+reaction should be 12 N. Run **Insert stiffness and tensile load** to
+compare displacement and stress as the inserts stiffen. Both inserts
+share the same modulus ratio. Interfaces are perfectly bonded, so this
+example cannot predict pullout or debonding.
+
+How tightly can two sheath streams focus a sample?
+--------------------------------------------------
+
+Open **Hydrodynamic focusing flow cell** and select **Physics**. The sample
+enters from the left at 2 nL/s. Each side branch supplies 3 nL/s. Both
+branches turn into a 40 µm wide throat in a 50 µm deep channel. Choose
+**Solve** and scrub the time slider to see the sample in gold and the
+sheath tracers in teal. The animation tracks particles in a steady 3D
+velocity field. The map shows the midplane.
+
+The detector at 72% of the channel length records the lateral positions
+of 17 sample tracers seeded across 42 µm at mid-depth. The distance between
+the two outermost crossings is about 6.4 µm. The midpoint of those two
+crossings gives the band center relative to the channel axis. These
+measurements describe the seeded particles. A concentration profile would
+also require a transport model. If any particle misses the detector,
+increase the tracking duration before comparing widths.
+
+Open **Sheath balance and focusing** under **Studies**. Compare the diagonal
+of the 5 × 5 grid with off-diagonal settings. Increasing both pumps from
+1 to 5 nL/s narrows the span from about 12.7 to 4.4 µm and raises the
+largest inlet pressure drop from 5.5 to 15.7 Pa. Keeping total flow at
+8 nL/s while setting upper and lower rates to 5 and 1 nL/s shifts the
+sample about 8 µm toward the lower wall. Check the outlet flux and refine
+both the planar mesh and depth intervals before choosing a pump setting.
+
+How much capacitance does a feedthrough add?
+--------------------------------------------
+
+Open **Ceramic feedthrough**. Inspect the revolved profile, four skirts,
+grounded flange and central pin in **Geometry**. Solve at 48 V and inspect
+the potential slice near the flange. Studio computes capacitance from
+stored energy using :math:`C = 2U/V^2`. The 900 µm pin gives about
+0.95 pF on the default grid.
+
+Run **Feedthrough pin sizing** to vary pin diameter and voltage. At fixed
+diameter, doubling voltage should quadruple energy and leave capacitance
+unchanged. The outer domain is finite and the grid approximates curved
+surfaces. Refine near the electrode edges and check domain size before
+interpreting the peak field. The study limit is an illustrative filter.
+
+Three design decisions in 3D
+-----------------------------
+
+Search **Examples** for a model below and choose **Solve**. To compare
+designs, open its named study under **Studies** and choose **Start run**.
+The heatmaps show 12 combinations each. The limits are illustrative and
+the results refer to the tested grid. Check material data and refine the
+mesh before using a result for a design decision.
+
+How wide should the connector bond be?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Power connector pulse** joins two copper pads with a 0.4 mm long,
+0.2 mm thick resistive bond in a thermally conductive insulating material.
+A DC voltage is applied across the end faces for 20 ms. The package starts
+at 25 °C and the base remains at that temperature. Choose **Play time** to
+locate the hot spot, then inspect **Current density** at the final state.
+
+Run **Connector current versus bond width**. At a fixed voltage a wider
+bond lowers resistance, drawing more current and increasing total power.
+The study varies both width and voltage to maximize terminal current
+magnitude while keeping the peak at or below 80 °C.
+
+.. list-table:: Highest sampled current within the temperature limit
+   :header-rows: 1
+
+   * - Bond width
+     - Voltage
+     - Current
+     - Peak
+   * - 0.4 mm
+     - 0.22 V
+     - 21.5 A
+     - 74.4 °C
+   * - 0.8 mm
+     - 0.19 V
+     - 36.4 A
+     - 72.1 °C
+   * - 1.2 mm
+     - 0.19 V
+     - 53.6 A
+     - 75.7 °C
+
+Studio computes the two-terminal current magnitude from Joule power
+divided by the absolute bias. This example assumes constant conductivities
+and perfect contact at material boundaries. Doubling the in-plane grid
+from 20 × 10 to 40 × 20 raised the 0.4 mm result by 3.8 K. The narrow
+bond needs further refinement if a few kelvin matter.
+
+How much flow remains as a filter clogs?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Coolant filter fouling** starts a viscous fluid from rest in a
+240 × 120 × 80 µm channel. Three staggered porous regions leave alternating
+openings. Play **Speed** to follow startup and select **Pressure** to
+inspect the last frame at 1.2 ms. Each run uses a constant drag coefficient.
+Fouling is represented by changing that coefficient between runs.
+
+Run **Flow capacity under filter fouling**. The highest sampled outlet
+flows within a 38 Pa final pressure span are 18.7, 14.0 and 9.3 µL/min for
+region drag coefficients of 1, 5 and 9 million Pa·s/m², respectively.
+The inlet speed setting specifies the peak of a prescribed profile.
+Pressure span measures the maximum minus minimum pressure over the domain.
+It can differ from the difference between average port pressures.
+At the default drive of 0.06 m/s, doubling the longitudinal mesh
+resolution changed the pressure span from 33.7 to 35.2 Pa. Doubling the
+time steps from 8 to 16 left the final span within 0.01 Pa.
+This model omits particle capture and growth of deposits.
+
+How much preload can the support carry?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Reinforced sensor support** compresses an 8 mm long cantilever with
+two 0.4 mm face sheets and a 1 GPa core. The space between the sheets
+uses the background material, which represents the core. The first mode
+shape shows where the support tends to flex. Its amplitude is normalized. Choose
+**Displacement** for the static movement under load.
+
+Run **Support preload versus skin stiffness**. Compression uses negative
+traction. With the buckling load factor constrained to at least two,
+the highest sampled clamp reactions are 19.2, 25.6 and 32.0 N for skin
+stiffnesses of 1.5, 2 and 2.5 times the core modulus. The default 8 MPa
+compression on a 3.2 mm² face gives 25.6 N. The first frequency is about
+3.69 kHz. Refining the mesh from 16 × 4 × 4 to 20 × 5 × 4 changes it
+to 3.60 kHz and the buckling factor from 2.26 to 2.20.
+The model assumes uniform density, perfect bonding and a linear
+prestress analysis. It omits yielding, imperfections and postbuckling.
+
+How much power can a processor sustain for 50 ms?
+-------------------------------------------------
+
+Open **Processor power burst** and choose **Solve**. Select **Temperature**
+and **Play time** to watch the compute region heat up. The memory region
+dissipates 2 W throughout the burst. The compute region dissipates 14 W
+by default. A rectangular air void interrupts the path from the compute
+region through the thermal interface to a copper spreader.
+
+Open **Processor power versus bond void width** in **Studies** and choose
+**Start run**. Each column in the heatmap represents a different void width.
+Read upward to find the highest tested load at or below 358.15 K (85 °C).
+The study reports total package power. Subtract 2 W for compute power.
+Each active region occupies 2 mm³, so each 1 GW/m³ adds 2 W.
+
+.. list-table:: Highest tested loads meeting the illustrative temperature limit
+   :header-rows: 1
+
+   * - Void width
+     - Compute power
+     - Package power
+   * - 0.5 mm
+     - 14 W
+     - 16 W
+   * - 1.0 mm
+     - 12 W
+     - 14 W
+   * - 1.5 mm
+     - 12 W
+     - 14 W
+   * - 2.0 mm
+     - 10 W
+     - 12 W
+
+At a void width of 1.5 mm the predicted peak falls from 91.0 °C to
+83.8 °C when compute power drops from 14 W to 12 W. At 14 W, doubling
+each mesh direction separately changed the peak by less than 0.1 K
+on the 24 × 16 × 10 grid. Doubling the 20 time steps raised it by 0.28 K.
+Check both before relying on a small margin.
+
+This example assumes a single 6 × 4 × 0.4 mm silicon die, a 100 µm
+interface with a full-depth void 1.5 mm long, and a 0.5 mm copper spreader.
+The package starts at 40 °C. Its base stays at 40 °C and the other outer
+faces are insulated. Heat generation is uniform in each active region.
+The study covers one burst with illustrative material properties. Repeated
+bursts, cooling hardware and device-specific ratings require separate checks.
 
 Metamaterials and structured light
 ----------------------------------

@@ -12,7 +12,7 @@ export const strategies = [
   "Gradient",
 ] as const;
 export type Strategy = (typeof strategies)[number];
-export type Sample = { point: Readings; metrics: Readings };
+export type Sample = { point: Readings; metrics: Readings; evidence?: import("./delivery").SampleEvidence };
 export const plots = [
   "Line",
   "Scatter",
@@ -55,7 +55,7 @@ export type Settings = {
   links?: { key: string; expression: string }[];
   formulas?: { name: string; expression: string; inputs: string[] }[];
   checks?: { key: string; bound: number; direction: "≤" | "≥" | "±"; tolerance: number }[];
-  verify?: { tolerance: number; levels: number };
+  verify?: { tolerance: number; levels: number; consecutive?: boolean };
   plots?: Plot[];
   layout?: keyof typeof layouts;
   columns?: 1 | 2 | 3;
@@ -95,6 +95,8 @@ export function checkSettings(p: Plan) {
     (!p.verify ||
       p.source.format === "preset" ||
       method === "Mesh convergence" ||
+      (p.verify.consecutive !== undefined && typeof p.verify.consecutive !== "boolean") ||
+      (p.verify.consecutive && p.verify.levels < 2) ||
       ![1, 2, 3].includes(p.verify.levels) ||
       !Number.isFinite(p.verify.tolerance) ||
       p.verify.tolerance < 0)
@@ -153,6 +155,7 @@ export function checkSettings(p: Plan) {
         "Refined reading",
         "Mesh check",
         "Limits passed",
+        "Numerical checks",
         "Field monitor",
       ].includes(f.name) ||
       !text(f.name) ||

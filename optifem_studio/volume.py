@@ -628,6 +628,31 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 adaptive = controls.get("timeTolerance")
                 if adaptive is not None:
                     adaptive = _number(value=adaptive, low=1e-8, high=0.1)
+                # Flow starts from rest. Keep the requested output grid independent
+                # of rejected trials and the adaptive integrator's internal clock.
+                speed_frames = []
+                if duration and destination.get() is None:
+                    speed_frames.append(np.zeros(np.count_nonzero(keep)))
+                previous_time = 0.0
+                previous_speed = speed_frames[0] if speed_frames else None
+
+                def record_flow(time, defect, solution):
+                    nonlocal previous_time, previous_speed
+                    defects.append(defect)
+                    if previous_speed is None:
+                        return
+                    current = np.linalg.norm(solution.velocity[keep], axis=1)
+                    if adaptive is None:
+                        speed_frames.append(current)
+                    else:
+                        while len(speed_frames) <= steps:
+                            target = duration * 1e-6 * len(speed_frames) / steps
+                            if target > time + duration * 1e-20:
+                                break
+                            weight = min(1.0, (target - previous_time) / (time - previous_time))
+                            speed_frames.append(previous_speed + weight * (current - previous_speed))
+                    previous_time, previous_speed = time, current
+
                 flow, inflow, outflow = flow_volume(
                     mesh=mesh,
                     inlet=controls["inlet"],
@@ -641,9 +666,16 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                     steps=steps,
                     drag=drag * (labels > 0),
                     time_tolerance=adaptive,
-                    accepted=lambda t, defect, solution: defects.append(defect),
+                    accepted=record_flow,
                     progress=progress,
                 )
+                if speed_frames:
+                    speed_frames[-1] = np.linalg.norm(flow.velocity[keep], axis=1)
+                    result["timeline"] = dict(
+                        duration=duration * 1e3,
+                        samples=[np.asarray(speed_frames).tolist()],
+                        ranges=[[0.0, float(np.max(speed_frames))]],
+                    )
                 if adaptive is not None:
                     metrics.extend([["Accepted steps", len(defects)], ["Maximum local velocity defect", max(defects)]])
             magnitude = np.linalg.norm(flow.velocity, axis=1)
@@ -769,13 +801,22 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if "equations" in project:
         from .equations import solve_equations
 
+        history = [] if destination.get() is None else None
         solved, means, residual = solve_equations(
+            history=history,
             space=mesh,
             labels=labels,
             equations=project["equations"],
             progress=progress,
             memory=working_memory(available_memory()[0], project.get("ramPercent", 40)),
         )
+        if history:
+            samples = np.asarray(history)[:, :, keep].transpose(1, 0, 2)
+            result["timeline"] = dict(
+                duration=project["equations"][0]["evolution"]["duration"] * 1e9,
+                samples=samples.tolist(),
+                ranges=[[float(series.min()), float(series.max())] for series in samples],
+            )
         for name, unit, values in solved:
             display(name=name, unit=unit, values=values, nodal=True)
         metrics.extend(means)
@@ -1448,6 +1489,8 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             ranges=[extrema],
         )
         result["thermalResidual"] = residual
+        if mode == "heat":
+            metrics.append(["Volumetric source power (W)", float(heat.source @ mesh.measures)])
         mismatch = heat.boundary_error(values=history[-1])
         if mismatch is not None:
             result.setdefault("boundaryError", {})["K"] = mismatch
@@ -1541,11 +1584,15 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             )
             display(name="Joule heating", unit="W/m³", values=bias.joule_heating)
             metrics.append(["Joule power (W)", bias.dissipated_power])
+            # For a two-terminal DC drive the dissipation is |V| times the current magnitude.
+            metrics.append(["Terminal current (A)", bias.dissipated_power / abs(voltage) if voltage else 0.0])
             if project["voltage"] and bias.dissipated_power > 0:
                 metrics.append(["Resistance (Ω)", project["voltage"] ** 2 / bias.dissipated_power])
         else:
             energy = 0.5 * float((bias.coefficient * bias.mean_square_gradient) @ mesh.measures)
             metrics.append(["Stored energy (J)", energy])
+            if voltage:
+                metrics.append(["Capacitance (pF)", 2e12 * energy / voltage**2])
             display(
                 name="Electric displacement", unit="C/m²", values=np.linalg.norm(bias.flux, axis=1), vectors=bias.flux
             )

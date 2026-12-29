@@ -40,13 +40,36 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
   const [region, select] = useState(-1);
   const [formula, type] = useState("f" + (index + 1));
   const [unit, setUnit] = useState(data.fields[index]?.unit ?? "");
+  const [checked, check] = useState(false);
   const [mode, choose] = useState("Integrate");
   const [start, from] = useState(volume ? "0, 0, 0" : "0, 0");
   const [end, to] = useState(volume ? "0.1, 0, 0" : "0.1, 0");
   const [steps, count] = useState(128);
   const [error, warn] = useState("");
-  const [output, show] = useState<{ summary: string[][]; csv: string } | null>(null);
+  const [output, show] = useState<{ summary: string[][]; csv: string; profile?: number[] } | null>(null);
   const [source, remember] = useState<Solution>();
+  const [label, name] = useState("");
+  const signature = JSON.stringify([model.format,data.fields.map(f=>[f.name,f.unit]),
+    model.items.map(item=>item.name)]);
+  const key = "ofem:measurements:"+signature;
+  const [revision, refresh] = useState(0);
+  const recipe = {formula,unit,checked,mode,start,end,steps,region,label};
+  const library = useMemo((): (typeof recipe)[]=>{
+    try {
+      const recipes = JSON.parse(localStorage.getItem(key) ?? "[]");
+      if (Array.isArray(recipes)) return recipes.filter(r=>r && typeof r.label==="string" &&
+        typeof r.formula==="string" && typeof r.unit==="string" && typeof r.checked==="boolean" &&
+        typeof r.start==="string" && typeof r.end==="string" && Number.isInteger(r.steps) &&
+        ["Point","Line","Integrate"].includes(r.mode) && Number.isInteger(r.region));
+    } catch { /* The evaluation form also works without browser storage. */ }
+    return [];
+  },[key,revision]);
+  function save(entries:typeof library) {
+    try {
+      localStorage.setItem(key,JSON.stringify(entries));
+      refresh(v=>v+1);
+    } catch {warn("Cannot save measurements in this browser.");}
+  }
   return (
     <form
       className="evaluation"
@@ -57,17 +80,19 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
       onSubmit={(e) => {
         e.preventDefault();
         try {
-          const values = derive(data.fields, formula, "Derived " + (data.fields.length + 1), unit).values;
+          const result = derive(data.fields, formula, "Derived " + (data.fields.length + 1), unit, checked);
+          const {values, unit: outputUnit} = result;
           const summary: string[][] = [];
           let csv = "";
+          let profile: number[] | undefined;
           if (mode === "Integrate") {
             const { measure, bulk, mean, boundary, edge } = integrateField(data, values, region);
             const area = volume ? "µm³" : "µm²",
               surface = volume ? "µm²" : "µm",
-              prefix = unit && unit !== "1" ? unit + " · " : "";
+              prefix = outputUnit && outputUnit !== "1" ? outputUnit + " · " : "";
             summary.push(
               [volume ? "Volume" : "Area", String(measure), area],
-              ["Mean", String(mean), unit],
+              ["Mean", String(mean), outputUnit],
               ["Integral", String(bulk), prefix + area],
               [volume ? "Surface area" : "Perimeter", String(boundary), surface],
               ["Boundary integral", String(edge), prefix + surface],
@@ -80,12 +105,13 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
               text.split(",").map((x) => (x.trim() ? Number(x) : NaN)),
             );
             const line = lineReadings(data, values, a, b, mode === "Point" ? 1 : steps);
-            summary.push(["Start", String(line.samples[0].at(-1)), unit]);
+            summary.push(["Start", String(line.samples[0].at(-1)), outputUnit]);
+            if (mode === "Line") profile=line.samples.map(row=>row.at(-1)!);
             if (mode === "Line")
               summary.push(
-                ["End", String(line.samples.at(-1)!.at(-1)), unit],
+                ["End", String(line.samples.at(-1)!.at(-1)), outputUnit],
                 ["Length", String(line.length), "µm"],
-                ["Line integral", String(line.integral), unit + " · µm"],
+                ["Line integral", String(line.integral), outputUnit + " · µm"],
               );
             csv =
               "distance_um,x_um,y_um," +
@@ -96,7 +122,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
                 .map((r) => r.join(","))
                 .join("\n");
           }
-          show({ summary, csv });
+          show({ summary, csv, profile });
           remember(data);
           warn("");
         } catch (err) {
@@ -106,6 +132,21 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
       }}
     >
       <div>
+        <details>
+          <summary>Measurement library · {library.length}</summary>
+          <small>Saved in this browser for matching dimensions, field order and region names. Review coordinates and regions after edits.</small>
+          {library.map(r=><div className="spread" key={r.label}>
+            <button type="button" onClick={()=>{
+              type(r.formula);setUnit(r.unit);check(r.checked);choose(r.mode);from(r.start);to(r.end);
+              count(r.steps);select(r.region);name(r.label);show(null);warn("");
+            }}>{r.label}</button>
+            <button type="button" aria-label={"Delete "+r.label} onClick={()=>save(library.filter(item=>item.label!==r.label))}>×</button>
+          </div>)}
+          <label>Measurement name<input maxLength={70} value={label} onChange={e=>name(e.target.value)}/></label>
+          <button type="button" disabled={!label.trim()} onClick={()=>save([...library.filter(r=>r.label!==label),recipe])}>
+            {library.some(r=>r.label===label)?"Update measurement":"Save measurement"}
+          </button>
+        </details>
         <label>
           Measurement
           <select aria-label="Measurement" value={mode} onChange={(e) => choose(e.target.value)}>
@@ -122,6 +163,11 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
           Output unit
           <input value={unit} maxLength={32} onChange={(e) => setUnit(e.target.value)} />
         </label>
+        <label>
+          Check dimensions
+          <input type="checkbox" checked={checked} onChange={e=>{check(e.target.checked);setUnit("")}}/>
+        </label>
+        <small>{checked ? "Leave the unit blank to infer SI units, or enter a compatible unit for conversion." : "Manual label only. Enable dimension checks to convert units."}</small>
         <details>
           <summary>Field references</summary>
           {data.fields.map((f, i) => (
@@ -129,7 +175,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
               f{i + 1} · {f.name} ({f.unit})
             </div>
           ))}
-          <small>Use + − * / ^, sqrt, abs, min(f1), max(f1). Set the output unit manually.</small>
+          <small>Use + − * / ^, sqrt, abs, min(f1), max(f1).</small>
         </details>
       </div>
       <div>
@@ -175,6 +221,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
       {error && <p role="alert">{error}</p>}
       {output && source === data && (
         <div aria-live="polite">
+          {output.profile && <LineProfile values={output.profile}/>}
           {output.summary.map(([key, v, u]) => (
             <div key={key} className="spread">
               {key}
@@ -268,4 +315,16 @@ export function ModalAnalysis({ data, model }: { data: Result; model: Extract<Mo
       )}
     </section>
   );
+}
+
+function LineProfile({values}:{values:number[]}) {
+  const lo = Math.min(...values), hi = Math.max(...values);
+  return <figure style={{margin:0}}>
+    <figcaption>Line profile · {numeric(lo,5)} to {numeric(hi,5)}</figcaption>
+    <svg viewBox="0 0 250 80" role="img" aria-label="Sampled value versus distance" style={{width:"100%"}}>
+      <path d="M3 3 V77 H247" stroke="var(--line)" fill="none"/>
+      <polyline stroke="var(--blue)" strokeWidth="1.5" fill="none"
+        points={values.map((v,i)=>[4+242*i/(values.length-1), hi===lo?40:74-68*(v-lo)/(hi-lo)].join(",")).join(" ")}/>
+    </svg>
+  </figure>;
 }

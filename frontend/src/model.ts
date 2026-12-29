@@ -38,7 +38,7 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
-export const channelDefaults = {wallHeating:false,wallFlux:10000,specificHeat:4180,fluidK:.6,eddyPr:.85,turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,wale:.5,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const channelDefaults = {focusing:false,sampleRate:2,lowerSheath:3,upperSheath:3,wallHeating:false,wallFlux:10000,specificHeat:4180,fluidK:.6,eddyPr:.85,turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,wale:.5,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export const studyDefaults = {
   kind: "measure", region: "", incident: 1, modeA: 1, modeB: 2,
   steps: 10, samples: 1, end: 1100, first: 70, last: 30, radius: 130,
@@ -88,7 +88,7 @@ export type Result = {
   opticalOrders?: number[];
   opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
-  channel?: {diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
+  channel?: {sheath?:[number,number,number][][];diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};
   engine?: string;
   cells: [number, number, number][];
@@ -99,6 +99,8 @@ export type Result = {
   observables: [string, number][];
   quality: number[];
   peakBytes?: number;
+  profile?: import("./delivery").Profile;
+  verification?: import("./delivery").Evidence;
   refinement?: import("./Verification").Refinement;
   currentImbalance?: number;
   chargeImbalance?: number;

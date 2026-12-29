@@ -33,8 +33,22 @@ overlay style. **Reset mesh style** restores the renderer defaults.
 Open **Evaluate** below the plot. Expand **Field references** to identify
 the field numbers. For a nonzero intensity in ``f1``, enter ``f1 / max(f1)``
 and set **Output unit** to ``1``. Studio takes the maximum over all samples
-before restricting integration to a region. Enter units consistent with the
-formula. The output unit is a label and performs no conversion.
+before restricting integration to a region. By default **Output unit** labels the result without conversion.
+Enable **Check dimensions** to convert compatible units or leave the output
+blank for inferred units. For example, a potential in V can be displayed
+in mV. A temperature plus a voltage fails the dimensional check. A ratio
+of two temperatures has unit 1. Supported inputs include SI electrical,
+thermal, mechanical and length units, products, quotients and integer powers.
+Use manual labels for arbitrary optical units. The checker treats literal
+numbers as dimensionless and requires dimensionless arguments to logarithms
+and trigonometric functions. It does not convert offset scales such as °C.
+
+Use **Measurement library** to name and save a formula, unit mode, region,
+probe coordinates and interval count. Studio stores these definitions in
+this browser for matching dimensions, ordered field names, units and part
+names. Confirm that labels still identify the intended region after geometry
+changes. Loading a definition clears the previous output. Choose **Evaluate
+expression** again for the current result.
 
 * **Integrate** reports the measure, weighted mean, integral and integral
   along the perimeter or over the surface. Shared internal edges and faces
@@ -72,6 +86,24 @@ wavelength divided by the absolute difference in real effective indices.
 Equal indices have no finite beat length. Export the mode pair and readings
 as JSON before changing geometry.
 
+Inspect a coupled model
+-----------------------
+
+Open **Current bottleneck** and choose **Physics → Coupling map**. Follow
+the arrow from the current solution to the heat equation. Disconnect Joule
+heating and solve again to isolate the material heat sources. Reconnect it
+and enable the return arrow to iterate with temperature-dependent resistivity.
+Review the coefficient and check the final temperature defect. Turning off
+a transfer also clears feedback that depends on it.
+
+The available arrows follow the active model. Optical modes can receive
+temperature and electric fields when corresponding coefficients are present.
+A 3D steady thermal model can drive elastic expansion. A scattering model
+can transfer absorbed power to heat, then return an index change with
+optional expansion. Required arrows belong to the selected physics.
+Change the physics to remove a required transfer. A connected arrow alone
+cannot establish a nonzero response when a material coefficient is zero.
+
 Verify the result
 -----------------
 
@@ -82,6 +114,31 @@ checks and boundary errors. A missing diagnostic stays unreported.
 the last two changes and any time-step check against the requested target.
 A small change in one quantity cannot establish accuracy for every field.
 **Export verification** includes the inputs, available findings and checks.
+
+**Numerical evidence** lists measured values and limits from the same
+verification API as Python. When no evidence exists the panel says so.
+For a homogeneous rectangular 3D conductor with opposing full-face electrodes,
+Studio compares Joule power against :math:`\sigma A V^2/L`. For electrostatics
+the corresponding stored energy is :math:`\epsilon A V^2/(2L)`. These checks
+use a relative tolerance of one part per million because the exact potential
+is linear. They require a nonzero bias and exclude custom contacts, feedback,
+transient models and AC excitation.
+
+**Compare with a reference** accepts a scalar in the observable's displayed
+units and an absolute tolerance. **Save reference check** records the error,
+threshold and comparison alongside the available numerical checks. Keep
+the source of your reference with this file. A single scalar comparison
+cannot validate the full solution.
+
+In the study editor, **Verification → Require numerical checks** adds a
+limit of at least 1. The value 1 means all reported checks passed, 0 means
+a failure and −1 means no evidence. This limit excludes failed and
+unavailable samples from design ranking. **Mesh check per sample** is
+independent. Select one change for screening or require two consecutive
+changes within tolerance. Both use the primary observable and retain the
+original reading. A zero denominator or a mesh that does not grow leaves
+the comparison unchecked. Use the editor's adaptive verification for
+additional physics-specific checks.
 
 Vary a coupling by material
 ---------------------------

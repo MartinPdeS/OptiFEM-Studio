@@ -193,9 +193,17 @@ Inferno for temperature, Magma for intensity and Balance for signed fields.
 
 Open **Twin heaters** and solve. In **Plot settings**, switch off
 **Smooth within materials** to see individual cells. Turn on **Streamlines**
-to follow the heat flux. Moving dashes show direction only. The paths
-step along cell vectors and stop at boundaries or near another path.
-The arrows show relative strength. For a numerical measurement, open
+to follow the heat flux. **Whole domain** places starting points in gaps
+between existing paths. Color shows vector magnitude and moving arrowheads
+indicate direction at an illustrative speed. Turn **Arrows** back on to
+compare individual vectors.
+
+In the **Streamlines** card, choose **Line**, **Boundary edge** or **Probe**
+to trace from a particular location. Adjust **Line density** for coverage.
+**Minimum magnitude** stops paths below a percentage of the peak cell
+vector magnitude. Paths follow the field in both directions from each
+starting point and stop when they leave the mesh or reach stagnant flow.
+For a numerical measurement, open
 **Integrals** and select a region. The mean is weighted by triangle area.
 
 **Cell contours** outlines ten color bands of the raw triangle data.

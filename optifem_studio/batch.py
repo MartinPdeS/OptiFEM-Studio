@@ -120,6 +120,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         return data
     result = study.run(source)
     project, data = result.model, result.data
+    data["verification"] = result.verify()
     _validate_model(model=project)
     now = datetime.now(timezone.utc).isoformat()
     volume = project["format"] == 3

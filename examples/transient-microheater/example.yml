@@ -4,6 +4,7 @@ description: Track electrothermal warm-up in a narrow resistive film during a 10
   ns voltage step.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

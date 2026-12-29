@@ -2,6 +2,7 @@
 
 import json
 import sys
+from time import perf_counter
 from importlib.util import find_spec
 from OptiFEM import ModeTracker, ModeSweepError
 from optifem_studio.limits import SWEEP_MAX
@@ -62,10 +63,13 @@ def execute(*, request, cache):
             result = measured = {"count": len(models)}
         elif request["action"] == "refine":
             options = request["project"]
-            result = Study("refine", options["quantity"], options["tolerance"]).run(Model(project=options["model"]), progress=emit).payload()
+            refined = Study("refine", options["quantity"], options["tolerance"]).run(Model(project=options["model"]), progress=emit)
+            result = refined.payload()
+            result["data"]["verification"] = refined.verify()
             measured = result["data"]
         elif request["action"] in ("mesh", "solve"):
-            result = Study(request["action"]).run(Model(project=model), progress=emit, cache=cache).data
+            run = Study(request["action"]).run(Model(project=model), progress=emit, cache=cache)
+            result = run.data
             measured = result
         else:
             raise ValueError("Unknown study operation.")
@@ -74,6 +78,18 @@ def execute(*, request, cache):
 
             peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             measured["peakBytes"] = peak if sys.platform == "darwin" else peak * 1024
+        if request.get("delivery") and request["action"] == "solve":
+            from .delivery import project_result, write_frame
+
+            started = perf_counter()
+            mode = request["delivery"]
+            projection = project_result(run, mode, request.get("fields"))
+            profile = dict(mode=mode, executionMs=1000 * run.seconds,
+                           reductionMs=1000 * (perf_counter() - started),
+                           elements=len(result["cells"]), workerPeak=measured.get("peakBytes"),
+                           reused=bool(result.get("reusedThermalSystem") or result.get("reusedElectricField")))
+            write_frame(sys.stdout.buffer, projection, profile, request.get("previousMesh"))
+            return
         print(
             json.dumps({"result": result}, allow_nan=False, separators=(",", ":")),
             flush=True,

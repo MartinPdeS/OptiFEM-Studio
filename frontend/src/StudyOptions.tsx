@@ -269,20 +269,39 @@ export function Measurements({ plan, labels, change }: { labels: string[] } & Pr
                 />
                 <NumberBox
                   label="Levels"
-                  min={1}
+                  min={plan.verify.consecutive ? 2 : 1}
                   max={3}
                   integer
                   value={plan.verify.levels}
                   onChange={(levels) => change({ verify: { ...plan.verify!, levels } })}
                 />
+                <label>
+                  Evidence
+                  <select aria-label="Evidence" value={plan.verify.consecutive ? "two" : "one"} onChange={e=>{
+                    const consecutive = e.target.value === "two";
+                    change({verify:{...plan.verify!,consecutive,levels:Math.max(consecutive?2:1,plan.verify!.levels)}});
+                  }}>
+                    <option value="one">Quick check · one change</option>
+                    <option value="two">Convergence · two consecutive changes</option>
+                  </select>
+                </label>
                 <small>
-                  Increase resolution by 1.5× until the primary reading meets the relative change target.
+                  Increase resolution by 1.5× per level and check the primary reading against the relative change target.
                   Original readings stay in the plot.
                 </small>
               </>
             )}
           </>
         )}
+        {plan.source.format!=="preset" && !checks.some(c=>c.key==="Numerical checks") &&
+          checks.length<16 && <button onClick={()=>change({checks:[...checks,
+            {key:"Numerical checks",direction:"≥",bound:1,tolerance:0}]})}>
+            Require numerical checks
+          </button>}
+        {checks.some(c=>c.key==="Numerical checks") && <small>
+          1 means all reported numerical limits passed, 0 indicates a failure and −1 means no evidence.
+          Add a mesh check separately.
+        </small>}
         {checks.map((c, i) => {
           const patch = (p: Partial<typeof c>) =>
             change({ checks: checks.map((item, j) => (i === j ? { ...item, ...p } : item)) });

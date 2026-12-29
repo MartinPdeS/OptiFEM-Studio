@@ -16,7 +16,7 @@ export function VolumeTools({ state }: { state: Props }) {
     qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
     show, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
     direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
-    phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, surface,
+    phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
   return <>
@@ -47,7 +47,7 @@ export function VolumeTools({ state }: { state: Props }) {
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
           log:min>0 && !signed && (!extent || extent[0]>0),signed,asinh:true,
           oblique:!boxed,contours:method!=="raw",mesh:true,light:state.light,solids:p.items.length>0,
-          linked:!companion,maximum:min<max,arrows:!!field.vectors,lines:!!hasLines,probes:!!probes.length,
+          linked:!companion,maximum:min<max,arrows:!!field.vectors,lines:false,probes:false,
           animate:!(options.mobility&&field.name==="Electric field"),surfaceRange:!field.corner&&!!surface&&p.items.length===1,
           flowName:flow&&(!delta||pair)?flow.name:undefined}}
         limits={state.figure&&min<max?{low:state.figure.bottom,high:state.figure.top,manual:state.manual,set:bounds=>{

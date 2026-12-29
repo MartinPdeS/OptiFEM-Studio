@@ -116,6 +116,31 @@ def read_table(path):
     return table
 
 
+def study_readings(data):
+    """Reduce a solved sample identically for Python designs and browser sweeps."""
+    metrics = {k: v for k, v in data.get("observables", data["metrics"]) if type(v) in (int, float) and isfinite(v)}
+    for field in data["fields"]:
+        values = field.get("cellValues") or field["values"]
+        if values:
+            metrics[f"Peak |{field['name']}| ({field['unit']})"] = max(map(abs, values))
+    metrics["Elements"] = len(data["cells"])
+    for key, value in data.get("scaledResidual", {}).items():
+        metrics[key + " residual"] = value
+    for kind in ("heat", "charge", "current"):
+        if kind + "Imbalance" in data:
+            metrics[kind.capitalize() + " imbalance (%)"] = data[kind + "Imbalance"]
+    if data.get("peakBytes"):
+        metrics["Peak process memory (MiB)"] = data["peakBytes"] / 1048576
+    if data.get("resources", {}).get("peakMiB") is not None:
+        metrics["Estimated memory (MiB)"] = data["resources"]["peakMiB"]
+    if data.get("modal"):
+        left = data["modal"]["left"]
+        for j, (re, im) in enumerate(data["modal"]["outgoing"]):
+            name = f"Reflected mode {j + 1}" if j < left else f"Transmitted mode {j - left + 1}"
+            metrics[name + " power"] = re**2 + im**2
+    return metrics
+
+
 def run_design(design, directory, *, resume=False, progress=None):
     """Solve ordered cases. Return numeric readings and keep a reopenable .ofem per case.
 
@@ -134,26 +159,9 @@ def run_design(design, directory, *, resume=False, progress=None):
         except Exception as error:
             error.add_note(f"Sample {i}: {case['point']}")
             raise
-        metrics = {k: v for k, v in data.get("observables", data["metrics"]) if type(v) in (int, float) and isfinite(v)}
-        for field in data["fields"]:
-            values = field.get("cellValues") or field["values"]
-            if values:
-                metrics[f"Peak |{field['name']}| ({field['unit']})"] = max(map(abs, values))
-        metrics["Elements"] = len(data["cells"])
-        for key, value in data.get("scaledResidual", {}).items():
-            metrics[key + " residual"] = value
-        for kind in ("heat", "charge", "current"):
-            if kind + "Imbalance" in data:
-                metrics[kind.capitalize() + " imbalance (%)"] = data[kind + "Imbalance"]
-        if data.get("peakBytes"):
-            metrics["Peak process memory (MiB)"] = data["peakBytes"] / 1048576
-        if data.get("resources", {}).get("peakMiB") is not None:
-            metrics["Estimated memory (MiB)"] = data["resources"]["peakMiB"]
-        if data.get("modal"):
-            left = data["modal"]["left"]
-            for j, (re, im) in enumerate(data["modal"]["outgoing"]):
-                name = f"Reflected mode {j + 1}" if j < left else f"Transmitted mode {j - left + 1}"
-                metrics[name + " power"] = re**2 + im**2
+        metrics = study_readings(data)
+        verification = data.get("verification", {})
+        metrics["Numerical checks"] = int(verification["passed"]) if verification.get("checks") else -1
         if not all(map(isfinite, metrics.values())):
             raise ValueError(f"Invalid readings for sample {i}")
         records.append(dict(point=case["point"], metrics=metrics))

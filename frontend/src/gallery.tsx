@@ -1,11 +1,18 @@
-import { useState } from "react";
-import { LayoutGrid, List, Star, Search, ArrowUpRight, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { LayoutGrid, List, Pause, Play, Star, Search, ArrowUpRight, X } from "lucide-react";
 import { exampleData } from "./exampleData";
 
 const savedKey = "ofem:gallery-favorites";
 const cards = new Map(exampleData.map((entry) => [entry.name, entry]));
 export function useLibrary(models = true) {
   const [view, choose] = useState("solution");
+  const [motion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)"));
+  const [animate, setAnimate] = useState(() => !motion.matches);
+  useEffect(() => {
+    const update = () => setAnimate(!motion.matches);
+    motion.addEventListener("change", update);
+    return () => motion.removeEventListener("change", update);
+  }, [motion]);
   function preview(name: string) {
     const entry = cards.get(name)!;
     const mode = entry.images[view] ? view : "solution";
@@ -14,8 +21,9 @@ export function useLibrary(models = true) {
       image: (
         <img
           className={entry.kind === "guided" ? "guided-preview" : "native-preview"}
+          data-full-frame={entry.kind === "section" && mode === "solution"}
           loading="lazy"
-          src={entry.images[mode]}
+          src={animate && mode === "solution" && entry.images.time ? entry.images.time : entry.images[mode]}
           alt={caption}
           title={caption}
         />
@@ -86,6 +94,7 @@ export function useLibrary(models = true) {
       </button>
     );
   }
+  const motionLabel = animate ? "Pause previews" : "Animate previews";
   const tools = (
     <div className="library-tools">
       {models ? (
@@ -95,6 +104,13 @@ export function useLibrary(models = true) {
               {key[0].toUpperCase() + key.slice(1)}
             </button>
           ))}
+          {view === "solution" && (
+            <button type="button" className="preview-motion" aria-label={motionLabel} title={motionLabel}
+              onClick={() => setAnimate(!animate)}>
+              {animate ? <Pause /> : <Play />}
+              <span>{motionLabel}</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="preview-switch completed-hint">Completed dashboards</div>

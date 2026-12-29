@@ -16,7 +16,7 @@ OptiFEM-Studio
 **Draw a device, solve its fields and explore how the design changes the result.**
 OptiFEM Studio is a local, browser-based finite element workspace for
 photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
-**113 examples and 32 studies** or take your own 2D drawing or 3D model into
+**124 examples and 43 studies** or take your own 2D drawing or 3D model into
 a parameter study. The open-source
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 

@@ -3,6 +3,7 @@ category: Thermal
 description: Compare a hot core inside an insulating shell with a bare heater.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

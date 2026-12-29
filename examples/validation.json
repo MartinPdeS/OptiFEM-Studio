@@ -51,6 +51,14 @@
     "error": null,
     "inputs": "468c4d4c4f8cb6e05667234b037d88a9a314a0be13d766cbc493f26dbfe1d675"
   },
+  "Capacitive wetting sensor": {
+    "error": null,
+    "inputs": "3643c0ecbca2d73318cd218ee26a1c4b6cefdb8470746c6c5c7bf31f62f1fdad"
+  },
+  "Ceramic feedthrough": {
+    "error": null,
+    "inputs": "f6a4fa7627b855d879315dd8d185d8a14e02f8093be8ea0b887f97cd836c3d94"
+  },
   "Channel startup": {
     "error": null,
     "inputs": "5ed4cdcab21f001fbde9b2976318b75bb8c5f411efeca265912227446f18f855"
@@ -70,6 +78,10 @@
   "Convection cooling": {
     "error": null,
     "inputs": "ed3a8787799aa1c872a1ebbc489373f21f92f5b719fb49565d289c1c54129c01"
+  },
+  "Coolant filter fouling": {
+    "error": null,
+    "inputs": "f7b3a836af4041e8901495e80231067e87b7406efaea0d52fb8c749fef325306"
   },
   "Crossed bilayer grating": {
     "error": null,
@@ -147,6 +159,10 @@
     "error": null,
     "inputs": "39269f82e919983d0886404a54baf117014ab5d4ae14b37d1b0131e507fde35e"
   },
+  "Etched foil heater": {
+    "error": null,
+    "inputs": "3d679f19ba412cb5b520a0a202b58928f55b802646ec8ed331cf38dcc27e0bdb"
+  },
   "Expanding photonic pillar": {
     "error": null,
     "inputs": "34e9b197172c49dbf3aad8e68ab3d8403acffb00ea0c00d68c51c16bb1562514"
@@ -195,9 +211,17 @@
     "error": null,
     "inputs": "e72540c8f78eb84879080b5b08ce93db3c0b7279f2243c9b1cc28c33175328a2"
   },
+  "Hydrodynamic focusing flow cell": {
+    "error": null,
+    "inputs": "7db853cebabd6104ac8845c682efa1bfe6046ae84f9eac548ba097295e546f94"
+  },
   "Insulated microheater": {
     "error": null,
     "inputs": "ca3f8c2f8ee3dcb0fdf98dceb32628935653cd715a3fe488b90dadfb1c7f202b"
+  },
+  "LED thermal via ring": {
+    "error": null,
+    "inputs": "186f831e40858174d47f36c30370d3bca054afdce4aa9e11d7fb1e545f46ad5b"
   },
   "Laser-heated bead": {
     "error": null,
@@ -239,6 +263,10 @@
     "error": null,
     "inputs": "9a85e5e8478f1eea3e85833743ef17a5f3573b59b0d41377bba38f06eebf83d0"
   },
+  "Overmolded dovetail joint": {
+    "error": null,
+    "inputs": "ffbe04aeb2aaf620bb14610728e882928bff74e4713cad6ba05c927256cf674d"
+  },
   "Particle flow cell": {
     "error": null,
     "inputs": "d1c61bc431ea4de76bb51ce2d80aa4e38a4459e74be5207b352b5cd3c7f746fa"
@@ -279,9 +307,17 @@
     "error": null,
     "inputs": "c0bd9fd4d1220b7a5f955b264ba46c06a9a72c8ce2a3c84cd69a3b1d6f2febb1"
   },
+  "Power connector pulse": {
+    "error": null,
+    "inputs": "e7a7dd433f338a3f9c6e2dd8ec320fb492acc5a63e6d2da772f36ca92470e395"
+  },
   "Prestressed beam": {
     "error": null,
     "inputs": "95ccb9b239ba5ed5b8dcc526208e6057732de74314fbf9a059d6b25494bb3303"
+  },
+  "Processor power burst": {
+    "error": null,
+    "inputs": "a5e21b36c68a1e47ef91f5d3810398cc49fcb9d1ee4b79bb886513ae57ad7086"
   },
   "Push-pull modulator": {
     "error": null,
@@ -294,6 +330,10 @@
   "Reactive screen": {
     "error": null,
     "inputs": "6019238e0c8bb3ab04c140f4644d8b84ea7a396917c2ae457745cd03cc01b3e6"
+  },
+  "Reinforced sensor support": {
+    "error": null,
+    "inputs": "daa678729ac4f8bea366006be5a6c588a95c0508a0b351d2bc57e7c0702b45c8"
   },
   "Resistive plug": {
     "error": null,
@@ -342,6 +382,10 @@
   "Soft cantilever": {
     "error": null,
     "inputs": "2887cb2f4e1d07535c64889d36da153a9540073d03ccc35b8ab32488ca4d8b8b"
+  },
+  "Split-fin micromixer": {
+    "error": null,
+    "inputs": "0ccb6ab890e2188233b3bda6fbdf51d24b786de7541446f9488203d671b156e8"
   },
   "Split-ring metamaterial": {
     "error": null,

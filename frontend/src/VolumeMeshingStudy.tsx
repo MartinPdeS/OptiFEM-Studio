@@ -93,17 +93,19 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
         />
         <MeshContacts {...state} />
         {mesh && <SphereVolumes model={draft} mesh={mesh} />}
-        {adaptiveMetric && draft.adaptiveTarget && <Group help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
+        {adaptiveMetric && draft.adaptiveTarget && <Group name="Refinement target" help="Compare up to four meshes. Transient and custom equation studies refine globally. The target measures successive changes.">
           <small>{draft.physics==="wave"?(draft.guidedMode ? "Reflected and transmitted power" : draft.twoPort ? "Full complex TEM matrix" : "Complex S11 and S21 · incident amplitude"):scattering?"Cross sections and energy balance":adaptiveMetric}</small>
           <AccuracyTarget value={draft.adaptiveTarget} onChange={target=>edit(d=>{d.adaptiveTarget=target;})}/>
           {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}
         </Group>}
         {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
+        {mesh && (!scattering || mesh.planningMiB || mesh.solverPlan === "Matrix-free GMRES") && <Group name="Mesh cost">
         {mesh?.solverPlan === "Matrix-free GMRES" && <div className="metric">Solver<b>{mesh.solverPlan}</b></div>}
         {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
         {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
           Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
         </div>}
+        </Group>}
         {mesh && <MeshQuality model={draft} result={mesh} busy={checkingSize || solving || renderedPosition !== position}
           highlighted={figure?.flaggedCells.length}
           unavailable={wave || scattering ? "Use region sizing for wave and scattering meshes."

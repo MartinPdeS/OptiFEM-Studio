@@ -1,3 +1,4 @@
+import type {SampleEvidence} from "./delivery";
 import { parseDocument, stringify } from "yaml";
 import { palettes, type Palette } from "./fieldScale";
 import type { Pose } from "../vendor/scientific-renderer";
@@ -122,6 +123,9 @@ export type StudyAdapter = {
     monitor: Plan["field"],
     describe: (text: string) => void,
     capture?: (data: Result | VolumeResult) => void,
+    views?: StudyView[],
+    previous?: Result | VolumeResult,
+    collect?: (evidence:SampleEvidence)=>void,
   ) => Promise<Readings>;
 };
 
@@ -261,12 +265,33 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
           ? studyMetrics({...source,topology:{...topology,iterations:1}}).filter(k=>!k.startsWith("Seed gradient")).concat("Accepted design steps")
           : studyMetrics(source),
       model,
-      async solve(values, signal, status, monitor, describe, capture) {
+      async solve(values, signal, status, monitor, describe, capture, views, previous, collect) {
         const p = model(values,true);
         const issue = checks(p, null).find((f) => f.severity === "Error");
         if (issue) throw Error(issue.message);
         if (p.format === 2 && (p.w <= 0 || p.h <= 0 || p.items.some((item) => item.w <= 0 || item.h <= 0)))
           throw Error("Choose positive model dimensions.");
+        if (views && !monitor && !(p.format === 2 && p.workbench)) {
+          const response = await runJob<SampleEvidence & {
+            readings: Readings;
+            view?: Result | VolumeResult;
+          }>(p, "solve", signal, status, undefined, {
+            delivery: views.length ? "preview" : "metrics",
+            previousMesh: previous?.profile?.geometry,
+            fields: views.filter(v=>v.mode==="Field").map(v=>v.field),
+          });
+          const {readings, verification, profile, view} = response;
+          if (!readings) throw Error("Restart Studio to enable compact study results.");
+          if (view && profile.shared) {
+            if (!previous || !profile.geometry || profile.geometry !== previous.profile?.geometry)
+              throw Error("Missing geometry for the selected preview.");
+            Object.assign(view,{points:previous.points,cells:previous.cells});
+          }
+          if (view) capture?.({...view, verification, profile});
+          readings["Numerical checks"] = Object.keys(verification.checks).length ? Number(verification.passed) : -1;
+          collect?.({verification,profile,quality:response.quality});
+          return readings;
+        }
         const data =
           p.format === 2
             ? await planarSolver.run(p, "solve", signal, status)
@@ -392,6 +417,10 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         if ("resources" in data && data.resources)
           readings["Estimated memory (MiB)"] = data.resources.peakMiB;
         readings["Elements"] = data.cells.length;
+        if (data.verification && data.profile) {
+          readings["Numerical checks"] = Object.keys(data.verification.checks).length ? Number(data.verification.passed) : -1;
+          collect?.({verification:data.verification, profile:data.profile});
+        }
         capture?.(data);
         return readings;
       },

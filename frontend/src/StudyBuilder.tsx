@@ -2559,7 +2559,7 @@ export function StudyBuilder({
                 </small>
               )}
               {active?.metrics["Peak process memory (MiB)"] !== undefined && (
-                <small>Process peak · {numeric(active.metrics["Peak process memory (MiB)"], 4)} MiB</small>
+                <small>Worker lifetime peak · {numeric(active.metrics["Peak process memory (MiB)"], 4)} MiB</small>
               )}
               {warning && <small>{warning}</small>}
               <span role="status">{stage || notice}</span>

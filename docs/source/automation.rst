@@ -84,11 +84,33 @@ The interchange design captures resolved models so Python does not need
 to reproduce the editor's unit parsing, parameter links or sampling
 algorithm. It accepts fixed sample sets from 2D and 3D editors, including
 seeded Monte Carlo. Use Studio for adaptive proposals, preset devices,
-port design, field expression monitors and per-sample mesh verification.
+port design and field expression monitors. With mesh checks enabled, Python
+solves all requested resolutions in order for each sample. Additional cases
+carry a ``$mesh`` multiplier. Import the complete table into the unchanged
+study to apply the selected convergence rule and evaluate derived readings.
+The case limit includes all extra meshes.
 Default limits are 10,000 samples, 128 KiB per model and 64 MiB per interchange
 JSON file. Set ``OPTIFEM_MAX_CASES`` to adjust the Python case limit.
 Use smaller studies for detailed models. Existing project,
 report and study files remain readable in their original workflows.
+
+Export executable code
+----------------------
+
+The study **Python** panel also offers ``study.py`` and ``study.ipynb``.
+Both embed resolved inputs, resume matching checkpoints in ``run/`` under
+the working directory and write JSON, CSV and NumPy tables. Use an empty
+working directory for a new design. The browser applies formulas and
+acceptance criteria on import.
+
+For a solved **Current bottleneck** model, choose **Publish → Native OptiFEM
+Python** to download an editable NumPy and OptiFEM script. It builds the
+geometry, assigns material properties, applies the four edge conditions
+and solves the steady electrical and thermal fields. Compare the printed
+power in W/m and peak temperature in K with Studio. Native export covers
+standard planar electrostatics, conduction and heat with optional one-way
+Joule heating. Use **Python** or **Jupyter notebook** for Studio replay of
+other models, including adaptive meshes, feedback and optical studies.
 
 Analyze a saved table
 ---------------------

@@ -86,10 +86,11 @@ export function StudyActivity({
     });
     return { failed, unchecked };
   }, [rows, plan.verify, plan.checks]);
-  const attention = !!(problems.length || failed.length || unchecked);
+  const numericalFailures = useMemo(()=>rows.filter(r=>r.metrics["Numerical checks"]===0).length,[rows]);
+  const attention = !!(problems.length || failed.length || unchecked || numericalFailures);
   const status = stage
     ? stage.split(" · ")[0]
-    : problems.length
+    : problems.length || numericalFailures
       ? "Check study"
       : failed.length
         ? "Failed checks"
@@ -97,6 +98,8 @@ export function StudyActivity({
           ? "Unchecked"
           : (run?.state ?? (rows.length ? "Solved" : data ? "Mesh ready" : "Ready"));
   const metrics = rows[index]?.metrics;
+  const evidence = rows[index]?.evidence;
+  const quality = !data && evidence?.quality;
   const idle =
     stage ||
     (attention
@@ -172,6 +175,9 @@ export function StudyActivity({
                   {text}
                 </section>
               ))}
+              {numericalFailures>0 && <section className="diagnostic-issue">
+                Review numerical limits for {numericalFailures} samples. Design limits are checked separately.
+              </section>}
               {checksEnabled && (
                 <section className={failed.length || unchecked ? "diagnostic-issue" : ""}>
                   <strong>Verification</strong>
@@ -201,6 +207,14 @@ export function StudyActivity({
                         {name} · {numeric(value, 6)}
                       </p>
                     ))}
+                  {evidence && <>
+                    <p>Numerical checks · {evidence.verification.passed ? "Passed" :
+                      Object.keys(evidence.verification.checks).length ? "Review" : "Unavailable"}</p>
+                    <p>{evidence.profile.mode} · {evidence.profile.bytes.toLocaleString()} bytes · {numeric(evidence.profile.executionMs,4)} ms execution
+                      {evidence.profile.shared && " · geometry reused"}</p>
+                    {Object.entries(evidence.verification.checks).filter(([,v])=>v.status!=="pass").map(([key,v])=>
+                      <p key={key}>{key} · {v.status} · limit {v.limit}</p>)}
+                  </>}
                   {plan.verify && (
                     <p>
                       Mesh check ·{" "}
@@ -224,13 +238,18 @@ export function StudyActivity({
                   )}
                 </section>
               )}
+              {quality && <div className="diagnose"><section>
+                {source.format===2?"Triangle":"Tetrahedron"} quality · minimum {numeric(quality.minimum,4)}
+                <div className="bins">{quality.histogram.map((n,i)=>
+                  <span key={i} style={{height:Math.max(1,n/Math.max(1,...quality.histogram)*100)+"%"}} title={n+" cells"}/>)}</div>
+              </section></div>}
               {data ? (
                 <NumericalDiagnostics data={data} />
               ) : (
                 source.format !== "preset" && (
                   <p>
                     {rows.length
-                      ? "Solve the selected sample for mesh quality and solver details."
+                      ? "Solve the selected sample for the full mesh and solver details."
                       : "Build a mesh or solve a sample for numerical checks."}
                   </p>
                 )

@@ -4,6 +4,7 @@ description: Follow a resistive film through a reversible thermal transition. Co
   its liquid fraction and final conductivity with a zero latent heat control.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

@@ -13,7 +13,11 @@ def solve_channel(*, space, labels, config, result, progress):
     turbulent = config.get("turbulent", False)
     if type(turbulent) is not bool:
         raise ValueError("Select laminar or turbulent flow in Physics.")
-    speed = _number(value=config["speed"], low=0.001, high=200) * 1e-3
+    focusing = config.get("focusing", False)
+    if type(focusing) is not bool:
+        raise ValueError("Choose a valid inlet arrangement.")
+    if not focusing:
+        speed = _number(value=config["speed"], low=0.001, high=200) * 1e-3
     density = _number(value=config["density"], low=1, high=30000)
     viscosity = _number(value=config["viscosity"], low=0.01, high=1000) * 1e-3
     count = config["particles"]
@@ -24,7 +28,7 @@ def solve_channel(*, space, labels, config, result, progress):
     if not fluid.any() or fluid.sum() > (6000 if steps else 16000) or fluid.sum() * (steps + 1) > 100000:
         raise ValueError("Check the open channel and reduce mesh resolution or time steps.")
     points = space.points
-    if np.any(np.isin(points[space.cells[~fluid], 0], [points[:, 0].min(), points[:, 0].max()])):
+    if not focusing and np.any(np.isin(points[space.cells[~fluid], 0], [points[:, 0].min(), points[:, 0].max()])):
         raise ValueError("Keep the full left inlet and right outlet clear of solids.")
     nodes, indices = np.unique(space.cells[fluid].ravel(), return_inverse=True)
     mesh = fem.FunctionSpace(points=points[nodes], cells=indices.reshape(-1, 3))
@@ -67,7 +71,57 @@ def solve_channel(*, space, labels, config, result, progress):
             options["mixing"] = True
     if progress:
         progress(stage="Solving channel flow")
-    if wake:
+    if focusing:
+        if wake or turbulent or steps or not depth or transport != "none":
+            raise ValueError("Sheath focusing requires steady finite-depth flow without scalar transport.")
+        if not np.allclose(mesh.points.min(0), points.min(0), atol=1e-14, rtol=0) or not np.allclose(
+            mesh.points.max(0), points.max(0), atol=1e-14, rtol=0
+        ):
+            raise ValueError("Leave a fluid opening on each side of the drawing.")
+        rates = np.array([
+            _number(value=config["sampleRate"], low=0.001, high=1000),
+            _number(value=config["lowerSheath"], low=0, high=1000),
+            _number(value=config["upperSheath"], low=0, high=1000),
+        ]) * 1e-12
+        # The four open faces can be narrower than the drawing. Normalize each
+        # parabolic profile with its own boundary quadrature, including depth.
+        prescribed = np.zeros_like(domain.points)
+        weights = {}
+        openings = {}
+        for face, axis in (("x_min", 0), ("y_min", 1), ("y_max", 1), ("x_max", 0)):
+            facets = domain.face_indices(name=face)
+            if not len(facets):
+                raise ValueError(f"Missing fluid port on {face}.")
+            nodes = domain.boundary_facets[facets]
+            measure = domain.boundary_measures[facets]
+            w = np.bincount(nodes.ravel(), weights=np.repeat(measure / 3, 3), minlength=len(domain.points))
+            weights[face] = w
+            cross = domain.points[w > 0][:, [1 - axis, 2]]
+            spans = np.ptp(cross, axis=0)
+            if not np.isclose(measure.sum(), spans.prod(), rtol=1e-7, atol=0):
+                raise ValueError(f"Use one connected rectangular opening on {face}.")
+            openings[face] = (cross.min(0)[0], cross.max(0)[0])
+            if face == "x_max":
+                continue
+            unit = (cross - cross.min(0)) / spans
+            profile = np.prod(unit * (1 - unit), axis=1)
+            integral = w[w > 0] @ profile
+            if integral <= 0:
+                raise ValueError(f"Refine the mesh to resolve the inlet on {face}.")
+            rate = {"x_min": rates[0], "y_min": rates[1], "y_max": -rates[2]}[face]
+            prescribed[w > 0, axis] = rate * profile / integral
+        if not np.allclose(openings["y_min"], openings["y_max"], atol=1e-14, rtol=0):
+            raise ValueError("Align the upper and lower sheath openings.")
+        inlet_min, inlet_max = openings["x_min"]
+        height = inlet_max - inlet_min
+        speed = prescribed[:, 0].max()
+        flow = fem.laminar_flow(mesh=domain, viscosity=viscosity, density=density, outlet="x_max",
+                                boundary_velocity=prescribed[np.unique(domain.boundary_facets)], relaxation=1.0, **options)
+        outlet_rate = weights["x_max"] @ flow.velocity[:, 0]
+        pressure = {face: w @ flow.pressure / w.sum() for face, w in weights.items()}
+        solved = dict(velocity=flow.velocity[None], pressure=flow.pressure[None],
+                      drop=pressure["x_min"] - pressure["x_max"], imbalance=abs(1 - outlet_rate / rates.sum()))
+    elif wake:
         solved = fem.channel_wake(mesh=mesh, speed=speed, viscosity=viscosity, density=density, duration=duration, resolution=result["resolution"], progress=(lambda done, total: progress(stage=f"Computing wake · {100 * done // total}%")) if progress else None)
         steps = len(solved["times"]) - 1
     elif turbulent:
@@ -108,6 +162,13 @@ def solve_channel(*, space, labels, config, result, progress):
     # Remove solid triangles from probes and statistics as well as the plot.
     result.update(points=(mesh.points * 1e6).tolist(), cells=mesh.cells.tolist(), labels=labels[fluid].tolist(), quality=np.asarray(result["quality"])[fluid].tolist(), fields=frames[-1])
     metrics = [["Pressure drop (Pa)", solved["drop"]], ["Peak speed (mm/s)", np.linalg.norm(velocity[-1], axis=1).max()], ["Reynolds number", speed * height * density / viscosity], ["Flux mismatch (%)", 100 * solved["imbalance"]]]
+    if focusing:
+        metrics.extend([
+            ["Sample flow (nL/s)", rates[0] * 1e12],
+            ["Sheath flow (nL/s)", rates[1:].sum() * 1e12],
+            ["Outlet flow (nL/s)", outlet_rate * 1e12],
+            ["Maximum inlet drop (Pa)", max(pressure[k] for k in ("x_min", "y_min", "y_max")) - pressure["x_max"]],
+        ])
     if transport == "dye" and "scalar" in solved:
         outlet = domain.boundary_facets[domain.face_indices(name="x_max")]
         areas = domain.boundary_measures[domain.face_indices(name="x_max")]
@@ -149,7 +210,8 @@ def solve_channel(*, space, labels, config, result, progress):
             if count > 1 and abs(offset) + spread / 2 >= 0.5:
                 raise ValueError("Keep the injection band inside the channel.")
             y = np.linspace(-0.5, 0.5, count) if count > 1 else np.zeros(1)
-            seeds = np.column_stack((np.full(count, mesh.points[:, 0].min()), (mesh.points[:, 1].max() + mesh.points[:, 1].min()) / 2 + height * (offset + spread * y)))
+            center = (inlet_min + inlet_max) / 2 if focusing else (mesh.points[:, 1].max() + mesh.points[:, 1].min()) / 2
+            seeds = np.column_stack((np.full(count, mesh.points[:, 0].min()), center + height * (offset + spread * y)))
             if depth:
                 spread_z = _number(value=config.get("depthSpread",0),low=0,high=99)/100
                 seeds = np.column_stack((seeds, depth*spread_z*np.random.default_rng(42).permutation(y)))
@@ -216,9 +278,33 @@ def solve_channel(*, space, labels, config, result, progress):
                 if config.get("brownian"):
                     seeds[:, 0] += length * 0.01
                     dynamics.update(temperature=293.15, seed=42)
+            if focusing:
+                playback["sheath"] = [[] for _ in range(frames_count + 1)]
+                # The two auxiliary ribbons follow passive fluid tracers. Keep
+                # them out of the sample detector, release schedule and counts.
+                side_seeds = []
+                for face, rate, edge in (("y_min", rates[1], 0), ("y_max", rates[2], 1)):
+                    if rate > 0:
+                        start, end = openings[face]
+                        side = np.quantile(domain.points[:, 1], edge)
+                        side_seeds.extend((x, side, 0.) for x in np.linspace(start, end, 9)[1:-1])
+                if side_seeds:
+                    sheath = fem.trace_particles(mesh=domain, velocity=solved["velocity"], seeds=np.asarray(side_seeds),
+                                                 duration=duration, steps=n)
+                    playback["sheath"] = (sheath["positions"][::stride] * 1e6).tolist()
             paths = fem.trace_particles(mesh=domain, velocity=solved["velocity"], seeds=seeds, duration=duration, steps=n, **dynamics)
             plane = mesh.points[:, 0].min() + length * _number(value=config.get("detector", 75), low=2, high=99) / 100
+            if focusing and plane <= openings["y_min"][1]:
+                raise ValueError("Place the detector downstream of both sheath inlets.")
             readings = fem.crossing_events(paths=paths, plane=plane)
+            if focusing and len(readings["particle"]) == count and count > 1:
+                lateral = readings["position"][:, 1] * 1e6
+                metrics.extend([
+                    ["Tracer span (µm)", np.ptp(lateral)],
+                    ["Band center (µm)", (lateral.min() + lateral.max()) / 2],
+                    ["Center error (µm)", abs(lateral.min() + lateral.max()) / 2],
+                    ["Injection span (µm)", height * spread * 1e6],
+                ])
             playback["detector"] = float(plane * 1e6)
             playback["events"] = np.column_stack((readings["particle"] + 1, readings["time"] * 1000, readings["position"] * 1e6, readings["velocity"] * 1e3)).tolist()
             metrics.append(["Detector count", len(readings["particle"])])

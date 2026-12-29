@@ -1,0 +1,260 @@
+name: Etched foil heater
+category: Coupled
+description: Inspect current crowding around alternating slots in a resistive film
+  during a 100 ms pulse on an insulating substrate.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Etched foil heater
+  size_micrometers:
+  - 6000
+  - 4000
+  - 600
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 0.3
+    volumetric_heat_source: 0
+    electrical_conductivity: 1.0e-05
+    relative_permittivity: 1
+    capacity: 1600000
+  items:
+  - name: Resistive foil
+    kind: box
+    center_micrometers:
+    - 0
+    - 0
+    - 250
+    size_micrometers:
+    - 6000
+    - 3600
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 900000
+      relative_permittivity: 1
+      capacity: 3800000
+    operation: layer
+    points: []
+  - name: Slot 1
+    kind: box
+    center_micrometers:
+    - -2000
+    - 500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  - name: Slot 2
+    kind: box
+    center_micrometers:
+    - -1200
+    - -500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  - name: Slot 3
+    kind: box
+    center_micrometers:
+    - -400
+    - 500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  - name: Slot 4
+    kind: box
+    center_micrometers:
+    - 400
+    - -500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  - name: Slot 5
+    kind: box
+    center_micrometers:
+    - 1200
+    - 500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  - name: Slot 6
+    kind: box
+    center_micrometers:
+    - 2000
+    - -500
+    - 250
+    size_micrometers:
+    - 400
+    - 3000
+    - 100
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.3
+      volumetric_heat_source: 0
+      electrical_conductivity: 1.0e-05
+      relative_permittivity: 1
+      capacity: 1600000
+    operation: subtract
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 100000000
+    initial: 298.15
+    steps: 16
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 218
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.96
+      palette: Inferno
+      direction:
+      - 0.32
+      - -1
+      - 1.8
+      up: z
+      zoom: 1.15
+      cross: true
+      opacity: 0.16
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Joule power (W)
+    expected: 2.63
+    tolerance: 0.02
+  - name: Peak over time (K)
+    expected: 361.62
+    tolerance: 1
+studies:
+- id: foil-pulse
+  hint: Vary the middle slot width and drive voltage. Find the largest electrical
+    power below the illustrative temperature ceiling.
+  order: 39
+  plan:
+    version: 1
+    title: Foil heater pulse sizing
+    method: Design grid
+    axes:
+    - key: Slot 3 · X
+      low: 200
+      high: 600
+      count: 3
+      spacing: Linear
+    - key: voltage
+      low: 0.5
+      high: 2
+      count: 4
+      spacing: Linear
+    metric: Joule power (W)
+    monitors:
+    - Peak over time (K)
+    - Terminal current (A)
+    goal: Maximize
+    target: 0
+    constraint: Peak over time (K)
+    direction: ≤
+    limit: 370
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Slot 3 · X
+      y: Joule power (W)
+      widget: Model
+    - kind: Heatmap
+      x: Slot 3 · X
+      second: voltage
+      y: Peak over time (K)
+    - kind: Heatmap
+      x: Slot 3 · X
+      second: voltage
+      y: Joule power (W)
+    - kind: Heatmap
+      x: Slot 3 · X
+      second: voltage
+      y: Terminal current (A)
+    layout: Grid

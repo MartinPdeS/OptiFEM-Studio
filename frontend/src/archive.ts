@@ -1,3 +1,4 @@
+import { validSeeds, type SeedOptions } from "./streamlines";
 import studyLimits from "../../optifem_studio/limits.json";
 import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
@@ -24,6 +25,9 @@ export type SectionState = {
   smoothMap?: boolean;
   contourLabels?: boolean;
   scaleBar?: boolean;
+  seeding?: SeedOptions;
+  flowLines?: boolean;
+  texture?: boolean;
   bounds?: [number, number] | null;
   runs: Reference[];
   jobs: Project[];
@@ -74,6 +78,7 @@ export type VolumeState = {
     transfer?: [number,number,number];
     density?: number;
     probeSeeds?: boolean;
+    seeding?: SeedOptions;
     sliceFlow?: boolean;
     showMax?: boolean;
     arrows: number;
@@ -239,6 +244,7 @@ export async function openArchive(file: File): Promise<Payload> {
       ![0, 1, 2].includes(s.axis) ||
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
+      (s.options.seeding !== undefined && !validSeeds(s.options.seeding,3)) ||
       (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
         s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
         s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
@@ -309,7 +315,8 @@ export async function openArchive(file: File): Promise<Payload> {
       (style.meshWidth!==undefined && !(Number.isFinite(style.meshWidth) && style.meshWidth>=.2 && style.meshWidth<=3)) ||
       (style.meshOpacity!==undefined && !(Number.isFinite(style.meshOpacity) && style.meshOpacity>=0 && style.meshOpacity<=1)))) throw Error("Invalid mesh style.");
     if(s.palette!=="Auto" && !Object.hasOwn(palettes,s.palette)) throw Error("Invalid palette.");
-    if ([s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
+    if (s.seeding !== undefined && !validSeeds(s.seeding,2)) throw Error("Invalid streamline settings.");
+    if ([s.flowLines, s.texture, s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
       throw Error("Invalid display option.");
     if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))
       throw Error("Invalid section settings.");
@@ -341,7 +348,7 @@ export async function openArchive(file: File): Promise<Payload> {
       if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {
       const t = r.timeline;
-      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || t.samples.length !== (dimension===3?1:2) ||
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || (dimension===3 ? !t.samples.length : t.samples.length!==2) ||
           t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
           t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
             series.some(values => !Array.isArray(values) || values.length !== (dimension===3?r.points.length:r.cells.length) || !values.every(Number.isFinite))) ||

@@ -13,6 +13,7 @@ export type Reference = { timeNs?: number; project: Project; data: Result; run: 
 export { palettes, type Palette };
 export { cellAt };
 export function Results({
+  streamlineControls,
   optics,
   swipe,
   split,
@@ -27,6 +28,7 @@ export function Results({
   select,
   other,
 }: {
+  streamlineControls?: React.ReactNode;
   optics: EMControls;
   swipe: boolean;
   split: (v: boolean) => void;
@@ -57,6 +59,7 @@ export function Results({
         min={low}
         max={high}
       />
+      {streamlineControls}
       <InspectorCard title="Measurements" tone="measurement">
       {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
         {wake.warning ?? <>Shedding ≈ {numeric(wake.hz!,4)} Hz · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}

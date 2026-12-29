@@ -4,6 +4,7 @@ description: Heat the left wall of a water cavity. Inspect the upward buoyant pl
   and coupled temperature field.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

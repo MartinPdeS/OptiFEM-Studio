@@ -70,11 +70,12 @@ the hint briefly. Tapping also activates the control. The **Parameters**
 dialog shows its own hints below the form. Warnings and validation
 messages stay visible alongside the model.
 
-Open **Physics → Model** to see each field, its governing equation
-and the quantity it solves for. In 2D, **Add physics** adds a field.
-**Replace** switches between DC conduction and electrostatics.
-Use the × beside a field to remove it. Switch couplings on or off
-between equations to see how the source terms change.
+Open **Physics → Model** to see the selected fields in **Active physics**.
+In 2D, choose **Add or replace** to add a field or switch between DC
+conduction and electrostatics. Use the × beside a field to remove it.
+The **Coupling map** shows the direction of each transfer. Toggle a
+connection to see the source terms change in **Governing equations**
+below the map. Required transfers are locked.
 
 In 3D, open **Physics → Model → Change physics** to choose how
 electrical current and temperature interact.
@@ -119,8 +120,11 @@ changing face assignments.
 In a 2D coupled model the
 electrical solve precedes heat transfer and optical modes. Temperature
 feedback iterates the electrical and thermal solves. Optical heating
-in 3D runs the scattering solve first. Choose **Optical coupling** in
-**Physics** to feed temperature and strain back into scattering.
+in 3D runs the scattering solve first. In **Physics → Coupling map**,
+enable **Optics → Heat** to set irradiance and wall temperature.
+Enable **Heat → Optics** for index feedback, then **Heat → Elasticity**
+to include the effect of strain. Turning off an upstream transfer
+removes its dependent settings.
 See :doc:`optical_feedback` for three comparisons.
 
 The selected tab, Solve button and status bar follow the model physics.
@@ -304,8 +308,8 @@ and field palettes keep their own scales.
 #. Select **Solve**. Rotate the scene by dragging. **Slice** samples
    a coordinate plane. **Clip** keeps the portion below the plane.
    **Isosurface** selects a field level. **Volume** renders a range of
-   values. For **Streamlines**, choose a vector quantity and move the
-   seed plane. Rotate so that the paths are visible.
+   values. For **Streamlines**, choose a vector quantity and rotate
+   the model to inspect paths throughout its volume.
 #. In **Results**, select a field at the top of the sidebar. Open
    **Plot settings** for sampling and overlays. Drag the colorbar handles
    to adjust contrast, click a limit to type it, or double-click the bar
@@ -430,9 +434,17 @@ colorbar without a peak label by default. Enable **Domain maximum** under
 point. This point can lie outside the current slice.
 
 **Heat flux lines** adds paths to the temperature slice. Select
-**Streamlines** to see magnitude-colored tubes. Move the seed plane with the slider. Adjust
-line density under **Plot settings**. For a specific location, place
-a probe on a slice, then choose **Seed at probes** in Streamlines.
+**Streamlines** to see magnitude-colored tubes. **Whole domain** starts
+paths throughout the volume, prioritizing gaps between existing paths.
+Adjust **Line density** for coverage. **Fade distant lines** helps separate
+overlapping paths when you rotate the view.
+
+In the **Streamlines** card, change **Seed from** to **Plane** and move
+the position slider, or select **Boundary face** for an outer box face.
+For specific locations, place probes on a slice and select **Probes**.
+**Minimum magnitude** stops tracing when the interpolated vector falls
+below the chosen percentage of the peak cell vector magnitude.
+
 **Animate direction** moves
 markers along the paths to indicate orientation. The marker speeds are
 illustrative. Interpolation can smooth abrupt changes at interfaces.
@@ -1256,9 +1268,16 @@ assemblies. The results renderer preserves the quantitative color scale.
 For three simultaneous cuts, solve and choose **Slice**. Enable **Three
 planes** in **Plot settings**. Select X, Y or Z and move the slider.
 Each plane retains its own position. Linked comparisons share these settings.
-For a static, axis-aligned slice, press **Play** to scan the selected axis.
-The position is measured in µm from the domain center. For transient fields
-the playback bar follows solution time and the plane slider stays separate.
+The plane slider moves the slice manually in µm from the domain center.
+
+For a transient result, choose **Play time** below the color scale.
+Playback restarts from the beginning when the last frame is selected.
+Pause or drag the time slider to inspect a frame at the current slice.
+Studio records temperature for transient heat and Joule heating, speed for
+transient flow, and each field for time-dependent custom equations.
+When a field only has a final state, use the shortcut beside **Final state**
+to return to a recorded field. Static results have no time bar.
+
 Use **Perspective projection** in the camera toolbar to switch between
 perspective and orthographic views without changing the solved field.
 The exported PNG includes the field name, unit and numerical color scale.

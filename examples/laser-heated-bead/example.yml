@@ -4,6 +4,7 @@ description: Convert absorbed optical power into a temperature map with fixed ou
   walls.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

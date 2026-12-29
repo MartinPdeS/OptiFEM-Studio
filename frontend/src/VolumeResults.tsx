@@ -1,3 +1,4 @@
+import { StreamlineControls } from "./StreamlineControls";
 import { InspectorCard } from "./InspectorCard";
 import { RunInputs } from "./RunInputs";
 import { ResultCheck } from "./inspector";
@@ -57,6 +58,11 @@ export function VolumeResults({ state }: { state: Props }) {
                 max={max}
               />
             )}
+          {state.hasLines && <StreamlineControls
+            settings={{source:state.options.probeSeeds && state.probes.length ? "probes" : "domain",
+              ...state.options.seeding,density:state.options.density}}
+            probes={state.probes.length} count={state.figure?.trajectories.length} tubes={view==="Streamlines"}
+            change={({density,...seeding})=>state.configure({...state.options,probeSeeds:false,density,seeding})}/>}
           {view === "Clip" && <Group>
             <Check label="Clipping box" value={boxed}
               help="Trim both ends of each axis. The six faces sample the field inside the retained box."

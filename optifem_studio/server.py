@@ -345,6 +345,31 @@ def application():
                         await process.stdin.drain()
                         pending = bytearray()
                         remaining = response_bytes
+                        if job_data.get("delivery") and job_data["action"] == "solve":
+                            try:
+                                while line := await process.stdout.readline():
+                                    remaining -= len(line)
+                                    if remaining < 0:
+                                        break
+                                    message = json.loads(line)
+                                    if "binary" in message:
+                                        size = message["binary"]
+                                        if size > remaining:
+                                            break
+                                        frame_data = await process.stdout.readexactly(size)
+                                        await socket.send_text(line.decode())
+                                        await socket.send_bytes(frame_data)
+                                        recycle = running and completed < 31
+                                        return
+                                    await socket.send_text(line.decode())
+                                    if "error" in message:
+                                        return
+                                else:
+                                    raise ValueError
+                                await socket.send_json({"error": "Result exceeds OPTIFEM_BROWSER_MIB. Reduce output or run the study in Python."})
+                            except (asyncio.IncompleteReadError, ValueError):
+                                await socket.send_json({"error": "Incomplete solver frame. Check mesh and memory."})
+                            return
                         while chunk := await process.stdout.read(1024 * 1024):
                             *frames, remainder = chunk.split(b"\n")
                             for part in frames:

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import contract from "../../optifem_studio/archive.json";
 import { download } from "./model";
-import { passes, sequential, type Sample } from "./studyAlgorithms";
-import { type Plan, type StudyAdapter, type Readings } from "./studyPlan";
-import { importTable, measured, type Run } from "./studyRuns";
+import { sequential, type Sample } from "./studyAlgorithms";
+import { studyAdapter, type Plan, type StudyAdapter, type Readings } from "./studyPlan";
+import { importTable, measured, verifySample, type Run } from "./studyRuns";
 
 const limit = 64 * 1024 ** 2;
 function canonical(value: unknown): string {
@@ -35,49 +35,62 @@ export function StudyExchange({
     plan.source.format === "preset" ||
     plan.topology || sequential(plan) ||
     plan.field ||
-    plan.verify ||
     (plan.source.format === 2 && plan.source.workbench?.kind === "ports");
   if (unsupported)
     return (
       <p>
         Python export needs a fixed set of 2D or 3D models. Run adaptive searches, presets, port designs,
-        field expressions and per-sample verification inside Studio.
+        and field expressions inside Studio.
       </p>
     );
-  const model = (point: Readings) => adapter.model({ ...plan.fixed, ...point });
+  const count = 1 + (plan.verify?.levels ?? 0);
+  const casesFor = (point: Readings) => {
+    const model = adapter.model({...plan.fixed, ...point});
+    const cases = [{point:count>1 ? {...point,$mesh:1} : point, model}];
+    if (count > 1) {
+      const finer = studyAdapter(model);
+      for (let level=1;level<count;level++) {
+        const $mesh = 1.5**level;
+        cases.push({point:{...point,$mesh}, model:finer.model({$mesh},true)});
+      }
+    }
+    return cases;
+  };
   return (
     <div className="exchange-steps">
-      <strong>1 · Export {points.length} resolved models</strong>
+      <strong>1 · Export {points.length * count} resolved models</strong>
       <p>Each sample includes the exact geometry and material inputs. Treat the download as project data.</p>
-      <button
-        onClick={() => {
-          try {
-            let bytes = 0;
-            const cases = points.map((point) => {
-              const resolved = model(point);
-              if (new Blob([JSON.stringify(resolved)]).size > contract.modelBytes)
-                throw Error("A resolved model exceeds 128 KiB. Reduce the model size.");
-              const row = JSON.stringify({ point, model: resolved });
-              bytes += new Blob([row]).size + 1;
-              if (bytes > limit - 1024) throw Error("Design exceeds 64 MiB. Reduce the sample count.");
-              return row;
-            });
-            download(
-              '{"schema":"studio-design/1","title":' +
-                JSON.stringify(plan.title) +
-                ',"cases":[' +
-                cases.join(",") +
-                "]}",
-              "design.json",
-            );
+      {count>1 && <p>Python runs all {count} meshes per point. Import results here to apply the selected convergence rule in order.</p>}
+      {["design.json","study.py","study.ipynb"].map(file=><button key={file} onClick={()=>{
+        try {
+          let bytes = 0;
+          const cases = points.flatMap(base=>casesFor(base).map(({point,model:resolved})=>{
+            if (new Blob([JSON.stringify(resolved)]).size > contract.modelBytes)
+              throw Error("A resolved model exceeds 128 KiB. Reduce the model size.");
+            const row = JSON.stringify({point,model:resolved});
+            bytes += new Blob([row]).size+1;
+            if (bytes>limit-1024) throw Error("Design exceeds 64 MiB. Reduce the sample count.");
+            return row;
+          }));
+          const design = '{"schema":"studio-design/1","title":'+JSON.stringify(plan.title)+',"cases":['+cases.join(",")+']}';
+          if (file==="design.json") {
+            download(design,file);
             report("");
-          } catch (e) {
-            report((e as Error).message);
+            return;
           }
-        }}
-      >
-        Download design.json
-      </button>
+          const code = [
+            'import json\nfrom pathlib import Path\nfrom optifem_studio.automation import run_design, write_table',
+            '# Resolved geometry in µm. Edit the cases before starting a fresh run.\ndesign = json.loads('+JSON.stringify(design)+')',
+            'directory = Path("run")\ntable = run_design(design, directory, resume=True)\nfor row in table["rows"]:\n    print(row["point"], row["metrics"])',
+            'for extension in ("json", "csv", "npz"):\n    output = directory / ("results." + extension)\n    if not output.exists():\n        write_table(table, output)\n    print(output.resolve())'
+          ];
+          download(file==="study.py" ? code.join("\n\n")+"\n" :
+            JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{name:"python3",display_name:"Python 3",language:"python"}},
+              cells:code.map(source=>({cell_type:"code",metadata:{},source,execution_count:null,outputs:[]}))}),file);
+          report("");
+        } catch(e) { report((e as Error).message); }
+      }}>Download {file}</button>)}
+      <small>The script and notebook include resolved inputs and resume in the run folder. Use a fresh folder after edits. Reimport the table to evaluate Studio formulas and limits.</small>
       <strong>2 · Run in the Studio Python environment</strong>
       <pre>python -m optifem_studio.automation design.json run --resume</pre>
       <p>
@@ -106,8 +119,8 @@ export function StudyExchange({
               table?.schema !== "studio-table/1" ||
               !Array.isArray(table.cases) ||
               !Array.isArray(table.rows) ||
-              table.cases.length !== points.length ||
-              table.rows.length !== points.length ||
+              table.cases.length !== points.length*count ||
+              table.rows.length !== points.length*count ||
               !Number.isFinite(table.seconds) ||
               table.seconds < 0 ||
               !["engine", "studio", "python"].every(
@@ -118,21 +131,20 @@ export function StudyExchange({
               )
             )
               throw Error("Expected a complete Python results.json for this study.");
-            const rows = points.map((point, i) => {
-              const row = table.rows[i];
-              if (
-                canonical(table.cases[i]) !== canonical({ point, model: model(point) }) ||
-                canonical(row?.point) !== canonical(point)
-              )
-                throw Error("Inputs differ at sample " + (i + 1) + ". Open the original study definition.");
-              if (
-                !row.metrics ||
-                Array.isArray(row.metrics) ||
-                typeof row.metrics !== "object" ||
-                !Object.values(row.metrics).every(Number.isFinite)
-              )
-                throw Error("Invalid readings at sample " + (i + 1));
-              const metrics = measured(row.metrics, plan);
+            const rows: Sample[] = [];
+            const signal = new AbortController().signal;
+            for (const [i,point] of points.entries()) {
+              const [base,...levels] = casesFor(point).map((expected,level)=>{
+                const index = i*count+level;
+                const row = table.rows[index];
+                if (canonical(table.cases[index]) !== canonical(expected) || canonical(row?.point) !== canonical(expected.point))
+                  throw Error("Inputs differ at sample " + (i + 1) + ". Open the original study definition.");
+                if (!row.metrics || Array.isArray(row.metrics) || typeof row.metrics !== "object" ||
+                    !Object.values(row.metrics).every(Number.isFinite))
+                  throw Error("Invalid readings at sample " + (i + 1));
+                return row.metrics as Readings;
+              });
+              const metrics = measured(base, plan);
               for (const key of [
                 plan.metric,
                 ...plan.monitors,
@@ -141,9 +153,9 @@ export function StudyExchange({
                 ...(plan.checks?.map((c) => c.key) ?? []),
               ])
                 if (key && !Number.isFinite(metrics[key])) throw Error("Sample " + (i + 1) + " lacks " + key);
-              if (plan.checks?.length) metrics["Limits passed"] = Number(passes(plan, metrics));
-              return { point, metrics };
-            });
+              await verifySample(adapter,plan,point,metrics,plan.metric || Object.keys(metrics)[0],signal,()=>{},levels);
+              rows.push({point,metrics});
+            }
             const { engine, studio, python } = table.runtime;
             const run = await importTable(plan, rows, { engine, studio, python }, table.seconds);
             accept(run, rows);

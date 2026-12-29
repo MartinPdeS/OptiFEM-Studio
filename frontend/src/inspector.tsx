@@ -1,3 +1,5 @@
+import { nativePython } from "./nativePython";
+import { RunEvidence } from "./RunEvidence";
 import { WorkspaceActions } from "../vendor/scientific-studio/components";
 import { InspectorCard } from "./InspectorCard";
 import { modeLabel } from "./modeLabel";
@@ -220,6 +222,7 @@ export function Inspector({
                       <p>
                         {data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements
                       </p>
+                      {data.fields.length>0 && <RunEvidence key={current} data={data}/>}
                       {data.fields.length>0 && <button data-help="Download inputs, model checks, mesh quality, observables, available balance checks and refinement history." onClick={async()=>{
                         try {
                           const report={
@@ -234,6 +237,7 @@ export function Inspector({
                             observables:"volumes" in data?data.metrics:data.observables,
                             fields:data.fields.map(f=>({name:f.name,unit:f.unit})),
                             balancesPercent:{current:data.currentImbalance??null,charge:data.chargeImbalance??null,heat:data.heatImbalance??null},
+                            numericalEvidence:data.verification??null, performance:data.profile??null,
                             refinement:data.refinement??null,
                             optimization:"volumes" in data?data.optimization??null:null,
                             solver:"volumes" in data?{linear:data.linearSolve,thermalResidual:data.thermalResidual,electricResidual:data.electricResidual,ports:data.ports,modal:data.modal,networkCheck:data.networkCheck}:undefined
@@ -288,7 +292,7 @@ export function Inspector({
                         <p>{data.points.length * inspected.equations.length} scalar unknowns before constraints</p>
                       )}
                       {"diagnostics" in data && data.diagnostics && <p>System size · {data.diagnostics.unknowns}</p>}
-                      {data.peakBytes && <p>Measured peak {(data.peakBytes / 1048576).toFixed(1)} MiB</p>}
+                      {data.peakBytes && <p>Worker lifetime peak {(data.peakBytes / 1048576).toFixed(1)} MiB</p>}
                       {data.metrics.map(([key, val], i) => (
                         <p key={i}>
                           {key} · {val}
@@ -343,7 +347,7 @@ export function Inspector({
                         e.preventDefault();
                         const inputs = new FormData(e.currentTarget);
                         try {
-                          append(derive(data!.fields, formula, String(inputs.get("name")), String(inputs.get("unit"))));
+                          append(derive(data!.fields, formula, String(inputs.get("name")), String(inputs.get("unit")), inputs.has("dimensional")));
                           open(null);
                         } catch (err) {
                           fail((err as Error).message);
@@ -362,7 +366,11 @@ export function Inspector({
                       </label>
                       <label>
                         Unit
-                        <input name="unit" required defaultValue={solvedField.unit} />
+                        <input name="unit" defaultValue={solvedField.unit} />
+                      </label>
+                      <label>
+                        Check dimensions
+                        <input type="checkbox" name="dimensional" />
                       </label>
                       <input
                         aria-label="Field expression"
@@ -371,7 +379,7 @@ export function Inspector({
                         onChange={(e) => write(e.target.value)}
                       />
                       <p>
-                        + − * / ^ · sqrt, abs, exp, log, sin, cos. Check units manually.{" "}
+                        + − * / ^ · sqrt, abs, exp, log, sin, cos. Enable dimension checks and clear Unit to infer SI units.{" "}
                         {model.format === 3 ? "Uses nodal values." : "Uses cell samples."}
                       </p>
                       <button type="submit" className="primary">
@@ -465,6 +473,12 @@ export function Inspector({
                           : "Vector polygons use the selected color scale and raw cell samples."}{" "}
                         Data and code exports use the selected run. Derived fields are listed in the report.
                       </p>
+                      {inspected.format===2 && !inspected.flow && !inspected.equations && !inspected.workbench &&
+                        !inspected.physics.optical && !inspected.adaptiveMesh && !inspected.adaptiveStrips &&
+                        !inspected.qualityPasses && !inspected.layerGrading && inspected.feedback===undefined &&
+                        !inspected.transient && <button
+                          data-help="Rebuild the steady planar geometry, apply boundary conditions and solve with NumPy and OptiFEM alone."
+                          onClick={()=>download(nativePython(inspected), "native-optifem.py")}>Native OptiFEM Python</button>}
                       {["HTML report", "SVG", "PNG", "CSV", "Python", "Print / PDF", "VTK", "LaTeX", "Jupyter notebook"].map((item, i) => (
                         <button
                           key={item}

@@ -207,12 +207,14 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     if(view==="Streamlines")show("Slice");
   });
   const [timeIndex,seek] = useState(session?.timeIndex ?? Infinity);
-  const timeline = !fieldIndex && view !== "Streamlines" ? run?.data.timeline : undefined;
+  const timeline = view !== "Streamlines" && run?.data.timeline?.samples[fieldIndex] ? run.data.timeline : undefined;
   const lastFrame = (timeline?.samples[0].length ?? 1)-1;
   const frame = Math.min(timeIndex,lastFrame);
-  const refTimeline = reference?.data.timeline;
+  const activeField = run?.data.fields[fieldIndex];
+  const refIndex = reference?.data.fields.findIndex(f=>f.name===activeField?.name && f.unit===activeField.unit) ?? -1;
+  const refTimeline = reference?.data.timeline?.samples[refIndex] ? reference.data.timeline : undefined;
   const refTime = timeline && refTimeline ? Math.min(timeline.duration * frame / lastFrame, refTimeline.duration) : undefined;
-  // Keep the mesh identity stable so slice playback reuses surface and spatial indices.
+  // Keep the mesh identity stable so time playback reuses surface and spatial indices.
   const result = run?.data ?? mesh;
   const earlierFrame = !!timeline && frame !== lastFrame;
   const trace = useMemo(()=>{
@@ -220,8 +222,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const point = probes.at(-1) ?? [0,0,0];
     const hit = locate(run.data,point);
     if(!hit)return;
-    return timeline.samples[0].map(values=>[hit.nodes.reduce((v,j,k)=>v+hit.weights[k]*values[j],0)]);
-  },[timeline,run,probes]);
+    return timeline.samples[fieldIndex].map(values=>[hit.nodes.reduce((v,j,k)=>v+hit.weights[k]*values[j],0)]);
+  },[timeline,run,probes,fieldIndex]);
   const findings = useMemo(() => checks(draft, mesh), [draft, mesh]);
   const issues = findings.filter((item) => item.severity === "Error");
   const displayedFindings = useMemo(() => run ? checks(run.project, run.data) : findings, [run, findings]);
@@ -282,6 +284,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
       ...fieldDefaults,
+      animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       arrows: 0,
       grid: viewportDefaults.grid,
       frame: viewportDefaults.frame,
@@ -306,14 +309,17 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const native = run?.data.fields[fieldIndex];
     const selected = optics.field && optics.field.name !== native?.name ? optics.field : native;
     if(!selected || !timeline || !earlierFrame) return selected;
-    return {...selected,values:timeline.samples[0][frame]};
+    return {...selected,vectors:undefined,cellValues:undefined,values:timeline.samples[fieldIndex][frame]};
   },[run,fieldIndex,timeline,earlierFrame,frame,optics.field]);
   const inspectorData = useMemo(() => {
-    if (!result || !optics.field || !sourceField || sourceField === result.fields[fieldIndex]) return result;
-    const fields = result.fields.slice();
-    fields[fieldIndex] = sourceField;
+    if (!result || !sourceField || sourceField === result.fields[fieldIndex]) return result;
+    const fields = result.fields.map((item, index) => {
+      if (index === fieldIndex) return sourceField;
+      const values = timeline?.samples[index]?.[frame];
+      return values ? {...item, values, vectors:undefined, cellValues:undefined} : item;
+    });
     return { ...result, fields };
-  }, [result, optics.field, sourceField, fieldIndex]);
+  }, [result, sourceField, fieldIndex, timeline, frame]);
   const imaginary = !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
     ? sourceField.imaginary ?? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
   const [cycling,cycle]=useState(false);
@@ -332,11 +338,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     if (!run || !reference || !rawField || run.project.size.some((size,i) => size !== reference.project.size[i])) return;
     if(optics.field)return optics.previous;
     const other = reference.data.fields.find(f => f.name === rawField.name && f.unit === rawField.unit);
-    if (!other || other !== reference.data.fields[0] || !refTimeline || refTime === undefined) return other;
-    const series = refTimeline.samples[0];
+    if (!other || !refTimeline || refTime === undefined) return other;
+    const series = refTimeline.samples[refIndex];
     const values = sampleSeries(series, frameAtTime(refTime, refTimeline.duration, series.length - 1));
-    return { ...other, values };
-  }, [run, reference, rawField, refTimeline, refTime,optics.field,optics.previous]);
+    return { ...other, vectors:undefined, cellValues:undefined, values };
+  }, [run, reference, rawField, refTimeline, refTime,refIndex,optics.field,optics.previous]);
   const delta = useMemo(
     () => (!pair && run && reference && rawField && referenceField ? difference(run, reference, rawField, relative, referenceField) : undefined),
     [run, reference, rawField, referenceField, relative, pair],
@@ -362,10 +368,10 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const extent = useMemo<[number,number] | undefined>(() => {
     if (manual && high > low) return [low, high];
     if (timeline && (!delta || pair)) {
-      const [min, max] = timeline.ranges[0];
-      const other = refTimeline?.ranges[0] ?? companion?.limits;
+      const [min, max] = timeline.ranges[fieldIndex];
+      const other = refTimeline?.ranges[refIndex] ?? companion?.limits;
       if (companion && other) return [Math.min(min, other[0]), Math.max(max, other[1])];
-      if (max > min) return timeline.ranges[0];
+      if (max > min) return timeline.ranges[fieldIndex];
     }
     if(amplitude) return [-amplitude,amplitude];
     if(optics.field && (!delta || pair)){
@@ -380,7 +386,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const min=Math.min(field.limits[0],companion.limits[0]), max=Math.max(field.limits[1],companion.limits[1]);
     const peak=Math.max(Math.abs(min),Math.abs(max));
     return min<0 && max>0 ? [-peak,peak] : [min,max];
-  }, [manual, high, low, field, companion, amplitude,timeline,refTimeline,delta,pair,optics.field,optics.previous]);
+  }, [manual, high, low, field, companion, amplitude,timeline,fieldIndex,refTimeline,refIndex,delta,pair,optics.field,optics.previous]);
   const balance = result?.ports
     ? [result.ports.S11, result.ports.S21]
         .flat()
@@ -398,7 +404,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const flow = optics.field ? (field?.vectors?field:undefined) : field?.name==="Von Mises stress" || field?.name==="Displacement" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
-  const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[0]) : undefined;
+  const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[fieldIndex]) : undefined;
   const [levelMin,levelMax] = thresholdRange ?? [min,max];
   const renderedLevel = useDeferredValue(level);
   const above = useMemo(()=>view==="Isosurface" && result && field ?
@@ -491,8 +497,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const normal = options.normal ?? [0,1,2].map(i => Number(axis === i)) as Vec;
     return sliceIntegral(figure.cut, normal, field.vectors);
   }, [drawer, view, options.cross, figure, field, options.normal, axis]);
-  const seeded = !!options.probeSeeds && !!probes.length;
   const hasLines = view==="Streamlines" || (flow && (!delta || pair) && (view==="Surface" && options.paths || view==="Slice" && options.sliceFlow));
+  const seedPlane = !!hasLines && options.seeding?.source === "plane";
   const linked = view === "Slice" && !!options.linked && !companion;
   const otherPlot = useMemo(
     () =>
@@ -1148,7 +1154,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
-      inspector, displayedFindings, optics,
+      inspector, displayedFindings, optics, options, configure, probes, figure, hasLines,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
       keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
@@ -1161,7 +1167,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
       direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
-      phase, playPhase, setPhase, companion, method, isolines, delta, pair, hasLines, probes, seeded, surface,
+      phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
       supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, manual, lower, upper, figure
     },
     VolumeCanvas: {
@@ -1176,7 +1182,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       present, setDesignGrid, flow, fail, meshView, setMeshView
     },
     VolumeAnalysis: {
-      viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seeded, expanded, fieldIndex, sourceField,
+      show, viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex, inspectorData,
       pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
       options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,

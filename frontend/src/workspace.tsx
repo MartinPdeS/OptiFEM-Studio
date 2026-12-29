@@ -104,8 +104,9 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const profile=drawer==="Profile";
   const [measurement,setMeasurement]=useState({run:-1,label:-1});
   const [swipe,split]=useState(false);
-  const [texture,setTexture]=useState(false);
-  const [flowLines,showFlow]=useState(false);
+  const [texture,setTexture]=useState(session?.texture ?? false);
+  const [flowLines,showFlow]=useState(session?.flowLines ?? false);
+  const [seeding,setSeeding]=useState<import("./streamlines").SeedOptions>(session?.seeding ?? {});
   const [meshStyle, styleMesh] = useState<import("./MeshStyle").MeshStyle>(session?.meshStyle ?? {});
   const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
@@ -171,7 +172,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       runId: result?.fields.length ? runId : 0,
       palette,
       reference: storedReference,
-      overlay, meshStyle,
+      overlay, meshStyle, seeding, flowLines, texture,
       log,
       frame: index,
       selected: target,
@@ -236,7 +237,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     [cell, inspect] = useState(-1);
   const desktop = useDesktop();
   const [tab, panel] = useState("");
-  const [vectors, arrows] = useState(!initial.flow?.particles);
+  const [vectors, arrows] = useState(!initial.flow?.particles && !flowLines);
   const [measuring, measure] = useState(false),
     [distance, read] = useState("");
   const [swap, flip] = useState(localStorage.getItem("layout") !== "left");
@@ -957,7 +958,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       pick, assigning, limits, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
       panel, issues
     },
-    PlanarInspector: {book,
+    PlanarInspector: {book, seeding, setSeeding, vector, flowLines, texture, point, alternate,
       optics, go, findings,
       active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
       designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution,
@@ -974,7 +975,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
       contour, contourLabels, showLabels, scaleBar, showBar
     },
-    PlanarCanvas: {
+    PlanarCanvas: {seeding,
       locked, tools, measure, meshStyle,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,

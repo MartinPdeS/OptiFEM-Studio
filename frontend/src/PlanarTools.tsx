@@ -139,7 +139,7 @@ export function PlanarTools({ state }: { state: Props }) {
                     <MoveUpRight/><span>Arrows</span>
                   </button>
                   <button aria-label={texture?"Flow texture":"Streamlines"} aria-pressed={flowLines}
-                    data-help={texture?"Show field orientation as a texture.":"Trace the vector field. Motion indicates direction only."} onClick={()=>showFlow(!flowLines)}>
+                    data-help={texture?"Show field orientation as a texture.":"Trace the vector field. Motion indicates direction only."} onClick={()=>{if (!flowLines && !texture) arrows(false); showFlow(!flowLines)}}>
                     <Wind/><span>{texture?"Texture":"Streamlines"}</span>
                   </button>
                 </>}
@@ -157,7 +157,7 @@ export function PlanarTools({ state }: { state: Props }) {
       <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
         <PlotSettingsHeading />
         {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
-        {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");showFlow(true)}}>
+        {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");if(v==="lines") arrows(false);showFlow(true)}}>
           <option value="lines">Lines</option><option value="texture">Texture</option>
         </Options>}
         <div className="group color-controls">

@@ -165,6 +165,11 @@ export function auditRun(data: Solution, findings = 0, plan?: import("./model").
       value: poor + " / " + data.cells.length,
       pass: !!data.cells.length && !poor && quality.length === data.cells.length,
     },
+    ...(data.verification && Object.keys(data.verification.checks).length ? [{
+      label: "Numerical limits",
+      value: data.verification.passed ? "Passed" : "Review",
+      pass: data.verification.passed,
+    }] : []),
     ...assessment.checks,
   ];
   return {

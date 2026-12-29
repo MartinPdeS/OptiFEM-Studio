@@ -89,9 +89,16 @@ export async function readings(id: string): Promise<Sample[]> {
 export async function savedView(id: string, index: number): Promise<StudyData | undefined> {
   const db = await database();
   return new Promise((resolve, reject) => {
-    const req = db.transaction("views").objectStore("views").get([id, index]);
+    const views = db.transaction("views").objectStore("views");
+    const req = views.get([id, index]);
     req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result?.data);
+    req.onsuccess = () => {
+      const row = req.result;
+      if (!row?.geometry) return resolve(row?.data);
+      const mesh = views.get([id,row.geometry]);
+      mesh.onerror = () => reject(mesh.error);
+      mesh.onsuccess = () => resolve(mesh.result ? {...row.data,...mesh.result.mesh} : undefined);
+    };
   });
 }
 
@@ -158,12 +165,23 @@ async function checkpoint(run: Run, entries: Entry[], remove = false) {
       if (remove) {
         records.delete(run.id);
         samples.delete(sampleRange(run.id));
-        tx.objectStore("views").delete(sampleRange(run.id));
+        // Numeric sample keys and string geometry keys share this run prefix.
+        tx.objectStore("views").delete(IDBKeyRange.bound([run.id],[run.id,[]]));
       } else {
         records.put({ ...run, revision });
         for (const {id,index,sample,data} of entries) {
           samples.add({id,index,sample});
-          if (data) tx.objectStore("views").put({id,index,data});
+          if (!data) continue;
+          const views = tx.objectStore("views");
+          const geometry = data.profile?.geometry;
+          if (geometry) {
+            const {points,cells,...attributes} = data;
+            const present = views.getKey([id,geometry]);
+            present.onsuccess = () => {
+              if (present.result === undefined) views.put({id,index:geometry,mesh:{points,cells}});
+            };
+            views.put({id,index,geometry,data:attributes});
+          } else views.put({id,index,data});
         }
       }
     };
@@ -218,26 +236,29 @@ export async function verifySample(
   primary: string,
   signal: AbortSignal,
   status: (s: string) => void,
+  importedLevels?: Readings[],
 ) {
   if (plan.verify) {
     const model = adapter.model(point);
     if (model.format === "preset") throw Error("Refinement requires an editor model.");
     const finer = studyAdapter(model);
+    let streak = 0;
     let last = metrics,
       pass = -1;
     for (let level = 1; level <= plan.verify.levels; level++) {
       signal.throwIfAborted();
       const current = measured(
-        await finer.solve(
+        importedLevels ? importedLevels[level-1] : await finer.solve(
           { $mesh: 1.5 ** level },
           signal,
           (s) => status("Refining · " + s),
           plan.field,
           () => {},
+          undefined, [],
         ),
         plan,
       );
-      if (!(current.Elements > last.Elements) || !Number.isFinite(current[primary]) || last[primary] === 0) {
+      if (!(current.Elements > last.Elements) || !Number.isFinite(current[primary]) || !Number.isFinite(last[primary]) || last[primary] === 0) {
         pass = -1;
         break;
       }
@@ -245,7 +266,9 @@ export async function verifySample(
       metrics["Mesh change (%)"] = delta;
       metrics["Refined elements"] = current.Elements;
       metrics["Refined reading"] = current[primary];
-      pass = Number(delta <= plan.verify.tolerance);
+      streak = delta <= plan.verify.tolerance ? streak + 1 : 0;
+      metrics["Mesh change " + level + " (%)"] = delta;
+      pass = Number(streak >= (plan.verify.consecutive ? 2 : 1));
       if (pass) break;
       last = current;
     }
@@ -349,7 +372,7 @@ export function enqueue(
     await Promise.race([preceding, paused]);
     const began = performance.now(),
       elapsed = run.elapsed;
-    const cache = new Map(rows.map((row,index) => [JSON.stringify(row.point), {id:run.id, index, metrics:row.metrics}]));
+    const cache = new Map(rows.map((row,index) => [JSON.stringify(row.point), {id:run.id, index, metrics:row.metrics,evidence:row.evidence}]));
     try {
       signal.throwIfAborted();
       const runtime: Record<string, string> = await fetch("/api/runtime", { signal })
@@ -375,7 +398,7 @@ export function enqueue(
         );
         if (candidate)
           for (const [index,row] of (await readings(candidate.id)).entries())
-            cache.set(JSON.stringify(row.point), {id:candidate.id, index, metrics:row.metrics});
+            cache.set(JSON.stringify(row.point), {id:candidate.id, index, metrics:row.metrics,evidence:row.evidence});
       }
       run.runtime = runtime;
       run.state = "Running";
@@ -398,6 +421,7 @@ export function enqueue(
             let data: Result | VolumeResult | undefined;
             const hit = cache.get(key);
             let metrics = hit?.metrics;
+            let evidence = hit?.evidence;
             if (hit && views.length) {
               const stored = await savedView(hit.id,hit.index).catch(() => undefined);
               if (!stored || views.some(v => v.mode === "Field" &&
@@ -420,8 +444,8 @@ export function enqueue(
                   (s) => report(prefix + s),
                   plan.field,
                   () => {},
-                  // Keep the latest mesh for live diagnostics even on metrics-only runs.
                   (d) => (data = projectView(d, views)),
+                  views, latest, value => {evidence=value;},
                 ),
                 plan,
               );
@@ -438,7 +462,7 @@ export function enqueue(
               }
               await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
             }
-            return { point, metrics, data, reused };
+            return { point, metrics, data, reused, evidence };
           }),
         );
         signal.throwIfAborted();
@@ -446,14 +470,14 @@ export function enqueue(
           if (result.status === "rejected") {
             throw result.reason;
           }
-          const { point, metrics, data, reused } = result.value;
+          const { point, metrics, data, reused, evidence } = result.value;
           if (reused) run.reused = (run.reused ?? 0) + 1;
           if (!metric) {
             metric = Object.keys(metrics)[0];
             run.plan = { ...run.plan, metric };
           }
-          const sample = { point, metrics };
-          cache.set(JSON.stringify(point), {id:run.id, index:rows.length, metrics});
+          const sample = { point, metrics, evidence };
+          cache.set(JSON.stringify(point), {id:run.id, index:rows.length, metrics,evidence});
           pending.push({ id: run.id, index: rows.length, sample, data: views.length ? data : undefined });
           rows.push(sample);
           run.count = rows.length;
