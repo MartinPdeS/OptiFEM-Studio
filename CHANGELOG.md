@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Run the photonic crystal integration test with the frontend dependencies in development and wheel checks so Python source builds can run without Node.js.
+
 ## [0.44.0] - 2026-12-30
 
 - Analyze and compare profile curves in the figure editor, plot derived nodal fields, measure 3D angles and export probe coordinates.

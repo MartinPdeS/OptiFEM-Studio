@@ -12,7 +12,7 @@ help:
 	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
 
 coverage:
-	$(PYTHON) -m pytest --cov=optifem_studio --cov-report=term-missing --cov-report=xml:coverage.xml
+	$(PYTHON) -m pytest tests frontend/tests/test_catalog.py --cov=optifem_studio --cov-report=term-missing --cov-report=xml:coverage.xml
 
 clean:
 	$(RM) -r build dist htmlcov .pytest_cache .ruff_cache .coverage coverage.xml
@@ -39,7 +39,7 @@ frontend-check:
 	for asset in "$$output"/*; do cmp "$$asset" "optifem_studio/assets/$${asset##*/}" || { echo "Run make frontend to refresh the bundle"; exit 1; }; done
 
 test:
-	$(PYTHON) -m pytest
+	$(PYTHON) -m pytest tests frontend/tests/test_catalog.py
 
 browser:
 	$(PYTHON) tests/browser_smoke.py
@@ -49,7 +49,7 @@ check: frontend-check quality test release-check
 
 quality: readme-check
 	$(PYTHON) tools/compile_examples.py --check
-	$(PYTHON) -m ruff check optifem_studio tests tools
+	$(PYTHON) -m ruff check optifem_studio tests tools frontend/tests/test_catalog.py
 	$(PYTHON) -m ruff format --check optifem_studio/builder.py optifem_studio/volume.py optifem_studio/refinement.py optifem_studio/limits.py tools/mesh_benchmark.py
 
 readme-check:
