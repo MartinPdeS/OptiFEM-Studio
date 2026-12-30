@@ -311,12 +311,16 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const preview = useRef<number | undefined>(undefined);
   const active = useSolverJob(),
     input = useRef<HTMLInputElement>(null);
+  const [derived,setDerived]=useState<{base:typeof activeField;field:import("./solid").Scalar}>();
+  const canDerive=!!activeField&&!reference&&!timeline&&!optics.field&&["Surface","Clip","Slice","Volume","Isosurface"].includes(view);
+  const calculated=canDerive && derived?.base===activeField?derived?.field:undefined;
   const sourceField = useMemo<import("./solid").Scalar|undefined>(()=>{
+    if(calculated)return calculated;
     const native = run?.data.fields[fieldIndex];
     const selected = optics.field && optics.field.name !== native?.name ? optics.field : native;
     if(!selected || !timeline || !earlierFrame) return selected;
     return {...selected,vectors:undefined,cellValues:undefined,values:timeline.samples[fieldIndex][frame]};
-  },[run,fieldIndex,timeline,earlierFrame,frame,optics.field]);
+  },[run,fieldIndex,timeline,earlierFrame,frame,optics.field,calculated]);
   const inspectorData = useMemo(() => {
     if (!result || !sourceField || sourceField === result.fields[fieldIndex]) return result;
     const fields = result.fields.map((item, index) => {
@@ -1189,7 +1193,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
-    VolumeResults: {
+    VolumeResults: {canDerive,calculated,setDerived,activeField,
       inspector, displayedFindings, optics, components, tem, options, configure, probes, figure, hasLines,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,

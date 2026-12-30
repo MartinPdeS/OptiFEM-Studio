@@ -5295,6 +5295,24 @@ def test_optional_camera(page):
     assert primary.count() == 1
     original = primary.element_handle()
     page.get_by_role("button", name="Views and layers").click()
+    page.get_by_text("Camera, probes & export", exact=True).click()
+    page.get_by_text("Save view…", exact=True).wait_for(timeout=4000)
+    page.get_by_text("Angle", exact=True).click()
+    box = primary.bounding_box()
+    # Empty space between via cylinders does not count as a picked point.
+    for dx, dy in [(-18, 0), (0, 0), (0, 18), (-48, 0), (18, 0), (0, -18), (30, 8), (-25, 10)]:
+        primary.click(position={"x": box["width"] / 2 + dx, "y": box["height"] / 2 + dy})
+        if page.locator(".studio-view-pin").count() == 3:
+            break
+    assert "∠ABC" in page.locator(".studio-view-pin").last.inner_text()
+    page.keyboard.press("Shift+v")
+    with page.expect_download() as coordinates:
+        page.get_by_text("Export probe coordinates", exact=True).click()
+    rows = coordinates.value.path().read_text().splitlines()
+    assert len(rows) == 4 and "µm" in rows[-1]
+    page.keyboard.press("Shift+v")
+    page.get_by_text("Clear annotations", exact=True).click()
+    page.get_by_role("button", name="Views and layers").click()
     page.get_by_text("Add 3D view").click()
     page.get_by_label("Close views and layers").click()
     primary.nth(1).wait_for()
@@ -5306,6 +5324,9 @@ def test_optional_camera(page):
     panels = page.locator(".plots3 .scene-view canvas")
     panels.first.wait_for(timeout=45000)
     assert panels.count() == 1
+    page.get_by_text("Field calculator", exact=True).click()
+    page.get_by_text("Show derived field", exact=True).click()
+    page.get_by_text("Restore original field", exact=True).click()
     main = panels.first.element_handle()
     page.get_by_role("button", name="Views and layers").click()
     menu = page.get_by_role("group", name="Views and layers")
@@ -5359,11 +5380,48 @@ def test_plot_cursors(page):
     plot = page.locator(".profile-plot .scientific-plot")
     chart = plot.locator("svg")
     chart.wait_for(timeout=45000)
+    plot.get_by_role("button", name="Figure editor").click()
+    editor = page.get_by_role("dialog", name="Scientific Plot")
+    editor.get_by_label("Curve analysis").select_option("Derivative")
+    editor.get_by_text("Add panel", exact=True).click()
+    editor.get_by_label("Curve analysis").select_option("Original")
+    editor.get_by_label("Plot type").select_option("Heatmap")
+    assert editor.get_by_label("Figure preview").locator("rect").count() > 10
+    with page.expect_download() as script:
+        editor.get_by_text("Python", exact=True).click()
+    compile(script.value.path().read_text(), "figure.py", "exec")
+    editor.get_by_text("Done", exact=True).click()
     chart.press("ArrowRight")
     chart.press("Enter")
     chart.press("ArrowRight")
     chart.press("Enter")
     assert "Δx" in plot.inner_text()
+    plot.get_by_role("button", name="Linear fit", exact=True).click()
+    assert "Slope" in plot.inner_text()
+    with page.expect_download() as selected:
+        plot.get_by_text("A–B CSV", exact=True).click()
+    rows = selected.value.path().read_text().splitlines()
+    assert len(rows) == 3 and "Residual" in rows[0]
+    assert abs(float(rows[-1].split(",")[-1])) < 1e-10
+    plot.get_by_label("Expand plot", exact=True).click()
+    plot.get_by_label("Exit full plot", exact=True).click()
+    plot.get_by_role("button", name="Plot axes and appearance").click()
+    options = plot.get_by_role("dialog")
+    options.get_by_label("Line width").select_option("3")
+    options.get_by_label("Export background").select_option("White")
+    options.get_by_label("PNG scale").select_option("2")
+    options.get_by_text("Apply settings").click()
+    assert chart.locator('path[stroke-width="3"]').count()
+    before = chart.locator("text").all_text_contents()
+    bounds = chart.bounding_box()
+    page.keyboard.down("Shift")
+    page.mouse.move(bounds["x"] + 85, bounds["y"] + 26)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + bounds["width"] * .75, bounds["y"] + bounds["height"] * .6, steps=4)
+    page.mouse.up()
+    page.keyboard.up("Shift")
+    assert chart.locator("text").all_text_contents() != before
+    plot.get_by_text("Fit", exact=True).click()
     plot.get_by_role("button", name="Measure", exact=True).click()
     assert "Peak" in plot.inner_text() and "Area" in plot.inner_text()
     plot.get_by_label("Zoom plot in").click()

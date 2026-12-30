@@ -46,3 +46,38 @@ export function measureCurve(x: ArrayLike<number>, y: ArrayLike<number | null>) 
   if (lower != null && upper != null) result.fwhm = upper - lower;
   return result;
 }
+
+// Inclusive source indices, independent of screen zoom or axis transforms.
+// Require one contiguous, strictly increasing trace for quadrature and fitting.
+export function fitInterval(x: ArrayLike<number>, y: ArrayLike<number | null>, a: number, b: number) {
+  const start = Math.min(a, b),
+    end = Math.max(a, b);
+  if (start < 0 || end >= x.length || start === end) return null;
+  let mx = 0,
+    my = 0,
+    xx = 0,
+    xy = 0,
+    yy = 0,
+    area = 0;
+  for (let i = start; i <= end; i++) {
+    const v = y[i];
+    if (v == null || !Number.isFinite(v) || !Number.isFinite(x[i])) return null;
+    if (i > start) {
+      const step = x[i] - x[i - 1];
+      if (step <= 0) return null;
+      area += step * (v / 2 + y[i - 1]! / 2);
+    }
+    const n = i - start + 1,
+      dx = x[i] - mx,
+      dy = v - my;
+    mx += dx / n;
+    my += dy / n;
+    xx += dx * (x[i] - mx);
+    xy += dx * (v - my);
+    yy += dy * (v - my);
+  }
+  const slope = xy / xx;
+  const r2 = yy > 0 ? Math.min(1, Math.max(0, (xy / xx) * (xy / yy))) : null;
+  if (![area, slope, mx, my, r2 ?? 0].every(Number.isFinite)) return null;
+  return { area, slope, r2, mean: my, count: end - start + 1, predict: (u: number) => my + slope * (u - mx) };
+}

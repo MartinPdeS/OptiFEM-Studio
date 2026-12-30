@@ -24,7 +24,7 @@ for (const project of ["Scientific-Renderer", "Scientific-Studio"]) {
   if (refresh) {
     mkdirSync(target, {recursive:true});
     const source = resolve(root, "frontend/src");
-    for (const file of ["LICENSE", ...readdirSync(source).filter(path => path.endsWith(".ts") || ["components.tsx", "plots.tsx", "views.tsx"].includes(path))]) {
+    for (const file of ["LICENSE", ...readdirSync(source).filter(path => path.endsWith(".ts") || ["components.tsx", "plots.tsx", "views.tsx", "figures.tsx"].includes(path))]) {
       copyFileSync(resolve(file === "LICENSE" ? root : source, file), resolve(target, file));
       files[folder + "/" + file] = "";
     }

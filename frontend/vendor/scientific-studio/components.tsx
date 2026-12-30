@@ -1595,6 +1595,12 @@ export function PlaneControl({ normal, set }: { normal?: PlaneNormal; set: (n?: 
               />
             ))}
           </div>
+          <div role="group" aria-label="Section orientation" style={{display:"flex",gap:4,flexWrap:"wrap",marginBlock:6}}>
+            {(["YZ","XZ","XY","Diagonal"] as const).map((name,i)=>
+              <button type="button" key={name} onClick={()=>set(i===3?[1/Math.sqrt(3),1/Math.sqrt(3),1/Math.sqrt(3)]:
+                [Number(i===0),Number(i===1),Number(i===2)])}>{name}</button>)}
+            <button type="button" onClick={()=>set([-normal[0],-normal[1],-normal[2]])}>Reverse normal</button>
+          </div>
           <small>{length ? "Normal x, y, z · drag the position slider" : "Enter a nonzero normal to update."}</small>
         </>
       )}

@@ -312,4 +312,4 @@ export const palettes = {
 export type Palette = keyof typeof palettes;
 export * from "./view";
 
-export { measureCurve } from "./measurements";
+export { measureCurve, fitInterval } from "./measurements";

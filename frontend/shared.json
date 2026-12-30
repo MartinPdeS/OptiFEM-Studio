@@ -1,26 +1,28 @@
 {
   "Scientific-Renderer": {
-    "version": "0.5.2",
+    "version": "0.6.0",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-renderer/camera.ts": "38cf2fc19a119874322090d53162e6470859c7b9ea179474a7aeeac57e318afc",
-      "vendor/scientific-renderer/grid.ts": "ec908b28674d3f39009f03120a6bb1f3f8a3c855449248bea5953f24de9fbd23",
+      "vendor/scientific-renderer/grid.ts": "fa078a698e81079a4b37e112bb9b7676e56b8187042819a49b5bd2c3cd8609b0",
       "vendor/scientific-renderer/index.ts": "e9f6b839747f45797e08c8ae99af913f19c17c42cf7eeac1d539d12f52a0ccab",
       "vendor/scientific-renderer/layers.ts": "9df2177219edf8595882459b0d381360982f0b23189b780166be47210bcad7ce",
       "vendor/scientific-renderer/scale.ts": "99a0a59590d4f8045c23373effdbeafa9a3650c9c8750ad6958baacfe2481bcb"
     }
   },
   "Scientific-Studio": {
-    "version": "0.5.0",
+    "version": "0.6.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "48712b9112a997c808f7b271ea2b1637977e3bd497bf8bdce258a441be9cda65",
+      "vendor/scientific-studio/components.tsx": "85f3ad7adf15fff6704011273d5d3cdd3f5e4ba0e506d81e7cdad99ddd3af5a6",
       "vendor/scientific-studio/design.ts": "7ba01082d6c1934dbd85adb1bca8b29e3355d4c664bc43121cda136be3789b27",
-      "vendor/scientific-studio/index.ts": "bc4ca227a86b728d9c18cd3a49f5296cc066081e74a81e6815a82f59b26a28f3",
-      "vendor/scientific-studio/measurements.ts": "80629674aaf53c9e57bc717cc66cc629d5bcfd067810b1ebf4bbbce5dbcf2020",
-      "vendor/scientific-studio/plots.tsx": "95d47136138ac5d8d846b36de80ececde17f9603dac32d033a566774b30ccfe2",
-      "vendor/scientific-studio/view.ts": "2770bf6ef66a575b636bc6ce97796a4c314d2b31c321cfe5083f37fb51b7a3f4",
-      "vendor/scientific-studio/views.tsx": "bcc2b36337c8f85a67a610a3881fab8256d5826894af1a50afa90e931b0394f6",
+      "vendor/scientific-studio/figures.tsx": "442a822717f2014e608f08feae5298db082c16c53e94ce56ac018eb58d8f5468",
+      "vendor/scientific-studio/index.ts": "949facc467f68d94f74c8f6a0bfecb7fbd19f0b8df79c9ea442aa736b582959b",
+      "vendor/scientific-studio/measurements.ts": "5dc890a490347c6e03bceeae02febb148a38bdf2bf723dbdf9be49fe3752e765",
+      "vendor/scientific-studio/plots.tsx": "2b10f0e7ba41ce7736530df15eadfaed5a7fd00c42be397837cd4a684079ff62",
+      "vendor/scientific-studio/scientific-plot.ts": "19999a52b99f4b720ec4434e8953386b278c70c4b8f9dbfba32a69a92890d17b",
+      "vendor/scientific-studio/view.ts": "733b77c86c0a6c44da4bdb58186c9cbd160d0a7819a6837ef8ff1d06a712e01b",
+      "vendor/scientific-studio/views.tsx": "c45722bfeea7949b64bdd963cf2ab57beb92bc28c8101f88c1468a13a4f5e2dc",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

@@ -75,7 +75,8 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   menu.className="studio-view-menu";
   menu.setAttribute("aria-label","View options");
   root.append(menu);
-  let armed="",pending:Hit|undefined,raf=0,consumed=false;
+  let armed="",raf=0,consumed=false;
+  const pending:Hit[]=[];
   let pinnedOwner:object|undefined,pinnedScope="";
   const status=document.createElement("button");
   status.className="studio-stop-recording";
@@ -83,9 +84,9 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   status.textContent="● Stop recording";
   status.onclick=()=>recorder?.stop();
   let recorder:MediaRecorder|undefined;
-  const pins=new Set<{canvas:HTMLCanvasElement,point:number[],tag:HTMLElement}>();
+  const pins=new Set<{canvas:HTMLCanvasElement,point:number[],tag:HTMLElement,tool:string,unit:string}>();
   function clear(){
-    armed="";pending=undefined;
+    armed="";pending.length=0;
     delete stage.dataset.picking;
     for(const pin of pins)pin.tag.remove();
     pins.clear();
@@ -157,15 +158,28 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       tag.className="studio-view-pin";
       let text=hit.label||hit.point.map(n=>+n.toPrecision(4)).join(", ")+" "+picker.unit;
       if(armed==="Note")text=prompt("Annotation",text)?.trim()||text;
-      if(armed==="Distance" && pending)
-        text=+Math.hypot(...hit.point.map((v,i)=>v-pending!.point[i])).toPrecision(5)+" "+picker.unit;
+      if(armed==="Distance" && pending.length)
+        text=+Math.hypot(...hit.point.map((v,i)=>v-pending[0].point[i])).toPrecision(5)+" "+picker.unit;
+      if(armed==="Angle"){
+        if(pending.length<2)text=pending.length?"B · vertex":"A";
+        else {
+          const a=pending[0].point.map((v,i)=>v-pending[1].point[i]);
+          const b=hit.point.map((v,i)=>v-pending[1].point[i]);
+          const product=Math.hypot(...a)*Math.hypot(...b);
+          const cosine=a.reduce((sum,v,i)=>sum+v*b[i],0)/product;
+          text=Number.isFinite(cosine)?"∠ABC "+(Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI).toFixed(2)+"°":"Undefined angle";
+        }
+      }
       tag.textContent=text;
       pinnedOwner=get().owner;pinnedScope=get().scope;
       root.append(tag);
-      pins.add({canvas,point:hit.point,tag});
+      pins.add({canvas,point:hit.point,tag,tool:armed,unit:picker.unit});
       if(pins.size===1)drawPins();
-      if(armed==="Distance"&&!pending)pending=hit;
-      else {armed="";pending=undefined;delete stage.dataset.picking}
+      if((armed==="Distance"&&!pending.length)||(armed==="Angle"&&pending.length<2)){
+        pending.push(hit);
+        stage.dataset.picking=armed==="Distance"?"Distance endpoint":pending.length===1?"Angle vertex B":"Angle endpoint C";
+      }
+      else {armed="";pending.length=0;delete stage.dataset.picking}
       return;
     }
     finish();start();
@@ -291,10 +305,19 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       library.append(remove);
     }
     if([...stage.querySelectorAll("canvas")].some(c=>pickers.has(c))){
-      for(const tool of ["Probe","Distance","Note"])action(tool,()=>{
-        armed=tool;pending=undefined;stage.dataset.picking=tool;
+      for(const tool of ["Probe","Distance","Angle","Note"])action(tool,()=>{
+        armed=tool;pending.length=0;stage.dataset.picking=tool;
       });
     }
+    if(pins.size)action("Export probe coordinates",()=>{
+      const rows=["Tool,X,Y,Z,Unit,Label"];
+      for(const pin of pins){
+        const [x,y,z]=pin.point;
+        const label=(pin.tag.textContent??"").replaceAll('"','""').replace(/^(?=[=+@-])/,"'");
+        rows.push([pin.tool,x,y,z??"",pin.unit,'"'+label+'"'].join(","));
+      }
+      save(new Blob([rows.join("\r\n")],{type:"text/csv"}),"csv");
+    });
     if(pins.size||armed)action("Clear annotations",clear);
     action("Export PNG",()=>output("png"));
     action("Export SVG",()=>output("svg"));
@@ -306,6 +329,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
     menu.showPopover();
     menu.querySelector("button")?.focus({preventScroll:true});
   }
+  eventHost.addEventListener("studio-view-options",open,{signal});
   eventHost.addEventListener("click",e=>{
     if(stage.clientWidth&&e.shiftKey&&(e.target as Element).closest('[data-axis="iso"]')){
       e.stopPropagation();open();
@@ -319,7 +343,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   document.addEventListener("keydown",e=>{
     if(!stage.clientWidth||!stage.clientHeight||e.ctrlKey||e.metaKey||e.altKey||
        (e.target as Element).closest("input,textarea,select,[contenteditable=true]")||document.querySelector("dialog[open]"))return;
-    if(e.key==="Escape"&&armed){armed="";pending=undefined;delete stage.dataset.picking;return}
+    if(e.key==="Escape"&&armed){armed="";pending.length=0;delete stage.dataset.picking;return}
     if(e.shiftKey&&e.key.toLowerCase()==="v")open();
     else if(!e.shiftKey&&e.key==="f")fit();
     else if(e.key==="["||e.key==="]")step(e.key==="[");

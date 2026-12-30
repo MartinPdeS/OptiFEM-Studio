@@ -14,19 +14,23 @@ export function ViewMenu({
   added,
   change,
   layers,
+  crop,
   children,
 }: {
   added: boolean;
   change: (active: boolean) => void;
   layers: ViewLayer[];
+  crop?: { bounds?: number[]; steps: number; set: (bounds: number[] | undefined, steps: number) => void };
   children?: ReactNode;
 }) {
   const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   return (
     <>
       <button
         type="button"
+        ref={trigger}
         aria-label="Views and layers"
         title="Views and layers"
         popoverTarget={id}
@@ -74,9 +78,69 @@ export function ViewMenu({
             {added ? "Remove second view" : "Add 3D view"}
           </button>
           {added && children}
+          <button
+            type="button"
+            style={{ width: "100%", marginTop: 6 }}
+            onClick={() => {
+              panel.current?.hidePopover();
+              trigger.current?.dispatchEvent(new CustomEvent("studio-view-options", { bubbles: true }));
+            }}
+          >
+            Camera, probes &amp; export
+          </button>
           <div style={{ borderTop: "1px solid var(--line)", margin: "12px 0 6px", paddingTop: 10 }}>
             <b>Layers</b>
           </div>
+          {crop && (
+            <details style={{ marginBottom: 8 }}>
+              <summary style={{ cursor: "pointer" }}>Clipping box &amp; sampling</summary>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!crop.bounds}
+                  onChange={(e) =>
+                    crop.set(e.target.checked ? [0.1, 0.1, 0.1, 0.9, 0.9, 0.9] : undefined, crop.steps)
+                  }
+                />{" "}
+                Crop scalar grid
+              </label>
+              {crop.bounds?.map((v, i) => {
+                const name = "XYZ"[i % 3] + (i < 3 ? " min" : " max");
+                return (
+                  <label
+                    key={i}
+                    style={{ display: "grid", alignItems: "center", gridTemplateColumns: "48px 1fr 38px", gap: 4 }}
+                  >
+                    {name}
+                    <input
+                      aria-label={"Crop " + name}
+                      type="range"
+                      min={i < 3 ? 0 : Math.round(crop.bounds![i - 3] * 100) + 1}
+                      max={i < 3 ? Math.round(crop.bounds![i + 3] * 100) - 1 : 100}
+                      style={{ width: "100%" }}
+                      value={Math.round(100 * v)}
+                      onChange={(e) =>
+                        crop.set(
+                          crop.bounds!.map((n, j) => (j === i ? e.target.valueAsNumber / 100 : n)),
+                          crop.steps,
+                        )
+                      }
+                    />
+                    {Math.round(v * 100)}%
+                  </label>
+                );
+              })}
+              <select
+                aria-label="Ray sampling"
+                value={crop.steps}
+                onChange={(e) => crop.set(crop.bounds, +e.target.value)}
+              >
+                <option value="64">Preview · 64 steps</option>
+                <option value="112">Standard · 112 steps</option>
+                <option value="224">Fine · 224 steps</option>
+              </select>
+            </details>
+          )}
           {layers.map((layer) => (
             <div key={layer.label} style={{ display: "flex", alignItems: "center", minHeight: 30, gap: 8 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, fontSize: 13 }}>

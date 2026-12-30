@@ -1,3 +1,4 @@
+import {FieldLab} from "../vendor/scientific-studio/figures";
 import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
 import { StreamlineControls } from "./StreamlineControls";
@@ -67,6 +68,8 @@ export function VolumeResults({ state }: { state: Props }) {
                 max={max}
               />
             )}
+          {state.canDerive&&state.activeField&&<FieldLab key={run.id+"-"+fieldIndex} fields={[state.activeField,...run.data.fields.filter(f=>f!==state.activeField && f.values.length===state.activeField?.values.length)]}
+            active={state.calculated?.name} apply={field=>{range(false);state.setDerived({base:state.activeField,field})}} reset={()=>{range(false);state.setDerived(undefined)}}/>}
           {state.hasLines && <StreamlineControls
             settings={{source:state.options.probeSeeds && state.probes.length ? "probes" : "domain",
               ...state.options.seeding,density:state.options.density}}

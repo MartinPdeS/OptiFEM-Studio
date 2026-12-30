@@ -1,4 +1,5 @@
-import { measureCurve } from "./measurements";
+import { FigureEditor } from "./figures";
+import { measureCurve, fitInterval } from "./measurements";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export type PlotSeries = {
@@ -15,6 +16,7 @@ export type PlotProps = {
   vertical: string;
   series: PlotSeries[];
   cursor?: number | null;
+  cursorSeries?: number;
   onSample?: (point: PlotSample | null) => void;
   onSelect?: (point: PlotSample) => void;
   accessibleName?: string;
@@ -75,6 +77,7 @@ export function ScientificPlot({
   vertical,
   series,
   cursor,
+  cursorSeries = 0,
   onSample,
   onSelect,
   accessibleName,
@@ -87,10 +90,33 @@ export function ScientificPlot({
   const [showStats, stats] = useState(false);
   const metrics = useMemo(() => (showStats ? series.map((s) => measureCurve(s.x, s.y)) : []), [showStats, series]);
   const [log, setLog] = useState(false);
+  const [editor, editFigure] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const [expanded, expand] = useState(false);
+  useLayoutEffect(() => {
+    const sync = () => expand(document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const settings = useRef<HTMLDialogElement>(null);
+  const [logX, setLogX] = useState(false);
+  const [boxMode, setBoxMode] = useState(false);
+  const [box, setBox] = useState<Domain>();
+  const [grid, setGrid] = useState(true);
+  const [markers, setMarkers] = useState("Auto");
+  const [weight, setWeight] = useState(2);
+  const [resolution, setResolution] = useState(3);
+  const [paper, setPaper] = useState("Screen");
+  const [fitLine, setFitLine] = useState(false);
   const [windowed, zoom] = useState<Domain>();
   const [hover, point] = useState<PlotSample | null>(null);
   const [pins, pin] = useState<PlotSample[]>([]);
-  const drag = useRef<{ x: number; y: number; range: Domain; moved: boolean } | null>(null);
+  const interval = useMemo(() => {
+    if (pins.length !== 2 || pins[0].series !== pins[1].series) return null;
+    const trace = series[pins[0].series];
+    return trace && fitInterval(trace.x, trace.y, pins[0].index, pins[1].index);
+  }, [series, pins]);
+  const drag = useRef<{ box: boolean; x: number; y: number; range: Domain; moved: boolean } | null>(null);
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       const { width: w, height: h } = entry.contentRect;
@@ -104,24 +130,30 @@ export function ScientificPlot({
     point(null);
     pin([]);
     hide([]);
+    setLogX(false);
     setLog(false);
   }, [series]);
-  const { bounds, positive } = useMemo(() => {
+  const { bounds, positive, positiveX, ordered } = useMemo(() => {
+    const ordered = series.map(() => true);
     let a = Infinity,
       b = -Infinity,
       c = Infinity,
       d = -Infinity,
+      positiveX = true,
       positive = true;
     series.forEach(({ x, y }, s) => {
       if (hidden.includes(s)) return;
       for (let i = 0; i < x.length; i++) {
+        if (!Number.isFinite(x[i]) || (i > 0 && x[i] < x[i - 1])) ordered[s] = false;
         const v = y[i];
         if (v == null || !Number.isFinite(v) || !Number.isFinite(x[i])) continue;
+        if (x[i] <= 0) positiveX = false;
         if (v <= 0) positive = false;
-        if (log && v <= 0) continue;
+        if ((logX && x[i] <= 0) || (log && v <= 0)) continue;
         const value = log ? Math.log10(v) : v;
-        a = Math.min(a, x[i]);
-        b = Math.max(b, x[i]);
+        const u = logX ? Math.log10(x[i]) : x[i];
+        a = Math.min(a, u);
+        b = Math.max(b, u);
         c = Math.min(c, value);
         d = Math.max(d, value);
       }
@@ -132,27 +164,28 @@ export function ScientificPlot({
       b += pad;
     }
     const pad = (d - c) * 0.055 || Math.abs(c) * 0.05 || 1;
-    return { bounds: [a, b, c - pad, d + pad] as Domain, positive };
-  }, [series, hidden, log]);
+    return { bounds: [a, b, c - pad, d + pad] as Domain, positive, positiveX, ordered };
+  }, [series, hidden, log, logX]);
   const domain = windowed ?? bounds;
   const [a, b, c, d] = domain;
+  const limits = domain.map((n, i) => ((i < 2 ? logX : log) ? 10 ** n : n));
   const left = 66,
     top = 21,
     w = width - left - 29,
     h = height - top - 37;
-  const X = (x: number) => left + (w * (x - a)) / (b - a);
+  const X = (x: number) => left + (w * ((logX ? Math.log10(x) : x) - a)) / (b - a);
   const Y = (y: number) => top + (h * (d - (log ? Math.log10(y) : y))) / (d - c);
   const traces = useMemo(
     () =>
       series.map(({ x, y, style }, i) => (hidden.includes(i) || style === "points" ? "" : plotPath(x, y, X, Y))),
-    [series, hidden, log, a, b, c, d, w, h],
+    [series, hidden, log, logX, a, b, c, d, w, h],
   );
   const available = Number.isFinite(bounds[0]);
-  const external = cursor == null || hidden.includes(0) ? null : series[0]?.y[cursor];
+  const external = cursor == null || hidden.includes(cursorSeries) ? null : series[cursorSeries]?.y[cursor];
   const active =
     hover ??
     (cursor != null && external != null && Number.isFinite(external)
-      ? { series: 0, index: cursor, x: series[0].x[cursor], y: external }
+      ? { series: cursorSeries, index: cursor, x: series[cursorSeries].x[cursor], y: external }
       : null);
   const changeZoom = (scale: number, fx = 0.5, fy = 0.5) => {
     if (!available) return;
@@ -189,37 +222,68 @@ export function ScientificPlot({
       distance = Infinity;
     series.forEach(({ x, y }, s) => {
       if (hidden.includes(s)) return;
-      for (let i = 0; i < x.length; i++) {
-        const v = y[i];
-        if (v == null) continue;
-        const u = X(x[i]),
-          t = Y(v);
-        if (u < left || u > left + w || t < top || t > top + h) continue;
-        const delta = (px - u) ** 2 + (py - t) ** 2;
-        if (delta < distance) {
-          distance = delta;
-          best = { series: s, index: i, x: x[i], y: v };
+      let lo = 0,
+        hi = x.length;
+      if (ordered[s]) {
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (X(x[mid]) < px) lo = mid + 1;
+          else hi = mid;
+        }
+      }
+      // Walk outwards on sorted data. Horizontal distance bounds the full
+      // screen-space distance, including for nonuniform and logarithmic axes.
+      for (const step of ordered[s] ? [-1, 1] : [1]) {
+        for (let i = step < 0 ? lo - 1 : lo; i >= 0 && i < x.length; i += step) {
+          const u = X(x[i]),
+            dx = (px - u) ** 2;
+          if (ordered[s] && (dx > distance || (step < 0 ? u < left : u > left + w))) break;
+          const v = y[i];
+          if (v == null || u < left || u > left + w) continue;
+          const t = Y(v);
+          if (t < top || t > top + h) continue;
+          const delta = dx + (py - t) ** 2;
+          if (delta < distance) {
+            distance = delta;
+            best = { series: s, index: i, x: x[i], y: v };
+          }
         }
       }
     });
     return best;
   };
+  const fitPath = useMemo(() => {
+    if (!fitLine || !interval) return "";
+    const x = Array.from({ length: 65 }, (_, i) => pins[0].x + ((pins[1].x - pins[0].x) * i) / 64);
+    return plotPath(x, x.map(interval.predict), X, Y);
+  }, [fitLine, interval, pins, a, b, c, d, log, logX, w, h]);
   const ticks = width < 380 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
   const exportImage = async (png: boolean) => {
     const copy = svg.current!.cloneNode(true) as SVGSVGElement;
     copy.querySelector("[data-hover]")?.remove();
-    const ink = getComputedStyle(svg.current!).color;
+    const ink = paper === "Screen" ? getComputedStyle(svg.current!).color : "#17212c";
     copy.setAttribute("color", ink);
     copy.style.cssText = "font:12px system-ui;color:" + ink;
     const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     background.setAttribute("width", "100%");
     background.setAttribute("height", "100%");
     let parent: HTMLElement | null = svg.current!.parentElement;
-    while (parent && getComputedStyle(parent).backgroundColor === "rgba(0, 0, 0, 0)") parent = parent.parentElement;
+    while (parent && getComputedStyle(parent).backgroundColor === "rgba(0, 0, 0, 0)")
+      parent = parent.parentElement;
     background.setAttribute("fill", parent ? getComputedStyle(parent).backgroundColor : "#fff");
-    copy.prepend(background);
+    if (paper === "White") background.setAttribute("fill", "#fff");
+    if (paper !== "Transparent") copy.prepend(background);
+    copy.querySelector("[data-box]")?.remove();
     const visible = series.map((s, i) => ({ ...s, i })).filter((s) => !hidden.includes(s.i));
-    const total = height + visible.length * 19;
+    const total = height + (visible.length + (fitPath ? 1 : 0)) * 19;
+    if (fitPath && interval) {
+      const key = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      key.setAttribute("x", "12");
+      key.setAttribute("y", String(total - 5));
+      key.textContent =
+        "┄ A–B fit · slope " + label(interval.slope) + (interval.r2 == null ? "" : " · R² " + label(interval.r2));
+      copy.append(key);
+    }
     copy.setAttribute("width", String(width));
     copy.setAttribute("height", String(total));
     copy.setAttribute("viewBox", "0 0 " + width + " " + total);
@@ -238,8 +302,8 @@ export function ScientificPlot({
     try {
       await image.decode();
       const canvas = document.createElement("canvas");
-      canvas.width = width * 3;
-      canvas.height = total * 3;
+      canvas.width = width * resolution;
+      canvas.height = total * resolution;
       canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((file) => {
         if (file) download(file, filename + ".png");
@@ -251,7 +315,9 @@ export function ScientificPlot({
   return (
     <div
       className="scientific-plot"
+      ref={panel}
       style={{
+        ...(expanded ? { background: "var(--panel,#202832)", padding: 20, boxSizing: "border-box" as const } : {}),
         height: "100%",
         minWidth: 0,
         display: "grid",
@@ -275,6 +341,7 @@ export function ScientificPlot({
             onClick={() => {
               hide((old) => (old.includes(i) ? old.filter((k) => k !== i) : [...old, i]));
               zoom(undefined);
+              setLogX(false);
               setLog(false);
               pin([]);
               sample(null);
@@ -283,7 +350,36 @@ export function ScientificPlot({
             {s.name}
           </button>
         ))}
+        <button type="button" onClick={() => editFigure(true)}>
+          Figure editor
+        </button>
         <span style={{ flex: 1 }} />
+        {typeof document !== "undefined" && document.fullscreenEnabled && (
+          <button
+            type="button"
+            aria-label={expanded ? "Exit full plot" : "Expand plot"}
+            title="Fullscreen plot"
+            onClick={() => (expanded ? document.exitFullscreen() : panel.current?.requestFullscreen())}
+          >
+            {expanded ? "Exit" : "⛶"}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={!available}
+          aria-label="Plot axes and appearance"
+          onClick={() => settings.current?.showModal()}
+        >
+          Axes
+        </button>
+        <button
+          type="button"
+          aria-pressed={boxMode}
+          onClick={() => setBoxMode(!boxMode)}
+          title="Drag to zoom a region. Shift-drag also works in pan mode."
+        >
+          Box zoom
+        </button>
         <button type="button" aria-label="Zoom plot in" onClick={() => changeZoom(0.7)}>
           +
         </button>
@@ -335,6 +431,133 @@ export function ScientificPlot({
           CSV
         </button>
       </div>
+      {editor && (
+        <FigureEditor
+          series={series}
+          horizontal={horizontal}
+          vertical={vertical}
+          close={() => editFigure(false)}
+        />
+      )}
+      <dialog
+        ref={settings}
+        onClose={(e) => {
+          e.currentTarget.querySelector("form")?.reset();
+          e.currentTarget.querySelectorAll("input").forEach((i) => i.setCustomValidity(""));
+        }}
+        aria-label="Plot axes and appearance"
+        style={{
+          background: "var(--panel,#202832)",
+          color: "inherit",
+          border: "1px solid var(--line,#667)",
+          borderRadius: 12,
+          width: "min(360px,92vw)",
+          padding: 18,
+          maxHeight: "90vh",
+          overflow: "auto",
+        }}
+      >
+        <form
+          key={limits.join() + logX + log}
+          style={{ display: "grid", gap: 12, fontSize: 13 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const values = new FormData(form);
+            const lx = values.has("logX"),
+              ly = values.has("logY");
+            const next = limits.map((_, i) => Number(values.get("limit" + i))) as Domain;
+            for (const i of [0, 2]) {
+              const scale = i === 0 ? lx : ly;
+              const input = form.elements.namedItem("limit" + i) as HTMLInputElement;
+              if (scale && next[i] <= 0) {
+                input.setCustomValidity("Use a positive minimum for a log axis.");
+                input.reportValidity();
+                return;
+              }
+              if (scale) {
+                next[i] = Math.log10(next[i]);
+                next[i + 1] = Math.log10(next[i + 1]);
+              }
+              if (!(next[i + 1] > next[i]) || !Number.isFinite(next[i + 1] - next[i])) {
+                input.setCustomValidity("Choose a finite range with minimum below maximum.");
+                input.reportValidity();
+                return;
+              }
+            }
+            setLogX(lx);
+            setLog(ly);
+            zoom(next);
+            setGrid(values.has("grid"));
+            setWeight(Number(values.get("weight")));
+            setMarkers(String(values.get("markers")));
+            setResolution(Number(values.get("resolution")));
+            setPaper(String(values.get("paper")));
+            settings.current?.close();
+          }}
+          onInput={(e) => e.currentTarget.querySelectorAll("input").forEach((i) => i.setCustomValidity(""))}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <strong>Axes &amp; appearance</strong>
+            <button type="button" aria-label="Close axes" onClick={() => settings.current?.close()}>
+              ×
+            </button>
+          </div>
+          {["X", "Y"].map((axis, i) => (
+            <div key={axis} style={{ display: "grid", gap: 6, gridTemplateColumns: "1fr 1fr" }}>
+              <b>{axis} range</b>
+              <label
+                style={{ display: "flex", alignItems: "center", gap: 6 }}
+                title="Log axes require positive samples"
+              >
+                <input
+                  name={"log" + axis}
+                  type="checkbox"
+                  disabled={i ? !positive : !positiveX}
+                  defaultChecked={i ? log : logX}
+                />{" "}
+                Log {axis}
+              </label>
+              {["minimum", "maximum"].map((side, j) => (
+                <input
+                  key={side}
+                  aria-label={axis + " " + side}
+                  type="number"
+                  step="any"
+                  required
+                  style={{ minWidth: 0, width: "100%" }}
+                  name={"limit" + (2 * i + j)}
+                  defaultValue={Number(limits[2 * i + j].toPrecision(14))}
+                />
+              ))}
+            </div>
+          ))}
+          <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input type="checkbox" name="grid" defaultChecked={grid} /> Grid lines
+          </label>
+          {(
+            [
+              ["Line width", "weight", weight, [1, 1.5, 2, 3, 4]],
+              ["Markers", "markers", markers, ["Auto", "Show", "Hide"]],
+              ["Export background", "paper", paper, ["Screen", "White", "Transparent"]],
+              ["PNG scale", "resolution", resolution, [1, 2, 3, 4]],
+            ] as const
+          ).map(([name, key, value, options]) => (
+            <label key={key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              {name}
+              <select name={key} defaultValue={value}>
+                {options.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                    {key === "resolution" ? "×" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <button type="submit">Apply settings</button>
+        </form>
+      </dialog>
       <svg
         ref={svg}
         role="img"
@@ -351,9 +574,12 @@ export function ScientificPlot({
           cursor: "crosshair",
           fontSize: 11,
         }}
+        onDoubleClick={() => zoom(undefined)}
         onBlur={() => sample(null)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
+            setBox(undefined);
+            drag.current = null;
             pin([]);
             sample(null);
             zoom(undefined);
@@ -384,7 +610,7 @@ export function ScientificPlot({
         onPointerDown={(e) => {
           if (e.button !== 0 || !available) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, range: domain, moved: false };
+          drag.current = { box: boxMode || e.shiftKey, x: e.clientX, y: e.clientY, range: domain, moved: false };
         }}
         onPointerMove={(e) => {
           const start = drag.current;
@@ -393,6 +619,13 @@ export function ScientificPlot({
               dy = e.clientY - start.y;
             if (!start.moved && Math.hypot(dx, dy) < 4) return;
             start.moved = true;
+            if (start.box) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const px = (v: number) => Math.max(left, Math.min(left + w, v - rect.left));
+              const py = (v: number) => Math.max(top, Math.min(top + h, v - rect.top));
+              setBox([px(start.x), px(e.clientX), py(start.y), py(e.clientY)]);
+              return;
+            }
             const [l, r, u, v] = start.range;
             zoom([l - (dx * (r - l)) / w, r - (dx * (r - l)) / w, u + (dy * (v - u)) / h, v + (dy * (v - u)) / h]);
             return;
@@ -401,6 +634,21 @@ export function ScientificPlot({
           sample(nearest(e.clientX - rect.left, e.clientY - rect.top));
         }}
         onPointerUp={(e) => {
+          if (drag.current?.box && box) {
+            const [x0, x1, y0, y1] = box;
+            const x = (p: number) => a + ((p - left) / w) * (b - a);
+            const y = (p: number) => d - ((p - top) / h) * (d - c);
+            const across = Math.abs(x1 - x0) > 5,
+              down = Math.abs(y1 - y0) > 5;
+            const next: Domain = [
+              across ? x(Math.min(x0, x1)) : a,
+              across ? x(Math.max(x0, x1)) : b,
+              down ? y(Math.max(y0, y1)) : c,
+              down ? y(Math.min(y0, y1)) : d,
+            ];
+            if (next[0] < next[1] && next[2] < next[3]) zoom(next);
+            setBox(undefined);
+          }
           if (drag.current && !drag.current.moved) {
             const rect = e.currentTarget.getBoundingClientRect();
             const hit = nearest(e.clientX - rect.left, e.clientY - rect.top);
@@ -412,6 +660,7 @@ export function ScientificPlot({
           drag.current = null;
         }}
         onPointerCancel={() => {
+          setBox(undefined);
           drag.current = null;
           sample(null);
         }}
@@ -423,6 +672,7 @@ export function ScientificPlot({
         </text>
         <text x={left + w / 2} y={height - 3} textAnchor="middle">
           {horizontal}
+          {logX ? " · log₁₀" : ""}
         </text>
         {!available ? (
           <text x="50%" y="50%" textAnchor="middle">
@@ -439,11 +689,11 @@ export function ScientificPlot({
               <g key={t}>
                 <path
                   stroke="currentColor"
-                  opacity=".16"
+                  opacity={grid ? ".16" : "0"}
                   d={`M${left + t * w},${top}v${h}M${left},${top + (1 - t) * h}h${w}`}
                 />
                 <text x={left + t * w} y={height - 20} textAnchor="middle">
-                  {label(a + t * (b - a))}
+                  {label(logX ? 10 ** (a + t * (b - a)) : a + t * (b - a))}
                 </text>
                 <text x={left - 6} y={top + (1 - t) * h + 4} textAnchor="end">
                   {label(log ? 10 ** (c + t * (d - c)) : c + t * (d - c))}
@@ -459,10 +709,12 @@ export function ScientificPlot({
                         d={traces[i]}
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2"
+                        strokeWidth={weight}
                         strokeDasharray={s.dashed ? "5 4" : undefined}
                       />
-                      {(s.x.length <= 100 || s.style === "points" || s.style === "both") &&
+                      {(s.style === "points" ||
+                        markers === "Show" ||
+                        (markers === "Auto" && (s.style === "both" || (s.style == null && s.x.length <= 100)))) &&
                         Array.from(s.x, (x, j) => {
                           const v = s.y[j];
                           return v != null && Number.isFinite(X(x)) && Number.isFinite(Y(v)) ? (
@@ -472,9 +724,39 @@ export function ScientificPlot({
                     </g>
                   ),
               )}
+              {box && (
+                <rect
+                  data-box=""
+                  x={Math.min(box[0], box[1])}
+                  y={Math.min(box[2], box[3])}
+                  width={Math.abs(box[1] - box[0])}
+                  height={Math.abs(box[3] - box[2])}
+                  fill="#459af5"
+                  fillOpacity=".18"
+                  stroke="#459af5"
+                />
+              )}
+              {fitPath && (
+                <path
+                  aria-label="Linear fit"
+                  d={fitPath}
+                  stroke="currentColor"
+                  fill="none"
+                  strokeWidth="2"
+                  strokeDasharray="6 3"
+                />
+              )}
               {pins.map((p, i) => (
                 <g key={i}>
-                  <line x1={X(p.x)} x2={X(p.x)} y1={top} y2={top + h} stroke="currentColor" strokeDasharray="3 3" />
+                  <circle cx={X(p.x)} cy={Y(p.y)} r="4" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <line
+                    x1={X(p.x)}
+                    x2={X(p.x)}
+                    y1={top}
+                    y2={top + h}
+                    stroke="currentColor"
+                    strokeDasharray="3 3"
+                  />
                   <text x={X(p.x) + (i ? -4 : 4)} textAnchor={i ? "end" : "start"} y={top + 12 + i * 13}>
                     {i ? "B" : "A"}
                   </text>
@@ -499,6 +781,8 @@ export function ScientificPlot({
           display: "flex",
           alignItems: "center",
           minHeight: 22,
+          flexWrap: "wrap",
+          maxHeight: 76,
           fontSize: 12,
           fontVariantNumeric: "tabular-nums",
           gap: 8,
@@ -521,12 +805,16 @@ export function ScientificPlot({
                 </span>
               ),
           )
-        ) : active ? (
+        ) : active && pins.length < 2 ? (
           <span>
             {series[active.series]?.name} · {label(active.x)} , {label(active.y)}
           </span>
         ) : !pins.length ? (
-          "Drag to pan · Click two samples to measure"
+          boxMode ? (
+            "Drag a box to zoom · Double-click to fit"
+          ) : (
+            "Drag to pan · Shift-drag to zoom · Click two samples to measure"
+          )
         ) : null}
         {pins.map((p, i) => (
           <span key={i}>
@@ -537,6 +825,45 @@ export function ScientificPlot({
           <b>
             Δx {label(pins[1].x - pins[0].x)} · Δy {label(pins[1].y - pins[0].y)}
           </b>
+        )}
+        {interval && (
+          <>
+            <button type="button" aria-pressed={fitLine} onClick={() => setFitLine(!fitLine)}>
+              Linear fit
+            </button>
+            <button
+              type="button"
+              title="Selected samples, fitted values and residuals"
+              onClick={() => {
+                const trace = series[pins[0].series];
+                const first = Math.min(pins[0].index, pins[1].index);
+                const rows = [
+                  ["Series", horizontal, vertical, "Linear fit (" + vertical + ")", "Residual (" + vertical + ")"]
+                    .map(quoted)
+                    .join(","),
+                ];
+                for (let i = first; i < first + interval.count; i++) {
+                  const x = trace.x[i],
+                    y = trace.y[i]!,
+                    predicted = interval.predict(x);
+                  rows.push([quoted(trace.name), x, y, predicted, y - predicted].join(","));
+                }
+                download(new Blob([rows.join("\r\n")], { type: "text/csv" }), filename + "-interval.csv");
+              }}
+            >
+              A–B CSV
+            </button>
+            <span title="Trapezoidal integral and unweighted least squares on original samples between cursors">
+              A–B · {interval.count} samples · Area {label(interval.area)} · Mean {label(interval.mean)}
+              {fitLine && (
+                <>
+                  {" "}
+                  · Slope {label(interval.slope)}
+                  {interval.r2 != null && " · R² " + label(interval.r2)}
+                </>
+              )}
+            </span>
+          </>
         )}
         {!!pins.length && (
           <button type="button" onClick={() => pin([])}>
