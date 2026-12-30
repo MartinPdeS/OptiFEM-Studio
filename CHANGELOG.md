@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-30
+
 - Keep one 3D view by default and add an optional comparison camera, layer controls and interactive profile and time plots.
 
 - Inspect STEP contacts, gaps and sizing limits before meshing and apply assembly fitting settings.
@@ -479,7 +481,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.43.0...HEAD
+[0.43.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.43.0
 [0.42.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.2
 [0.42.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.1
 [0.42.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.0
