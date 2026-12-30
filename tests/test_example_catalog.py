@@ -562,3 +562,22 @@ def test_dc_bridge_balance():
             pad = (abs(centers[:, 0]) < 80) & (abs(centers[:, 1] - y) < 40)
             assert potential[pad].mean() == pytest.approx(volts, abs=0.002)
         assert result["currentImbalance"] < 1e-5
+
+
+def test_inverter_temperature_bounds():
+    """Positive heating with a uniform sink must not cool the substrate below 333.15 K."""
+    from optifem_studio.execution import Model
+
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
+    model = catalog["SiC traction inverter module"]["model"]
+    run = Model(project=model).solve()
+    assert run.data["timeline"]["ranges"][0][0] >= 333.15 - 1e-6
+    balance = run.data["physicalChecks"]["Transient heat balance"]
+    assert balance["source"] == pytest.approx(54)
+    assert balance["stored"] == pytest.approx(54 + balance["thermostat"])
+    assert run.verify()["passed"]
+    model["transient"]["lumped"] = False
+    original = Model(project=model).solve()
+    assert not original.verify()["passed"]
+    dip = original.data["physicalChecks"]["Temperature undershoot"]
+    assert dip["value"] > 2 and dip["step"] > 1 and len(dip["locationUm"]) == 3

@@ -5,6 +5,7 @@ import numpy as np
 from OptiFEM import AffineElements
 from OptiFEM.mixed import ConstrainedSystem
 from .builder import _number
+from .physical_checks import HeatChecks, capacity_rate
 from .storage import destination
 from .limits import HISTORY_SAMPLES
 
@@ -34,7 +35,7 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
     tuple
         Nodal temperature history in K, final cell heat flux in W/m²,
         final DC solution, maximum free-node residual in W and maximum
-        number of nonlinear iterations per step and final material fields, and temperature extrema in K.
+        number of nonlinear iterations per step and final material fields, temperature extrema in K and full-mesh checks.
     """
     settings = project["transient"]
     steps = settings["steps"]
@@ -84,7 +85,9 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
         store.append("history-0", 0.0, history[0, keep], unit="K")
     free = np.ones(len(space.points), dtype=bool)
     free[problem.dofs] = False
-    mass_rate = problem.mass * (1 / dt)
+    lumped = settings.get("lumped", False)
+    mass_rate = capacity_rate(problem.mass, dt, lumped)
+    checks = HeatChecks(initial=history[0], source=heat.source, electric=dc is not None)
     prepared = None
     residual = 0.0
     worst = 0
@@ -105,7 +108,7 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
                     temperature=delta + 293.15, previous=old, time=step * dt, **laws
                 )
                 conductivity *= multiplier
-                mass_rate = space.mass(coefficient=(capacity + extra) / dt)
+                mass_rate = capacity_rate(space.mass(coefficient=capacity + extra), dt, lumped)
                 base = mass_rate @ previous + problem.load
             if np.any(conductivity <= 0):
                 raise ValueError("Thermal conductivity became nonpositive. Check material slopes.")
@@ -131,6 +134,9 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
             trial = trial + 0.8 * (state.values - trial)
         else:
             raise ValueError("Temperature feedback failed to converge. Use a smaller time step.")
+        checks.update(step=step, state=state, previous=previous, mass_rate=mass_rate,
+                      power=problem.load if dc is None else problem.load + joule_load,
+                      fixed=problem.dofs, points=space.points)
         history[step if store is None else 0] = state.values
         extrema = [min(extrema[0], float(state.values.min())), max(extrema[1], float(state.values.max()))]
         if store is not None:
@@ -145,4 +151,4 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
         active = np.array(["transition" in m for m in media])[labels]
         properties = {"Conductivity": ("W/m K", conductivity), "Liquid fraction": ("1", np.where(active, phase, 0))}
     flux = -conductivity[:, None] * basis.gradient(values=history[-1])
-    return history, flux, current, residual, worst, properties, extrema
+    return history, flux, current, residual, worst, properties, extrema, checks.report

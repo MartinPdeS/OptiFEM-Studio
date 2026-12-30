@@ -486,3 +486,36 @@ with the output dual. The engine transposes the nodal transfers, including
 the mass weights for conservative links. This path supports real steady
 feedback. It excludes time histories and complex fields. See
 ``tests/test_integrated.py`` in OptiFEM for the cross-mesh example.
+
+Inspect physical bounds and conservation
+-----------------------------------------
+
+Open **Checks** after solving. For 2D and 3D transient heat with fixed or
+insulated boundaries, Studio checks every nodal temperature before reducing
+the output to visible samples. Nonnegative heating cannot lower the
+temperature below the initial and prescribed minimum. With nonpositive
+sources and no electrical heating the corresponding upper bound applies.
+A violation above 10⁻⁶ K triggers review. Inspect the reported step and
+position. In 2D, applied flux or film conditions disable these checks.
+
+**Heat balance** shows the step with the largest relative imbalance.
+The storage rate uses the capacity matrix applied to the temperature
+increment divided by the time step. Compare it with the applied source
+and the signed reactions at fixed nodes. Positive reactions heat the
+domain. The units are W/m in 2D and W in 3D. A discrepancy above 1%
+triggers review. The calculation uses the discrete effective capacity
+for transition models. It does not independently validate a material law.
+
+Try the **SiC traction inverter module**. Under **Heat capacity**, compare
+**Lumped** with **Consistent** in the 3D solver settings. In 2D the same
+choice is under **Physics → Initial temperature**. Lumping places the
+row sums of the linear element capacity matrix on the diagonal. It can
+reduce nonphysical excursions without clipping temperatures. Compare the
+peak on refined meshes and repeat with smaller time steps.
+
+For DC conduction and electrostatics with prescribed potentials and
+no imposed electrical flux, Studio compares terminal reaction work
+with the field integral. In electrostatics these quantities equal twice
+the stored energy. It also checks the nodal potential against the
+electrode range. Review outliers near interfaces and contacts. These
+tests complement mesh convergence and independent measurements.

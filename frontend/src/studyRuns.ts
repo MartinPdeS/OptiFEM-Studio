@@ -382,12 +382,14 @@ export function enqueue(
       if (
         previous &&
         previous.count &&
-        (!previous.runtime.engine ||
+        (!previous.runtime.fingerprint ||
+          previous.runtime.fingerprint !== runtime.fingerprint ||
+          !previous.runtime.engine ||
           !previous.runtime.studio ||
           Object.entries(previous.runtime).some(([key, value]) => runtime[key] !== value))
       )
-        throw Error("Solver versions could not be matched. Start a new run.");
-      if (plan.reuse && runtime.engine && runtime.studio && !run.memoryOnly) {
+        throw Error("Solver environment changed or could not be verified. Start a new run.");
+      if (plan.reuse && runtime.fingerprint && runtime.engine && runtime.studio && !run.memoryOnly) {
         const spec = identity(plan);
         const candidate = (await runs()).find(
           (r) =>

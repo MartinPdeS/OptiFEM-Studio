@@ -23,7 +23,7 @@ export function projectView(data: StudyData, views: StudyView[]): StudyData {
   const fieldNames = data.fieldNames ?? data.fields.map(f => f.name);
   const names = new Set(views.filter(v => v.mode === "Field").map(v => v.field || primaryField));
   const {labels, peakBytes, currentImbalance, chargeImbalance, heatImbalance, boundaryError, scaledResidual} = data;
-  const shared = {profile:data.profile, verification:data.verification, primaryField, fieldNames, labels, peakBytes, currentImbalance, chargeImbalance,
+  const shared = {physicalChecks:data.physicalChecks, profile:data.profile, verification:data.verification, primaryField, fieldNames, labels, peakBytes, currentImbalance, chargeImbalance,
     heatImbalance, boundaryError, scaledResidual};
   if ("volumes" in data) {
     const {meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds} = data;

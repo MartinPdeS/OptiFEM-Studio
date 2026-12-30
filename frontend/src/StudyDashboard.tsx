@@ -1697,9 +1697,8 @@ export function Report({
         {run && (
           <p>
             {new Date(run.started).toISOString()} ·{" "}
-            {Object.entries(run.runtime)
-              .map(([k, v]) => k + " " + v)
-              .join(" · ")}
+            Studio {run.runtime.studio} · OptiFEM {run.runtime.engine} · Python {run.runtime.python}
+            {run.runtime.fingerprint && <> · Environment {run.runtime.fingerprint.slice(0,12)}</>}
           </p>
         )}
         <p>

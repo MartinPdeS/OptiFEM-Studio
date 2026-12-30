@@ -195,3 +195,27 @@ def test_eight_equations(model):
     assert len(result["fields"]) == 8
     for field in result["fields"]:
         np.testing.assert_allclose(field["values"], result["fields"][0]["values"])
+
+
+@pytest.mark.parametrize("method", ["anderson", "segregated"])
+def test_feedback_graph(model, method):
+    """Reproduce the full mixed solve with two-way heat transfer and a regional link."""
+    hot = model["equations"][0]
+    hot.update(name="state", reaction=1e12, coupling=[0, -1e12], source=2e12)
+    hot["regions"]["0"] = dict(diffusion=2, reaction=1e12, source=2e12, coupling=[0, -8e11])
+    cold = deepcopy(hot)
+    cold.update(name="coolant", regions={}, coupling=[-1e12, 0], source=0, reaction=2e12)
+    cold["faces"] = [dict(kind="flux", value=0) for _ in cold["faces"]]
+    model["equations"].append(cold)
+    reference = calculate(project=model, solve=True)
+    hot["iteration"] = dict(method=method, tolerance=1e-10, iterations=80, relaxation=1)
+    result = calculate(project=model, solve=True)
+    for expected, actual in zip(reference["fields"][:2], result["fields"][:2], strict=True):
+        np.testing.assert_allclose(actual["values"], expected["values"], atol=1e-9)
+    metrics = {k:float(v) for k,v in result["metrics"]}
+    assert 1 < metrics["Field iterations"] <= 80
+    assert metrics["Worst normalized field defect"] <= 1
+    assert metrics["Relative residual"] < 1e-8
+    hot["iteration"]["iterations"] = 201
+    with pytest.raises(ValueError, match="iterations"):
+        calculate(project=model, solve=True)

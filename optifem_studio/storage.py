@@ -2,11 +2,10 @@
 
 from contextvars import ContextVar
 from pathlib import Path
-import platform
 import numpy as np
 import OptiFEM
 
-from ._version import __version__
+from .environment import runtime_manifest
 from ._formats import BINARY
 
 destination = ContextVar("studio_binary_result", default=None)
@@ -67,7 +66,7 @@ def save_result(result, store):
             model=result.model,
             inputs=result.source.inputs(),
             study=result.study.definition(),
-            runtime=dict(engine=OptiFEM.__version__, studio=__version__, python=platform.python_version()),
+            runtime=result.runtime,
             observables=result.observables,
             fields=fields,
             verification=result.verify(),
@@ -90,8 +89,7 @@ def run_to(model, path, *, study, resume=False, progress=None):
                 or record.get("schema") != BINARY
                 or record.get("inputs") != model.inputs()
                 or record.get("study") != study.definition()
-                or record.get("runtime")
-                != dict(engine=OptiFEM.__version__, studio=__version__, python=platform.python_version())
+                or record.get("runtime") != runtime_manifest()
             ):
                 raise ValueError("Checkpoint does not match model, study or runtime")
             return record

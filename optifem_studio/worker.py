@@ -71,6 +71,7 @@ def execute(*, request, cache):
             )
             result = refined.payload()
             result["data"]["verification"] = refined.verify()
+            result["data"]["runtime"] = refined.runtime
             measured = result["data"]
         elif request["action"] in ("mesh", "solve"):
             run = Study(request["action"]).run(Model(project=model), progress=emit, cache=cache)

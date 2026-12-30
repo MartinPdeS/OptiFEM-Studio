@@ -7,14 +7,12 @@ import json
 from math import isfinite, prod
 import os
 from pathlib import Path
-import platform
 from time import perf_counter
 from uuid import uuid4
 
 import numpy as np
-import OptiFEM
 
-from . import __version__
+from .environment import runtime_manifest
 from .batch import _read_archive, solve_archive
 from ._formats import CONTRACT, DESIGN, PLAN_VERSION, RUN, TABLE
 from .execution import Model
@@ -171,7 +169,7 @@ def run_design(design, directory, *, resume=False, progress=None):
         schema=TABLE,
         title=design.get("title", ""),
         rows=records,
-        runtime=dict(engine=OptiFEM.__version__, studio=__version__, python=platform.python_version()),
+        runtime=runtime_manifest(),
         seconds=perf_counter() - start,
         cases=cases,
     )

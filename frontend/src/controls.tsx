@@ -161,6 +161,13 @@ export function Choice({
     </Options>
   );
 }
+export function HeatCapacity({lumped,set}:{lumped?:boolean;set:(value:boolean)=>void}) {
+  return <Choice label="Heat capacity" value={lumped?"lumped":"consistent"}
+    choices={{consistent:"Consistent",lumped:"Lumped"}}
+    help="Lumping assigns heat capacity to nodes. Try it for transient temperature overshoot or undershoot, then compare refined solutions."
+    onChange={v=>set(v==="lumped")}/>;
+}
+
 export function Check({
   label,
   value,
@@ -470,6 +477,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
   if (p.equations && (node === "physics" || node === "boundary")) return null;
   if (node === "physics") return p.transient ? (
     <Group name="Initial temperature">
+      <HeatCapacity lumped={p.transient.lumped} set={value=>edit(d=>{d.transient!.lumped=value})}/>
       <Choice label="Profile" value={p.transient.profile} choices={{uniform: "Uniform", pulses: "Two pulses"}}
         help="Two Gaussian spots add 100 K and 60 K to the base temperature at the start."
         onChange={v => edit(d => d.transient!.profile = v === "pulses" ? "pulses" : "uniform")} />

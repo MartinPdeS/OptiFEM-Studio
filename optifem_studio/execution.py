@@ -8,11 +8,10 @@ from time import perf_counter
 
 import OptiFEM
 
-from ._version import __version__
+from .environment import runtime_manifest
 from ._formats import CONTRACT, RUN
 from .builder import calculate
 from .refinement import refine_study
-
 
 
 @dataclass(frozen=True, init=False)
@@ -148,6 +147,7 @@ class Result:
     data: dict
     details: dict
     seconds: float
+    runtime: dict = field(default_factory=runtime_manifest, init=False, repr=False)
 
     @property
     def observables(self):
@@ -166,6 +166,9 @@ class Result:
         """
         values = {}
         defaults = {}
+        for name, check in self.data.get("physicalChecks", {}).items():
+            values[name] = check["value"]
+            defaults[name] = check["limit"]
         for name, value in self.data.get("scaledResidual", {}).items():
             values[name + " residual"] = value
             defaults[name + " residual"] = 1e-6
@@ -288,7 +291,7 @@ class Result:
             details=self.details,
             observables=self.observables,
             seconds=self.seconds,
-            runtime=dict(engine=OptiFEM.__version__, studio=__version__),
+            runtime=self.runtime.copy(),
         )
 
     @staticmethod

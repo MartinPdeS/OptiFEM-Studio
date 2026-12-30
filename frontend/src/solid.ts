@@ -51,7 +51,7 @@ export type Volume = {
   bisections?: {mesh:string; cells:number[] | "all"; metric?:number[][]}[];
   ac?: {frequency:number; lossTangent:number};
   structural?: {regionExpansion?:number;pressure?:number; loadedFace?:string; young:number; poisson:number; expansion:number; clamp:string};
-  transient?: { duration:number; steps:number; initial:number };
+  transient?: { duration:number; steps:number; lumped?:boolean; initial:number };
   feedback?: number;
   irradiance?: number;
   particleForces?:boolean;
@@ -101,6 +101,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  physicalChecks?: import("./model").Result["physicalChecks"];
   spectrumReading?: {metric:string; estimate:string | {center:number; width:number; q:number; minimum:boolean}};
   optimization?:{second?:{parameter:string;unit:string;values:number[];columns:number};objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
   failedNewtonHistory?: VolumeResult["newtonHistory"];
@@ -141,6 +142,7 @@ export type VolumeResult = {
   reusedThermalSystem?: boolean;
   peakBytes?: number;
   profile?: import("./delivery").Profile;
+  runtime?: Record<string,string>;
   verification?: import("./delivery").Evidence;
   ratios: number[];
   cells: number[][];
@@ -332,7 +334,7 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Invalid adaptive change target.");
   if (p.transient !== undefined) {
     const t = p.transient;
-    if (!t || !["heat","joule"].includes(p.physics) || p.equations || !Number.isInteger(t.steps) || t.steps<1 || t.steps>200 ||
+    if (!t || (t.lumped!==undefined && typeof t.lumped!=="boolean") || !["heat","joule"].includes(p.physics) || p.equations || !Number.isInteger(t.steps) || t.steps<1 || t.steps>200 ||
         !Number.isFinite(t.duration) || t.duration<1e-6 || t.duration>1e12 || !Number.isFinite(t.initial) || t.initial<0 || t.initial>1e6)
       throw Error("Invalid transient volume settings.");
   }

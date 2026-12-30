@@ -4,13 +4,11 @@ from argparse import ArgumentParser
 from datetime import datetime, timezone
 import gzip
 import os
-import platform
 import sys
 from uuid import uuid4
 import json
 from pathlib import Path
-import OptiFEM
-from . import __version__
+from .environment import runtime_manifest
 from ._formats import CONTRACT
 from .execution import Model, Study
 
@@ -72,8 +70,8 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     quantity : str, optional
         Monitor this observable during adaptive refinement. Omit for a fixed mesh.
     resume : bool
-        Reuse a completed archive only when the submitted model, observable,
-        Python, engine and Studio versions match.
+        Reuse a completed archive only when the submitted model, observable
+        and runtime fingerprint match.
 
     Returns
     -------
@@ -84,12 +82,11 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     study = Study() if quantity is None else Study("refine", quantity, project.get("adaptiveTarget", 1))
     if output.suffix.lower() != ".ofem":
         raise ValueError("Expected a section or volume and an .ofem destination")
+    runtime = runtime_manifest()
     job = dict(
         inputs=source.inputs(),
         quantity=quantity,
-        engine=OptiFEM.__version__,
-        studio=__version__,
-        python=platform.python_version(),
+        **runtime,
     )
     if output.exists():
         if not resume:
@@ -98,7 +95,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         if (
             document.get("job") != job
             or document.get("study") != study.definition()
-            or any(document["runtime"][key] != job[key] for key in ("engine", "studio"))
+            or document["runtime"] != runtime
             or (quantity is None and document["model"] != job["inputs"])
         ):
             raise ValueError("Inputs or runtime changed. Choose a new revision directory.")
@@ -122,6 +119,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
     result = study.run(source)
     project, data = result.model, result.data
     data["verification"] = result.verify()
+    data["runtime"] = result.runtime
     _validate_model(model=project)
     now = datetime.now(timezone.utc).isoformat()
     volume = project["format"] == 3
@@ -189,7 +187,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         details=result.details,
         schema=CONTRACT["schema"],
         saved=now,
-        runtime=dict(engine=OptiFEM.__version__, studio=__version__),
+        runtime=runtime,
         kind="volume" if volume else "section",
         model=project,
         state=state,

@@ -59,6 +59,7 @@
   "heat": "heat",
   "index": "index",
   "initial": "initial",
+  "lumped": "lumped",
   "inlet": "inlet",
   "irradiance": "irradiance",
   "items": "items",

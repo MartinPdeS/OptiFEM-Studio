@@ -199,7 +199,7 @@
   border-radius:9px;
   background:var(--base);
 }
-.eq-title,.eq-links,.eq-start {
+.eq-title,.eq-start {
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -209,10 +209,8 @@
 }
 .eq-title small,.physics-builder small {color:var(--mute)}
 .eq-start select {min-width:0; flex:1}
-.eq-links {display:grid;grid-template-columns: minmax(0,1fr) auto minmax(60px,1fr)}
-.eq-links div {display:flex;flex-wrap:wrap;gap:4px}
-.eq-links button,.eq-domain button {overflow-wrap:anywhere;white-space:normal;min-width:0}
-.eq-links span,.eq-domain strong {color:var(--blue)}
+.eq-domain button {overflow-wrap:anywhere;white-space:normal;min-width:0}
+.eq-domain strong {color:var(--blue)}
 .eq-domain {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
   text-align:center;align-items:center;margin:10px 0;
@@ -227,7 +225,6 @@
 .eq-active {background:var(--tint);border-radius:6px}
 
 .inspector-panel .eq-domain button {padding-inline:3px}
-.inspector-panel .eq-links button {max-width:100%}
 .inspector-panel .equation-face select {min-width:0;max-width:130px}
 
 .python-preview {
@@ -239,3 +236,10 @@
   background: var(--base);
   line-height: 1.5;
 }
+
+.field-graph {display:grid;grid-template-columns: minmax(0,1fr) 28% minmax(0,1fr);margin:8px 0}
+.field-graph > div {display:grid;grid-auto-rows:40px;align-items:center;min-width:0}
+.field-graph svg {width:100%;height:100%;color:var(--blue)}
+.field-graph button {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.field-edges {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.field-edges button {white-space:normal;overflow-wrap:anywhere;max-width:100%}

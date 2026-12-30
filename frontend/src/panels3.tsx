@@ -8,7 +8,7 @@ import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Box, Square, Triangle, Minus, Plus, RotateCcw } from "lucide-react";
-import { NumberBox, Choice, Group, Check } from "./controls";
+import { NumberBox, Choice, Group, Check, HeatCapacity } from "./controls";
 import {
   BoundaryTarget,
   FaceMode,
@@ -645,6 +645,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
         <NumberBox label="Time steps" min={1} max={200} integer value={p.transient.steps}
           help="Implicit steps of equal length. Refine the time grid to check accuracy."
           onChange={v=>edit(d=>{d.transient!.steps=v})}/>
+        <HeatCapacity lumped={p.transient.lumped} set={value=>edit(d=>{d.transient!.lumped=value})}/>
         <NumberBox label="Initial temperature" unit="K" min={0} max={1e6} value={p.transient.initial}
           help="The fixed sink temperature applies from the first frame."
           onChange={v=>edit(d=>{d.transient!.initial=v})}/>

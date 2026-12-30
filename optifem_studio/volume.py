@@ -15,6 +15,7 @@ from .limits import REFINEMENT_MAX
 from ._resources import ScatteringBudget, available_memory, working_memory, scalar_capacity, scalar_memory
 from OptiFEM.fullwave import plan_tem_solver, solve_maxwell_3d
 from .thermal_history import thermal_history
+from .physical_checks import electrical_checks
 from .mesh import fitted_mesh, scattering_size, triple
 from OptiFEM.multiphysics import VACUUM_PERMITTIVITY, CurrentSolver, ElectrostaticSolver, ThermalSolver
 
@@ -1633,7 +1634,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
         prescribe(solver=electric, key="terminal", default=axis + "_min", value=1 if reuse_bias else voltage)
         prescribe(solver=electric, key="ground", default=axis + "_max", value=0)
     if transient is not None:
-        history, flux, bias, residual, iterations, properties, extrema = thermal_history(
+        history, flux, bias, residual, iterations, properties, extrema, result["physicalChecks"] = thermal_history(
             keep=keep,
             project=project,
             heat=heat,
@@ -1718,6 +1719,7 @@ def _solve_transport(*, context: _VolumeStudy, cache, cpu_plan, mode, peak_goal,
             + (" · Two-level Schwarz" if backend == "schwarz" else "")
             + (" DC / CPU heat" if transient is not None else "")
         )
+        result.setdefault("physicalChecks", {}).update(electrical_checks(bias, [0, voltage], mode != "static"))
         scale = np.abs(bias.reactions).sum() / 2
         if scale > 0:
             result["chargeImbalance" if mode == "static" else "currentImbalance"] = float(

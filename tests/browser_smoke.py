@@ -3592,7 +3592,8 @@ def test_step_mesh_export(*, page, tmp_path):
     panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
     panel.get_by_label("Solid 2 material", exact=True).select_option(label="Fused silica")
     panel.get_by_label("Target spacing", exact=True).fill("0.28")
-    panel.get_by_label("Bonded faces", exact=True).fill("1-2")
+    panel.get_by_role("button", name="Use detected bonds (1)").click()
+    assert panel.get_by_label("Bonded faces", exact=True).input_value() == "1-2"
     generate = panel.get_by_role("button", name="Generate tetrahedra")
     tolerance = panel.get_by_label("Volume and face area tolerance", exact=True)
     tolerance.fill("0.001")
@@ -3620,6 +3621,10 @@ def test_step_mesh_export(*, page, tmp_path):
         assert gmsh.model.getBoundingBox(-1, -1)[3] == pytest.approx(2e-6, abs=1e-12)
     panel.get_by_label("Bonded faces", exact=True).fill("")
     button.wait_for(state="hidden")
+    panel.get_by_text("Local sizing and verification", exact=True).click()
+    panel.get_by_role("button", name="Use assembly settings").click()
+    assert panel.get_by_label("STEP verification").input_value() == "intersections"
+    assert panel.get_by_label("Maximum fit passes", exact=True).input_value() == "3"
 
 
 def test_editable_step_import(*, page, tmp_path):
@@ -5242,3 +5247,41 @@ def test_python_mesh_evidence(page, tmp_path):
         assert metrics["Mesh change 2 (%)"] == pytest.approx(changes[1])
         assert metrics["Mesh check"] == int(max(changes) <= 1)
         assert metrics["Limits passed"] == int(metrics["Numerical checks"] == 1)
+
+
+def test_field_graph_exchange(*, page):
+    """Connect thermal fields, edit a balanced pair and solve using the block graph."""
+    page.goto(url.split("?")[0] + "?example=Two-stage%20signal%20spread")
+    page.locator(".studio-navigation [data-view=physics]").click()
+    page.locator(".physics-actions > button").last.click()
+    pane = page.get_by_role("dialog")
+    pane.get_by_label("Physics template").select_option("coolant")
+    pane.get_by_text("Replace draft", exact=True).click()
+    pane.get_by_role("button", name="Output Coolant").click()
+    pane.get_by_role("button", name="Equation Solid").click()
+    pane.get_by_text("Balanced heat exchange", exact=True).click()
+    pane.get_by_role("button", name="Add exchange").click()
+    for edge in ("Solid to Coolant", "Coolant to Solid"):
+        assert "-2000000000000" in pane.get_by_role("button", name="Connect " + edge).inner_text()
+    pane.get_by_label("Coupled solver").select_option("anderson")
+    pane.get_by_text("Apply equations", exact=True).click()
+    page.locator("#solve").click()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+
+
+def test_inverter_evidence(*, page):
+    """The evidence panel should export the worker environment and the signed thermal budget."""
+    page.goto(url + "&example=SiC%20traction%20inverter%20module")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
+    page.get_by_role("button", name="Checks", exact=True).click()
+    evidence = page.locator(".run-evidence")
+    evidence.get_by_text("Heat balance · step", exact=False).click()
+    evidence.get_by_text("Storage rate", exact=True).wait_for()
+    evidence.get_by_text("Simulation environment ·", exact=False).click()
+    evidence.get_by_text("Matches the current server.", exact=True).wait_for()
+    with page.expect_download() as exported:
+        evidence.get_by_text("Save environment", exact=True).click()
+    record = json.loads(exported.value.path().read_text())
+    assert record["schema"] == "optifem-runtime/1"
+    assert record == page.request.get(url.split("?")[0]+"api/runtime").json()

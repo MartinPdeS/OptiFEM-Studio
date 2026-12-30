@@ -156,8 +156,10 @@ export function StudyExchange({
               await verifySample(adapter,plan,point,metrics,plan.metric || Object.keys(metrics)[0],signal,()=>{},levels);
               rows.push({point,metrics});
             }
-            const { engine, studio, python } = table.runtime;
-            const run = await importTable(plan, rows, { engine, studio, python }, table.seconds);
+            const metadata = Object.fromEntries(Object.entries(table.runtime).filter(
+              (item): item is [string, string] => typeof item[1] === "string" && item[1].length <= 128,
+            ));
+            const run = await importTable(plan, rows, metadata, table.seconds);
             accept(run, rows);
           } catch (error) {
             report((error as Error).message);

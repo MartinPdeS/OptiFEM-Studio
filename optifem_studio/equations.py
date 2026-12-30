@@ -5,6 +5,7 @@ import numpy as np
 import OptiFEM as fem
 from .builder import _number
 from .limits import EQUATION_MAX
+from .field_graph import solve_graph
 from ._resources import available_memory, scalar_capacity, working_memory
 
 
@@ -145,6 +146,9 @@ def solve_equations(*, space, labels, equations, progress=None, memory=None, his
     operator=mixed.assemble(blocks=blocks)
     load=mixed.load(sources=sources)+surface
     nonlinear = any(row.get("expression") for row in equations)
+    iterative = "iteration" in equations[0]
+    if any("iteration" in row for row in equations[1:]) or (iterative and (timing or nonlinear or len(names) < 2)):
+        raise ValueError("Set iteration on the first field of a steady linear multi-field model.")
     if timing is not None:
         problem["mass"] = mixed.assemble(blocks=masses)
     if nonlinear:
@@ -155,7 +159,13 @@ def solve_equations(*, space, labels, equations, progress=None, memory=None, his
         system=fem.reaction_system(mesh=space,operator=operator,reactions=reactions,rates=rates,load=load,rtol=1e-10,**problem)
     elif timing is not None:
         system = fem.PDEProblem(operator=operator, load=load, **problem)
-    if nonlinear or timing is not None:
+    extra = []
+    if iterative:
+        values, relative, count, defect = solve_graph(
+            equations=equations, mixed=mixed, blocks=blocks, load=load, fixed=fixed, operator=operator, progress=progress
+        )
+        extra = [["Field iterations", count], ["Worst normalized field defect", defect]]
+    elif nonlinear or timing is not None:
         initial = np.repeat([float(_number(value=row.get("initial", 0))) for row in equations], len(space.points))
         if timing is None:
             result = system.solve(initial=initial)
@@ -169,14 +179,16 @@ def solve_equations(*, space, labels, equations, progress=None, memory=None, his
                     history.append(result.values[indices])
                 if progress:
                     progress(stage=f"Integrating fields · {i}/{steps}")
+        values = result.values
         relative = result.norms[-1] / result.norms[0] if result.norms[0] else 0.
     else:
         system=fem.ConstrainedSystem(matrix=operator,**problem)
         result=system.solve(rhs=load)
+        values = result.values
         relative=float(result.relative_residual[0])
     weights = space.integral_weights()
-    fields = [(row["name"], row["unit"], result.values[mixed.dofs(field=row["name"])]) for row in equations]
+    fields = [(row["name"], row["unit"], values[mixed.dofs(field=row["name"])]) for row in equations]
     metrics = [[f"Mean {name} ({unit})", float(weights @ values / weights.sum())] for name, unit, values in fields]
     if timing is not None:
         metrics.append(["Final time (s)", duration])
-    return fields, metrics, relative
+    return fields, metrics + extra, relative

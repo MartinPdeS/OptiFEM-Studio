@@ -104,6 +104,9 @@ def test_uniform_reference(physics, quantity):
     project = read_project(path=Path(__file__).parent / "compatibility/v1.0/volume.ofem")
     project.update(physics=physics, electrodes="y")
     run = Model(project=project).solve()
+    mismatch = "DC power mismatch" if physics == "current" else "Electrostatic energy mismatch"
+    assert run.data["physicalChecks"][mismatch]["value"] < 1e-6
+    assert run.data["physicalChecks"]["Potential outside electrode range"]["value"] < 1e-8
     label = quantity + " relative error against uniform field"
     assert run.verify()["checks"][label]["status"] == "pass"
     # Perturb just the observable. Low solver residuals must not hide this discrepancy.

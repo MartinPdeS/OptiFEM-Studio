@@ -256,6 +256,7 @@ model:
     duration: 100000000
     steps: 24
     initial: 333.15
+    lumped: true
   wavelength_micrometers: 1
 schema_version: 2
 catalog_order: 256
@@ -287,7 +288,7 @@ validation:
     expected: 54
     tolerance: 1.0e-06
   - name: Peak over time (K)
-    expected: 367.114
+    expected: 367.032
     tolerance: 0.05
 studies:
 - id: inverter-imbalance

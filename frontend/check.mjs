@@ -1057,6 +1057,12 @@ const accurate={...assessed,refinement:{history:historyRows,passed:true,toleranc
 for (const override of [{history:historyRows.slice(1)}, {tolerance:.02}, {temporal:[{change:.2}]}, {history:[...historyRows,{value:NaN,elements:1,change:0}]}])
   assert.equal(assessSolution({...accurate,refinement:{...accurate.refinement,...override}}).status,"Refine");
 assert.equal(assessSolution(accurate).status,"Passed");
+const dip = assessSolution({...accurate,physicalChecks:{
+  "Temperature undershoot":{value:2.25,limit:1e-6,unit:"K",step:8,locationUm:[1350,2050,1000]}
+}});
+assert.equal(dip.status,"Review");
+assert.ok(dip.guidance.some(text=>text.includes("lumped heat capacity")));
+assert.ok(dip.checks.some(c=>!c.pass && c.value.includes("step 8")));
 const portStudy={metrics:[["Relative residual",1e-10]],volumes:[],networkCheck:{lossless:true,reciprocity:0,defect:0.0001},refinement:accurate.refinement};
 assert.equal(assessSolution(portStudy).status,"Passed");
 assert.equal(assessSolution({...portStudy,networkCheck:undefined,ports:{}}).status,"Partial");

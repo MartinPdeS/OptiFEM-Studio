@@ -12,7 +12,7 @@ from .splitter import splitter_report
 from .diagnostics import solver_failure
 import subprocess
 from tempfile import TemporaryDirectory
-from ._version import __version__
+from .environment import runtime_manifest
 import json
 from pathlib import Path
 import sys
@@ -110,7 +110,7 @@ def application():
     @app.get("/api/runtime")
     async def runtime():
         """Identify the numerical environment for portable study archives."""
-        return {"engine": OptiFEM.__version__, "studio": __version__, "python":sys.version.split()[0]}
+        return await run_in_threadpool(runtime_manifest)
 
     @app.get("/api/devices")
     async def devices():

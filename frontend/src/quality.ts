@@ -23,6 +23,13 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
     return {checks,findings,missing,mesh,status:failed||findings?"Review":missing.length?"Partial":"One refinement",
       guidance:failed?["Inspect the nominal and refined powers. Resolve the leads and adjust the design layer or optimization budget."]:[]};
   }
+  const physical=data.physicalChecks;
+  for(const [label,check] of Object.entries(physical??{})){
+    const {value,limit,unit,step,locationUm}=check;
+    const where=locationUm?" · ("+locationUm.map(x=>+x.toPrecision(4)).join(", ")+") µm":"";
+    checks.push({label,value:value.toPrecision(3)+" / "+limit+" "+unit+(value>limit?(step?" · step "+step:"")+where:""),
+      pass:Number.isFinite(value)&&value>=0&&value<=limit});
+  }
   const relative=data.metrics.find(([name])=>name==="Relative residual");
   const residuals=Object.entries(data.scaledResidual??{});
   for(const [key,value] of data.metrics){
@@ -77,7 +84,7 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   const missing = [
     !residuals.length && "solver residual",
     fixedValues && !boundaries.length && "boundary values",
-    !network && (!eigenmode || fixedValues) && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
+    !network && (!eigenmode || fixedValues) && !physical?.["Transient heat balance"] && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
     timed && !time && "time step comparison",
   ].filter((value): value is string => !!value);
   const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
@@ -105,7 +112,10 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
       continue;
     }
     if(check.label==="Time step comparison")continue;
-    if (check.label==="Minimum tangent stiffness") guidance.add("A nonpositive stiffness was sampled. Inspect the load path and supports before assuming stable equilibrium.");
+    if (check.label==="Transient heat balance") guidance.add("Compare the change in stored heat with source and sink power. Check the time step and temperature feedback.");
+    else if (physical?.[check.label] && check.label.startsWith("Temperature ")) guidance.add("Inspect the indicated step and location. Compare lumped heat capacity and refine near the source and sink.");
+    else if (physical?.[check.label]) guidance.add("Inspect electrode contacts and refine the mesh at material interfaces. Compare potential bounds and the terminal and volume integrals.");
+    else if (check.label==="Minimum tangent stiffness") guidance.add("A nonpositive stiffness was sampled. Inspect the load path and supports before assuming stable equilibrium.");
     else if (check.label.endsWith("residual")) guidance.add("Check material contrasts and solver convergence before comparing meshes.");
     else if (check.label.endsWith("boundary error")) guidance.add("Inspect prescribed values on shared edges and verify the units of fixed conditions.");
     else if (check.label==="Flow imbalance") guidance.add("Check inlet and outlet clearance. Refine the smallest open gap and compare the fluxes again.");

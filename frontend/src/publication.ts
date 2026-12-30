@@ -62,7 +62,7 @@ export function volumeFrame(width:number,height:number,light:boolean) {
 }
 
 export function pythonExport(model: Project | Volume, data?: Result | VolumeResult, versions: unknown = null) {
-  const record = JSON.stringify({project:model, metrics:data ? ("volumes" in data?data.metrics:data.observables) : [], runtime:versions, solve:data?.refinement?.versions??null});
+  const record = JSON.stringify({project:model, metrics:data ? ("volumes" in data?data.metrics:data.observables) : [], runtime:versions, solve:data?.runtime??data?.refinement?.versions??null});
   // Encode all project strings as data, including arbitrary user expressions.
   const setup = [
     "import json, sys",
@@ -332,7 +332,7 @@ export async function publish(
     }
     return;
   }
-  const meta = await runtime();
+  const meta = data.runtime??await runtime();
   const study = data.refinement;
   const findings = checks(model,data);
   const rows = (items:unknown[][])=>items.map(row=>"<tr>"+row.map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
@@ -342,6 +342,8 @@ export async function publish(
       typeof value==="number"?[[key+" imbalance",value.toPrecision(4)+"%"]]:[]),
     ...findings.map(f=>[f.severity+" · "+f.mode,f.message]),
   ];
+  for(const [name,check] of Object.entries(data.physicalChecks??{}))
+    verification.push([name,check.value.toPrecision(5)+" / "+check.limit+" "+check.unit+(check.step?" · step "+check.step:"")]);
   if ("volumes" in data) {
     if(data.electricResidual!==undefined)verification.push(["Electrical free-node residual",data.electricResidual]);
     if(data.thermalResidual!==undefined)verification.push(["Thermal free-node residual (W)",data.thermalResidual]);
@@ -380,6 +382,7 @@ export async function publish(
   <style>body{font:15px/1.5 system-ui;color:#172e44;max-width:950px;margin:4% auto;padding:0 24px}header{border-top:5px solid #087c86;padding-top:16px;color:#087c86}h1{font-size:32px;margin:10px 0}h2{font-size:19px;border-bottom:1px solid #87aaba;padding-bottom:5px;break-after:avoid}
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}tr{break-inside:avoid}td,th{text-align:left;padding:6px;border-bottom:1px solid #d5e0ec}th{background:#edf4fa}img{width:49%}svg{width:100%;height:auto;max-height:70vh}figure{margin:0;break-inside:avoid}pre,td{overflow-wrap:anywhere;white-space:pre-wrap}pre{font:12px monospace}small{color:#49637b}@media print{body{margin:0;padding:0;font-size:10pt}details{display:none}svg{max-height:135mm}}</style>
   <header>OptiFEM Studio ${escape(meta.studio)} · ENGINE ${escape(data.engine??meta.engine)} · ${new Date().toISOString()}</header>
+  ${data.runtime?.fingerprint?`<p>Simulation environment · ${escape(data.runtime.fingerprint)}</p>`:""}
   <h1>${escape(model.name)}</h1>${model.format}D · ${escape(dimensions.join(" × "))} µm · ${data.points.length} nodes · ${data.cells.length} elements
   <figure>${svg}</figure>${explorer}<h2>Study metrics</h2><table>${rows(data.metrics)}</table>
   <h2>Verification</h2><table>${rows(verification)}</table>

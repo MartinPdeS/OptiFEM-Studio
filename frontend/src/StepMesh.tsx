@@ -1,3 +1,4 @@
+import { StepPreflight, type Preflight } from "./StepPreflight";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {downloadBlob} from "./archive";
 import {basicFit,saveStudy,type StepSettings} from "./stepStudy";
@@ -123,16 +124,21 @@ async function streamResult(response:Response, update:(row:Level)=>void) {
   }
 }
 
-type Props={file:File; solids:StepSolid[]; materials:string[]; settings?:StepSettings; conductivity:(number|undefined)[]};
+type Props={preflight?:Preflight; file:File; solids:StepSolid[]; materials:string[]; settings?:StepSettings; conductivity:(number|undefined)[]};
 
-export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
-  const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6).toPrecision(4));
+export function StepMesh({preflight,file,solids,materials,settings,conductivity}:Props) {
+  const nominal=Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6;
+  const budget=(preflight?.minSpacing??0)*1.01;
+  const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,budget,nominal).toPrecision(5));
   const [curvature,segments]=useState(settings?.curvature??32);
   const [tolerance,limit]=useState(settings?.tolerance??2);
   const [fit,configure]=useState<NonNullable<StepSettings["fit"]>>(settings?.fit??basicFit);
   const strict=fit.verification==="strict";
   const validWitness=!strict || (fit.witness>0 && fit.witness<spacing*250);
   const [bonds,pairs]=useState(settings?.bonds??"");
+  const narrowest=Math.min(...(preflight?.gaps??[]).map(([, ,width])=>width));
+  const gapLimit=Math.floor(32*narrowest/spacing);
+  const unsafeGap=(fit.gap??0)>gapLimit;
   const [heat,enable]=useState(settings?.heat??false);
   const [axis,direct]=useState(settings?.axis??2);
   const [start,first]=useState(settings?.start??300);
@@ -165,6 +171,12 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
   const [density,rho]=useState(1000),[viscosity,mu]=useState(.001),[speed,velocity]=useState(.001);
   const patches=mesh?.patches??[];
   const selected=ports.map(i=>patches[i]).filter(Boolean);
+  function invalidateMesh(){
+    show(undefined);
+    record([]);
+    fail("");
+    selectPorts([]);
+  }
   async function generate(solve=false){
     working(true);fail("");record([]);
     if(!solve){show(undefined);selectPorts([]);region(1)}
@@ -192,13 +204,20 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
   return <section className="step-mesh" aria-label="STEP tetrahedral mesh">
     <strong>Mesh STEP solids</strong>
     <small>Export up to 75,000 linear tetrahedra without changing your project. The surface deviation limit is ¼ of the requested spacing.</small>
-    <fieldset className="step-import" disabled={busy} onChangeCapture={()=>{show(undefined);fail("");record([]);}}>
+    <fieldset className="step-import" disabled={busy} onChangeCapture={invalidateMesh}>
       <NumberBox label="Target spacing" unit="µm" fixedUnit min={1e-6} max={1e8} value={spacing} onChange={space}/>
       <NumberBox label="Segments per circle" integer min={8} max={96} value={curvature} onChange={segments}/>
       <NumberBox label="Volume and face area tolerance" unit="%" min={0.001} max={25} value={tolerance} onChange={limit}/>
       <details className="step-fit" open={settings?.fit && JSON.stringify(settings.fit)!==JSON.stringify(basicFit)}>
         <summary>Local sizing and verification</summary>
         <div className="step-import">
+          <button type="button" onClick={()=>{
+            invalidateMesh();
+            configure({...fit,passes:3,optimize:Math.max(fit.optimize??0,2),
+              verification:strict?"strict":"intersections",
+              gap:Number.isFinite(narrowest)?Math.min(3,gapLimit):fit.gap});
+          }}>Use assembly settings</button>
+          <small>Allow three fit attempts, at least two quality passes and intersection checks. For measured gaps, request up to three intervals within the sizing budget.</small>
           <small>Zero disables a local field. Higher interval counts request smaller elements.</small>
           <NumberBox label="Profile intervals" integer min={0} max={12} value={fit.profile} onChange={profile=>configure({...fit,profile})}/>
           <NumberBox label="Trim intervals" integer min={0} max={24} value={fit.trim} onChange={trim=>configure({...fit,trim})}/>
@@ -223,6 +242,10 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
         </div>
       </details>
       {!validWitness && <small role="alert">Enter a positive CAD error allowance below {numeric(spacing*250,6)} nm under local sizing and verification.</small>}
+      {unsafeGap && <small role="alert">This gap target is below 1/32 of the spacing. Use at most {gapLimit} gap intervals or decrease spacing.</small>}
+      {preflight && <StepPreflight report={preflight} spacing={spacing} bonds={bonds} apply={value=>{
+        pairs(value);invalidateMesh();
+      }}/>}
       {solids.length>1 && <>
         <label>Bonded faces<input aria-label="Bonded faces" value={bonds} maxLength={1700} placeholder="None" onChange={e=>pairs(e.target.value)}/></label>
         <small>List every bonded pair by solid number, e.g. 1-2, 1-3. Leave empty for separated solids.</small>
@@ -246,7 +269,7 @@ export function StepMesh({file,solids,materials,settings,conductivity}:Props) {
           <small>Require two consecutive changes within target on larger meshes. Absolute error may be greater.</small>
         </>}
       </>}
-      <button className="primary" disabled={!materials.every(Boolean)||!validWitness} onClick={()=>generate()}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
+      <button className="primary" disabled={!materials.every(Boolean)||!validWitness||unsafeGap||spacing<(preflight?.minSpacing??0)} onClick={()=>generate()}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
       <button disabled={!materials.every(Boolean)||!validWitness} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,fit,...thermal})}>Save STEP study</button>
     </fieldset>
     {busy && <button onClick={()=>controller.current?.abort()}>Cancel job</button>}

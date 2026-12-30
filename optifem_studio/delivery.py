@@ -14,7 +14,7 @@ def project_result(run, mode, fields):
     data = run.data
     report = run.verify()
     if mode == "full":
-        return {**data, "verification": report}
+        return {**data, "verification": report, "runtime": run.runtime}
     readings = study_readings(data)
     if mode == "metrics":
         quality = data["quality"]
@@ -40,6 +40,7 @@ def project_result(run, mode, fields):
         "primitiveBits",
         "sampleIds",
         "metrics",
+        "physicalChecks",
         "observables",
         "linearSolve",
         "diagnostics",

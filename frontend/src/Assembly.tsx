@@ -1,3 +1,4 @@
+import type { Preflight } from "./StepPreflight";
 import { useState, useEffect, useRef } from "react";
 import limits from "../../optifem_studio/limits.json";
 import { Check, Choice, Modal, NumberBox } from "./controls";
@@ -144,6 +145,7 @@ function ContactStudy({items,report}:{items:Body[];report:Report}) {
 
 function StepInspection({project, append}:ImportProps) {
   const file = useRef<HTMLInputElement>(null);
+  const [preflight, setPreflight] = useState<Preflight>();
   const [solids, setSolids] = useState<StepSolid[]>([]);
   const [materials, choose] = useState<string[]>([]);
   const [fit, resize] = useState(false);
@@ -181,6 +183,7 @@ function StepInspection({project, append}:ImportProps) {
         choose(study.materials);
         restore(study.settings);
       }
+      setPreflight(data.preflight);
       setSolids(data.solids);
     } catch (e) {
       fail((e as Error).message);
@@ -248,7 +251,7 @@ function StepInspection({project, append}:ImportProps) {
           </button>
           </>}
         </fieldset>
-        {source && <StepMesh settings={settings} conductivity={solids.map((_,i)=>{
+        {source && <StepMesh preflight={preflight} settings={settings} conductivity={solids.map((_,i)=>{
           const key=materials[i]??"";
           return key.startsWith("library:") ? catalog[Number(key.slice(8))]?.k : project.media?.find(m=>m.id===key.slice(8))?.mat.k;
         })} file={source} solids={solids} materials={solids.map((_,i)=>choices[materials[i]] || "")}/>}

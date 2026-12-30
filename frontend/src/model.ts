@@ -58,7 +58,7 @@ export type Project = {
   format: 2;
   ramPercent?: number;
   feedback?: number;
-  transient?: { duration: number; steps: number; initial: number; profile: "uniform" | "pulses" };
+  transient?: { duration: number; steps: number; initial: number; lumped?:boolean; profile: "uniform" | "pulses" };
   bend?: { radius: number; absorber: number };
   coupling?: { joule: boolean; thermal: boolean; pockels: boolean };
   qualityPasses?: number;
@@ -100,6 +100,11 @@ export type Result = {
   quality: number[];
   peakBytes?: number;
   profile?: import("./delivery").Profile;
+  physicalChecks?: Record<string,{
+    value:number; limit:number; unit:string; step?:number; locationUm?:number[];
+    source?:number; stored?:number; thermostat?:number; powerUnit?:string; absoluteError?:number;
+  }>;
+  runtime?: Record<string,string>;
   verification?: import("./delivery").Evidence;
   refinement?: import("./Verification").Refinement;
   currentImbalance?: number;
@@ -314,7 +319,9 @@ export function parse(doc: Project) {
       throw Error("Invalid channel configuration.");
   }
   if (transient !== undefined) {
-    validate(transient, { duration: 0, steps: 0, initial: 0, profile: "" });
+    const {lumped,...thermalSettings}=transient;
+    if(lumped!==undefined)validate(lumped,false);
+    validate(thermalSettings, { duration: 0, steps: 0, initial: 0, profile: "" });
     if (!supportsTime(doc) || !["uniform", "pulses"].includes(transient.profile) || transient.initial < 0 ||
         transient.duration < 1e-6 || transient.duration > 1e12 || !Number.isInteger(transient.steps) ||
         transient.steps < 1 || transient.steps > 200) throw Error("Invalid transient heat study.");

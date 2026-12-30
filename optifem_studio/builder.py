@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from time import perf_counter
 import numpy as np
+from .physical_checks import HeatChecks, capacity_rate, electrical_checks
 from .storage import destination, samples as output_samples
 import OptiFEM
 from OptiFEM.materials import AnisotropicMaterial
@@ -512,6 +513,8 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 raise ValueError("Reduce the number of time steps or mesh resolution to store this history.")
             capacity = np.array([_number(value=data.get("capacity", 2e6), low=1) for data in sources])[section.labels]
             problem = thermal.transient_problem(heat_capacity=capacity)
+            if "lumped" in time:
+                problem.mass = capacity_rate(problem.mass, 1, time["lumped"])
             initial = np.full(len(space.points), _number(value=time["initial"], low=0), dtype=float)
             if time["profile"] == "pulses":
                 x, y = space.points.T / size[:, None] * 1e6
@@ -525,7 +528,13 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
                 progress(stage="Integrating heat transfer")
             # Backward Euler damps abrupt boundary changes for uniform starts.
             theta = 0.5 if time["profile"] == "pulses" and all(c["type"] == "free" for c in boundaries["heat"]) else 1
-            from itertools import chain
+            passive = all(
+                c["type"] in ("free", "fixed") or (c["type"] == "flux" and not c["value"]) for c in boundaries["heat"]
+            )
+            if passive:
+                checks = HeatChecks(initial=initial, source=thermal.source, electric=False)
+                mass_rate = problem.mass * (1 / times[1])
+                result["physicalChecks"] = checks.report
 
             store = destination.get()
             basis = OptiFEM.AffineElements(space=space)
@@ -533,7 +542,21 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             ranges = [[float("inf"), float("-inf")] for _ in series]
             descriptors = (("Temperature", "K"), ("Heat flux", "W/m²"))
             states = problem.integrate(initial=initial, times=times, theta=theta)
-            for instant, values in zip(times, chain([initial], (state.values for state in states)), strict=True):
+            values = initial
+            for step, instant in enumerate(times):
+                if step:
+                    state = next(states)
+                    if passive:
+                        checks.update(
+                            step=step,
+                            state=state,
+                            previous=values,
+                            mass_rate=mass_rate,
+                            power=problem.load,
+                            fixed=problem.dofs,
+                            points=space.points,
+                        )
+                    values = state.values
                 current = (
                     values[space.cells].mean(axis=1),
                     thermal.coefficient * np.linalg.norm(basis.gradient(values=values), axis=1),
@@ -588,6 +611,9 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             result.setdefault("scaledResidual", {})["Electric"] = float(bias.residual / reaction_scale)
         # Dirichlet reactions balance only in the absence of applied flux.
         if not any(side["type"] == "flux" and side["value"] for side in boundaries["electric"]):
+            voltages = {side["value"] for side in boundaries["electric"] if side["type"] == "fixed"}
+            if len(voltages) >= 2:
+                result["physicalChecks"] = electrical_checks(bias, voltages, current)
             scale = np.abs(bias.reactions).sum() / 2
             if scale > 0:
                 result["chargeImbalance" if not current else "currentImbalance"] = float(

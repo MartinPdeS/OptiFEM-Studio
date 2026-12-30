@@ -117,10 +117,32 @@ workers. Slurm arrays must start at zero and use consecutive indices.
    sbatch --array=0-3 --wrap='python -m optifem_studio.jobs design.json runs'
 
 Each worker prints a JSON line per case. Repeat the command to resume.
-Completed cases are checked against inputs, study, version strings and
-chunk checksums. Use a fresh directory after changing code or external
-inputs without a version change. Interrupted cases restart from the
+Completed cases are checked against inputs, study, runtime fingerprint and
+chunk checksums. Use a fresh directory after changing the environment or
+external inputs. Interrupted cases restart from the
 beginning. A hard interruption may leave an unpublished temporary file.
+
+Compare simulation environments
+-------------------------------
+
+Open **Checks → Simulation environment** to compare a saved solve with
+the current server. **Save environment** downloads a JSON manifest.
+Before rerunning the case on another worker, compare it in the target
+environment. A mismatch lists the changed fields and exits with status 1.
+
+.. code-block:: shell
+
+   python -m optifem_studio.environment --check optifem-environment.json
+
+Run the command without arguments to print the local manifest. The
+fingerprint includes Python, platform, architecture, selected numerical
+dependency versions, requested thread counts and SHA-256 digests of the
+installed Studio and OptiFEM code and packaged data. Restart workers
+after editing or rebuilding either installation. Matching fingerprints
+cannot guarantee identical floating-point results across hardware or
+drivers. Keep the model, external inputs and installation artifacts
+alongside the manifest. Older projects remain readable. Start a new run
+to obtain a fingerprint for reuse.
 
 Engine controls
 ---------------

@@ -153,14 +153,18 @@ def test_bend_controls(blank_project):
     assert dict(result["observables"])["Mode 1 attenuation (dB/m)"] == pytest.approx(40 * np.pi * index / 1.55e-6 / np.log(10), rel=1e-4)
 
 
-def test_transient_section(blank_project):
+@pytest.mark.parametrize("lumped", [True, False])
+def test_transient_section(blank_project, lumped):
     """Uniform heating has a linear temperature history in an insulated film."""
     project = blank_project
     project["physics"] = dict(heat=True, optical=False, electric="off")
     project["bg"].update(q=2e15, capacity=4e6)
     project["bc"]["heat"] = [dict(type="free", value=0)] * 4
-    project["transient"] = dict(duration=20, steps=4, initial=300, profile="uniform")
+    project["transient"] = dict(duration=20, steps=4, initial=300, profile="uniform", lumped=lumped)
     result = calculate(project=project, solve=True)
+    check = result["physicalChecks"]["Transient heat balance"]
+    assert check["value"] < 1e-6 and check["powerUnit"] == "W/m"
+    assert check["stored"] == pytest.approx(4000)
     for index, values in enumerate(result["timeline"]["samples"][0]):
         np.testing.assert_allclose(values, 300 + index * 2.5, atol=1e-8, rtol=0)
     assert result["fields"][0]["values"] == result["timeline"]["samples"][0][-1]
@@ -830,7 +834,7 @@ def test_step_fit_and_bounds(tmp_path):
 
 def test_step_fit_validation():
     """Reject malformed advanced settings without silently reducing verification."""
-    from optifem_studio.assembly import _fit_controls
+    from optifem_studio.step_meshing import _fit_controls
 
     controls = dict(profile=0, rim=12, trim=0, passes=3, verification="strict", witness=1)
     for override in [dict(gap=True), dict(optimize=6), dict(profile=13), dict(trim=True), dict(rim=-1), dict(passes=4), dict(witness=0),
@@ -939,3 +943,26 @@ def test_browser_response_budget(blank_project, monkeypatch):
                     assert "OPTIFEM_BROWSER_MIB" in message["error"]
                 else:
                     assert message["result"]["resolution"] == 8
+
+
+@pytest.mark.parametrize("offset,key,expected", [(1,"contacts",1e6), (0.9,"overlaps",1e8), (1.01,"gaps",10)])
+def test_step_preflight(tmp_path, offset, key, expected):
+    pytest.importorskip("gmsh")
+    from OptiFEM import CAD
+    from optifem_studio.assembly import inspect_step
+
+    source = tmp_path / "pair.step"
+    with CAD(unit=1e-3) as cad:
+        for x in (0, offset):
+            cad.occ.addBox(x, 0, 0, 1, 1, 1)
+        cad.export_step(path=source)
+    original = source.read_bytes()
+    if key == "overlaps":
+        with pytest.raises(ValueError, match="overlap"):
+            inspect_step(source=source)
+        assert source.read_bytes() == original
+        return
+    report = inspect_step(source=source)["preflight"]
+    assert report[key][0] == pytest.approx([1, 2, expected])
+    assert report["minSpacing"] > 0
+    assert source.read_bytes() == original

@@ -1,9 +1,11 @@
+import { FieldGraph } from "./FieldGraph";
 import studyLimits from "../../optifem_studio/limits.json";
 import { decimalInput, decimalValue } from "./decimal";
 import { Options } from "./options";
 import { useState } from "react";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
+  iteration?: {method:"anderson"|"segregated";iterations:number;tolerance:number;relaxation:number};
   evolution?: { duration:number; steps:number };
   storage?:number;
   expression?:string;
@@ -33,6 +35,12 @@ export function checkEquations(rows: Equation[], dimension: number) {
   if (!Array.isArray(rows) || !rows.length || rows.length > studyLimits.equationMax || new Set(rows.map((r) => r.name)).size !== rows.length)
     throw Error(`Use 1–${studyLimits.equationMax} unique variable names.`);
   const time=rows[0].evolution;
+  const settings=rows[0].iteration;
+  if(rows.slice(1).some(r=>r.iteration) || (settings && (time || rows.length<2 || rows.some(r=>r.expression) ||
+    !["anderson","segregated"].includes(settings.method) || !Number.isInteger(settings.iterations) ||
+    !(settings.iterations>=1 && settings.iterations<=200 && settings.tolerance>=1e-12 && settings.tolerance<=1e-3 &&
+      settings.relaxation>=.01 && settings.relaxation<=1))))
+    throw Error("Use steady linear fields with 1–200 iterations, tolerance 1e-12 to 1e-3 and relaxation 0.01 to 1.");
   if(time && (!(time.duration>=1e-15 && time.duration<=1e12) || !Number.isInteger(time.steps) || time.steps<1 || time.steps>200))
     throw Error("Set a positive duration and 1–200 time steps.");
   for (const [index, row] of rows.entries()) {
@@ -99,6 +107,7 @@ export function Equations({
   const change = (fn: (r: Equation) => void) => {
     const copy = structuredClone(rows);
     fn(copy[index]);
+    if(copy.some(r=>r.expression))delete copy[0].iteration;
     set(copy);
     fail("");
   };
@@ -137,6 +146,7 @@ export function Equations({
             <option value="diffusion">Diffusion across a slab</option>
             <option value="thermal">Heat loss to ambient</option>
             <option value="transport">Drift and decay</option>
+            <option value="coolant">Solid–coolant heat exchange</option>
             <option value="transfer">Two-field exchange</option>
           </select>
           <button type="button" onClick={()=>{
@@ -148,6 +158,13 @@ export function Equations({
             }else if(template==="transport"){
               u.diffusion=1e-9; u.reaction=1000; u.drift[0]=.001;
               u.faces[0].value=1; u.faces[1]={kind:"flux",value:0};
+            }else if(template==="coolant"){
+              u.name="Solid";u.unit="K";u.diffusion=150;u.reaction=1e12;u.source=2e13;u.coupling=[0,-1e12];
+              u.faces.forEach(f=>{f.kind="flux";f.value=0});
+              const fluid=structuredClone(u);
+              fluid.name="Coolant";fluid.diffusion=.6;fluid.source=0;fluid.coupling=[-1e12,0];
+              fluid.faces[0]={kind:"fixed",value:300};
+              next.push(fluid);
             }else if(template==="transfer"){
               u.diffusion=1e-9; u.reaction=1000; u.coupling=[0,-1000];
               u.faces.forEach(f=>{f.kind="flux";f.value=0});
@@ -159,7 +176,7 @@ export function Equations({
         </div>
         <Options label="Time model" value={time?"time":"steady"} onPick={v=>{
           const next=structuredClone(rows);
-          if(v==="time") next[0].evolution={duration:.001,steps:20}; else delete next[0].evolution;
+          if(v==="time"){delete next[0].iteration;next[0].evolution={duration:.001,steps:20};} else delete next[0].evolution;
           set(next);fail("");
         }}><option value="steady">Steady</option><option value="time">Transient</option></Options>
         {time && <div key={revision}>
@@ -170,14 +187,8 @@ export function Equations({
       </section>
       <section className="physics-builder" aria-label="Field connections">
         <div className="eq-title"><strong>Field connections</strong><small>Input → equation</small></div>
-        {rows.map((target,i)=><div key={i} className="eq-links">
-          <div>{rows.map((source,j)=>i!==j && <button type="button" key={j} aria-label={"Connect "+source.name+" to "+target.name}
-            aria-pressed={!!(target.regions[area]?.coupling??target.coupling)[j]} onClick={()=>{select(i);connect(j)}}>
-            {source.name} {(target.regions[area]?.coupling??target.coupling)[j]||"+"}</button>)}
-            {rows.length===1 && <small>Source + boundaries</small>}</div>
-          <span>→</span>
-          <button type="button" aria-pressed={i===index} onClick={()=>{select(i);choose("");connect(undefined)}}>{target.name} · {target.unit}</button>
-        </div>)}
+        {rows.length>1 && <FieldGraph key={rows.length+"-"+area+"-"+template} rows={rows} area={area} target={index} source={link}
+          edit={(i,j)=>{select(i);connect(j)}} update={next=>{set(next);refresh(r=>r+1);fail("")}}/>}
         {rows.length>1 && <details>
           <summary>Linear coupling matrix</summary>
           <small>Rows are receiving equations. Columns are input fields. The diagonal is the reaction coefficient.</small>
@@ -191,6 +202,7 @@ export function Equations({
         <small>{area ? "Region · "+regions[+area] : "Default coefficients"} · {rows.length} fields</small>
         {link!==undefined && rows[link] && index!==link && <div key={index+"-"+link+"-"+area+"-"+revision}>
           {number("Linear coefficient · "+rows[link].name+" → "+row.name,coefficients[link],v=>setLink(link,v))}
+          {coefficients[link]!==0 && <button type="button" onClick={()=>{setLink(link,0);connect(undefined)}}>Remove connection</button>}
           <small>Negative feeds this equation. Zero removes the linear connection.</small>
         </div>}
       </section>
@@ -235,6 +247,8 @@ export function Equations({
           onClick={() => {
             connect(undefined);
             const copy=structuredClone(rows);
+            if(copy.length===2)delete copy[0].iteration;
+            else if(index===0 && copy[0].iteration)copy[1].iteration=copy[0].iteration;
             for(const r of copy)for(const region of Object.values(r.regions))region.coupling?.splice(index,1);
             set(
               copy

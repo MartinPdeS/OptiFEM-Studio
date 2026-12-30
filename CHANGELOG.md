@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Inspect STEP contacts, gaps and sizing limits before meshing and apply assembly fitting settings.
+- Check transient temperature bounds, heat balance and electrical work. Add lumped heat capacity and update the SiC inverter example.
+- Connect scalar fields graphically and solve steady linear systems with segregated or Anderson iteration.
+- Record simulation environment fingerprints, compare saved runs and check compatibility before resuming.
+
 ## [0.42.2] - 2026-12-29
 
 - Install the locked frontend dependencies in test and coverage jobs so the photonic crystal tests can run on clean runners.

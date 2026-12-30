@@ -98,6 +98,26 @@ Wave models show their excitation and boundary settings together.
 For your own scalar fields, open **Custom equations** in either editor.
 Use **Edit equations** to revise an existing system.
 
+Choose **Solid–coolant heat exchange** and **Replace draft** to model
+distributed thermal exchange on one mesh. The solid generates heat and
+one coolant face stays at 300 K. This template models diffusion without
+fluid motion. Select an output on the left and a receiving equation on
+the right, or click an arrow label to edit an existing coefficient.
+Zero removes that direction. The graph shows the active region's linear
+terms. Nonlinear expressions appear separately in the equation.
+
+For two fields in K, **Balanced heat exchange** adds a conductance G
+in W/m³/K to both reactions and subtracts G from both cross coefficients.
+The two exchange sources cancel locally. Repeated additions accumulate.
+Check the units of any other terms you supply.
+
+**Direct** solves the assembled system. For steady linear systems with
+two to eight fields, **Segregated** and **Anderson acceleration** reuse a
+factorization for each individual field. Each field must be solvable with
+the others held fixed. Compare with the direct result. Inspect the
+iteration count, worst normalized update and full coupled residual.
+If iteration stalls, check the reference boundaries and relaxation.
+
 In **Physics**, right-click a visible solid or an empty part of the domain
 box. You can also double-click a contact in the model view.
 The menu names the target and lists supported conditions. For an
@@ -1138,6 +1158,21 @@ In **Geometry → Assembly**, choose a trusted STEP file and assign one
 material to each inspected solid. Under **Mesh STEP solids** enter every
 intended bonded face pair. Leave the bond list empty for separated
 parts. This workflow leaves your editable project unchanged.
+
+For up to 24 solids the inspection lists shared face areas, zero-distance
+pairs without a shared face, and positive gaps below the reported cutoff.
+The cutoff is the cube root of total solid volume divided by six.
+**Use detected bonds** replaces the bond list. Review every pair first,
+especially sliding interfaces. Overlapping solids are rejected during
+import. If a distance or contact query fails, review the pairs manually.
+
+**Use assembly settings** enables three fit attempts, at least two quality
+passes and intersection checks. It retains strict verification if selected.
+Measured gaps guide the interval count, capped at three and limited by the
+minimum permitted local size. A zero count disables gap sizing. These
+settings can increase runtime. The global spacing floor accounts for
+volume, face area and edge length. The generated mesh must still fit
+the cell budget.
 
 Open **Local sizing and verification**. Set a local field to zero to
 disable it. Each field can reduce the requested spacing in its region.
