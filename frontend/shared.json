@@ -11,13 +11,16 @@
     }
   },
   "Scientific-Studio": {
-    "version": "0.4.2",
+    "version": "0.5.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-studio/components.tsx": "48712b9112a997c808f7b271ea2b1637977e3bd497bf8bdce258a441be9cda65",
       "vendor/scientific-studio/design.ts": "7ba01082d6c1934dbd85adb1bca8b29e3355d4c664bc43121cda136be3789b27",
-      "vendor/scientific-studio/index.ts": "b260ca8e98f75b22aca9ab5362f05c2031fe67b1f97aef6980895917f7a0fb53",
+      "vendor/scientific-studio/index.ts": "bc4ca227a86b728d9c18cd3a49f5296cc066081e74a81e6815a82f59b26a28f3",
+      "vendor/scientific-studio/measurements.ts": "80629674aaf53c9e57bc717cc66cc629d5bcfd067810b1ebf4bbbce5dbcf2020",
+      "vendor/scientific-studio/plots.tsx": "95d47136138ac5d8d846b36de80ececde17f9603dac32d033a566774b30ccfe2",
       "vendor/scientific-studio/view.ts": "2770bf6ef66a575b636bc6ce97796a4c314d2b31c321cfe5083f37fb51b7a3f4",
+      "vendor/scientific-studio/views.tsx": "bcc2b36337c8f85a67a610a3881fab8256d5826894af1a50afa90e931b0394f6",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

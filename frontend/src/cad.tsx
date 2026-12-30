@@ -29,6 +29,7 @@ type Props = {
   assign: (value: BoundaryTarget, x: number, y: number) => void;
   rig: StudioCamera;
   perspective?:boolean;
+  comparison?:boolean;
   grid: boolean;
   frame: boolean;
   contact: Contact;
@@ -47,13 +48,13 @@ export function Cad(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<T.WebGLRenderer | null>(null);
   useLayoutEffect(() => {
-    const renderer = props.rig.attach(host.current!, "3D model");
+    const renderer = props.rig.attach(host.current!, props.comparison ? "Second 3D model" : "3D model", props.comparison);
     engine.current = renderer;
     return () => {
       renderer.domElement.remove();
       engine.current = null;
     };
-  }, [props.rig]);
+  }, [props.rig, props.comparison]);
   const refresh = useRef<() => void>(() => {});
   const feature=useRef<{item:number;name:string;supports:number[]} | undefined>(undefined);
   const selectedFace = useRef<{ item: number; name:string; axis: number; sign: number } | null>(null);

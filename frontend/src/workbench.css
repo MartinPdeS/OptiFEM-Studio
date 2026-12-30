@@ -1024,3 +1024,37 @@ label.number > div > input:not([type="checkbox"]) {
 @media print {
   .work2 .stage > .field-lab {position:fixed;inset:0;width:var(--plot-width);height:var(--plot-height)}
 }
+
+.plots3.twin > div { min-height:0 }
+.studio-view-divider { cursor:col-resize }
+.studio-view-divider:is(:hover,:focus-visible) { outline:2px solid var(--ink);outline-offset:-2px }
+.secondary-controls {
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;
+  display:flex;align-items:center;gap:3px;padding:4px;max-width:96%;overflow-x:auto;
+  border:1px solid var(--line);border-radius:16px;background:var(--panel);
+}
+.secondary-controls button { white-space:nowrap;min-height:26px;padding:3px 7px;font-size:11px }
+.drawer-body:has(.scientific-plot) { max-height:min(320px,40vh) }
+.scientific-plot button { white-space:nowrap;min-height:24px;padding:2px 6px;font-size:11px;flex-shrink:0 }
+@media(max-width:800px){.studio-view-divider { cursor:row-resize }}
+/* Give both cameras the space between the toolbars and the analysis drawer. */
+.vol.work3 .float-host > .v-center > .v-canvas:has(.secondary-scene) {
+  position:relative;inset:auto;flex:1;z-index:0;min-height:0;
+}
+.vol.work3 .float-host .plots3.twin:has(.secondary-scene) { right:0 }
+.charts:has(.scientific-plot) { min-width:0;min-height:0;grid-template-rows:minmax(0,2fr) auto minmax(185px,1fr) }
+@media(max-width:600px){
+  .secondary-controls {width:96%;justify-content:flex-start;gap:0}
+  .secondary-controls button {padding:2px 4px;font-size:10px;min-width:0}
+}
+@media(min-width:901px){
+  main.presets:has(.scientific-plot) { grid-template-rows:minmax(0,1fr) }
+}
+@media(max-width:600px){
+  body .vol.work3 .studio-body > .float-host:has(.secondary-scene):has(.studio-inspector) { min-width:calc(var(--reserve) + min(280px,100vw - var(--studio-sidebar-width,168px))) }
+  .secondary-controls button[aria-label="Close second view"] {order:-1}
+}
+.model-views {position:absolute;inset:0;display:flex}
+.model-views > div {position:relative;min-width:0;min-height:0;flex:1}
+@media(max-width:800px){.model-views.twin {flex-direction:column}}
+.vol.work3 .float-host > .v-center > .v-canvas:has(.model-views.twin) { order:-1 }

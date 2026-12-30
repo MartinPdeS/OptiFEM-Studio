@@ -5285,3 +5285,96 @@ def test_inverter_evidence(*, page):
     record = json.loads(exported.value.path().read_text())
     assert record["schema"] == "optifem-runtime/1"
     assert record == page.request.get(url.split("?")[0]+"api/runtime").json()
+
+
+def test_optional_camera(page):
+    """Adding a view must retain the solved primary canvas and keep its controls usable."""
+    page.goto(url + "&example=Thermal%20vias")
+    primary = page.locator(".model-views .cad canvas")
+    primary.wait_for()
+    assert primary.count() == 1
+    original = primary.element_handle()
+    page.get_by_role("button", name="Views and layers").click()
+    page.get_by_text("Add 3D view").click()
+    page.get_by_label("Close views and layers").click()
+    primary.nth(1).wait_for()
+    page.get_by_role("button", name="Link cameras").click()
+    page.get_by_role("button", name="Link cameras").click()
+    page.get_by_role("button", name="Close second view").click()
+    assert primary.evaluate("(node, first) => node === first", original)
+    page.locator(".bar .primary").click()
+    panels = page.locator(".plots3 .scene-view canvas")
+    panels.first.wait_for(timeout=45000)
+    assert panels.count() == 1
+    main = panels.first.element_handle()
+    page.get_by_role("button", name="Views and layers").click()
+    menu = page.get_by_role("group", name="Views and layers")
+    menu.get_by_text("Add 3D view").click()
+    menu.get_by_label("Mesh edges", exact=True).check()
+    menu.get_by_label("Mesh edges opacity").fill("0.3")
+    menu.get_by_label("Close views and layers").click()
+    panels.nth(1).wait_for()
+    rendered = """() => {
+        const canvas = document.querySelector(".secondary-scene canvas");
+        const gl = canvas?.getContext("webgl2");
+        if (!gl || gl.isContextLost()) return false;
+        const pixels = new Uint8Array(4 * 16 * 16);
+        gl.readPixels(Math.floor(canvas.width/2), Math.floor(canvas.height/2), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return pixels.some(value => value > 0);
+    }"""
+    page.wait_for_function(rendered)
+    divider = page.get_by_role("separator", name="Resize views")
+    divider.press("ArrowRight")
+    assert divider.get_attribute("aria-valuenow") == "60"
+    page.get_by_role("button", name="Second camera x").click()
+    link = page.get_by_role("button", name="Link cameras")
+    link.click()
+    assert link.get_attribute("aria-pressed") == "true"
+    assert panels.count() == 2
+    page.wait_for_function(rendered)
+    link.click()
+    page.wait_for_function(rendered)
+    page.once("dialog", lambda dialog: dialog.accept("Thermal split"))
+    page.keyboard.press("Shift+v")
+    page.get_by_text("Save view…", exact=True).click()
+    page.get_by_role("button", name="Close second view").click()
+    assert panels.count() == 1
+    assert panels.first.evaluate("(node, first) => node === first", main)
+    page.keyboard.press("Shift+v")
+    page.get_by_text("Saved views (1)").click()
+    page.get_by_role("button", name="Thermal split", exact=True).click()
+    page.wait_for_function(rendered)
+    assert divider.get_attribute("aria-valuenow") == "60"
+    page.set_viewport_size({"width":390, "height":844})
+    assert panels.first.bounding_box()["y"] < panels.nth(1).bounding_box()["y"]
+    page.get_by_role("button", name="Close second view").click()
+    assert panels.count() == 1
+
+
+
+def test_plot_cursors(page):
+    """Measure original profile samples and export the plot at a different zoom."""
+    page.goto(url.split("?")[0] + "examples")
+    page.get_by_role("button", name="Run study").click()
+    plot = page.locator(".profile-plot .scientific-plot")
+    chart = plot.locator("svg")
+    chart.wait_for(timeout=45000)
+    chart.press("ArrowRight")
+    chart.press("Enter")
+    chart.press("ArrowRight")
+    chart.press("Enter")
+    assert "Δx" in plot.inner_text()
+    plot.get_by_role("button", name="Measure", exact=True).click()
+    assert "Peak" in plot.inner_text() and "Area" in plot.inner_text()
+    plot.get_by_label("Zoom plot in").click()
+    for extension in ("CSV", "SVG", "PNG"):
+        with page.expect_download() as exported:
+            plot.get_by_role("button", name=extension, exact=True).click()
+        file = exported.value.path()
+        assert file.stat().st_size > 100
+        if extension == "CSV":
+            assert "Reflection" in file.read_text()
+        if extension == "SVG":
+            assert "Transmission" in file.read_text()
+    plot.get_by_text("Clear cursors").click()
+    assert "Δx" not in plot.inner_text()

@@ -166,7 +166,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
                   {probes.length === 2 && <div className="metric">Distance
                     <b>{numeric(Math.hypot(...probes[0].map((x,i) => x-probes[1][i])))} µm</b></div>}
         </section>,
-        Profile:probes.length>1 && <Profile points={probes} r={result} field={field}/>,
+        Profile:probes.length>1 && <Profile points={probes} r={result} field={field} reference={reference?.data} companion={companion}/>,
         Integrals:<section className="measure3">
                   {triangle && field && <Group name={"Probes "+(probes.length-2)+" → "+(probes.length-1)+" → "+probes.length}
                     help="Integrate over the triangle formed by the last three probes. The right-hand rule sets the positive flux direction.">

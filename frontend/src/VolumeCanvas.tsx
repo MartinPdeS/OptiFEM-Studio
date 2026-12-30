@@ -1,6 +1,8 @@
+import { ViewMenu, ViewDivider, type ViewLayer } from "../vendor/scientific-studio/views";
+import { defaultMaximumMarker } from "./volumeView";
 import { Wavefield } from "./Wavefield";
-import { bindView,planeDrag,viewportDefaults } from "../vendor/scientific-studio";
-import { useEffect,useRef,useState } from "react";
+import { bindView, meshAppearance, planeDrag, shellOpacity, viewportDefaults } from "../vendor/scientific-studio";
+import { cloneElement, useEffect, useRef, useState } from "react";
 import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { VolumeExport } from "./VolumeExport";
 import { OrientationAxes } from "./CameraTools";
@@ -11,7 +13,7 @@ import { captureVolume } from "./publication";
 import { ScaleRange } from "./ScaleRange";
 import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
-import { captureScene } from "../vendor/scientific-renderer";
+import { captureScene, StudioCamera } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
 import { SlidersHorizontal } from "lucide-react";
 import { SceneView } from "./SceneView";
@@ -34,17 +36,59 @@ export function VolumeCanvas({ state }: { state: Props }) {
     error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
+  const [extra, setExtra] = useState(false);
+  const [sync, setSync] = useState(false);
+  const [width, setWidth] = useState(55);
+  const [secondary] = useState(() => new StudioCamera("z"));
+  const modelView = cad || (mode === "Mesh" && !figure);
+  const canSplit = modelView || (!!figure && !otherPlot && !linked &&
+    ["Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume"].includes(view));
+  const split = canSplit && extra;
+  useEffect(() => {
+    if (split) return secondary.dispose;
+  }, [secondary, split]);
+  useEffect(() => {
+    if (linked || otherPlot) setExtra(false);
+  }, [linked, !!otherPlot]);
+  const patch = (change: Partial<typeof options>) => configure({...options, ...change});
+  const visibleLayers: ViewLayer[] = [];
+  if (viewing && ["Surface", "Slice", "Clip"].includes(view)) {
+    visibleLayers.push({label:"Mesh edges", visible:!!options.overlay, toggle:overlay=>patch({overlay}),
+      opacity:options.meshOpacity ?? meshAppearance(light).meshOpacity, fade:meshOpacity=>patch({meshOpacity})});
+  }
+  if (viewing && ["Slice","Isosurface"].includes(view) && p.items.length) {
+    visibleLayers.push({label:"Context geometry", visible:!!options.ghost, toggle:ghost=>patch({ghost}),
+      opacity:options.shellOpacity ?? shellOpacity(view), fade:shellOpacity=>patch({shellOpacity})});
+  }
+  if (view==="Slice" && state.method!=="raw") {
+    visibleLayers.push({label:"Contours",visible:!!isolines,toggle:isolines=>patch({isolines})});
+    if (isolines) visibleLayers.push({label:"Contour labels",visible:!!options.contourLabels,toggle:contourLabels=>patch({contourLabels})});
+  }
+  if (field && figure && figure.top>figure.bottom) visibleLayers.push({
+    label:"Peak marker",visible:options.showMax??defaultMaximumMarker(view,field.name),toggle:showMax=>patch({showMax})});
+  visibleLayers.push({label:"Grid",visible:gridVisible,toggle:visible=>mode==="Geometry"?setDesignGrid(visible):patch({[viewing?"resultGrid":"grid"]:visible})},
+    {label:"Frame",visible:!!options.frame,toggle:frame=>patch({frame})});
+  const layout = {extra:split, sync, width};
   const deformationFactor = trueScale ? 1 : amplification;
   const cycleFraction = state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
   const activeView=()=>({
     owner:rig, scope:"optifem."+view, pose:{camera:rig.pose,perspective},
-    settings:{options,position}, capture:captureScene,
+    settings:{options,position,layout:{...layout,camera:secondary.pose}}, capture:captureScene,
     plane:!boxed&&["Slice","Clip"].includes(view),
     fit:()=>current&&!viewing?rig.framePoint(current.center,Math.max(...p.size),Math.max(...current.size)):rig.focus("iso"),
-    restore:(pose:{camera:typeof rig.pose,perspective:boolean},saved?:{options:typeof options,position:number})=>{
+    restore:(pose:{camera:typeof rig.pose,perspective:boolean},saved?:{options:typeof options,position:number,layout?:typeof layout & {camera:typeof rig.pose}})=>{
       project(pose.perspective);
       rig.restore("iso",pose.camera);
-      if(saved){configure(saved.options);move(saved.position)}
+      if(saved){
+        configure(saved.options);
+        move(saved.position);
+        setExtra(!!saved.layout?.extra);
+        if(saved.layout){
+          setSync(saved.layout.sync);
+          setWidth(saved.layout.width);
+          secondary.restore("z", saved.layout.camera);
+        }
+      }
     }
   });
   const adapter=useRef(activeView);
@@ -52,6 +96,57 @@ export function VolumeCanvas({ state }: { state: Props }) {
   useEffect(()=>{
     if(canvas.current)return bindView(canvas.current,()=>adapter.current());
   },[canvas]);
+  const primaryStyle = split ? {flex:"0 0 calc("+width+"% - 3.5px)"} : undefined;
+  const model = modelView ? <Cad perspective={perspective}
+          preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
+          p={draft}
+          r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
+          mode={mode}
+          selected={selected}
+          hidden={hidden}
+          light={light}
+          tool={tool}
+          snap={snap}
+          rig={rig}
+          appearance={appearance} dimensionLabels={dimensionLabels}
+          measuring={measuring&&mode==="Geometry"}
+          assign={(target,x,y)=>assignSurface({target,x:Math.max(0,Math.min(x,innerWidth-220)),y:Math.max(0,Math.min(y,innerHeight-172))})}
+          presentation={mode==="Geometry" && presentation}
+          grid={gridVisible && !(mode==="Geometry" && presentation)}
+          frame={options.frame}
+          contact={activeContact}
+          scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
+          method={faceMode}
+          choose={choose}
+          editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
+          insert={body => {
+            delete body.selectionId;
+            if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
+          }}
+          commit={(i, s) => edit((d) => (d.items[i] = s), i)}
+          menu={(id, x, y) => {
+            choose(id);
+            menu([Math.min(x, innerWidth - 190), Math.min(y, innerHeight - 175)]);
+          }}
+          mark={boundaries && (faceMode === "flat" || faceMode === "triangles") ? mark : undefined}
+        /> : null;
+  const secondView = split && <>
+            <ViewDivider percent={width} change={setWidth}/>
+            <div className="secondary-scene" aria-label="Second 3D view" role="region">
+              {model ? cloneElement(model, {rig:sync?rig:secondary,comparison:true}) : figure &&
+              <SceneView comparison perspective={perspective} fig={figure} rig={sync?rig:secondary}
+                click={({x,y,z})=>{if(placingProbe)inspect([x,y,z])}}/>}
+              <div className="secondary-controls">
+                {!sync && ["iso","x","y","z"].map(axis=><button key={axis} type="button"
+                  aria-label={"Second camera "+axis} onClick={()=>secondary.focus(axis)}>{axis.toUpperCase()}</button>)}
+                <button type="button" aria-pressed={sync} onClick={()=>{
+                  if(sync)secondary.restore("iso",rig.pose);
+                  setSync(!sync);
+                }}>Link cameras</button>
+                <button type="button" aria-label="Close second view" onClick={()=>setExtra(false)}>×</button>
+              </div>
+            </div>
+          </>;
   return <>
     <div
       ref={canvas}
@@ -93,42 +188,13 @@ export function VolumeCanvas({ state }: { state: Props }) {
     >
       {!webgl ? (
         <p>Enable WebGL 2 for 3D rendering. Solves and exports remain available.</p>
-      ) : cad || (mode === "Mesh" && !figure) ? (
-        <Cad perspective={perspective}
-          preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
-          p={draft}
-          r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
-          mode={mode}
-          selected={selected}
-          hidden={hidden}
-          light={light}
-          tool={tool}
-          snap={snap}
-          rig={rig}
-          appearance={appearance} dimensionLabels={dimensionLabels}
-          measuring={measuring&&mode==="Geometry"}
-          assign={(target,x,y)=>assignSurface({target,x:Math.max(0,Math.min(x,innerWidth-220)),y:Math.max(0,Math.min(y,innerHeight-172))})}
-          presentation={mode==="Geometry" && presentation}
-          grid={gridVisible && !(mode==="Geometry" && presentation)}
-          frame={options.frame}
-          contact={activeContact}
-          scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
-          method={faceMode}
-          choose={choose}
-          editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
-          insert={body => {
-            delete body.selectionId;
-            if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
-          }}
-          commit={(i, s) => edit((d) => (d.items[i] = s), i)}
-          menu={(id, x, y) => {
-            choose(id);
-            menu([Math.min(x, innerWidth - 190), Math.min(y, innerHeight - 175)]);
-          }}
-          mark={boundaries && (faceMode === "flat" || faceMode === "triangles") ? mark : undefined}
-        />
+      ) : modelView ? (
+        <div className={split?"model-views twin":"model-views"}>
+          <div style={primaryStyle}>{model}</div>
+          {secondView}
+        </div>
       ) : figure ? (
-        <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
+        <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked || split ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
           {otherPlot && swipe && <Swipe/>}
           {view==="Wavefield" && result && state.components.length>0
             ? <Wavefield key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
@@ -137,7 +203,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                   {...options.wavefield, degrees: state.exportIndex * 360 / state.exportCount}}/>
             : view==="Streamlines" && result && field && !otherPlot
             ? <FlowScene progress={state.exportIndex === null ? undefined : state.exportIndex/state.exportCount} perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
-            : <div>
+            : <div style={primaryStyle}>
             {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
             <SceneView perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
@@ -188,6 +254,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
               }}
             />
           </div>}
+          {secondView}
           {linked && <SectionMap domain={p.size} figure={figure} axis={axis} normal={options.normal}
             probes={probes} place={placingProbe ? inspect : undefined}
             overlay={options.overlay} meshOpacity={options.meshOpacity} meshColor={options.meshColor} contours={isolines} log={useLog}/>}
@@ -268,6 +335,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             run:()=>{measure(false);present(!presentation)}} : undefined}
         >
           {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
+          {canSplit && <ViewMenu added={split} change={setExtra} layers={visibleLayers}/>}
           <VolumeExport state={state} png={async () => {
             const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas, .wave-plot canvas");
             if (design) {

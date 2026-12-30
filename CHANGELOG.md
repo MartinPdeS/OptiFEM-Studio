@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep one 3D view by default and add an optional comparison camera, layer controls and interactive profile and time plots.
+
 - Inspect STEP contacts, gaps and sizing limits before meshing and apply assembly fitting settings.
 - Check transient temperature bounds, heat balance and electrical work. Add lumped heat capacity and update the SiC inverter example.
 - Connect scalar fields graphically and solve steady linear systems with segregated or Anderson iteration.

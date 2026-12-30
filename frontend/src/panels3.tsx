@@ -1,3 +1,4 @@
+import { ScientificPlot } from "../vendor/scientific-studio/plots";
 import studyLimits from "../../optifem_studio/limits.json";
 import { InspectorCard } from "./InspectorCard";
 import { MeshSlot } from "./StudioInspector";
@@ -713,17 +714,23 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     </Group>
   );
 }
-export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; field: DisplayField }) {
+export function Profile({ points, r, field, reference, companion }: {
+  points: Vec[]; r: VolumeResult; field: DisplayField; reference?: VolumeResult; companion?: DisplayField;
+}) {
+  const [residual, showResidual] = useState(false);
+  const paired = !!(reference && companion && companion.unit === field.unit);
   const line = useMemo(() => {
     if (points.length < 2) return [];
     const [a, b] = points.slice(-2);
     const length = Math.hypot(...a.map((v, k) => b[k] - v));
-    return Array.from({ length: 101 }, (_, i) => [
-      (length * i) / 100,
-      interpolate(r, field.values, a.map((v, k) => v + ((b[k] - v) * i) / 100) as Vec, field.corner),
-    ]);
-  }, [r, field, points]);
-  const chart=useRef<SVGSVGElement>(null);
+    return Array.from({ length: 101 }, (_, i) => {
+      const position = a.map((v, k) => v + ((b[k] - v) * i) / 100) as Vec;
+      const row = [length*i/100, interpolate(r, field.values, position, field.corner)];
+      if (paired) row.push(interpolate(reference, companion.values, position, companion.corner));
+      return row;
+    });
+  }, [r, field, points, paired, reference, companion]);
+  const chart=useRef<HTMLDivElement>(null);
   const [cursor,mark]=useState<number|null>(null);
   useEffect(()=>{
     const scope=chart.current?.closest(".work3");
@@ -736,39 +743,34 @@ export function Profile({ points, r, field }: { points: Vec[]; r: VolumeResult; 
       mark(Math.round(Math.min(1,Math.max(0,t))*100));
     };
     scope?.addEventListener("field-sample",track);
-    return ()=>scope?.removeEventListener("field-sample",track);
+    return ()=>{
+      scope?.removeEventListener("field-sample",track);
+      scope?.dispatchEvent(new CustomEvent("trace-point"));
+    };
   },[points]);
+  const series=useMemo(()=>{
+    const x=line.map(row=>row[0]);
+    if(paired && residual)return [{name:"Current − reference", x, y:line.map(row=>row[1]-row[2])}];
+    const current={name:field.name,x,y:line.map(row=>row[1])};
+    return paired?[current,{name:"Reference",x,y:line.map(row=>row[2]),dashed:true}]:[current];
+  },[line,field.name,paired,residual]);
   if (!line.length) return null;
-  const min = Math.min(...line.map((v) => v[1])),
-    max = Math.max(...line.map((v) => v[1]));
   return (
     <Group name="Last two probes">
-      <svg ref={chart} viewBox="0 0 244 84" className="spark" preserveAspectRatio="none"
-        onPointerMove={event=>{
-          const rect=event.currentTarget.getBoundingClientRect();
-          const t=Math.max(0,Math.min(1,((event.clientX-rect.left)*244/rect.width-2)/240));
-          const [a,b]=points.slice(-2);
-          mark(Math.round(t*100));
-          const detail=a.map((v,i)=>v+t*(b[i]-v));
-          event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point",{detail}));
-        }}
-        onPointerLeave={event=>{mark(null);event.currentTarget.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point"));}}>
-        {cursor!==null && <path d={"M"+(2+cursor*2.4)+" 0v84"} stroke="var(--ink)" strokeWidth=".5"/>}
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          points={line.map(([, v], i) => [2 + i * 2.4, 80 - (76 * (v - min)) / (max - min || 1)].join(",")).join(" ")}
-        />
-      </svg>
-      <p>
-        {cursor!==null ? numeric(line[cursor][0])+" µm · "+numeric(line[cursor][1])+" "+field.unit :
-          numeric(line.at(-1)![0])+" µm · "+numeric(min)+" – "+numeric(max)+" "+field.unit}
-      </p>
+      {paired && <button type="button" aria-pressed={residual} onClick={()=>showResidual(!residual)}>Signed difference</button>}
+      <div ref={chart} style={{height:220,minWidth:0}}>
+        <ScientificPlot horizontal="Distance (µm)" vertical={field.name+" ("+field.unit+")"}
+          series={series} cursor={cursor} onSample={sample=>{
+            const [a,b]=points.slice(-2);
+            const detail=sample && a.map((v,i)=>v+sample.index/100*(b[i]-v));
+            chart.current?.closest(".work3")?.dispatchEvent(new CustomEvent("trace-point",{detail}));
+          }}/>
+      </div>
       <button
         onClick={() =>
           download(
-            "distance_um," + field.name + " (" + field.unit + ")\n" + line.map((row) => row.join(",")).join("\n"),
+            "distance_um," + field.name + " (" + field.unit + ")" + (paired?",reference ("+field.unit+")":"") +
+            "\n" + line.map(row=>row.map(v=>Number.isFinite(v)?v:"").join(",")).join("\n"),
             "profile.csv",
           )
         }

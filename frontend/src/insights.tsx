@@ -1,3 +1,4 @@
+import { ScientificPlot } from "../vendor/scientific-studio/plots";
 import { useMemo } from "react";
 import { numeric, triangleArea, type Project, type Result } from "./model";
 
@@ -70,43 +71,15 @@ export function Trace({
   unit: string;
   seek: (i: number) => void;
 }) {
-  const values = samples.map((row) => row[index]);
-  const low = Math.min(...values),
-    high = Math.max(...values);
-  const x = (i: number) => (i * 240) / (values.length - 1);
-  const y = (v: number) => (high === low ? 32 : 60 - (56 * (v - low)) / (high - low));
+  const series = useMemo(() => [{
+    name: "Probe",
+    x: samples.map((_, i) => duration * i / Math.max(1, samples.length - 1)),
+    y: samples.map(row => row[index]),
+  }], [samples, index, duration]);
   return (
-    <div className="history-trace" data-help="Probe history over the full study. The marker follows playback.">
-      <div className="spread">
-        <span>0 – {numeric(duration)} ns</span>
-        <span>
-          {numeric(low)} – {numeric(high)} {unit}
-        </span>
-      </div>
-      <svg
-        onClick={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          seek(
-            Math.round(
-              Math.min(1, Math.max(0, (((event.clientX - rect.left) * 248) / rect.width - 4) / 240)) *
-                (values.length - 1),
-            ),
-          );
-        }}
-        viewBox="-4 0 248 66"
-        role="img"
-        aria-label="Point probe over time"
-      >
-        <path d="M0 4H240M0 32H240M0 60H240" stroke="var(--line)" />
-        <polyline
-          points={values.map((v, i) => x(i) + "," + y(v)).join(" ")}
-          fill="none"
-          stroke="var(--blue)"
-          strokeWidth={2}
-        />
-        <path d={"M" + x(frame) + " 0v64"} stroke="var(--mute)" strokeDasharray="3 3" />
-        <circle cx={x(frame)} cy={y(values[frame])} r={3.5} fill="var(--blue)" />
-      </svg>
+    <div style={{height:220}} data-help="Select a sample to seek playback. The marker follows the current frame.">
+      <ScientificPlot accessibleName="Point probe over time" horizontal="Time (ns)" vertical={"Value ("+unit+")"}
+        filename="probe-history" series={series} cursor={frame} onSelect={sample=>seek(sample.index)}/>
     </div>
   );
 }
