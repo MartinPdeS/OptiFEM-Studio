@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Create a reusable study &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Create a reusable study &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'create_study';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -59,11 +59,11 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Design and convergence" href="studies.html" />
-    <link rel="prev" title="Preset studio" href="presets.html" />
+    <link rel="prev" title="Binary studies and cluster jobs" href="binary_studies.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -592,33 +596,69 @@ finished. Only <strong>Apply inputs to model</strong> replaces the editor inputs
 </ol>
 <p>Gallery examples and imported study files open directly in the workspace.
 Choose <strong>Edit study</strong> to customize them.</p>
+<section id="forward-solves-and-design-studies">
+<h2>Forward solves and design studies<a class="headerlink" href="#forward-solves-and-design-studies" title="Link to this heading">#</a></h2>
+<p>Use <strong>Solve</strong> for the current model. Internal nonlinear iterations, time
+steps and automatic mesh adaptation can all belong to one forward solve.
+Use a study when you want to compare inputs, optimize a design or measure
+how a result changes with resolution.</p>
+<ul class="simple">
+<li><p><strong>Topology optimization</strong> minimizes compliance in a steady, homogeneous
+3D solid or conductor. Choose a material fraction, filter radius in µm
+and step budget. Sample zero uses a uniform distribution at the chosen
+budget. The forward model uses the full material. Compare optimized
+compliance with sample zero for a fair comparison at equal volume.</p></li>
+<li><p><strong>Port optimization</strong> uses the design layer and targets from the
+<a class="reference internal" href="workbench.html"><span class="doc">2D Workbench</span></a>. The initial design uses a projected
+seed. The forward model uses the drawn dielectric layer.</p></li>
+<li><p><strong>Optimize</strong> varies scalar parameters. Use it for questions such as
+finding a voltage that meets a temperature target.</p></li>
+</ul>
+<p>The design studies replay each step budget from the same seed. A budget
+of ten gives eleven selectable samples including zero. The optimizer can
+stop early, so adjacent samples can coincide. The work increases faster
+than the step budget. Start small and inspect the results before raising
+it. A stored material field does not convert the original geometry into
+a manufactured part. See <a class="reference internal" href="device_physics.html"><span class="doc">Guided ports, 3D flow and contact</span></a> for the acceptance checks.</p>
+</section>
 <section id="choose-the-model-view">
 <h2>Choose the model view<a class="headerlink" href="#choose-the-model-view" title="Link to this heading">#</a></h2>
 <p><strong>Solver</strong> holds the settings used by the editor’s Solve button.
 <strong>Create study</strong> opens the designer for varying inputs and recording
 measurements. The model view and the monitored quantity are independent.
 For example, display heat flux while tracking peak temperature.</p>
+<p>Choose <strong>Add plot</strong> in an empty dashboard position or <strong>Replace plot</strong>
+in an occupied one. Each position shows one view. Open <strong>Panel settings</strong>
+to change its appearance.</p>
 <ul class="simple">
 <li><p><strong>Geometry</strong> shows the current inputs without running the solver.
-Zoom a 2D section or rotate a 3D model. Choose <strong>Iso</strong>, <strong>X</strong>, <strong>Y</strong>
-or <strong>Z</strong> to reset the 3D camera.</p></li>
-<li><p><strong>Mesh</strong> uses the actual finite elements. Select <strong>Build mesh</strong> if
-the current inputs have no mesh. The counts below the view describe
-the entire mesh.</p></li>
-<li><p><strong>Field</strong> displays an available solution. Use <strong>Solve for field</strong> if
-needed, then select the quantity to display. In 3D, choose <strong>Surface</strong>,
-<strong>Slice</strong>, <strong>Clip</strong>, <strong>Isosurface</strong> or <strong>Volume</strong>. For a slice or
-clip, choose the normal and move the plane. <strong>Mesh overlay</strong> shows
-element boundaries in 2D and on 3D cuts.</p></li>
+Zoom a 2D section or rotate a 3D model.</p></li>
+<li><p><strong>Mesh</strong> shows the finite elements and counts for the entire mesh.
+<strong>Preview mesh</strong> is optional.</p></li>
+<li><p><strong>Solved field</strong> uses the first field by default. Choose <strong>Preview fields</strong>
+to see the available quantities before running. Select the field and
+palette. Use <strong>Fixed range</strong> to compare samples on the same color scale.
+In 3D, choose <strong>Surface</strong>, <strong>Slice</strong>, <strong>Clip</strong>, <strong>Isosurface</strong> or
+<strong>Volume</strong>. For a slice or clip, choose the normal and move the plane.
+<strong>Mesh overlay</strong> shows element boundaries in 2D and on 3D cuts.</p></li>
 </ul>
 <p>In <strong>Samples</strong>, select a chart point, grid cell or row. The arrows above
 the view step between samples. The parameter sliders select the nearest
-computed input combination, using the axis ranges to scale distances. The study keeps the most recent full solution
-and all scalar readings. Inspecting an earlier field may require another
-solve for that sample. This leaves the other readings intact.</p>
-<p>Saved setups retain the view, field choice, slice settings, overlay,
-3D camera pose and 2D zoom. Reopening a setup requires recomputing the
-mesh or field. Interactive 3D views use WebGL.</p>
+computed input combination, using the axis ranges to scale distances.</p>
+<p>When you start a run, Studio saves the mesh and fields requested by
+visible panels alongside each sample’s readings. Panels share the mesh.
+The storage estimate is approximate. Browser overhead and adaptive meshes
+can change the actual size. If space runs out, Studio warns you and tries
+to keep the readings.</p>
+<p>Use <strong>Runs</strong> → <strong>Analyze</strong> in the same browser profile at the same Studio
+address and port to revisit saved views. Studio loads a sample when you
+select it. For older runs or quantities marked <strong>not saved</strong>, use
+<strong>Compute missing mesh</strong> or <strong>Compute missing field</strong> to recover that
+sample explicitly. Playback stops at missing views.</p>
+<p>An exported setup keeps the view settings, including the field, slice,
+overlay, camera and zoom. Setup files and exported readings do not contain
+the saved meshes or fields. Deleting a run or clearing browser site data
+removes its saved views. Interactive 3D views use WebGL.</p>
 </section>
 <section id="preview-the-run-and-compare-samples">
 <h2>Preview the run and compare samples<a class="headerlink" href="#preview-the-run-and-compare-samples" title="Link to this heading">#</a></h2>
@@ -769,7 +809,7 @@ Choose <strong>Pause</strong> to stop a job and review it in <strong>Runs</stron
 unchecked samples when verification is enabled. Choose <strong>Inspect next
 failed sample</strong> to review its readings. The mesh quality histogram
 and residual history use the selected sample’s loaded solver output.
-If only scalar readings are available, choose <strong>Solve selected sample</strong>.</p></li>
+Full solver diagnostics may be unavailable for saved views.</p></li>
 </ul>
 <p>Drag the panel’s top edge to resize it. Press Escape to minimize it
 without leaving the study.</p>
@@ -803,8 +843,8 @@ original inputs, seed and checks. Choose <strong>Open study</strong> and then <s
 evaluation. The original run and its readings stay unchanged.</p></li>
 <li><p><strong>Reuse matching readings</strong> looks up the latest completed run with the
 same source, fixed settings, measurements, checks and runtime versions.
-Reuse requires identical sample inputs. Full fields are recomputed
-on demand. Leave reuse off for timing measurements.</p></li>
+Reuse requires identical sample inputs and all requested views.
+Studio solves samples missing a requested view. Leave reuse off for timing measurements.</p></li>
 <li><p>Under <strong>Files</strong>, <strong>Export setup</strong> saves the original definition as an
 <code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file. <strong>Export readings</strong> saves the run and its completed
 samples as JSON. Export important results before clearing site data
@@ -860,13 +900,14 @@ Each model panel keeps its own camera, field and color scale. Choose
 <p>For example, open <strong>Microbridge heating map</strong> and choose <strong>Start run</strong>.
 The temperature surface fills in as each group of four adjacent readings
 becomes available. Select a point in the power heatmap to inspect the
-corresponding geometry and temperature field. Studio retains the most
-recent full solution. A field panel can trigger a new solve when you
-select an earlier sample. Open <strong>Samples</strong> for the detailed table.</p>
+corresponding geometry and temperature field. Open <strong>Samples</strong> for the detailed table.</p>
 <p>To compare two fields, open <strong>Edit study</strong> and choose <strong>Replace plot</strong>
-on the heatmap. Choose <strong>Slice</strong> and <strong>Solve one sample</strong> if needed.
-Choose a field and section position. Use <strong>Open study</strong> to return to the
-workspace. Export the study to keep your arrangement.</p>
+on the heatmap. Choose <strong>Solved field</strong>, preview the available fields
+if needed and select <strong>Slice</strong> under <strong>Panel settings</strong>. Choose a field
+and section position. Use <strong>Open study</strong> and start a run to save both
+fields. In the workspace, open <strong>Panel settings</strong> to <strong>Save PNG</strong> or,
+in browsers that support recording, choose <strong>Record playback</strong> and then
+<strong>Stop and save</strong>.</p>
 <p>Choose from lines, scatter
 plots, histograms, box plots, Pareto fronts, successive absolute changes,
 parallel coordinates or a rectangular heatmap, contour plot or projected
@@ -885,8 +926,7 @@ and exported raw readings retain their original values.</p>
 and scatter plots overlay the comparison points in blue. Signed and
 relative changes use matching parameter values. To subtract scalar
 fields, <strong>Pin field</strong>, open another field on the same coordinates and
-cells and select <strong>Subtract</strong>. Playback in Field mode solves missing
-fields on demand. Check the mode character near crossings, since a
+cells and select <strong>Subtract</strong>. Playback uses saved fields. Check the mode character near crossings, since a
 mode index follows solver order at each sample.</p>
 <p><strong>Report</strong> combines notes, readings, configuration, available runtime
 versions and custom figures. HTML works offline. Use the print dialog
@@ -926,6 +966,31 @@ choose <strong>Import study</strong> on the home page and select <strong>Edit st
 Study files contain inputs and measurement definitions. Export computed
 values separately with <strong>Export CSV</strong>.</p></li>
 </ul>
+</section>
+<section id="share-an-editable-yaml-study">
+<h2>Share an editable YAML study<a class="headerlink" href="#share-an-editable-yaml-study" title="Link to this heading">#</a></h2>
+<p>Choose <strong>YAML</strong> beside <strong>Export</strong>. The file contains the same versioned
+plan as the JSON-based <code class="docutils literal notranslate"><span class="pre">.ofstudy</span></code> file, including the source model, axes,
+measurements and dashboard. <strong>Import study</strong> accepts either format. Use
+one YAML document under 4 MB with unique keys, standard scalar types and
+no aliases. A YAML study contains inputs only. Share results separately.</p>
+<p>Start with <a class="reference download internal" download="" href="_downloads/2e9b34e7510390d714f7fc77e36b18c3/bracket-topology.yaml"><code class="xref download docutils literal notranslate"><span class="pre">Bracket</span> <span class="pre">topology</span> <span class="pre">optimization</span></code></a>
+or export the study from the gallery. Change the title and edit the
+following part of the file. Keep the rest of the exported
+document, including <code class="docutils literal notranslate"><span class="pre">source</span></code>, intact.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">topology</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">fill</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">35</span>
+<span class="w">  </span><span class="nt">radius</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.1</span>
+<span class="w">  </span><span class="nt">face</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">z_max</span>
+<span class="w">  </span><span class="nt">flux</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000000</span>
+</pre></div>
+</div>
+<p>Here <code class="docutils literal notranslate"><span class="pre">fill</span></code> is a percentage and <code class="docutils literal notranslate"><span class="pre">radius</span></code> is in µm. The heat flux
+and face apply only to thermal designs. Leave the iteration axis starting
+at zero and use one more sample than the upper bound. Reimport the file
+and check <strong>Edit study</strong> before running. For gallery authoring, an
+attached plan inherits its source from the surrounding example.
+See <a class="reference internal" href="developers.html"><span class="doc">Developer guide</span></a> for the catalog format.</p>
 </section>
 <section id="built-in-studies">
 <h2>Built-in studies<a class="headerlink" href="#built-in-studies" title="Link to this heading">#</a></h2>
@@ -1068,12 +1133,12 @@ polarization labels.</p></td>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="presets.html"
+       href="binary_studies.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Preset studio</p>
+        <p class="prev-next-title">Binary studies and cluster jobs</p>
       </div>
     </a>
     <a class="right-next"
@@ -1104,6 +1169,7 @@ polarization labels.</p></td>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forward-solves-and-design-studies">Forward solves and design studies</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-the-model-view">Choose the model view</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#preview-the-run-and-compare-samples">Preview the run and compare samples</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#read-small-variations">Read small variations</a></li>
@@ -1116,6 +1182,7 @@ polarization labels.</p></td>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plots-comparisons-and-reports">Plots, comparisons and reports</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#editor-shortcuts">Editor shortcuts</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#keep-publish-and-share">Keep, publish and share</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#share-an-editable-yaml-study">Share an editable YAML study</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-studies">Built-in studies</a></li>
 </ul>
   </nav></div>
@@ -1132,9 +1199,9 @@ polarization labels.</p></td>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

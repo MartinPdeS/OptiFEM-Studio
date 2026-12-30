@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>From geometry to a design decision &#8212; OptiFEM Studio 0.44.1 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
+  
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'design_decisions';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Resource planning" href="resources.html" />
+    <link rel="prev" title="Preset studio" href="presets.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.44.1" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="guide.html">User guide</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="materials.html">Materials and dispersion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">From geometry to a design decision</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="from-geometry-to-a-design-decision">
+<h1>From geometry to a design decision<a class="headerlink" href="#from-geometry-to-a-design-decision" title="Link to this heading">#</a></h1>
+<section id="set-the-spacing-of-two-rails">
+<h2>Set the spacing of two rails<a class="headerlink" href="#set-the-spacing-of-two-rails" title="Link to this heading">#</a></h2>
+<p>Open <strong>Directional coupler</strong>, press Ctrl/Cmd+K, choose <strong>Model tree</strong> and open <strong>Geometry →
+Parametric selection</strong>. Name the selection <em>Rails</em>, check both rails and
+choose <strong>Center x</strong>. Enter <code class="docutils literal notranslate"><span class="pre">700</span> <span class="pre">nm</span> <span class="pre">*</span> <span class="pre">($i</span> <span class="pre">-</span> <span class="pre">0.5)</span></code>. The preview should show
+−0.35 µm and +0.35 µm. Choose <strong>Apply selection</strong> to commit both changes in
+one undo step.</p>
+<p>For a sweep, first define <code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">=</span> <span class="pre">700</span> <span class="pre">nm</span></code> in <strong>Parameters → Edit expressions</strong>.
+Use <code class="docutils literal notranslate"><span class="pre">pitch</span> <span class="pre">*</span> <span class="pre">($i</span> <span class="pre">-</span> <span class="pre">0.5)</span></code> for the center. Studio fixes each zero-based index
+in model order at apply time. Changing the pitch updates both centers.
+Reordering the parts keeps the original bindings with their parts.</p>
+<p>A part belongs to one named selection. Applying a selection moves the checked
+parts into that group. Choosing a dimension replaces its previous binding.
+Choose <strong>Group only</strong> to keep dimensions unchanged. Save a project archive
+to retain the selection. These groups identify parts. Remeshing can still
+invalidate a boundary selected by individual triangle indices.</p>
+</section>
+<section id="inspect-and-measure-the-field">
+<h2>Inspect and measure the field<a class="headerlink" href="#inspect-and-measure-the-field" title="Link to this heading">#</a></h2>
+<p>Solve the model. Enable <strong>Mesh</strong> in the planar results toolbar, then open
+<strong>Plot settings</strong>. Try 25% opacity, a pale edge color and a line width of
+0.5 px. In 3D, open <strong>Plot settings → Mesh overlay</strong> on a slice, clip, surface
+or deformed solid to adjust opacity and color. The linked section shares the
+overlay style. <strong>Reset mesh style</strong> restores the renderer defaults.</p>
+<p>Open <strong>Evaluate</strong> below the plot. Expand <strong>Field references</strong> to identify
+the field numbers. For a nonzero intensity in <code class="docutils literal notranslate"><span class="pre">f1</span></code>, enter <code class="docutils literal notranslate"><span class="pre">f1</span> <span class="pre">/</span> <span class="pre">max(f1)</span></code>
+and set <strong>Output unit</strong> to <code class="docutils literal notranslate"><span class="pre">1</span></code>. Studio takes the maximum over all samples
+before restricting integration to a region. By default <strong>Output unit</strong> labels the result without conversion.
+Enable <strong>Check dimensions</strong> to convert compatible units or leave the output
+blank for inferred units. For example, a potential in V can be displayed
+in mV. A temperature plus a voltage fails the dimensional check. A ratio
+of two temperatures has unit 1. Supported inputs include SI electrical,
+thermal, mechanical and length units, products, quotients and integer powers.
+Use manual labels for arbitrary optical units. The checker treats literal
+numbers as dimensionless and requires dimensionless arguments to logarithms
+and trigonometric functions. It does not convert offset scales such as °C.</p>
+<p>Use <strong>Measurement library</strong> to name and save a formula, unit mode, region,
+probe coordinates and interval count. Studio stores these definitions in
+this browser for matching dimensions, ordered field names, units and part
+names. Confirm that labels still identify the intended region after geometry
+changes. Loading a definition clears the previous output. Choose <strong>Evaluate
+expression</strong> again for the current result.</p>
+<ul class="simple">
+<li><p><strong>Integrate</strong> reports the measure, weighted mean, integral and integral
+along the perimeter or over the surface. Shared internal edges and faces
+cancel. Selecting one region includes its interfaces with neighbors.</p></li>
+<li><p><strong>Point</strong> accepts comma-separated coordinates in µm.</p></li>
+<li><p><strong>Line</strong> samples the segment at equal distances and applies the trapezoidal
+rule. Increase the interval count until the integral stabilizes. A narrow
+gap can fall between samples. A sample outside the mesh stops evaluation.</p></li>
+</ul>
+<p>Planar quantities use cell values. In 3D, Studio evaluates the expression at
+nodes and interpolates those values linearly. This can smooth jumps at
+material boundaries. For example, integrating temperature over a volume
+returns K·µm³. Multiply by a suitable volumetric heat capacity and use a
+temperature difference to calculate stored heat. <strong>Export measurements</strong>
+saves the summary or the individual probe samples as CSV.</p>
+</section>
+<section id="compare-optical-modes">
+<h2>Compare optical modes<a class="headerlink" href="#compare-optical-modes" title="Link to this heading">#</a></h2>
+<p>Open <strong>Mode analysis</strong> for a solved waveguide. Select a reference mode, a
+comparison mode and a region. Studio integrates the reference intensity
+over that region and reports its share of the total. The centroid uses the
+whole cross-section. The reported overlap uses the complex electric vectors
+of both modes on the same triangles.</p>
+<div class="math notranslate nohighlight">
+\[O = \frac{\left|\int_A \mathbf E_a^* \cdot \mathbf E_b\,dA\right|^2}
+         {\int_A |\mathbf E_a|^2\,dA\int_A |\mathbf E_b|^2\,dA}.\]</div>
+<p>Compare a mode with itself to check for 100% overlap. A global phase change
+leaves this number unchanged. Excitation, magnetic fields and losses also
+matter when calculating transferred power. The beat length is the vacuum
+wavelength divided by the absolute difference in real effective indices.
+Equal indices have no finite beat length. Export the mode pair and readings
+as JSON before changing geometry.</p>
+</section>
+<section id="inspect-a-coupled-model">
+<h2>Inspect a coupled model<a class="headerlink" href="#inspect-a-coupled-model" title="Link to this heading">#</a></h2>
+<p>Open <strong>Current bottleneck</strong> and choose <strong>Physics → Coupling map</strong>. Follow
+the arrow from the current solution to the heat equation. Disconnect Joule
+heating and solve again to isolate the material heat sources. Reconnect it
+and enable the return arrow to iterate with temperature-dependent resistivity.
+Review the coefficient and check the final temperature defect. Turning off
+a transfer also clears feedback that depends on it.</p>
+<p>The available arrows follow the active model. Optical modes can receive
+temperature and electric fields when corresponding coefficients are present.
+A 3D steady thermal model can drive elastic expansion. A scattering model
+can transfer absorbed power to heat, then return an index change with
+optional expansion. Required arrows belong to the selected physics.
+Change the physics to remove a required transfer. A connected arrow alone
+cannot establish a nonzero response when a material coefficient is zero.</p>
+</section>
+<section id="verify-the-result">
+<h2>Verify the result<a class="headerlink" href="#verify-the-result" title="Link to this heading">#</a></h2>
+<p>Open <strong>Checks</strong>. Expand <strong>Field coverage</strong> to review sample counts and
+finiteness. Inspect low-quality elements, available residuals, conservation
+checks and boundary errors. A missing diagnostic stays unreported.
+<strong>Verification → Start verification</strong> runs refinements for a supported observable. Inspect
+the last two changes and any time-step check against the requested target.
+A small change in one quantity cannot establish accuracy for every field.
+<strong>Export verification</strong> includes the inputs, available findings and checks.</p>
+<p><strong>Numerical evidence</strong> lists measured values and limits from the same
+verification API as Python. When no evidence exists the panel says so.
+For a homogeneous rectangular 3D conductor with opposing full-face electrodes,
+Studio compares Joule power against <span class="math notranslate nohighlight">\(\sigma A V^2/L\)</span>. For electrostatics
+the corresponding stored energy is <span class="math notranslate nohighlight">\(\epsilon A V^2/(2L)\)</span>. These checks
+use a relative tolerance of one part per million because the exact potential
+is linear. They require a nonzero bias and exclude custom contacts, feedback,
+transient models and AC excitation.</p>
+<p><strong>Compare with a reference</strong> accepts a scalar in the observable’s displayed
+units and an absolute tolerance. <strong>Save reference check</strong> records the error,
+threshold and comparison alongside the available numerical checks. Keep
+the source of your reference with this file. A single scalar comparison
+cannot validate the full solution.</p>
+<p>In the study editor, <strong>Verification → Require numerical checks</strong> adds a
+limit of at least 1. The value 1 means all reported checks passed, 0 means
+a failure and −1 means no evidence. This limit excludes failed and
+unavailable samples from design ranking. <strong>Mesh check per sample</strong> is
+independent. Select one change for screening or require two consecutive
+changes within tolerance. Both use the primary observable and retain the
+original reading. A zero denominator or a mesh that does not grow leaves
+the comparison unchecked. Use the editor’s adaptive verification for
+additional physics-specific checks.</p>
+</section>
+<section id="vary-a-coupling-by-material">
+<h2>Vary a coupling by material<a class="headerlink" href="#vary-a-coupling-by-material" title="Link to this heading">#</a></h2>
+<p>In <strong>Physics</strong>, open <strong>Custom equations</strong> or <strong>Edit equations</strong>. For a
+practice model, choose <strong>Two-field exchange</strong> and <strong>Replace draft</strong>. Open
+<strong>Linear coupling matrix</strong>. Each row represents a receiving equation, each
+column an input field. Select the input from <em>v</em> to <em>u</em>. Under <strong>Material</strong>
+choose a layer. Change the coefficient from −1000 to −450 and switch back
+to <strong>All regions</strong> to inspect the unchanged default.</p>
+<p>Editing a local connection copies that equation’s input row for the chosen
+material. <strong>Inherit default connections</strong> removes that local row while
+retaining its diffusion, source and reaction overrides. The diagonal is
+the reaction coefficient. In a conservative exchange model, update the
+opposite coupling and the two diagonal losses consistently. Changing a
+single coefficient generally changes the total balance. The scalar editor
+supports up to eight fields on the same linear mesh. Review material
+assignments after adding, reordering or removing layers.</p>
+</section>
+<section id="rank-existing-samples">
+<h2>Rank existing samples<a class="headerlink" href="#rank-existing-samples" title="Link to this heading">#</a></h2>
+<p>Open the <strong>Current bottleneck</strong> voltage study and run it. After the run
+stops, expand <strong>Optimize recorded samples</strong>. Choose peak temperature as
+the primary reading and Joule power as the trade-off. Try minimizing
+temperature while maximizing power. Set a temperature bound, then change
+the primary weight. Select a sample number to inspect its fields.</p>
+<p>Studio removes samples with missing objective readings, failed checks,
+failed requested mesh verification or a violated active constraint.
+For a target, the loss is the absolute target error. For maximization,
+the loss is the negative reading. Each loss is scaled from zero to one
+over the feasible samples. A constant objective contributes zero.
+The ranking combines scaled losses by the selected weight. A Pareto
+design has no feasible competitor that matches or improves both losses
+and strictly improves at least one.</p>
+<p>The table displays up to 20 designs. <strong>Export all feasible designs</strong> saves
+the complete ranking, inputs, readings and scoring settings. This comparison
+uses existing samples only. To evaluate new candidates, edit the study and
+choose <strong>Optimize</strong>. Its two-objective search uses the weight in primary
+units per secondary unit.</p>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="presets.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Preset studio</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="resources.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Resource planning</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#set-the-spacing-of-two-rails">Set the spacing of two rails</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-and-measure-the-field">Inspect and measure the field</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-optical-modes">Compare optical modes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-a-coupled-model">Inspect a coupled model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#verify-the-result">Verify the result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vary-a-coupling-by-material">Vary a coupling by material</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#rank-existing-samples">Rank existing samples</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

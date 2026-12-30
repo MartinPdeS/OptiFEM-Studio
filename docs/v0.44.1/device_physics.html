@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Guided ports, 3D flow and contact &#8212; OptiFEM Studio 0.44.1 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
+  
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'device_physics';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Three investigations" href="investigations.html" />
+    <link rel="prev" title="Sixteen engineering models" href="engineering_gallery.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.44.1" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="examples.html">Experiments in 2D and 3D</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Worked studies</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="field_engineering.html">Optics, electromagnetics and DC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering_gallery.html">Sixteen engineering models</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Guided ports, 3D flow and contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
+</ul></div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="examples.html" class="nav-link">Experiments in 2D and 3D</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Guided ports, 3D flow and contact</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="guided-ports-3d-flow-and-contact">
+<h1>Guided ports, 3D flow and contact<a class="headerlink" href="#guided-ports-3d-flow-and-contact" title="Link to this heading">#</a></h1>
+<p>Open the <strong>3D</strong> gallery to edit a model. Choose <strong>Studies</strong> for the three
+17-point sweeps below. Orange identifies the drive and cyan identifies
+outlets or the fixed support. The pink plane marks the mechanical stop.</p>
+<section id="where-does-one-watt-go">
+<h2>Where does one watt go?<a class="headerlink" href="#where-does-one-watt-go" title="Link to this heading">#</a></h2>
+<p>Open <strong>Three-port junction</strong> and solve. In <strong>Physics</strong> choose the guided
+port model and enable <strong>Choose port faces</strong>. The first face launches a
+single mode or a coherent pair normalized to one watt. Choose additional
+output faces to form a junction. Selecting a face already in use swaps
+the assignments. In <strong>Results → Scattering matrix</strong>, columns identify
+incoming modes and rows identify outgoing modes. The suffix numbers the
+modes on that face in order of decreasing propagation constant.</p>
+<p><strong>Power at the side outlet</strong> scans 0.94–1.08 µm. At 1 µm, the default
+8 × 4 × 9 grid returns 0.0502 W to −Z, 0.6227 W to +Z and 0.3270 W to +X.
+Transmission sums all outlets. Refine the mesh to check the split itself.</p>
+<p>Studio accepts two to six full bounding faces. In Python the engine also
+accepts groups of boundary triangle indices on independently oriented planes.
+The following example uses metres.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">OptiFEM</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fem</span>
+
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">box_mesh</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mf">0.75e-6</span><span class="p">,</span> <span class="mf">0.4e-6</span><span class="p">,</span> <span class="mf">0.85e-6</span><span class="p">),</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">9</span><span class="p">))</span>
+<span class="n">groups</span> <span class="o">=</span> <span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">face_indices</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"z_min"</span><span class="p">,</span> <span class="s2">"z_max"</span><span class="p">,</span> <span class="s2">"x_max"</span><span class="p">)]</span>
+<span class="n">device</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">MaxwellVolume</span><span class="p">(</span><span class="n">mesh</span><span class="o">=</span><span class="n">mesh</span><span class="p">,</span> <span class="n">port_faces</span><span class="o">=</span><span class="n">groups</span><span class="p">)</span>
+<span class="n">network</span> <span class="o">=</span> <span class="n">device</span><span class="o">.</span><span class="n">ports</span><span class="p">(</span><span class="n">wavelength</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">device</span><span class="o">.</span><span class="n">port_counts</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">scattering</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The full-vector solve uses first-order edge elements and the exp(−iωt)
+convention. It includes evanescent modes in the termination. Each aperture
+needs a simply connected cross section with a conducting rim, positive
+lossless isotropic lead materials and a longitudinally uniform continuation.
+Keep each aperture within 1–1,200 interior edges. Avoid cutoff. The remaining
+walls are perfect conductors. The built-in mode-tracking sweep uses the
+standard Z pair. A study with custom ports sorts modes independently at
+each wavelength. Check modal identity near crossings.</p>
+</section>
+<section id="how-does-the-fluid-turn">
+<h2>How does the fluid turn?<a class="headerlink" href="#how-does-the-fluid-turn" title="Link to this heading">#</a></h2>
+<p>Open <strong>Turning microchannel</strong> and choose <strong>Physics</strong>. Select the inlet and
+traction-free outlet. The normal speed follows a biquadratic profile that
+vanishes on the rim. <strong>Flow through a right-angle turn</strong> varies centreline
+speed from 0.01 to 0.09 m/s. Compare pressure span and flow imbalance.
+Pressure span uses the maximum and minimum across the whole mesh.</p>
+<p><strong>Lid-driven cavity</strong> replaces through-flow with a closed volume. The lid
+moves along the next positive axis in cyclic XYZ order. The other walls
+have zero velocity. Use <strong>Materials</strong> for density and dynamic viscosity.
+Added bodies provide porous resistance through a linear momentum sink.
+Zero drag leaves the entire volume open.</p>
+<p>The solver uses stabilized linear tetrahedra, an incompressible velocity
+and pressure system and Picard iterations. Choose laminar or mixing length
+for steady or transient flow. WALE and Smagorinsky require time stepping.
+Transient runs start from rest. Select <strong>Speed</strong> and click <strong>Play time</strong>
+to see the flow develop. For adaptive runs, Studio linearly interpolates
+nodal speed between accepted steps at the requested output times.
+Pressure, velocity vectors and streamlines show the final solution.
+Check the time step independently of the mesh. The cavity tests closure
+behavior at low Reynolds number. It does not establish accuracy for
+developed turbulence. Inspect divergence and balance as well as the final
+relative update.</p>
+</section>
+<section id="how-far-do-the-jaws-move">
+<h2>How far do the jaws move?<a class="headerlink" href="#how-far-do-the-jaws-move" title="Link to this heading">#</a></h2>
+<p>Open <strong>MEMS microgripper</strong>, choose <strong>Solve</strong> and look along Z. Play
+<strong>Deformation</strong>. The orange end of each arm moves toward the other jaw.
+Switch to <strong>True scale</strong> to see how little the silicon actually deflects.</p>
+<p>In <strong>Physics</strong>, the drive applies −20 mN along X, distributed uniformly
+through the shuttle. The two anchor ends are fixed. On the gallery mesh
+the shuttle travels 0.151 µm and the gap closes by 1.33 µm, giving a
+travel gain of about 8.85. Studio averages displacement over the volume
+of each jaw and projects the relative displacement along the line joining
+their original centers. The gain divides this closure by the magnitude
+of the mean shuttle travel along the drive axis.</p>
+<p>Open <strong>Gripper hinge thickness</strong> in <strong>Studies</strong>. Both hinges use the
+same width parameter. Compare closure and peak von Mises stress over
+the seven widths. Inspect the hinge roots on a finer mesh before drawing
+conclusions about peak stress. The model describes free travel up to
+contact. It does not calculate the gripping force on a workpiece.</p>
+</section>
+<section id="which-lattice-narrows-under-compression">
+<h2>Which lattice narrows under compression?<a class="headerlink" href="#which-lattice-narrows-under-compression" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 50.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Re-entrant auxetic lattice</p></th>
+<th class="head"><p>Conventional honeycomb</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><img alt="Re-entrant cells contract across the compression direction" src="_images/time.webp" />
+</td>
+<td><img alt="Conventional honeycomb widens across the compression direction" src="_images/time1.webp" />
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Apply the same −0.1 MPa traction at the right edge of each lattice.
+Look along Z and follow the upper and lower rows. The inward knees
+bring those rows closer together. Outward knees move them apart.
+Compare the direction of motion. The loaded areas and display
+magnifications differ between the two structures.</p>
+<p>In <strong>Chiral rotor lattice</strong>, the arms connect away from the hub centers.
+Follow the corners of neighboring hubs to see opposite rotations.
+In <strong>Compliant motion inverter</strong>, compression of the upper pad drives
+the lower pad outward. The flexure at the root acts as the pivot.</p>
+</section>
+<section id="what-moves-the-carriage">
+<h2>What moves the carriage?<a class="headerlink" href="#what-moves-the-carriage" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Folded flexure stage</strong> uses mirrored springs to guide the carriage.
+In <strong>Folded spring width</strong>, vary all four beams together.</p></li>
+<li><p><strong>MEMS accelerometer</strong> applies a static inertial force density opposite
+the base acceleration. At 1,000 standard gravities the proof mass moves
+about 15 nm along negative X. This is a static sensitivity estimate.</p></li>
+<li><p><strong>Aircraft wing box</strong> applies 80 kPa of upward traction to the top
+skin. Compare tip motion above the front and rear spars, then change
+the rear spar thickness in <strong>Wing box rear spar</strong>.</p></li>
+<li><p><strong>Bimetal thermal actuator</strong> bonds a brass facing to a steel backing.
+Both layers share an effective elastic modulus. Their thermal expansion
+coefficients differ. Set <strong>Region expansion</strong> to 12 µm/(m·K) to match
+the backing and observe how much bending remains.</p></li>
+</ul>
+<p><strong>Freestanding parts</strong> uses small-strain elasticity on the drawn bodies.
+A connected face joins adjacent bodies and empty gaps carry no load.
+Each component must have a load path to the fixed plane. Face traction
+acts only on material at the outermost plane. Magnified animations
+interpolate a static solution. They do not model vibration or contact.</p>
+</section>
+<section id="how-does-compression-produce-twist">
+<h2>How does compression produce twist?<a class="headerlink" href="#how-does-compression-produce-twist" title="Link to this heading">#</a></h2>
+<p>Open <strong>Compression twist coupling</strong> and run the model. The two end
+plates are connected by diagonal ribs on opposite sides of the midplane.
+The upper and lower ribs slope in opposite directions. A 0.12 MPa
+compressive load on the 6 × 4 mm end produces 2.88 N of thrust. Look
+along X and play <strong>Deformation</strong> to see the loaded plate rotate.</p>
+<p>The view starts at <strong>3×</strong>. Click the scale button to see <strong>True scale</strong>.
+The animation interpolates between the unloaded and solved shapes.
+It illustrates static motion. It does not predict vibration or the
+time needed to reach equilibrium. The peak displacement is 0.613 mm
+on the gallery grid and 0.616 mm on a 10 × 8 × 5 grid.</p>
+</section>
+<section id="how-do-two-diamond-cells-share-travel">
+<h2>How do two diamond cells share travel?<a class="headerlink" href="#how-do-two-diamond-cells-share-travel" title="Link to this heading">#</a></h2>
+<p>In <strong>Double diamond flexure</strong>, look down Z and compare the distance
+between the upper and lower knees of each cell. The end plates move
+closer together while both cells widen. Switch from <strong>2.5×</strong> to
+<strong>True scale</strong> and inspect <strong>Von Mises stress</strong> near the corners.
+Peak displacement changes from 0.555 mm on the 12 × 8 × 2 grid to
+0.569 mm on a 14 × 8 × 3 grid.</p>
+<p>Both examples show the stiff parts inside a softer bonded matrix.
+The spaces between ribs contain material. The matrix contributes to
+the stiffness even when hidden in the deformation view.</p>
+</section>
+<section id="when-does-the-stop-engage">
+<h2>When does the stop engage?<a class="headerlink" href="#when-does-the-stop-engage" title="Link to this heading">#</a></h2>
+<p>Open <strong>MEMS pressure switch</strong>. A 10 kPa pressure on the 100 × 50 µm
+upper face pushes a stiff paddle toward a rigid plane. The first 25 µm
+of the strip forms the hinge. At 0.6 µm clearance, the clamp carries
+40.8 µN and the stop carries 9.2 µN. Their sum matches the applied 50 µN.
+Run <strong>When does the stop engage?</strong> from 0.25 to 1.5 µm. Contact persists
+at 1 µm and disappears by 1.125 µm. Select a smaller clearance and
+rotate the paddle to inspect <strong>Contact pressure</strong> on its underside.
+The last sample has zero pressure everywhere. This model predicts mechanical
+contact only. It does not calculate electrical resistance.</p>
+</section>
+<section id="how-stiff-should-the-trim-tab-be">
+<h2>How stiff should the trim tab be?<a class="headerlink" href="#how-stiff-should-the-trim-tab-be" title="Link to this heading">#</a></h2>
+<p>Open <strong>Reinforced trim tab</strong>. A uniform pressure of 20 kPa applies 1.44 N
+to a 9 × 8 mm tab. Compare the corners of the free edge in <strong>Deformation</strong>.
+The corner along the spar moves less. Switch to <strong>Von Mises stress</strong> to
+see where the two ribs transfer load.</p>
+<p>Run <strong>Trim tab travel and stress</strong>. Increasing the reinforcement modulus
+from six to eight times the matrix modulus cuts peak travel from 37.3 to
+32.2 µm. The latter is the first sample below the 35 µm travel limit,
+but peak stress rises from 1.47 to 1.65 MPa. Refine the mesh before
+choosing a design, especially near sharp rib ends.</p>
+<p>Both examples use the reference face area and direction. The compressible neo-Hookean solid fills the domain.
+Added bodies act as bonded inclusions with a shared stiffness ratio.
+Use load increments for the damped Newton solve. Linear tetrahedra can
+lock near incompressibility. Contact is frictionless against one fixed
+plane with a penalty in MPa/µm. The contact pressure is meaningful on
+exterior nodes. Check penetration while increasing the penalty. Both
+nonlinear 3D models have a 40,000-tetrahedron direct solve limit.</p>
+</section>
+<section id="mesh-sensitivity">
+<h2>Mesh sensitivity<a class="headerlink" href="#mesh-sensitivity" title="Link to this heading">#</a></h2>
+<p>The following readings use the same physical inputs on three grids per
+example. The grids list interval counts in X, Y and Z. The last grid is
+not an independent reference.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Observable</p></th>
+<th class="head"><p>Coarser</p></th>
+<th class="head"><p>Gallery</p></th>
+<th class="head"><p>Finer</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Side outlet (W)</p></td>
+<td><p>6×3×7 · 0.3299</p></td>
+<td><p>8×4×9 · 0.3270</p></td>
+<td><p>10×5×11 · 0.3255</p></td>
+</tr>
+<tr class="row-odd"><td><p>Turning channel pressure span (Pa)</p></td>
+<td><p>8×4×4 · 25.66</p></td>
+<td><p>10×6×6 · 31.45</p></td>
+<td><p>12×8×8 · 34.36</p></td>
+</tr>
+<tr class="row-even"><td><p>Cavity pressure span (Pa)</p></td>
+<td><p>7×4×4 · 325.8</p></td>
+<td><p>9×6×6 · 379.7</p></td>
+<td><p>11×8×8 · 421.6</p></td>
+</tr>
+<tr class="row-odd"><td><p>Switch stop reaction (µN)</p></td>
+<td><p>12×6×3 · 7.28</p></td>
+<td><p>16×8×4 · 9.19</p></td>
+<td><p>20×10×5 · 10.10</p></td>
+</tr>
+<tr class="row-even"><td><p>Trim tab peak displacement (µm)</p></td>
+<td><p>12×8×3 · 22.55</p></td>
+<td><p>18×8×4 · 26.04</p></td>
+<td><p>24×12×6 · 29.86</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Pressure spans, contact force and tab displacement still change appreciably.
+For the turning channel the global flow mismatch stayed below 10⁻⁹ percent
+on all three meshes even as the pressure span changed.</p>
+</section>
+<section id="organize-and-compare-a-model">
+<h2>Organize and compare a model<a class="headerlink" href="#organize-and-compare-a-model" title="Link to this heading">#</a></h2>
+<p>Expand the model name in either inspector to open the tree. Right-click a
+part, select <strong>Assign selection</strong> and name the group. Drop more parts on its
+heading. Select the members together in 2D or isolate them in 3D. A part can
+belong to one such group. Membership travels with it when dimensions change.
+Moving between groups preserves the order of Boolean operations. Deleting and
+recreating a part requires assigning it again.</p>
+<p>Expand <strong>Parameters</strong> to see which expressions and parts use each variable.
+Use the magnifying glass to search commands. Save studies with <strong>Keep in
+project</strong> and open them from <strong>Studies</strong>. Each study retains its input
+snapshot. A changed model does not silently rewrite a saved study. Project
+archives preserve undo and redo for model inputs. Study runs, view navigation
+and edits in a separate designer have their own state.</p>
+<p>Solve, keep the reference run and change a dimension. The tree marks earlier
+inputs. Solve the new version and open <strong>Compare models and fields</strong> next
+to the model name. Compare geometry, mesh or fields. Camera motion in 3D
+and magnification in 2D are linked. The shared scale uses both fields unless
+you set a fixed range. Differences require matching units, nodes and cells.
+<strong>Difference</strong> computes B minus A. <strong>Relative</strong> divides the absolute difference
+by the maximum absolute reference value and reports a percentage. A zero
+reference has no relative map.</p>
+<p>In the same window, choose <strong>Plot library → Save current plot</strong>. In the study
+designer open the settings for a model panel and choose the saved plot.
+The library is local to this browser and dimension. A study stores a copy
+of its applied definition. Use <strong>Streamlines</strong> on a vector field. A streamline
+traces one velocity field at one instant. <strong>Deformation</strong> uses the actual
+displacement in a saved solid solution. A field unavailable in the selected
+sample requires another field choice or a new solve.</p>
+</section>
+<section id="from-a-step-solid-to-a-solve">
+<h2>From a STEP solid to a solve<a class="headerlink" href="#from-a-step-solid-to-a-solve" title="Link to this heading">#</a></h2>
+<p>Open <strong>Assembly</strong>, choose a STEP file, assign the solids and generate
+tetrahedra. Check the geometry fit and face areas before solving.</p>
+<ul class="simple">
+<li><p><strong>Guided ports</strong> lists up to 64 connected planar patches of three or more
+exterior triangles, ordered by area. Face centers are in µm and areas in
+µm². Rotate the preview to check the numbered launch and receiving faces.
+Use two to six simply connected apertures with straight lossless leads.
+Set a uniform index for the entire mesh, wavelength and input mode. The
+solver checks center and area again after meshing. The exported JSON
+contains the complex scattering matrix as real and imaginary pairs.
+The preview shows the projected electric field magnitude. The direct
+STEP network supports up to 6,000 tetrahedra.</p></li>
+<li><p><strong>Fluid volume</strong> extracts one existing fluid solid from the fitted mesh.
+Model the internal passage as a solid in CAD first. Select distinct
+axis-aligned bounding planes for the inlet and outlet. The remaining
+boundary is stationary. Confirm integrated flow balance. The displayed
+speed is restricted to that solid. The STEP mesh limit is 12,000 cells.</p></li>
+</ul>
+<p>In the editable 3D guided model choose <strong>Port aperture</strong> for the intersection
+of a named solid and an exterior box face. One aperture is supported per
+bounding face. The STEP workflow above supports oblique faces.</p>
+</section>
+<section id="thermal-flow-and-structural-stability">
+<h2>Thermal flow and structural stability<a class="headerlink" href="#thermal-flow-and-structural-stability" title="Link to this heading">#</a></h2>
+<p><strong>Buoyant cavity</strong> uses a 3 mm cube, fixed temperatures of 301 K and
+300 K on the X walls, insulated remaining walls and gravity along negative
+Z. The steady laminar Boussinesq model iterates heat advection and flow
+until the larger of the normalized thermal and velocity updates reaches
+the requested tolerance. Use small relative density changes. The example
+reaches a residual of about 7.9 × 10⁻⁶ after 13 iterations on its 6³ grid.
+Check spatial convergence separately.</p>
+<p>For driven transient flow, enable <strong>Adaptive time steps</strong>. Each trial
+compares one backward Euler step with two half steps. The local defect
+is the root mean square nodal velocity difference divided by the drive
+speed. Accepted steps keep the two-half-step state. Check final observables
+with a tighter tolerance to assess accumulated error.</p>
+<p><strong>Actuator pushrod</strong> uses small-strain equilibrium and initial-stress
+geometric stiffness. A stiff spine connects two end fittings in a polymer
+rod. The model assumes a uniform density of 1,400 kg/m³. Run <strong>Pushrod
+thrust and resonance</strong> to keep the first mode above a 7.4 kHz drive band.
+At −6 MPa the 2.4 × 1.6 mm end carries 23.04 N. The first frequency is
+7.437 kHz and the linear buckling factor is 7.90. At −7 MPa the frequency
+falls below the limit. At the default load, increasing the X grid setting
+from 12 to 16 shifts the predicted resonance from 7.848 to 7.437 kHz.
+That shift exceeds the 37 Hz margin above the drive band. Use this sweep
+to compare loads. A design decision requires further refinement.
+The modal amplitude is normalized. Deformation shows the
+static motion. The analysis excludes follower loads, contact and
+postbuckling and supports up to 2,000 displacement unknowns.</p>
+</section>
+<section id="design-under-a-material-budget">
+<h2>Design under a material budget<a class="headerlink" href="#design-under-a-material-budget" title="Link to this heading">#</a></h2>
+<p>Open <strong>Lightweight bracket</strong> or <strong>Heat sink design</strong> and choose
+<strong>Solve</strong>. The bracket returns displacement for a full solid. The heat
+sink returns temperature for a full conductor. The model keeps its
+mechanical load or heat flux when you open the attached study.</p>
+<p>In the model tree, expand <strong>Studies</strong> and select <strong>Bracket topology
+optimization</strong> or <strong>Heat sink topology optimization</strong>. Adjust <strong>Material
+budget</strong>, <strong>Filter radius</strong> and <strong>Design steps</strong>. Choose <strong>Open study →
+Start run</strong>. Select the first and last rows to compare material fraction
+and compliance. The design domain is an empty box
+with up to 4,000 tetrahedra. The structural case minimizes work under
+a prescribed face traction. The thermal case minimizes thermal compliance
+under a prescribed heat flux and a fixed-temperature sink.</p>
+<p>The density filter preserves the volume-weighted budget. Cubic interpolation
+retains 1% of the solid coefficient in the weak phase. The filter smooths
+features without guaranteeing a printable minimum dimension. The examples
+compare the optimized field to uniform 40% density on the same grid.
+Ten updates reduced simulated mechanical compliance by 80.7% and thermal
+compliance by 85.4%. Recheck any thresholded layout on a finer mesh before
+using it. The saved field is a continuous material distribution.</p>
+<p>In <strong>Wavelength demultiplexer</strong> or <strong>Broadband mode splitter</strong>, <strong>Solve</strong>
+evaluates the drawn insert at 920 nm. For the design history, open the
+attached <strong>Port optimization</strong> study and choose <strong>Start run</strong>.
+The model uses a planar scalar electromagnetic
+formulation. <strong>Optimize on two meshes</strong> gives equal weight to the original
+fabrication scenarios and the nominal refined solve. Children inherit
+their parent’s design density. Four centered directional checks compare
+the projected adjoint to finite differences at the starting design.</p>
+<p>At 24 steps the splitter’s worst original-grid power miss was 10.35
+percentage points and the nominal refined miss was 10.14. For the
+demultiplexer they were 11.35 and 13.22. Both designs missed the requested
+five-point target. Both meshes participated in optimization. Independent
+validation needs a third mesh. A passed gradient check establishes local
+derivative agreement only.</p>
+</section>
+<section id="single-parameter-design-studies">
+<h2>Single-parameter design studies<a class="headerlink" href="#single-parameter-design-studies" title="Link to this heading">#</a></h2>
+<p>Open <strong>Studies</strong> and choose one of these designs. Inspect the bounds,
+then select <strong>Start run</strong>. Each search evaluates a finite set of candidates.
+Changing the bounds or sample count can change the best candidate.</p>
+<ul class="simple">
+<li><p><strong>Mixing versus pressure drop</strong> varies the lower baffle width from
+12 to 76 µm. Minimize the flux-weighted standard deviation of outlet dye
+fraction while keeping the pressure drop at or below 1.7 Pa. Check the
+outlet mean against the equal inlet split.</p></li>
+<li><p><strong>Tune a thermal cloak</strong> varies the shell conductivity from 16 to
+26 W/(m K). The objective is the area-weighted RMS temperature difference
+between the background region and an undisturbed linear profile.</p></li>
+<li><p><strong>Design an absorbing film</strong> varies the film thickness from 0.08 to
+0.72 µm. The objective is the fraction of incident power unaccounted
+for by reflection and transmission in the two TEM ports. Check other
+radiation or mode channels before interpreting that deficit as absorption.</p></li>
+</ul>
+<p>With the gallery defaults, select <strong>Inspect best feasible sample</strong> to
+return to the winning inputs. The mixer chose 52 µm (sample 11 of 17),
+with a dye deviation of 0.00155. Wider baffles improved mixing but exceeded
+the pressure limit. The cloak reached 0.0214 K RMS at 21 W/(m K) (sample
+11 of 21). The film reached 62.9% unreturned power at 0.72 µm (sample 17
+of 17). This last result is at the search boundary. Expand the thickness
+range to investigate whether the response continues to rise.</p>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="engineering_gallery.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Sixteen engineering models</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="investigations.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Three investigations</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-does-one-watt-go">Where does one watt go?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-does-the-fluid-turn">How does the fluid turn?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-far-do-the-jaws-move">How far do the jaws move?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-lattice-narrows-under-compression">Which lattice narrows under compression?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-moves-the-carriage">What moves the carriage?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-does-compression-produce-twist">How does compression produce twist?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-do-two-diamond-cells-share-travel">How do two diamond cells share travel?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-does-the-stop-engage">When does the stop engage?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-stiff-should-the-trim-tab-be">How stiff should the trim tab be?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mesh-sensitivity">Mesh sensitivity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#organize-and-compare-a-model">Organize and compare a model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-a-step-solid-to-a-solve">From a STEP solid to a solve</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thermal-flow-and-structural-stability">Thermal flow and structural stability</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design-under-a-material-budget">Design under a material budget</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#single-parameter-design-studies">Single-parameter design studies</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

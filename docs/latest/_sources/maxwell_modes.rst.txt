@@ -130,6 +130,55 @@ Check that the transverse field has a single maximum across the width.
 This test isolates the wall condition and modal dispersion. It does
 not test radiation loss.
 
+.. _fiber-loss-check:
+
+When a well-confined mode gives an uncertain loss
+-------------------------------------------------
+
+With the phasor convention above, a positive imaginary effective index
+causes the field amplitude to decay. For vacuum wavelength in metres,
+the power attenuation in dB/km is
+
+.. math::
+
+   \alpha = 1000\,\frac{40\pi}{\lambda_0\ln 10}
+             \operatorname{Im}(n_\mathrm{eff}).
+
+At 2 µm, a change of only :math:`10^{-12}` in the imaginary index
+changes the loss by about 0.027 dB/km. Compare the loss itself across
+meshes even when the real index and mode shape appear stable.
+
+One development run of the OptiFEM Python example
+``examples/nested_fiber_precision.py`` illustrates the problem.
+It uses a 55 µm air core, six 44 µm tubes with 22 µm nested tubes,
+0.6 µm glass walls, a real glass index of 1.44 and a wavelength of
+2 µm. The model uses a quarter cross section and a 6 µm absorbing layer.
+This example requires the engine's ``cad`` extra and runs outside Studio.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Mesh
+     - Triangles
+     - Computed loss (dB/km)
+   * - Coarse
+     - 11,047
+     - 115.90
+   * - Medium
+     - 11,792
+     - 91.09
+   * - Fine
+     - 31,311
+     - 11.56
+
+**The loss failed the 10% stability check.** The coarse mode had over
+99% of its electric intensity in the core. On the fine mesh, reducing
+the absorbing layer width to 4.5 µm changed the loss by about 1.24%.
+Neither observation resolves the large drift across meshes. Keep the
+loss marked as unqualified and refine the walls and element order before
+using it to compare designs. These values illustrate a failed numerical
+check and carry no experimental validation.
+
 Return to the directional coupler
 ---------------------------------
 

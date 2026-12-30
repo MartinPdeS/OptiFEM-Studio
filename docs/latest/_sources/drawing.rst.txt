@@ -9,6 +9,9 @@ calculation, select **Rectangle**, click the canvas to place it, then choose **S
 **Geometry** draws the shapes and cuts from your project. The grid and
 region labels start hidden. Use **Toggle grid** and **Toggle region
 labels** on the canvas to show them. Snapping works with the grid hidden.
+Shapes with matching material properties share a fill color. Each shape
+remains independently editable. Changing a region's heat source leaves
+its material color unchanged.
 
 #. In **Domain**, set the dimensions and background index. The origin
    is at the center with positive y upwards.
@@ -31,9 +34,8 @@ labels** on the canvas to show them. Snapping works with the grid hidden.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
    Press F to fit the view. The desktop sidebar stays fixed across tabs.
-   Choose **Unpin sidebar** to drag the inspector by its title and resize
-   from the inner edge. Double-click the title to restore its position.
-   Use the title button or Shift+F to minimize or restore the inspector.
+   Drag the inner edge to resize it or double-click the edge to reset its width.
+   Use the bottom arrow or Shift+F to minimize or restore the inspector.
    Mesh remembers its own open state. Click the active measurement tab to
    collapse its drawer independently.
    **Duplicate** creates a copy and Ctrl/Cmd+Z undoes an edit.
@@ -105,7 +107,7 @@ exceeds the preview budget, Studio shows the reduced resolution before solving.
 For an optical guide choose **Mesh → Adaptive**, set the percentage
 target and solve. Each tracked real effective index must change by
 at most that percentage of its finer value on two consecutive steps.
-Open **Solution quality → Adaptive refinement → Breakdown** to see
+Open **Verification → Mesh convergence → Breakdown** to see
 which mode limits the study. Selecting **Mode splitting** checks the
 gap itself. Mesh stability alone cannot rule out a boundary effect.
 
@@ -116,11 +118,11 @@ absorption length scale. Inspect both sides of narrow gaps before solving.
 Overlapping outlines and unsupported shapes retain the fitted grid path.
 
 Open **Particle flow cell**, select **Mesh → Adaptive**, choose **Standard**
-and press **Solve**. Open **Checks → Adaptive refinement** to compare the
+and press **Solve**. Open **Verification → Mesh convergence** to compare the
 element count, pressure drop and particle sensitivity. To return to a
 fixed grid, select Coarse, Medium, Fine or Extra Fine.
 
-Studio tries up to four meshes. Preview (5%), Standard (1%), High (0.1%)
+Studio tries up to four meshes by default. **Maximum meshes** accepts 3–10. Preview (5%), Standard (1%), High (0.1%)
 and Research (0.01%) set the allowed change over two successive refinements.
 Enter another percentage in **Change target** as needed. A smaller target
 can exhaust the mesh budget. These percentages measure sensitivity to
@@ -194,9 +196,17 @@ Inferno for temperature, Magma for intensity and Balance for signed fields.
 
 Open **Twin heaters** and solve. In **Plot settings**, switch off
 **Smooth within materials** to see individual cells. Turn on **Streamlines**
-to follow the heat flux. Moving dashes show direction only. The paths
-step along cell vectors and stop at boundaries or near another path.
-The arrows show relative strength. For a numerical measurement, open
+to follow the heat flux. **Whole domain** places starting points in gaps
+between existing paths. Color shows vector magnitude and moving arrowheads
+indicate direction at an illustrative speed. Turn **Arrows** back on to
+compare individual vectors.
+
+In the **Streamlines** card, choose **Line**, **Boundary edge** or **Probe**
+to trace from a particular location. Adjust **Line density** for coverage.
+**Minimum magnitude** stops paths below a percentage of the peak cell
+vector magnitude. Paths follow the field in both directions from each
+starting point and stop when they leave the mesh or reach stagnant flow.
+For a numerical measurement, open
 **Integrals** and select a region. The mean is weighted by triangle area.
 
 **Cell contours** outlines ten color bands of the raw triangle data.
@@ -262,7 +272,7 @@ A nodal temperature peak can exceed the highest cell average.
 Explore the example library
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Search **Explore examples** on the home screen by name, physics or field.
+Search the home gallery by name, physics or field.
 Use **2D** or **3D** to narrow the results. A card opens an editable
 model, except for **EME cavity**, which opens the guided studio.
 Choose **Mesh** to see how the geometry is discretized, then
@@ -328,7 +338,7 @@ archive format.
 Experiments to try
 ^^^^^^^^^^^^^^^^^^
 
-Choose **New** in the example library to browse the 24 additions.
+Search the home gallery for the models below.
 The models use illustrative coefficients and a mesh chosen for quick
 exploration. Refine the mesh and increase the domain before drawing
 quantitative conclusions, especially for small mode splittings.
@@ -518,6 +528,13 @@ switch views in place. Press Escape to return to **Map**.
   **Δ / local (%)** uses the local absolute reference on a common grid,
   masking samples at or below one billionth of the peak.
 * Find particle paths and detector crossings in **Publish**.
+* In **Surface** and **3D paths**, rotate the plot first. Choose **Export**
+  beside the camera controls to save the current angle as a PNG.
+* For maps and surfaces with time or phase playback, **3D paths** and
+  optical **Vectors**, choose **Animated GIF** or **Video**. Each has
+  its own frame rate selector from 5 to 30 fps, initially set to 10 fps.
+  The animation covers one cycle or time history in three seconds.
+  The menu shows MP4 or WebM depending on browser support.
 * In **Surface**, **Vectors** or **Δ / local (%)**, open **Export** to save
   the viewport as **SVG**. Raster maps and WebGL surfaces can appear as
   embedded images. **Vectors** also offers **Animated SVG**.
@@ -567,9 +584,9 @@ Optical modes use the same mesh with thermal shifts relative to 293.15 K
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes. Non-optical studies allow 4–256
-long-axis subdivisions and at most 180,000 triangles, subject to available
-memory and physics-specific limits. Curved interfaces use straight segments.
+The editor supports up to 24 shapes. Non-optical studies allow 4–2,048
+long-axis subdivisions. The :doc:`resource budget <resources>` limits
+triangles by available memory and physics. Curved interfaces use straight segments.
 
 Edit a crystal
 ^^^^^^^^^^^^^^

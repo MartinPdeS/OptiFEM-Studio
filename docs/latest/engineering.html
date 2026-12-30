@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Verification and design &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Verification and design &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'engineering';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -664,22 +668,24 @@ the value in a design. This comparison tests wavelength sampling only.</p>
 </section>
 <section id="check-a-result-before-using-it">
 <h2>Check a result before using it<a class="headerlink" href="#check-a-result-before-using-it" title="Link to this heading">#</a></h2>
-<p>After a solve <strong>Results → Solution quality</strong> displays a short assessment. Open
-it to review measured quantities and export a verification record.
-<strong>Mesh unchecked</strong> means there is no refinement history. <strong>Refine</strong>
-means the requested change criterion was not met. <strong>Partial</strong> indicates
-missing tests. <strong>Review</strong> flags a failed numerical screen or an open model warning.</p>
+<p>After solving, read <strong>Results → Solution quality</strong>. <strong>Verify solution</strong>
+starts a mesh study for the displayed quantity and target. To choose another
+quantity or target first, open <strong>Verification</strong> in the sidebar. If the run
+needs review, inspect the flagged checks before spending time on refinement.</p>
+<p><strong>Mesh unchecked</strong> means there is no refinement history. <strong>Target not met</strong>
+means the study did not demonstrate convergence. <strong>Incomplete evidence</strong>
+identifies missing tests. <strong>Needs review</strong> flags a failed check or model
+warning. <strong>Selected checks passed</strong> applies only to the reported checks.
+Solve again after changing the inputs to assess the edited model.</p>
 <p>For scalar heat and electrical solves, Studio divides the maximum
 absolute free-node residual by the sum of absolute fixed-node reactions
 when available. Solver relative residuals use the solver’s own scaling.
 The screening thresholds are 1e-6 for these ratios, 1% for available
 balance defects and 1e-8 K or V for prescribed-node errors.
-<strong>Passed</strong> requires residual, balance and boundary evidence as well
-as a successful mesh study. Studio checks the last two changes and any
-final time comparison against the saved target. Missing checks are
-listed separately. After a successful study, <strong>Improve accuracy</strong>
-proposes half the previous tolerance with a minimum target of 0.001%.
-Check the monitored quantity before running it again.</p>
+Studio checks the last two mesh changes and any final time comparison
+against the saved target. Missing checks are listed separately. After a
+successful study, <strong>Run again</strong> proposes half the previous tolerance with
+a minimum target of 0.001%. Check the monitored quantity before repeating.</p>
 <p>A two-port or guided-mode run adds reciprocity and coherent power
 checks. Studio compares the scattering matrix with its transpose and
 checks the squared singular values against one, with tolerance 0.001.
@@ -691,50 +697,24 @@ reciprocity defect alone does not establish accuracy.</p>
 error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated
 estimator.</p>
-<ol class="arabic">
-<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. Open <strong>Solution quality</strong> and select
-<strong>Joule power (W)</strong> under <strong>Adaptive refinement</strong>. Leave the change
-target at 1% and click <strong>Improve accuracy</strong>.</p></li>
-<li><p>Reopen the quality panel on the resulting run. Read the value and element
-count at each step. The updated bridge example gave
-the following results.</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Mesh</p></th>
-<th class="head"><p>Tetrahedra</p></th>
-<th class="head"><p>Power (µW)</p></th>
-<th class="head"><p>Change</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Baseline</p></td>
-<td><p>74,866</p></td>
-<td><p>22.3631</p></td>
-<td><p>—</p></td>
-</tr>
-<tr class="row-odd"><td><p>Local · Bridge</p></td>
-<td><p>100,970</p></td>
-<td><p>22.3304</p></td>
-<td><p>0.147%</p></td>
-</tr>
-<tr class="row-even"><td><p>Global</p></td>
-<td><p>160,782</p></td>
-<td><p>22.2985</p></td>
-<td><p>0.143%</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</li>
-<li><p>Inspect the other warnings independently. This run still has elements
-with quality below 0.1. Repeat with peak temperature selected if that
-is the quantity that matters for your design.</p></li>
+<ol class="arabic simple">
+<li><p>Open <strong>Perforated bridge</strong> in 3D and solve. Open <strong>Verification</strong> and
+select <strong>Joule power (W)</strong> under <strong>Mesh convergence</strong>. Leave the change
+target at 1% and click <strong>Start verification</strong>.</p></li>
+<li><p>Follow the changes as each mesh completes. The chart shows the target
+and the table gives the measured values. Cancelling leaves the original
+solution intact. A completed study adds a run to <strong>Runs</strong>.</p></li>
+<li><p>Open <strong>Inspect mesh comparison</strong> to compare the original and accepted
+meshes while both runs are available. <strong>Show refinement indicator</strong>,
+when available, highlights regions to inspect on the solved model.</p></li>
+<li><p>Review any remaining warnings independently. Use <strong>Export verification</strong>
+for a JSON record. Repeat with peak temperature selected if that is the
+quantity that matters for your design.</p></li>
 </ol>
 <figure class="align-default" id="id2">
-<img alt="Perforated bridge results with residuals, conservation and boundary checks" src="_images/solution-quality.png" />
+<img alt="Perforated bridge verification with successive changes in Joule power" src="_images/solution-quality.png" />
 <figcaption>
-<p><span class="caption-text">The change in Joule power meets the selected target. A remaining
-mesh-quality warning keeps the overall assessment at <strong>Review</strong>.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+<p><span class="caption-text">In this run the last two changes in Joule power met the 1% target.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>For a new 3D study, select <strong>Mesh → Adaptive</strong> before pressing
@@ -999,7 +979,7 @@ factorization remain resident on each rank.</p>
 <section id="regulated-heat-spreader">
 <h2>Regulated heat spreader<a class="headerlink" href="#regulated-heat-spreader" title="Link to this heading">#</a></h2>
 <p>Open the <a class="reference external" href="http://127.0.0.1:8050/?design=material">inverse design workspace</a>
-with the matching development engine. Choose <strong>Heat spreader</strong>, four
+with OptiFEM 0.39.x. Choose <strong>Heat spreader</strong>, four
 Schwarz regions, projection sharpness 2 and feedback 50 %/K. Select
 <strong>Optimize material</strong>. Compare the sensor temperature rise, power, mesh
 history and material fraction. The design has 12 by 6 sites. The display
@@ -1037,6 +1017,35 @@ with the output dual. The engine transposes the nodal transfers, including
 the mass weights for conservative links. This path supports real steady
 feedback. It excludes time histories and complex fields. See
 <code class="docutils literal notranslate"><span class="pre">tests/test_integrated.py</span></code> in OptiFEM for the cross-mesh example.</p>
+</section>
+<section id="inspect-physical-bounds-and-conservation">
+<h2>Inspect physical bounds and conservation<a class="headerlink" href="#inspect-physical-bounds-and-conservation" title="Link to this heading">#</a></h2>
+<p>Open <strong>Checks</strong> after solving. For 2D and 3D transient heat with fixed or
+insulated boundaries, Studio checks every nodal temperature before reducing
+the output to visible samples. Nonnegative heating cannot lower the
+temperature below the initial and prescribed minimum. With nonpositive
+sources and no electrical heating the corresponding upper bound applies.
+A violation above 10⁻⁶ K triggers review. Inspect the reported step and
+position. In 2D, applied flux or film conditions disable these checks.</p>
+<p><strong>Heat balance</strong> shows the step with the largest relative imbalance.
+The storage rate uses the capacity matrix applied to the temperature
+increment divided by the time step. Compare it with the applied source
+and the signed reactions at fixed nodes. Positive reactions heat the
+domain. The units are W/m in 2D and W in 3D. A discrepancy above 1%
+triggers review. The calculation uses the discrete effective capacity
+for transition models. It does not independently validate a material law.</p>
+<p>Try the <strong>SiC traction inverter module</strong>. Under <strong>Heat capacity</strong>, compare
+<strong>Lumped</strong> with <strong>Consistent</strong> in the 3D solver settings. In 2D the same
+choice is under <strong>Physics → Initial temperature</strong>. Lumping places the
+row sums of the linear element capacity matrix on the diagonal. It can
+reduce nonphysical excursions without clipping temperatures. Compare the
+peak on refined meshes and repeat with smaller time steps.</p>
+<p>For DC conduction and electrostatics with prescribed potentials and
+no imposed electrical flux, Studio compares terminal reaction work
+with the field integral. In electrostatics these quantities equal twice
+the stored energy. It also checks the nodal potential against the
+electrode range. Review outliers near interfaces and contacts. These
+tests complement mesh convergence and independent measurements.</p>
 </section>
 </section>
 
@@ -1104,6 +1113,7 @@ feedback. It excludes time histories and complex fields. See
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#model-study-and-result">Model, study and result</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-level-schwarz-cg">Two-level Schwarz CG</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#regulated-heat-spreader">Regulated heat spreader</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-physical-bounds-and-conservation">Inspect physical bounds and conservation</a></li>
 </ul>
   </nav></div>
 
@@ -1119,9 +1129,9 @@ feedback. It excludes time histories and complex fields. See
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

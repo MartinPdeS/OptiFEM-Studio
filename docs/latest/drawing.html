@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Draw a project from scratch &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'drawing';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -577,7 +581,10 @@ is enabled and the first solve waits for <strong>Solve</strong>. For a first
 calculation, select <strong>Rectangle</strong>, click the canvas to place it, then choose <strong>Solve</strong>.</p>
 <p><strong>Geometry</strong> draws the shapes and cuts from your project. The grid and
 region labels start hidden. Use <strong>Toggle grid</strong> and <strong>Toggle region
-labels</strong> on the canvas to show them. Snapping works with the grid hidden.</p>
+labels</strong> on the canvas to show them. Snapping works with the grid hidden.
+Shapes with matching material properties share a fill color. Each shape
+remains independently editable. Changing a region’s heat source leaves
+its material color unchanged.</p>
 <ol class="arabic simple">
 <li><p>In <strong>Domain</strong>, set the dimensions and background index. The origin
 is at the center with positive y upwards.</p></li>
@@ -600,9 +607,8 @@ to resize. On touchscreens, drag the corner directly.
 Center, reflect or rotate the selection with the buttons below its
 name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
 Press F to fit the view. The desktop sidebar stays fixed across tabs.
-Choose <strong>Unpin sidebar</strong> to drag the inspector by its title and resize
-from the inner edge. Double-click the title to restore its position.
-Use the title button or Shift+F to minimize or restore the inspector.
+Drag the inner edge to resize it or double-click the edge to reset its width.
+Use the bottom arrow or Shift+F to minimize or restore the inspector.
 Mesh remembers its own open state. Click the active measurement tab to
 collapse its drawer independently.
 <strong>Duplicate</strong> creates a copy and Ctrl/Cmd+Z undoes an edit.</p></li>
@@ -669,7 +675,7 @@ exceeds the preview budget, Studio shows the reduced resolution before solving.<
 <p>For an optical guide choose <strong>Mesh → Adaptive</strong>, set the percentage
 target and solve. Each tracked real effective index must change by
 at most that percentage of its finer value on two consecutive steps.
-Open <strong>Solution quality → Adaptive refinement → Breakdown</strong> to see
+Open <strong>Verification → Mesh convergence → Breakdown</strong> to see
 which mode limits the study. Selecting <strong>Mode splitting</strong> checks the
 gap itself. Mesh stability alone cannot rule out a boundary effect.</p>
 <p>For separated circular or elliptical inclusions, <strong>Adaptive</strong> can fit
@@ -678,10 +684,10 @@ them. Optical studies also use the wavelength in each material and its
 absorption length scale. Inspect both sides of narrow gaps before solving.
 Overlapping outlines and unsupported shapes retain the fitted grid path.</p>
 <p>Open <strong>Particle flow cell</strong>, select <strong>Mesh → Adaptive</strong>, choose <strong>Standard</strong>
-and press <strong>Solve</strong>. Open <strong>Checks → Adaptive refinement</strong> to compare the
+and press <strong>Solve</strong>. Open <strong>Verification → Mesh convergence</strong> to compare the
 element count, pressure drop and particle sensitivity. To return to a
 fixed grid, select Coarse, Medium, Fine or Extra Fine.</p>
-<p>Studio tries up to four meshes. Preview (5%), Standard (1%), High (0.1%)
+<p>Studio tries up to four meshes by default. <strong>Maximum meshes</strong> accepts 3–10. Preview (5%), Standard (1%), High (0.1%)
 and Research (0.01%) set the allowed change over two successive refinements.
 Enter another percentage in <strong>Change target</strong> as needed. A smaller target
 can exhaust the mesh budget. These percentages measure sensitivity to
@@ -746,9 +752,16 @@ the solved cell, even when smoothing is on. The default palette uses
 Inferno for temperature, Magma for intensity and Balance for signed fields.</p>
 <p>Open <strong>Twin heaters</strong> and solve. In <strong>Plot settings</strong>, switch off
 <strong>Smooth within materials</strong> to see individual cells. Turn on <strong>Streamlines</strong>
-to follow the heat flux. Moving dashes show direction only. The paths
-step along cell vectors and stop at boundaries or near another path.
-The arrows show relative strength. For a numerical measurement, open
+to follow the heat flux. <strong>Whole domain</strong> places starting points in gaps
+between existing paths. Color shows vector magnitude and moving arrowheads
+indicate direction at an illustrative speed. Turn <strong>Arrows</strong> back on to
+compare individual vectors.</p>
+<p>In the <strong>Streamlines</strong> card, choose <strong>Line</strong>, <strong>Boundary edge</strong> or <strong>Probe</strong>
+to trace from a particular location. Adjust <strong>Line density</strong> for coverage.
+<strong>Minimum magnitude</strong> stops paths below a percentage of the peak cell
+vector magnitude. Paths follow the field in both directions from each
+starting point and stop when they leave the mesh or reach stagnant flow.
+For a numerical measurement, open
 <strong>Integrals</strong> and select a region. The mean is weighted by triangle area.</p>
 <p><strong>Cell contours</strong> outlines ten color bands of the raw triangle data.
 <strong>Smooth within materials</strong> recovers nodal values with area weights
@@ -808,7 +821,7 @@ A nodal temperature peak can exceed the highest cell average.</p>
 </section>
 <section id="explore-the-example-library">
 <h2>Explore the example library<a class="headerlink" href="#explore-the-example-library" title="Link to this heading">#</a></h2>
-<p>Search <strong>Explore examples</strong> on the home screen by name, physics or field.
+<p>Search the home gallery by name, physics or field.
 Use <strong>2D</strong> or <strong>3D</strong> to narrow the results. A card opens an editable
 model, except for <strong>EME cavity</strong>, which opens the guided studio.
 Choose <strong>Mesh</strong> to see how the geometry is discretized, then
@@ -872,7 +885,7 @@ archive format.</p>
 </section>
 <section id="experiments-to-try">
 <h2>Experiments to try<a class="headerlink" href="#experiments-to-try" title="Link to this heading">#</a></h2>
-<p>Choose <strong>New</strong> in the example library to browse the 24 additions.
+<p>Search the home gallery for the models below.
 The models use illustrative coefficients and a mesh chosen for quick
 exploration. Refine the mesh and increase the domain before drawing
 quantitative conclusions, especially for small mode splittings.</p>
@@ -1051,6 +1064,13 @@ reference. <strong>Δ / peak (%)</strong> normalizes by its peak absolute value.
 <strong>Δ / local (%)</strong> uses the local absolute reference on a common grid,
 masking samples at or below one billionth of the peak.</p></li>
 <li><p>Find particle paths and detector crossings in <strong>Publish</strong>.</p></li>
+<li><p>In <strong>Surface</strong> and <strong>3D paths</strong>, rotate the plot first. Choose <strong>Export</strong>
+beside the camera controls to save the current angle as a PNG.</p></li>
+<li><p>For maps and surfaces with time or phase playback, <strong>3D paths</strong> and
+optical <strong>Vectors</strong>, choose <strong>Animated GIF</strong> or <strong>Video</strong>. Each has
+its own frame rate selector from 5 to 30 fps, initially set to 10 fps.
+The animation covers one cycle or time history in three seconds.
+The menu shows MP4 or WebM depending on browser support.</p></li>
 <li><p>In <strong>Surface</strong>, <strong>Vectors</strong> or <strong>Δ / local (%)</strong>, open <strong>Export</strong> to save
 the viewport as <strong>SVG</strong>. Raster maps and WebGL surfaces can appear as
 embedded images. <strong>Vectors</strong> also offers <strong>Animated SVG</strong>.
@@ -1096,9 +1116,9 @@ Adjacent fixed faces must agree at shared corners.</p>
 and an optional lab-frame r₁₁ in pm/V. All other Pockels components are
 zero. Left and bottom optical walls can be electric or magnetic. The
 right and top walls are electric. The optical modes receive the steady fields without feeding back.
-The editor supports up to 24 shapes. Non-optical studies allow 4–256
-long-axis subdivisions and at most 180,000 triangles, subject to available
-memory and physics-specific limits. Curved interfaces use straight segments.</p>
+The editor supports up to 24 shapes. Non-optical studies allow 4–2,048
+long-axis subdivisions. The <a class="reference internal" href="resources.html"><span class="doc">resource budget</span></a> limits
+triangles by available memory and physics. Curved interfaces use straight segments.</p>
 </section>
 <section id="edit-a-crystal">
 <h2>Edit a crystal<a class="headerlink" href="#edit-a-crystal" title="Link to this heading">#</a></h2>
@@ -1288,9 +1308,9 @@ The legend can describe the sample, wavelength or operating condition.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

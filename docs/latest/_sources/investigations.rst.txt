@@ -14,7 +14,7 @@ Can light couple between two waveguides?
    A computed mode of the starting cross section. Brightness represents
    relative mode intensity, not optical power transferred along the device.
 
-Open **Directional coupler** from **Examples** and solve it. The model
+Open **Directional coupler** from the home gallery and solve it. The model
 starts with two 500 nm wide rails separated by 200 nm. Inspect the two modes
 and their effective refractive indices. Select **Keep as reference**.
 

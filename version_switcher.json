@@ -5,6 +5,11 @@
     "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/latest"
   },
   {
+    "name": "v0.44.1",
+    "version": "v0.44.1",
+    "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/v0.44.1"
+  },
+  {
     "name": "v0.34.0",
     "version": "v0.34.0",
     "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/v0.34.0"
@@ -23,10 +28,5 @@
     "name": "v0.31.0",
     "version": "v0.31.0",
     "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/v0.31.0"
-  },
-  {
-    "name": "v0.30.0",
-    "version": "v0.30.0",
-    "url": "https://martinpdes.github.io/OptiFEM-Studio/docs/v0.30.0"
   }
 ]

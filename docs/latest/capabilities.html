@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Capability matrix &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Capability matrix &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'capabilities';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -571,11 +575,88 @@
   
   <section id="capability-matrix">
 <h1>Capability matrix<a class="headerlink" href="#capability-matrix" title="Link to this heading">#</a></h1>
-<p>This inventory covers six repositories. The versions identify the tagged baselines.
-Studio 0.34 requires the OptiFEM 0.38 series for AC conduction
-and coupled thermal and mechanical loads. See <a class="reference internal" href="engineering.html"><span class="doc">Verification and design</span></a> for operating instructions and limits.</p>
+<p>Studio 0.37.x requires OptiFEM 0.39.x. The engine can also run independently
+from Python. New engine functions may appear in a development checkout
+before a release or a corresponding Studio editor.</p>
+<section id="choose-a-workflow">
+<h2>Choose a workflow<a class="headerlink" href="#choose-a-workflow" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 23.0%" />
+<col style="width: 38.0%" />
+<col style="width: 39.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Question</p></th>
+<th class="head"><p>What Studio can do</p></th>
+<th class="head"><p>Where to go further</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>How does a cavity transmit light?</p></td>
+<td><p><a class="reference internal" href="presets.html#cavity-check"><span class="std std-ref">Sweep the cavity length</span></a> with identical ports,
+a uniform middle section and propagating modes. Export power fractions.</p></td>
+<td><p>In OptiFEM 0.39.1, use <code class="docutils literal notranslate"><span class="pre">EMEPlan</span></code> for repeated length
+sweeps and decaying internal modes. Use <code class="docutils literal notranslate"><span class="pre">adaptive_expansion</span></code> for
+a taper. Both require compatible transverse meshes.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Where does power leave a 3D junction?</p></td>
+<td><p>Choose <a class="reference internal" href="device_physics.html"><span class="doc">guided port faces</span></a> and inspect the
+scattering matrix. The leads require lossless isotropic materials
+and conducting rims.</p></td>
+<td><p>For open, absorbing leads OptiFEM 0.39.1 has a separate
+<code class="docutils literal notranslate"><span class="pre">MaxwellVolume.open_ports</span></code> path. Check aperture coverage, mode
+identity and sensitivity to the absorbing layer.</p></td>
+</tr>
+<tr class="row-even"><td><p>Is a small fiber loss credible?</p></td>
+<td><p>Compare <a class="reference internal" href="maxwell_modes.html#fiber-loss-check"><span class="std std-ref">fiber loss</span></a> on successive meshes.
+Identify the same field pattern and check the outer boundary.</p></td>
+<td><p>OptiFEM 0.39.1’s <code class="docutils literal notranslate"><span class="pre">qualify_nested_fiber</span></code> tests one
+six-tube design. Inspect signed loss in dB/km, mesh drift and
+absorber sensitivity before quoting a value. A small eigenproblem
+residual alone cannot resolve leakage.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Can I add my own equation to a model?</p></td>
+<td><p><a class="reference internal" href="workspace.html"><span class="doc">Custom equations</span></a> supports up to eight real
+scalar fields on a shared linear mesh. Couple diffusion, reaction
+and transport in steady or transient studies.</p></td>
+<td><p>Applying custom equations replaces the built-in solve. For a new
+field feeding back into a Maxwell solve, check the available
+<a class="reference internal" href="optical_feedback.html"><span class="doc">optical feedback models</span></a> or implement
+the coupling in Python.</p></td>
+</tr>
+<tr class="row-even"><td><p>Can I run a large study without keeping a browser open?</p></td>
+<td><p>Export a fixed design and <a class="reference internal" href="automation.html"><span class="doc">resume it from Python</span></a>.
+Import the completed sample table for comparison.</p></td>
+<td><p>See <a class="reference internal" href="binary_studies.html"><span class="doc">Binary studies and cluster jobs</span></a> for HDF5 fields and cluster jobs.
+Check <a class="reference internal" href="resources.html"><span class="doc">Resource planning</span></a> before returning large fields to the browser.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Can I bring in an existing design?</p></td>
+<td><p>Use <a class="reference internal" href="volume.html"><span class="doc">STEP studies</span></a> for solids or import flat GDSII
+boundaries and supported DXF profiles via <a class="reference internal" href="engineering.html"><span class="doc">Verification and design</span></a>.</p></td>
+<td><p>Flatten GDSII to one cell with at most 24 profiles and 3–16
+vertices per convex boundary. Check scale and reassign materials
+and boundary conditions. Studio cannot read COMSOL project files.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Check the Python environment used to launch Studio before following a
+Python example. This prints the engine path and the available
+entry points. It does not test optional solver dependencies.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">OptiFEM</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fem</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">fem</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"EMEPlan"</span><span class="p">,</span> <span class="s2">"adaptive_expansion"</span><span class="p">,</span> <span class="s2">"qualify_nested_fiber"</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fem</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Open ports"</span><span class="p">,</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fem</span><span class="o">.</span><span class="n">MaxwellVolume</span><span class="p">,</span> <span class="s2">"open_ports"</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
 <section id="evidence-levels">
 <h2>Evidence levels<a class="headerlink" href="#evidence-levels" title="Link to this heading">#</a></h2>
+<p>The six-repository inventory below records evidence from specific tagged
+baselines. The versions in its rows identify the tests behind each claim.</p>
 <p><strong>Implemented</strong> means there is an executable path. <strong>Verified</strong> means
 there is a repeatable numerical reference or functional test for the
 stated scope. <strong>Experimentally validated</strong> requires a comparison with
@@ -709,6 +790,7 @@ implementation and tests before treating a capability as missing.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-a-workflow">Choose a workflow</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#evidence-levels">Evidence levels</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#updating-this-inventory">Updating this inventory</a></li>
 </ul>
@@ -726,9 +808,9 @@ implementation and tests before treating a capability as missing.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

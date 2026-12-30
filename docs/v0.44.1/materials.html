@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Material library &#8212; OptiFEM Studio 0.44.1 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
+  
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'materials';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Preset studio" href="presets.html" />
+    <link rel="prev" title="Solve a three-dimensional volume" href="volume.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.44.1" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="guide.html">User guide</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Build a model</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="workspace.html">Workspace and project files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workbench.html">2D Workbench</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">2D geometry and physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume.html">3D geometry and physics</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Materials and dispersion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="presets.html">Optical presets</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering.html">Verification and design sensitivity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="capabilities.html">Capabilities and evidence</a></li>
+</ul></div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="guide.html" class="nav-link">User guide</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Material library</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="material-library">
+<h1>Material library<a class="headerlink" href="#material-library" title="Link to this heading">#</a></h1>
+<section id="edit-a-region">
+<h2>Edit a region<a class="headerlink" href="#edit-a-region" title="Link to this heading">#</a></h2>
+<p>Select a region in <strong>Materials</strong> and edit its active properties directly.
+Press Enter to apply an edit or Escape to cancel. In 2D each region has its
+own copy. In 3D a shared material updates all regions using it. To change
+just one, duplicate the material in <strong>Project materials</strong> and assign the copy.</p>
+<p>For a wavelength-dependent index, <strong>Use constant values</strong> replaces the
+model with the current values. Subsequent wavelength changes will leave
+those values fixed. Undo restores the original model.</p>
+</section>
+<section id="try-a-gold-sphere">
+<h2>Try a gold sphere<a class="headerlink" href="#try-a-gold-sphere" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Open <strong>Mie sphere</strong>, select <strong>Materials</strong> and click <strong>Sphere</strong>.</p></li>
+<li><p>Open <strong>Material library</strong>. Search for <strong>Au</strong>. Move the pointer across
+the graph to read refractive index <em>n</em> and extinction κ. Moving off
+the plot restores the study wavelength.</p></li>
+<li><p>Choose <strong>Assign to Sphere</strong>. For 1 µm, the interpolated values
+are approximately 0.22769 and 6.47308. Changing the wavelength
+samples the table again. Keep the scattering background lossless.</p></li>
+<li><p>Solve and check the scattering and absorption results. Refine the
+mesh near the sphere and check how the answers change. A metal can
+require much finer resolution than the original dielectric.</p></li>
+</ol>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>At 1 µm, the default mesh in a local test gave a 3.51% energy mismatch
+after the change to gold. This exceeds the 3% warning threshold.
+Compare against the Mie reference and repeat with finer meshes before
+using the cross sections quantitatively.</p>
+</div>
+<figure class="align-default" id="id1">
+<img alt="Optical data for gold at one micrometre with the sphere selected." src="_images/material-library.png" />
+<figcaption>
+<p><span class="caption-text">The blue curve shows refractive index and the orange curve shows
+extinction. The dashed line marks the sampled wavelength.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="choosing-data">
+<h2>Choosing data<a class="headerlink" href="#choosing-data" title="Link to this heading">#</a></h2>
+<p><strong>For this study</strong> lists entries with data for all active fields at the
+current wavelength. <strong>All</strong> and search also expose incompatible entries
+and explain why assignment is unavailable. Use the star to keep frequently
+used entries at the top in this browser. The catalog works offline.
+Expand <strong>Sources</strong> to follow external reference links.</p>
+<p>Select several regions with Shift-click to apply the same reference.
+By default Studio changes the groups used by the selected physics.
+<strong>Include other compatible properties</strong> also copies available values
+for inactive physics. Review the groups listed before assigning.</p>
+<ul class="simple">
+<li><p><strong>Optics</strong> replaces any tensor, scalar or table with the selected
+model. Planar mode studies also accept real permittivity tensors. Sellmeier fits give a real index with zero extinction. For metals,
+Studio interpolates both <em>n</em> and κ linearly between measured wavelengths.
+Check the full wavelength sweep against the tabulated range.</p></li>
+<li><p><strong>Heat</strong> assigns thermal conductivity and volumetric heat capacity
+(density times specific heat) and resets any custom conductivity slope.
+The regional heat source stays in place. Fluid entries model conduction
+without flow.</p></li>
+<li><p><strong>DC</strong> assigns electrical conductivity and, when available, the linear
+resistivity slope at 293.15 K. The slope takes effect with electrothermal feedback.</p></li>
+<li><p><strong>Electrostatics</strong> assigns relative permittivity. Some values are
+representative approximations for a particular grade or frequency.</p></li>
+</ul>
+<p>Revisit Materials after changing physics. For example, <strong>Copper · Heat</strong>
+retains the previous electrical properties. Reapply copper for Joule heating.
+Check thermo-optic and Pockels coefficients separately. The catalog leaves
+these coupling coefficients unchanged. Custom equations use coefficients
+in <strong>Physics</strong>.</p>
+</section>
+<section id="custom-data">
+<h2>Custom data<a class="headerlink" href="#custom-data" title="Link to this heading">#</a></h2>
+<p>In 2D, <strong>My templates</strong> starts from the selection. Save a named template
+in this browser, then choose <strong>Assign a copy</strong> in Materials. Changes to a
+template leave previously assigned copies unchanged. In 3D, <strong>Project
+materials</strong> edits shared definitions. Check <strong>Used by</strong> and duplicate
+a definition before editing it for a single region. Both editors support
+<a class="reference internal" href="engineering.html"><span class="doc">optical CSV import</span></a> for scalar constant-index materials.</p>
+</section>
+<section id="data-sources-and-limits">
+<h2>Data sources and limits<a class="headerlink" href="#data-sources-and-limits" title="Link to this heading">#</a></h2>
+<p>Use the catalog as a starting point. Thin films, doping, processing,
+crystal orientation and temperature can change the values appreciably.
+Check the material grade and the reference conditions before relying on
+a result. The ordinary-ray entries are scalar approximations.</p>
+<ul class="simple">
+<li><p>Optical tables and dispersion coefficients come from the
+<a class="reference external" href="https://github.com/polyanskiy/refractiveindex.info-database">CC0 refractiveindex.info database</a>.
+The eight metal spectra use Johnson and Christy’s measurements of
+<a class="reference external" href="https://doi.org/10.1103/PhysRevB.6.4370">noble metals</a> and
+<a class="reference external" href="https://doi.org/10.1103/PhysRevB.9.5056">transition metals</a>.</p></li>
+<li><p>Bulk metal properties use the Matmake tables of
+<a class="reference external" href="https://matmake.com/properties/thermal-conductivity-of-metals.html">thermal conductivity</a>,
+<a class="reference external" href="https://matmake.com/properties/density-of-metals.html">density</a> and
+<a class="reference external" href="https://matmake.com/properties/specific-heat-capacity-of-metals.html">specific heat</a>,
+and the <a class="reference external" href="https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity">20 °C electrical table</a>.</p></li>
+<li><p>Semiconductor data use the
+<a class="reference external" href="https://www.ioffe.ru/SVA/NSM/Semicond/">Ioffe NSM archive</a>.
+Dielectrics include <a class="reference external" href="https://www.crystran.com/optical-materials/fused-silica-sio2/">Crystran fused silica</a>
+and nominal <a class="reference external" href="https://en.wikipedia.org/wiki/Relative_permittivity">relative permittivities</a>.</p></li>
+</ul>
+</section>
+<section id="one-material-across-physics">
+<h2>One material across physics<a class="headerlink" href="#one-material-across-physics" title="Link to this heading">#</a></h2>
+<p>At 1550 nm, select <strong>Silicon</strong> and enable <strong>Include other compatible
+properties</strong>. Check the listed groups. The intrinsic DC value is derived
+from the Ioffe archive’s <a class="reference external" href="https://www.ioffe.ru/SVA/NSM/Semicond/Si/bandstr.html">300 K resistivity</a>.
+Use measured conductivity for a doped wafer. The lossless index fit
+covers 1360–11000 nm. It cannot predict optical absorption.</p>
+<p>When thermal expansion is enabled, the additional elasticity checkbox
+applies a uniform isotropic approximation across the entire volume,
+including unselected layers. The regional thermal values stay local.
+The Python API exposes the full crystal-axis stiffness separately.
+For silicon the <a class="reference external" href="https://www.ioffe.ru/SVA/NSM/Semicond/Si/mechanic.html">elastic constants</a>
+include a 300 K measurement and a separate fit strictly between 400 and 873 K.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.materials</span><span class="w"> </span><span class="kn">import</span> <span class="n">catalog</span><span class="p">,</span> <span class="n">cubic_stiffness</span><span class="p">,</span> <span class="n">multiphysics</span>
+
+<span class="n">silicon</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">entry</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">catalog</span><span class="p">()</span> <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"formula"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Si"</span><span class="p">)</span>
+<span class="n">material</span> <span class="o">=</span> <span class="n">multiphysics</span><span class="p">(</span><span class="n">silicon</span><span class="p">)</span>
+<span class="n">wavelength_m</span> <span class="o">=</span> <span class="mf">1550e-9</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">optical</span><span class="p">(</span><span class="n">wavelength</span><span class="o">=</span><span class="n">wavelength_m</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">thermal</span><span class="o">.</span><span class="n">conductivity</span><span class="p">,</span> <span class="s2">"W/(m K)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">electrical</span><span class="o">.</span><span class="n">conductivity</span><span class="p">,</span> <span class="s2">"S/m"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cubic_stiffness</span><span class="p">(</span><span class="n">silicon</span><span class="p">,</span> <span class="n">kelvin</span><span class="o">=</span><span class="mi">500</span><span class="p">)[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="mf">1e9</span><span class="p">,</span> <span class="s2">"GPa"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="institutional-libraries">
+<h2>Institutional libraries<a class="headerlink" href="#institutional-libraries" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">OPTIFEM_MATERIAL_LIBRARY</span></code> to a local JSON file before starting
+Studio. Restart after editing. Only the validated extra entries are
+served at <code class="docutils literal notranslate"><span class="pre">/api/materials</span></code>. Keep confidential data off shared servers.
+The file is an array of uniquely named entries up to 8 MiB total.
+The following example uses synthetic values for testing.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">[{</span>
+<span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Lab film A"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"family"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pilot line"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"temperature"</span><span class="p">:</span><span class="w"> </span><span class="mi">320</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"rho"</span><span class="p">:</span><span class="w"> </span><span class="mi">2000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cp"</span><span class="p">:</span><span class="w"> </span><span class="mi">600</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"tables"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"k"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="mi">300</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">350</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">]]},</span>
+<span class="w">  </span><span class="nt">"uncertainty"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"k"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"spectrum"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Test film"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="mi">1400</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.01</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">1600</span><span class="p">,</span><span class="w"> </span><span class="mf">1.6</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">]]},</span>
+<span class="w">  </span><span class="nt">"sources"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"Lab"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.org/film"</span><span class="p">}</span>
+<span class="p">}]</span>
+</pre></div>
+</div>
+<p>The table interpolates to 4.6 W/(m K) at 320 K. Studio assigns a
+snapshot. A transient solve does not reevaluate these tables at every
+node. Use <code class="docutils literal notranslate"><span class="pre">at_temperature(catalog(path)[-1],</span> <span class="pre">340)</span></code> from
+<code class="docutils literal notranslate"><span class="pre">optifem_studio.materials</span></code> to evaluate another temperature in K.
+Extrapolation fails. Untabulated properties retain their reference
+values. Absolute uncertainties use the corresponding SI unit. They
+are metadata and are not propagated through solves. Omit unknown values.</p>
+<ul class="simple">
+<li><p>Supply one optical representation. Use <code class="docutils literal notranslate"><span class="pre">n</span></code> for a constant,
+<code class="docutils literal notranslate"><span class="pre">model</span></code> for a built-in dispersion key, <code class="docutils literal notranslate"><span class="pre">spectrum</span></code> for 2–256
+increasing [nm, n, κ] triples, or <code class="docutils literal notranslate"><span class="pre">tensor</span></code> for a symmetric positive
+definite 3 by 3 optical relative permittivity in laboratory axes.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">rho</span></code> in kg/m³, <code class="docutils literal notranslate"><span class="pre">cp</span></code> in J/(kg K), or directly supply
+volumetric <code class="docutils literal notranslate"><span class="pre">capacity</span></code> in J/(m³ K). Use <code class="docutils literal notranslate"><span class="pre">sigma</span></code> in S/m and
+<code class="docutils literal notranslate"><span class="pre">eps</span></code> for static relative permittivity. The resistivity slope
+<code class="docutils literal notranslate"><span class="pre">alpha</span></code> is in inverse kelvin.</p></li>
+<li><p>Use Pa for <code class="docutils literal notranslate"><span class="pre">young</span></code> and the complete cubic set <code class="docutils literal notranslate"><span class="pre">c11</span></code>, <code class="docutils literal notranslate"><span class="pre">c12</span></code>,
+<code class="docutils literal notranslate"><span class="pre">c44</span></code>. Supply dimensionless <code class="docutils literal notranslate"><span class="pre">poisson</span></code> and linear
+<code class="docutils literal notranslate"><span class="pre">expansion</span></code> in inverse kelvin. Temperature tables support
+<code class="docutils literal notranslate"><span class="pre">k</span></code>, <code class="docutils literal notranslate"><span class="pre">cp</span></code>, <code class="docutils literal notranslate"><span class="pre">rho</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, <code class="docutils literal notranslate"><span class="pre">eps</span></code>, <code class="docutils literal notranslate"><span class="pre">young</span></code> and <code class="docutils literal notranslate"><span class="pre">expansion</span></code>.</p></li>
+</ul>
+<p>To transfer a local PyOptik measurement, install the optional
+<code class="docutils literal notranslate"><span class="pre">materials</span></code> extra. Choose wavelengths inside its measured interval.
+Increase sampling near spectral features. Studio linearly interpolates
+between the exported points. Review any redistribution restrictions.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PyOptik</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabulatedMaterial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.materials</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyoptik_spectrum</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">TabulatedMaterial</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"film"</span><span class="p">,</span> <span class="n">file_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"film.yml"</span><span class="p">))</span>
+<span class="n">wavelengths_nm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">1450</span><span class="p">,</span> <span class="mi">1600</span><span class="p">,</span> <span class="mi">151</span><span class="p">)</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="n">pyoptik_spectrum</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">wavelengths_nm</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s2">"Lab film, run 42"</span><span class="p">)</span>
+<span class="n">records</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Film 42"</span><span class="p">,</span> <span class="s2">"spectrum"</span><span class="p">:</span> <span class="n">spectrum</span><span class="p">}]</span>
+<span class="n">Path</span><span class="p">(</span><span class="s2">"film42.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="volume.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Solve a three-dimensional volume</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="presets.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Preset studio</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-region">Edit a region</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-gold-sphere">Try a gold sphere</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-data">Choosing data</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-data">Custom data</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#data-sources-and-limits">Data sources and limits</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-material-across-physics">One material across physics</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#institutional-libraries">Institutional libraries</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

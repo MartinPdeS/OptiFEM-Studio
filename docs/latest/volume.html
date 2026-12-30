@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Solve a three-dimensional volume &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,22 +35,22 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'volume';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -109,7 +109,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -124,7 +125,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -222,10 +223,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -238,15 +239,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -309,10 +310,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -402,15 +403,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -502,6 +503,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -577,12 +581,16 @@
 independent. The separate <strong>Surface</strong> option in the cross-section
 editor uses height to display a scalar.</p>
 <p><strong>Geometry</strong> shows the original solids and their Boolean operations.
-In <strong>Comb capacitor</strong>, click the <strong>Drive</strong> bar and then click any
+Solids with matching material properties share a base color, even when
+their material records are separate. Selecting a solid highlights just
+that part. Matching colors do not link material edits. Use <strong>Materials</strong>
+to check which solids share an assignment.</p>
+<p>In <strong>Comb capacitor</strong>, click the <strong>Drive</strong> bar and then click any
 finger to edit it individually. Hover over a face to see which part
 you will select. In <strong>Perforated bridge</strong>, click the inside wall of
 the circular hole to select <strong>Bore</strong>. Changing the mesh
 density leaves these shapes unchanged. Open <strong>Mesh</strong> to inspect the
-approximation used by the solver. Use <strong>Axes and grid</strong> or <strong>Domain
+approximation used by the solver. Use <strong>Floor grid</strong> or <strong>Domain
 frame</strong> when you need a spatial reference.</p>
 <p>In <strong>Geometry</strong>, choose <strong>Presentation view</strong> beside the camera to hide
 handles, axes, outlines and the grid. Orbit the shaded model and export
@@ -630,11 +638,12 @@ the displayed run. Hover over a control or focus it to read its hint. On a touch
 the hint briefly. Tapping also activates the control. The <strong>Parameters</strong>
 dialog shows its own hints below the form. Warnings and validation
 messages stay visible alongside the model.</p>
-<p>Open <strong>Physics → Model</strong> to see each field, its governing equation
-and the quantity it solves for. In 2D, <strong>Add physics</strong> adds a field.
-<strong>Replace</strong> switches between DC conduction and electrostatics.
-Use the × beside a field to remove it. Switch couplings on or off
-between equations to see how the source terms change.</p>
+<p>Open <strong>Physics → Model</strong> to see the selected fields in <strong>Active physics</strong>.
+In 2D, choose <strong>Add or replace</strong> to add a field or switch between DC
+conduction and electrostatics. Use the × beside a field to remove it.
+The <strong>Coupling map</strong> shows the direction of each transfer. Toggle a
+connection to see the source terms change in <strong>Governing equations</strong>
+below the map. Required transfers are locked.</p>
 <p>In 3D, open <strong>Physics → Model → Change physics</strong> to choose how
 electrical current and temperature interact.</p>
 <ul class="simple">
@@ -650,6 +659,23 @@ Choose compute options under <strong>Solver → Solver settings</strong>.
 Wave models show their excitation and boundary settings together.
 For your own scalar fields, open <strong>Custom equations</strong> in either editor.
 Use <strong>Edit equations</strong> to revise an existing system.</p>
+<p>Choose <strong>Solid–coolant heat exchange</strong> and <strong>Replace draft</strong> to model
+distributed thermal exchange on one mesh. The solid generates heat and
+one coolant face stays at 300 K. This template models diffusion without
+fluid motion. Select an output on the left and a receiving equation on
+the right, or click an arrow label to edit an existing coefficient.
+Zero removes that direction. The graph shows the active region’s linear
+terms. Nonlinear expressions appear separately in the equation.</p>
+<p>For two fields in K, <strong>Balanced heat exchange</strong> adds a conductance G
+in W/m³/K to both reactions and subtracts G from both cross coefficients.
+The two exchange sources cancel locally. Repeated additions accumulate.
+Check the units of any other terms you supply.</p>
+<p><strong>Direct</strong> solves the assembled system. For steady linear systems with
+two to eight fields, <strong>Segregated</strong> and <strong>Anderson acceleration</strong> reuse a
+factorization for each individual field. Each field must be solvable with
+the others held fixed. Compare with the direct result. Inspect the
+iteration count, worst normalized update and full coupled residual.
+If iteration stalls, check the reference boundaries and relaxation.</p>
 <p>In <strong>Physics</strong>, right-click a visible solid or an empty part of the domain
 box. You can also double-click a contact in the model view.
 The menu names the target and lists supported conditions. For an
@@ -674,8 +700,11 @@ changing face assignments.</p>
 <p>In a 2D coupled model the
 electrical solve precedes heat transfer and optical modes. Temperature
 feedback iterates the electrical and thermal solves. Optical heating
-in 3D runs the scattering solve first. Choose <strong>Optical coupling</strong> in
-<strong>Physics</strong> to feed temperature and strain back into scattering.
+in 3D runs the scattering solve first. In <strong>Physics → Coupling map</strong>,
+enable <strong>Optics → Heat</strong> to set irradiance and wall temperature.
+Enable <strong>Heat → Optics</strong> for index feedback, then <strong>Heat → Elasticity</strong>
+to include the effect of strain. Turning off an upstream transfer
+removes its dependent settings.
 See <a class="reference internal" href="optical_feedback.html"><span class="doc">Optical heating and feedback</span></a> for three comparisons.</p>
 <p>The selected tab, Solve button and status bar follow the model physics.
 Heat transfer uses peach, DC conduction mint and electrostatics violet.
@@ -686,10 +715,8 @@ equations in Physics and Results identify the active fields. For example,
 enabling Joule heating adds σ|∇V|² to the heat source. Material colors
 and field palettes keep their own scales.</p>
 <ol class="arabic">
-<li><p>Open <strong>Examples</strong> to browse the 3D gallery. Filter by physics or
-search for a model or field. Escape closes the gallery without
-changing the model. Selecting a card replaces the current project
-and clears its saved results. Choose <strong>Buried heat source</strong> and select the heater
+<li><p>Choose <strong>3D</strong> in the home gallery. Filter by physics or search for a
+model or field. Open <strong>Buried heat source</strong> and select the heater
 in the viewport or tree. Drag a <strong>Move</strong> arrow to reposition it.
 On an independent, unrotated box, click a highlighted face and drag
 it to change the size while keeping the opposite face fixed. The same
@@ -855,8 +882,8 @@ Intersecting solids and Boolean groups retain their meshed boundaries.</p>
 <li><p>Select <strong>Solve</strong>. Rotate the scene by dragging. <strong>Slice</strong> samples
 a coordinate plane. <strong>Clip</strong> keeps the portion below the plane.
 <strong>Isosurface</strong> selects a field level. <strong>Volume</strong> renders a range of
-values. For <strong>Streamlines</strong>, choose a vector quantity and move the
-seed plane. Rotate so that the paths are visible.</p></li>
+values. For <strong>Streamlines</strong>, choose a vector quantity and rotate
+the model to inspect paths throughout its volume.</p></li>
 <li><p>In <strong>Results</strong>, select a field at the top of the sidebar. Open
 <strong>Plot settings</strong> for sampling and overlays. Drag the colorbar handles
 to adjust contrast, click a limit to type it, or double-click the bar
@@ -923,7 +950,7 @@ selected solution.</p>
 ends of X, Y and Z to expose the six faces of a smaller volume. The
 readouts show positions in µm. <strong>Reset bounds</strong> restores the whole domain.
 Paired results share the box. Cropping changes the view only. Field extrema
-and region integrals still cover their original domains. The camera button
+and region integrals still cover their original domains. <strong>Export → Still image</strong>
 exports a 3600 × 2700 PNG of the result, including the scale and run labels.</p>
 <p>In <strong>Slice</strong>, open <strong>Integrals</strong> to measure the full plane. The mean and
 integral use the displayed linear triangles. For a vector field such as
@@ -939,8 +966,10 @@ the visible field. Each pick ends placement.
 Escape cancels it. Numbers on the plot match the readings in the
 drawer. The last two probes define a line profile. Hover over <strong>Profile</strong>
 to locate samples in the volume. Select another field
-to update the readings at the same positions. Selecting a scalar field
-while viewing <strong>Streamlines</strong> switches the plot to <strong>Slice</strong>. The volume
+to update the readings at the same positions. In <strong>Streamlines</strong>, selecting a
+scalar field colors the paths by that field. The caption identifies the
+vector that sets their direction. For example, choose <strong>Temperature</strong>
+to see temperature along heat flux lines. The volume
 integral uses cell samples when available. Surface integrals use nodal
 values over the region’s entire fitted boundary.</p>
 <p>In a single <strong>Slice</strong> view, select <strong>Measure slice region</strong> and drag
@@ -965,13 +994,21 @@ cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt
 <strong>Oblique plane</strong> to enter a normal. <strong>Mesh overlay</strong> outlines the
 intersections of the actual tetrahedra on both views. Choose <strong>Probes → Place probe</strong>
 and click the flat map to read a value at the corresponding 3D position.
-Moving the section leaves that probe fixed. The <strong>Domain maximum</strong> marker
-can lie outside the current slice.</p>
+Moving the section leaves that probe fixed. Temperature surfaces show the
+colorbar without a peak label by default. Enable <strong>Domain maximum</strong> under
+<strong>Plot settings</strong> (or <strong>Panel settings</strong> in a study) to mark the hottest
+point. This point can lie outside the current slice.</p>
 <p><strong>Heat flux lines</strong> adds paths to the temperature slice. Select
-<strong>Streamlines</strong> to see magnitude-colored tubes. Move the seed plane with the slider. Adjust
-line density under <strong>Plot settings</strong>. For a specific location, place
-a probe on a slice, then choose <strong>Seed at probes</strong> in Streamlines.
-<strong>Animate direction</strong> moves
+<strong>Streamlines</strong> to see magnitude-colored tubes. <strong>Whole domain</strong> starts
+paths throughout the volume, prioritizing gaps between existing paths.
+Adjust <strong>Line density</strong> for coverage. <strong>Fade distant lines</strong> helps separate
+overlapping paths when you rotate the view.</p>
+<p>In the <strong>Streamlines</strong> card, change <strong>Seed from</strong> to <strong>Plane</strong> and move
+the position slider, or select <strong>Boundary face</strong> for an outer box face.
+For specific locations, place probes on a slice and select <strong>Probes</strong>.
+<strong>Minimum magnitude</strong> stops tracing when the interpolated vector falls
+below the chosen percentage of the peak cell vector magnitude.</p>
+<p><strong>Animate direction</strong> moves
 markers along the paths to indicate orientation. The marker speeds are
 illustrative. Interpolation can smooth abrupt changes at interfaces.</p>
 <p>For <strong>Empty TEM guide</strong>, solve and select <strong>E → y → Real</strong> in <strong>Slice</strong>.
@@ -980,6 +1017,55 @@ symmetric through the cycle. Select <strong>H</strong> for magnetic components o
 <strong>S → z</strong> for signed longitudinal power flow. <strong>Energy</strong> uses the
 lossless, nondispersive material model. The CSV button exports centroid
 samples. Mesh interpolation can change displayed extrema.</p>
+<p>For <strong>Split-ring metamaterial</strong>, the first solve opens <strong>Wavefield</strong> with
+the same scattering lines as the gallery. <strong>Signed field</strong> starts with the electric
+component of greatest nodal amplitude. Try <strong>Ez</strong> at <strong>90°</strong> and raise
+<strong>Level</strong> to isolate the stronger lobes. The play button shows the real
+part of the complex component times exp(−iωt). The two surfaces use
+equal and opposite thresholds relative to the peak component amplitude
+over the entire cycle. At <strong>1%</strong>, the red (+1%) and blue (−1%) surfaces
+can nearly coincide where the field changes sign rapidly. Increase <strong>Level</strong>
+to separate them. A surface disappears when no element crosses its threshold.</p>
+<p>Switch to <strong>Field strength</strong> for a volume of the squared electric field
+magnitude in V²/m². Adjust <strong>Cutoff</strong> to isolate stronger regions.
+Both displays offer <strong>Power flow</strong> to overlay the time-averaged Poynting
+vector. Arrowheads indicate direction.</p>
+<p>For a TEM wave in a stack of full-width rectangular layers, such as
+<strong>Photonic crystal cavity</strong>, <strong>Scattering</strong> keeps the 3D view. The lines
+show only the axial change in power flow. Transverse flow vanishes by
+symmetry in this geometry, so Studio excludes transverse mesh errors
+from the tracing direction. The colors still show the solved axial change.</p>
+<p>For a TEM excitation with lateral features, select <strong>Scattering</strong> to see
+how the geometry redistributes power. The default <strong>Lines</strong> view traces the difference between
+the time-averaged Poynting vector of the total field and the uniform incident
+flux along +z. This difference includes interference. Its curves show
+changes in flow, so a loop alone does not establish circulating net power.
+Use <strong>Power flow</strong> in <strong>Signed field</strong> to inspect the total flow.</p>
+<p>The curve colors show the change in longitudinal power density as a
+percentage of incident power density. Blue means a decrease and orange
+an increase. At −50%, half the incident density still flows forward.
+At −100% the longitudinal flow is zero. Below −100% it reverses.
+The color range is symmetric about zero and follows the sampled curves.
+To reduce clutter, tracing stops below 6% of the peak change in vector
+magnitude and omits paths shorter than four samples. Adjust <strong>Density</strong> to seed more lines
+or <strong>Width</strong> to make individual paths easier to follow. Choose <strong>Field</strong>
+to isolate the scattered field or <strong>Both</strong> to overlay the lines on it. The <strong>Measurements</strong> card reports the TEM
+reflection and transmission.</p>
+<p>Inside the box the volume shows the squared magnitude of the scattered
+electric field. Studio subtracts the analytic incident field at each cell
+centroid before computing the squared norm and averaging onto nodes.
+The incident field is y-polarized with amplitude 1 V/m, zero phase at
+the input and propagation constant 2π times the background index divided
+by the vacuum wavelength. Values below 23% of the displayed peak are hidden.
+Numerical phase errors can leave a residual even in an empty fixture.
+If the mesh has no optical contrast, Studio reports the peak residual
+and hides both the volume and curves. Refine the mesh before interpreting
+weak features.</p>
+<p><strong>Export → Still image</strong> saves the current
+3D view as a PNG without controls. Select <strong>Slice</strong> to return to the
+standard field and measurement controls.</p>
+<p>These displays use nodal projections and can smooth material interfaces.
+Check the mesh and compare cell values before interpreting peak fields.</p>
 <p>For <strong>Mie sphere</strong>, select <strong>Total</strong> in the source row, then <strong>E → Pol →
 Real</strong> for the instantaneous projection on the input polarization axis.
 Switch between <strong>Scattered</strong>, <strong>Total</strong> and <strong>Incident</strong> without solving
@@ -1014,11 +1100,9 @@ to see the actual displacement. Color values retain physical units.
 The cycle interpolates between the original and solved shape. It does
 not predict vibration frequencies. Stop playback to export the full
 displacement with the scale factor in the PNG caption.</p></li>
-<li><p><strong>Transient microheater</strong>. With temperature selected, choose <strong>Export
-animation</strong> in the timeline. Studio records a 1920 × 1080 video with the
-field name, time in ns and color scale. The browser selects MP4 or WebM
-according to the available encoders. Use the time labels for physical
-time because recording speed depends on rendering performance.</p></li>
+<li><p><strong>Transient microheater</strong>. With temperature selected, choose <strong>Export</strong>
+and <strong>Animated GIF</strong> to download a loop of the temperature history.
+Use the time slider in Studio to inspect the physical time of each frame.</p></li>
 </ul>
 </section>
 <section id="inspect-a-dielectric-sphere">
@@ -1031,6 +1115,14 @@ For potential, probes and slices interpolate nodal values inside the containing 
 <strong>Isosurface</strong> finds the selected value along the edges of each tetrahedron.
 It draws triangles through these crossings. Shading helps reveal the shape.
 Every point on the surface represents the same field level.</p>
+<p>Open <strong>Plot settings</strong> to change the palette and scale across field views.
+<strong>Auto</strong> picks a palette for each field. An explicit palette stays selected
+when you change fields. Manual color limits carry over between components
+with the same units and reset when the units change.
+Use <strong>Asinh</strong> to see small variations alongside large peaks, including
+signed data. <strong>Log</strong> requires positive values. In <strong>Slice</strong>, enable
+<strong>Three planes</strong> to compare perpendicular sections. In <strong>Isosurface</strong>,
+enable <strong>Three levels</strong> to compare field thresholds.</p>
 <p><strong>Volume</strong> samples the linear nodal field on a regular display grid with at
 least 28 intervals along each axis. Three.js combines samples along the
 viewing ray. Opacity depends on distance through the model and normalized
@@ -1039,17 +1131,17 @@ coefficient. The threshold hides lower values. In <strong>Plot settings</strong>
 <strong>Oblique plane</strong>. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
-Adjust <strong>Shell opacity</strong> when transparent solids obscure the field. With <strong>Probes → Place probe</strong> active,
+In <strong>Slice</strong>, <strong>Isosurface</strong> and <strong>Streamlines</strong>, lower <strong>Shell opacity</strong> to
+leave the geometry outline visible with almost no fill. Disable <strong>Transparent
+solids</strong> to hide the shell and its edges. With <strong>Probes → Place probe</strong> active,
 clicking the volume selects the first visible sample along that ray.
 The probe evaluates the solution at that position on the original mesh.
 Small features can disappear between display samples, and nodal averaging
 can smooth discontinuities at material boundaries. Use <strong>Slice</strong> with
 <strong>Raw elements</strong> to inspect discontinuous cell data.</p>
-<p>Choose <strong>Unpin sidebar</strong> to drag the inspector by its title or resize it
-from the left edge. <strong>Pin sidebar</strong> restores the fixed layout.
-Studio remembers the position and width for each workspace in this
-browser. Double-click the title to reset them. Use the title button
-or Shift+F to minimize or restore the inspector. Mesh starts with the
+<p>The inspector stays docked. Drag its inner edge to resize it or double-click
+the edge to reset its width. Use the bottom arrow or Shift+F to minimize or
+restore the inspector. Mesh starts with the
 presets on the canvas. In <strong>Elements</strong>, select a solid to adjust its
 spacing directly. Use the sidebar for axis intervals, quality
 and convergence controls. The active measurement tab collapses its
@@ -1064,7 +1156,7 @@ always shows domain extrema. <strong>Slice</strong> overlays the circular inters
 of the design sphere and the selected plane. <strong>Mesh</strong> shows the actual
 element boundaries used by the solver.</p>
 <p>Use X, Y or Z in the lower-right viewport controls to view along an axis. The orbit button restores the
-isometric view. The camera button exports a PNG with the current
+isometric view. <strong>Export → Still image</strong> exports a PNG with the current
 view, quantity and units. Toggle the model panel or use the expand button to focus on the scene.</p>
 </section>
 <section id="static-volume-studies">
@@ -1104,12 +1196,12 @@ the tetrahedron count before the solve. This ratio excludes factorization
 and iteration costs. The scalar working memory estimate includes a
 32-byte allowance per retained temperature per node for transient runs. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
 otherwise. Thermal expansion adds 2 KiB per element. This planning heuristic excludes retained runs and cannot
-predict sparse fill. Beyond 100,000 elements, a solve needs three times
-the iterative allowance in available RAM.</p>
+predict sparse fill. Set <strong>Available RAM share</strong> in Mesh. See
+<a class="reference internal" href="resources.html"><span class="doc">Resource planning</span></a> for direct custom equations and deployment controls.</p>
 </section>
 <section id="free-space-scattering">
 <h2>Free-space scattering<a class="headerlink" href="#free-space-scattering" title="Link to this heading">#</a></h2>
-<p>Open <strong>Examples → Broadside cylinder</strong> and choose <strong>Solve</strong>. The incident
+<p>Open <strong>Gallery → Broadside cylinder</strong> and choose <strong>Solve</strong>. The incident
 wave travels along +x across a finite z-directed cylinder. The first
 plot shows the scattered electric amplitude on the central xy plane.
 The white curve marks the design boundary. <strong>Scattering post</strong> uses a
@@ -1270,6 +1362,15 @@ end. Near degeneracies the numerical basis can rotate. The refinement
 study checks total powers and stops if the channel count changes.
 Export the result JSON for the complete complex matrix, outgoing rows
 and incoming columns, lower end first, encoded as real and imaginary pairs.</p>
+<p>If a guide is below cutoff, open <strong>Diagnostics</strong> and use
+<strong>Physics → Vacuum wavelength</strong> to focus the setting. The shortcut leaves
+the value unchanged. Shorten the wavelength or widen the guide. For the
+empty <strong>Two-mode interference</strong> guide, the second mode needs a vacuum
+wavelength below approximately 1.2 µm. Try 1.08 µm and solve again.
+Studio estimates a trial wavelength only for the first two modes of
+an empty rectangular guide with full end ports. For custom apertures
+and dielectric structures, check every port cross-section.
+<strong>Numerical details</strong> retains the original solver message.</p>
 <p>Open <strong>Results → Scattering matrix</strong> to inspect magnitudes and phases.
 Click an entry to select an input column and output row. A guided
 lower-end input can become the sole excitation for the next solve.
@@ -1322,7 +1423,7 @@ use auxiliary GMRES with SciPy or direct LU without it. Other guides
 above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct and
 assembled iterative choices retain the limits of 2,000 base cells and
 16,000 tetrahedra including the absorber.
-Automatic, matrix-free and auxiliary plans check a third of available RAM
+Automatic, matrix-free and auxiliary plans check the configured share of available RAM
 with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
 guarantee convergence or prevent an allocation failure.
 Auxiliary GMRES uses first-order edges and the optional SciPy extra. The TEM fixture does not implement arbitrary optical mode ports.</p>
@@ -1342,69 +1443,111 @@ and unit complex transmission. For 2 × 2 × 8, 4 × 4 × 16 and 6 × 6 × 24
 grid cells the absolute complex transmission errors were approximately
 0.0602, 0.0144 and 0.00634. The dielectric slab test also compares both
 complex amplitudes with the two-interface analytical solution.</p>
-<section id="explore-five-photonic-crystals">
-<h3>Explore five photonic crystals<a class="headerlink" href="#explore-five-photonic-crystals" title="Link to this heading">#</a></h3>
-<p>On the home screen select <strong>3D</strong>, then <strong>Photonic crystals</strong> in the
-physics filter. Start with <strong>Photonic crystal woodpile</strong>. Rotate the
-four layers to see how alternating bars cross and how the next parallel
-layer shifts by half a period. Select <strong>Solve</strong> and inspect the electric
-field between the bars in <strong>Results</strong>.</p>
+<section id="design-with-photonic-crystals">
+<span id="photonic-design"></span><h3>Design with photonic crystals<a class="headerlink" href="#design-with-photonic-crystals" title="Link to this heading">#</a></h3>
+<p>Choose <strong>3D → Photonic crystals</strong> on the home screen. Open a model
+to edit individual solids or open its study and choose <strong>Start run</strong>.
+Each of the four studies below solves three geometries at five
+wavelengths. Read across a row to compare wavelengths at fixed geometry.
+Read down a column to compare fabrication choices at one wavelength.</p>
+<p>The models use a single TEM excitation, symmetry walls, air and a
+lossless dielectric with a constant refractive index of 3.45. Reflection
+and transmission are fractions of incident TEM power. These finite
+fixtures measure port response. Establishing an infinite-crystal band
+gap or confinement to the missing row requires additional analysis.
+Choose <strong>Wavefield → Signed field → Ey</strong> and <strong>Play cycle</strong> to inspect the signed field.
+The animation follows the phase of a harmonic solution.</p>
+</section>
+</section>
+<section id="can-a-thinner-woodpile-reflect-more-light">
+<h2>Can a thinner woodpile reflect more light?<a class="headerlink" href="#can-a-thinner-woodpile-reflect-more-light" title="Link to this heading">#</a></h2>
+<p>In <strong>Woodpile reflector thickness</strong>, the four crossed layers stay in
+contact as <strong>layer</strong> changes. Parallel layers are offset by half the
+120 nm pitch. Require at least 60% reflection at each sampled wavelength
+between 1.45 and 1.65 µm. For layer heights of 120, 160 and 200 nm, the
+weakest reflections are 24.21%, 61.12% and 43.79%. Only the 640 nm total
+stack passes this screen. The <strong>Unreturned power</strong> panel measures the
+numerical power imbalance in this lossless model.</p>
 <figure class="align-default" id="id1">
-<img alt="Four alternating layers of dielectric bars in the 3D editor." src="_images/woodpile.png" />
+<img alt="Reflection, transmission and power imbalance across three woodpile heights and five wavelengths." src="_images/woodpile.png" />
 <figcaption>
-<p><span class="caption-text">The woodpile contains fourteen independently editable bars. The
-colors distinguish solids with the same dielectric properties.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+<p><span class="caption-text">The middle row meets the reflection target across all five columns.
+A single best sample cannot establish performance across the band.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
-<p>Compare the woodpile with a missing hole in <strong>slab</strong>, a missing row of
-posts in <strong>channel</strong>, or a missing cube in <strong>vacancy</strong>. For the layered
-mirror case, follow the <strong>Photonic crystal cavity</strong> study in
-<a class="reference internal" href="flagships.html"><span class="doc">Eight engineering studies</span></a>.</p>
-<p>The table reports transmitted TEM power as a fraction of incident power
-at each preset wavelength. Keep the geometry and transverse mesh fixed.
-In <strong>Mesh</strong>, double the z interval count and solve again.</p>
+</section>
+<section id="how-wide-can-the-channel-be">
+<h2>How wide can the channel be?<a class="headerlink" href="#how-wide-can-the-channel-be" title="Link to this heading">#</a></h2>
+<p>In <strong>Channel clearance and insertion loss</strong>, the two inner rows of
+posts move symmetrically. The ten outer posts stay fixed. At 1.55 µm,
+the 60 and 140 nm clearances both meet a 0.1 dB insertion loss budget.
+The 220 nm opening transmits only 83.40% there, yet passes 99.86% at
+1.60 µm. Extend the sweep beyond that endpoint to locate the peak.
+Insertion loss is <span class="math notranslate nohighlight">\(-10\log_{10}(T)\)</span> for transmitted power fraction
+<span class="math notranslate nohighlight">\(T\)</span>. Reflected power contributes to insertion loss even in a
+lossless material.</p>
+</section>
+<section id="should-the-etch-go-all-the-way-through">
+<h2>Should the etch go all the way through?<a class="headerlink" href="#should-the-etch-go-all-the-way-through" title="Link to this heading">#</a></h2>
+<p>In <strong>Membrane etch endpoint</strong>, fourteen square holes share one etch
+depth. The centre site stays solid. Increasing <strong>residual</strong> leaves a
+thicker floor while keeping the top openings fixed. At 1.55 µm,
+through-holes transmit 85.91%. A 30 nm floor transmits 97.62% and a
+60 nm floor transmits 93.97%. For a 95% target choose a 250 nm etch
+in the 280 nm membrane. Repeat at 1.65 µm before specifying a band.</p>
+</section>
+<section id="which-wavelength-reveals-a-damaged-cell">
+<h2>Which wavelength reveals a damaged cell?<a class="headerlink" href="#which-wavelength-reveals-a-damaged-cell" title="Link to this heading">#</a></h2>
+<p>In <strong>Optical inspection of a damaged cell</strong>, the upper centre site of
+a two-layer lattice contains a 40, 100 or 160 nm tall block. The intact
+reference is the 160 nm cube. Compare the absolute difference in
+reflection between the intact and 40 nm rows. The strongest sampled
+contrast occurs at 1.30 µm, where reflection changes from 24.89% to
+22.70%. The largest reflection alone occurs at a different wavelength.
+Remove <strong>Inspection site</strong> to simulate a completely empty vacancy.</p>
+</section>
+<section id="check-the-mesh-before-choosing-a-specification">
+<h2>Check the mesh before choosing a specification<a class="headerlink" href="#check-the-mesh-before-choosing-a-specification" title="Link to this heading">#</a></h2>
+<p>Change the base grid in <strong>Mesh</strong> and repeat the same geometry and
+wavelength. The following comparisons use Auxiliary GMRES.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Crystal</p></th>
-<th class="head"><p>Wavelength (µm)</p></th>
-<th class="head"><p>z intervals</p></th>
-<th class="head"><p>Original</p></th>
-<th class="head"><p>Refined</p></th>
+<tr class="row-odd"><th class="head"><p>Measurement</p></th>
+<th class="head"><p>Base grid → finer grid</p></th>
+<th class="head"><p>Base</p></th>
+<th class="head"><p>Finer</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Woodpile</p></td>
-<td><p>1.08</p></td>
-<td><p>12 → 24</p></td>
-<td><p>0.9697</p></td>
-<td><p>0.9691</p></td>
+<tr class="row-even"><td><p>Woodpile reflection, 160 nm layers at 1.55 µm</p></td>
+<td><p>8 × 8 × 16 → 12 × 12 × 24</p></td>
+<td><p>62.84%</p></td>
+<td><p>65.98%</p></td>
 </tr>
-<tr class="row-odd"><td><p>Slab</p></td>
-<td><p>1.10</p></td>
-<td><p>8 → 16</p></td>
-<td><p>0.7835</p></td>
-<td><p>0.7793</p></td>
+<tr class="row-odd"><td><p>Channel transmission, 140 nm opening at 1.55 µm</p></td>
+<td><p>12 × 4 × 24 → 18 × 6 × 36</p></td>
+<td><p>99.58%</p></td>
+<td><p>99.00%</p></td>
 </tr>
-<tr class="row-even"><td><p>Channel</p></td>
-<td><p>1.05</p></td>
-<td><p>18 → 36</p></td>
-<td><p>0.9749</p></td>
-<td><p>0.9741</p></td>
+<tr class="row-even"><td><p>Slab transmission, 30 nm floor at 1.55 µm</p></td>
+<td><p>10 × 6 × 12 → 15 × 9 × 18</p></td>
+<td><p>97.62%</p></td>
+<td><p>97.25%</p></td>
 </tr>
-<tr class="row-odd"><td><p>Vacancy</p></td>
-<td><p>1.20</p></td>
-<td><p>8 → 16</p></td>
-<td><p>0.9885</p></td>
-<td><p>0.9885</p></td>
+<tr class="row-odd"><td><p>Inspection contrast at 1.30 µm, percentage points</p></td>
+<td><p>9 × 9 × 14 → 14 × 14 × 21</p></td>
+<td><p>2.19</p></td>
+<td><p>2.06</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>These finite structures sit in a driven guide. The comparison measures
-sensitivity to axial resolution alone. Check the transverse mesh before
-interpreting local field peaks. Transmission at one wavelength cannot
-establish a band gap for an infinite crystal.</p>
-</section>
+<p>For inspection, the absolute reflected powers shift by more than the
+defect signal on refinement. Compare matched meshes and reference
+samples before setting an absolute detector threshold. Two meshes give
+a sensitivity check. Refine both wavelength and mesh resolution before
+drawing conclusions about a continuous band.</p>
+<p>For the fifth model, follow <strong>Photonic crystal cavity</strong> in <a class="reference internal" href="flagships.html"><span class="doc">Eight engineering studies</span></a>.</p>
 <section id="other-volume-experiments">
 <h3>Other volume experiments<a class="headerlink" href="#other-volume-experiments" title="Link to this heading">#</a></h3>
 <ul class="simple">
@@ -1493,6 +1636,19 @@ Undo returns to the previous model. Save projects for permanent copies.</p>
 material to each inspected solid. Under <strong>Mesh STEP solids</strong> enter every
 intended bonded face pair. Leave the bond list empty for separated
 parts. This workflow leaves your editable project unchanged.</p>
+<p>For up to 24 solids the inspection lists shared face areas, zero-distance
+pairs without a shared face, and positive gaps below the reported cutoff.
+The cutoff is the cube root of total solid volume divided by six.
+<strong>Use detected bonds</strong> replaces the bond list. Review every pair first,
+especially sliding interfaces. Overlapping solids are rejected during
+import. If a distance or contact query fails, review the pairs manually.</p>
+<p><strong>Use assembly settings</strong> enables three fit attempts, at least two quality
+passes and intersection checks. It retains strict verification if selected.
+Measured gaps guide the interval count, capped at three and limited by the
+minimum permitted local size. A zero count disables gap sizing. These
+settings can increase runtime. The global spacing floor accounts for
+volume, face area and edge length. The generated mesh must still fit
+the cell budget.</p>
 <p>Open <strong>Local sizing and verification</strong>. Set a local field to zero to
 disable it. Each field can reduce the requested spacing in its region.</p>
 <ul class="simple">
@@ -1538,7 +1694,7 @@ Justify it from the CAD representation, trim classification, evaluation,
 and conversion to metres. It must remain below the limit for each heat
 level. A failed bound can mean the verification work budget was
 insufficient. Global checks can be expensive. The isolated worker has
-60 seconds for meshing or 120 seconds for the entire thermal study, and
+default timeouts of 60 seconds for meshing or 120 seconds for the entire thermal study, and
 the mesh limit is 75,000 linear tetrahedra per attempt.</p>
 <p><strong>Save STEP study</strong> includes the original file and all fitting controls.
 Use <strong>Choose STEP file</strong> to reopen a saved study. Studio accepts small
@@ -1716,14 +1872,34 @@ assemblies. The results renderer preserves the quantitative color scale.</p>
 <p>For three simultaneous cuts, solve and choose <strong>Slice</strong>. Enable <strong>Three
 planes</strong> in <strong>Plot settings</strong>. Select X, Y or Z and move the slider.
 Each plane retains its own position. Linked comparisons share these settings.
-Use <strong>Figure legend</strong> to name the exported 3D quantity. The PNG retains
-the field unit and numerical color scale.</p>
-<p>In presentation view or a 3D result, open <strong>Camera path</strong> and choose
-<strong>Add view</strong>. Orbit or zoom, reopen the control and add up to eight views.
-Set the time per move, preview and export. Video records the main 3D canvas
-at its current resolution, excluding HTML labels and controls. The browser
-chooses an available WebM or MP4 encoder. Keyframes last for the current
-view session.</p>
+The plane slider moves the slice manually in µm from the domain center.</p>
+<p>For a transient result, choose <strong>Play time</strong> below the color scale.
+Playback restarts from the beginning when the last frame is selected.
+Pause or drag the time slider to inspect a frame at the current slice.
+Studio records temperature for transient heat and Joule heating, speed for
+transient flow, and each field for time-dependent custom equations.
+When a field only has a final state, use the shortcut beside <strong>Final state</strong>
+to return to a recorded field. Static results have no time bar.</p>
+<p>Use <strong>Perspective projection</strong> in the camera toolbar to switch between
+perspective and orthographic views without changing the solved field.
+Use <strong>Export</strong> in the 3D toolbar to save the current view.</p>
+<ul class="simple">
+<li><p><strong>Still image (PNG)</strong> saves a single image. For deformation, stop
+playback first if you want the full displacement.</p></li>
+<li><p><strong>Animated GIF</strong> appears for deformation, time histories, moving
+streamline markers and fields with phase playback, including signed
+wavefields. Choose the view and magnification before exporting.
+The selector beside <strong>Animated GIF</strong> sets the frame rate from 5 to 30 fps.
+The default is 10 fps. Each loop lasts three seconds. Higher rates add
+frames and can increase file size. Time histories use the nearest solved
+samples, including the first and last. Playback speed is illustrative.</p></li>
+<li><p><strong>Video</strong> records the same views and captions at 1440 × 960 pixels.
+Studio offers MP4 when the browser supports it, or WebM when available.
+Choose 5 to 30 fps beside <strong>Video</strong>, independently of the GIF setting.
+The default is 10 fps. Browsers using real-time recording can drop
+frames if the plot takes longer to render than the frame interval.</p></li>
+</ul>
+<p>Keep the view open during export. Click <strong>Cancel</strong> to discard the animation.</p>
 </section>
 <section id="ac-heating-under-pressure">
 <h3>AC heating under pressure<a class="headerlink" href="#ac-heating-under-pressure" title="Link to this heading">#</a></h3>
@@ -1935,7 +2111,14 @@ balance, support reactions and axial extension under a body force.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#static-volume-studies">Static volume studies</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#free-space-scattering">Free-space scattering</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#driven-maxwell-studies">Driven Maxwell studies</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#explore-five-photonic-crystals">Explore five photonic crystals</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#design-with-photonic-crystals">Design with photonic crystals</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#can-a-thinner-woodpile-reflect-more-light">Can a thinner woodpile reflect more light?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-wide-can-the-channel-be">How wide can the channel be?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#should-the-etch-go-all-the-way-through">Should the etch go all the way through?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-wavelength-reveals-a-damaged-cell">Which wavelength reveals a damaged cell?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-the-mesh-before-choosing-a-specification">Check the mesh before choosing a specification</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#other-volume-experiments">Other volume experiments</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#measure-distributions-and-spectra">Measure distributions and spectra</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#edit-a-solid-on-the-canvas">Edit a solid on the canvas</a></li>
@@ -1970,9 +2153,9 @@ balance, support reactions and axial extension under a body force.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

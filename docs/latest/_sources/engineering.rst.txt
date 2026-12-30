@@ -94,23 +94,26 @@ the value in a design. This comparison tests wavelength sampling only.
 Check a result before using it
 ------------------------------
 
-After a solve **Results → Solution quality** displays a short assessment. Open
-it to review measured quantities and export a verification record.
-**Mesh unchecked** means there is no refinement history. **Refine**
-means the requested change criterion was not met. **Partial** indicates
-missing tests. **Review** flags a failed numerical screen or an open model warning.
+After solving, read **Results → Solution quality**. **Verify solution**
+starts a mesh study for the displayed quantity and target. To choose another
+quantity or target first, open **Verification** in the sidebar. If the run
+needs review, inspect the flagged checks before spending time on refinement.
+
+**Mesh unchecked** means there is no refinement history. **Target not met**
+means the study did not demonstrate convergence. **Incomplete evidence**
+identifies missing tests. **Needs review** flags a failed check or model
+warning. **Selected checks passed** applies only to the reported checks.
+Solve again after changing the inputs to assess the edited model.
 
 For scalar heat and electrical solves, Studio divides the maximum
 absolute free-node residual by the sum of absolute fixed-node reactions
 when available. Solver relative residuals use the solver's own scaling.
 The screening thresholds are 1e-6 for these ratios, 1% for available
 balance defects and 1e-8 K or V for prescribed-node errors.
-**Passed** requires residual, balance and boundary evidence as well
-as a successful mesh study. Studio checks the last two changes and any
-final time comparison against the saved target. Missing checks are
-listed separately. After a successful study, **Improve accuracy**
-proposes half the previous tolerance with a minimum target of 0.001%.
-Check the monitored quantity before running it again.
+Studio checks the last two mesh changes and any final time comparison
+against the saved target. Missing checks are listed separately. After a
+successful study, **Run again** proposes half the previous tolerance with
+a minimum target of 0.001%. Check the monitored quantity before repeating.
 
 A two-port or guided-mode run adds reciprocity and coherent power
 checks. Studio compares the scattering matrix with its transpose and
@@ -125,30 +128,23 @@ error in all fields or quantify uncertainty in the physical model.
 Studio does not assign an uncertainty percentage without a validated
 estimator.
 
-#. Open **Perforated bridge** in 3D and solve. Open **Solution quality** and select
-   **Joule power (W)** under **Adaptive refinement**. Leave the change
-   target at 1% and click **Improve accuracy**.
-#. Reopen the quality panel on the resulting run. Read the value and element
-   count at each step. The updated bridge example gave
-   the following results.
-
-   =============== ========== ========== =======
-   Mesh            Tetrahedra Power (µW) Change
-   =============== ========== ========== =======
-   Baseline            74,866    22.3631       —
-   Local · Bridge     100,970    22.3304  0.147%
-   Global             160,782    22.2985  0.143%
-   =============== ========== ========== =======
-
-#. Inspect the other warnings independently. This run still has elements
-   with quality below 0.1. Repeat with peak temperature selected if that
-   is the quantity that matters for your design.
+#. Open **Perforated bridge** in 3D and solve. Open **Verification** and
+   select **Joule power (W)** under **Mesh convergence**. Leave the change
+   target at 1% and click **Start verification**.
+#. Follow the changes as each mesh completes. The chart shows the target
+   and the table gives the measured values. Cancelling leaves the original
+   solution intact. A completed study adds a run to **Runs**.
+#. Open **Inspect mesh comparison** to compare the original and accepted
+   meshes while both runs are available. **Show refinement indicator**,
+   when available, highlights regions to inspect on the solved model.
+#. Review any remaining warnings independently. Use **Export verification**
+   for a JSON record. Repeat with peak temperature selected if that is the
+   quantity that matters for your design.
 
 .. figure:: _static/solution-quality.png
-   :alt: Perforated bridge results with residuals, conservation and boundary checks
+   :alt: Perforated bridge verification with successive changes in Joule power
 
-   The change in Joule power meets the selected target. A remaining
-   mesh-quality warning keeps the overall assessment at **Review**.
+   In this run the last two changes in Joule power met the 1% target.
 
 For a new 3D study, select **Mesh → Adaptive** before pressing
 **Solve**. Single steady runs monitor peak rise above the sink for heat,
@@ -448,7 +444,7 @@ Regulated heat spreader
 -----------------------
 
 Open the `inverse design workspace <http://127.0.0.1:8050/?design=material>`_
-with the matching development engine. Choose **Heat spreader**, four
+with OptiFEM 0.39.x. Choose **Heat spreader**, four
 Schwarz regions, projection sharpness 2 and feedback 50 %/K. Select
 **Optimize material**. Compare the sensor temperature rise, power, mesh
 history and material fraction. The design has 12 by 6 sites. The display
@@ -490,3 +486,36 @@ with the output dual. The engine transposes the nodal transfers, including
 the mass weights for conservative links. This path supports real steady
 feedback. It excludes time histories and complex fields. See
 ``tests/test_integrated.py`` in OptiFEM for the cross-mesh example.
+
+Inspect physical bounds and conservation
+-----------------------------------------
+
+Open **Checks** after solving. For 2D and 3D transient heat with fixed or
+insulated boundaries, Studio checks every nodal temperature before reducing
+the output to visible samples. Nonnegative heating cannot lower the
+temperature below the initial and prescribed minimum. With nonpositive
+sources and no electrical heating the corresponding upper bound applies.
+A violation above 10⁻⁶ K triggers review. Inspect the reported step and
+position. In 2D, applied flux or film conditions disable these checks.
+
+**Heat balance** shows the step with the largest relative imbalance.
+The storage rate uses the capacity matrix applied to the temperature
+increment divided by the time step. Compare it with the applied source
+and the signed reactions at fixed nodes. Positive reactions heat the
+domain. The units are W/m in 2D and W in 3D. A discrepancy above 1%
+triggers review. The calculation uses the discrete effective capacity
+for transition models. It does not independently validate a material law.
+
+Try the **SiC traction inverter module**. Under **Heat capacity**, compare
+**Lumped** with **Consistent** in the 3D solver settings. In 2D the same
+choice is under **Physics → Initial temperature**. Lumping places the
+row sums of the linear element capacity matrix on the diagonal. It can
+reduce nonphysical excursions without clipping temperatures. Compare the
+peak on refined meshes and repeat with smaller time steps.
+
+For DC conduction and electrostatics with prescribed potentials and
+no imposed electrical flux, Studio compares terminal reaction work
+with the field integral. In electrostatics these quantities equal twice
+the stored energy. It also checks the nodal potential against the
+electrode range. Review outliers near interfaces and contacts. These
+tests complement mesh convergence and independent measurements.

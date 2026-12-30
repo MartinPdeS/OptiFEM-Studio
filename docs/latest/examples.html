@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Experiments in 2D and 3D &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,22 +35,22 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'examples';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -59,12 +59,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Three investigations" href="investigations.html" />
+    <link rel="next" title="Optics, electromagnetics and DC" href="field_engineering.html" />
     <link rel="prev" title="Maxwell waveguide modes" href="maxwell_modes.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -109,7 +109,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -124,7 +125,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -222,10 +223,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -238,15 +239,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -309,10 +310,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -402,15 +403,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -493,6 +494,9 @@
   </p>
   <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Worked studies</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="field_engineering.html">Optics, electromagnetics and DC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering_gallery.html">Sixteen engineering models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="device_physics.html">Guided ports, 3D flow and contact</a></li>
 <li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
@@ -559,27 +563,411 @@
   
   <section id="experiments-in-2d-and-3d">
 <h1>Experiments in 2D and 3D<a class="headerlink" href="#experiments-in-2d-and-3d" title="Link to this heading">#</a></h1>
+<p>The bundled catalog contains 181 examples and 77 studies. For a first
+optical calculation, <a class="reference internal" href="presets.html#cavity-check"><span class="std std-ref">check a cavity sweep</span></a>. To change a
+design parameter and plot its effect, follow <a class="reference internal" href="create_study.html"><span class="doc">Create a reusable study</span></a>.</p>
+<p>Use <strong>Card view</strong> for field previews and <strong>List view</strong> for a compact catalog.
+Select <strong>Solution</strong>, <strong>Geometry</strong> or <strong>Mesh</strong> above the cards. The guided
+cavity has a single chart preview. Study cards show completed dashboards.</p>
+<p>Solution cards play short, pre-rendered loops while they are visible.
+Hover over a preview to identify the motion. <strong>Time playback</strong> follows
+the simulation timeline. <strong>Displacement</strong> previews cycle between the
+undeformed surface and the displaced shape at a fixed camera angle.
+The motion is magnified for visibility and the cycle duration is illustrative.
+Colours show the solved displacement magnitude throughout the cycle.
+Direction markers trace solved vectors at an
+illustrative speed. Rotating views move the camera around a fixed solution.
+For a planar field surface, height represents the plotted value.</p>
+<p>Choose <strong>Pause previews</strong> to see the saved still plots. The gallery starts
+paused when your system requests reduced motion. Geometry, mesh, the blank
+volume and the guided cavity chart stay still.</p>
+<p>A check mark indicates that the default solve passed its field and metric
+checks and the captured images match the saved inputs.</p>
+<p>In the 2D or 3D editor, choose <strong>Save as example</strong> next to Save. For a 2D
+field, select <strong>Show colorbar in thumbnail</strong> to include the field range and
+unit. The preview updates immediately and the editor keeps its colorbar.
+Enter a name, category and description. The current view, project and attached
+studies are stored under <strong>My examples</strong> in this browser. Download the
+project for a portable backup before clearing site data.</p>
+<p>Choose <strong>Featured</strong>, <strong>Name A–Z</strong> or <strong>Physics</strong> to order examples.
+Select a star to add a model or study to <strong>Favorites</strong>. The layout and stars
+are saved in this browser.</p>
 <p>Search the home screen by model name and choose <strong>Solve</strong> or <strong>Solve
 equations</strong>. Time-dependent examples start automatically. These observations refer to the supplied
 meshes. Check convergence before using a value in a design.</p>
 <div class="toctree-wrapper compound">
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Worked studies</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="field_engineering.html">Optics, electromagnetics and DC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="engineering_gallery.html">Sixteen engineering models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="device_physics.html">Guided ports, 3D flow and contact</a></li>
 <li class="toctree-l1"><a class="reference internal" href="investigations.html">Three interactive investigations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="biaxial.html">Polarization in a biaxial guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="flagships.html">Eight engineering studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="optical_feedback.html">Optical heating and feedback</a></li>
 </ul>
 </div>
+<p>For four photonic crystal design studies, see
+<a class="reference internal" href="volume.html#photonic-design"><span class="std std-ref">Design with photonic crystals</span></a> in the 3D guide.</p>
+<section id="three-component-studies">
+<h2>Three component studies<a class="headerlink" href="#three-component-studies" title="Link to this heading">#</a></h2>
+<p>These examples use representative dimensions and material properties.
+The numbers below describe the supplied meshes and loads. They are
+simulation results without manufacturer measurements.</p>
+<p><strong>SiC traction inverter module</strong> models heat spreading in a three-phase
+power stage. Five silicon carbide dies each dissipate 8 W. The V high-side
+die dissipates 14 W during a 100 ms pulse. The underside of the copper
+base stays at 60 °C. In <strong>Switch loss imbalance</strong>, compare the six-die
+total with the peak temperature. Electrical switching losses are inputs.</p>
+<p><strong>Pin-fin microchannel cold plate</strong> models the pressure required to drive
+coolant through 17 pins in five staggered rows. At a 20 mm/s inlet speed,
+the planar calculation predicts about 52 Pa of pressure drop. Use
+<strong>Cold plate pressure budget</strong> to compare inlet and gap speeds. The
+calculation omits cover friction, manifolds and heat transfer.</p>
+<p><strong>Multilayer ceramic chip capacitor</strong> has eight alternating plates and
+seven dielectric gaps. In <strong>Chip capacitor bias</strong>, compare 2 V with 4 V.
+The linear dielectric gives twice the peak field and four times the
+energy. The simplified stack uses thick plates to resolve their ends.
+Treat edge peaks as mesh dependent.</p>
+</section>
+<section id="six-design-questions">
+<h2>Six design questions<a class="headerlink" href="#six-design-questions" title="Link to this heading">#</a></h2>
+<p>Search for each example by name, solve it, then open its attached study.
+The four steady solutions use a rotating preview. The filter and detector
+show elapsed simulation time.</p>
+<ul class="simple">
+<li><p><strong>Four-port waveguide crossing</strong> — How much power leaks sideways?
+The input is 1 W. Compare forward power at +Z with both X ports.
+The default model sends about 0.84 W forward and 0.13 W sideways.</p></li>
+<li><p><strong>Microwave interference shield</strong> — Is the missing power reflected or
+absorbed? At a wavelength of 10 mm the two sheets transmit about 4.3%
+and reflect 51%. Subtract both fractions from one to estimate absorption.</p></li>
+<li><p><strong>Microfluidic gradient generator</strong> — How much pressure does it take to
+preserve two distinct streams? Watch the outlet dye deviation as you
+increase inlet speed. The mean stays close to one half.</p></li>
+<li><p><strong>Contaminant breakthrough filter</strong> — When does tracer reach the outlet?
+Compare the maximum concentration on the +X face with the volume mean.
+The inlet steps to one. The beds remove tracer by first-order reaction
+with constant capacity-independent rates. The model describes transport
+delay and leakage through gaps, without bed saturation.</p></li>
+<li><p><strong>Guarded plate capacitor</strong> — How does pad width affect capacitance?
+The frame and pad share a terminal, so the charge includes both.
+Inspect the electric field near the guard edges as the gap narrows.</p></li>
+<li><p><strong>Pulsed hot-spot detector</strong> — Can a cool surface hide a hot interior?
+During the 20 ms heating interval, compare the maximum temperature
+anywhere over time with the hottest point on the +Z face at the end.
+The pixels report local temperature without electrical readout.</p></li>
+</ul>
+</section>
+<section id="five-engineering-experiments">
+<h2>Five engineering experiments<a class="headerlink" href="#five-engineering-experiments" title="Link to this heading">#</a></h2>
+<p>Find each model in the home gallery and select <strong>Solve</strong>. Open the corresponding
+study in <strong>Studies</strong> and choose <strong>Start run</strong> to compare twelve combinations.
+The thresholds are illustrative design targets. Check mesh sensitivity and
+material properties before applying these results to hardware.</p>
+<section id="can-a-passive-mixer-meet-a-pressure-budget">
+<h3>Can a passive mixer meet a pressure budget?<a class="headerlink" href="#can-a-passive-mixer-meet-a-pressure-budget" title="Link to this heading">#</a></h3>
+<p>In <strong>Split-fin micromixer</strong>, two streams pass five staggered fins. The colors
+show steady dye fraction. The moving markers follow the velocity field.
+Run <strong>Mixing under a pressure budget</strong> and compare inlet speeds from 1 to
+4 mm/s at three center fin heights. The default 56 µm fin at 2 mm/s costs
+about 9 Pa. Smaller outlet deviation indicates more uniform dye distribution.
+Check the flux-weighted mean as well. On the default mesh it is about 0.47,
+so refine the inlet and check numerical diffusion before interpreting small
+differences in uniformity.</p>
+</section>
+<section id="where-does-a-foil-heater-run-hot">
+<h3>Where does a foil heater run hot?<a class="headerlink" href="#where-does-a-foil-heater-run-hot" title="Link to this heading">#</a></h3>
+<p>In <strong>Etched foil heater</strong>, six slots cut into opposite sides of a film
+force current around narrow turns. Compare <strong>Current density</strong> with
+<strong>Temperature</strong> during the 100 ms pulse. <strong>Foil heater pulse sizing</strong>
+varies the third slot width and voltage. At 1 V the default film dissipates
+about 2.63 W. With fixed conductivity, doubling voltage quadruples power.
+Refine the slot corners before drawing conclusions about local hot spots.</p>
+</section>
+<section id="how-much-does-a-central-thermal-via-help">
+<h3>How much does a central thermal via help?<a class="headerlink" href="#how-much-does-a-central-thermal-via-help" title="Link to this heading">#</a></h3>
+<p><strong>LED thermal via ring</strong> applies 2.88 W of heat to a 1.2 mm square die.
+A copper pad connects it to nine filled vias. The board underside stays
+at 25 °C. In <strong>LED cooling and via diameter</strong>, keep die heating at
+10 GW/m³ and compare center via diameters of 400 and 800 µm. At 150 ms
+the peak falls from about 309 to 306 K. The input specifies waste heat
+directly. The model does not predict optical efficiency.</p>
+</section>
+<section id="can-a-buried-electrode-detect-a-wet-patch">
+<h3>Can a buried electrode detect a wet patch?<a class="headerlink" href="#can-a-buried-electrode-detect-a-wet-patch" title="Link to this heading">#</a></h3>
+<p><strong>Capacitive wetting sensor</strong> places interleaved electrodes under 300 µm
+of glass. A cylindrical patch represents a liquid with relative permittivity
+22. In <strong>Wetted area and sensor response</strong>, increase its diameter from
+1.5 to 4.5 mm at fixed voltage. Capacitance rises from about 0.70 to
+0.85 pF. At fixed diameter the stored energy scales with voltage squared.
+This electrostatic approximation omits ionic conduction and wetting dynamics.</p>
+</section>
+<section id="how-stiff-should-a-bonded-insert-be">
+<h3>How stiff should a bonded insert be?<a class="headerlink" href="#how-stiff-should-a-bonded-insert-be" title="Link to this heading">#</a></h3>
+<p>In <strong>Overmolded dovetail joint</strong>, a polymer transfers load between a flared
+insert and a fork. Both <strong>Surface</strong> and <strong>Deformation</strong> isolate the inserts.
+Choose <strong>Deformation</strong> and <strong>Animate deformation</strong> to see how the two
+parts move under load. The surrounding material, including the gap between
+inserts, is solid polymer and remains part of the calculation.
+Switch to <strong>Slice</strong> at mid-depth along Z to inspect stress in the polymer.
+The 3 MPa default traction acts on 4 mm², so the clamp
+reaction should be 12 N. Run <strong>Insert stiffness and tensile load</strong> to
+compare displacement and stress as the inserts stiffen. Both inserts
+share the same modulus ratio. Interfaces are perfectly bonded, so this
+example cannot predict pullout or debonding.</p>
+</section>
+</section>
+<section id="how-tightly-can-two-sheath-streams-focus-a-sample">
+<h2>How tightly can two sheath streams focus a sample?<a class="headerlink" href="#how-tightly-can-two-sheath-streams-focus-a-sample" title="Link to this heading">#</a></h2>
+<p>Open <strong>Hydrodynamic focusing flow cell</strong> and select <strong>Physics</strong>. The sample
+enters from the left at 2 nL/s. Each side branch supplies 3 nL/s. Both
+branches turn into a 40 µm wide throat in a 50 µm deep channel. Choose
+<strong>Solve</strong> and scrub the time slider to see the sample in gold and the
+sheath tracers in teal. The animation tracks particles in a steady 3D
+velocity field. The map shows the midplane.</p>
+<p>The detector at 72% of the channel length records the lateral positions
+of 17 sample tracers seeded across 42 µm at mid-depth. The distance between
+the two outermost crossings is about 6.4 µm. The midpoint of those two
+crossings gives the band center relative to the channel axis. These
+measurements describe the seeded particles. A concentration profile would
+also require a transport model. If any particle misses the detector,
+increase the tracking duration before comparing widths.</p>
+<p>Open <strong>Sheath balance and focusing</strong> under <strong>Studies</strong>. Compare the diagonal
+of the 5 × 5 grid with off-diagonal settings. Increasing both pumps from
+1 to 5 nL/s narrows the span from about 12.7 to 4.4 µm and raises the
+largest inlet pressure drop from 5.5 to 15.7 Pa. Keeping total flow at
+8 nL/s while setting upper and lower rates to 5 and 1 nL/s shifts the
+sample about 8 µm toward the lower wall. Check the outlet flux and refine
+both the planar mesh and depth intervals before choosing a pump setting.</p>
+</section>
+<section id="how-much-capacitance-does-a-feedthrough-add">
+<h2>How much capacitance does a feedthrough add?<a class="headerlink" href="#how-much-capacitance-does-a-feedthrough-add" title="Link to this heading">#</a></h2>
+<p>Open <strong>Ceramic feedthrough</strong>. Inspect the revolved profile, four skirts,
+grounded flange and central pin in <strong>Geometry</strong>. Solve at 48 V and inspect
+the potential slice near the flange. Studio computes capacitance from
+stored energy using <span class="math notranslate nohighlight">\(C = 2U/V^2\)</span>. The 900 µm pin gives about
+0.95 pF on the default grid.</p>
+<p>Run <strong>Feedthrough pin sizing</strong> to vary pin diameter and voltage. At fixed
+diameter, doubling voltage should quadruple energy and leave capacitance
+unchanged. The outer domain is finite and the grid approximates curved
+surfaces. Refine near the electrode edges and check domain size before
+interpreting the peak field. The study limit is an illustrative filter.</p>
+</section>
+<section id="three-design-decisions-in-3d">
+<h2>Three design decisions in 3D<a class="headerlink" href="#three-design-decisions-in-3d" title="Link to this heading">#</a></h2>
+<p>Search the home gallery for a model below and choose <strong>Solve</strong>. To compare
+designs, open its named study under <strong>Studies</strong> and choose <strong>Start run</strong>.
+The heatmaps show 12 combinations each. The limits are illustrative and
+the results refer to the tested grid. Check material data and refine the
+mesh before using a result for a design decision.</p>
+<section id="how-wide-should-the-connector-bond-be">
+<h3>How wide should the connector bond be?<a class="headerlink" href="#how-wide-should-the-connector-bond-be" title="Link to this heading">#</a></h3>
+<p><strong>Power connector pulse</strong> joins two copper pads with a 0.4 mm long,
+0.2 mm thick resistive bond in a thermally conductive insulating material.
+A DC voltage is applied across the end faces for 20 ms. The package starts
+at 25 °C and the base remains at that temperature. Choose <strong>Play time</strong> to
+locate the hot spot, then inspect <strong>Current density</strong> at the final state.</p>
+<p>Run <strong>Connector current versus bond width</strong>. At a fixed voltage a wider
+bond lowers resistance, drawing more current and increasing total power.
+The study varies both width and voltage to maximize terminal current
+magnitude while keeping the peak at or below 80 °C.</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id1">
+<caption><span class="caption-text">Highest sampled current within the temperature limit</span><a class="headerlink" href="#id1" title="Link to this table">#</a></caption>
+<thead>
+<tr class="row-odd"><th class="head"><p>Bond width</p></th>
+<th class="head"><p>Voltage</p></th>
+<th class="head"><p>Current</p></th>
+<th class="head"><p>Peak</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0.4 mm</p></td>
+<td><p>0.22 V</p></td>
+<td><p>21.5 A</p></td>
+<td><p>74.4 °C</p></td>
+</tr>
+<tr class="row-odd"><td><p>0.8 mm</p></td>
+<td><p>0.19 V</p></td>
+<td><p>36.4 A</p></td>
+<td><p>72.1 °C</p></td>
+</tr>
+<tr class="row-even"><td><p>1.2 mm</p></td>
+<td><p>0.19 V</p></td>
+<td><p>53.6 A</p></td>
+<td><p>75.7 °C</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Studio computes the two-terminal current magnitude from Joule power
+divided by the absolute bias. This example assumes constant conductivities
+and perfect contact at material boundaries. Doubling the in-plane grid
+from 20 × 10 to 40 × 20 raised the 0.4 mm result by 3.8 K. The narrow
+bond needs further refinement if a few kelvin matter.</p>
+</section>
+<section id="how-much-flow-remains-as-a-filter-clogs">
+<h3>How much flow remains as a filter clogs?<a class="headerlink" href="#how-much-flow-remains-as-a-filter-clogs" title="Link to this heading">#</a></h3>
+<p><strong>Coolant filter fouling</strong> starts a viscous fluid from rest in a
+240 × 120 × 80 µm channel. Three staggered porous regions leave alternating
+openings. Play <strong>Speed</strong> to follow startup and select <strong>Pressure</strong> to
+inspect the last frame at 1.2 ms. Each run uses a constant drag coefficient.
+Fouling is represented by changing that coefficient between runs.</p>
+<p>Run <strong>Flow capacity under filter fouling</strong>. The highest sampled outlet
+flows within a 38 Pa final pressure span are 18.7, 14.0 and 9.3 µL/min for
+region drag coefficients of 1, 5 and 9 million Pa·s/m², respectively.
+The inlet speed setting specifies the peak of a prescribed profile.
+Pressure span measures the maximum minus minimum pressure over the domain.
+It can differ from the difference between average port pressures.
+At the default drive of 0.06 m/s, doubling the longitudinal mesh
+resolution changed the pressure span from 33.7 to 35.2 Pa. Doubling the
+time steps from 8 to 16 left the final span within 0.01 Pa.
+This model omits particle capture and growth of deposits.</p>
+</section>
+<section id="how-much-preload-can-the-support-carry">
+<h3>How much preload can the support carry?<a class="headerlink" href="#how-much-preload-can-the-support-carry" title="Link to this heading">#</a></h3>
+<p><strong>Reinforced sensor support</strong> compresses an 8 mm long cantilever with
+two 0.4 mm face sheets and a 1 GPa core. The space between the sheets
+uses the background material, which represents the core. The first mode
+shape shows where the support tends to flex. Its amplitude is normalized. Choose
+<strong>Displacement</strong> for the static movement under load.</p>
+<p>Run <strong>Support preload versus skin stiffness</strong>. Compression uses negative
+traction. With the buckling load factor constrained to at least two,
+the highest sampled clamp reactions are 19.2, 25.6 and 32.0 N for skin
+stiffnesses of 1.5, 2 and 2.5 times the core modulus. The default 8 MPa
+compression on a 3.2 mm² face gives 25.6 N. The first frequency is about
+3.69 kHz. Refining the mesh from 16 × 4 × 4 to 20 × 5 × 4 changes it
+to 3.60 kHz and the buckling factor from 2.26 to 2.20.
+The model assumes uniform density, perfect bonding and a linear
+prestress analysis. It omits yielding, imperfections and postbuckling.</p>
+</section>
+</section>
+<section id="how-much-power-can-a-processor-sustain-for-50-ms">
+<h2>How much power can a processor sustain for 50 ms?<a class="headerlink" href="#how-much-power-can-a-processor-sustain-for-50-ms" title="Link to this heading">#</a></h2>
+<p>Open <strong>Processor power burst</strong> and choose <strong>Solve</strong>. Select <strong>Temperature</strong>
+and <strong>Play time</strong> to watch the compute region heat up. The memory region
+dissipates 2 W throughout the burst. The compute region dissipates 14 W
+by default. A rectangular air void interrupts the path from the compute
+region through the thermal interface to a copper spreader.</p>
+<p>Open <strong>Processor power versus bond void width</strong> in <strong>Studies</strong> and choose
+<strong>Start run</strong>. Each column in the heatmap represents a different void width.
+Read upward to find the highest tested load at or below 358.15 K (85 °C).
+The study reports total package power. Subtract 2 W for compute power.
+Each active region occupies 2 mm³, so each 1 GW/m³ adds 2 W.</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id2">
+<caption><span class="caption-text">Highest tested loads meeting the illustrative temperature limit</span><a class="headerlink" href="#id2" title="Link to this table">#</a></caption>
+<thead>
+<tr class="row-odd"><th class="head"><p>Void width</p></th>
+<th class="head"><p>Compute power</p></th>
+<th class="head"><p>Package power</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0.5 mm</p></td>
+<td><p>14 W</p></td>
+<td><p>16 W</p></td>
+</tr>
+<tr class="row-odd"><td><p>1.0 mm</p></td>
+<td><p>12 W</p></td>
+<td><p>14 W</p></td>
+</tr>
+<tr class="row-even"><td><p>1.5 mm</p></td>
+<td><p>12 W</p></td>
+<td><p>14 W</p></td>
+</tr>
+<tr class="row-odd"><td><p>2.0 mm</p></td>
+<td><p>10 W</p></td>
+<td><p>12 W</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>At a void width of 1.5 mm the predicted peak falls from 91.0 °C to
+83.8 °C when compute power drops from 14 W to 12 W. At 14 W, doubling
+each mesh direction separately changed the peak by less than 0.1 K
+on the 24 × 16 × 10 grid. Doubling the 20 time steps raised it by 0.28 K.
+Check both before relying on a small margin.</p>
+<p>This example assumes a single 6 × 4 × 0.4 mm silicon die, a 100 µm
+interface with a full-depth void 1.5 mm long, and a 0.5 mm copper spreader.
+The package starts at 40 °C. Its base stays at 40 °C and the other outer
+faces are insulated. Heat generation is uniform in each active region.
+The study covers one burst with illustrative material properties. Repeated
+bursts, cooling hardware and device-specific ratings require separate checks.</p>
+</section>
 <section id="metamaterials-and-structured-light">
 <h2>Metamaterials and structured light<a class="headerlink" href="#metamaterials-and-structured-light" title="Link to this heading">#</a></h2>
-<p>Select <strong>Metamaterials</strong> in the home screen physics filter for four optical
-arrays and two thermal devices. Save a baseline with <strong>Keep as reference</strong>,
-change one parameter under <strong>Geometry → Parameters</strong>, then solve again.
-For the thermal devices, edit the solids directly.</p>
-<p>The four 3D Maxwell studies use a 1.2 µm TEM excitation and lossless
-dielectric bars with refractive index 2.4. Each thumbnail pairs the solid
-with a transverse electric field magnitude slice. Transmission below is
+<p>Select <strong>Metamaterials</strong> in the home screen physics filter for two
+millimetre-wave devices, three optical arrays and two thermal devices.</p>
+<section id="how-can-the-same-grating-reflect-or-transmit-near-300-ghz">
+<h3>How can the same grating reflect or transmit near 300 GHz?<a class="headerlink" href="#how-can-the-same-grating-reflect-or-transmit-near-300-ghz" title="Link to this heading">#</a></h3>
+<p>Start with <strong>300 GHz grating mirror</strong>. Each layer has three dielectric
+ribs on a 100 µm pitch. The ribs are 100 µm thick with a refractive
+index of 3.4. Three layers separated by 250 µm air gaps reflect most
+of the incident power at a free-space wavelength of 1000 µm.</p>
+<p>Run <strong>Grating mirror rejection band</strong>. Each row of the <strong>Reflection</strong>
+heatmap fixes the rib width. Read across all five wavelengths from
+900 to 1100 µm. The design goal is to use the least dielectric while
+reflecting at least 97% at every sampled wavelength. The weakest
+reflection is 88.96% for 30 µm ribs, 97.55% for 50 µm ribs and 97.27%
+for 70 µm ribs. Choose 50 µm among these options. Looking only at
+1000 µm would favour the wider ribs.</p>
+<p>Now open <strong>Tunable air-gap filter</strong>. Two of the same gratings form a
+Fabry–Pérot cavity. Adjust <strong>gap</strong> under <strong>Geometry → Parameters</strong>.
+Both gratings move symmetrically, keeping the cavity centred and
+the port locations fixed. Run <strong>Air-gap filter tuning</strong> and follow
+the brightest cell in each <strong>Transmission</strong> row.</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id3">
+<caption><span class="caption-text">Transmitted TEM power on the default grid</span><a class="headerlink" href="#id3" title="Link to this table">#</a></caption>
+<thead>
+<tr class="row-odd"><th class="head"><p>Air gap</p></th>
+<th class="head"><p>At 1000 µm</p></th>
+<th class="head"><p>Best sampled wavelength</p></th>
+<th class="head"><p>At that wavelength</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>450 µm</p></td>
+<td><p>59.04%</p></td>
+<td><p>950 µm</p></td>
+<td><p>96.10%</p></td>
+</tr>
+<tr class="row-odd"><td><p>500 µm</p></td>
+<td><p>98.93%</p></td>
+<td><p>1000 µm</p></td>
+<td><p>98.93%</p></td>
+</tr>
+<tr class="row-even"><td><p>550 µm</p></td>
+<td><p>48.49%</p></td>
+<td><p>1100 µm</p></td>
+<td><p>95.42%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Only the 500 µm gap passes 95% at 1000 µm. The last row peaks at
+the edge of the sweep. Extend the range and reduce the wavelength
+step before estimating the peak location or bandwidth.</p>
+<p><strong>Check mesh sensitivity.</strong> Both examples use Auxiliary GMRES and
+a 12 × 6 × 36 base grid. At 1000 µm, increasing it to 18 × 8 × 36
+changes nominal mirror reflection from 98.32% to 98.38% and nominal
+filter transmission from 98.93% to 99.35%. At the other two sampled
+maxima, transmission drops to 94.83% and 94.64% on the finer grid.
+Refine further before accepting a borderline design.</p>
+<p><strong>Read the fields.</strong> The first solve opens the gallery’s <strong>Scattering</strong>
+view. To inspect the electric field, choose <strong>Signed field</strong>, select
+<strong>Ey</strong>, set the level to 60% and press <strong>Play cycle</strong>. Red and blue
+show the signed field during one slowed harmonic cycle. Compare the
+standing wave before the mirror with the field inside the cavity.
+The TEM fixture uses symmetry walls and one polarisation. The materials
+are lossless and nondispersive, so <strong>Unreturned power (%)</strong> checks
+numerical power balance. The studies do not model finite aperture
+edges, oblique incidence or material absorption.</p>
+</section>
+<section id="optical-arrays">
+<h3>Optical arrays<a class="headerlink" href="#optical-arrays" title="Link to this heading">#</a></h3>
+<p>The three optical examples use a 1.2 µm TEM excitation and lossless
+dielectric bars with refractive index 2.4. Switch between the solid and
+the saved electric field magnitude slice in the gallery. Transmission below is
 the fraction of incident power in the transmitted TEM mode before and
 after each edit. The initial mesh has 8,640 tetrahedra. Studio fits the
 mesh to the edited geometry.</p>
@@ -604,11 +992,7 @@ mesh to the edited geometry.</p>
 <td><p>Increase <strong>bar</strong> from 120 nm to 200 nm to restore equal lengths.</p></td>
 <td><p>91.4% → 85.9%</p></td>
 </tr>
-<tr class="row-even"><td><p>Fishnet metamaterial</p></td>
-<td><p>Double <strong>rail</strong> from 40 nm to 80 nm to narrow the apertures.</p></td>
-<td><p>85.5% → 65.8%</p></td>
-</tr>
-<tr class="row-odd"><td><p>Crossed bilayer grating</p></td>
+<tr class="row-even"><td><p>Crossed bilayer grating</p></td>
 <td><p>Reduce <strong>spacing</strong> from 160 nm to 80 nm to bring the layers into contact.</p></td>
 <td><p>93.2% → 87.9%</p></td>
 </tr>
@@ -638,16 +1022,17 @@ topological protection. In <strong>Octagonal holey fiber</strong>, reduce <stron
 from 2 µm to 1.5 µm and compare the fundamental mode area and effective
 index. All sixteen holes change together.</p>
 </section>
+</section>
 <section id="particle-flow-cell">
 <h2>Particle flow cell<a class="headerlink" href="#particle-flow-cell" title="Link to this heading">#</a></h2>
 <p>Open <strong>Particle flow cell</strong> from the <strong>Fluid flow</strong> category and click
 <strong>Solve</strong>. The white dots mark one simultaneous release of 13 tracers.
 Their paths converge through the narrow section and spread out again.</p>
-<figure class="align-default" id="id1">
+<figure class="align-default" id="id4">
 <img alt="Particle tracks and speed contours in the tapered observation region" src="_images/particle-flow-cell.png" />
 <figcaption>
 <p><span class="caption-text">Compare arrival times across the inlet band. Use the same detector
-location when comparing two speeds.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+location when comparing two speeds.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>Drag the time slider to zero and press <strong>Play</strong>. The dots disappear at
@@ -721,15 +1106,15 @@ frames. Use <strong>Publish → Detector CSV</strong> for interpolated arrivals.
 </section>
 <section id="turbulent-channel">
 <span id="turbulent-flow-study"></span><h2>Turbulent channel<a class="headerlink" href="#turbulent-channel" title="Link to this heading">#</a></h2>
-<p>Search <strong>Examples</strong> for <strong>Turbulent channel</strong>, open it and choose <strong>Solve</strong>.
+<p>Search the home gallery for <strong>Turbulent channel</strong>, open it and choose <strong>Solve</strong>.
 The smooth walls are 10 mm apart and the modeled segment is 40 mm long.
 The flow is already developed at the entrance. The friction Reynolds
 number uses the half-height and friction speed.</p>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id5">
 <img alt="Mean streamwise speed and particle trajectories in a plane turbulent channel" src="_images/turbulent-channel.png" />
 <figcaption>
 <p><span class="caption-text">The broad core moves faster than the fluid near the walls. The
-trajectories follow the mean velocity and exclude turbulent dispersion.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+trajectories follow the mean velocity and exclude turbulent dispersion.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -756,12 +1141,12 @@ Red indicates counterclockwise rotation and blue clockwise rotation.
 The alternating patches downstream form a von Kármán vortex street.
 Switch to <strong>Speed</strong> to follow the two streams passing around the cylinder.
 The detector counts first crossings by the injected particles.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id6">
 <img alt="Alternating vortices bend particle paths downstream of a circular obstacle in a planar channel." src="_images/cylinder-wake.gif" />
 <figcaption>
 <p><span class="caption-text">The loop shows 210 ms of simulated flow in slow motion. The circles
 mark particles and the dashed orange line marks the detector.
-The vorticity scale stays fixed throughout playback.</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+The vorticity scale stays fixed throughout playback.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>The 32 mm by 10 mm channel has a 2 mm cylinder, a parabolic inlet with
@@ -869,10 +1254,10 @@ areas and spatial profiles because each intensity map has its own scale.</p>
 1 µm long, 0.5 µm wide and 0.4 µm thick. The entire conductor has a
 reference conductivity of 250 S/m. The domain spans 4 × 3 × 2 µm.
 A 3 V bias drives the current and the lower face stays at 293.15 K.</p>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id7">
 <img alt="Mesh through the two pads and narrow rectangular neck" src="_images/bridge-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+<p><span class="caption-text">Inspect the transition from each pad to the neck.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -888,11 +1273,11 @@ abrupt corners. Heat spreads into the surrounding material, so the two
 maxima need not coincide. Refine the neck and track total power as
 well as peak temperature.</p></li>
 </ol>
-<figure class="align-default" id="id5">
+<figure class="align-default" id="id8">
 <img alt="Surface temperature of a bridge with a hot neck" src="_images/bridge.png" />
 <figcaption>
 <p><span class="caption-text">The surface map shows the temperature in kelvin. The arrows in the
-Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+Physics panel describe the coupling between conduction and heating.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -901,10 +1286,10 @@ Physics panel describe the coupling between conduction and heating.</span><a cla
 <p><strong>How strongly does a narrow gap concentrate the field?</strong> Two 1 µm
 diameter spheres have centers at x = ±0.68 µm. Their complete surfaces
 are held at 1 V and 0 V. The outer domain carries zero normal electric flux.</p>
-<figure class="align-default" id="id6">
+<figure class="align-default" id="id9">
 <img alt="Tetrahedra in and around two spheres separated by 360 nm" src="_images/capacitor-mesh.png" />
 <figcaption>
-<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
+<p><span class="caption-text">Check the mesh across the 360 nm gap before interpreting the field.</span><a class="headerlink" href="#id9" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -919,11 +1304,11 @@ by the gap gives 2.78 MV/m for parallel plates.</p></li>
 0.60 µm. The gap is now 200 nm. Refine both spheres before comparing
 the center field. The surface peak is sensitive to facet resolution.</p></li>
 </ol>
-<figure class="align-default" id="id7">
+<figure class="align-default" id="id10">
 <img alt="Electric field on a central slice with the maximum between the beads" src="_images/capacitor.png" />
 <figcaption>
 <p><span class="caption-text">The potential is constant inside each electrode. The strongest field
-lies between the facing surfaces.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
+lies between the facing surfaces.</span><a class="headerlink" href="#id10" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -933,11 +1318,11 @@ lies between the facing surfaces.</span><a class="headerlink" href="#id7" title=
 generates 2 × 10¹⁴ W/m³. Its conductivity is 12 W/(m K). A shell extends
 to radius 0.75 µm with conductivity 0.25 W/(m K). The lower boundary is
 held at 293.15 K. The remaining domain faces are insulated.</p>
-<figure class="align-default" id="id8">
+<figure class="align-default" id="id11">
 <img alt="Fitted mesh of a heater surrounded by a spherical shell" src="_images/heater-mesh.png" />
 <figcaption>
 <p><span class="caption-text">The core and shell share a center. Both curved interfaces affect
-how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
+how accurately the mesh represents the heated volume.</span><a class="headerlink" href="#id11" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <ol class="arabic simple">
@@ -950,10 +1335,10 @@ Its conductivity rises to 1.4 W/(m K). Keep the core heating fixed.</p></li>
 the background material keeps the shell geometry in the mesh, so the
 comparison isolates the change in thermal conductivity.</p></li>
 </ol>
-<figure class="align-default" id="id9">
+<figure class="align-default" id="id12">
 <img alt="Cutaway temperature field showing a hot core and cooler surroundings" src="_images/heater.png" />
 <figcaption>
-<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id9" title="Link to this image">#</a></p>
+<p><span class="caption-text">The steep temperature drop across the shell shows its thermal resistance.</span><a class="headerlink" href="#id12" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -1096,11 +1481,11 @@ hysteresis and changes in electrical connectivity.</p>
       </div>
     </a>
     <a class="right-next"
-       href="investigations.html"
+       href="field_engineering.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Three investigations</p>
+        <p class="prev-next-title">Optics, electromagnetics and DC</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1123,7 +1508,30 @@ hysteresis and changes in electrical connectivity.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#metamaterials-and-structured-light">Metamaterials and structured light</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#three-component-studies">Three component studies</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#six-design-questions">Six design questions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#five-engineering-experiments">Five engineering experiments</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#can-a-passive-mixer-meet-a-pressure-budget">Can a passive mixer meet a pressure budget?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#where-does-a-foil-heater-run-hot">Where does a foil heater run hot?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-does-a-central-thermal-via-help">How much does a central thermal via help?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#can-a-buried-electrode-detect-a-wet-patch">Can a buried electrode detect a wet patch?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-stiff-should-a-bonded-insert-be">How stiff should a bonded insert be?</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-tightly-can-two-sheath-streams-focus-a-sample">How tightly can two sheath streams focus a sample?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-capacitance-does-a-feedthrough-add">How much capacitance does a feedthrough add?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#three-design-decisions-in-3d">Three design decisions in 3D</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-wide-should-the-connector-bond-be">How wide should the connector bond be?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-flow-remains-as-a-filter-clogs">How much flow remains as a filter clogs?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-preload-can-the-support-carry">How much preload can the support carry?</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-much-power-can-a-processor-sustain-for-50-ms">How much power can a processor sustain for 50 ms?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#metamaterials-and-structured-light">Metamaterials and structured light</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-can-the-same-grating-reflect-or-transmit-near-300-ghz">How can the same grating reflect or transmit near 300 GHz?</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optical-arrays">Optical arrays</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#particle-flow-cell">Particle flow cell</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbulent-channel">Turbulent channel</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cylinder-wake">Cylinder wake</a></li>
@@ -1159,9 +1567,9 @@ hysteresis and changes in electrical connectivity.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

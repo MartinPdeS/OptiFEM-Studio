@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Preset studio &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Preset studio &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'presets';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -58,12 +58,12 @@
     <link rel="icon" href="_static/mesh.svg"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Create a reusable study" href="create_study.html" />
+    <link rel="next" title="From geometry to a design decision" href="design_decisions.html" />
     <link rel="prev" title="Material library" href="materials.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -571,7 +575,7 @@
   
   <section id="preset-studio">
 <h1>Preset studio<a class="headerlink" href="#preset-studio" title="Link to this heading">#</a></h1>
-<p>Open <strong>Examples</strong> and choose <strong>EME cavity</strong> for the workflows below.</p>
+<p>Open the home gallery and choose <strong>EME cavity</strong> for the workflows below.</p>
 <section id="build-and-compare-a-study">
 <h2>Build and compare a study<a class="headerlink" href="#build-and-compare-a-study" title="Link to this heading">#</a></h2>
 <p>Choose a preset under <strong>Model</strong> and set its dimensions and indices.
@@ -618,16 +622,43 @@ to 1 V/m. <strong>Log</strong> uses base ten of absolute values with a relative 
 of ten decades. Choose linear scaling to inspect field signs.</p>
 </section>
 <section id="explore-a-cavity">
-<h2>Explore a cavity<a class="headerlink" href="#explore-a-cavity" title="Link to this heading">#</a></h2>
-<p>Choose <strong>EME cavity</strong> with <strong>Full domain</strong>, then solve. The map shows
-a mode of the uniform middle section. The <strong>Port response</strong> graph shows reflected
-and transmitted fractions for excitation by the corresponding numbered
-port mode, summed over all output modes. The last point uses the entered
-length. Export the 101-point sweep as CSV. Use lengths short enough to
-resolve the fringes. The mode numbering follows distance to each section’s
-shift. Compare field shapes before interpreting corresponding ranks.</p>
-<p>For multiple interfaces, complex amplitudes and the limits of the
-propagating-mode approximation, see <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/eme.html">eme</a>.</p>
+<span id="cavity-check"></span><h2>Explore a cavity<a class="headerlink" href="#explore-a-cavity" title="Link to this heading">#</a></h2>
+<p>How much light passes through a 3 µm cavity? Open <strong>Gallery → EME cavity</strong>.
+Studio places one uniform section between two identical ports. <strong>Core index</strong>
+sets the middle section and <strong>Cladding index</strong> sets both ports. The map
+shows a transverse mode of the middle section. To see the effect of
+multiple reflections, inspect the power curves as the length changes.</p>
+<ol class="arabic simple">
+<li><p>Under <strong>Model</strong>, use a width of 2 µm, height of 1.2 µm, length of
+3 µm, core index of 2 and cladding index of 1.45.</p></li>
+<li><p>Under <strong>Study</strong>, set <strong>Wavelength</strong> to 1550 nm, <strong>Target index</strong> to
+1.96, <strong>Modes</strong> to 1 and <strong>Resolution</strong> to 12. Choose <strong>Quadratic</strong>
+order and <strong>Full domain</strong> symmetry. Select <strong>Run study</strong>.</p></li>
+<li><p>Read <strong>Transmission</strong> at the final length. Expect about 90.14% of
+incident power to leave through the far port and 9.86% to return.
+Select <strong>Pin profile</strong>, set <strong>Resolution</strong> to 24 and run again.
+Both percentages should agree at the displayed precision.</p></li>
+<li><p>Choose <strong>Export CSV</strong>. For each incident port mode there are 101
+lengths from zero to the entered length. Here the spacing is 0.03 µm.
+The header and final row for port 1 should look like this after rounding.</p></li>
+</ol>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>length_um,port_mode,transmission,reflection
+3.0,1,0.90142524,0.09857476
+</pre></div>
+</div>
+<p>The CSV reports fractions. Add the last two columns for each row.
+In this lossless model the sum should be close to one. Each column sums
+over all retained output modes for the indicated input. <strong>Mismatch</strong>
+measures the relative jump in tangential fields at the interfaces.
+Power can balance even when the retained modes poorly represent the fields.</p>
+<p>Check three sources of error separately. Increase <strong>Resolution</strong> for
+the transverse mesh. Increase <strong>Modes</strong> to test truncation, comparing
+field shapes because each section orders modes by distance to its target
+index. Shorten <strong>Length</strong> to sample a narrow fringe more densely over
+the overlapping interval. The number of length samples stays fixed.</p>
+<p>For more sections see the <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/eme.html">engine EME guide</a>.
+The <a class="reference internal" href="capabilities.html"><span class="doc">capability matrix</span></a> distinguishes the preset from
+the Python tools in OptiFEM 0.39.1.</p>
 </section>
 <section id="bias-a-strip">
 <h2>Bias a strip<a class="headerlink" href="#bias-a-strip" title="Link to this heading">#</a></h2>
@@ -675,11 +706,11 @@ and barycenter samples of field magnitude. See <a class="reference external" hre
       </div>
     </a>
     <a class="right-next"
-       href="create_study.html"
+       href="design_decisions.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Create a reusable study</p>
+        <p class="prev-next-title">From geometry to a design decision</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -721,9 +752,9 @@ and barycenter samples of field magnitude. See <a class="reference external" hre
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">

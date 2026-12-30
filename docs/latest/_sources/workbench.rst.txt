@@ -1,12 +1,15 @@
 2D Workbench
 ============
 
-Open a 2D drawing and choose **Workbench** in the inspector.
+Open a 2D drawing, choose **Search model commands** in the toolbar
+and search for **Workbench**. You can also open command search with
+:kbd:`Ctrl+K` or :kbd:`Command+K`.
 
 Each section has one active Workbench configuration. **Apply settings**
-updates the drawing without solving. Running inside the dialog previews
-the result. Choose **Open in Results** or **Apply best design** to bring it
-back to the drawing, then **Save project** to keep an ``.ofem`` file.
+updates the drawing without solving. **Solve and measure** previews a
+single result. Choose **Open in Results** to bring it back to the drawing.
+Parameter searches and port optimizations open in the study designer.
+Use **Keep in project** and then **Save project** to keep an ``.ofem`` file.
 Closing the dialog discards unapplied changes. Use separate files to
 retain alternatives. Earlier drawings without Workbench settings still
 open. Use this checkout to read projects containing the new settings.
@@ -20,17 +23,18 @@ Run a constrained search
    densities in the drawing. Optical projects can also pass temperature
    or electric field into an optical solve through the material coefficients.
 3. Vary **Left voltage** from 0 to 0.5 V with five samples. Match
-   **Peak temperature (K)** to 295 K. Choose **Run search**.
-4. Choose **Apply best design**. Reopen Workbench to inspect the saved
-   table. To impose a heat budget, select **Joule power (W/m)** as
-   the upper bound, enter 150 and rerun. Export the CSV to compare.
+   **Peak temperature (K)** to 295 K. To impose a heat budget, select
+   **Joule power (W/m)** as the upper bound and enter 150.
+4. Choose **Open study**. Review the objective in the designer, then
+   **Open study → Start run**. Inspect the best feasible sample and use
+   **Apply inputs to model** to transfer its settings. Export CSV to compare.
    Only feasible samples can win. Narrow the interval and sample again
    to resolve the optimum more closely.
 
 The input list depends on physics and geometry. You can search dimensions,
 named parameters, bias, wavelength or individual material coefficients.
 A search evaluates uniformly spaced values of one input. Standard **Solve**
-evaluates the current drawing. Reopen **Run search** to repeat the series.
+evaluates the current drawing. Reopen the saved study to repeat the series.
 
 Measure a field
 ---------------
@@ -63,7 +67,10 @@ Mode numbers start at one on each face. Output B receives the complement
 of A's target. For a band, the target interpolates linearly over equally
 spaced vacuum wavelengths. Keep the left mode count constant over the band.
 
-**Optimize ports** uses the engine's reciprocal adjoint, a spatial density
+**Solve** evaluates the drawn materials at the selected wavelength.
+For optimization, choose **Open study** in the Workbench. Set **Design
+steps** and choose **Open study → Start run**. The port study uses
+the engine's reciprocal adjoint, a spatial density
 filter and an area-weighted fill cap. The seed is 37% before projection.
 A nonzero offset adds positive and negative material scenarios. The filter
 does not ensure printable minimum dimensions. The dense solve supports

@@ -80,7 +80,7 @@ Multiphysics experiments
 
 * **Current bottleneck** — Open **Physics**. Disconnect Joule heat
   and compare the temperature with the connected result. Turn on
-  **Temperature → resistivity** for a 2D DC and heat study. In 3D,
+  **Heat → Current** in the coupling map for a 2D DC and heat study. In 3D,
   choose **Change physics → Electrothermal feedback** instead.
   The physics coefficient α is the default. Override it per material
   in **Material library** when feedback is active.

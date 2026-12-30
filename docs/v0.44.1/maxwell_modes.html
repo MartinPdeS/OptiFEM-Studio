@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Maxwell waveguide modes &#8212; OptiFEM Studio 0.44.1 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_layout.css?v=47ef99a5" />
+    <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
+    <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
+  
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'maxwell_modes';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/martinpdes_ui.js?v=30bbec54"></script>
+    <link rel="icon" href="_static/mesh.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Experiments in 2D and 3D" href="examples.html" />
+    <link rel="prev" title="Theory and numerical methods" href="theory.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.44.1" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  
+    
+    <body data-default-mode="auto"
+          data-mpd-layout="docs"
+          >
+  
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+    
+    <div class="mpd-masthead d-print-none">
+      <div class="mpd-masthead-inner bd-page-width">
+        <span class="mpd-byline">
+          <span class="mpd-mark" aria-hidden="true"></span>
+          <span>Martin Poinsinet de Sivry-Houle</span>
+        </span>
+        
+          <details class="mpd-projects"><summary>Projects</summary><nav>
+            <a href="https://martinpdes.github.io/OptiFEM/">OptiFEM</a>
+          </nav></details>
+        
+      </div>
+    </div>
+  
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="OptiFEM"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="OptiFEM"/>
+  
+  
+    <p class="title logo__title">Studio</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+  
+
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting Started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="theory.html">
+    Theory
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="developers.html">
+    Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Documentation version: Choose version"
+  >
+    Choose version  <!-- this text may get changed later by JavaScript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by JavaScript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/MartinPdeS/OptiFEM-Studio" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/optifem_studio/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-box fa-lg" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://anaconda.org/MartinPdeS/optifem_studio" title="Anaconda" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-python fa-lg" aria-hidden="true"></i><span class="visually-hidden">Anaconda</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+
+  
+
+
+
+<nav class="bd-docs-nav bd-links" aria-label="Section Navigation">
+  <p class="bd-links__title">
+    
+    <a href="theory.html">Theory and numerical methods</a>
+    
+  </p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Maxwell waveguide modes</a></li>
+</ul></div>
+  
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="theory.html" class="nav-link">Theory and numerical methods</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Maxwell waveguide modes</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  
+  
+  
+  <section id="maxwell-waveguide-modes">
+<h1>Maxwell waveguide modes<a class="headerlink" href="#maxwell-waveguide-modes" title="Link to this heading">#</a></h1>
+<p>How long should a directional coupler be to transfer light from one guide
+to the other? The answer depends on a small difference between two
+effective indices. A solver can resolve both indices to three decimal
+places and still give a poor estimate of that difference.</p>
+<p>Use this chapter with <a class="reference internal" href="studies.html"><span class="doc">Design and convergence</span></a>. It covers straight, longitudinally
+invariant waveguides on a triangular cross section in OptiFEM 0.37.0.
+The derivation assumes real isotropic dielectrics, unit relative
+permeability and a perfectly conducting outer wall. A driven 3D scattering
+problem requires a different formulation.</p>
+<section id="from-maxwell-s-equations-to-a-mode">
+<h2>From Maxwell’s equations to a mode<a class="headerlink" href="#from-maxwell-s-equations-to-a-mode" title="Link to this heading">#</a></h2>
+<p>Take fields proportional to <span class="math notranslate nohighlight">\(\exp(i\beta z-i\omega t)\)</span>. Set
+<span class="math notranslate nohighlight">\(k_0=2\pi/\lambda_0\)</span> using the vacuum wavelength and write
+<span class="math notranslate nohighlight">\(n=\beta/k_0\)</span> for the modal effective index. The material index
+enters through the relative permittivity <span class="math notranslate nohighlight">\(\epsilon_r\)</span>.</p>
+<div class="math notranslate nohighlight">
+\[\nabla_\beta\times(\nabla_\beta\times\mathbf E)
+= k_0^2\epsilon_r\mathbf E,\qquad
+\nabla_\beta=(\partial_x,\partial_y,i\beta).\]</div>
+<p>Let <span class="math notranslate nohighlight">\(\mathbf u=(E_x,E_y)\)</span> and write <span class="math notranslate nohighlight">\(E_z=i n p\)</span> for a
+propagating mode. With <span class="math notranslate nohighlight">\(D=\nabla_t/k_0\)</span> and
+<span class="math notranslate nohighlight">\(C\mathbf u=D_x u_y-D_y u_x\)</span>, the normalized curl is</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}k_0^{-1}\nabla_\beta\times\mathbf E =
+\begin{pmatrix}
+-i n(u_y-D_y p)\\
+ i n(u_x-D_x p)\\
+ C\mathbf u
+\end{pmatrix}.\end{split}\]</div>
+<p>On a conducting wall the tangential electric field vanishes. Constrain
+the component of <span class="math notranslate nohighlight">\(\mathbf u\)</span> along the perimeter and set
+<span class="math notranslate nohighlight">\(p=0\)</span> there. The normal electric field can remain nonzero.
+For an open dielectric guide, move the outer wall farther into the
+cladding and repeat the solve. A change in the index splitting indicates
+that the finite domain may be affecting the coupling estimate.</p>
+</section>
+<section id="weak-form-and-element-assembly">
+<h2>Weak form and element assembly<a class="headerlink" href="#weak-form-and-element-assembly" title="Link to this heading">#</a></h2>
+<p>Test with a transverse field <span class="math notranslate nohighlight">\(\mathbf v\)</span> and a longitudinal
+component <span class="math notranslate nohighlight">\(i n q\)</span> satisfying the same wall conditions. Integrating
+the curl by parts removes the boundary term. For real <span class="math notranslate nohighlight">\(n\)</span> and real
+basis functions, collect the terms independent of <span class="math notranslate nohighlight">\(n\)</span> on the left.</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+a &amp;= \int_\Omega \left(
+\epsilon_r\mathbf u\cdot\mathbf v -
+C\mathbf u\,C\mathbf v\right)\,dA,\\
+b &amp;= \int_\Omega \left[
+(\mathbf u-Dp)\cdot(\mathbf v-Dq)-
+\epsilon_r p q\right]\,dA,\\
+a &amp;= n^2 b .
+\end{aligned}\end{split}\]</div>
+<p>The native assembly includes a common factor <span class="math notranslate nohighlight">\(k_0^2\)</span> in both
+forms. It cancels in the generalized eigenproblem.</p>
+<ul class="simple">
+<li><p><strong>Transverse field.</strong> Nédélec edge elements share the tangential
+trace across triangles. At first order an oriented edge joining
+vertices <span class="math notranslate nohighlight">\(i,j\)</span> contributes a basis function proportional to
+<span class="math notranslate nohighlight">\(L_i D L_j-L_j D L_i\)</span>, where the <span class="math notranslate nohighlight">\(L_i\)</span> are barycentric
+coordinates. Reversing the edge reverses its sign.</p></li>
+<li><p><strong>Longitudinal field.</strong> Continuous nodal functions represent
+<span class="math notranslate nohighlight">\(p\)</span>. Each contributes its negative scaled gradient to the
+mixed term in <span class="math notranslate nohighlight">\(b\)</span>. A first-order triangle therefore has three
+edge and three scalar coefficients before boundary constraints.</p></li>
+</ul>
+<p>The engine supports orders one through three. Inspect the
+<a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/cpp/maxwell.cpp#L260">basis evaluation</a>,
+<a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/cpp/maxwell.cpp#L399">matrix assembly</a> and
+<a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/cpp/maxwell.cpp#L521">field reconstruction</a>.
+In particular, the scalar coefficients represent <span class="math notranslate nohighlight">\(p\)</span>. Multiply
+by <span class="math notranslate nohighlight">\(i n\)</span> to recover the longitudinal electric field.</p>
+</section>
+<section id="finding-a-mode-near-a-target">
+<h2>Finding a mode near a target<a class="headerlink" href="#finding-a-mode-near-a-target" title="Link to this heading">#</a></h2>
+<p>For <span class="math notranslate nohighlight">\(A x=\eta B x\)</span> with <span class="math notranslate nohighlight">\(\eta=n^2\)</span>, the solver sets
+<span class="math notranslate nohighlight">\(\sigma=n_\mathrm{target}^2\)</span> and applies
+<span class="math notranslate nohighlight">\((A-\sigma B)^{-1}B\)</span>. Eigenvalues near the shift become large
+in magnitude because the transformed eigenvalue is
+<span class="math notranslate nohighlight">\(1/(\eta-\sigma)\)</span>. If factorization fails at a resonance, try a
+nearby target and check the returned field pattern.</p>
+<p>The <a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/cpp/maxwell.cpp#L443">full tensor formulation</a>
+uses a larger system with unknowns <span class="math notranslate nohighlight">\((\mathbf u,E_z,n\mathbf u)\)</span>.
+Its eigenvalue is <span class="math notranslate nohighlight">\(n\)</span> and its shift is the target index itself.
+See the <a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/OptiFEM/maxwell.py#L230">shift selection</a>.</p>
+<p>Both subspace iteration and Arnoldi check the
+<a class="reference external" href="https://github.com/MartinPdeS/OptiFEM/blob/930e38b08138401ab4c57b95217cad073e635cb7/OptiFEM/maxwell.py#L301">relative residual</a> in the original system,</p>
+<div class="math notranslate nohighlight">
+\[r=\frac{\lVert Ax-\eta Bx\rVert_2}
+{\lVert Ax\rVert_2+\lVert\eta Bx\rVert_2}.\]</div>
+<p>A small residual checks the discrete equations on the current mesh.
+Check the physical observable separately as the mesh changes.</p>
+</section>
+<section id="check-against-a-conducting-guide">
+<h2>Check against a conducting guide<a class="headerlink" href="#check-against-a-conducting-guide" title="Link to this heading">#</a></h2>
+<p>For an empty rectangular guide of width <span class="math notranslate nohighlight">\(a=2\)</span> µm and height
+1 µm, the fundamental TE10 mode has one half-wave across the width.
+At <span class="math notranslate nohighlight">\(\lambda_0=1.55\)</span> µm the analytical reference is</p>
+<div class="math notranslate nohighlight">
+\[n_\mathrm{TE10}=\sqrt{1-(\lambda_0/2a)^2}=0.92186970\ldots\]</div>
+<p>Run the <a class="reference external" href="https://martinpdes.github.io/OptiFEM/docs/latest/vector.html">vector waveguide example</a>
+with a target of 0.92. Repeat with mesh shapes <code class="docutils literal notranslate"><span class="pre">(16,</span> <span class="pre">8)</span></code>, <code class="docutils literal notranslate"><span class="pre">(32,</span> <span class="pre">16)</span></code>
+and <code class="docutils literal notranslate"><span class="pre">(64,</span> <span class="pre">32)</span></code>. Record the absolute index error and residual separately.
+Check that the transverse field has a single maximum across the width.
+This test isolates the wall condition and modal dispersion. It does
+not test radiation loss.</p>
+</section>
+<section id="when-a-well-confined-mode-gives-an-uncertain-loss">
+<span id="fiber-loss-check"></span><h2>When a well-confined mode gives an uncertain loss<a class="headerlink" href="#when-a-well-confined-mode-gives-an-uncertain-loss" title="Link to this heading">#</a></h2>
+<p>With the phasor convention above, a positive imaginary effective index
+causes the field amplitude to decay. For vacuum wavelength in metres,
+the power attenuation in dB/km is</p>
+<div class="math notranslate nohighlight">
+\[\alpha = 1000\,\frac{40\pi}{\lambda_0\ln 10}
+          \operatorname{Im}(n_\mathrm{eff}).\]</div>
+<p>At 2 µm, a change of only <span class="math notranslate nohighlight">\(10^{-12}\)</span> in the imaginary index
+changes the loss by about 0.027 dB/km. Compare the loss itself across
+meshes even when the real index and mode shape appear stable.</p>
+<p>One development run of the OptiFEM Python example
+<code class="docutils literal notranslate"><span class="pre">examples/nested_fiber_precision.py</span></code> illustrates the problem.
+It uses a 55 µm air core, six 44 µm tubes with 22 µm nested tubes,
+0.6 µm glass walls, a real glass index of 1.44 and a wavelength of
+2 µm. The model uses a quarter cross section and a 6 µm absorbing layer.
+This example requires the engine’s <code class="docutils literal notranslate"><span class="pre">cad</span></code> extra and runs outside Studio.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mesh</p></th>
+<th class="head"><p>Triangles</p></th>
+<th class="head"><p>Computed loss (dB/km)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Coarse</p></td>
+<td><p>11,047</p></td>
+<td><p>115.90</p></td>
+</tr>
+<tr class="row-odd"><td><p>Medium</p></td>
+<td><p>11,792</p></td>
+<td><p>91.09</p></td>
+</tr>
+<tr class="row-even"><td><p>Fine</p></td>
+<td><p>31,311</p></td>
+<td><p>11.56</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>The loss failed the 10% stability check.</strong> The coarse mode had over
+99% of its electric intensity in the core. On the fine mesh, reducing
+the absorbing layer width to 4.5 µm changed the loss by about 1.24%.
+Neither observation resolves the large drift across meshes. Keep the
+loss marked as unqualified and refine the walls and element order before
+using it to compare designs. These values illustrate a failed numerical
+check and carry no experimental validation.</p>
+</section>
+<section id="return-to-the-directional-coupler">
+<h2>Return to the directional coupler<a class="headerlink" href="#return-to-the-directional-coupler" title="Link to this heading">#</a></h2>
+<p>For identical lossless guides with equal excitation of the even and odd
+supermodes, the first complete transfer occurs at a phase difference
+of <span class="math notranslate nohighlight">\(\pi\)</span>. With <span class="math notranslate nohighlight">\(\Delta n=|n_\mathrm{even}-n_\mathrm{odd}|\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[L_\mathrm{transfer}=\frac{\lambda_0}{2\Delta n},\qquad
+\frac{P_\mathrm{cross}(L)}{P_\mathrm{in}}=
+\sin^2\left(\frac{\pi L\Delta n}{\lambda_0}\right).\]</div>
+<p>For example, at 1.55 µm a hypothetical splitting of 0.010 gives
+77.5 µm for complete transfer and 38.75 µm for the first equal split.
+If refinement changes the splitting to 0.009, the transfer length
+increases to 86.1 µm. The small absolute change in index matters.</p>
+<ol class="arabic simple">
+<li><p>In <a class="reference internal" href="studies.html"><span class="doc">Design and convergence</span></a>, select <strong>Ideal transfer at 50 µm</strong>. Inspect the
+field parity and polarization of the two modes at the chosen gap.</p></li>
+<li><p>Keep the geometry fixed and refine the mesh in the gap. Track the
+same mode pair and compare the splitting and transfer length.</p></li>
+<li><p>Enlarge the cladding independently. Report the changes from both
+checks alongside the mesh, wavelength and mode identities.</p></li>
+</ol>
+<p>If the guides are detuned, lossy or coupled to additional modes,
+the two-mode estimate alone cannot establish the output power.</p>
+</section>
+</section>
+
+
+  
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="theory.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Theory and numerical methods</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="examples.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Experiments in 2D and 3D</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-maxwell-s-equations-to-a-mode">From Maxwell’s equations to a mode</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#weak-form-and-element-assembly">Weak form and element assembly</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#finding-a-mode-near-a-target">Finding a mode near a target</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-against-a-conducting-guide">Check against a conducting guide</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-a-well-confined-mode-gives-an-uncertain-loss">When a well-confined mode gives an uncertain loss</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#return-to-the-directional-coupler">Return to the directional coupler</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Martin Poinsinet de Sivry-Houle.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

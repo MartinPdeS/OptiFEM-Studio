@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Material library &#8212; OptiFEM Studio 0.34.0 documentation</title>
+    <title>Material library &#8212; OptiFEM Studio 0.44.1 documentation</title>
   
   
   
@@ -25,9 +25,9 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
@@ -35,21 +35,21 @@
     <link rel="stylesheet" type="text/css" href="_static/martinpdes_brand.css?v=050412cf" />
     <link rel="stylesheet" type="text/css" href="_static/paths.css?v=74a8601c" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d5b01d8c"></script>
+    <script src="_static/documentation_options.js?v=f2ab9824"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'materials';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/documentation_page/version_switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.34.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.44.1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
@@ -63,7 +63,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.34.0" />
+  <meta name="docsearch:version" content="0.44.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -108,7 +108,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -123,7 +124,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -221,10 +222,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -237,15 +238,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -308,10 +309,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -401,15 +402,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -501,6 +502,9 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Solve and assess</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="design_decisions.html">From geometry to a design decision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resources.html">Resource planning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="binary_studies.html">Binary studies and cluster jobs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="create_study.html">Create a reusable study</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Design sweeps and convergence</a></li>
 <li class="toctree-l1"><a class="reference internal" href="automation.html">Analysis and Python automation</a></li>
@@ -618,18 +622,20 @@ and explain why assignment is unavailable. Use the star to keep frequently
 used entries at the top in this browser. The catalog works offline.
 Expand <strong>Sources</strong> to follow external reference links.</p>
 <p>Select several regions with Shift-click to apply the same reference.
-Studio changes only the property groups used by the selected physics.</p>
+By default Studio changes the groups used by the selected physics.
+<strong>Include other compatible properties</strong> also copies available values
+for inactive physics. Review the groups listed before assigning.</p>
 <ul class="simple">
-<li><p><strong>Optics</strong> replaces any tensor, scalar or table with the selected scalar
-model. Sellmeier fits give a real index with zero extinction. For metals,
+<li><p><strong>Optics</strong> replaces any tensor, scalar or table with the selected
+model. Planar mode studies also accept real permittivity tensors. Sellmeier fits give a real index with zero extinction. For metals,
 Studio interpolates both <em>n</em> and κ linearly between measured wavelengths.
 Check the full wavelength sweep against the tabulated range.</p></li>
 <li><p><strong>Heat</strong> assigns thermal conductivity and volumetric heat capacity
 (density times specific heat) and resets any custom conductivity slope.
 The regional heat source stays in place. Fluid entries model conduction
 without flow.</p></li>
-<li><p><strong>DC</strong> assigns electrical conductivity and the linear resistivity slope
-at 293.15 K. The slope takes effect with electrothermal feedback.</p></li>
+<li><p><strong>DC</strong> assigns electrical conductivity and, when available, the linear
+resistivity slope at 293.15 K. The slope takes effect with electrothermal feedback.</p></li>
 <li><p><strong>Electrostatics</strong> assigns relative permittivity. Some values are
 representative approximations for a particular grade or frequency.</p></li>
 </ul>
@@ -670,6 +676,90 @@ and the <a class="reference external" href="https://en.wikipedia.org/wiki/Electr
 Dielectrics include <a class="reference external" href="https://www.crystran.com/optical-materials/fused-silica-sio2/">Crystran fused silica</a>
 and nominal <a class="reference external" href="https://en.wikipedia.org/wiki/Relative_permittivity">relative permittivities</a>.</p></li>
 </ul>
+</section>
+<section id="one-material-across-physics">
+<h2>One material across physics<a class="headerlink" href="#one-material-across-physics" title="Link to this heading">#</a></h2>
+<p>At 1550 nm, select <strong>Silicon</strong> and enable <strong>Include other compatible
+properties</strong>. Check the listed groups. The intrinsic DC value is derived
+from the Ioffe archive’s <a class="reference external" href="https://www.ioffe.ru/SVA/NSM/Semicond/Si/bandstr.html">300 K resistivity</a>.
+Use measured conductivity for a doped wafer. The lossless index fit
+covers 1360–11000 nm. It cannot predict optical absorption.</p>
+<p>When thermal expansion is enabled, the additional elasticity checkbox
+applies a uniform isotropic approximation across the entire volume,
+including unselected layers. The regional thermal values stay local.
+The Python API exposes the full crystal-axis stiffness separately.
+For silicon the <a class="reference external" href="https://www.ioffe.ru/SVA/NSM/Semicond/Si/mechanic.html">elastic constants</a>
+include a 300 K measurement and a separate fit strictly between 400 and 873 K.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.materials</span><span class="w"> </span><span class="kn">import</span> <span class="n">catalog</span><span class="p">,</span> <span class="n">cubic_stiffness</span><span class="p">,</span> <span class="n">multiphysics</span>
+
+<span class="n">silicon</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">entry</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">catalog</span><span class="p">()</span> <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"formula"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Si"</span><span class="p">)</span>
+<span class="n">material</span> <span class="o">=</span> <span class="n">multiphysics</span><span class="p">(</span><span class="n">silicon</span><span class="p">)</span>
+<span class="n">wavelength_m</span> <span class="o">=</span> <span class="mf">1550e-9</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">optical</span><span class="p">(</span><span class="n">wavelength</span><span class="o">=</span><span class="n">wavelength_m</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">thermal</span><span class="o">.</span><span class="n">conductivity</span><span class="p">,</span> <span class="s2">"W/(m K)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">material</span><span class="o">.</span><span class="n">electrical</span><span class="o">.</span><span class="n">conductivity</span><span class="p">,</span> <span class="s2">"S/m"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cubic_stiffness</span><span class="p">(</span><span class="n">silicon</span><span class="p">,</span> <span class="n">kelvin</span><span class="o">=</span><span class="mi">500</span><span class="p">)[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="mf">1e9</span><span class="p">,</span> <span class="s2">"GPa"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="institutional-libraries">
+<h2>Institutional libraries<a class="headerlink" href="#institutional-libraries" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">OPTIFEM_MATERIAL_LIBRARY</span></code> to a local JSON file before starting
+Studio. Restart after editing. Only the validated extra entries are
+served at <code class="docutils literal notranslate"><span class="pre">/api/materials</span></code>. Keep confidential data off shared servers.
+The file is an array of uniquely named entries up to 8 MiB total.
+The following example uses synthetic values for testing.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">[{</span>
+<span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Lab film A"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"family"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pilot line"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"temperature"</span><span class="p">:</span><span class="w"> </span><span class="mi">320</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"rho"</span><span class="p">:</span><span class="w"> </span><span class="mi">2000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"cp"</span><span class="p">:</span><span class="w"> </span><span class="mi">600</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"tables"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"k"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="mi">300</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">350</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">]]},</span>
+<span class="w">  </span><span class="nt">"uncertainty"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"k"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"spectrum"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Test film"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="mi">1400</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.01</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">1600</span><span class="p">,</span><span class="w"> </span><span class="mf">1.6</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">]]},</span>
+<span class="w">  </span><span class="nt">"sources"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"Lab"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.org/film"</span><span class="p">}</span>
+<span class="p">}]</span>
+</pre></div>
+</div>
+<p>The table interpolates to 4.6 W/(m K) at 320 K. Studio assigns a
+snapshot. A transient solve does not reevaluate these tables at every
+node. Use <code class="docutils literal notranslate"><span class="pre">at_temperature(catalog(path)[-1],</span> <span class="pre">340)</span></code> from
+<code class="docutils literal notranslate"><span class="pre">optifem_studio.materials</span></code> to evaluate another temperature in K.
+Extrapolation fails. Untabulated properties retain their reference
+values. Absolute uncertainties use the corresponding SI unit. They
+are metadata and are not propagated through solves. Omit unknown values.</p>
+<ul class="simple">
+<li><p>Supply one optical representation. Use <code class="docutils literal notranslate"><span class="pre">n</span></code> for a constant,
+<code class="docutils literal notranslate"><span class="pre">model</span></code> for a built-in dispersion key, <code class="docutils literal notranslate"><span class="pre">spectrum</span></code> for 2–256
+increasing [nm, n, κ] triples, or <code class="docutils literal notranslate"><span class="pre">tensor</span></code> for a symmetric positive
+definite 3 by 3 optical relative permittivity in laboratory axes.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">rho</span></code> in kg/m³, <code class="docutils literal notranslate"><span class="pre">cp</span></code> in J/(kg K), or directly supply
+volumetric <code class="docutils literal notranslate"><span class="pre">capacity</span></code> in J/(m³ K). Use <code class="docutils literal notranslate"><span class="pre">sigma</span></code> in S/m and
+<code class="docutils literal notranslate"><span class="pre">eps</span></code> for static relative permittivity. The resistivity slope
+<code class="docutils literal notranslate"><span class="pre">alpha</span></code> is in inverse kelvin.</p></li>
+<li><p>Use Pa for <code class="docutils literal notranslate"><span class="pre">young</span></code> and the complete cubic set <code class="docutils literal notranslate"><span class="pre">c11</span></code>, <code class="docutils literal notranslate"><span class="pre">c12</span></code>,
+<code class="docutils literal notranslate"><span class="pre">c44</span></code>. Supply dimensionless <code class="docutils literal notranslate"><span class="pre">poisson</span></code> and linear
+<code class="docutils literal notranslate"><span class="pre">expansion</span></code> in inverse kelvin. Temperature tables support
+<code class="docutils literal notranslate"><span class="pre">k</span></code>, <code class="docutils literal notranslate"><span class="pre">cp</span></code>, <code class="docutils literal notranslate"><span class="pre">rho</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, <code class="docutils literal notranslate"><span class="pre">eps</span></code>, <code class="docutils literal notranslate"><span class="pre">young</span></code> and <code class="docutils literal notranslate"><span class="pre">expansion</span></code>.</p></li>
+</ul>
+<p>To transfer a local PyOptik measurement, install the optional
+<code class="docutils literal notranslate"><span class="pre">materials</span></code> extra. Choose wavelengths inside its measured interval.
+Increase sampling near spectral features. Studio linearly interpolates
+between the exported points. Review any redistribution restrictions.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PyOptik</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabulatedMaterial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">optifem_studio.materials</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyoptik_spectrum</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">TabulatedMaterial</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"film"</span><span class="p">,</span> <span class="n">file_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"film.yml"</span><span class="p">))</span>
+<span class="n">wavelengths_nm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">1450</span><span class="p">,</span> <span class="mi">1600</span><span class="p">,</span> <span class="mi">151</span><span class="p">)</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="n">pyoptik_spectrum</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">wavelengths_nm</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s2">"Lab film, run 42"</span><span class="p">)</span>
+<span class="n">records</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Film 42"</span><span class="p">,</span> <span class="s2">"spectrum"</span><span class="p">:</span> <span class="n">spectrum</span><span class="p">}]</span>
+<span class="n">Path</span><span class="p">(</span><span class="s2">"film42.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</pre></div>
+</div>
 </section>
 </section>
 
@@ -727,6 +817,8 @@ and nominal <a class="reference external" href="https://en.wikipedia.org/wiki/Re
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-data">Choosing data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-data">Custom data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#data-sources-and-limits">Data sources and limits</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-material-across-physics">One material across physics</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#institutional-libraries">Institutional libraries</a></li>
 </ul>
   </nav></div>
 
@@ -742,9 +834,9 @@ and nominal <a class="reference external" href="https://en.wikipedia.org/wiki/Re
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
