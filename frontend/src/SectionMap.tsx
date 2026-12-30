@@ -14,6 +14,8 @@ export function SectionMap({
   probes,
   place,
   overlay,
+  meshOpacity,
+  meshColor,
   contours,
   log,
 }: {
@@ -24,6 +26,8 @@ export function SectionMap({
   probes: Vec[];
   place?: (point: Vec) => void;
   overlay: boolean;
+  meshOpacity?: number;
+  meshColor?: string;
   contours?: boolean;
   log: boolean;
 }) {
@@ -50,7 +54,7 @@ export function SectionMap({
     const project = (p: Vec) => [u.dot(new Vector3(...p)), v.dot(new Vector3(...p))];
     const xy = vertices.map(project);
     const samples = triangles.map((tri) => tri.map((i) => intensity[i]));
-    const lines = contours ? levels(bottom, top, log) : [];
+    const lines = contours ? levels(bottom, top, log,figure.scaleFactor) : [];
     // Fit the projected domain once per orientation, independent of the moving cut.
     const size = [u, v].map((direction) =>
       domain.reduce((sum, length, i) => sum + Math.abs(direction.getComponent(i)) * length / 2, 0),
@@ -74,7 +78,7 @@ export function SectionMap({
       const pixel = ([x, y]: number[]) => [w / 2 + x * scale, h / 2 - y * scale];
       const points = xy.map(pixel);
       gpu.current ??= new FieldRaster();
-      gpu.current.draw(ctx, w, h, points, triangles, samples, palette, bottom, top, log);
+      gpu.current.draw(ctx, w, h, points, triangles, samples, palette, bottom, top, log,figure.scaleFactor);
       if (overlay) {
         ctx.beginPath();
         let start = true;
@@ -89,7 +93,7 @@ export function SectionMap({
           start = false;
         }
         ctx.lineWidth = 0.65;
-        ctx.strokeStyle = "rgba(210,230,250,.55)";
+        ctx.strokeStyle = (meshColor ?? "#d2e6fa") + Math.round(255*(meshOpacity ?? .55)).toString(16).padStart(2,"0");
         ctx.stroke();
       }
       if (lines.length) {
@@ -158,7 +162,7 @@ export function SectionMap({
       resize.disconnect();
       canvas.onclick = null;
     };
-  }, [domain, figure, axis, normal, probes, place, overlay, contours, log]);
+  }, [domain, figure, axis, normal, probes, place, overlay, meshOpacity, meshColor, contours, log]);
   return (
     <div>
       <canvas

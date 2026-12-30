@@ -1,258 +1,320 @@
-"""Generate offline example thumbnails from the same models the editor loads."""
+"""Render catalog images with the packaged Studio application in Chromium."""
 
 import argparse
 import base64
 import io
+import math
+import sys
+import re
 import json
+import os
 from pathlib import Path
-import subprocess
-import matplotlib
-import matplotlib.tri
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
-import numpy as np
-from PIL import Image, ImageDraw
-from flagships import VIEWS, illustrate
-from optifem_studio.builder import calculate
-from optifem_studio.studio import _simulate
+from urllib.parse import urlencode
 
-if __name__ == "__main__":
-    bundle = subprocess.check_output(
-        [
-            "node_modules/.bin/esbuild",
-            "src/catalog.ts",
-            "--bundle",
-            "--platform=node",
-            "--format=cjs",
-        ],
-        text=True,
-    )
-    models = json.loads(
-        subprocess.check_output(
-            ["node"],
-            input=bundle
-            + '\nconsole.log(JSON.stringify(catalog.map(([name])=>name==="EME cavity"?null:project(name))))',
-            text=True,
-        )
-    )
-    slicer = (
-        subprocess.check_output(
-            [
-                "node_modules/.bin/esbuild",
-                "src/tetra.ts",
-                "--bundle",
-                "--platform=node",
-                "--format=cjs",
-            ],
-            text=True,
-        )
-        + """
-    const {mesh,field,axis,plane=0}=JSON.parse(require("fs").readFileSync(0,"utf8"));
-    const projected=field && displayField(mesh,field,field.quadratic?"quadratic":"material");
-    const cut=section(mesh,field?.values??[],axis,plane,false,[],projected?.corner);
-    console.log(JSON.stringify([cut.vertices,cut.triangles,cut.intensity]));
-    """
-    )
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--flagships", action="store_true", help="Refresh only the eight flagship studies")
-    options = parser.parse_args()
-    images, captions = {}, {}
-    if options.flagships:
-        original = Path("src/previews.ts").read_text()
-        images, captions = [json.JSONDecoder().raw_decode(part)[0] for part in original.split(" = ")[1:]]
+from PIL import Image
+from playwright.sync_api import sync_playwright
+import yaml
 
-    for model in models:
-        if options.flagships and (not model or model["name"] not in VIEWS):
+root = Path(__file__).resolve().parents[1]
+library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
+sys.path.insert(0, str(root / "tools"))
+from catalog_receipts import capture, dashboard, preview_motion
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--port", type=int, default=8050)
+parser.add_argument("--example")
+parser.add_argument("--study")
+parser.add_argument("--check-studies", action="store_true", help="Run studies and verify sample counts without writing previews")
+parser.add_argument("--changed", action="store_true", help="Only render missing or changed captures")
+parser.add_argument("--animations-only", action="store_true", help="Refresh time previews without changing posters")
+parser.add_argument("--part", type=int, default=0)
+parser.add_argument("--parts", type=int, default=1)
+args = parser.parse_args()
+if args.animations_only and (args.study or args.check_studies):
+    parser.error("Choose either animations or study dashboards")
+if args.changed and args.check_studies:
+    parser.error("Choose either changed captures or the full study check")
+errors = []
+files = sorted(library.glob("*/example.yml"))
+matched = 0
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+    for path in files[args.part :: args.parts]:
+        item = yaml.safe_load(path.read_text())
+        name = item["name"]
+        if args.check_studies or args.study or (args.example and name != args.example):
             continue
-        if model is None:
-            name = "EME cavity"
-            captions[name] = "Port powers"
-            _, (lengths, transmission, reflection, _) = _simulate(
-                preset=name,
-                width=2,
-                height=1.2,
-                gap=3,
-                core=2,
-                cladding=1.45,
-                target=1.96,
-                resolution=12,
-                count=1,
-                wavelength=1550,
-                order=2,
-                symmetry="Full domain",
+        motion = preview_motion(item)
+        if args.animations_only and not motion:
+            continue
+        matched += 1
+        receipt = path.parent / "capture.json"
+        if args.animations_only:
+            previous = json.loads(receipt.read_text())
+            previous["images"].pop("time.webp", None)
+            if previous != capture(item, path.parent, posters_only=True):
+                raise ValueError(f"{name} has stale posters. Refresh the complete example first.")
+        solution_only = False
+        if args.changed and receipt.exists():
+            try:
+                previous = json.loads(receipt.read_text())
+                expected = capture(item, path.parent)
+                if previous == expected:
+                    continue
+                # Gallery-only appearance changes leave the geometry and mesh intact.
+                for key in ("thumbnail_colorbar", "thumbnail_surface"):
+                    previous.pop(key, None)
+                    expected.pop(key, None)
+                solution_only = previous == expected
+            except FileNotFoundError:
+                pass
+        guided = item["kind"] == "guided"
+        volume = item["kind"] == "volume"
+        page = browser.new_page(viewport={"width": 1340, "height": 830})
+        page.set_default_timeout(12000)
+        page_errors = []
+        page.on("pageerror", lambda error, issues=page_errors: issues.append(str(error)))
+        try:
+            page.goto(
+                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, **({"volume": "1"} if volume else {})})
             )
-            image = Image.new("RGB", (960, 400), "#101f35")
-            for signal, color in [(transmission, "#56caff"), (reflection, "#ffb466")]:
-                ImageDraw.Draw(image).line(
-                    [
-                        (float(x * 300 + 30), float(355 - 310 * y))
-                        for x, y in zip(lengths, signal[:, 0])
-                    ],
-                    fill=color,
-                    width=6,
+            images = {}
+            auto = not volume and item["model"].get("transient")
+            modes = ["solution", "mesh", "geometry"] if auto else ["geometry", "solution", "mesh"]
+            for mode in ["solution"] if guided or solution_only or args.animations_only else modes:
+                if guided:
+                    page.get_by_role("button", name="Run study").click()
+                    page.locator(".charts h3").wait_for(timeout=260000)
+                    target = page.locator(".charts")
+                else:
+                    if mode == "solution":
+                        if not auto:
+                            page.locator(".bar .primary" if volume else "#solve").click()
+                        page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=260000)
+                        actual = page.locator("[data-result-field]:visible").first.get_attribute("data-result-field")
+                        plot = item["visualization"]
+                        if actual != plot["plots"][plot["default"]]["field"]:
+                            raise ValueError(f"Unexpected result field {actual}")
+                        if motion == "redistribution":
+                            # Capture the actual Run default. No gallery-specific field or camera changes.
+                            page.locator(".wave-key .flux-label").wait_for()
+                            page.locator(".wave-plot").evaluate("plot => plot.requestFullscreen()")
+                        elif motion == "wavefield":
+                            page.get_by_role("button", name="Wavefield", exact=True).click()
+                            page.get_by_label("3D wavefield", exact=True).wait_for()
+                            page.get_by_label("Isosurface level", exact=True).fill("60")
+                        elif motion == "deformation":
+                            page.get_by_role("button", name="Deformation", exact=True).click()
+                            page.get_by_role("button", name="Animate deformation").wait_for()
+                            page.get_by_role("button", name="Plot settings", exact=True).click()
+                            page.get_by_role("checkbox", name="Mesh overlay", exact=True).uncheck()
+                            page.keyboard.press("Escape")
+                            if item["model"].get("physics") == "scattering":
+                                page.get_by_role("button", name="Reset isometric view").click()
+                                page.locator(".plots3 canvas").first.hover()
+                                page.mouse.wheel(0, -320)
+                        elif item.get("thumbnail_surface"):
+                            surface = page.get_by_role("button", name="Surface", exact=True)
+                            surface.click()
+                            if surface.get_attribute("aria-pressed") != "true":
+                                raise ValueError("Surface view was not selected")
+                            if plot["plots"][plot["default"]].get("paths") is None:
+                                page.get_by_role("button", name="Plot settings", exact=True).click()
+                                lines = page.locator(".field-visual").get_by_role("checkbox", name=re.compile(r" lines$"))
+                                if lines.count():
+                                    lines.uncheck()
+                                page.keyboard.press("Escape")
+                        if motion in ("directions", "streamlines", "deformation"):
+                            # Sample the renderer clock independently of screenshot latency.
+                            page.evaluate("""deforming => {
+                                const raf = window.requestAnimationFrame.bind(window);
+                                window.previewTime = 0;
+                                if (deforming) performance.now = () => window.previewTime;
+                                window.requestAnimationFrame = cb => raf(() => cb(window.previewTime));
+                            }""", motion == "deformation")
+                        if motion == "streamlines":
+                            page.get_by_role("button", name="Streamlines", exact=True).click()
+                            page.wait_for_function("() => +document.querySelector('.flow-scene')?.dataset.lines > 0")
+                    elif mode == "geometry" and auto:
+                        page.get_by_role("button", name="Geometry", exact=True).first.click()
+                    elif mode == "mesh":
+                        page.locator(".studio-navigation [data-view=mesh]").click()
+                        page.locator(".studio-navigation [data-view=mesh][aria-pressed=true]").wait_for()
+                    target = page.locator(
+                        (".cad canvas" if mode == "geometry" else ".plots3 canvas") if volume else "#canvas"
+                    ).first
+                if mode == "solution" and motion in ("wavefield", "redistribution"):
+                    target = page.get_by_label("3D wavefield", exact=True)
+                target.wait_for()
+                if mode == "solution" and item["kind"] == "section":
+                    target.evaluate("""(canvas, show) => {
+                        canvas.dataset.thumbnailColorbar = String(show);
+                        canvas.dispatchEvent(new Event("capture-resolution"));
+                    }""", item.get("thumbnail_colorbar", False))
+                page.mouse.move(0, 0)
+                page.wait_for_timeout(330 if volume else 140)
+                style = (
+                    ""
+                    if guided
+                    else "body * {visibility:hidden!important} #canvas,.plots3 canvas,.wave-plot canvas,.cad canvas {visibility:visible!important}"
                 )
-        else:
-            name = model["name"]
-            data = calculate(project=model, solve=True)
-            if name in VIEWS:
-                images[name], captions[name] = illustrate(model=model, data=data, slicer=slicer)
-                print(name, captions[name], flush=True)
+                im = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
+                im.thumbnail((540, 330), Image.Resampling.LANCZOS)
+                if max(channel[1] - channel[0] for channel in im.getextrema()) < 12:
+                    raise ValueError("Empty " + mode + " image")
+                if not args.animations_only:
+                    images[mode] = im
+                if motion and mode == "solution":
+                    rotating = motion in ("surface", "orbit", "redistribution")
+                    if motion == "surface":
+                        page.get_by_role("button", name="Surface", exact=True).click()
+                        target = page.locator(".field-lab .scene-view canvas").first
+                        target.wait_for()
+                    if motion == "directions":
+                        page.get_by_role("button", name="Streamlines", exact=True).click()
+                        page.wait_for_function("() => +document.querySelector('.stream-overlay')?.dataset.lines > 0")
+                    slider = page.get_by_label("Time frame", exact=True)
+                    if rotating:
+                        # Drag the actual 3D viewport over a small arc. Reuse frames on the return trip.
+                        bounds = target.bounding_box()
+                        x = bounds["x"] + bounds["width"] * .42
+                        y = bounds["y"] + bounds["height"] * .52
+                        page.mouse.move(x, y)
+                        page.mouse.down()
+                        durations = [140] * 15
+                    elif motion == "wavefield":
+                        # Sample the signed field at the same angles as Play cycle.
+                        slider = page.get_by_label("Cycle angle", exact=True)
+                        durations = [125] * 30
+                    elif motion == "deformation":
+                        # The viewport cycles the solved nodal displacement over three seconds.
+                        page.get_by_role("button", name="Animate deformation").click()
+                        durations = [100] * 30
+                    elif motion == "directions":
+                        # Planar direction markers traverse each path in 4.2 seconds.
+                        durations = [150] * 28
+                    elif motion == "streamlines":
+                        # One illustrative FlowScene cycle, excluding the repeated endpoint.
+                        intervals = 28
+                        durations = [100] * intervals
+                    else:
+                        last = int(slider.get_attribute("max"))
+                        intervals = min(20, last)
+                        durations = [round(3000 / intervals)] * intervals + [650]
+                    frames = []
+                    for i in range(len(durations)):
+                        if rotating:
+                            turn = (math.sin(math.pi * i / (len(durations) - 1)) if motion == "redistribution"
+                                    else math.sin(math.pi * (i / (len(durations) - 1) - .5)))
+                            page.mouse.move(x + bounds["height"] * .05 * turn, y - bounds["height"] * .016 * turn)
+                        elif motion == "wavefield":
+                            slider.fill(str(12 * i))
+                        elif motion in ("streamlines", "directions", "deformation"):
+                            page.evaluate("ms => {window.previewTime = ms}", i * durations[0])
+                        else:
+                            slider.fill(str(round(i * last / intervals)))
+                        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                        if rotating or motion == "directions":
+                            # Composite only the solved canvas and its registered overlay, excluding controls.
+                            pixels = target.evaluate("""(canvas, arrows) => {
+                                const out = document.createElement('canvas');
+                                out.width = 360;
+                                out.height = Math.round(360 * canvas.clientHeight / canvas.clientWidth);
+                                const ctx = out.getContext('2d');
+                                ctx.fillStyle = '#131313';
+                                ctx.fillRect(0,0,out.width,out.height);
+                                ctx.imageSmoothingQuality='high';
+                                ctx.drawImage(canvas,0,0,out.width,out.height);
+                                if(arrows) ctx.drawImage(document.querySelector('.stream-overlay'),0,0,out.width,out.height);
+                                return out.toDataURL().split(',')[1];
+                            }""", motion == "directions")
+                            frame = Image.open(io.BytesIO(base64.b64decode(pixels))).convert("RGB")
+                        else:
+                            frame = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
+                            frame.thumbnail((432, 264), Image.Resampling.LANCZOS)
+                        frames.append(frame)
+                    if rotating:
+                        page.mouse.up()
+                        if motion == "redistribution":
+                            page.evaluate("document.exitFullscreen()")
+                        frames += frames[-2:0:-1]
+                        durations += durations[-2:0:-1]
+                    if all(frame == frames[0] for frame in frames[1:]):
+                        raise ValueError("No visible change across time frames")
+                    animation = io.BytesIO()
+                    frames[0].save(animation, format="WEBP", save_all=True, append_images=frames[1:],
+                                   duration=durations, loop=0, quality=74 if rotating else 82)
+                    if getattr(Image.open(animation), "n_frames", 1) < 2:
+                        raise ValueError("Time preview encoded as a still")
+
+            if page_errors:
+                raise ValueError(page_errors)
+            if motion:
+                (path.parent / "time.webp").write_bytes(animation.getvalue())
+            for mode, im in images.items():
+                im.save(path.parent / (item["thumbnail"] if mode == "solution" else mode + ".webp"), quality=89)
+            (path.parent / "capture.json").write_text(json.dumps(capture(item, path.parent), indent=2) + "\n")
+            print("PASS", name, flush=True)
+        except Exception as exc:
+            print("FAIL", name, str(exc)[:240], page.locator("body").inner_text()[-200:], page_errors, flush=True)
+            errors.append(name)
+        finally:
+            page.close()
+    studies = []
+    folder = library / "studies"
+    for path in files:
+        item = yaml.safe_load(path.read_text())
+        if not args.example or item["name"] == args.example:
+            studies.extend((study, item["model"]) for study in item["studies"])
+    if not args.example:
+        for path in folder.glob("*.yml"):
+            study = yaml.safe_load(path.read_text())
+            studies.append((study, study["source"]))
+    for study, model in [] if args.animations_only else studies[args.part :: args.parts]:
+        key = study["id"]
+        if args.study and key != args.study:
+            continue
+        matched += 1
+        image = folder / (key + ".webp")
+        receipt = image.with_suffix(".json")
+        if args.changed and image.exists() and receipt.exists():
+            previous = json.loads(receipt.read_text())
+            if previous == dict(dashboard(study, model, image), samples=previous.get("samples")):
                 continue
-            physics = model["physics"]
-            if name == "Diffusion relay":
-                quantity = "Signal"
-            elif name in ("Drifting plume", "Reactive screen"):
-                quantity = "Tracer"
-            elif name in ("Current bottleneck", "Serpentine heater"):
-                quantity = "Joule heating"
-            elif physics["heat"]:
-                quantity = "Temperature"
-            elif physics["electric"] != "off":
-                quantity = "Electric field"
-            else:
-                quantity = "Mode 1 · |E|²"
-            field = next(f for f in data["fields"] if f["name"] == quantity)
-            captions[name] = "Mode intensity" if "|E|" in quantity else quantity
-            values = np.array(field["values"])
-            assert np.isfinite(values).all() and np.ptp(values) > 0
-            print(name, field["name"], values.min(), values.max(), flush=True)
-            mesh = matplotlib.tri.Triangulation(
-                *np.array(data["points"]).T, triangles=data["cells"]
-            )
-            # Equal scale on both axes. Optical thumbnails crop to the core.
-            width = {
-                "Air-hole fiber": 18,
-                "Graded-index fiber": 24,
-                "Trench-assisted fiber": 28,
-                "Elliptical fiber": 26,
-                "Nitride at 780 nm": 2.4,
-                "Lossy overlay": 1.8,
-                "Trapezoidal strip": 1.8,
-                "Rib waveguide": 2.2,
-                "Step-index fiber": 34,
-                "Twin-core fiber": 30,
-                "Ring-core fiber": 32,
-                "Silicon strip": 1.55,
-                "Slot waveguide": 1.75,
-                "Directional coupler": 2.4,
-                "Defect lattice": 2.5,
-            }.get(name, model["w"])
-            cells = mesh.get_trifinder()(
-                *np.meshgrid(
-                    np.linspace(-0.499, 0.499, 960) * width,
-                    np.linspace(0.207, -0.207, 400) * width,
-                )
-            )
-            palette = matplotlib.colors.LinearSegmentedColormap.from_list(
-                "intensity",
-                ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
-            )
-            if field["name"] in ("Temperature", "Electric field", "Joule heating"):
-                palette = matplotlib.colormaps[
-                    "inferno" if field["name"] == "Temperature" else "magma"
-                ]
-            relative = (values - values.min()) / np.ptp(values)
-            pixels = palette(relative[cells], bytes=True)[:, :, :3].copy()
-            pixels[cells < 0] = [15, 24, 39]
-            image = Image.fromarray(pixels)
-        buffer = io.BytesIO()
-        image.resize((480, 200), Image.Resampling.LANCZOS).save(
-            buffer, format="WEBP", quality=90
-        )
-        images[name] = (
-            "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
-        )
-    # Use Studio's own tetrahedral slicer and region-aware projection.
-    geometry = subprocess.check_output(
-        [
-            "node_modules/.bin/esbuild",
-            "src/solid.ts",
-            "--bundle",
-            "--platform=node",
-            "--format=cjs",
-        ],
-        text=True,
-    )
-    volumes = json.loads(
-        subprocess.check_output(
-            ["node"],
-            input=geometry + "\nconsole.log(JSON.stringify(examples.map(preset)))",
-            text=True,
-        )
-    )
-    for model in volumes:
-        name = model["name"]
-        if options.flagships and name not in VIEWS:
-            continue
-        if name in VIEWS:
-            images[name], captions[name] = illustrate(model=model, data=calculate(project=model, solve=True), slicer=slicer)
-            print(name, captions[name], flush=True)
-            continue
-        quantity = {
-            "heat": "Temperature",
-            "joule": "Current density",
-            "static": "Electric field",
-            "current": "Current density",
-            "scattering": "|E scattered|",
-            "wave": "Re Ey" if name == "Empty TEM guide" else "|E|",
-        }[model["physics"]]
-        blank = name == "Blank volume"
-        data = calculate(project=model, solve=not blank)
-        field = (
-            None if blank else next(f for f in data["fields"] if f["name"] == quantity)
-        )
-        axis = 2 if model["physics"] in ("joule", "static", "scattering") or blank else 1
-        horizontal, vertical = (2, 0) if model["physics"] == "wave" else (0, 3 - axis)
-        mesh = {key: data[key] for key in ("points", "cells", "volumes", "labels", "sampleIds") if key in data}
-        vertices, triangles, intensity = json.loads(
-            subprocess.check_output(
-                ["node", "-e", slicer],
-                input=json.dumps(dict(mesh=mesh, field=field, axis=axis)),
-                text=True,
-            )
-        )
-        x, y = np.asarray(vertices)[:, [horizontal, vertical]].T
-        figure = Figure(figsize=(9.6, 4), dpi=100, facecolor="#101f35")
-        canvas = FigureCanvasAgg(figure)
-        axes = figure.add_axes([0, 0, 1, 1])
-        axes.set_axis_off()
-        axes.set_aspect("equal", adjustable="box")
-        width = model["size"][horizontal]
-        axes.set_xlim(-width / 2, width / 2)
-        axes.set_ylim(-width / 4.8, width / 4.8)
-        if blank:
-            axes.triplot(x, y, triangles, color="#5889b1", linewidth=0.8)
-        else:
-            assert np.isfinite(intensity).all() and np.ptp(intensity) > 0
-            colors = {
-                "Temperature": "inferno",
-                "Re Ey": "RdBu_r",
-                "Electric field": "magma",
-            }
-            axes.tripcolor(
-                x,
-                y,
-                triangles,
-                intensity,
-                shading="gouraud",
-                cmap=colors.get(quantity, "viridis"),
-            )
-        canvas.draw()
-        image = Image.fromarray(np.asarray(canvas.buffer_rgba())[:, :, :3])
-        buffer = io.BytesIO()
-        image.resize((480, 200), Image.Resampling.LANCZOS).save(
-            buffer, format="WEBP", quality=90
-        )
-        images[name] = (
-            "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
-        )
-        captions[name] = "Mesh" if blank else quantity
-        print(name, captions[name], flush=True)
-
-    Path("src/previews.ts").write_text(
-        "// Generated by previews.py\nexport const previews: Record<string,string> = "
-        + json.dumps(images, indent=2)
-        + ";\nexport const captions: Record<string,string> = "
-        + json.dumps(captions, indent=2)
-        + ";\n"
-    )
+        page = browser.new_page(viewport={"width": 1300, "height": 895})
+        issues = []
+        page.on("pageerror", lambda error, messages=issues: messages.append(str(error)))
+        try:
+            page.goto(f"http://127.0.0.1:{args.port}/?study=" + key)
+            page.get_by_role("button", name="Start run").click(timeout=15000)
+            status = page.locator(".study-run-status").first
+            status.filter(has_text=re.compile("Completed |Failed |Stopped ")).wait_for(timeout=900000)
+            match = re.search(r"Completed (\d+) samples", status.inner_text())
+            if not match:
+                raise ValueError(status.inner_text())
+            if args.check_studies:
+                expected = json.loads(receipt.read_text())["samples"]
+                if int(match[1]) != expected or issues:
+                    raise ValueError(f"{match[0]}, expected {expected}. Browser errors {issues}")
+                print("PASS", key, match[0], flush=True)
+                continue
+            page.mouse.move(1, 1)
+            page.wait_for_timeout(600)
+            area = page.locator(".slot-grid:visible").first
+            if not area.count():
+                area = page.locator(".study-output:visible").first
+            im = Image.open(io.BytesIO(area.screenshot()))
+            im.thumbnail((680, 420), Image.Resampling.LANCZOS)
+            image = folder / (key + ".webp")
+            im.save(image, quality=88)
+            record = dict(dashboard(study, model, image), samples=int(match[1]))
+            image.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
+            print("PASS", key, match[0], flush=True)
+        except Exception as exc:
+            print("FAIL", key, str(exc)[:240], flush=True)
+            errors.append(key)
+        finally:
+            page.close()
+    browser.close()
+if not matched or errors:
+    raise SystemExit("Failed to capture: " + ", ".join(errors or [args.example or "no matching entries"]))

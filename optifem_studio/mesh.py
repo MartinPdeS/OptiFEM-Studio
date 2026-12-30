@@ -1,10 +1,11 @@
-"""3D mesh planning and the OptiFEM 0.17 native membership interface.
+"""3D mesh planning and the OptiFEM native membership interface.
 
 The engine currently exposes overlap masks and exact edge numbering only
 through native bindings. Keep those calls here, outside the study builder.
 """
 
 import numpy as np
+import OptiFEM
 from OptiFEM import FunctionSpace, _native
 from OptiFEM.scattering import _scattering_dofs
 from .builder import _number
@@ -23,7 +24,7 @@ def scattering_size(*, mesh, active, order):
     return count
 
 
-def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources):
+def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources, cache=None):
     """Fit the solids and return the mesh, membership masks, caps and targets.
 
     Geometry and target lengths are in micrometers on the Studio side.
@@ -31,6 +32,19 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     """
     scattering = mode == "scattering"
     sample = _native.Sample(extent * 1e-6, -(extent if scattering else size) * 0.5e-6)
+    features = project.get("featureSizing", False)
+    wall = project.get("wallLayers")
+    scalar = mode in ("heat", "current", "static", "joule")
+    if type(features) is not bool:
+        raise ValueError("Choose automatic feature sizing on or off.")
+    if scalar and (features or wall is not None):
+        if features:
+            sample.feature_sizing(3, float(min(spacing)) * 0.04e-6)
+        if wall is not None:
+            if not isinstance(wall, dict) or wall.get("face") not in {a + side for a in "xyz" for side in ("_min","_max")} or type(wall.get("count")) is not int or not 1 <= wall["count"] <= 12:
+                raise ValueError("Choose a domain face and 1–12 wall layers.")
+            first = _number(value=wall.get("first"),low=1e-9,high=1e4)
+            sample.boundary_layers(wall["face"], first * 1e-6, wall["count"], 1.4)
     planes = [size[2] * 0.5e-6] if layers else []
     # Scale feature targets with the linear resolution relative to Studio's Normal grid.
     normal_count = 216 if scattering else 5 * 5 * 20 if mode == "wave" else 16 * 12 * 10
@@ -39,6 +53,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     base_target = max(spacing) * (1 if mode == "wave" else 0.8)
     targets = []
     caps = {}
+    profiles = []
     for i, s in enumerate(solids):
         name = str(i)
         center = triple(values=s["center"])
@@ -56,7 +71,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         kind = s["kind"]
         requested = _number(value=s.get("meshSize", 0), low=0, high=1e4)
         target = 0
-        if kind == "box" and abs(sine * cosine) > 1e-12:
+        if s.get("revolved"):
+            if kind != "extrusion" or radii[0] != radii[1] or angle:
+                raise ValueError("Revolve a profile around Z with equal X and Y diameters.")
+            sample.add_footprint(name, lower * 1e-6, upper * 1e-6, [])
+            target = min(radii) / 2
+        elif kind == "box" and abs(sine * cosine) > 1e-12:
             sample.add_solid(name, "box", center * 1e-6, radii * 1e-6, rotation)
             target = min(radii) / 2
         elif kind == "box":
@@ -71,10 +91,16 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 if vertices.ndim != 2 or vertices.shape[1] != 2 or not 3 <= len(vertices) <= 32 or not np.all(abs(vertices) <= 0.5):
                     raise ValueError("Use 3–32 polygon vertices in the normalized footprint.")
                 polygon = (center[:2] + (2 * vertices * radii[:2]) @ rotation[:2, :2].T) * 1e-6
+                if lower[2] == -size[2] / 2 and upper[2] == size[2] / 2:
+                    profiles.append(polygon)
             sample.add_footprint(name, lower * 1e-6, upper * 1e-6, polygon)
             caps[i] = (lower[2], upper[2])
             planes.extend(z * 1e-6 for z in caps[i] if abs(z) < size[2] / 2)
             target = min(radii[:2]) / (1 if mode == "wave" else 2)
+            if scalar and features and kind == "cylinder":
+                sag = min(float(min(spacing))*0.04, radii[0]*0.5)
+                chord = 2*np.sqrt(sag*(2*radii[0]-sag))
+                sample.refine_interface(name, chord*1e-6/1.45, 0, chord*1e-6)
         else:
             raise ValueError("Check primitive type and diameters.")
         if scattering and target:
@@ -88,12 +114,96 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         targets.append(float(target))
         if target:
             sample.refine_region(name, target * 1e-6, 0)
+    if (
+        mode == "solid" and project.get("solid", {}).get("freestanding")
+        and profiles and len(profiles) == len(solids) and all(s["op"] == "layer" for s in solids)
+    ):
+        # Sweep a conforming section for through-cut profiles. A sampled volume
+        # can lose narrow ligaments or join opposite sides of a slot.
+        from OptiFEM.core.planar import fill_planar
+
+        limit = budget // (3 * int(grid[2]))
+        pitch = min(*targets, *spacing[:2]) * 1e-6
+        nodes, segments, seeds = {}, set(), {}
+        for i, outline in enumerate(profiles):
+            # A point just inside the first edge works even for concave profiles.
+            edges = np.roll(outline, -1, axis=0) - outline
+            signed = np.sum(outline[:, 0] * edges[:, 1] - outline[:, 1] * edges[:, 0])
+            inward = np.array([-edges[0, 1], edges[0, 0]]) * np.sign(signed)
+            seeds[str(i)] = outline[:2].mean(axis=0) + inward * 1e-5
+            ids = []
+            for start, edge in zip(outline, edges):
+                count = max(1, int(np.ceil(np.linalg.norm(edge) / pitch - 1e-8)))
+                if count > limit or len(nodes) > limit:
+                    raise ValueError("Increase the spacing of the extruded profiles.")
+                for point in start + np.arange(count)[:, None] * edge / count:
+                    key = tuple(np.round(point, 14))
+                    ids.append(nodes.setdefault(key, len(nodes)))
+            segments.update(tuple(sorted(pair)) for pair in zip(ids, ids[1:] + ids[:1]))
+        xy, triangles, labels = fill_planar(
+            points=list(nodes), segments=sorted(segments), regions=seeds, spacing=pitch, max_cells=limit
+        )
+        heights = np.linspace(-size[2] / 2, size[2] / 2, grid[2] + 1) * 1e-6
+        stack = OptiFEM.TetrahedralMesh.extrude(
+            points=xy, triangles=triangles, heights=heights, labels=labels, names=list(seeds)
+        )
+        return FunctionSpace(points=stack.points, cells=stack.cells), 1 << stack.labels, caps, targets
+    if scalar and features and caps:
+        # Keep thin extrusions and gaps between caps resolved in z only.
+        # Subdivide consecutive intervals to avoid extra cuts near shared ends.
+        cuts = np.unique([-size[2]/2, size[2]/2, *(z for pair in caps.values() for z in pair)])
+        for start,end in zip(cuts[:-1],cuts[1:]):
+            if 0 < end-start < 3*spacing[2]:
+                planes.extend((start+(end-start)*i/3)*1e-6 for i in (1,2))
+    if (
+        scalar and features and not wall and caps and len(caps) == len(solids)
+        and all(item["kind"] == "cylinder" for item in solids)
+    ):
+        # A constrained section can be swept through all cap planes with
+        # shared diagonals. Nested or intersecting profiles need Boolean fitting.
+        ends = np.sort([-size[2] / 2, size[2] / 2, *(z * 1e6 for z in planes)])
+        ends = ends[np.r_[True, np.diff(ends) > 64 * np.finfo(float).eps * size[2]]]
+        counts = np.maximum(1, np.ceil(np.diff(ends) / spacing[2] - 1e-10)).astype(int)
+        limit = budget // (3 * int(counts.sum()))
+        if limit < 1:
+            raise ValueError(f"Too many axial layers for the budget of {budget:,} tetrahedra.")
+        centers = np.asarray([item["center"][:2] for item in solids]) * 1e-6
+        radii = np.asarray([item["size"][:2] for item in solids]) * 0.5e-6
+        lateral = float(min(spacing[:2])) * 1e-6
+        # The axial partition and material properties can change without
+        # invalidating the cross section. Retain one per worker.
+        key = (tuple(size[:2]), centers.tobytes(), radii.tobytes(), lateral, tuple(targets))
+        try:
+            if cache is not None and cache.get("sectionKey") == key:
+                section = cache["sectionMesh"]
+                if len(section.cells) > limit:
+                    raise ValueError("Section exceeds the updated budget.")
+            else:
+                section = OptiFEM.inclusion_mesh(
+                    size=size[:2] * 1e-6, centers=centers, radii=radii, spacing=lateral,
+                    targets=np.asarray(targets) * 1e-6, max_triangles=limit,
+                )
+                if cache is not None and section is not None:
+                    cache.update(sectionKey=key, sectionMesh=section)
+        except ValueError as error:
+            if "budget" in str(error).lower():
+                raise ValueError(f"Increase local spacing to stay within {budget:,} tetrahedra.") from error
+            raise
+        if section is not None:
+            heights = np.concatenate([*(np.linspace(a, b, n, endpoint=False) for a,b,n in zip(ends[:-1],ends[1:],counts)), ends[-1:]])
+            stack = OptiFEM.TetrahedralMesh.extrude(points=section.points,triangles=section.cells,heights=heights * 1e-6,labels=section.cell_labels,names=section.region_names)
+            masks = np.left_shift(1, stack.labels) >> 1
+            return FunctionSpace(points=stack.points,cells=stack.cells), masks, caps, targets
     if scattering:
         # Force mesh planes at both ends of each physical axis.
         sample.add_box("physical", -size * 0.5e-6, size * 1e-6)
     try:
-        # Preserve longitudinal PML planes and edge numbering on Maxwell grids.
-        passes = int(mode in ("heat", "current", "static", "joule") and any(targets))
+        # Preserve port grids. Solid smoothing is opt-in and precedes refinement.
+        passes = 0
+        if scalar and (features or any(targets)):
+            passes = 2 if features or caps else 1
+        if mode == "solid" and project.get("solid", {}).get("smooth"):
+            passes = 2
         native, memberships = sample.mesh_memberships(spacing * 1e-6, budget, planes, workers=project.get("workers", 1), passes=passes)
     except OverflowError as error:
         if scattering:

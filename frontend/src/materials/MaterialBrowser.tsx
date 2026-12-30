@@ -1,5 +1,5 @@
 import "./library.css";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Star } from "lucide-react";
 import { Modal } from "../controls";
@@ -85,12 +85,27 @@ export function Library({
 }: {
   study: Study;
   target: string;
-  assign: (entry: Reference) => void;
+  assign: (entry: Reference, selection: Study, elastic: boolean) => void;
   children: ReactNode;
   editor: string;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [page, show] = useState<"Catalog" | "Editor">();
+  const [extra, setExtra] = useState<Reference[]>([]);
+  useEffect(() => {
+    if (page !== "Catalog") return;
+    const controller = new AbortController();
+    fetch("/api/materials", {signal: controller.signal})
+      .then(response => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(setExtra)
+      .catch(() => { if (!controller.signal.aborted) warn("Institutional materials unavailable."); });
+    return () => controller.abort();
+  }, [page]);
+  const [complete, includeAll] = useState("");
+  const [elastic, includeElastic] = useState("");
   const [query, search] = useState("");
   const [compatible, restrict] = useState(true);
   const [chosen, pick] = useState("");
@@ -109,6 +124,8 @@ export function Library({
     search("");
     pick("");
     restrict(true);
+    includeAll("");
+    includeElastic("");
   };
   const button = (
     <button
@@ -124,7 +141,7 @@ export function Library({
   if (!page) return button;
 
   const term = normalize(query);
-  const matches = catalog.filter((item) =>
+  const matches = [...catalog, ...extra].filter((item) =>
     [item.name, item.formula, item.family, item.model ?? ""].some((s) => normalize(s).includes(term)),
   );
   const exact = matches.find((m) => term && (normalize(m.name) === term || normalize(m.formula) === term));
@@ -139,6 +156,13 @@ export function Library({
     );
   if (exact) list.splice(0, 0, ...list.splice(list.indexOf(exact), 1));
   const item = list.find((entry) => entry.name === chosen) ?? list[0];
+  const fields = [...study.fields];
+  if (item) for (const key of ["n","k","sigma","eps"] as const) {
+    if (!fields.includes(key) && !unavailable(item, {...study, fields:[key]})) fields.push(key);
+  }
+  const expanded = fields.length > study.fields.length;
+  const selection = complete === item?.name && expanded ? {...study, fields} : study;
+  const hasElastic = study.structural && item?.young !== undefined && item.poisson !== undefined && item.expansion !== undefined;
   const reason = item ? unavailable(item, study) : "";
   const portal = anchor.current?.closest(".work2,.work3") ?? document.body;
   return (
@@ -161,9 +185,9 @@ export function Library({
               <div className="material-catalog">
                 <div className="catalog-left">
                   <input
-                    type="search"
+                    autoFocus type="search"
                     aria-label="Search materials"
-                    placeholder="Search name or formula"
+                    placeholder="Name, formula or family"
                     value={query}
                     onChange={(e) => {
                       search(e.target.value);
@@ -177,6 +201,8 @@ export function Library({
                         aria-pressed={compatible}
                         onClick={() => {
                           restrict(true);
+    includeAll("");
+    includeElastic("");
                           warn("");
                         }}
                       >
@@ -189,10 +215,11 @@ export function Library({
                           warn("");
                         }}
                       >
-                        All · {catalog.length}
+                        All · {catalog.length + extra.length}
                       </button>
                     </div>
                   )}
+                  {query && <small className="match-count" role="status">{matches.length} found · {eligible.length} suitable for this study</small>}
                   <div className="catalog-list" key={query + compatible}>
                     {!list.length && (
                       <p>
@@ -221,6 +248,16 @@ export function Library({
                           >
                             {entry.name}
                             <small>{entry.formula}</small>
+                            {study.fields.length > 0 && <span className="property-preview">
+                              {study.fields.map(key => {
+                                const range = key === "n" && opticalRange(entry);
+                                if (range && (study.nm < range[0] || study.nm > range[1])) return null;
+                                const value = key === "n" ? sample(entry, study.nm)?.n : entry[key];
+                                if (value == null || !Number.isFinite(value)) return null;
+                                const [symbol, unit] = {n:["n", ""], k:["k", " W/(m·K)"], sigma:["σ", " S/m"], eps:["εᵣ", ""]}[key];
+                                return <span key={key}>{symbol} {Number(value.toPrecision(4))}{unit}</span>;
+                              })}
+                            </span>}
                           </button>
                         </div>
                       );
@@ -265,6 +302,7 @@ export function Library({
                           </details>
                         )
                       )}
+                      {item.alpha !== undefined && item.alpha !== 0 && <TemperatureCurve slope={item.alpha} property="Resistivity"/>}
                       {item.n !== undefined && (
                         <div>
                           Refractive index <b>{item.n}</b>
@@ -273,6 +311,14 @@ export function Library({
                       {(
                         [
                           ["k", "Thermal conductivity", "W/m K"],
+                          ["rho", "Density", "kg/m³"],
+                          ["cp", "Specific heat", "J/kg/K"],
+                          ["young", "Young’s modulus [100]", "Pa"],
+                          ["poisson", "Poisson ratio [100]", ""],
+                          ["expansion", "Thermal expansion", "1/K"],
+                          ["c11", "Cubic C₁₁", "Pa"],
+                          ["c12", "Cubic C₁₂", "Pa"],
+                          ["c44", "Cubic C₄₄", "Pa"],
                           ["capacity", "Volumetric heat capacity", "J/m³/K"],
                           ["sigma", "Electrical conductivity", "S/m"],
                           ["alpha", "Resistivity slope", "1/K"],
@@ -294,6 +340,13 @@ export function Library({
                         {item.model ? "Lossless optical fit." : item.spectrum ? "Measured n and κ." : ""}{" "}
                         {item.family === "Semiconductors" ? "Electrical conductivity depends on doping." : ""}
                       </p>
+                      {item.tensor && <p>Optical εᵣ tensor {item.tensor.map(row=> "["+row.join(", ")+"]").join(" ")}</p>}
+                      {item.stiffnessFit && <p>Cubic stiffness at 300 K. Python fit available for {item.stiffnessFit.openRange[0]} K &lt; T &lt; {item.stiffnessFit.openRange[1]} K.</p>}
+                      {item.note && <p>{item.note}</p>}
+                      {item.temperature && <p>Reference temperature {item.temperature} K</p>}
+                      {Object.entries(item.tables ?? {}).map(([key,rows]) =>
+                        <p key={key}>{key} interpolated over {rows[0][0]}–{rows.at(-1)![0]} K</p>)}
+                      {item.uncertainty && <p>Absolute uncertainties in SI {Object.entries(item.uncertainty).map(([key,value]) => key + " ± " + value).join(", ")}</p>}
                       {Object.keys(item.sources).length > 0 && (
                         <details>
                           <summary>Sources</summary>
@@ -309,18 +362,20 @@ export function Library({
                     </div>
                     <div
                       className="catalog-action"
-                      data-help="Update the active physics only. Heat transfer replaces conductivity and heat capacity and clears custom thermal slopes. Current replaces conductivity and resistivity slope. Region sources stay in place."
+                      data-help="By default, update the active physics. Heat transfer replaces conductivity and heat capacity and clears custom thermal slopes. Current replaces conductivity and resistivity slope. Region sources stay in place."
                     >
+                      {!reason && expanded && <label><input type="checkbox" checked={complete === item.name} onChange={event=>includeAll(event.target.checked ? item.name : "")}/>Include other compatible properties</label>}
+                      {!reason && hasElastic && <label><input type="checkbox" checked={elastic === item.name} onChange={event=>includeElastic(event.target.checked ? item.name : "")}/>Use uniform elasticity and expansion for the entire domain (isotropic approximation)</label>}
                       {error && <p role="alert">{error}</p>}
                       {reason ? (
                         <p className="warn">{reason}</p>
                       ) : (
                         <small>
                           Update{" "}
-                          {study.fields
+                          {selection.fields
                             .map((field) => ({ n: "optical", k: "thermal", sigma: "DC", eps: "electrostatic" })[field])
                             .join(" and ")}{" "}
-                          properties only.
+                          properties.
                         </small>
                       )}
                       <button
@@ -328,7 +383,7 @@ export function Library({
                         disabled={!!reason}
                         onClick={() => {
                           try {
-                            assign(item);
+                            assign(item, selection, !!hasElastic && elastic === item.name);
                             close();
                           } catch (e) {
                             warn((e as Error).message);
@@ -347,4 +402,26 @@ export function Library({
         )}
     </>
   );
+}
+
+
+export function TemperatureCurve({slope,property}:{slope:number;property:string}) {
+  const [fraction,inspect] = useState(0.5);
+  const span = Math.min(20,0.5/Math.abs(slope));
+  const delta = span*(2*fraction-1);
+  const rise = Math.sign(slope)*24;
+  return <figure className="temperature-curve" data-help="Linear material model near 293.15 K. Values are relative to the reference temperature. The preview does not establish a valid operating range.">
+    <figcaption>{property} · {(293.15+delta).toFixed(2)} K · {(100*(1+slope*delta)).toFixed(2)}%</figcaption>
+    <svg viewBox="0 0 280 90" role="img" aria-label={property+" relative to 293.15 K"}
+      onPointerLeave={()=>inspect(.5)} onPointerMove={event=>{
+        const bounds=event.currentTarget.getBoundingClientRect();
+        inspect(Math.max(0,Math.min(1,((event.clientX-bounds.left)*280/bounds.width-32)/216)));
+      }}>
+      <path d="M32 36H248M140 4V68" stroke="var(--line)"/>
+      <path d={`M32 ${36+rise} L248 ${36-rise}`} stroke="var(--accent)" strokeWidth="2"/>
+      <circle cx={32+216*fraction} cy={36-rise*(2*fraction-1)} r="4" fill="var(--accent)"/>
+      <text x="32" y="82">{(293.15-span).toFixed(2)} K</text>
+      <text x="248" y="82" textAnchor="end">{(293.15+span).toFixed(2)} K</text>
+    </svg>
+  </figure>;
 }

@@ -1,0 +1,173 @@
+name: Microwave interference shield
+category: Maxwell
+description: Two lossy sheets enclose a foam spacer. Compare reflection, absorption
+  and transmission around a 10 mm free-space wavelength.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+model:
+  project_format_version: 3
+  name: Microwave interference shield
+  size_micrometers:
+  - 2000
+  - 2000
+  - 9000
+  grid:
+  - 3
+  - 3
+  - 27
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Foam spacer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 2000
+    - 2000
+    - 2000
+    operation: layer
+    material:
+      refractive_index: 1.08
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Front sheet
+    center_micrometers:
+    - 0
+    - 0
+    - -1500
+    size_micrometers:
+    - 2000
+    - 2000
+    - 1000
+    operation: layer
+    material:
+      refractive_index: 2.6
+      loss: 0.55
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Back sheet
+    center_micrometers:
+    - 0
+    - 0
+    - 1500
+    size_micrometers:
+    - 2000
+    - 2000
+    - 1000
+    operation: layer
+    material:
+      refractive_index: 2.6
+      loss: 0.55
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 10000
+schema_version: 2
+catalog_order: 251
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: '|E|'
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Thermal
+      direction:
+      - 0.5
+      - -1
+      - 0.48
+      up: x
+      zoom: 1.48
+      opacity: 0.19
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  metrics:
+  - name: Transmission
+    expected: 0.043
+    tolerance: 0.001
+  - name: Reflection
+    expected: 0.5093
+    tolerance: 0.003
+studies:
+- id: shield-band
+  hint: Find the lowest transmission. How much power returns to the source at that
+    wavelength?
+  order: 66
+  plan:
+    version: 1
+    title: Microwave shielding band
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 8000
+      high: 14000
+      count: 7
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: '|E|'
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid
+thumbnail_motion: rotate

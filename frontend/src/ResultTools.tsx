@@ -1,10 +1,12 @@
+import { AnalysisTabs } from "../vendor/scientific-studio/components";
+import { fieldRange } from "./fieldScale";
 import { formatQuantity } from "./quantities";
 import { useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
 import { numeric, triangleArea, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
 export function sampleAt(host: Element, text = "", value?: number, position?: number[]) {
-  host.closest(".work2,.work3")?.dispatchEvent(
+  host.closest(".work2,.work3,.study-builder")?.dispatchEvent(
     new CustomEvent("field-sample", {
       detail: { text, value, position },
     }),
@@ -49,13 +51,7 @@ export function AnalysisDrawer({
   const visible = Object.keys(panels).filter((key) => panels[key]);
   return (
     <section className="results-drawer">
-      <nav aria-label="Measurements">
-        {visible.map((key) => (
-          <button key={key} aria-expanded={key === active} onClick={() => select(key === active ? "" : key)}>
-            {key}
-          </button>
-        ))}
-      </nav>
+      <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>
       {visible.includes(active) && (
         <div className="drawer-body" key={active}>
           {panels[active]}
@@ -97,7 +93,8 @@ export function MeasurementSummary({
     }
     const rows = [["Mean", formatQuantity(sum / weight, field.unit, 5)]];
     if (field.name === "Temperature" || field.name === "Potential") {
-      const span = Math.max(...field.values) - Math.min(...field.values);
+      const [low, high] = fieldRange(field.values);
+      const span = high - low;
       rows.push([
         field.name === "Temperature" ? "Temperature span" : "Potential span",
         formatQuantity(span, field.unit, 5),
@@ -118,4 +115,23 @@ export function MeasurementSummary({
       ))}
     </div>
   );
+}
+
+
+export function ConvergenceHistory({study}: {study: NonNullable<Result["refinement"]>}) {
+  const scale = Math.max(study.tolerance,...study.history.map(row=>row.change ?? 0));
+  return <section className="convergence-history">
+    <div className="spread"><strong>{study.quantity}</strong><span>{study.reason} · target {study.tolerance}%</span></div>
+    {study.history.map((row,index)=><div className="refinement-row" key={index}>
+      <span>{row.step}</span><span>{row.elements.toLocaleString("en-US")} elements</span>
+      <b>{numeric(row.value,7)}</b>
+      <div className="change-scale">
+        <span style={{width:100*(row.change ?? 0)/scale+"%"}}/>
+        <i style={{left:100*study.tolerance/scale+"%"}}/>
+      </div>
+      <span>{row.change == null ? "—" : numeric(row.change,3)+"%"}</span>
+    </div>)}
+    <small>{study.criterion} · vertical line marks the target</small>
+    {study.temporal?.map(row=><div key={row.steps}>Time check · {row.steps} steps · {numeric(row.change,3)}%</div>)}
+  </section>;
 }

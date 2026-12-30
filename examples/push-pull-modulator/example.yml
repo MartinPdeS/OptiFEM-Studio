@@ -1,0 +1,129 @@
+name: Push-pull modulator
+category: Coupled
+description: Reverse the bias on rails with opposite Pockels signs.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_motion: directions
+thumbnail_caption: "Electric field"
+model:
+  project_format_version: 2
+  name: Push-pull modulator
+  width_micrometers: 3.2
+  height_micrometers: 2
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: rectangle
+    center_x_micrometers: -0.57
+    center_y_micrometers: 0
+    width_micrometers: 0.8
+    height_micrometers: 0.4
+    points: []
+    operation: layer
+    name: Positive domain
+    material:
+      refractive_index: 2.2
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 28
+      electrical_conductivity: 25
+      pockels_coefficient: 30
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: 0.57
+    center_y_micrometers: 0
+    width_micrometers: 0.8
+    height_micrometers: 0.4
+    points: []
+    operation: layer
+    name: Negative domain
+    material:
+      refractive_index: 2.2
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 28
+      electrical_conductivity: 25
+      pockels_coefficient: -30
+      volumetric_heat_source: 0
+  physics:
+    optical: true
+    heat: false
+    electric: static
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 8
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 24
+    order: 2
+    count: 2
+    target: 1.95
+    wavelength_nanometers: 1550
+schema_version: 2
+catalog_order: 43
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies:
+- id: bias-symmetry
+  hint: Compare the first mode at 33 opposite and zero bias settings.
+  order: 17
+  plan:
+    version: 1
+    title: Push-pull voltage symmetry
+    method: Sweep
+    axes:
+    - key: Left voltage
+      low: -8
+      high: 8
+      count: 33
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors: []
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12

@@ -1,0 +1,75 @@
+name: Conducting via
+category: Electrical
+description: Follow current through a vertical conducting channel.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "Potential"
+model:
+  project_format_version: 3
+  name: Conducting via
+  size_micrometers:
+  - 4
+  - 3
+  - 2
+  grid:
+  - 24
+  - 18
+  - 16
+  physics: current
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: cylinder
+    name: Cylinder
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 1
+    - 1
+    - 2
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: z
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 79
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.42
+      field: Potential
+      display: Surface
+      axis: 2
+      position: 0.5
+      palette: Ocean
+      direction: [0.5, -1, 0.62]
+      up: z
+      zoom: 1.33
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

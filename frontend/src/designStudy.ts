@@ -60,3 +60,27 @@ export function nextDesign(bounds: number[][], samples: {x:number;y:number}[], b
   }
   return [];
 }
+
+export function designCases(x:number,y:number,offsets:number[]) {
+  const cases=[[x,y]];
+  if (offsets.some(Boolean)) {
+    for(const dx of offsets[0]?[-offsets[0],offsets[0]]:[0])
+      for(const dy of offsets[1]?[-offsets[1],offsets[1]]:[0]) cases.push([x+dx,y+dy]);
+  }
+  return cases;
+}
+
+export function scoreDesign(cases:Record<string,number>[],key:string,goal:string,target:number) {
+  const values=cases.map(row=>row[key]);
+  if(goal==="Target")return Math.max(...values.map(v=>Math.abs(v-target)));
+  return goal==="Maximize"?Math.min(...values):Math.max(...values);
+}
+
+
+export function sampledOptimum(values:number[],maximize:boolean,robust:boolean) {
+  if(values.length<(robust?4:2) || !values.every(Number.isFinite)) throw Error("Choose enough samples and a finite objective at every setting.");
+  const scores = values.map((v,i)=>!robust?v:i===0 || i===values.length-1 ? null :
+    (maximize?Math.min:Math.max)(values[i-1],v,values[i+1]));
+  const {available}=rankDesigns(scores.map(v=>v??NaN),maximize,[],false,0);
+  return {scores,best:available[0]};
+}

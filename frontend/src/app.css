@@ -1,38 +1,6 @@
 :root {
-  color-scheme: dark;
-  --base: #0d1219;
-  --panel: #171d26;
-  --raised: #212933;
-  --ink: #e0e7f0;
-  --mute: #9baabc;
-  --axis: #68798e;
-  --line: #2a3442;
-  --blue: #79bfff;
-  --tint: #233c56;
-  --grid: #1c2938;
-  --area: #0e151f;
-  --left: 246px;
-  --right: 296px;
-  font:
-    13px -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Arial,
-    sans-serif;
-}
-.light {
-  color-scheme: light;
-  --base: #e9edf2;
-  --panel: #fafbfc;
-  --raised: #eef2f6;
-  --ink: #18283d;
-  --mute: #52647a;
-  --axis: #718098;
-  --line: #d5dde6;
-  --blue: #065fae;
-  --tint: #dcecff;
-  --grid: #e6edf4;
-  --area: white;
+  --left: 324px;
+  --right: 314px;
 }
 * {
   box-sizing: border-box;
@@ -113,18 +81,13 @@ button.active {
   background: var(--tint);
   color: var(--blue);
 }
-button.primary,
-.stop {
-  background: #176cd2;
-  color: white;
-  font-weight: 550;
+button.primary, .stop {
   padding: 0 15px;
-}
-button.primary:hover:not(:disabled) {
-  background: #197beb;
 }
 .stop {
   background: #b44939;
+  color:white;
+  font-weight:550;
 }
 .lucide {
   width: 16px;
@@ -211,24 +174,9 @@ main {
 .right-off {
   --right: 0px;
 }
-.left-off nav,
+.left-off .model2 nav,
 .right-off aside {
   visibility: hidden;
-}
-.splitter {
-  position: relative;
-  background: var(--line);
-  z-index: 2;
-  cursor: col-resize;
-  touch-action: none;
-}
-.splitter:after {
-  content: "";
-  position: absolute;
-  inset: 0 -3px;
-}
-.splitter:hover {
-  background: var(--blue);
 }
 .dock {
   overflow: auto;
@@ -328,7 +276,6 @@ canvas {
   outline: none !important;
 }
 .coords,
-.welcome,
 .placeholder {
   position: absolute;
   pointer-events: none;
@@ -341,7 +288,6 @@ canvas {
     monospace;
   background: var(--area);
 }
-.welcome,
 .placeholder {
   left: 50%;
   top: 48%;
@@ -349,43 +295,12 @@ canvas {
   text-align: center;
   white-space: nowrap;
 }
-.welcome {
-  background: var(--area);
-  box-shadow: 0 0 36px 22px var(--area);
-}
 h1,
 h2 {
   font-size: 19px;
   font-weight: 560;
   letter-spacing: -0.4px;
   margin: 0;
-}
-.welcome p {
-  font-size: 13px;
-  margin: 7px 0 19px;
-}
-.welcome button {
-  pointer-events: auto;
-  height: 34px;
-}
-.alert {
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  padding: 10px 15px;
-  border-radius: 6px;
-  bottom: 24px;
-  box-shadow: 0 6px 22px #0003;
-}
-.alert {
-  position: fixed;
-  bottom: 52px;
-  white-space: normal;
-  height: auto;
-  color: var(--ink);
-  border-color: #e68757;
-  z-index: 5;
 }
 .under,
 footer {
@@ -561,7 +476,6 @@ dialog::backdrop {
     padding: 0 6px;
   }
   .bar:not(.studio-bar) span,
-  .splitter,
   .panel-toggle,
   .steps svg,
   .empty,
@@ -602,9 +516,6 @@ dialog::backdrop {
   footer {
     position: sticky;
     bottom: 0;
-  }
-  .alert {
-    width: 90vw;
   }
 }
 .bar {
@@ -746,25 +657,6 @@ dialog::backdrop {
 .tools .select {
   margin-right: 5px;
 }
-.welcome {
-  width: min(440px, 81%);
-  top: 49%;
-  white-space: normal;
-}
-.welcome h1 {
-  font-size: 23px;
-}
-.welcome .row {
-  justify-content: center;
-  gap: 10px;
-}
-.featured {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
-}
-.featured button,
 .model {
   display: flex;
   flex-direction: column;
@@ -782,20 +674,12 @@ dialog::backdrop {
     border-color 0.15s,
     background 0.15s;
 }
-.featured button {
-  font-size: 12px;
-  font-weight: 500;
-  text-align: center;
-  padding-bottom: 9px;
-}
-.featured img,
 .model img {
   display: block;
   width: 100%;
   aspect-ratio: 2.4;
   object-fit: cover;
 }
-.featured button:hover:not(:disabled),
 .model:hover:not(:disabled) {
   border-color: var(--blue);
   background: var(--raised);
@@ -917,20 +801,6 @@ dialog:has(.gallery) {
 .viewport {
   container-type: size;
 }
-@container (max-width:500px) or (max-height:420px) {
-  .featured {
-    display: none;
-  }
-  .welcome h1 {
-    font-size: 18px;
-  }
-  .welcome .row {
-    flex-wrap: wrap;
-  }
-  .welcome p {
-    font-size: 12px;
-  }
-}
 @media (max-width: 1000px) {
   .bar button {
     padding: 0 6px;
@@ -993,7 +863,7 @@ dialog:has(.gallery) {
   .model strong {
     padding: 0 10px;
   }
-  .left-off nav,
+  .left-off .model2 nav,
   .right-off aside {
     visibility: visible;
   }
@@ -1021,12 +891,33 @@ dialog:has(.gallery) {
   .tree {
     display: flex;
   }
-  .welcome {
-    width: 90%;
-  }
 }
 @media (max-width: 370px) {
   .steps button {
     padding: 0 5px;
   }
 }
+
+dialog:has(.mini-app){max-width:96vw;max-height:94dvh;overflow:hidden}
+dialog .modal:has(.mini-app){width:min(540px,94vw);padding:20px;display:flex;flex-direction:column;max-height:92dvh}
+dialog .modal:has(.mini-app) header{flex:none}
+.mini-app{display:flex;flex-direction:column;gap:10px;overflow:auto;min-width:0;width:100%;padding-right:7px}
+.mini-app>*{flex:none;min-width:0}
+.mini-app .metric{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:29px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mini-app .metric b{white-space:nowrap;color:var(--ink)}
+.mini-app .metric span{color:var(--mute)}
+.mini-app fieldset>label{display:flex;justify-content:space-between;width:100%;align-items:center}
+.mini-app fieldset>label>div{max-width:50%}
+.mini-app fieldset input{width:100%}
+.mini-app>div>label{display:flex;align-items:center;gap:10px;min-height:32px}
+.mini-app small{margin-left:auto;color:var(--mute)}
+.mini-app fieldset{margin:0;padding:0;border:none}
+.mini-app>input,.mini-bounds>input{width:100%;padding:9px;background:var(--base);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.mini-bounds{display:grid;gap:6px;padding:12px;background:var(--raised);border-radius:8px}
+.mini-app .mini-actions{position:sticky;bottom:0;background:var(--panel);display:flex;gap:10px;justify-content:flex-end;padding:10px 0}
+.mini-app [role=alert]{color:#ff9944}
+
+.compose-figure{padding:10px 0;border-bottom:1px solid var(--line)}
+.compose-figure .spread{display:flex;align-items:center;gap:8px;margin:6px 0}
+.compose-figure input{min-width:0;flex:1}
+.compose-figure img{max-height:54px;object-fit:contain}

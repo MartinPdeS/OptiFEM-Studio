@@ -1,0 +1,227 @@
+name: Asymmetric metasurface
+category: Maxwell
+description: Restore equal bar lengths in a 2 × 2 dimer array and compare the near
+  field.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Power redistribution
+thumbnail_motion: redistribution
+model:
+  project_format_version: 3
+  name: Asymmetric metasurface
+  size_micrometers:
+  - 0.48
+  - 0.48
+  - 0.4
+  grid:
+  - 12
+  - 12
+  - 10
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Long bar 1
+    center_micrometers:
+    - -0.2
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Short bar 2
+    center_micrometers:
+    - -0.08
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.12
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - bar
+    - ''
+  - kind: box
+    name: Long bar 3
+    center_micrometers:
+    - -0.2
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Short bar 4
+    center_micrometers:
+    - -0.08
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.12
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - bar
+    - ''
+  - kind: box
+    name: Long bar 5
+    center_micrometers:
+    - 0.08
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Short bar 6
+    center_micrometers:
+    - 0.2
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.12
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - bar
+    - ''
+  - kind: box
+    name: Long bar 7
+    center_micrometers:
+    - 0.08
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Short bar 8
+    center_micrometers:
+    - 0.2
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.08
+    - 0.12
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - bar
+    - ''
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  parameters: bar = 120 nm
+  wavelength_micrometers: 1.2
+schema_version: 2
+catalog_order: 58
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.28
+      field: '|E|'
+      display: Wavefield
+      line_width: 150
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      engine_commit:
+        description: Optional full OptiFEM commit SHA for paired development wheel checks
+        required: false
+        type: string
   workflow_call:
 
 permissions:
@@ -12,12 +17,20 @@ permissions:
 
 jobs:
   wheel:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,28 +44,30 @@ jobs:
           python -m twine check --strict dist/*
       - name: Install the matching engine wheel
         timeout-minutes: 50
+        env:
+          ENGINE_COMMIT: ${{ github.event.inputs.engine_commit }}
         run: |
           engine=$(python -c 'import tomllib; print(next(dep for dep in tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"] if dep.startswith("OptiFEM>")))')
+          minimum=$(python -c 'from packaging.requirements import Requirement; import sys; print(next(s.version for s in Requirement(sys.argv[1]).specifier if s.operator == ">="))' "$engine")
           if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
-            # Exercise the supported minimum even before its wheels reach PyPI.
-            minimum=$(python -c 'from packaging.requirements import Requirement; import sys; print(next(s.version for s in Requirement(sys.argv[1]).specifier if s.operator == ">="))' "$engine")
+            if [[ -n "$ENGINE_COMMIT" ]]; then
+              [[ "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Use a full lowercase commit SHA"; exit 1; }
+              revision="$ENGINE_COMMIT"
+            else
+              # Exercise the supported minimum even before its wheels reach PyPI.
+              revision="v$minimum"
+            fi
             python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/engine" \
-              "git+https://github.com/MartinPdeS/OptiFEM.git@v$minimum"
+              "git+https://github.com/MartinPdeS/OptiFEM.git@$revision"
             python -m pip install --no-deps --no-index --find-links "$RUNNER_TEMP/engine" "$engine"
             exit 0
           fi
 
-          # A Studio release must be installable with a published binary.
-          for attempt in {1..46}; do
-            if python -m pip install --no-deps --only-binary=:all: --no-cache-dir "$engine"; then
-              exit 0
-            fi
-            sleep 60
-          done
-          echo "::error::No published wheel for $engine. Check the OptiFEM PyPI release."
-          exit 1
+          bash tools/install_engine.sh
+          # A newer compatible wheel can hide an unsupported declared minimum.
+          python -m pip install --only-binary=:all: --no-deps "OptiFEM==$minimum"
       - name: Install built wheel and checks
-        run: python -m pip install dist/*.whl pytest httpx scipy
+        run: python -m pip install dist/*.whl pytest httpx scipy "h5py>=3.10" "PyYAML>=6,<7"
       - name: Check the installed wheel
         run: |
           python -m pip check
@@ -60,6 +75,16 @@ jobs:
           OptiFEM-Studio --help
           python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
       - run: python tools/check_examples.py
+      - name: Solve all gallery defaults
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: python tools/check_catalog.py
+      - name: Run packaged studies and verify sample counts
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install "playwright>=1.45" "Pillow>=10"
+          python -m playwright install --with-deps chromium
+          python "$GITHUB_WORKSPACE/tools/render_gallery.py" --check-studies
       - name: Check release documentation with the installed wheel
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

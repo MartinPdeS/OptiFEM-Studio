@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "OptiFEM-Studio"
-version = "0.11.0"
+version = "0.42.2"
 description = "Local browser workspace for optical and multiphysics simulations with OptiFEM"
 readme = "README.rst"
 requires-python = ">=3.12"
@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Martin Poinsinet de Sivry-Houle"}]
 dependencies = [
-  "OptiFEM>=0.18.0,<0.19",
+  "OptiFEM>=0.39.2,<0.40",
   "numpy>=1.26",
   "psutil>=5.9",
   "fastapi>=0.115,<1",
@@ -24,9 +24,12 @@ dependencies = [
 OptiFEM-Studio = "optifem_studio.studio:main"
 
 [project.optional-dependencies]
-testing = ["pytest-cov>=6", "scipy>=1.12", "pytest>=8", "httpx>=0.27,<1", "playwright>=1.45"]
+results = ["h5py>=3.10", "scipy>=1.12"]
+materials = ["PyOptik>=3.5,<4"]
+packaging = ["pyinstaller>=6.12"]
+testing = ["pytest-cov>=6", "PyYAML>=6,<7", "h5py>=3.10", "scipy>=1.12", "pytest>=8", "httpx>=0.27,<1", "playwright>=1.45"]
 documentation = ["MartinPdeS-docs>=0.11.0,<0.12"]
-previews = ["matplotlib>=3.8", "Pillow>=10"]
+previews = ["matplotlib>=3.8", "Pillow>=10", "PyYAML>=6,<7"]
 
 [project.urls]
 Documentation = "https://martinpdes.github.io/OptiFEM-Studio/docs/latest/"
@@ -37,11 +40,11 @@ Issues = "https://github.com/MartinPdeS/OptiFEM-Studio/issues"
 packages = ["optifem_studio"]
 
 [tool.setuptools.package-data]
-optifem_studio = ["assets/*"]
+optifem_studio = ["assets/*", "assets/gallery/*", "materials.json", "limits.json", "archive.json"]
 
 [dependency-groups]
 readme = ["martinpdes-maintenance==0.2.9"]
-dev = ["martinpdes-maintenance[lint,packaging]==0.2.9"]
+dev = ["martinpdes-maintenance[lint,packaging]==0.2.9", "PyYAML>=6,<7"]
 
 [tool.mps-maintenance]
 version-file = "optifem_studio/_version.py"

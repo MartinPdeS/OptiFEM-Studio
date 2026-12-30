@@ -1,12 +1,15 @@
-"""Compile declarative steady scalar equations into OptiFEM weak forms."""
+"""Compile declarative steady and transient scalar equations into OptiFEM weak forms."""
 
 import re
 import numpy as np
 import OptiFEM as fem
 from .builder import _number
+from .limits import EQUATION_MAX
+from .field_graph import solve_graph
+from ._resources import available_memory, scalar_capacity, working_memory
 
 
-def solve_equations(*, space, labels, equations, progress=None):
+def solve_equations(*, space, labels, equations, progress=None, memory=None, history=None):
     """Solve coupled diffusion, reaction and transport on a shared linear mesh.
 
     Parameters
@@ -16,7 +19,11 @@ def solve_equations(*, space, labels, equations, progress=None):
     labels : array_like
         Material index per cell, zero for the background.
     equations : list of dict
-        One to four scalar fields with SI coefficients and Cartesian face data.
+        One to eight scalar fields with SI coefficients and Cartesian face data.
+    memory : int, optional
+        Per-job budget in MiB.
+    history : list, optional
+        Collect the constrained initial state and each transient field by node.
     progress : callable, optional
         Receives solver stages.
 
@@ -25,8 +32,8 @@ def solve_equations(*, space, labels, equations, progress=None):
     tuple
         Named nodal values, volume means and projected relative residual.
     """
-    if not isinstance(equations, list) or not 1 <= len(equations) <= 4:
-        raise ValueError("Define one to four equations.")
+    if not isinstance(equations, list) or not 1 <= len(equations) <= EQUATION_MAX:
+        raise ValueError(f"Define 1–{EQUATION_MAX} equations.")
     dimension = space.points.shape[1]
     names = []
     for row in equations:
@@ -40,12 +47,26 @@ def solve_equations(*, space, labels, equations, progress=None):
         names.append(row["name"])
     if len(set(names)) != len(names):
         raise ValueError("Each dependent variable needs a unique name.")
-    if len(names) * len(space.points) > 40000:
-        raise ValueError("Reduce the grid to at most 40,000 custom scalar unknowns.")
+    if memory is None:
+        memory = working_memory(available_memory()[0], 40)
+    nodes = scalar_capacity(memory, len(names), dimension)
+    if len(space.points) > nodes:
+        raise ValueError(f"Custom scalar RAM budget of {memory:,} MiB allows approximately {nodes*len(names):,} unknowns for {len(names)} fields.")
     if progress:
         progress(stage="Assembling weak forms")
     mixed = fem.MixedSpace(space=space, fields=dict.fromkeys(names, 1))
     blocks, sources, fixed = {}, {}, {}
+    timing = equations[0].get("evolution")
+    if timing is not None:
+        if not isinstance(timing, dict) or set(timing) != {"duration", "steps"}:
+            raise ValueError("Set the integration duration and time steps.")
+        duration = _number(value=timing["duration"], low=1e-15, high=1e12)
+        steps = timing["steps"]
+        if type(steps) is not int or not 1 <= steps <= 200 or steps * mixed.size > 1500000:
+            raise ValueError("Use 1–200 steps and at most 1.5 million field samples.")
+    if any("evolution" in row for row in equations[1:]):
+        raise ValueError("Use one shared time interval on the first field.")
+    masses = {}
     surface = np.zeros(mixed.size)
     facets = space.boundary_facets
     vertices = space.points[facets]
@@ -65,6 +86,8 @@ def solve_equations(*, space, labels, equations, progress=None):
             for region, item in regions.items():
                 values[np.asarray(labels) == int(region)] = _number(value=item[key], low=lower)
             coefficients[key] = values
+        if timing is not None:
+            masses[name, name] = space.mass(coefficient=_number(value=row.get("storage", 1), low=1e-30))
         sources[name] = coefficients["source"]
         matrix = space.stiffness(coefficient=coefficients["diffusion"]) + space.mass(coefficient=coefficients["reaction"])
         velocity = [_number(value=v) for v in row["drift"]]
@@ -73,25 +96,34 @@ def solve_equations(*, space, labels, equations, progress=None):
         if any(velocity):
             matrix = matrix + fem.AffineElements(space=space).advection(velocity=velocity)
         blocks[name, name] = matrix
-        if not isinstance(row["coupling"], list) or len(row["coupling"]) != len(names):
-            raise ValueError("Coupling width must match the field count.")
-        for other, value in zip(names, row["coupling"]):
-            if _number(value=value):
-                if other == name:
-                    raise ValueError("Use reaction for the diagonal term.")
-                blocks[name, other] = space.mass(coefficient=value)
+        overrides = {int(key): item["coupling"] for key, item in regions.items() if "coupling" in item}
+        for links in [row["coupling"], *overrides.values()]:
+            if not isinstance(links, list) or len(links) != len(names):
+                raise ValueError("Coupling width must match the field count.")
+            if _number(value=links[index]):
+                raise ValueError("Use reaction for the diagonal term.")
+        coupled = False
+        for column, other in enumerate(names):
+            if other == name:
+                continue
+            values = np.full(len(labels), _number(value=row["coupling"][column]), dtype=float)
+            for region, links in overrides.items():
+                values[np.asarray(labels) == region] = _number(value=links[column])
+            if np.any(values):
+                coupled = True
+                blocks[name, other] = space.mass(coefficient=values)
         if (
-            not any(row["coupling"])
+            timing is None and not coupled
             and not np.any(coefficients["reaction"])
             and isinstance(row["faces"], list)
-            and not any(isinstance(c, dict) and c.get("kind") == "fixed" for c in row["faces"])
+            and not any(isinstance(c, dict) and c.get("kind") in ("fixed", "exchange") for c in row["faces"])
         ):
             raise ValueError("Add a reference boundary or reaction for " + name)
         dofs = mixed.dofs(field=name)
         if not isinstance(row["faces"], list) or len(row["faces"]) != 2 * dimension:
             raise ValueError("Set conditions for every outer face.")
         for face, condition in enumerate(row["faces"]):
-            if not isinstance(condition, dict) or condition.get("kind") not in ("fixed", "flux"):
+            if not isinstance(condition, dict) or condition.get("kind") not in ("fixed", "flux", "exchange"):
                 raise ValueError("Choose fixed value or outward normal derivative times diffusivity.")
             axis = face // 2
             coord = space.points[:, axis]
@@ -102,13 +134,61 @@ def solve_equations(*, space, labels, equations, progress=None):
                 for node in dofs[np.unique(facets[mask])]:
                     if fixed.setdefault(node, value) != value:
                         raise ValueError(f"Conflicting prescribed values on {name} at a shared corner.")
+            elif condition["kind"] == "exchange":
+                coefficient = _number(value=condition.get("transfer"), low=1e-30)
+                blocks[name, name] = blocks[name, name] + space.boundary_mass(coefficient=mask * coefficient)
+                surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * (value * coefficient))
             elif value:
                 surface[dofs] += space.integral_weights(boundary=True, coefficient=mask * value)
     if progress:
         progress(stage="Solving coupled equations")
-    system = fem.ConstrainedSystem(matrix=mixed.assemble(blocks=blocks), dofs=list(fixed), values=list(fixed.values()))
-    result = system.solve(rhs=mixed.load(sources=sources) + surface)
+    problem=dict(dofs=list(fixed),values=list(fixed.values()))
+    operator=mixed.assemble(blocks=blocks)
+    load=mixed.load(sources=sources)+surface
+    nonlinear = any(row.get("expression") for row in equations)
+    iterative = "iteration" in equations[0]
+    if any("iteration" in row for row in equations[1:]) or (iterative and (timing or nonlinear or len(names) < 2)):
+        raise ValueError("Set iteration on the first field of a steady linear multi-field model.")
+    if timing is not None:
+        problem["mass"] = mixed.assemble(blocks=masses)
+    if nonlinear:
+        if any(row["unit"]!="1" for row in equations):
+            raise ValueError("Use unit 1 for dimensionless nonlinear fields.")
+        rates={f"k{i+1}":_number(value=row.get("rate",1)) for i,row in enumerate(equations)}
+        reactions={row["name"]:row.get("expression") or "0*k1" for row in equations}
+        system=fem.reaction_system(mesh=space,operator=operator,reactions=reactions,rates=rates,load=load,rtol=1e-10,**problem)
+    elif timing is not None:
+        system = fem.PDEProblem(operator=operator, load=load, **problem)
+    extra = []
+    if iterative:
+        values, relative, count, defect = solve_graph(
+            equations=equations, mixed=mixed, blocks=blocks, load=load, fixed=fixed, operator=operator, progress=progress
+        )
+        extra = [["Field iterations", count], ["Worst normalized field defect", defect]]
+    elif nonlinear or timing is not None:
+        initial = np.repeat([float(_number(value=row.get("initial", 0))) for row in equations], len(space.points))
+        if timing is None:
+            result = system.solve(initial=initial)
+        else:
+            if history is not None:
+                indices = np.stack([mixed.dofs(field=row["name"]) for row in equations])
+                initial[problem["dofs"]] = problem["values"]
+                history.append(initial[indices])
+            for i, result in enumerate(system.integrate(initial=initial, times=np.linspace(0, duration, steps + 1)), 1):
+                if history is not None:
+                    history.append(result.values[indices])
+                if progress:
+                    progress(stage=f"Integrating fields · {i}/{steps}")
+        values = result.values
+        relative = result.norms[-1] / result.norms[0] if result.norms[0] else 0.
+    else:
+        system=fem.ConstrainedSystem(matrix=operator,**problem)
+        result=system.solve(rhs=load)
+        values = result.values
+        relative=float(result.relative_residual[0])
     weights = space.integral_weights()
-    fields = [(row["name"], row["unit"], result.values[mixed.dofs(field=row["name"])]) for row in equations]
+    fields = [(row["name"], row["unit"], values[mixed.dofs(field=row["name"])]) for row in equations]
     metrics = [[f"Mean {name} ({unit})", float(weights @ values / weights.sum())] for name, unit, values in fields]
-    return fields, metrics, float(result.relative_residual[0])
+    if timing is not None:
+        metrics.append(["Final time (s)", duration])
+    return fields, metrics + extra, relative

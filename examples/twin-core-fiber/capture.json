@@ -1,0 +1,9 @@
+{
+  "inputs": "daa21bf077e89dd3864239d31db409494147fb7eaa5a2b60599acc081b844f33",
+  "thumbnail_colorbar": false,
+  "images": {
+    "thumbnail.webp": "28dae21acaa60d9f1a39bde91b90fdb68e5ecf7ec106183070af1691d8743f5e",
+    "geometry.webp": "b191124aed42ebd134add31c1c7799ab7bdcc7fdd1a1c452bde91da087d359d6",
+    "mesh.webp": "cdf01184555b791321bc28df9284703b68ae69b4ed54c74fe201e3561821bd1b"
+  }
+}

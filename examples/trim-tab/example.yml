@@ -1,0 +1,183 @@
+name: Reinforced trim tab
+category: Mechanics
+description: Load a flexible trim tab with uniform pressure. Compare the free corners
+  to see how an offset spar twists the tab, then size the reinforcement for a tip
+  travel limit.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Reinforced trim tab
+  size_micrometers:
+  - 9000
+  - 8000
+  - 2000
+  grid:
+  - 18
+  - 8
+  - 4
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Leading edge spar
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -3000
+    - 0
+    size_micrometers:
+    - 9000
+    - 2000
+    - 2000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Root rib
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3750
+    - 1000
+    - 0
+    size_micrometers:
+    - 1500
+    - 6000
+    - 2000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Midspan rib
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 750
+    - 0
+    - 0
+    size_micrometers:
+    - 1500
+    - 4000
+    - 2000
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.2
+    poisson: 0.3
+    contrast: 12
+    clamp: x_min
+    face: z_max
+    traction: -0.02
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 4
+schema_version: 2
+catalog_order: 204
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.18
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.6
+      - -1
+      - 1.15
+      up: z
+      zoom: 1.12
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Clamp reaction (N)
+    expected: 1.44
+    tolerance: 0.0001
+  - name: Peak displacement (nm)
+    expected: 26042
+    tolerance: 100
+studies:
+- id: tab-stiffness
+  hint: Minimize peak stress while limiting travel to 35 µm under 20 kPa. Inspect
+    the rib ends as the stiffness ratio rises.
+  order: 55
+  plan:
+    version: 1
+    title: Trim tab travel and stress
+    method: Sweep
+    axes:
+    - key: Region stiffness ratio
+      low: 2
+      high: 22
+      count: 11
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: Peak displacement (nm)
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Region stiffness ratio
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Region stiffness ratio
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Region stiffness ratio
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Region stiffness ratio
+      y: Peak von Mises (MPa)
+    layout: Grid

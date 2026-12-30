@@ -1,0 +1,22 @@
+name: Set up Studio tests
+description: Install the engine, Python test dependencies and frontend used by catalog tests.
+inputs:
+  python-version:
+    description: Python version for the test job
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - shell: bash
+      run: |
+        npm ci --prefix frontend
+        bash tools/install_engine.sh
+        python -m pip install -e ".[testing]"

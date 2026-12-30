@@ -1,18 +1,26 @@
+import { FieldGraph } from "./FieldGraph";
+import studyLimits from "../../optifem_studio/limits.json";
 import { decimalInput, decimalValue } from "./decimal";
 import { Options } from "./options";
 import { useState } from "react";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
+  iteration?: {method:"anderson"|"segregated";iterations:number;tolerance:number;relaxation:number};
+  evolution?: { duration:number; steps:number };
+  storage?:number;
+  expression?:string;
+  rate?:number;
+  initial?:number;
   name: string;
   unit: string;
-  regions: Record<string, Coefficients>;
+  regions: Record<string, Coefficients & {coupling?:number[]}>;
   drift: number[];
   coupling: number[];
-  faces: { kind: "fixed" | "flux"; value: number }[];
+  faces: { kind: "fixed" | "flux" | "exchange"; transfer?:number; value: number }[];
 };
 function equation(d: number, n: number): Equation {
   return {
-    name: ["u", "v", "w", "s"][n - 1],
+    name: ["u", "v", "w", "s"][n - 1] ?? "u" + n,
     unit: "1",
     diffusion: 1,
     reaction: 0,
@@ -24,9 +32,21 @@ function equation(d: number, n: number): Equation {
   };
 }
 export function checkEquations(rows: Equation[], dimension: number) {
-  if (!Array.isArray(rows) || !rows.length || rows.length > 4 || new Set(rows.map((r) => r.name)).size !== rows.length)
-    throw Error("Use 1–4 unique variable names.");
+  if (!Array.isArray(rows) || !rows.length || rows.length > studyLimits.equationMax || new Set(rows.map((r) => r.name)).size !== rows.length)
+    throw Error(`Use 1–${studyLimits.equationMax} unique variable names.`);
+  const time=rows[0].evolution;
+  const settings=rows[0].iteration;
+  if(rows.slice(1).some(r=>r.iteration) || (settings && (time || rows.length<2 || rows.some(r=>r.expression) ||
+    !["anderson","segregated"].includes(settings.method) || !Number.isInteger(settings.iterations) ||
+    !(settings.iterations>=1 && settings.iterations<=200 && settings.tolerance>=1e-12 && settings.tolerance<=1e-3 &&
+      settings.relaxation>=.01 && settings.relaxation<=1))))
+    throw Error("Use steady linear fields with 1–200 iterations, tolerance 1e-12 to 1e-3 and relaxation 0.01 to 1.");
+  if(time && (!(time.duration>=1e-15 && time.duration<=1e12) || !Number.isInteger(time.steps) || time.steps<1 || time.steps>200))
+    throw Error("Set a positive duration and 1–200 time steps.");
   for (const [index, row] of rows.entries()) {
+    if((index>0 && row.evolution) || (time && (!(Number.isFinite(row.storage??1) && (row.storage??1)>0) || !Number.isFinite(row.initial??0)))) throw Error("Set positive storage and a finite initial value.");
+    if(rows.some(r=>r.expression) && (row.unit!=="1" || !Number.isFinite(row.rate??1)|| !Number.isFinite(row.initial??0)||typeof (row.expression??"")!=="string"||(row.expression?.length??0)>200))
+      throw Error("Use unit 1 for all nonlinear fields and enter finite rates.");
     if (typeof row.name !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/.test(row.name) || typeof row.unit !== "string")
       throw Error("Use a letter first, then letters, numbers or underscores.");
     if (
@@ -37,11 +57,17 @@ export function checkEquations(rows: Equation[], dimension: number) {
       ![...row.drift, ...row.coupling].every(Number.isFinite)
     )
       throw Error("Check coefficient dimensions.");
+    for (const region of Object.values(row.regions)) {
+      const links=region.coupling;
+      if(links!==undefined && (!Array.isArray(links) || links.length!==rows.length || links[index]!==0 || !links.every(Number.isFinite)))
+        throw Error("Check regional coupling dimensions and diagonal.");
+    }
     for (const c of [row, ...Object.values(row.regions)])
       if (![c.diffusion, c.reaction, c.source].every(Number.isFinite) || c.diffusion <= 0)
         throw Error("Use positive diffusion and finite SI coefficients.");
     for (const [i, f] of row.faces.entries()) {
-      if (!["fixed", "flux"].includes(f.kind) || !Number.isFinite(f.value)) throw Error("Enter finite boundary data.");
+      if (!["fixed", "flux", "exchange"].includes(f.kind) || !Number.isFinite(f.value)) throw Error("Enter finite boundary data.");
+      if(f.kind==="exchange" && !(Number.isFinite(f.transfer) && (f.transfer??0)>0)) throw Error("Set a positive exchange coefficient.");
       if (
         f.kind === "fixed" &&
         row.faces.some((g, j) => g.kind === "fixed" && g.value !== f.value && Math.floor(i / 2) !== Math.floor(j / 2))
@@ -49,9 +75,9 @@ export function checkEquations(rows: Equation[], dimension: number) {
         throw Error("Conflicting fixed values at a shared corner.");
     }
     if (
-      !row.faces.some((f) => f.kind === "fixed") &&
+      !time && !row.faces.some((f) => f.kind !== "flux") &&
       !row.reaction &&
-      !row.coupling.some(Boolean) &&
+      !row.coupling.some(Boolean) && !Object.values(row.regions).some(r=>r.coupling?.some(Boolean)) &&
       !Object.values(row.regions).some((c) => c.reaction)
     )
       throw Error("Add a reference value or reaction to avoid a constant nullspace.");
@@ -73,13 +99,27 @@ export function Equations({
     [area, choose] = useState(""),
     [error, fail] = useState("");
   const row = rows[index];
+  const time=rows[0].evolution;
+  const [revision,refresh]=useState(0);
+  const [template,preset]=useState("diffusion");
+  const [link,connect]=useState<number>();
+  const [side,highlight]=useState(0);
   const change = (fn: (r: Equation) => void) => {
     const copy = structuredClone(rows);
     fn(copy[index]);
+    if(copy.some(r=>r.expression))delete copy[0].iteration;
     set(copy);
     fail("");
   };
   const c = row.regions[area] ?? row;
+  const coefficients = row.regions[area]?.coupling ?? row.coupling;
+  function setLink(other:number,value:number){
+    change(r=>{
+      if(!area){r.coupling[other]=value;return}
+      const material=r.regions[area]??={diffusion:r.diffusion,reaction:r.reaction,source:r.source};
+      (material.coupling??=[...r.coupling])[other]=value;
+    });
+  }
   const directions = ["−X", "+X", "−Y", "+Y", "−Z", "+Z"];
   const number = (label: string, value: number, edit: (v: number) => void) => (
     <label key={label}>
@@ -99,11 +139,77 @@ export function Equations({
         }
       }}
     >
-      <p>Steady weak form · SI coefficients · {dimension}D</p>
+      <section className="physics-builder" aria-label="Equation design">
+        <div className="eq-title"><strong>{dimension}D · Scalar fields</strong><small>SI coefficients</small></div>
+        <div className="eq-start">
+          <select aria-label="Physics template" value={template} onChange={e=>preset(e.target.value)}>
+            <option value="diffusion">Diffusion across a slab</option>
+            <option value="thermal">Heat loss to ambient</option>
+            <option value="transport">Drift and decay</option>
+            <option value="coolant">Solid–coolant heat exchange</option>
+            <option value="transfer">Two-field exchange</option>
+          </select>
+          <button type="button" onClick={()=>{
+            const u=equation(dimension,1);
+            const next=[u];
+            if(template==="thermal"){
+              u.name="T"; u.unit="K"; u.diffusion=1.4; u.faces[0].value=350;
+              u.faces[1]={kind:"exchange",value:293.15,transfer:1e6};
+            }else if(template==="transport"){
+              u.diffusion=1e-9; u.reaction=1000; u.drift[0]=.001;
+              u.faces[0].value=1; u.faces[1]={kind:"flux",value:0};
+            }else if(template==="coolant"){
+              u.name="Solid";u.unit="K";u.diffusion=150;u.reaction=1e12;u.source=2e13;u.coupling=[0,-1e12];
+              u.faces.forEach(f=>{f.kind="flux";f.value=0});
+              const fluid=structuredClone(u);
+              fluid.name="Coolant";fluid.diffusion=.6;fluid.source=0;fluid.coupling=[-1e12,0];
+              fluid.faces[0]={kind:"fixed",value:300};
+              next.push(fluid);
+            }else if(template==="transfer"){
+              u.diffusion=1e-9; u.reaction=1000; u.coupling=[0,-1000];
+              u.faces.forEach(f=>{f.kind="flux";f.value=0});
+              next.push({...structuredClone(u),name:"v",coupling:[-1000,0],initial:0});
+              u.initial=1; u.evolution={duration:.001,steps:40};
+            }
+            set(next); select(0);choose("");connect(undefined);refresh(revision+1);fail("");
+          }}>Replace draft</button>
+        </div>
+        <Options label="Time model" value={time?"time":"steady"} onPick={v=>{
+          const next=structuredClone(rows);
+          if(v==="time"){delete next[0].iteration;next[0].evolution={duration:.001,steps:20};} else delete next[0].evolution;
+          set(next);fail("");
+        }}><option value="steady">Steady</option><option value="time">Transient</option></Options>
+        {time && <div key={revision}>
+          {number("Duration (s)",time.duration,v=>{const next=structuredClone(rows);next[0].evolution!.duration=v;set(next)})}
+          {number("Time steps",time.steps,v=>{const next=structuredClone(rows);next[0].evolution!.steps=v;set(next)})}
+          <small>Backward Euler · Δt = {(time.duration/time.steps).toPrecision(4)} s · Results show the final fields</small>
+        </div>}
+      </section>
+      <section className="physics-builder" aria-label="Field connections">
+        <div className="eq-title"><strong>Field connections</strong><small>Input → equation</small></div>
+        {rows.length>1 && <FieldGraph key={rows.length+"-"+area+"-"+template} rows={rows} area={area} target={index} source={link}
+          edit={(i,j)=>{select(i);connect(j)}} update={next=>{set(next);refresh(r=>r+1);fail("")}}/>}
+        {rows.length>1 && <details>
+          <summary>Linear coupling matrix</summary>
+          <small>Rows are receiving equations. Columns are input fields. The diagonal is the reaction coefficient.</small>
+          <table><thead><tr><th>Field</th>{rows.map((r,j)=><th key={j}>{r.name}</th>)}</tr></thead>
+          <tbody>{rows.map((r,i)=><tr key={i}><th>{r.name}</th>{rows.map((source,j)=><td key={j}>
+            {i===j ? (r.regions[area]??r).reaction :
+              <button type="button" aria-label={"Edit "+source.name+" input to "+r.name}
+                onClick={()=>{select(i);connect(j)}}>{(r.regions[area]?.coupling??r.coupling)[j]}</button>}
+          </td>)}</tr>)}</tbody></table>
+        </details>}
+        <small>{area ? "Region · "+regions[+area] : "Default coefficients"} · {rows.length} fields</small>
+        {link!==undefined && rows[link] && index!==link && <div key={index+"-"+link+"-"+area+"-"+revision}>
+          {number("Linear coefficient · "+rows[link].name+" → "+row.name,coefficients[link],v=>setLink(link,v))}
+          {coefficients[link]!==0 && <button type="button" onClick={()=>{setLink(link,0);connect(undefined)}}>Remove connection</button>}
+          <small>Negative feeds this equation. Zero removes the linear connection.</small>
+        </div>}
+      </section>
       <div className="formula">
-        ∫ D ∇t·∇{row.name} + t (b·∇{row.name} + a {row.name}{" "}
-        {rows.map((other, j) => (j !== index && row.coupling[j] ? " + " + row.coupling[j] + " " + other.name : ""))}) =
-        ∫ t f + ∮ t g
+        {time && "∫ t c ∂"+row.name+"/∂t + "}∫ D ∇t·∇{row.name} + t (b·∇{row.name} + a {row.name}{" "}
+        {rows.map((other, j) => (j !== index && coefficients[j] ? (coefficients[j]<0?" − ":" + ") + Math.abs(coefficients[j]) + " " + other.name : ""))}) =
+        ∫ t f {row.expression && " + ∫ t ("+row.expression+")"} + ∮ t g {row.faces.some(f=>f.kind==="exchange") && " + ∮ t h (ambient − "+row.name+")"}
       </div>
       <div className="tools">
         {rows.map((r, i) => (
@@ -112,7 +218,7 @@ export function Equations({
             key={i}
             aria-pressed={i === index}
             onClick={() => {
-              select(i);
+              connect(undefined); select(i);
               choose("");
             }}
           >
@@ -121,10 +227,15 @@ export function Equations({
         ))}
         <button
           type="button"
-          disabled={rows.length === 4}
+          disabled={rows.length >= studyLimits.equationMax}
           onClick={() => {
-            set([...rows.map((r) => ({ ...r, coupling: [...r.coupling, 0] })), equation(dimension, rows.length + 1)]);
-            select(rows.length);
+            const copy=structuredClone(rows);
+            for(const r of copy){
+              r.coupling.push(0);
+              for(const region of Object.values(r.regions))region.coupling?.push(0);
+            }
+            set([...copy,equation(dimension, rows.length + 1)]);
+            connect(undefined); select(rows.length);
             choose("");
           }}
         >
@@ -134,10 +245,15 @@ export function Equations({
           type="button"
           disabled={rows.length === 1}
           onClick={() => {
+            connect(undefined);
+            const copy=structuredClone(rows);
+            if(copy.length===2)delete copy[0].iteration;
+            else if(index===0 && copy[0].iteration)copy[1].iteration=copy[0].iteration;
+            for(const r of copy)for(const region of Object.values(r.regions))region.coupling?.splice(index,1);
             set(
-              rows
+              copy
                 .filter((_, i) => i !== index)
-                .map((r) => ({ ...r, coupling: r.coupling.filter((_, i) => i !== index) })),
+                .map((r,j) => ({ ...r, ...(j===0 && time ? {evolution:time}:{}), coupling: r.coupling.filter((_, i) => i !== index) })),
             );
             select(0);
             choose("");
@@ -146,7 +262,12 @@ export function Equations({
           Remove
         </button>
       </div>
-      <div key={index + "-" + rows.length}>
+      <div key={revision+"-"+index + "-" + rows.length+"-"+(link??"")}>
+        <h4>Field definition</h4>
+        {time && <>
+          {number("Storage c",row.storage??1,v=>change(r=>r.storage=v))}
+          {number("Initial value",row.initial??0,v=>change(r=>r.initial=v))}
+        </>}
         <label>
           Variable
           <input required value={row.name} onChange={(e) => change((r) => (r.name = e.target.value))} />
@@ -155,6 +276,14 @@ export function Equations({
           Unit
           <input value={row.unit} onChange={(e) => change((r) => (r.unit = e.target.value))} />
         </label>
+        <details open={!!row.expression||undefined}>
+          <summary>Nonlinear source</summary>
+          <label data-help="Use dimensionless fields, the rates k1 through k4 and powers **1 to **8. The result must be in inverse seconds.">Source (1/s)
+            <input maxLength={200} aria-label="Nonlinear source" placeholder={"-k"+(index+1)+"*"+row.name+"**2"} value={row.expression??""} onChange={e=>change(r=>r.expression=e.target.value)}/>
+          </label>
+          {number("k"+(index+1)+" (1/s)",row.rate??1,v=>change(r=>r.rate=v))}
+          {!time && number("Initial guess",row.initial??0,v=>change(r=>r.initial=v))}
+        </details>
         <Options label="Material" caption="Material" value={area} onPick={(nextValue) => choose(nextValue)}>
           <option value="">All regions</option>
           {regions.map((name, i) => (
@@ -189,29 +318,44 @@ export function Equations({
           </button>
         )}
         {row.regions[area] && (
-          <button type="button" onClick={() => change((r) => delete r.regions[area])}>
+          <button type="button" onClick={() => {change((r) => delete r.regions[area]);refresh(revision+1)}}>
             Clear override
           </button>
         )}
         <h4>Transport and coupling</h4>
         {row.drift.map((v, i) => number("Drift b" + "xyz"[i], v, (x) => change((r) => (r.drift[i] = x))))}
+        <div key={area+"-"+revision}>
         {rows.map(
           (other, i) =>
-            i !== index &&
-            number("Coefficient of " + other.name, row.coupling[i], (x) => change((r) => (r.coupling[i] = x))),
+            i !== index && i !== link &&
+            number("Coefficient of " + other.name, coefficients[i], (x) => setLink(i,x)),
         )}
+        </div>
+        {area && rows.length>1 && <small>Editing a regional coefficient copies the current input row for this material. Other regions keep their defaults.</small>}
+        {row.regions[area]?.coupling && <button type="button" onClick={()=>{change(r=>delete r.regions[area].coupling);refresh(revision+1)}}>Inherit default connections</button>}
         <h4>Boundary conditions</h4>
+        <div className="eq-domain" aria-label="Boundary map">
+          {row.faces.map((f,i)=><button type="button" key={i} aria-pressed={i===side}
+            onClick={()=>{highlight(i);document.querySelector<HTMLSelectElement>("#eq-side-"+i+" select")?.focus()}}>
+            {directions[i]} · {f.kind}</button>)}
+          <strong>{row.name}</strong>
+        </div>
         <p>Flux g = D ∇{row.name}·n with outward normal n.</p>
         {row.faces.map((f, i) => (
-          <div className="equation-face" key={i}>
+          <div key={i} id={"eq-side-"+i} className={side===i?"eq-active":""}>
+          <div className="equation-face">
             <span>{directions[i]}</span>
             <Options
               label={"Boundary condition " + directions[i]}
               value={f.kind}
-              onPick={(nextValue) => change((r) => (r.faces[i].kind = nextValue as "fixed" | "flux"))}
+              onPick={kind=>{highlight(i);change(r=>{
+                r.faces[i].kind=kind as typeof f.kind;
+                if(kind==="exchange") r.faces[i].transfer??=1;
+              })}}
             >
               <option value="fixed">Fixed</option>
               <option value="flux">Flux</option>
+              <option value="exchange">Exchange</option>
             </Options>
             <input
               required
@@ -220,6 +364,11 @@ export function Equations({
               defaultValue={f.value}
               onChange={(e) => change((r) => (r.faces[i].value = decimalValue(e.target.value)))}
             />
+          </div>
+          {f.kind==="exchange" && <>
+            <small>Boundary value = ambient. Flux g = h (ambient − {row.name}).</small>
+            {number("Transfer h "+directions[i], f.transfer??1, v=>change(r=>r.faces[i].transfer=v))}
+          </>}
           </div>
         ))}
       </div>

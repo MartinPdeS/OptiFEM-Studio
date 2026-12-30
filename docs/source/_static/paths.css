@@ -1,0 +1,35 @@
+.study-paths {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1.1rem;
+    margin-block: 1.2rem 2rem;
+}
+.study-paths a {
+    padding: 0 1.1rem 1.25rem;
+    border: 1px solid var(--pst-color-border);
+    border-radius: .85rem;
+    overflow: hidden;
+    background: var(--pst-color-surface);
+    color: var(--pst-color-text-base);
+    text-decoration: none;
+    line-height: 1.55;
+}
+.study-paths a:is(:hover, :focus-visible) { border-color: var(--pst-color-primary); }
+.study-paths a img {
+    display: block;
+    margin-inline: -1.1rem;
+    width: calc(100% + 2.2rem);
+    max-width: none;
+    aspect-ratio: 1.9;
+    object-fit: contain;
+    background: #101923;
+}
+.study-paths span, .study-paths strong {display: block;}
+.study-paths span {
+    margin-top: 1rem;
+    font-size: .79rem;
+    color: var(--pst-color-primary);
+    font-weight: 650;
+    letter-spacing: .04em;
+}
+.study-paths strong {font-size: 1.13rem; margin-block: .2rem .4rem;}

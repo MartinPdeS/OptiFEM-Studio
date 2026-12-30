@@ -1,0 +1,90 @@
+body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
+  font-size:11px;line-height:1.35;font-weight:550;padding:2px 5px;
+  color:var(--blue);margin:0;border:0;background:var(--tint);
+  width:auto;white-space:normal;
+}
+body .inspector-card .result-check:hover {text-decoration:underline}
+body .inspector-card .field-summary {padding:0;margin:0;border:0}
+body .inspector-card .metric {font-variant-numeric:tabular-nums;gap:6px}
+body .inspector-card .metric b {text-align:right}
+body .inspector-card .path-choice {display:flex;margin-bottom:8px}
+body .inspector-card .governing {margin:0;padding:0;border:none}
+body .inspector-card:has(>summary:only-child) {display:none}
+body .inspector-card .fields-export {width:100%;margin:0}
+body .inspector-card .fields-export svg {width:15px;height:15px}
+.run-inputs dl {margin:4px 0 0;font-size:12px}
+.run-inputs dl > div {display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0}
+.run-inputs dt,.run-inputs small {color:var(--mute)}
+.run-inputs dd {margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.run-inputs pre {white-space:pre-wrap;font-size:11px}
+body .study-columns aside > .inspector-card {--inset:10px}
+.study-columns .inspector-card section:first-of-type {border-top:none;padding-top:0}
+.study-columns .study-inspector .inspector-card > div + div {margin-top:8px}
+
+body :is(.work2,#root) .model2 :is(aside,nav,.inspector) > details.inspector-card {margin-inline:12px}
+body :is(.work2,#root) .model2 nav > details.inspector-card {margin-top:10px}
+body :is(.work2,#root) .model2 aside:has(.run-inputs) {padding-top:6px}
+body .inspector-card .governing.active-fields {display:grid;gap:8px}
+body .inspector-card > .inspector-card {margin:8px 0 0}
+.light :is(.work2 .model2,.work3 .v-left) .inspector-card .field-list button[aria-pressed=true],
+.light body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
+  color:#873900;
+  background:#ffead8;
+}
+
+/* Each card owns its inset. Keep the lists and controls aligned with its title. */
+body .inspector-scroll .inspector-card :is(.physics-actions,.region-editor,.material-regions,.dock-title,.tree,.tree3) {
+  padding:0;
+  margin:0;
+  border:0;
+}
+body .inspector-scroll .geometry-card :is(.title3,.dock-title) {
+  display:flex;
+  justify-content:flex-end;
+  min-height:28px;
+  margin-bottom:5px;
+}
+body .inspector-scroll .geometry-card {overflow:visible}
+body .inspector-scroll .inspector-card .physics-actions h3:first-child {margin-top:0}
+body .inspector-scroll .inspector-card .browse-materials {width:100%;margin:6px 0}
+body .inspector-scroll .inspector-card .region-editor:empty {display:none}
+body .inspector-scroll .inspector-card .region-editor select {max-width:100%}
+
+/* Keep model selection separate from the equations produced by the couplings. */
+.inspector-scroll .selected-fields > div {
+  padding:4px 2px;
+  background:none;
+  border:none;
+  align-items:center;
+}
+.inspector-scroll .selected-fields small {display:block;margin:0;line-height:1.35}
+.inspector-scroll .selected-fields > div:has(button) small {padding-right:0}
+.inspector-scroll .selected-fields > div button {
+  display:grid;
+  place-items:center;
+  padding:6px;
+  color:var(--mute);
+  background:none;
+  border:none;
+}
+.inspector-scroll .selected-fields > div button:hover {color:var(--ink);background:var(--area)}
+body .inspector-scroll .inspector-card .selected-fields + .physics-actions {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  padding-top:8px;
+}
+.inspector-scroll .physics-actions > button {
+  justify-content:center;
+  padding:7px 4px;
+  gap:5px;
+  height:auto;
+  font-size:12px;
+  white-space:normal;
+}
+.inspector-scroll .physics-actions > div {grid-column:1/-1}
+.inspector-scroll .physics-actions > button:only-of-type {grid-column:1/-1}
+.inspector-scroll .model-equations .governing > div + div {
+  border-top:1px solid var(--line);
+  padding-top:8px;
+}
+.inspector-scroll .model-equations .governing small {font-size:12px}

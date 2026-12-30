@@ -1,0 +1,237 @@
+name: Ceramic feedthrough
+category: Electrical
+description: Compare pin capacitance and electric field around a ribbed ceramic insulator
+  seated in a grounded mounting flange.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Electric field streamlines
+thumbnail_streamlines: true
+model:
+  project_format_version: 3
+  name: Ceramic feedthrough
+  size_micrometers:
+  - 6000
+  - 6000
+  - 8000
+  grid:
+  - 20
+  - 20
+  - 26
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: cylinder
+    name: Shield
+    center_micrometers:
+    - 0
+    - 0
+    - -3000
+    size_micrometers:
+    - 5200
+    - 5200
+    - 1200
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: cylinder
+    name: Bore
+    center_micrometers:
+    - 0
+    - 0
+    - -3000
+    size_micrometers:
+    - 2700
+    - 2700
+    - 1400
+    operation: subtract
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: extrusion
+    name: Ceramic
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 4600
+    - 4600
+    - 7200
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.08695652173913049
+      - -0.5
+    - - 0.08695652173913049
+      - -0.3055555555555556
+    - - 0.5
+      - -0.3055555555555556
+    - - 0.5
+      - -0.25
+    - - 0.08695652173913049
+      - -0.19444444444444445
+    - - 0.08695652173913049
+      - -0.09722222222222222
+    - - 0.5
+      - -0.09722222222222222
+    - - 0.5
+      - -0.041666666666666664
+    - - 0.08695652173913049
+      - 0.013888888888888888
+    - - 0.08695652173913049
+      - 0.1111111111111111
+    - - 0.5
+      - 0.1111111111111111
+    - - 0.5
+      - 0.16666666666666666
+    - - 0.08695652173913049
+      - 0.2222222222222222
+    - - 0.08695652173913049
+      - 0.3194444444444444
+    - - 0.5
+      - 0.3194444444444444
+    - - 0.5
+      - 0.375
+    - - 0.08695652173913049
+      - 0.4305555555555556
+    - - 0.08695652173913049
+      - 0.5
+    - - -0.5
+      - 0.5
+    revolved: true
+  - kind: cylinder
+    name: Inner conductor
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 900
+    - 900
+    - 8000
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 48
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Inner conductor
+      surface: true
+    ground:
+      body: Shield
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 216
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.45
+      - -1
+      - 0.3
+      up: z
+      zoom: 1.08
+      opacity: 0.22
+validation:
+  metrics:
+  - name: Capacitance (pF)
+    expected: 0.94518
+    tolerance: 0.005
+  finite_fields: true
+  required_fields:
+  - Potential
+studies:
+- id: feedthrough-pin
+  hint: Compare capacitive loading and peak field across pin sizes and drive voltages.
+    The field limit is illustrative and mesh dependent.
+  order: 37
+  plan:
+    version: 1
+    title: Feedthrough pin sizing
+    method: Design grid
+    axes:
+    - key: Inner conductor · diameter
+      low: 700
+      high: 1300
+      count: 4
+      spacing: Linear
+    - key: voltage
+      low: 24
+      high: 72
+      count: 3
+      spacing: Linear
+    metric: Capacitance (pF)
+    monitors:
+    - Peak electric field (V/m)
+    - Stored energy (J)
+    goal: Minimize
+    target: 0
+    constraint: Peak electric field (V/m)
+    direction: ≤
+    limit: 100000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inner conductor · diameter
+      y: Peak electric field (V/m)
+      widget: Model
+    - kind: Surface
+      x: Inner conductor · diameter
+      second: voltage
+      y: Peak electric field (V/m)
+    - kind: Heatmap
+      x: Inner conductor · diameter
+      second: voltage
+      y: Capacitance (pF)
+    - kind: Heatmap
+      x: Inner conductor · diameter
+      second: voltage
+      y: Stored energy (J)
+    layout: Grid

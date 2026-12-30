@@ -2,12 +2,8 @@ Eight engineering studies
 =========================
 
 Search **flagship** on the home screen. Open a model and choose
-**Experiments**. Select a setting under the plot, predict the response,
-then click **Run experiment**. The filled points are rounded reference
-calculations. Rings mark your own solves while the dialog stays open.
-Choose another setting to compare, or **Open in Results** to load the
-latest solved inputs into the editor. Close the dialog to keep your draft.
-Experiments always start from the original example.
+**Studies** to compare inputs and measurements. For changes to
+the geometry or material library, edit the model first.
 
 For a separate mesh comparison, solve the example and open
 **Checks → Original example**. The numbers there describe the supplied preset.
@@ -23,7 +19,7 @@ the accuracy of a material law, boundary treatment or geometry approximation.
 Gold nanorods · which polarization drives the gap?
 ---------------------------------------------------
 
-Open **Plasmonic nanorod dimer → Experiments**. Try these five tests.
+Open **Plasmonic nanorod dimer**. Try these five tests.
 
 * **Narrow the gap** from 40 to 20 nm. The interpolated total electric
   amplitude at the center rises from about 9.63 to 10.64 V/m, even as
@@ -241,10 +237,7 @@ Reproduce the studies
 
 From the checkout, install the testing and preview extras and run
 ``npm ci --prefix frontend``. Use ``make flagships`` for the numerical
-checks and refinement tables. Run ``cd frontend`` followed by
-``python previews.py --flagships`` to regenerate the eight paired figures
-and gallery thumbnails. Return to the repository root and run
-``make frontend`` to bundle them.
+checks and refinement tables. Use ``make previews`` for the live gallery captures.
 
 The script uses the editor presets. For the refined film, chip and comb
 models the two additional base grids are 24 × 18 × 12 and 28 × 21 × 14.

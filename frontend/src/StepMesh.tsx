@@ -1,0 +1,354 @@
+import { StepPreflight, type Preflight } from "./StepPreflight";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {downloadBlob} from "./archive";
+import {basicFit,saveStudy,type StepSettings} from "./stepStudy";
+import {Check,NumberBox} from "./controls";
+import {color, numeric} from "./model";
+import {planes,type Vec} from "./solid";
+import {sameStepSolids, type StepSolid} from "./stepBoxes";
+import {drawStepField} from "./stepField";
+import {meshFaces} from "./tetra";
+
+type Attempt={spacing:number;curvature:number;cells:number;geometry:number;deviation:number;bound:number|null};
+type Level = {passes:number;intersections:boolean;bound:number|null;spacing:number; curvature:number; cells:number; nodes:number; minimum:number; geometry:number; heat:number; imbalance:number; change:number|null; resistance:number};
+type Patch={center:Vec;area:number;count:number};
+type Mesh = {
+  patches?:Patch[];
+  solution?:{name:string;unit:string;part?:number;values:number[];metrics:[string,number][];network?:{passed:boolean};matrix?:number[][][];counts?:number[]};
+  attempts:Attempt[]; intersections:boolean; limit:number;
+  thermal?:{values:number[]; activeNodes:number[]; status:string; history:Level[]; heat:number; resistance:number; imbalance:number};
+  points:Vec[]; cells:number[][]; labels:number[]; minimum:number;
+  contacts:[number,number,number][];
+  parts:{cells:number;volume:number;error:number;areaError:number;deviation:number;bound:number|null}[];
+};
+
+function saveHistory(rows:Level[]) {
+  const csv=["level,spacing_um,segments_per_circle,cells,nodes,minimum_mean_ratio,worst_geometry_error_percent,resistance_K_W,change_percent,heat_W,relative_imbalance,fit_passes,intersections_checked,trimmed_face_bound_nm"];
+  rows.forEach((v,i)=>csv.push([i+1,v.spacing,v.curvature,v.cells,v.nodes,v.minimum,v.geometry,v.resistance,v.change,v.heat,v.imbalance,v.passes,v.intersections,v.bound].join(",")));
+  downloadBlob(new Blob([csv.join("\n")+"\n"],{type:"text/csv"}),"step-convergence.csv");
+}
+
+function save(mesh:Mesh, materials:string[]) {
+  // Gmsh 2.2 volume elements have one-based node, physical and geometric IDs.
+  const groups = materials.map((name,i) => {
+    const label = name.replace(/[^\p{L}\p{N} ._()-]/gu," ").slice(0,80);
+    return '3 '+(i+1)+' "Solid '+(i+1)+' - '+label+'"';
+  });
+  const lines = ["$MeshFormat","2.2 0 8","$EndMeshFormat","$PhysicalNames",String(groups.length),...groups,
+    "$EndPhysicalNames","$Nodes",String(mesh.points.length)];
+  mesh.points.forEach((point,i) => lines.push([i+1,...point].join(" ")));
+  lines.push("$EndNodes","$Elements",String(mesh.cells.length));
+  mesh.cells.forEach((cell,i) => lines.push([i+1,4,2,mesh.labels[i],mesh.labels[i],...cell.map(v=>v+1)].join(" ")));
+  lines.push("$EndElements");
+  if(mesh.thermal){
+    lines.push("$NodeData","1",'"Temperature (K)"',"1","0","3","0","1",String(mesh.points.length));
+    mesh.thermal.values.forEach((v,i)=>lines.push((i+1)+" "+v));
+    lines.push("$EndNodeData");
+  }
+  lines.push("");
+  downloadBlob(new Blob([lines.join("\n")],{type:"application/octet-stream"}),"step-assembly.msh");
+}
+
+function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [focus,select] = useState(mesh.solution?.part??0);
+  const [angle,turn] = useState(35);
+  const [node,pick]=useState(1);
+  const field=mesh.thermal?.values??mesh.solution?.values;
+  const unit=mesh.solution?.unit??"K";
+  const [lo,hi]=useMemo(()=>field ? field.reduce(([a,b],v)=>[Math.min(a,v),Math.max(b,v)],[Infinity,-Infinity]):[0,1],[field]);
+  const faces = useMemo(()=>meshFaces(mesh,i => focus && mesh.labels[i]!==focus ? -1 : mesh.labels[i]),[mesh,focus]);
+  useEffect(()=>{
+    const canvas=ref.current!, ctx=canvas.getContext("2d")!;
+    const {width:w,height:h}=canvas;
+    const c=Math.cos(angle*Math.PI/180), s=Math.sin(angle*Math.PI/180);
+    const pts=mesh.points.map(([x,y,z])=>[c*x-s*y,0.5*(s*x+c*y)-0.866*z,0.866*(s*x+c*y)+0.5*z]);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const [x,y] of pts) {
+      x0=Math.min(x0,x); x1=Math.max(x1,x);
+      y0=Math.min(y0,y); y1=Math.max(y1,y);
+    }
+    const k=Math.min((w-52)/(x1-x0),(h-48)/(y1-y0));
+    if(field) {
+      const projected=pts.map(([x,y,z])=>[w/2+(x-(x0+x1)/2)*k,h/2+(y-(y0+y1)/2)*k,z*k]);
+      drawStepField(ctx,projected,faces,field,lo,hi);
+      return;
+    }
+    ctx.clearRect(0,0,w,h);
+    const depth=([a,b,d]:number[])=>pts[a][2]+pts[b][2]+pts[d][2];
+    ctx.strokeStyle="#102434";ctx.lineWidth=1.3;
+    for (const [a,b,d,label] of [...faces].sort((a,b)=>depth(a)-depth(b))) {
+      ctx.beginPath();
+      for(const i of [a,b,d])ctx.lineTo(w/2+(pts[i][0]-(x0+x1)/2)*k,h/2+(pts[i][1]-(y0+y1)/2)*k);
+      ctx.closePath();
+      ctx.fillStyle=color(label-1);
+      ctx.fill();ctx.stroke();
+    }
+    marks.forEach((face,i)=>{
+      const [x,y,z]=face.center.map(v=>v*1e-6);
+      const px=w/2+(c*x-s*y-(x0+x1)/2)*k, py=h/2+(.5*(s*x+c*y)-.866*z-(y0+y1)/2)*k;
+      ctx.fillStyle=i?"#62dcec":"#ffb360";ctx.beginPath();ctx.arc(px,py,19,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#101620";ctx.font="bold 23px sans-serif";ctx.textAlign="center";ctx.fillText(String(i+1),px,py+8);
+    });
+  },[faces,mesh,angle,field,lo,hi,marks]);
+  return <>
+    <canvas aria-label="STEP surface triangles" width="960" height="460" ref={ref}/>
+    {field && <>
+      <small className="step-scale">{numeric(lo,6)} {unit} <i/> {numeric(hi,6)} {unit}</small>
+      <NumberBox label="Probe node" integer min={1} max={field.length} value={node} onChange={pick}/>
+      <small>Node {node} · {numeric(field[node-1],8)} {unit} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
+    </>}
+    <label>View<select disabled={!!mesh.solution?.part} aria-label="Show STEP solid" value={focus} onChange={e=>select(+e.target.value)}>
+      <option value="0">All solids</option>
+      {mesh.parts.map((_,i)=><option key={i} value={i+1}>Solid {i+1}</option>)}
+    </select></label>
+    <label>Rotate<input aria-label="Rotate STEP preview" type="range" min={-180} max={180} value={angle} onChange={e=>turn(+e.target.value)}/></label>
+  </>;
+}
+
+async function streamResult(response:Response, update:(row:Level)=>void) {
+  const reader=response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer="";
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done)throw Error("Study ended without a final result.");
+    buffer+=value;
+    if(!value.includes("\n"))continue;
+    const lines=buffer.split("\n");
+    buffer=lines.pop()!;
+    for(const line of lines){
+      const event=JSON.parse(line);
+      if(!event.level)return event;
+      update(event.level);
+    }
+  }
+}
+
+type Props={preflight?:Preflight; file:File; solids:StepSolid[]; materials:string[]; settings?:StepSettings; conductivity:(number|undefined)[]};
+
+export function StepMesh({preflight,file,solids,materials,settings,conductivity}:Props) {
+  const nominal=Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6;
+  const budget=(preflight?.minSpacing??0)*1.01;
+  const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,budget,nominal).toPrecision(5));
+  const [curvature,segments]=useState(settings?.curvature??32);
+  const [tolerance,limit]=useState(settings?.tolerance??2);
+  const [fit,configure]=useState<NonNullable<StepSettings["fit"]>>(settings?.fit??basicFit);
+  const strict=fit.verification==="strict";
+  const validWitness=!strict || (fit.witness>0 && fit.witness<spacing*250);
+  const [bonds,pairs]=useState(settings?.bonds??"");
+  const narrowest=Math.min(...(preflight?.gaps??[]).map(([, ,width])=>width));
+  const gapLimit=Math.floor(32*narrowest/spacing);
+  const unsafeGap=(fit.gap??0)>gapLimit;
+  const [heat,enable]=useState(settings?.heat??false);
+  const [axis,direct]=useState(settings?.axis??2);
+  const [start,first]=useState(settings?.start??300);
+  const [end,last]=useState(settings?.end??310);
+  const [levels,refine]=useState(settings?.levels??1);
+  const [target,aim]=useState(settings?.target??1);
+  const [k,assign]=useState(settings?.k??conductivity.map(v=>v||1));
+  const [history,record]=useState<Level[]>([]);
+  const thermal={axis,start,end,k,target,levels};
+  const [busy,working]=useState(false);
+  const [error,fail]=useState("");
+  const [mesh,show]=useState<Mesh>();
+  const result=mesh?.thermal;
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+  const previous=useRef(materials);
+  useEffect(()=>{
+    const last=previous.current;
+    previous.current=materials;
+    if(materials.some((m,i)=>m!==last[i])){
+      controller.current?.abort();
+      show(undefined);record([]);fail("");
+      assign(old=>old.map((v,i)=>materials[i]===last[i]?v:conductivity[i]||1));
+    }
+  },[materials,conductivity]);
+  const [analysis,selectAnalysis]=useState("ports");
+  const [wavelength,wave]=useState(1.55),[index,optical]=useState(1),[mode,launch]=useState(1);
+  const [ports,selectPorts]=useState<number[]>([]);
+  const [part,region]=useState(1),[inlet,drive]=useState("x_min"),[outlet,exit]=useState("x_max");
+  const [density,rho]=useState(1000),[viscosity,mu]=useState(.001),[speed,velocity]=useState(.001);
+  const patches=mesh?.patches??[];
+  const selected=ports.map(i=>patches[i]).filter(Boolean);
+  function invalidateMesh(){
+    show(undefined);
+    record([]);
+    fail("");
+    selectPorts([]);
+  }
+  async function generate(solve=false){
+    working(true);fail("");record([]);
+    if(!solve){show(undefined);selectPorts([]);region(1)}
+    try {
+      const links=bonds.trim()?bonds.split(",").map(pair=>{
+        if(!/^\s*\d+\s*-\s*\d+\s*$/.test(pair)) throw Error("Enter solid pairs such as 1-2, 1-3.");
+        return pair.split("-").map(Number);
+      }):[];
+      controller.current=new AbortController();
+      const physics=solve?(analysis==="ports"?{kind:analysis,faces:selected,wavelength,index,mode}:
+        {kind:analysis,part,inlet,outlet,speed,viscosity,density}):undefined;
+      const response=await fetch(heat?"/api/cad/heat-step":"/api/cad/mesh-step", {method:"POST",body:file,signal:controller.current.signal,
+        headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,analysis:physics,thermal:heat?thermal:undefined})}});
+      const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
+      if(!response.ok || !data.mesh)throw Error(data.error||"Update Studio and the OptiFEM CAD extra.");
+      if(!sameStepSolids(data.solids,solids))throw Error("STEP solids changed. Inspect the file again before assigning materials.");
+      if(solve&&analysis==="ports"){
+        selectPorts(selected.map(face=>data.mesh.patches.findIndex((v:Patch)=>
+          Math.abs(v.area-face.area)<1e-6*face.area&&Math.hypot(...v.center.map((x,i)=>x-face.center[i]))<1e-5*Math.sqrt(face.area))));
+      }
+      show(data.mesh);
+    } catch(e) {fail(controller.current?.signal.aborted?"Job cancelled.":(e as Error).message);}
+    finally {working(false);}
+  }
+  return <section className="step-mesh" aria-label="STEP tetrahedral mesh">
+    <strong>Mesh STEP solids</strong>
+    <small>Export up to 75,000 linear tetrahedra without changing your project. The surface deviation limit is ¼ of the requested spacing.</small>
+    <fieldset className="step-import" disabled={busy} onChangeCapture={invalidateMesh}>
+      <NumberBox label="Target spacing" unit="µm" fixedUnit min={1e-6} max={1e8} value={spacing} onChange={space}/>
+      <NumberBox label="Segments per circle" integer min={8} max={96} value={curvature} onChange={segments}/>
+      <NumberBox label="Volume and face area tolerance" unit="%" min={0.001} max={25} value={tolerance} onChange={limit}/>
+      <details className="step-fit" open={settings?.fit && JSON.stringify(settings.fit)!==JSON.stringify(basicFit)}>
+        <summary>Local sizing and verification</summary>
+        <div className="step-import">
+          <button type="button" onClick={()=>{
+            invalidateMesh();
+            configure({...fit,passes:3,optimize:Math.max(fit.optimize??0,2),
+              verification:strict?"strict":"intersections",
+              gap:Number.isFinite(narrowest)?Math.min(3,gapLimit):fit.gap});
+          }}>Use assembly settings</button>
+          <small>Allow three fit attempts, at least two quality passes and intersection checks. For measured gaps, request up to three intervals within the sizing budget.</small>
+          <small>Zero disables a local field. Higher interval counts request smaller elements.</small>
+          <NumberBox label="Profile intervals" integer min={0} max={12} value={fit.profile} onChange={profile=>configure({...fit,profile})}/>
+          <NumberBox label="Trim intervals" integer min={0} max={24} value={fit.trim} onChange={trim=>configure({...fit,trim})}/>
+          <NumberBox label="Rim ratio" integer min={0} max={100} value={fit.rim} onChange={rim=>configure({...fit,rim})}/>
+          <small>Profiles follow cones and surfaces of revolution. Trims refine curved outlines on planes. Smaller positive rim ratios tighten sizing along narrow planar rims.</small>
+          <NumberBox label="Gap intervals" integer min={0} max={6} value={fit.gap??0} onChange={gap=>configure({...fit,gap})}/>
+          <small>Refine facing surfaces using the gap width divided by this count. Empty gaps remain unmeshed.</small>
+          <NumberBox label="Quality passes" integer min={0} max={5} value={fit.optimize??0} onChange={optimize=>configure({...fit,optimize})}/>
+          <small>Improve tetrahedra with interior smoothing and face flips before verification.</small>
+          <NumberBox label="Maximum fit passes" integer min={1} max={3} value={fit.passes} onChange={passes=>configure({...fit,passes})}/>
+          <small>Allow two or three passes to retry a failed fit with profile or curvature refinement. Each heat level has its own budget.</small>
+          <label>Verification<select aria-label="STEP verification" value={fit.verification} onChange={e=>configure({...fit,verification:e.target.value})}>
+            <option value="sampled">Sampled distances</option>
+            <option value="intersections">Sampled + intersections</option>
+            <option value="strict">Strict + intersections</option>
+          </select></label>
+          {fit.verification!=="sampled" && <small>Global cell intersection checks can be slow. Start with a coarse mesh.</small>}
+          {strict && <>
+            <NumberBox label="CAD error allowance" unit="nm" fixedUnit min={0} max={1e10} value={fit.witness} onChange={witness=>configure({...fit,witness})}/>
+            <small>Supply an independently justified allowance for CAD evaluation, classification and unit conversion. The bound runs from all triangle points to their own trimmed face, in one direction.</small>
+          </>}
+        </div>
+      </details>
+      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {numeric(spacing*250,6)} nm under local sizing and verification.</small>}
+      {unsafeGap && <small role="alert">This gap target is below 1/32 of the spacing. Use at most {gapLimit} gap intervals or decrease spacing.</small>}
+      {preflight && <StepPreflight report={preflight} spacing={spacing} bonds={bonds} apply={value=>{
+        pairs(value);invalidateMesh();
+      }}/>}
+      {solids.length>1 && <>
+        <label>Bonded faces<input aria-label="Bonded faces" value={bonds} maxLength={1700} placeholder="None" onChange={e=>pairs(e.target.value)}/></label>
+        <small>List every bonded pair by solid number, e.g. 1-2, 1-3. Leave empty for separated solids.</small>
+      </>}
+      <Check label="Steady heat conduction" value={heat} onChange={enable}/>
+      {heat && <>
+        <small>Set constant conductivity in W/(m·K). Each connected part must span both end planes. All other faces are insulated.</small>
+        {materials.map((m,i)=><section key={i}>
+          <NumberBox label={"k"+(i+1)+" · "+(m||"Choose material")} min={1e-9} max={1e9} value={k[i]} onChange={v=>assign(k.map((old,j)=>j===i?v:old))}/>
+          {!conductivity[i] && <small>Verify k manually. No material default available.</small>}
+        </section>)}
+        <label>Heat axis<select aria-label="Heat axis" value={axis} onChange={e=>direct(+e.target.value)}>
+          {["X","Y","Z"].map((a,i)=><option key={i} value={i}>{a}</option>)}
+        </select></label>
+        <NumberBox label="Lower plane" unit="K" fixedUnit min={0} max={1e6} value={start} onChange={first}/>
+        <NumberBox label="Upper plane" unit="K" fixedUnit min={0} max={1e6} value={end} onChange={last}/>
+        <Check label="Refine to resistance target" value={levels>1} onChange={v=>refine(v?4:1)}/>
+        {levels>1 && <>
+          <NumberBox label="Resistance change" unit="%" min={0.001} max={25} value={target} onChange={aim}/>
+          <NumberBox label="Maximum levels" integer min={3} max={4} value={levels} onChange={refine}/>
+          <small>Require two consecutive changes within target on larger meshes. Absolute error may be greater.</small>
+        </>}
+      </>}
+      <button className="primary" disabled={!materials.every(Boolean)||!validWitness||unsafeGap||spacing<(preflight?.minSpacing??0)} onClick={()=>generate()}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
+      <button disabled={!materials.every(Boolean)||!validWitness} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,fit,...thermal})}>Save STEP study</button>
+    </fieldset>
+    {busy && <button onClick={()=>controller.current?.abort()}>Cancel job</button>}
+    {busy && heat && <progress aria-label="Completed levels" max={levels} value={history.length}/>}
+    {result && <strong role="status">{result.status}</strong>}
+    {history.map((row,i)=><section key={i} className="step-level">
+      <b>{i+1} · {numeric(row.resistance,7)} K/W{row.change!==null && " · Δ "+numeric(row.change,4)+"%"}</b>
+      <small>{row.cells} cells · {row.nodes} nodes · {numeric(row.spacing,4)} µm · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
+      {row.bound!==null && <small>Trimmed face bound {numeric(row.bound,5)} nm</small>}
+      <small>Min mean ratio {numeric(row.minimum,3)} · Worst area or volume error {numeric(row.geometry,3)}%</small>
+    </section>)}
+    {result && <>
+      <div className="metric">Through heat<b>{numeric(result.heat*1e6,6)} µW</b></div>
+      <small>Relative imbalance {numeric(result.imbalance,3)} · End nodes {result.activeNodes.join(" / ")}</small>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    {mesh && <>
+      <strong role="status">{mesh.cells.length.toLocaleString("en-US")} tetrahedra · {mesh.points.length.toLocaleString("en-US")} nodes</strong>
+      {mesh.attempts.length>1 && <section className="step-level" aria-label="Geometry fit history">
+        <b>Geometry fit · {mesh.attempts.length} passes</b>
+        {mesh.attempts.map((a,i)=><small key={i}>
+          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {numeric(a.spacing,5)} µm · {a.curvature} seg/circle · {a.cells} cells<br/>
+          {numeric(a.geometry,4)}% worst area or volume error · {a.bound===null ? numeric(a.deviation,5)+" nm sampled" : numeric(a.bound,6)+" nm bound"}
+        </small>)}
+      </section>}
+      {mesh.intersections && <strong>Global cell intersection checks passed</strong>}
+      <Surface key={mesh.solution?.name} mesh={mesh} marks={analysis==="ports"?selected:[]}/>
+      {!heat&&mesh.patches&&<fieldset className="step-import" disabled={busy}
+        onChangeCapture={()=>{if(mesh.solution)show({...mesh,solution:undefined});fail("")}}>
+        <label>Physics on STEP mesh<select aria-label="STEP physics" value={analysis} onChange={e=>selectAnalysis(e.target.value)}>
+          <option value="ports">Guided ports</option><option value="flow">Fluid volume</option>
+        </select></label>
+        {analysis==="ports"?<>
+          <small>Select planar apertures in launch order. Orange launches 1 W. Centers in µm and areas in µm². The other walls are conducting. Use uniform lossless leads.</small>
+          {Array.from({length:Math.min(6,Math.max(2,ports.length+1),patches.length)},(_,i)=>
+            <label key={i}>Port {i+1}
+              <select aria-label={"STEP port "+(i+1)} value={ports[i]??""} disabled={i>ports.length}
+                onChange={e=>{const next=ports.slice();if(e.target.value==="")next.splice(i,1);else next[i]=+e.target.value;selectPorts(next)}}>
+                <option value="">{ports[i]===undefined?"Choose face…":"Remove"}</option>
+                {patches.map((face,j)=><option key={j} value={j} disabled={ports.includes(j)&&ports[i]!==j}>
+                  {face.center.map(x=>numeric(x,5)).join(", ")} · {numeric(face.area,5)}
+                </option>)}
+              </select>
+            </label>)}
+          <NumberBox label="STEP wavelength" unit="µm" fixedUnit min={1e-6} value={wavelength} onChange={wave}/>
+          <NumberBox label="Uniform refractive index" min={.01} max={100} value={index} onChange={optical}/>
+          <NumberBox label="Launch mode" min={1} integer value={mode} onChange={launch}/>
+          {mesh.cells.length>6000&&<small>Use at most 6,000 tetrahedra for guided ports.</small>}
+        </>:<>
+          <small>Select the closed solid representing the fluid. The inlet and outlet must lie on its bounding planes. The remaining walls have no slip.</small>
+          <label>Fluid volume<select value={part} onChange={e=>region(+e.target.value)}>
+            {mesh.parts.map((_,i)=><option key={i} value={i+1}>Solid {i+1}</option>)}
+          </select></label>
+          {["Inlet","Outlet"].map((item,i)=><label key={item}>{item}<select aria-label={"STEP "+item} value={i?outlet:inlet}
+            onChange={e=>(i?exit:drive)(e.target.value)}>{Object.entries(planes).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>)}
+          <NumberBox label="Inlet speed" unit="m/s" min={1e-10} value={speed} onChange={velocity}/>
+          <NumberBox label="Density" unit="kg/m³" min={1e-9} value={density} onChange={rho}/>
+          <NumberBox label="Dynamic viscosity" unit="Pa·s" min={1e-10} value={viscosity} onChange={mu}/>
+        </>}
+        <button disabled={analysis==="ports"?selected.length<2||mesh.cells.length>6000:inlet===outlet} onClick={()=>generate(true)}>
+          {analysis==="ports"?"Solve STEP ports":"Solve STEP flow"}</button>
+        {mesh.solution&&<>
+          <strong>{mesh.solution.name} ({mesh.solution.unit})</strong>
+          {mesh.solution.metrics.map(([name,v])=><div key={name} className="metric">{name}<b>{numeric(v,6)}</b></div>)}
+          {mesh.solution.network&&<small>Power and reciprocity · {mesh.solution.network.passed?"PASS":"FAIL"}</small>}
+          <button onClick={()=>downloadBlob(new Blob([JSON.stringify(mesh)],{type:"application/json"}),"step-fields.json")}>Export STEP fields</button>
+        </>}
+      </fieldset>}
+      {!heat&&mesh.cells.length>12000&&<small>Use at most 12,000 tetrahedra for STEP flow or 6,000 for guided ports.</small>}
+      <div className="metric">Minimum mean ratio<b>{numeric(mesh.minimum,4)}</b></div>
+      {mesh.parts.map((p,i)=><section key={i}>
+        <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {numeric(p.volume,6)} µm³
+        <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {numeric(p.deviation,3)} nm</small>
+        {p.bound!==null && <><br/><small>Trimmed face bound {numeric(p.bound,6)} nm · Limit {numeric(mesh.limit,6)} nm · Assumed CAD error ≤ {numeric(fit.witness,6)} nm</small></>}
+      </section>)}
+      {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {numeric(area,5)} µm²</small>)}
+      {result && <button onClick={()=>saveHistory(result.history)}>Download convergence CSV</button>}
+      <button className="primary" onClick={()=>save(mesh,materials)}>Download Gmsh mesh</button>
+      <small>MSH 2.2 · metres · {result && "nodal temperature (K) · "} linear tetrahedra with named material groups. No property values or boundary conditions.</small>
+    </>}
+  </section>;
+}

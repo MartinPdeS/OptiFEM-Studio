@@ -1,0 +1,500 @@
+name: Split-ring metamaterial
+category: Maxwell
+description: Close the gaps in four dielectric rings and compare transmitted power.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Power redistribution
+thumbnail_motion: redistribution
+model:
+  project_format_version: 3
+  name: Split-ring metamaterial
+  size_micrometers:
+  - 0.48
+  - 0.48
+  - 0.4
+  grid:
+  - 12
+  - 12
+  - 10
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Spine 1
+    center_micrometers:
+    - -0.22
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Arm 2
+    center_micrometers:
+    - -0.12
+    - -0.22
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 3
+    center_micrometers:
+    - -0.06
+    - -0.18
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - -140 nm + -1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Arm 4
+    center_micrometers:
+    - -0.12
+    - -0.06
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 5
+    center_micrometers:
+    - -0.06
+    - -0.1
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - -140 nm + 1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Spine 6
+    center_micrometers:
+    - -0.22
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Arm 7
+    center_micrometers:
+    - -0.12
+    - 0.06
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 8
+    center_micrometers:
+    - -0.06
+    - 0.1
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - 140 nm + -1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Arm 9
+    center_micrometers:
+    - -0.12
+    - 0.22
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 10
+    center_micrometers:
+    - -0.06
+    - 0.18
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - 140 nm + 1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Spine 11
+    center_micrometers:
+    - 0.06
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Arm 12
+    center_micrometers:
+    - 0.16
+    - -0.22
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 13
+    center_micrometers:
+    - 0.22
+    - -0.18
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - -140 nm + -1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Arm 14
+    center_micrometers:
+    - 0.16
+    - -0.06
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 15
+    center_micrometers:
+    - 0.22
+    - -0.1
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - -140 nm + 1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Spine 16
+    center_micrometers:
+    - 0.06
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.2
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Arm 17
+    center_micrometers:
+    - 0.16
+    - 0.06
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 18
+    center_micrometers:
+    - 0.22
+    - 0.1
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - 140 nm + -1 * (30 nm + gap / 4)
+    - ''
+  - kind: box
+    name: Arm 19
+    center_micrometers:
+    - 0.16
+    - 0.22
+    - 0
+    size_micrometers:
+    - 0.16
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Tip 20
+    center_micrometers:
+    - 0.22
+    - 0.18
+    - 0
+    size_micrometers:
+    - 0.04
+    - 0.04
+    - 0.08
+    operation: layer
+    material:
+      refractive_index: 2.4
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+    bindings:
+    - ''
+    - 60 nm - gap / 2
+    - ''
+    center_bindings:
+    - ''
+    - 140 nm + 1 * (30 nm + gap / 4)
+    - ''
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  parameters: gap = 40 nm
+  wavelength_micrometers: 1.2
+schema_version: 2
+catalog_order: 57
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Wavefield
+      line_width: 150
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

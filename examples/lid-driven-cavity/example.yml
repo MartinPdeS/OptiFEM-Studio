@@ -1,0 +1,66 @@
+name: Lid-driven cavity
+category: Fluid dynamics
+description: Inspect startup recirculation under a moving lid. Compare WALE with molecular
+  viscosity at low Reynolds number.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "Speed"
+model:
+  project_format_version: 3
+  name: Lid-driven cavity
+  size_micrometers:
+  - 60
+  - 40
+  - 40
+  grid:
+  - 9
+  - 6
+  - 6
+  physics: fluid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  fluid:
+    inlet: z_max
+    outlet: null
+    speed: 0.5
+    density: 1000
+    viscosity: 0.001
+    model: wale
+    scale: 0.5
+    steps: 6
+    duration: 30
+    drag: 0
+schema_version: 2
+catalog_order: 202
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction: [0.44, -1, 0.45]
+      up: z
+      zoom: 0.98
+      flow: true
+      density: 4
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+studies: []

@@ -14,9 +14,18 @@ Edit React and TypeScript in `frontend/src`. Commit the rebuilt bundle under
 `optifem_studio/assets` so users can install the wheel without Node.js.
 Keep finite element kernels in the separate OptiFEM engine.
 
-For a new volume, add its catalog entry and model to `frontend/src/solid.ts`.
-Run `make previews` to solve examples and regenerate the thumbnails, then
-`make frontend`. Inspect the results, units and resolution.
+Built-in examples live in `examples/<name>/example.yml` (schema version 2).
+The file defines the model, default result plot, field checks and attached
+study plans. See the example catalog section of the developer guide for units
+and the mapping in `examples/schema-fields.json`. Use a unique name and catalog order.
+
+Run `make previews` to capture the real Studio views with Playwright, solve
+the catalog and rebuild the packaged gallery. Use `make previews EXAMPLE="Directional coupler"`
+for one model and its attached studies or `make previews STUDY="core-map"`
+for one dashboard. Use `make previews CHANGED=1` for missing or stale captures.
+Run the full capture after changing the renderer. The testing and previews extras and Chromium are required.
+Inspect the images before committing. Keep the generated checks and images
+with their definitions. Avoid editing the packaged assets directly.
 
 Run `make serve` in one terminal and `make screenshots` in another to
 refresh the illustrated guide from the local server. Use the same
@@ -39,7 +48,51 @@ checks, `make coverage` for the terminal and XML reports, and `make build`
 to build and validate both distributions. `make clean` removes build outputs,
 coverage reports and tool caches.
 
-The [shared 3D renderer](frontend/renderer/README.md) contains the camera,
-GPU layers and viewport lifecycle. Keep project formats, solver units and
-React interactions in the host. Refresh MomentRT Studio's pinned module when
-adopting a renderer change there.
+### Shared browser code
+
+Scientific-Renderer owns camera controls, GPU layers and viewport disposal.
+Scientific-Studio owns quantities, dimensional expressions, theme preferences
+and choice presentation. Keep model conventions and view state in this app.
+
+Normal builds use pinned files and need no sibling checkouts. To refresh,
+place both repositories alongside this one and run `npm ci --prefix frontend`
+in each library. Run `node frontend/sync-shared.mjs --refresh` here, followed
+by `make frontend`, `make check` and `make browser`. Review the changes to
+`frontend/shared.json` and the generated files together.
+
+
+## Workspace checks
+
+For quick UI feedback after the first build, run ``make frontend-fast``
+to rebundle the current sources. ``make browser-studies`` runs just the
+study scenarios against that build. Set ``STUDIO_TEST_PORT`` to use a
+different local port. Run ``make frontend`` for a checked build.
+
+Run a focused browser scenario with `python tests/browser_smoke.py -k heat_pulses`.
+Each scenario uses an isolated context. `make browser` runs them all.
+Run `node tests/playback.mjs` from `frontend` to check physical time alignment
+independently. The quantities, renderer and selection scenarios run the same way.
+`make frontend` checks TypeScript and all client scenarios before bundling.
+
+The solver and browser share `optifem_studio/limits.json`. Change numerical
+budgets there and rebuild the client. Both archive readers use `optifem_studio/archive.json`.
+Test earlier schema rejection and round trips when editing the format. Workspace panels receive their own state and actions
+from `usePlanarWorkspace` or `useVolumeWorkspace`.
+
+### Dedicated catalog checkout
+
+Studio includes an offline snapshot. To use the separate catalog while
+developing, set `OPTIFEM_EXAMPLES` to the absolute path of the catalog
+root containing `schema-fields.json`. Both capture and numerical validation
+write their reports to this directory. With sibling repositories, run
+`OPTIFEM_EXAMPLES="$PWD/../OptiFEM-Examples" make frontend` and start Studio.
+Use `make frontend` without the override to restore the bundled snapshot.
+
+## Preparing the 1.0 baseline
+
+Keep candidate projects and API examples in `tests/compatibility/v1.0/`.
+Run `python -m pytest tests/test_compatibility.py` and, from `frontend/`,
+`node tests/serialization.mjs`. Both run during the normal checks.
+Compare `python tests/test_compatibility.py` with the saved signatures
+before accepting an API change. See the developer guide for format and
+numerical checks. Freeze the reviewed fixtures when 1.0 ships.

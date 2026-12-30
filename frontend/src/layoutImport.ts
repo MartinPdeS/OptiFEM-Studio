@@ -1,3 +1,4 @@
+import { polygonBounds } from "./geometry";
 import { blank, item, parse, type Point } from "./model";
 
 // Retain physical dimensions. Reject unsupported geometry rather than silently
@@ -145,4 +146,50 @@ export async function importLayout(file: File) {
   }
   if (Math.max(model.w, model.h) > 1e5) throw Error("Layout exceeds Studio's domain size.");
   return parse(model);
+}
+
+// Single-structure GDSII boundaries. Keep the same supported subset as the importer.
+export function exportLayout(model:ReturnType<typeof blank>) {
+  const bytes:number[]=[];
+  function record(type:number,format:number,data:number[]=[]){
+    const length=data.length+4;
+    bytes.push(length>>8,length&255,type,format,...data);
+  }
+  function real(value:number){
+    const exponent=Math.floor(Math.log(value)/Math.log(16))+1;
+    let fraction=value/16**exponent;
+    const result=[64+exponent];
+    for(let i=0;i<7;i++){
+      fraction*=256;
+      result.push(Math.floor(fraction));
+      fraction-=Math.floor(fraction);
+    }
+    return result;
+  }
+  const now=new Date();
+  const timestamp=[now.getUTCFullYear(),now.getUTCMonth()+1,now.getUTCDate(),now.getUTCHours(),now.getUTCMinutes(),now.getUTCSeconds()].flatMap(n=>[n>>8,n&255]);
+  record(0,2,[2,88]);
+  record(1,2,[...timestamp,...timestamp]);
+  record(2,6,[...new TextEncoder().encode("OPTIFEM\0")]);
+  record(3,5,[...real(.001),...real(1e-9)]);
+  record(5,2,[...timestamp,...timestamp]);
+  record(6,6,[...new TextEncoder().encode("MAIN")]);
+  if(!model.items.length||model.items.length>24)throw Error("Export 1–24 profiles.");
+  model.items.forEach((shape,i)=>{
+    if(shape.hidden||shape.op!=="layer"||!["rectangle","polygon"].includes(shape.kind))
+      throw Error("GDSII export needs visible, independent rectangles or straight polygons.");
+    const layer=Number(shape.name.match(/^Layer (\d+) ·/)?.[1]??i+1);
+    if(layer>65535)throw Error("GDSII layer outside 0–65535.");
+    const outline=shape.kind==="polygon"?shape.points:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+    const points=outline.map(([u,v])=>[Math.round(1000*(shape.x+u*shape.w)),Math.round(1000*(shape.y+v*shape.h))]);
+    if(!polygonBounds(points as Point[]))throw Error("Use distinct convex boundaries on the 1 nm GDSII grid.");
+    record(8,0); record(13,2,[layer>>8,layer&255]); record(14,2,[0,0]);
+    record(16,3,[...points,points[0]].flat().flatMap(v=>{
+      if(!Number.isSafeInteger(v)||v< -2147483648||v>2147483647)throw Error("Coordinates outside GDSII range.");
+      return [v>>>24,v>>>16&255,v>>>8&255,v&255];
+    }));
+    record(17,0);
+  });
+  record(7,0); record(4,0);
+  return new Uint8Array(bytes);
 }

@@ -1,0 +1,101 @@
+name: Multimode nitride bus
+category: Photonics
+description: Inspect the higher-order lobes at 850 nm. Narrow the bus and compare mode area
+  and effective index with the fundamental.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode 5 · |E|²
+model:
+  project_format_version: 2
+  name: Multimode nitride bus
+  width_micrometers: 4.2
+  height_micrometers: 2.1
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: rectangle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.7
+    height_micrometers: 0.34
+    points: []
+    operation: layer
+    name: Nitride bus
+    material:
+      refractive_index: 2.01
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0
+      relative_permittivity: 4.0401
+      electrical_conductivity: 1000
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+    local_refinement: 2
+  physics:
+    optical: true
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 76
+    order: 2
+    count: 6
+    target: 1.9
+    wavelength_nanometers: 850
+schema_version: 2
+catalog_order: 262
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Map
+      mesh: false
+      field: Mode 5 · |E|²
+      palette: Ocean
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 5 · |E|²
+  metrics:
+  - name: Mode 5 Re(neff)
+    expected: 1.764595
+    tolerance: 0.0002
+  - name: Mode 5 area (µm²)
+    expected: 1.034356
+    tolerance: 0.01
+studies: []
+thumbnail_motion: rotate

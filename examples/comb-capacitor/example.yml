@@ -1,0 +1,217 @@
+name: Comb capacitor
+category: Electrical
+description: Measure interdigitated capacitance and resolve fringing across 125 nm
+  gaps.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_motion: rotate
+thumbnail_caption: "Potential"
+model:
+  project_format_version: 3
+  name: Comb capacitor
+  size_micrometers:
+  - 5
+  - 3
+  - 1.5
+  grid:
+  - 20
+  - 12
+  - 6
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Drive
+    center_micrometers:
+    - -1.75
+    - 0
+    - 0
+    size_micrometers:
+    - 0.5
+    - 2.5
+    - 0.5
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Drive finger 1
+    center_micrometers:
+    - -0.25
+    - -0.9375
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Drive finger 2
+    center_micrometers:
+    - -0.25
+    - -0.1875
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Drive finger 3
+    center_micrometers:
+    - -0.25
+    - 0.5625
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Return
+    center_micrometers:
+    - 1.75
+    - 0
+    - 0
+    size_micrometers:
+    - 0.5
+    - 2.5
+    - 0.5
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Return finger 1
+    center_micrometers:
+    - 0.25
+    - -0.5625
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Return finger 2
+    center_micrometers:
+    - 0.25
+    - 0.1875
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Return finger 3
+    center_micrometers:
+    - 0.25
+    - 0.9375
+    - 0
+    size_micrometers:
+    - 2.5
+    - 0.25
+    - 0.5
+    operation: union
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Drive
+      surface: true
+    ground:
+      body: Return
+      surface: true
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 94
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.28
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Viridis
+      direction: [0.38, -1, 1.55]
+      up: z
+      zoom: 1.32
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

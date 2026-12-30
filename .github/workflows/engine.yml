@@ -1,0 +1,35 @@
+name: Check published engine wheels
+on:
+  workflow_call:
+    inputs:
+      versions:
+        type: string
+        default: "3.13"
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Wait for compatible OptiFEM wheels
+        env:
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          engine=$(python -c 'import tomllib; print(next(dep for dep in tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"] if dep.startswith("OptiFEM>")))')
+          # A coordinated engine publication can still be building when Studio lands.
+          for version in $VERSIONS; do
+            until python -m pip install --dry-run --ignore-installed --no-deps --only-binary=:all: --no-cache-dir --python-version "$version" "$engine"; do
+              if (( SECONDS >= 2700 )); then
+                echo "::error::No matching wheel for $engine on Python $version after 45 minutes"
+                exit 1
+              fi
+              sleep 60
+            done
+          done

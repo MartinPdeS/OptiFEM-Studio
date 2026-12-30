@@ -1,11 +1,12 @@
+import { ViewportToolbar } from "../vendor/scientific-studio/components";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
-import { StudioCamera } from "../renderer";
+import { StudioCamera } from "../vendor/scientific-renderer";
 import { SceneView, type SceneData } from "./SceneView";
 import { palettes, crossing } from "./fieldScale";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 import type { Point } from "./model";
-import type { Layer, Scale } from "../renderer";
+import type { Layer, Scale } from "../vendor/scientific-renderer";
 
 type Samples = (number | null)[];
 export type FieldMapData = {
@@ -114,7 +115,7 @@ export function Profile({ profile, reference = [] }: { profile: ProfileData; ref
   );
 }
 
-export function FieldMap({ field, click }: { field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
+export function FieldMap({ field, click, cameraTools }: { cameraTools?: React.ReactNode; field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {
   const { ref, w, h } = usePlotSize(!!field.surface),
     id = useId();
   const [rig] = useState(() => new StudioCamera("iso"));
@@ -230,7 +231,10 @@ export function FieldMap({ field, click }: { field: FieldMapData; click?: (p: { 
     const v = z[j]?.[i];
     return v != null && Number.isFinite(v) ? { x: x[i], y: y[j], v } : null;
   };
-  if (field.surface) return <SceneView fig={plot.scene} rig={rig} />;
+  if (field.surface) return <>
+    {cameraTools && <ViewportToolbar focus={key=>rig.focus(key)}>{cameraTools}</ViewportToolbar>}
+    <SceneView fig={plot.scene} rig={rig} />
+  </>;
   return (
     <div ref={ref} className="chart field-map">
       <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} fill="currentColor" fontSize="11" fontFamily="system-ui">

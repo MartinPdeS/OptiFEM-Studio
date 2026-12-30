@@ -1,31 +1,4 @@
-@media (min-width: 901px) {
-  .workspace.work2.swapped main > .stage {
-    order: 1;
-  }
-  .workspace.work2.swapped main > .splitter {
-    order: 2;
-  }
-  .workspace.work2.swapped main > .model2 {
-    order: 3;
-    border-left: 1px solid var(--line);
-  }
-}
 @media (min-width: 801px) {
-  .vol.work3:not(.no-model) .v-layout {
-    grid-template-columns: minmax(0, 1fr) 1px clamp(286px, var(--panel3), 36vw);
-  }
-  .vol.work3 .v-layout > .v-center {
-    order: 1;
-    min-width: 0;
-  }
-  .vol.work3 .v-layout > .splitter {
-    order: 2;
-  }
-  .vol.work3 .v-layout > .v-left {
-    order: 3;
-    min-height: 0;
-    border-left: 1px solid var(--line);
-  }
   .work2 .stage .tools,
   .work3 .v-tools,
   .context-tools {
@@ -37,48 +10,13 @@
     flex-shrink: 0;
   }
 }
-.quick-study {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.quick-study fieldset {
-  margin: 0;
-  border: 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 0;
-}
-.quick-study fieldset > div {
-  display: flex;
-  justify-content: space-between;
-  color: var(--accent);
-}
-.quick-study select,
-.quick-study input[type="range"] {
-  width: 100%;
-  min-width: 0;
-}
-.quick-study summary {
-  cursor: pointer;
-}
-.quick-study button {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.quick-study label {
-  font-size: 12px;
-}
 .work2 .profile:has(button[aria-expanded="false"]) {
   height: auto;
   max-height: 38px;
   flex: 0 0 auto;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .physics-sections button,
-  .work-modes button {
+  .physics-sections button {
     transition:
       background-color 0.13s,
       color 0.13s;
@@ -94,65 +32,11 @@
 .color-controls input[inputmode="decimal"] {
   width: 104px;
 }
-.governing.active-fields .connection {
-  font: 12px/1.35 system-ui;
-  color: var(--mute);
-  padding: 3px 4px 3px 15px;
-  position: relative;
-  margin: -4px 0 -4px 15px;
-  border-left: 1px dashed var(--mute);
-}
-.governing.active-fields .connection[data-connected="true"] {
-  border-left: 2px solid var(--accent);
-}
-.governing.active-fields .connection:before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: -4px;
-  width: 6px;
-  height: 6px;
-  border-right: 1px solid var(--mute);
-  border-bottom: 1px solid var(--mute);
-  transform: rotate(45deg);
-}
-.governing.active-fields .connection button {
-  position: static;
-  margin: 0;
-  padding: 2px 0;
-  color: var(--accent);
-  white-space: normal;
-}
-.governing.active-fields .connection .check {
-  font: 12px/1.4 system-ui;
-  margin: 0;
-  min-height: 27px;
-  color: var(--ink);
-  cursor: pointer;
-}
-.governing.active-fields .connection p {
-  font-size: 12px;
-}
-.governing.active-fields .connection .number {
-  display: flex;
-  flex-wrap: wrap;
-}
-.governing.active-fields .connection .number > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .promote {
   margin: 8px 0;
   width: 100%;
   font-size: 12px;
   color: var(--accent);
-}
-.quick-study fieldset {
-  margin: 0;
-  padding: 8px 0;
-  border: 0;
-  min-width: 0;
 }
 .profile header {
   overflow: auto;
@@ -180,14 +64,6 @@
   z-index: 2;
 }
 
-.work3 .v-left select.promote,
-.work3 .v-left .quick-study select {
-  width: 100%;
-  max-width: 100%;
-}
-.work3 .v-left .quick-study input[type="range"] {
-  width: 100%;
-}
 .bulk-edit {
   display: grid;
   gap: 6px;
@@ -210,13 +86,6 @@
     height: clamp(520px, 70vh, 680px);
   }
 }
-.work3 .v-left .quick-study fieldset > label {
-  display: flex;
-  justify-content: flex-start;
-  gap: 8px;
-  align-items: center;
-}
-.work3 .v-left .quick-study select,
 .work3 .v-left .group select.promote {
   max-width: 100%;
   width: 100%;
@@ -273,39 +142,6 @@
   letter-spacing: 0;
   text-transform: none;
   color: var(--accent);
-}
-.mesh-presets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  background: var(--area);
-  border-radius: 8px;
-  padding: 4px;
-  gap: 2px;
-  margin-bottom: 14px;
-}
-:is(.work2, .work3) .mesh-presets button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  height: auto;
-  padding: 6px 0;
-  background: transparent;
-  color: var(--mute);
-  font: 500 12px system-ui;
-  white-space: nowrap;
-  border: 0;
-  border-radius: 5px;
-}
-:is(.work2, .work3) .mesh-presets button:is(:hover, [aria-pressed="true"]) {
-  color: var(--accent);
-  background: var(--tint);
-}
-:is(.work2, .work3) .mesh-presets button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .work3 .v-left .mesh-axes {
   margin: 8px 0 0;
@@ -408,6 +244,37 @@
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+.sphere-volumes table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.sphere-volumes :is(th,td) {
+  text-align: right;
+  font-weight: 400;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.sphere-volumes th:first-child {text-align: left; width: 30%}
+.sphere-volumes thead th {color: var(--mute); border-bottom: 1px solid var(--line)}
+.sphere-volumes tbody th {font-weight: 550}
+.sphere-volumes .mesh-note {margin: 6px 0 0}
+.mesh-contacts button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  padding: 6px 9px;
+  margin-top: 5px;
+  height: auto;
+  gap: 8px;
+}
+.mesh-contacts span {min-width: 0}
+.mesh-contacts small {display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.mesh-contacts b {font-weight: 500; white-space: nowrap; color: var(--accent)}
+.mesh-contacts b.warn {color: var(--warn, #e6984e)}
 .mesh-stats strong {
   display: block;
   color: var(--ink);
@@ -420,6 +287,14 @@
 .mesh-stats .warn {
   color: var(--warn, #e6984e);
 }
+.mesh-quality .refine-poor {
+  width:100%;
+  margin:8px 0;
+  background:var(--tint);
+  color:var(--ink);
+  gap:8px;
+}
+.refine-poor span {width:9px;height:9px;border-radius:2px;background:#ff4056}
 .mesh-quality .quality-bars {
   height: 52px;
   background: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 18px);
@@ -437,45 +312,6 @@
   width: 100%;
   border-radius: 2px 2px 0 0;
 }
-@media (max-width: 480px) {
-  .workspace.work2 .workflow {
-    position: relative;
-    flex-wrap: nowrap;
-  }
-  .workspace.work2 .workflow .work-modes,
-  .vol.work3 .work-modes {
-    flex-wrap: wrap;
-    width: 100%;
-    padding: 0;
-    gap: 0;
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions,
-  .vol.work3 .work-modes .workspace-actions {
-    width: 100%;
-    border-left: none;
-    border-top: 1px solid var(--line);
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions {
-    padding-right: 46px;
-  }
-  :is(.workspace.work2, .vol.work3) .work-modes .workspace-actions button {
-    min-height: 38px;
-    flex: 1;
-    gap: 5px;
-  }
-  .workspace-actions span {
-    display: inline;
-    font-size: 11px;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    position: absolute;
-    z-index: 7;
-    right: 6px;
-    bottom: 5px;
-  }
-}
-
 .option-row,
 .equation-face {
   display: flex;
@@ -511,7 +347,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"] {
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"] {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -531,11 +367,11 @@
   color: var(--mute);
   box-shadow: none;
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"]:hover {
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab) .direct-options > button[type="button"]:hover {
   color: var(--ink);
   background: var(--raised);
 }
-:is(.workspace, .vol, .work-modes .inspector-panel, .modal, .study-lab)
+:is(.workspace, .vol, .studio-navigation .inspector-panel, .modal, .study-lab)
   .direct-options
   > button[type="button"][aria-pressed="true"] {
   background: var(--tint);
@@ -553,11 +389,6 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 480px) {
-  .workspace-actions:has([data-action="publish"]) button span {
-    display: none;
-  }
-}
 .governing.active-fields {
   padding: 10px 12px;
 }
@@ -919,20 +750,60 @@
   margin-top: 14px;
 }
 
-.work2 .tools .plot-trigger {
-  padding-inline: 10px;
-}
-.work2 .tools .plot-trigger + button {
-  gap: 6px;
-}
 .work2 .tools .check {
   white-space: nowrap;
 }
 .work2 #plot-settings .color-controls label.check {
   justify-content: flex-start;
 }
-@media (max-width: 900px) {
-  .work2 .tools .plot-trigger span {
-    display: none;
-  }
+
+.em-controls {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
+.field-list + .em-controls {margin-top: 10px}
+.em-segments, .em-play, .em-label, .em-ellipse {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.em-segments {
+  gap: 2px;
+  background: var(--area);
+  padding: 3px;
+  border-radius: 8px;
+}
+.em-segments small { padding: 0 7px; color: var(--mute); font-size: 12px; }
+:is(.work2,.work3) .em-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  height: 30px;
+  padding: 0 5px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+:is(.work2,.work3) .em-segments button { flex: 1 1 auto; min-width: 24px; }
+:is(.work2,.work3) .em-controls button:hover { color:var(--ink); background:var(--line) }
+:is(.work2,.work3) .em-controls button[aria-pressed=true] {
+  background: color-mix(in srgb,var(--blue) 16%, transparent);
+  color:var(--blue);
+}
+.em-controls button svg {width:15px;height:15px}
+.em-play input {flex:1; min-width:0;width:0; accent-color:var(--blue)}
+.em-play output {min-width:4ch; text-align:right}
+.em-play button:last-child {width:38px}
+.em-label {font-size:13px;font-weight:600;min-height:32px}
+.em-label small {margin-left:auto;color:var(--mute);font-weight:400;font-size:12px}
+.em-ellipse {gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:12px}
+.em-ellipse svg {width:54px;height:54px;color:var(--mute)}
+.em-ellipse small {display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.em-controls .metric {font-size:12px; min-height:22px}

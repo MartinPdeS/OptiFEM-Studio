@@ -1,0 +1,221 @@
+name: Compliant motion inverter
+category: Mechanics
+description: Push the upper input pad toward the clamp. A narrow flexure acts as a
+  pivot and reverses the axial travel at the lower output pad.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Compliant motion inverter
+  size_micrometers:
+  - 1000
+  - 700
+  - 60
+  grid:
+  - 24
+  - 18
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Anchor
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -330.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 340
+    - 240
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Pivot
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -70.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 180
+    - 40
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Rocker
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 70.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 100
+    - 640
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Input
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 310.0
+    - 280.0
+    - 0.0
+    size_micrometers:
+    - 380
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Output
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 280.0
+    - -280.0
+    - 0.0
+    size_micrometers:
+    - 320
+    - 80
+    - 60.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.32
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -1
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+schema_version: 2
+catalog_order: 243
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Magma
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 34
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 3515
+    tolerance: 105.45
+  - name: Clamp reaction (N)
+    expected: 0.0048
+    tolerance: 4.8e-06
+studies:
+- id: inverter-pivot
+  hint: Thicken the flexure and inspect how much travel remains at the output pad.
+  order: 59
+  plan:
+    version: 1
+    title: Inverter pivot thickness
+    method: Sweep
+    axes:
+    - key: Pivot · Y
+      low: 40
+      high: 64
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Pivot · Y
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Pivot · Y
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Pivot · Y
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Pivot · Y
+      y: Peak von Mises (MPa)
+    layout: Grid

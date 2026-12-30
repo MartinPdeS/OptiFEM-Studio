@@ -1,63 +1,75 @@
+import {SaveExample} from "./PersonalExamples";
+import { MaterialDesign } from "./InverseDesign";
+import {StudyDesigner} from "./StudyBuilder";
+import {loadExample} from "./exampleData";
+import { readDrawings, writeDrawings } from "./recovery";
+import {Application,readApplication,type MiniApp} from "./experiment";
+
 import {importLayout} from "./layoutImport";
 import { openArchive, saveArchive, type SectionState, type VolumeState } from "./archive";
 import { physicsKind } from "./modes";
 import { StudioBar } from "./StudioBar";
+import { prepare } from "./project3";
 import { VolumeStudio } from "./volume";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, HardDrive, Check } from "lucide-react";
-import { Gallery } from "./gallery";
-import { project, ExampleName, catalog, additions } from "./catalog";
-import { blank, parse, Project } from "./model";
+import { HardDrive, Check } from "lucide-react";
+import { project, ExampleName, catalog } from "./catalog";
+import { blank, Project } from "./model";
 import { Modal } from "./controls";
 import { Workspace } from "./workspace";
 import { Preset, Study, type GuidedState } from "./presets";
 import { Home, LocalCopy } from "./home";
 import "./app.css";
 import "./studio.css";
+import "./bindings.css";
+import { installStudio, ProjectTabs, useStudioLight } from "../vendor/scientific-studio/components";
+installStudio();
+
 type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
 const requested = new URLSearchParams(location.search).get("example");
 const example = catalog.find(([name]) => name === requested)?.[0];
-const study: Study = { optifem: 1, settings: { preset: "EME cavity" } };
+const study = loadExample("EME cavity", "guided") as Study;
 const label = (d: Doc) => ("format" in d ? d.name : d.settings.preset);
 for (const edge of ["left", "right"]) {
   const size = Number(localStorage.getItem("optifem-" + edge));
   if (size > 150 && size < 650) document.documentElement.style.setProperty("--" + edge, size + "px");
 }
 function App() {
+  const commandAction=useRef<(()=>void)|null>(null);
   const [actions, mountActions] = useState<HTMLDivElement | null>(null);
   const guidedSnapshots = useRef(new Map<number, () => GuidedState>());
   const snapshots = useRef(new Map<number, () => SectionState>());
-  const [volume, openVolume] = useState<{ model: import("./solid").Volume; state: VolumeState }>();
+  const [mini,launchApp]=useState<MiniApp>();
+  const [volume, openVolume] = useState<{ model: import("./solid").Volume; state?: VolumeState }>();
 
-  const [tabs, update] = useState<Tab[]>([
-      { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
-    ]),
-    [id, focus] = useState(1);
   const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
-  const visited = useRef(!home);
+  const [tabs, update] = useState<Tab[]>(() => home ? [] : [
+    { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
+  ]);
+  const [id, focus] = useState(1);
   const [copies, remember] = useState<LocalCopy[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("studio-copies") || "[]").filter((copy: LocalCopy) => parse(copy.model));
+      return readDrawings(localStorage.getItem("studio-copies"), true);
     } catch {
       return [];
     }
   });
   const [recover, recovered] = useState<Project[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("recovery") || "[]").map(parse);
+      return readDrawings(localStorage.getItem("recovery"), false);
     } catch {
       return [];
     }
   });
   const touched = useRef(false);
   useEffect(() => {
-    const dirty = tabs.filter((t) => t.dirty && "format" in t.doc).map((t) => t.doc);
+    const dirty = tabs.flatMap((t) => t.dirty && "format" in t.doc ? [t.doc] : []);
     if (!dirty.length && !touched.current) return;
     touched.current = true;
     try {
-      localStorage.setItem("recovery", JSON.stringify([...recover, ...dirty]));
+      if (writeDrawings(localStorage, "recovery", [...recover, ...dirty])) show("Unreadable drawings backed up");
     } catch {
       show("Browser storage full");
     }
@@ -67,7 +79,7 @@ function App() {
     function refresh(e: StorageEvent) {
       if (e.key !== "studio-copies") return;
       try {
-        remember(JSON.parse(e.newValue || "[]").filter((copy: LocalCopy) => parse(copy.model)));
+        remember(readDrawings(e.newValue, true));
       } catch {
         show("Unsupported project file");
       }
@@ -77,7 +89,7 @@ function App() {
   }, []);
   function library(next: LocalCopy[]) {
     try {
-      localStorage.setItem("studio-copies", JSON.stringify(next));
+      if (writeDrawings(localStorage, "studio-copies", next)) show("Unreadable drawings backed up");
       remember(next);
       return true;
     } catch {
@@ -86,22 +98,21 @@ function App() {
     }
   }
   function keep() {
-    if (!("format" in active.doc)) return;
+    if (!active || !("format" in active.doc)) return;
     const copy = { id: active.local ?? crypto.randomUUID(), date: Date.now(), model: active.doc };
     if (!library([copy, ...copies.filter((c) => c.id !== copy.id)])) return;
     update((ts) => ts.map((t) => (t.id === id ? { ...t, local: copy.id, dirty: false } : t)));
     mark(active.doc);
   }
   function enter() {
-    visited.current = true;
+    if(new URLSearchParams(location.search).has("experiment"))history.replaceState(null,"","/");
     goHome(false);
   }
   const seq = useRef(1),
     input = useRef<HTMLInputElement>(null);
   const [modal, show] = useState(""),
-    [light, theme] = useState(localStorage.getItem("theme") === "light");
-  document.documentElement.classList.toggle("light", light);
-  const active = tabs.find((t) => t.id === id)!;
+    light = useStudioLight();
+  const active = tabs.find((t) => t.id === id);
   useEffect(() => {
     const list = document.querySelector(".studio-bar .tabs");
     const current = list?.querySelector(".active");
@@ -114,7 +125,6 @@ function App() {
     add(name === "EME cavity" ? study : project(name));
   }
   function add(doc: Doc, local?: string, state?: SectionState, guided?: GuidedState) {
-    const fresh = !visited.current;
     enter();
     if (local) {
       const existing = tabs.find((t) => t.local === local);
@@ -122,18 +132,6 @@ function App() {
         focus(existing.id);
         return;
       }
-    }
-    if (
-      fresh &&
-      tabs.length === 1 &&
-      !active.dirty &&
-      !active.local &&
-      JSON.stringify(active.doc) === JSON.stringify(blank())
-    ) {
-      update([{ id: ++seq.current, doc, local, state, guided, dirty: false }]);
-      focus(seq.current);
-      show("");
-      return;
     }
     const id = ++seq.current;
     update((ts) => [...ts, { id, doc, local, state, guided, dirty: false }]);
@@ -147,8 +145,10 @@ function App() {
     if (t.dirty && !confirm("Discard changes to " + label(t.doc) + "?")) return;
     const next = tabs.filter((x) => x !== t);
     update(next);
-    if (!next.length) add(blank());
-    else if (id === t.id) focus(next.at(-1)!.id);
+    if (!next.length) {
+      goHome(true);
+      history.replaceState(null, "", "/");
+    } else if (id === t.id) focus(next.at(-1)!.id);
   }
   async function save(doc: Doc) {
     try {
@@ -176,6 +176,7 @@ function App() {
   async function open(file?: File) {
     if (!file) return;
     try {
+      if (file.name.toLowerCase().endsWith(".ofapp")) {launchApp(await readApplication(file));return;}
       if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
         add(await importLayout(file));
         return;
@@ -183,7 +184,7 @@ function App() {
       const archive = await openArchive(file);
       if (archive.kind === "volume") {
         if (
-          visited.current &&
+          tabs.length &&
           !confirm("Open the volume and close all section tabs? Save any runs you want to keep first.")
         )
           return;
@@ -209,58 +210,40 @@ function App() {
   if (volume) return <VolumeStudio initial={volume} />;
   return (
     <>
+      {mini && <Application initial={mini} close={()=>launchApp(undefined)}/>}
       <StudioBar
         home={home}
-        physics={"format" in active.doc ? physicsKind(active.doc) : undefined}
-        dimension={"format" in active.doc ? "2D" : "Guided"}
+        physics={active && "format" in active.doc ? physicsKind(active.doc) : undefined}
+        dimension={active && "settings" in active.doc ? "Guided" : "2D"}
         light={light}
         onHome={() => goHome(true)}
         onNew={() => add(blank())}
         onOpen={() => input.current?.click()}
-        onExamples={() => show("Examples")}
-        onSave={() => save(active.doc)}
-        disableSave={"settings" in active.doc && !active.doc.settings.order}
-        localCopy={"format" in active.doc && (
+        onSave={() => active && save(active.doc)}
+        disableSave={!active || "settings" in active.doc && !active.doc.settings.order}
+        localCopy={active && "format" in active.doc && (<>
+          <SaveExample snapshot={()=>({kind:"section",model:active.doc as Project,state:snapshots.current.get(id)!()})}/>
           <button title="Keep locally" aria-label="Keep locally" aria-pressed={saved === active.doc} onClick={keep}>
             {saved === active.doc ? <Check /> : <HardDrive />}
-          </button>
+          </button></>
         )}
         onShortcuts={() => show("Keyboard shortcuts")}
-        onTheme={() => {
-          localStorage.setItem("theme", light ? "dark" : "light");
-          theme(!light);
-        }}
+        onCommands={active && "format" in active.doc ? ()=>commandAction.current?.() : undefined}
         mountActions={mountActions}
       >
         <div className="tabs">
-          {tabs.map((t) => (
-            <div key={t.id} className={id === t.id ? "active" : ""}>
-              {id === t.id && "format" in t.doc ? (
-                <input
-                  aria-label="Project name"
-                  maxLength={80}
-                  value={t.doc.name}
-                  onChange={(e) => edit(t.id, { ...(t.doc as Project), name: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              ) : (
-                <button onClick={() => focus(t.id)}>{label(t.doc) || "Untitled"}</button>
-              )}
-              {t.dirty && <i title="Unsaved changes" />}
-              <button title="Close project" onClick={() => close(t)}>
-                <X />
-              </button>
-            </div>
-          ))}
+          <ProjectTabs tabs={tabs.map(t=>({
+            id:t.id, name:label(t.doc), active:id===t.id, dirty:t.dirty,
+            activate:()=>focus(t.id), close:()=>close(t),
+            rename:"format" in t.doc ? name=>edit(t.id,{...(t.doc as Project),name}) : undefined,
+          }))}/>
         </div>
       </StudioBar>
       <input
         hidden
         ref={input}
         type="file"
-        accept=".ofem,.dxf,.gds,.gdsii"
+        accept=".ofapp,.ofem,.dxf,.gds,.gdsii"
         onChange={(e) => {
           open(e.target.files?.[0]);
           e.target.value = "";
@@ -272,8 +255,7 @@ function App() {
           <button
             onClick={() => {
               const restored = recover.map((doc) => ({ id: ++seq.current, doc, dirty: true }));
-              const append = visited.current;
-              update((ts) => (append ? [...ts, ...restored] : restored));
+              update((ts) => [...ts, ...restored]);
               focus(restored[0].id);
               recovered([]);
               enter();
@@ -295,6 +277,11 @@ function App() {
       )}
       {home && (
         <Home
+          createProject={model => {
+            if(model.format===2) add(model);
+            else if(!tabs.length || confirm("Open the volume and close all section tabs? Save any runs you want to keep first."))
+              {enter();openVolume({model:prepare(model)});}
+          }}
           newDrawing={() => add(blank())}
           bend={() => {
             const fiber = project("Step-index fiber");
@@ -306,7 +293,7 @@ function App() {
           }}
           launch={launch}
           open={() => input.current?.click()}
-          resume={visited.current ? enter : undefined}
+          resume={tabs.length ? enter : undefined}
           drop={open}
           copies={copies}
           load={(copy) => add(copy.model, copy.id)}
@@ -324,6 +311,7 @@ function App() {
       {tabs.map(({ id: key, doc, state, guided }) =>
         "format" in doc ? (
           <Workspace
+            commandAction={commandAction}
             actions={actions}
             key={key}
             initial={doc}
@@ -336,7 +324,6 @@ function App() {
             light={light}
             save={save}
             change={(p) => edit(key, p)}
-            launch={launch}
           />
         ) : (
           <Preset
@@ -354,9 +341,9 @@ function App() {
         ),
       )}
       {modal && (
-        <Modal close={() => show("")} heading={modal === "Examples" ? "Example library" : modal}>
-          {modal === "Examples" ? (
-            <Gallery catalog={catalog} additions={additions} open={launch} note="Opens in a new tab" />
+        <Modal close={() => show("")} heading={modal}>
+          {modal === "Unreadable drawings backed up" ? (
+            <p>Some entries could not be opened. The original collection is preserved in browser storage under a key containing “unreadable”. Save your open projects as .ofem files before clearing browser data.</p>
           ) : modal === "Browser storage full" ? (
             <p>Save an .ofem file to keep this model.</p>
           ) : modal === "Keyboard shortcuts" ? (
@@ -370,7 +357,7 @@ function App() {
               ["Bypass snapping", "Alt + drag"],
               ["Nudge selection", "Arrows · Shift ×10"],
               ["Fit view", "F"],
-              ["Focus canvas", "Shift + F"],
+              ["Toggle model panel", "Shift + F"],
               ["Duplicate", "⌘ / Ctrl + D"],
               ["Run study", "⌘ / Ctrl + Enter"],
               ["Undo / redo", "⌘ / Ctrl + Z / ⇧ Z"],
@@ -389,7 +376,23 @@ function App() {
     </>
   );
 }
+function PackagedApplication(){
+  const [app,launch]=useState<MiniApp>();
+  const [message,notify]=useState("Loading simulation…");
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/model.ofapp",{signal:controller.signal}).then(response=>{
+      if(!response.ok)throw Error("Open this link with a packaged simulation.");
+      return response.blob();
+    }).then(data=>readApplication(new File([data],"model.ofapp"))).then(launch).catch(e=>{if(!controller.signal.aborted)notify(e.message)});
+    return ()=>controller.abort();
+  },[]);
+  return app?<Application initial={app} close={()=>{launch(undefined);notify("Simulation closed. Reload to restart.")}}/>:<p>{message}</p>;
+}
 createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).get("design") === "material" ? <MaterialDesign/> :
+  new URLSearchParams(location.search).has("designer") ? <StudyDesigner/> :
+  new URLSearchParams(location.search).has("application") ? <PackagedApplication/> :
   new URLSearchParams(location.search).has("volume") ? <VolumeStudio /> : <App />,
 );
 import "./workbench.css";
@@ -397,3 +400,12 @@ import "./bench.css";
 import "./materials/materials.css";
 import "./help.css";
 import "./studioBar.css";
+import "./home.css";
+import "./panels.css";
+import "./workspaceTabs.css";
+import "./navigation.css";
+
+import "./inspectorCards.css";
+
+import "./workspaceDesign.css";
+import "./couplingGraph.css";

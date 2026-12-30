@@ -1,0 +1,439 @@
+name: Pin-fin microchannel cold plate
+category: Fluid flow
+description: Coolant threads through five staggered rows of cylindrical pins. Locate
+  the fastest jets between pins and size the pressure supply for the channel.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Pin-fin microchannel cold plate
+  width_micrometers: 900
+  height_micrometers: 480
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: circle
+    center_x_micrometers: -240
+    center_y_micrometers: -120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -240
+    center_y_micrometers: 0
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 2
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -240
+    center_y_micrometers: 120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 3
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -120
+    center_y_micrometers: -180
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 4
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -120
+    center_y_micrometers: -60
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -120
+    center_y_micrometers: 60
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 6
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: -120
+    center_y_micrometers: 180
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 7
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 0
+    center_y_micrometers: -120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 8
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 9
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 0
+    center_y_micrometers: 120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 10
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 120
+    center_y_micrometers: -180
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 11
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 120
+    center_y_micrometers: -60
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 12
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 120
+    center_y_micrometers: 60
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 13
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 120
+    center_y_micrometers: 180
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 14
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 240
+    center_y_micrometers: -120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 15
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 240
+    center_y_micrometers: 0
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 16
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: circle
+    center_x_micrometers: 240
+    center_y_micrometers: 120
+    width_micrometers: 72
+    height_micrometers: 72
+    points: []
+    operation: layer
+    name: Pin 17
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 54
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 20
+    density: 1000
+    viscosity: 1
+    particles: 0
+    spread: 72
+    offset: 0
+    steps: 0
+    duration: 320
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+schema_version: 2
+catalog_order: 258
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.22
+      field: Speed
+      display: Map
+      palette: Thermal
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  metrics:
+  - name: Pressure drop (Pa)
+    expected: 51.6
+    tolerance: 0.4
+  - name: Peak speed (mm/s)
+    expected: 53
+    tolerance: 0.5
+studies:
+- id: pin-pumping
+  hint: Change inlet speed and compare pressure drop with the maximum speed between
+    pins. This planar model isolates hydraulic resistance.
+  order: 73
+  plan:
+    version: 1
+    title: Cold plate pressure budget
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 5
+      high: 35
+      count: 7
+      spacing: Linear
+    metric: Pressure drop (Pa)
+    monitors:
+    - Peak speed (mm/s)
+    - Reynolds number
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inlet speed
+      y: Pressure drop (Pa)
+      widget: Model
+    - kind: Line
+      x: Inlet speed
+      y: Pressure drop (Pa)
+    - kind: Line
+      x: Inlet speed
+      y: Reynolds number
+    - kind: Line
+      x: Inlet speed
+      y: Peak speed (mm/s)
+    layout: Grid
+thumbnail_motion: directions

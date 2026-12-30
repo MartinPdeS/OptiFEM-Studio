@@ -1,10 +1,14 @@
+import studyLimits from "../../optifem_studio/limits.json";
+import { InspectorCard } from "./InspectorCard";
+import { MeshSlot } from "./StudioInspector";
+import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
 import { MeshPresets } from "./meshPanel";
 import { Options } from "./options";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Box, Square, Triangle, Minus, Plus, RotateCcw } from "lucide-react";
-import { NumberBox, Choice, Group } from "./controls";
+import { NumberBox, Choice, Group, Check, HeatCapacity } from "./controls";
 import {
   BoundaryTarget,
   FaceMode,
@@ -17,10 +21,12 @@ import {
   Scalar,
 } from "./solid";
 import {
+  largeScalarMesh, memorySized,
   prepare,
   exterior,
   boundary,
   contactNames,
+  contactLayer,
   contacts,
   namedPlanes,
   faces,
@@ -61,17 +67,17 @@ export function Boundaries({
   const planes = layer ? (unique ? namedPlanes(layer) : {}) : faces;
   const value = boundary(p, contact);
   const side =
-    typeof value === "string" ? !layer && value : "plane" in value && value.body === layer?.name && value.plane;
+    typeof value === "string" ? !layer && value : "plane" in value && layer && contactLayer(p, value) === layer && value.plane;
   const keys = contacts(p);
   return (
-    <Group>
+    <Group name="Boundary conditions">
       {keys.map((k) => {
         const target = boundary(p, k);
         const summary =
           typeof target === "string"
             ? "Domain · " + faces[target as keyof typeof faces]
             : "body" in target
-              ? target.body +
+              ? !contactLayer(p, target) ? "Reselect · " + target.body : target.body +
                 " · " +
                 ("surface" in target ? "Entire surface" : faces[target.plane as keyof typeof faces])
               : target.meshId === r?.meshId
@@ -108,7 +114,7 @@ export function Boundaries({
             )}
             {k === "terminal" ? (
               <NumberBox
-                label="Terminal bias"
+                label={p.ac ? "Peak voltage" : "Terminal bias"}
                 unit="V"
                 value={p.voltage}
                 help="Set the potential on the terminal relative to ground."
@@ -208,6 +214,7 @@ export function Boundaries({
   );
 }
 export function Sizing({
+  adaptiveMetric,
   p,
   edit,
   targets,
@@ -216,11 +223,13 @@ export function Sizing({
   checking,
   notice,
 }: VolumeSelection & {
+  adaptiveMetric?: string;
   targets?: number[];
   checking: boolean;
-  notice: { region?: number; message: string; limited: boolean } | null;
+  notice: { region?: number; message: React.ReactNode; limited: boolean } | null;
 }) {
-  const maxIntervals = p.physics === "scattering" ? 2147483647 : 48;
+  const scalable = largeScalarMesh(p);
+  const maxIntervals = memorySized(p) ? 2147483647 : 48;
   const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
   const grids: Vec[] =
     p.physics === "scattering"
@@ -232,19 +241,25 @@ export function Sizing({
             [6, 6, 28],
             [7, 7, 32],
           ]
-        : [
+        : scalable ? [
+            [16, 12, 10],
+            [24, 18, 16],
+            [40, 32, 26],
+            [64, 52, 48],
+          ] : [
             [8, 6, 6],
             [16, 12, 10],
             [24, 18, 14],
-            [32, 24, 18],
+            [28, 22, 18],
           ];
   const spacing = Math.max(...p.size.map((v, i) => v / p.grid[i]));
   const overrides = p.items.filter((s) => s.meshSize).length;
   const layers = p.items.filter((s) => s.op === "layer");
   return (
     <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
-      <section className="mesh-block">
+      <InspectorCard className="mesh-block" title="Mesh density">
         <MeshPresets
+          adaptive={adaptiveMetric ? !!p.adaptiveTarget : undefined}
           active={
             p.physics === "scattering"
               ? steps.findIndex((n) => p.waveSteps === n)
@@ -257,15 +272,20 @@ export function Sizing({
           )}
           apply={(i) =>
             edit((d) => {
+              if (i===4) {
+                d.adaptiveTarget=1;
+                d.featureSizing=true;
+                return;
+              }
+              if(d.adaptiveTarget) delete d.featureSizing;
+              delete d.adaptiveTarget;
               rescaleGrid(d, grids[i]);
               if (d.physics === "scattering") d.waveSteps = steps[i];
             })
           }
         />
         {notice && notice.region === undefined && (
-          <small className="mesh-note" role="status">
-            {notice.message}
-          </small>
+          <MeshSlot><small className="mesh-note" role="status">{notice.message}</small></MeshSlot>
         )}
         {p.physics === "scattering" && (
           <>
@@ -280,6 +300,9 @@ export function Sizing({
             {!p.waveSteps && <p>Manual grid.</p>}
           </>
         )}
+        {p.adaptiveTarget && <NumberBox label="Maximum meshes" integer min={3} max={studyLimits.refinementMax} value={p.adaptiveLevels ?? 4} onChange={v => edit(d => { d.adaptiveLevels = v; })}/>}
+        {p.physics !== "scattering" && <NumberBox label="Available RAM share" unit="%" min={5} max={80}
+          value={p.ramPercent ?? 40} onChange={v => edit(d => { d.ramPercent = v; })}/>}
         <NumberBox
           label="Target spacing"
           help={p.physics === "wave"
@@ -321,27 +344,38 @@ export function Sizing({
             />
           ))}
         </fieldset>
-      </section>
+      </InspectorCard>
+      {p.physics !== "wave" && p.physics !== "scattering" && (
+        <InspectorCard className="mesh-block" title="Features and layers">
+          {!(adaptiveMetric && p.adaptiveTarget) && <Check label="Resolve fine features" value={!!p.featureSizing}
+            help="Resolve planar gaps and thin extrusions along their normal. Refine curved interfaces and gaps between spheres. Skip mesh smoothing when wall layers are active."
+            onChange={enabled => edit(d => { d.featureSizing = enabled; })} />}
+          <Check label="Wall layers" value={!!p.wallLayers}
+            help="Stack tetrahedral layers along the wall normal. Each layer grows by 40% toward the interior."
+            onChange={enabled => edit(d => {
+              if (enabled) d.wallLayers = {face:"z_min",first:+(d.size[2]/d.grid[2]/4).toPrecision(6),count:3};
+              else delete d.wallLayers;
+            })} />
+          {p.wallLayers && <>
+            <Choice label="Wall" choices={faces} value={p.wallLayers.face} onChange={face => edit(d => { d.wallLayers!.face = face; })} />
+            <NumberBox label="First thickness" unit="µm" min={1e-9} value={p.wallLayers.first}
+              onChange={first => edit(d => { d.wallLayers!.first = first; })} />
+            <NumberBox label="Layers" integer min={1} max={12} value={p.wallLayers.count}
+              onChange={count => edit(d => { d.wallLayers!.count = count; })} />
+          </>}
+        </InspectorCard>
+      )}
       {p.items.length > 0 && (
-        <section
-          className="mesh-block"
-          data-help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
-        >
-          <h3>
-            Local refinement{" "}
-            {overrides > 0 && (
-              <span>
-                {overrides} {overrides === 1 ? "override" : "overrides"}
-              </span>
-            )}
-          </h3>
+        <InspectorCard className="mesh-block" title="Local refinement"
+          help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
+          status={overrides ? overrides + (overrides === 1 ? " override" : " overrides") : undefined}>
           {p.items.map((solid, i) => {
             // Axis-aligned boxes have no extra automatic target. Start at the base spacing.
             const target = solid.meshSize || targets?.[i] || spacing;
             const pending = !solid.meshSize && targets?.[i] === undefined;
             const coarser = Math.min(spacing, target * 1.25);
             const finer = target / 1.25;
-            return (
+            const row = (
               <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
                 <button
                   className="mesh-region"
@@ -400,14 +434,15 @@ export function Sizing({
                 )}
               </div>
             );
+            return selected===i ? <MeshSlot key={i} busy={checking}>{row}</MeshSlot> : row;
           })}
-        </section>
+        </InspectorCard>
       )}
     </fieldset>
   );
 }
-export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml";
-export type Series = { kind: StudyKind; key: string; start: number; end: number; count: number };
+export type StudyKind = "single" | "sweep" | "convergence" | "sensitivity" | "pml" | "optimization";
+export type Series = { kind: StudyKind; second?:{key:string;start:number;end:number;count:number}; objective?:string; goal?:"min"|"max"; robust?:boolean; key: string; start: number; end: number; count: number };
 export function parameters(p: Volume) {
   const values: Record<string, [number, string]> = {};
   p.equations?.forEach((row, i) => {
@@ -417,6 +452,8 @@ export function parameters(p: Volume) {
   if (!p.equations && p.physics === "scattering" && p.irradiance !== undefined)
     values.irradiance = [p.irradiance, "W/m²"];
   if (!p.equations && contacts(p).includes("terminal")) values.voltage = [p.voltage, "V"];
+  if (p.ac) values.frequency = [p.ac.frequency, "Hz"];
+  if (p.structural?.pressure !== undefined) values.pressure = [p.structural.pressure, "MPa"];
   if (!p.equations && contacts(p).includes("sink")) values.temperature = [p.temperature, "K"];
   p.items.forEach((s, i) => {
     if (!s.bindings?.[0]) values["size" + i] = [s.size[0], "µm"];
@@ -424,9 +461,18 @@ export function parameters(p: Volume) {
   for (const input of parameterInputs(p)) values[input.key] = [input.value,input.unit];
   return values;
 }
-export function variants(p: Volume, study: Series) {
+export function variants(p: Volume, study: Series):Volume[] {
   const { kind, key, count, start, end } = study;
   if (kind === "single") return [p];
+  if ((kind === "sweep" || kind === "optimization") && (!Number.isInteger(count) || count < 2 || count > studyLimits.sweepMax))
+    throw Error(`Choose 2–${studyLimits.sweepMax} samples.`);
+  if(kind==="optimization" && study.second){
+    const other=study.second;
+    if(!Number.isInteger(count) || count<2 || start===end || ![start,end,other.start,other.end].every(Number.isFinite) || other.key===key || !Object.hasOwn(parameters(p),other.key) || !Number.isInteger(other.count) || other.count<2 || count*other.count>studyLimits.sweepMax || other.start===other.end || study.robust)
+      throw Error(`Choose two distinct parameters with nonzero ranges and at most ${studyLimits.sweepMax} combinations.`);
+    const rows=variants(p,{...other,kind:"sweep"});
+    return rows.flatMap(row=>variants(row,{...study,second:undefined}));
+  }
   const list =
     kind === "pml"
       ? [4, 8, 12, 16]
@@ -464,7 +510,9 @@ export function variants(p: Volume, study: Series) {
       s.size[0] = v;
       if (s.kind === "cylinder" || s.kind === "sphere") s.size[1] = v;
       if (s.kind === "sphere") s.size[2] = v;
-    } else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
+    } else if (key === "frequency" && d.ac) d.ac.frequency = v;
+    else if (key === "pressure" && d.structural) d.structural.pressure = v;
+    else if (key === "wavelength" || key === "voltage" || key === "temperature" || key === "irradiance") d[key] = v;
     return prepare(d);
   });
 }
@@ -540,53 +588,74 @@ export function ResourcePanel({ p, edit, mesh }: { p: Volume; edit: VolumeEdit; 
     </Group>
   );
 }
-export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
+export function Study3({ p, study, setStudy, edit, openDesign, series }: { series:boolean; openDesign:()=>void; edit:(change:(d:Volume)=>void)=>void; p: Volume; study: Series; setStudy: (s: Series) => void }) {
+  const objectives = {
+    heat:["Peak above sink (K)","Peak temperature (K)"],
+    current:["Joule power (W)","Resistance (Ω)"],
+    static:["Stored energy (J)"],
+    joule:["Peak temperature (K)","Joule power (W)","Resistance (Ω)"],
+    fluid:["Peak speed (m/s)","Pressure span (Pa)"],solid:["Peak displacement (nm)","Peak von Mises (MPa)"],
+    wave:["Transmission","Reflection"],
+    scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
+  }[p.physics];
+  const previousTime = useRef(p.transient);
+  const timed = !p.equations && ["heat","joule"].includes(p.physics);
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
+    if (!k || kind === "single") return setStudy({...study, kind:"single", second:undefined, key:k ?? ""});
     const [v] = params[k];
     const delta = Math.abs(v) * (kind === "sensitivity" ? 0.01 : 0.1) || 0.01;
-    setStudy({ ...study, key: k, kind, start: v - delta, end: v + delta });
+    setStudy({ ...study, second:undefined, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
   }
   return (
-    <Group>
-      <Choice
-        label="Study type"
-        help={
-          study.kind === "pml"
-            ? "Compare 4, 8, 12 and 16 output layers."
-            : "Choose a single solve or compare solutions across parameter values or mesh sizes."
-        }
-        value={p.transient ? "time" : study.kind}
-        choices={{
-          single: "Single solve",
-          ...(!p.equations && ["heat","joule"].includes(p.physics) ? {time:"Time dependent"} : {}),
-          sweep: "Parameter sweep",
-          convergence: "Mesh convergence",
-          sensitivity: "Sensitivity",
-          ...(!p.equations && p.physics === "wave" ? { pml: "PML sweep" } : {}),
-        }}
+    <Group name="Study type">
+      {(series || timed) && <StudyModes
+        value={p.transient ? "time" : study.kind === "pml" ? "sweep" : study.kind === "sensitivity" ? "optimization" : study.kind}
+        choices={series ? {sweep:"Sweep", optimization:"Optimize"} : {single:"Steady", time:"Transient"}}
         onChange={k => {
+          if(k==="optimization" && p.equations) return openDesign();
           if(k==="time"){
-            edit(d=>{d.transient={duration:1000,steps:20,initial:d.temperature}});
+            edit(d=>{d.transient=previousTime.current ?? {duration:1000,steps:20,initial:d.temperature}});
             update(key,"single");
           } else {
-            if(p.transient) edit(d=>{delete d.transient});
+            if(p.transient) {
+              previousTime.current = p.transient;
+              edit(d=>{delete d.transient});
+            }
             update(key,k as StudyKind);
           }
         }}
-      />
-      {p.transient && <>
+      />}
+      {series && study.kind==="single" && <small>Choose Sweep or Optimize to configure a series of field solutions.</small>}
+      {!series && study.kind==="single" && !timed && <div className="metric">
+        Solution <b>{p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
+      </div>}
+      {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
+        <Choice label="Vary" value={study.kind} choices={{sweep:"Parameter", pml:"PML layers"}}
+          onChange={kind=>update(key,kind as StudyKind)}/>}
+      {study.kind==="pml" && <div className="metric">Layers <b>4 · 8 · 12 · 16</b></div>}
+      {(study.kind==="optimization" || study.kind==="sensitivity") &&
+        <Choice label="Method" value={study.kind} choices={{optimization:"Search", sensitivity:"Slope"}}
+          help="Search ranks sampled settings. Slope uses the change between two endpoints."
+          onChange={kind=>update(key,kind as StudyKind)}/>}
+      {!series && p.transient && <>
         <NumberBox label="Duration" unit="ns" min={1e-6} max={1e12} value={p.transient.duration}
           onChange={v=>edit(d=>{d.transient!.duration=v})}/>
         <NumberBox label="Time steps" min={1} max={200} integer value={p.transient.steps}
           help="Implicit steps of equal length. Refine the time grid to check accuracy."
           onChange={v=>edit(d=>{d.transient!.steps=v})}/>
+        <HeatCapacity lumped={p.transient.lumped} set={value=>edit(d=>{d.transient!.lumped=value})}/>
         <NumberBox label="Initial temperature" unit="K" min={0} max={1e6} value={p.transient.initial}
           help="The fixed sink temperature applies from the first frame."
           onChange={v=>edit(d=>{d.transient!.initial=v})}/>
       </>}
-      {["sweep", "sensitivity"].includes(study.kind) && (
+      {study.kind==="optimization" && <>
+        <Choice label="Objective" value={study.objective??objectives[0]} choices={Object.fromEntries(objectives.map(label=>[label,label]))} onChange={objective=>setStudy({...study,objective})}/>
+        <Choice label="Goal" value={study.goal??"max"} choices={{min:"Minimize",max:"Maximize"}} onChange={goal=>setStudy({...study,goal:goal as "min"|"max"})}/>
+        {!study.second && <Check label="Include adjacent samples" value={!!study.robust} help="Rank each interior setting by its worst result across itself and both neighbors. Endpoints only provide tolerance samples." onChange={robust=>setStudy({...study,robust,count:Math.max(4,study.count)})}/>}
+      </>}
+      {["sweep", "sensitivity","optimization"].includes(study.kind) && (
         <>
           <Choice
             label="Parameter"
@@ -615,26 +684,32 @@ export function Study3({ p, study, setStudy, edit }: { edit:(change:(d:Volume)=>
             scaleWith={study.start} value={study.end}
             onChange={(v) => setStudy({ ...study, end: v })}
           />
-          {study.kind === "sweep" && (
+          {(study.kind === "sweep" || study.kind==="optimization") && (
             <NumberBox
               label="Samples"
               integer
-              min={2}
-              max={32}
+              min={study.kind==="optimization" && study.robust?4:2}
+              max={study.second?Math.floor(studyLimits.sweepMax/study.second.count):studyLimits.sweepMax}
               value={study.count}
               onChange={(v) => setStudy({ ...study, count: v })}
             />
           )}
         </>
       )}
-      {study.kind === "convergence" && (
-        <p>
-          Compare 60%, 80% and 100% of the current intervals with scaled local spacing.
-          {p.physics === "scattering" &&
-            " Checks both changes in all three cross sections and final energy mismatch against 3%. PML thickness also varies."}
-          {p.physics === "wave" && p.pml > 0 ? " Z stays fixed to preserve PML depth." : ""}
-        </p>
-      )}
+      {study.kind==="optimization" && Object.keys(params).length>1 && <>
+        <Choice label="Second parameter" value={study.second?.key??""} choices={Object.fromEntries([["","None"],...Object.keys(params).filter(k=>k!==key).map(k=>[k,k.startsWith("size")?p.items[+k.slice(4)].name+" · size X":k])])}
+          onChange={k=>{
+            if(!k)return setStudy({...study,second:undefined});
+            const base=params[k][0],delta=Math.abs(base)*.05||.01;
+            setStudy({...study,robust:false,count:Math.min(8,study.count),second:{key:k,start:base-delta,end:base+delta,count:3}});
+          }}/>
+        {study.second && <>
+          <NumberBox label="Second start" unit={params[study.second.key][1]} value={study.second.start} onChange={start=>setStudy({...study,second:{...study.second!,start}})}/>
+          <NumberBox label="Second end" unit={params[study.second.key][1]} value={study.second.end} onChange={end=>setStudy({...study,second:{...study.second!,end}})}/>
+          <NumberBox label="Rows" integer min={2} max={Math.floor(studyLimits.sweepMax/study.count)} value={study.second.count} onChange={count=>setStudy({...study,second:{...study.second!,count}})}/>
+          <small>{study.count*study.second.count} combinations</small>
+        </>}
+      </>}
     </Group>
   );
 }
@@ -708,6 +783,7 @@ export function Integrals({ r, p, field, region, select }: {
   r: VolumeResult; p: Volume; field: Scalar; region: number; select: (region: number) => void;
 }) {
   const layers = p.items.filter((item) => item.op === "layer");
+  const [surface,pickSurface]=useState("all");
   const total = useMemo(() => {
     let volume = 0,
       area = 0,
@@ -718,7 +794,11 @@ export function Integrals({ r, p, field, region, select }: {
       volume += r.volumes[i];
       bulk += r.volumes[i] * (field.cellValues?.[i] ?? tet.reduce((v, j) => v + field.values[j] / 4, 0));
     });
-    for (const [a, b, c] of exterior(r, region, region<0)) {
+    const selected=surface.startsWith("contact:")?r.selections?.[surface.slice(8) as Contact]:undefined;
+    const axis="xyz".indexOf(surface[0]);
+    const level=axis<0?0:p.size[axis]*(surface.endsWith("min")?-.5:.5);
+    for (const [a, b, c] of selected??exterior(r, region, region<0)) {
+      if(axis>=0 && [a,b,c].some(j=>Math.abs(r.points[j][axis]-level)>1e-7*p.size[axis]))continue;
       const u = r.points[a].map((v, k) => v - r.points[c][k]),
         v = r.points[b].map((x, k) => x - r.points[c][k]);
       const measure = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
@@ -726,9 +806,9 @@ export function Integrals({ r, p, field, region, select }: {
       border += (measure * (field.values[a] + field.values[b] + field.values[c])) / 3;
     }
     return { volume, area, bulk, border };
-  }, [region, field, r]);
+  }, [region, field, r, surface,p.size]);
   return (
-    <Group name="Integrals" help="Surface integrals use interpolated nodal values over the whole fitted boundary.">
+    <Group name="Integrals" help="Choose a domain face, a named contact or the entire region surface. Integrals use fitted triangles and nodal interpolation.">
       {layers.length > 0 && (
         <Choice
           label="Region"
@@ -748,6 +828,7 @@ export function Integrals({ r, p, field, region, select }: {
           Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b>
         </div>
       </div>
+      <Choice label="Surface selection" value={surface} choices={{all:"Region boundary",...Object.fromEntries(["x","y","z"].flatMap(a=>["min","max"].map(side=>[a+"_"+side,"Domain "+(side==="min"?"−":"+")+a.toUpperCase()]))),...Object.fromEntries(Object.keys(r.selections??{}).map(k=>["contact:"+k,"Contact · "+k]))}} onChange={pickSurface}/>
       <div role="group" aria-label="Surface" className="integral-measure">
         <div className="metric">
           Surface area <b>{numeric(total.area, 6)} µm²</b>

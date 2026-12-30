@@ -1,0 +1,119 @@
+name: Suspended diamond rib
+category: Photonics
+description: Inspect confinement inside a diamond rib supported by a thin membrane
+  in air. Compare the field in the sloping sidewalls and the membrane.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode 1 · |E|²
+model:
+  project_format_version: 2
+  name: Suspended diamond rib
+  width_micrometers: 3.2
+  height_micrometers: 2.4
+  background_material:
+    refractive_index: 1
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Membrane
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: -0.24
+    width_micrometers: 3.2
+    height_micrometers: 0.12
+    points: []
+    material:
+      refractive_index: 2.4
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Etched rib
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0.0
+    center_y_micrometers: 0.05499999999999999
+    width_micrometers: 0.8
+    height_micrometers: 0.47
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.3375
+      - 0.5
+    - - -0.3375
+      - 0.5
+    material:
+      refractive_index: 2.4
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    optical: true
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 36
+    order: 2
+    count: 1
+    target: 2.32
+    wavelength_nanometers: 1550
+schema_version: 2
+catalog_order: 228
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+  metrics:
+  - name: Mode 1 Re(neff)
+    expected: 1.9609692
+    tolerance: 0.0005
+studies: []

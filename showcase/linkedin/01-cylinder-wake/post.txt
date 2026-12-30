@@ -1,0 +1,19 @@
+I held the inlet flow steady. The wake still found its own rhythm, about 14 cycles per second.
+
+That’s the first simulation I want to share from OptiFEM Studio, the open-source multiphysics software I’ve been building.
+
+Watch the white dot downstream of the 2 mm cylinder. It’s a virtual probe. As vortices peel off alternating sides of the cylinder, the fluid at that point swings up, then down. The graph tracks that sideways motion.
+
+One full swing takes about 70 milliseconds.
+
+I ran the same 2D model on two grids and got 13.9 Hz and 14.6 Hz. The clip slows 210 milliseconds of simulated flow down to eight seconds.
+
+What I love about this example is that you can see the rhythm before you measure it.
+
+Try it yourself in OptiFEM Studio. Open “Cylinder wake” in the 2D gallery and click Solve.
+
+https://github.com/MartinPdeS/OptiFEM-Studio
+
+What would you expect to happen to the frequency if we doubled the cylinder diameter and kept the inlet speed fixed?
+
+#OptiFEM #FluidDynamics #CFD #OpenSource

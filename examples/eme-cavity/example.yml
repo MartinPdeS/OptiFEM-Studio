@@ -1,0 +1,22 @@
+name: EME cavity
+category: Propagation
+description: Sweep cavity length and compare port powers.
+kind: guided
+thumbnail: thumbnail.webp
+thumbnail_caption: "Port powers"
+model:
+  guided_format_version: 1
+  settings:
+    preset: EME cavity
+schema_version: 2
+catalog_order: 55
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Profile
+validation:
+  finite_fields: true
+  required_fields: []
+studies: []

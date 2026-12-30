@@ -1,14 +1,72 @@
+import { unpack, type Delivery, type Profile } from "./delivery";
+import { appendReading } from "./measureStudy";
+import type { Volume, VolumeResult } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
 import { Project, Result } from "./model";
 
-export function run(
-  project: Project,
-  action: "solve" | "mesh",
-  signal: AbortSignal,
-  progress: (stage: string) => void,
-): Promise<Result> {
-  project = resolve(structuredClone(project));
-  return runJob<Result>(project, action, signal, progress);
+export type Diagnostic = {
+  newtonHistory?: VolumeResult["newtonHistory"];
+  title: string;
+  detail: string;
+  advice?: string;
+  parameter?: "duration" | "resolution" | "model";
+};
+
+export class SolverError extends Error {
+  constructor(message: string, readonly diagnostic?: Diagnostic) {
+    super(message.trim());
+  }
+}
+
+type Progress = (stage: string) => void;
+
+function simulation<Model extends object, Output>(prepare: (project: Model) => Model) {
+  return {
+    run(project: Model, action: "mesh" | "solve", signal: AbortSignal, progress: Progress) {
+      return runJob<Output>(prepare(project), action, signal, progress);
+    },
+    refine(project: Model, quantity: string, tolerance: number, signal: AbortSignal, progress: Progress) {
+      return runJob<{model: Model; data: Output}>(
+        {model: prepare(project), quantity, tolerance}, "refine", signal, progress,
+      );
+    },
+  };
+}
+
+const sectionSolver = simulation<Project, Result>(model => resolve(structuredClone(model)));
+export const planarSolver = {
+  ...sectionSolver,
+  async run(project: Project, action:"mesh"|"solve", signal:AbortSignal, progress:Progress) {
+    const data=await sectionSolver.run(project,action,signal,progress);
+    if(action==="solve")appendReading(project,data);
+    return data;
+  },
+};
+// The volume editor has already evaluated its parametric draft.
+export const volumeSolver = simulation<Volume, VolumeResult>(model => model);
+
+// Keep measurements local to this tab. Never extrapolate past measured mesh sizes.
+const timings = new Map<string, Map<number, number>>();
+export function solveTiming(model: Project | Volume, cells: number, measured?: number) {
+  if (!cells || (model.format === 2 ? model.adaptiveMesh : model.adaptiveTarget || model.physics === "scattering")) return;
+  const key = model.format === 2
+    ? JSON.stringify({...model, study:{...model.study,res:undefined}, adaptiveStrips:undefined,qualityPasses:undefined,featureResolution:undefined})
+    : JSON.stringify({...model,grid:undefined,featureSizing:undefined,bisections:undefined});
+  const samples = timings.get(key) ?? new Map<number,number>();
+  if (measured !== undefined && measured > 0 && Number.isFinite(measured)) {
+    samples.set(cells,measured);
+    timings.set(key,samples);
+    if (timings.size > 24) timings.delete(timings.keys().next().value!);
+    if (samples.size > 16) samples.delete(samples.keys().next().value!);
+  }
+  if (samples.has(cells)) return {seconds:samples.get(cells)!, measured:true};
+  const counts = [...samples.keys()];
+  const low = Math.max(...counts.filter(n=>n<cells));
+  const high = Math.min(...counts.filter(n=>n>cells));
+  if (low > 0 && high <= low*4) {
+    const fraction = Math.log(cells/low)/Math.log(high/low);
+    return {seconds:samples.get(low)!**(1-fraction)*samples.get(high)!**fraction, measured:false};
+  }
 }
 
 // Store serialized previews only. Each consumer receives independent arrays.
@@ -16,19 +74,48 @@ export function run(
 const previews = new Map<string, string>();
 const maxCharacters = 4 * 1024 * 1024;
 
-export function runJob<T>(
+type JobMessage<T,S> =
+  | { stage: string }
+  | { sample: S }
+  | { result: T & { resources?: unknown } }
+  | { error: string; diagnostic?: Diagnostic };
+
+function decodeMessage<T,S>(raw: string): JobMessage<T,S> {
+  const message = JSON.parse(raw);
+  if (!message || typeof message !== "object" || Array.isArray(message) ||
+      ["result", "stage", "sample", "error"].filter(key => Object.hasOwn(message, key)).length !== 1)
+    throw Error("Invalid solver message.");
+  if ("error" in message) {
+    const d = message.diagnostic;
+    if (typeof message.error !== "string" || !message.error.trim() ||
+        (d !== undefined && (!d || typeof d.title !== "string" || typeof d.detail !== "string" ||
+          (d.advice !== undefined && typeof d.advice !== "string") ||
+          (d.parameter !== undefined && !["duration", "resolution", "model"].includes(d.parameter)))))
+      throw Error("Invalid solver diagnostic.");
+  } else if ("stage" in message) {
+    if (typeof message.stage !== "string") throw Error("Invalid solver progress.");
+  } else {
+    const data = message.sample ?? message.result;
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid solver output.");
+  }
+  return message;
+}
+
+export function runJob<T,S=Result>(
   project: object,
-  action: "solve" | "mesh" | "refine" | "track",
+  action: "solve" | "mesh" | "refine" | "track" | "flagship",
   signal: AbortSignal,
   progress: (stage: string) => void,
-  sample?: (data: Result) => void,
+  sample?: (data: S) => void,
+  output?: Delivery,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new Error("Cancelled"));
       return;
     }
-    const request = JSON.stringify({ action, project });
+    const started = performance.now();
+    const request = JSON.stringify({ action, project, ...(action === "solve" ? output ?? {delivery:"full"} : {}) });
     const cached = previews.get(request);
     if (cached) {
       previews.delete(request);
@@ -39,6 +126,8 @@ export function runJob<T>(
     const url = new URL("/api/run", location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
+    socket.binaryType = "arraybuffer";
+    let header: {binary:number;profile:Profile} | undefined;
     const cancel = () => {
       socket.close();
       reject(new Error("Cancelled"));
@@ -47,13 +136,35 @@ export function runJob<T>(
     socket.onopen = () => socket.send(request);
     socket.onmessage = (event) => {
       if (signal.aborted) return;
-      const msg = JSON.parse(event.data);
-      if (msg.sample && sample) {
-        try { sample(msg.sample); } catch(error) { reject(error); socket.close(); }
+      let msg: JobMessage<T,S>;
+      try {
+        if (header) {
+          const begin = performance.now();
+          if (!(event.data instanceof ArrayBuffer) || event.data.byteLength !== header.binary)
+            throw Error("Incomplete solver result.");
+          const result = unpack(event.data);
+          const finish = performance.now();
+          result.profile = {...header.profile, bytes:header.binary, decodeMs:finish-begin, elapsedMs:finish-started};
+          resolve(result);
+          return;
+        }
+        if (typeof event.data === "string" && event.data.startsWith('{"binary":')) {
+          header = JSON.parse(event.data);
+          return;
+        }
+        msg = decodeMessage<T,S>(event.data);
+        if ("sample" in msg) {
+          if (!sample || (action !== "track" && action !== "flagship" && action !== "refine")) throw Error("Unexpected solver sample.");
+          return sample(msg.sample);
+        }
+        if ("stage" in msg) return progress(msg.stage);
+      } catch (error) {
+        reject(error);
+        socket.close();
+        return;
       }
-      if (msg.stage) progress(msg.stage);
-      if (msg.error) reject(new Error(msg.error));
-      if (msg.result) {
+      if ("error" in msg) return reject(new SolverError(msg.error, msg.diagnostic));
+      if ("result" in msg) {
         if (action === "mesh" && !msg.result.resources && event.data.length + request.length <= maxCharacters) {
           previews.set(request, event.data);
           let size = 0;

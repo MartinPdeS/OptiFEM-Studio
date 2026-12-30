@@ -1,0 +1,241 @@
+name: Folded diffusion mixer
+category: Fluid flow
+description: Drive two dye streams around four alternating walls. Test how baffle
+  width and inlet speed change mixing and pumping pressure.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Dye fraction
+model:
+  project_format_version: 2
+  name: Folded diffusion mixer
+  width_micrometers: 420
+  height_micrometers: 160
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Baffle 1
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: -120
+    center_y_micrometers: 22
+    width_micrometers: 24
+    height_micrometers: 116
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Baffle 2
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: -40
+    center_y_micrometers: -22
+    width_micrometers: 24
+    height_micrometers: 116
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Baffle 3
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: 40
+    center_y_micrometers: 22
+    width_micrometers: 24
+    height_micrometers: 116
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Baffle 4
+    kind: rectangle
+    operation: layer
+    center_x_micrometers: 120
+    center_y_micrometers: -22
+    width_micrometers: 24
+    height_micrometers: 116
+    points: []
+    material:
+      refractive_index: 1.44
+      thermal_conductivity: 1.4
+      thermo_optic_coefficient: 0
+      relative_permittivity: 3.9
+      electrical_conductivity: 5
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 58
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 1.5
+    density: 1000
+    viscosity: 1
+    particles: 12
+    spread: 72
+    offset: 0
+    steps: 0
+    duration: 720
+    transport: dye
+    diffusivity: 0.0015
+    inlet: 295
+    wall: 315
+schema_version: 2
+catalog_order: 223
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.22
+      field: Dye fraction
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Dye fraction
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0.0
+    tolerance: 0.001
+  - name: Pressure drop (Pa)
+    expected: 9.644386
+    tolerance: 0.12
+  - name: Outlet dye deviation
+    expected: 0.084629
+    tolerance: 0.01
+studies:
+- id: folded-mixing
+  hint: Compare outlet dye deviation for four inlet speeds under a 14 Pa pressure
+    budget.
+  order: 43
+  plan:
+    version: 1
+    title: Baffle width and mixing time
+    method: Design grid
+    axes:
+    - key: 1 · Baffle 1 width
+      low: 16
+      high: 40
+      count: 3
+      spacing: Linear
+    - key: Inlet speed
+      low: 1
+      high: 2.5
+      count: 4
+      spacing: Linear
+    metric: Outlet dye deviation
+    monitors:
+    - Pressure drop (Pa)
+    - Outlet dye mean
+    goal: Minimize
+    target: 0
+    constraint: Pressure drop (Pa)
+    direction: ≤
+    limit: 14
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Baffle 1 width
+      y: Outlet dye deviation
+      widget: Model
+    - kind: Heatmap
+      x: 1 · Baffle 1 width
+      second: Inlet speed
+      y: Pressure drop (Pa)
+    - kind: Heatmap
+      x: 1 · Baffle 1 width
+      second: Inlet speed
+      y: Outlet dye deviation
+    - kind: Heatmap
+      x: 1 · Baffle 1 width
+      second: Inlet speed
+      y: Outlet dye mean
+    layout: Grid

@@ -1,0 +1,229 @@
+name: Processor power burst
+category: Thermal
+description: A processor exceeds 85 °C during a 50 ms burst. How much compute power
+  can you keep if a void in the thermal interface doubles in width?
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Processor power burst
+  size_micrometers:
+  - 6000
+  - 4000
+  - 1000
+  grid:
+  - 24
+  - 16
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 120
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1650000
+  items:
+  - kind: box
+    name: Copper spreader
+    center_micrometers:
+    - 0
+    - 0
+    - -250
+    size_micrometers:
+    - 6000
+    - 4000
+    - 500
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 390
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3450000
+    points: []
+  - kind: box
+    name: Thermal interface
+    center_micrometers:
+    - 0
+    - 0
+    - 50
+    size_micrometers:
+    - 6000
+    - 4000
+    - 100
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - kind: box
+    name: Bond void
+    center_micrometers:
+    - -1500
+    - 0
+    - 50
+    size_micrometers:
+    - 1500
+    - 1500
+    - 100
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.026
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1200
+    points: []
+  - kind: box
+    name: Compute region
+    center_micrometers:
+    - -1500
+    - 0
+    - 300
+    size_micrometers:
+    - 2500
+    - 2000
+    - 400
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 120
+      volumetric_heat_source: 7000000000
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1650000
+    points: []
+  - kind: box
+    name: Memory region
+    center_micrometers:
+    - 1500
+    - 0
+    - 300
+    size_micrometers:
+    - 2000
+    - 2500
+    - 400
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 120
+      volumetric_heat_source: 1000000000
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1650000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 313.15
+  absorbing_layer: 0
+  transient:
+    duration: 50000000
+    steps: 20
+    initial: 313.15
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 211
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.8
+      palette: Inferno
+      direction:
+      - 0.38
+      - -1
+      - 1.15
+      up: z
+      zoom: 1.13
+      cross: true
+      opacity: 0.19
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Volumetric source power (W)
+    expected: 16
+    tolerance: 1.0e-06
+  - name: Peak over time (K)
+    expected: 364.178
+    tolerance: 0.02
+studies:
+- id: processor-power
+  hint: Find the highest sampled package power at or below 85 °C at each void width.
+    Memory draws 2 W and compute draws 8 to 14 W during a 50 ms burst.
+  order: 32
+  plan:
+    version: 1
+    title: Processor power versus bond void width
+    method: Design grid
+    axes:
+    - key: Bond void · X
+      low: 500
+      high: 2000
+      count: 4
+      spacing: Linear
+    - key: 4 · Compute region · Heat source
+      low: 4000000000
+      high: 7000000000
+      count: 4
+      spacing: Linear
+    metric: Volumetric source power (W)
+    monitors:
+    - Peak over time (K)
+    goal: Maximize
+    target: 0
+    constraint: Peak over time (K)
+    direction: ≤
+    limit: 358.15
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Bond void · X
+      y: Peak over time (K)
+      widget: Model
+    - kind: Surface
+      x: Bond void · X
+      second: 4 · Compute region · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: Bond void · X
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        palette: Inferno
+    - kind: Heatmap
+      x: Bond void · X
+      y: Peak over time (K)
+      second: 4 · Compute region · Heat source
+    layout: Grid

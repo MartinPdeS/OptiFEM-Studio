@@ -1,0 +1,354 @@
+name: Chiral rotor lattice
+category: Mechanics
+description: Compress a two-by-two array of square hubs through offset ligaments.
+  Compare the rotation of adjacent hubs and the bending of the joining ribs.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Chiral rotor lattice
+  size_micrometers:
+  - 1200
+  - 800
+  - 80
+  grid:
+  - 30
+  - 20
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Rotor 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - -200.0
+    - 0.0
+    size_micrometers:
+    - 240
+    - 240
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Rotor 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -300.0
+    - 200.0
+    - 0.0
+    size_micrometers:
+    - 240
+    - 240
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Vertical tie 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -210.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 160
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Rotor 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 300.0
+    - -200.0
+    - 0.0
+    size_micrometers:
+    - 240
+    - 240
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Rotor 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 300.0
+    - 200.0
+    - 0.0
+    size_micrometers:
+    - 240
+    - 240
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Vertical tie 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 210.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 40
+    - 160
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -510.0
+    - -110.0
+    - 0.0
+    size_micrometers:
+    - 180
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -290.0
+    - 0.0
+    size_micrometers:
+    - 360
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 510.0
+    - -110.0
+    - 0.0
+    size_micrometers:
+    - 180
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -510.0
+    - 110.0
+    - 0.0
+    size_micrometers:
+    - 180
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 290.0
+    - 0.0
+    size_micrometers:
+    - 360
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Tangential arm 6
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 510.0
+    - 110.0
+    - 0.0
+    size_micrometers:
+    - 180
+    - 40
+    - 80.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 2
+    poisson: 0.31
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -0.2
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+schema_version: 2
+catalog_order: 246
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 125
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 912
+    tolerance: 27.36
+  - name: Clamp reaction (N)
+    expected: 0.00128
+    tolerance: 1.28e-06
+studies:
+- id: rotor-load
+  hint: Vary end compression. Watch neighboring rotor edges move in opposite directions.
+  order: 62
+  plan:
+    version: 1
+    title: Chiral cell compression
+    method: Sweep
+    axes:
+    - key: Traction
+      low: -0.35
+      high: -0.05
+      count: 7
+      spacing: Linear
+    metric: Peak von Mises (MPa)
+    monitors:
+    - Peak displacement (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Traction
+      y: Peak von Mises (MPa)
+    layout: Grid

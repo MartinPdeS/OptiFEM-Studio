@@ -1,0 +1,98 @@
+name: Thermo-optic pair
+category: Coupled
+description: Watch two unequal absorbers change index as they heat each other.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: "Temperature"
+model:
+  project_format_version: 3
+  name: Thermo-optic pair
+  size_micrometers:
+  - 1.2
+  - 1.2
+  - 1.2
+  grid:
+  - 6
+  - 6
+  - 6
+  physics: scattering
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: sphere
+    name: Sphere
+    center_micrometers:
+    - 0
+    - -0.24
+    - 0
+    size_micrometers:
+    - 0.36
+    - 0.36
+    - 0.36
+    operation: layer
+    material:
+      refractive_index: 1.45
+      loss: 0.035
+      thermal_conductivity: 2
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: sphere
+    name: Small bead
+    center_micrometers:
+    - 0
+    - 0.22
+    - 0
+    size_micrometers:
+    - 0.28
+    - 0.28
+    - 0.28
+    operation: layer
+    material:
+      refractive_index: 1.45
+      loss: 0.035
+      thermal_conductivity: 2
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  angles:
+  - 0
+  - 0
+  - 0
+  shell: 2
+  order: 1
+  irradiance: 2000000000
+  optical_feedback:
+    slope: 160
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 85
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: z
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

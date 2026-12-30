@@ -1,0 +1,57 @@
+name: Two-mode interference
+category: Maxwell
+description: Vary the relative phase between two guided modes in a conducting waveguide.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "|E|"
+model:
+  project_format_version: 3
+  name: Two-mode interference
+  size_micrometers:
+  - 1.2
+  - 0.4
+  - 2.4
+  grid:
+  - 12
+  - 4
+  - 28
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  guided_mode: 1
+  mode_mix:
+    mode: 2
+    amplitude: 1
+    phase: 90
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 80
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Clip
+      axis: 1
+      position: 0.4
+      palette: Auto
+      direction: [0.43, -1, 0.45]
+      up: x
+      zoom: 1.28
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

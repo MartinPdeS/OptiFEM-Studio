@@ -1,127 +1,277 @@
-import { useEffect, useState } from "react";
-import { FlaskConical } from "lucide-react";
-import { Modal } from "./controls";
+import { SystemFigure } from "./SystemFigure";
+import { Flagships, type FlagshipCatalog } from "./FlagshipStudies";
+import { InverseDesign } from "./InverseDesign";
+import { labPreviews } from "./labPreviews";
+import { Bands } from "./Bands";
+import { Fragment, useEffect, useState } from "react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { Laboratory, type Study } from "./Laboratory";
+import { RingStudy } from "./RingStudy";
+import { devices,type Device } from "./analyticalDevices";
 import { CurvePlot, Matrix } from "./experiment";
 import { numeric, download } from "./model";
-type Axis = [string, number, number, number];
-type Device = [string, string, string, Axis, Axis, string, number];
-const devices: Device[] = [
-  [
-    "mzi",
-    "Mach–Zehnder interferometer",
-    "Balanced splitters, lossless arms. At what optical path difference does the bright port go dark?",
-    ["Optical path difference · µm", 0, 3.1, 1e-6],
-    ["Wavelength · nm", 1300, 1800, 1e-9],
-    "Through power fraction",
-    1,
-  ],
-  [
-    "switch",
-    "Thermo-optic switch",
-    "One arm heats uniformly at 1550 nm with dn/dT = 0.000186/K. Double its length and find the first switching temperature.",
-    ["Temperature rise · K", 0, 60, 1],
-    ["Heated length · µm", 100, 500, 1e-6],
-    "Cross power fraction",
-    1,
-  ],
-  [
-    "cavity",
-    "Photonic crystal cavity",
-    "Single Lorentzian resonance at 1550 nm. Raise loaded Q to narrow the linewidth. The lattice is represented by its resonance.",
-    ["Wavelength · nm", 1545, 1555, 1e-9],
-    ["Loaded Q", 500, 6000, 1],
-    "Normalized energy",
-    1,
-  ],
-  [
-    "grin",
-    "Graded-index lens",
-    "A parallel paraxial ray enters a parabolic index profile at 50 µm height. Find the first axis crossing.",
-    ["Axial position · mm", 0, 20, 1e-3],
-    ["Gradient constant · mm⁻¹", 0.1, 0.5, 1000],
-    "Ray height · µm",
-    1e6,
-  ],
-  [
-    "mixer",
-    "Microfluidic mixer",
-    "Plug flow in a 100 µm channel. Follow decay of the first transverse concentration harmonic with diffusivity 10⁻⁹ m²/s. Axial diffusion is neglected.",
-    ["Distance · mm", 0, 10, 1e-3],
-    ["Speed · mm/s", 0.5, 4.5, 1e-3],
-    "Mixing index",
-    1,
-  ],
-  [
-    "particle",
-    "Nanoparticle heating",
-    "A sphere absorbs over its geometric cross section. Steady radial conduction into an infinite medium with k = 0.6 W/(m·K).",
-    ["Irradiance · MW/m²", 0, 300, 1e6],
-    ["Radius · nm", 10, 90, 1e-9],
-    "Surface rise · K",
-    1,
-  ],
-  [
-    "absorber",
-    "Metamaterial absorber",
-    "Single-port resonator at 200 THz, external Q = 20. Match internal and external losses to reach critical coupling.",
-    ["Frequency · THz", 160, 240, 1e12],
-    ["Internal / external decay", 0.2, 1.8, 1],
-    "Absorbed fraction",
-    1,
-  ],
-  [
-    "bend",
-    "Optical fiber bend",
-    "Estimate the evanescent barrier from a 4 µm core edge to the outer turning point. A negative clearance flags loss risk. This approximation gives no attenuation in dB.",
-    ["Bend radius · mm", 0.5, 10, 1e-3],
-    ["Mode index − 1.444", 0.001, 0.005, 1],
-    "Clearance · µm",
-    1e6,
-  ],
-  [
-    "mems",
-    "MEMS actuator",
-    "Stable equilibrium of a 100 × 100 µm parallel plate on a 1 N/m spring. Neglect fringing. Try the smallest gap to approach pull-in.",
-    ["Bias · V", 0, 5, 1],
-    ["Initial gap · µm", 2, 4, 1e-6],
-    "Displacement · nm",
-    1e9,
-  ],
-  [
-    "coupler",
-    "Directional coupler optimization",
-    "Find maximum transfer at 1550 nm for two identical guides. Use the difference between the two effective indices from the Directional coupler FEM example.",
-    ["Length · µm", 0, 200, 1e-6],
-    ["Index splitting", 0.002, 0.018, 1],
-    "Cross power fraction",
-    1,
-  ],
-];
-export function Devices({ bend }: { bend: () => void }) {
-  const [open, show] = useState(false),
-    [index, select] = useState(0);
+type Entry = { id: string; name: string; hint: string; group: string; category: string; image?: string };
+export type Catalog = { laboratory: Record<string, Study>; flagships: FlagshipCatalog; materialResponse: boolean; projectedDesign?: boolean };
+const topics: Record<string, string> = {
+  wake: "Fluid flow",
+  sorting: "Fluid flow",
+  spiral: "Fluid flow",
+  flow_trap: "Coupled",
+  sheath: "Fluid flow",
+  nanothermal: "Coupled",
+  gpu: "Thermal",
+  bimorph: "Coupled",
+  suspension: "Fluid flow",
+  equation: "Custom",
+  magnet: "Electrical",
+  resonance: "Acoustics",
+  duct: "Acoustics",
+  channel: "Fluid flow",
+  pulse: "Propagation",
+  mirror: "Coupled",
+  separator: "Fluid flow",
+  cooler: "Thermal",
+  mzi: "Coupled",
+  "analytical-absorber": "Metamaterials",
+  "analytical-mems": "Electrical",
+  "analytical-particle": "Thermal",
+  "analytical-mixer": "Fluid flow",
+  "analytical-bend": "Fibers",
+};
+const highlights: Record<string, [string, string]> = {
+  router: ["Photonics", "Route two wavelengths into different output modes."],
+  phase: ["Coupled", "Follow Joule heating through expansion to optical phase."],
+  taper: ["Fibers", "Change the exit radius and compare the local mode indices."],
+  particle: ["Thermal", "Check the surface temperature of a laser-heated sphere."],
+  flow: ["Fluid flow", "Vary the sheath flow and inspect particle crossings."],
+};
+export function useExperiments() {
+  const [catalog, store] = useState<Catalog>();
+  const [failed, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [active, setActive] = useState(() => new URLSearchParams(location.search).get("experiment") ?? "");
+  useEffect(() => {
+    const request = new AbortController();
+    fetch("/api/devices", { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then((data) => {
+        if (!data.laboratory || !data.flagships) throw Error();
+        if (!request.signal.aborted) store(data);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) fail(true);
+      });
+    return () => request.abort();
+  }, [attempt]);
+  useEffect(() => {
+    const pop = () => setActive(new URLSearchParams(location.search).get("experiment") ?? "");
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  const entries: Entry[] = [];
+  if (catalog) {
+    entries.push({
+      id: "inverse",
+      name: "Inverse design",
+      group: "Coupled",
+      category: "Design",
+      hint: "Optimize material placement or fit a model to measurements.",
+    });
+    for (const [key, item] of Object.entries(catalog.flagships)) {
+      const [group, hint] = highlights[key] ?? ["Coupled", item.control];
+      entries.push({
+        id: "flagship-" + key,
+        name: key === "particle" ? item.title + " · verification" : item.title,
+        group,
+        hint,
+        category: "Engineering",
+      });
+    }
+    entries.push({
+      id: "bands",
+      name: "3D photonic bands",
+      group: "Photonics",
+      category: "Bands",
+      hint: "Inspect eigenfields and dispersion through a periodic cell.",
+    });
+    for (const [id, study] of Object.entries(catalog.laboratory)) {
+      entries.push({
+        id,
+        name: study.title,
+        hint: study.experiment,
+        group: topics[id] ?? "Photonics",
+        image: labPreviews[id],
+        category: "Laboratory",
+      });
+    }
+    entries.push({
+      id: "heated-ring",
+      name: "Heated microring",
+      group: "Coupled",
+      category: "Coupled FEM",
+      hint: "Tune the heater and optimize the coupling gap.",
+    });
+    for (const [key, name, hint] of devices) {
+      const id = "analytical-" + key;
+      entries.push({
+        id,
+        name,
+        hint,
+        group: topics[id] ?? "Photonics",
+        image: labPreviews[id],
+        category: "Analytical",
+      });
+    }
+  }
+  const current = entries.find((e) => e.id === (active === "flagships" ? "flagship-phase" : active));
+  function choose(id: string) {
+    const target = new URL(location.href);
+    target.searchParams.delete("editor");
+    target.searchParams.delete("example");
+    if (id) {
+      target.searchParams.delete("gallery");
+      target.searchParams.set("experiment", id);
+    } else {
+      target.searchParams.delete("experiment");
+      target.searchParams.set("gallery","experiments");
+    }
+    if (!active && id) history.pushState({ fromGallery: true }, "", target);
+    else if (!id && history.state?.fromGallery) {
+      history.back();
+      return;
+    } else history.replaceState(history.state, "", target);
+    setActive(id);
+  }
+  return {
+    catalog,
+    entries,
+    active,
+    current,
+    choose,
+    failed,
+    reload: () => {
+      fail(false);
+      retry((i) => i + 1);
+    },
+  };
+}
+
+export function Devices({
+  lab,
+  bend,
+  createProject,
+}: {
+  lab: ReturnType<typeof useExperiments>;
+  bend: () => void;
+  createProject: import("./TemplateButton").CreateProject;
+}) {
+  const { catalog, current, choose, active } = lab;
+  const device = devices.find(([key]) => "analytical-" + key === active);
+  const title = current?.name ?? "Experiments";
+  useEffect(() => {
+    const original = document.title;
+    document.title = title + " · OptiFEM Studio";
+    const content = document.querySelector<HTMLElement>(".experiment-content");
+    content?.scrollTo(0, 0);
+    content?.focus({ preventScroll: true });
+    document.querySelector(".experiment-nav button[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
+    return () => {
+      document.title = original;
+    };
+  }, [title]);
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open]") &&
+        !(event.target instanceof HTMLSelectElement)
+      )
+        choose("");
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [choose]);
   return (
-    <>
-      <button onClick={() => show(true)}>
-        <FlaskConical />
-        Device experiments
-      </button>
-      {open && (
-        <Modal heading="Device experiments" close={() => show(false)}>
+    <main className="experiment-page">
+      <div className="experiment-top">
+        <button onClick={() => choose("")}>
+          <ArrowLeft /> Back to gallery
+        </button>
+        <h1>{title}</h1>
+        {current && (
+          <a href={location.href} target="_blank" rel="noopener" aria-label="Open experiment in new tab">
+            <ExternalLink />
+            <span>Open in new tab</span>
+          </a>
+        )}
+      </div>
+      {!current || !catalog ? (
+        <div className="experiment-notice" role="status">
+          {lab.failed ? (
+            <>
+              <p>Could not load the experiment catalog.</p>
+              <button onClick={lab.reload}>Retry</button>
+            </>
+          ) : catalog ? (
+            "This experiment is unavailable. Choose another from the gallery."
+          ) : (
+            "Loading experiments…"
+          )}
+        </div>
+      ) : (
+        <>
+          <select
+            aria-label="Switch experiment"
+            className="experiment-picker"
+            value={current.id}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {lab.entries.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name} · {entry.category}
+              </option>
+            ))}
+          </select>
           <div className="study-lab">
-            <div>
-              <p>Reduced models · analytical predictions without a finite element mesh</p>
-              {devices.map((d, i) => (
-                <button key={d[0]} aria-pressed={i === index} onClick={() => select(i)}>
-                  {d[1]}
-                </button>
+            <div className="experiment-nav" role="navigation" aria-label="Experiments">
+              {lab.entries.map((entry, i) => (
+                <Fragment key={entry.id}>
+                  {entry.category !== lab.entries[i - 1]?.category && <p>{entry.category}</p>}
+                  <button aria-pressed={entry.id === current.id} onClick={() => choose(entry.id)}>
+                    {entry.name}
+                  </button>
+                </Fragment>
               ))}
             </div>
-            <Response bend={bend} key={index} device={devices[index]} />
+            <section className="experiment-content" tabIndex={-1} aria-label={title} key={current.id}>
+              {current.id !== "inverse" && current.id !== "bands" && <SystemFigure id={current.id} />}
+              {current.id.startsWith("flagship-") ? (
+                <Flagships
+                  createProject={createProject}
+                  catalog={catalog.flagships}
+                  id={current.id.slice(9)}
+                  select={(id) => choose("flagship-" + id)}
+                />
+              ) : active === "inverse" ? (
+                <InverseDesign advanced={catalog.projectedDesign} available={catalog.materialResponse} splitter={() => choose("splitter")} />
+              ) : active === "bands" ? (
+                <Bands />
+              ) : active === "heated-ring" ? (
+                <RingStudy />
+              ) : device ? (
+                <Response bend={bend} device={device} />
+              ) : (
+                <Laboratory createProject={createProject} id={active} study={catalog.laboratory[active]} />
+              )}
+            </section>
           </div>
-        </Modal>
+        </>
       )}
-    </>
+    </main>
   );
 }
 function Response({ device, bend }: { device: Device; bend: () => void }) {

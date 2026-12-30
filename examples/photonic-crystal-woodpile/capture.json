@@ -1,0 +1,10 @@
+{
+  "inputs": "1ac3e6f159d2d28a92de78f16c65bc5079a0d39dd4131d24c819d86c83e6465f",
+  "motion": "redistribution",
+  "images": {
+    "thumbnail.webp": "0a93ecd29eda88ec16c9a3fbce6c5cf4318f77082ea40713e9b6e8b8f387cac6",
+    "time.webp": "450202ddfab9c4b3613cb739db850b04e9c1ac2e87f4d95af6bb2d1048d663ad",
+    "geometry.webp": "52911bce5a9e10a25c96b4f8cc13d3b76b49c66d45d1f02bfcd87cd4cbfbc0df",
+    "mesh.webp": "7876584949194137a59bdf9f4412d53a04d8aa8e29529b73a0c8f35349a4138d"
+  }
+}

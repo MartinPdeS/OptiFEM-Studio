@@ -1,3 +1,6 @@
+import { GeometryShell, type Shell } from "./geometryShell";
+import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
+import { frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
@@ -5,12 +8,14 @@ import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { StudioCamera, mountViewport, type Layer } from "../renderer";
+import { StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 
 export type SceneData = {
+  contextShell?: Shell;
   heightMap?: boolean;
+  deformationMesh?: { layer: number; endpoints: number[] };
   domain: Vec;
   data: Layer[];
   marks: { at: Vec; text: string; contour?:boolean }[];
@@ -22,20 +27,31 @@ export function SceneView({
   fig,
   rig,
   click,
+  perspective = false,
   comparison = false,
+  meshAnchor,
+  deformation,
   interaction,
 }: {
   fig: SceneData;
   rig: StudioCamera;
   click?: (point: Pick) => void;
+  perspective?: boolean;
   comparison?: boolean;
+  meshAnchor?:Vec;
+  deformation?: {vectors:Vec[]; factor:number; playing:boolean};
   interaction?: {
     region?:(point:Vec)=>string;
     draw?: (a: Vec, b: Vec, done: boolean) => void;
     move: (index: number, point: Vec) => void;
     outline?: Vec[];
+    clipRegion?: boolean;
   };
 }) {
+  const anchor = useRef(meshAnchor);
+  anchor.current=meshAnchor;
+  const motion = useRef(deformation);
+  motion.current = deformation;
   const host = useRef<HTMLDivElement>(null);
   const update = useRef<(fig: SceneData) => void>(() => {});
   const onPick = useRef(click);
@@ -59,7 +75,11 @@ export function SceneView({
     tooltip.className = "field-tip";
     tooltip.hidden = true;
     root.appendChild(tooltip);
-    const positionTags = (camera: T.OrthographicCamera) => {
+    const positionTags = (camera: T.Camera) => {
+      if(anchor.current){
+        const at=new T.Vector3(...anchor.current).project(camera);
+        positionRefinement(root,(at.x+1)*root.clientWidth/2,(1-at.y)*root.clientHeight/2-36);
+      }
       const placed:T.Vector3[]=[];
       for (const { node, at } of tags) {
         const pos = at.clone().project(camera);
@@ -72,14 +92,28 @@ export function SceneView({
         node.style.top = 50 - 50 * pos.y + "%";
       }
     };
-    const viewport = mountViewport(root, { rig, size, comparison, afterDraw: positionTags });
+    const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
+    const framing = new ResizeObserver(()=>{
+      frameVolume(root,camera,size);
+      draw();
+    });
+    framing.observe(root);
     function clearTags() {
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
     }
+    let animation=0;
+    let shell: GeometryShell | undefined;
     let previous: SceneData | undefined;
     update.current = (next) => {
+      const spec = next.contextShell, prior = previous?.contextShell;
+      if (spec?.triangles !== prior?.triangles || spec?.points !== prior?.points || spec?.light !== prior?.light) {
+        shell?.dispose();
+        shell = spec && new GeometryShell(spec);
+        if (shell) scene.add(shell);
+      }
+      if (shell && spec) shell.fill.uniforms.alpha.value = spec.opacity;
       const outline = actions.current?.outline;
       for (const line of guides) {
         line.visible = !!outline?.length;
@@ -87,10 +121,11 @@ export function SceneView({
         line.geometry.dispose();
         line.geometry = new LineGeometry().setPositions(outline.flat());
       }
-      if (previous === next) {
+      if (previous === next && !motion.current) {
         draw();
         return;
       }
+      cancelAnimationFrame(animation);
       const volume = next.data.find((l) => l.type === "volume"),
         old = previous?.data.find((l) => l.type === "volume");
       if (
@@ -106,6 +141,8 @@ export function SceneView({
       ) {
         const material = objects[previous.data.indexOf(old)].material as T.ShaderMaterial;
         material.uniforms.threshold.value = volume.threshold;
+        material.uniforms.transfer.value.set(...(volume.transfer??[0,.5,1] as const));
+        material.uniforms.cutPlane.value.set(...(volume.plane??[0,0,0,1]));
         objects[previous.data.indexOf(old)].userData.layer = volume;
         previous = next;
         draw();
@@ -113,7 +150,7 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (previous && previous.grid===next.grid && previous.ink===next.ink &&
+      if (!motion.current && previous && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
           JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
@@ -130,7 +167,7 @@ export function SceneView({
               return layer.points.every((point,j)=>point.every((v,k)=>Object.is(v,before.points[j][k])));
             }
             return layer.type==="surface" && before.type==="surface" &&
-              layer.intensity && before.intensity && layer.scale && before.scale &&
+              layer.opacity===before.opacity && layer.intensity && before.intensity && layer.scale && before.scale &&
               layer.triangles.length===before.triangles.length &&
               JSON.stringify(layer.scale.stops)===JSON.stringify(before.scale.stops);
           })) {
@@ -141,7 +178,8 @@ export function SceneView({
           const scalar=object.geometry.getAttribute("scalar");
           const prior=previous!.data[i];
           const moved=prior.type!=="surface" || prior.points!==layer.points || prior.triangles!==layer.triangles;
-          for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
+          const changed = moved || prior.type !== "surface" || prior.intensity !== layer.intensity || prior.perCell !== layer.perCell;
+          if (changed) for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
             const vertex=layer.triangles[t][j];
             if(moved)positions.setXYZ(3*t+j,...layer.points[vertex]);
             scalar.setX(3*t+j,layer.intensity[layer.perCell?t:vertex]);
@@ -150,11 +188,12 @@ export function SceneView({
             positions.needsUpdate=true;
             object.geometry.computeBoundingSphere();
           }
-          scalar.needsUpdate=true;
+          if (changed) scalar.needsUpdate=true;
           const uniforms=(object.material as T.ShaderMaterial).uniforms;
           uniforms.low.value=layer.scale.min;
           uniforms.high.value=layer.scale.max;
           uniforms.logarithmic.value=layer.scale.log;
+          uniforms.scaleFactor.value=layer.scale.scaleFactor??0;
           uniforms.relief.value=!!layer.relief;
           object.userData.layer=layer;
         });
@@ -165,33 +204,58 @@ export function SceneView({
       previous = next;
       viewport.clear();
       clearTags();
-      const labels = next.marks.slice();
-      const layers = next.data.slice();
+      const layers = next.data;
       scene.add(...guides);
-      if (next.grid) {
-        const lines: Vec[] = [];
-        for (let d = 0; d < 3; d++) {
-          const { domain } = next;
-          const start = domain.map((v) => -v / 2) as Vec;
-          const end = [...start] as Vec;
-          end[d] *= -1;
-          labels.push({ at: end, text: "xyz"[d] + " · " + numeric(domain[d] / 2) + " µm" });
-          for (let j = 0; j <= 4; j++) {
-            const a = [...start] as Vec;
-            a[d] += (domain[d] * j) / 4;
-            for (const k of [(d + 1) % 3, (d + 2) % 3]) {
-              const b = [...a] as Vec;
-              b[k] *= -1;
-              lines.push(a, b, [NaN, NaN, NaN]);
-            }
-          }
-        }
-        layers.push({ type: "lines", points: lines, line: { color: next.ink, width: 1 }, opacity: 0.23 });
-      }
+      if (shell) scene.add(shell);
       for (const layer of layers) viewport.add(layer, next.domain);
-      labels.forEach(({ at, text, contour }, i) => {
+      if (next.grid) {
+        const light = document.documentElement.classList.contains("light");
+        for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
+          viewport.add(layer, next.domain).raycast = () => {};
+        }
+      }
+      if (motion.current) {
+        const index = layers.findIndex(layer=>layer.type==="surface" && layer.intensity);
+        const layer = layers[index];
+        if (layer?.type==="surface") {
+          const geometry = objects[index].geometry;
+          const position = geometry.getAttribute("position") as T.BufferAttribute;
+          const rest = new Float32Array(position.array);
+          const offsets = new Float32Array(rest.length);
+          const vectors = motion.current.vectors;
+          layer.triangles.forEach((face,i)=>{
+            for(let k=0;k<3;k++) offsets.set(vectors[face[k]],9*i+3*k);
+          });
+          const buffers = [{geometry, position, rest, offsets}];
+          // Mesh segments share the displacement of the surface nodes.
+          if (next.deformationMesh) {
+            const {layer, endpoints} = next.deformationMesh;
+            const geometry = objects[layer].geometry;
+            const position = geometry.getAttribute("position") as T.BufferAttribute;
+            const offsets = new Float32Array(position.array.length);
+            endpoints.forEach((node, i) => offsets.set(vectors[node], 3 * i));
+            buffers.push({geometry, position, rest: new Float32Array(position.array), offsets});
+          }
+          // Physical coordinates and solver samples remain unchanged for export.
+          const start=performance.now();
+          const move=(time:number)=>{
+            if (!motion.current) return;
+            const {playing,factor}=motion.current;
+            const scale=factor*0.001*(playing ? (1+Math.cos((time-start)*Math.PI/1500))/2 : 1);
+            for (const {geometry, position, rest, offsets} of buffers) {
+              for(let i=0;i<rest.length;i++) position.array[i]=rest[i]+offsets[i]*scale;
+              position.needsUpdate=true;
+              geometry.boundingSphere=null;
+            }
+            draw();
+            if(playing)animation=requestAnimationFrame(move);
+          };
+          move(start);
+        }
+      }
+      next.marks.forEach(({ at, text, contour }) => {
         const node = document.createElement("span");
-        node.className = i < next.marks.length ? "flow-pin annotation-text" : "axis-label";
+        node.className = "flow-pin annotation-text";
         node.textContent = text;
         if(contour)node.className="iso-tag";
         else if (actions.current && /^\d+$/.test(text)) {
@@ -203,7 +267,8 @@ export function SceneView({
       });
       draw();
     };
-    const pick = (event: MouseEvent) => {
+    const pick = (event: {clientX:number;clientY:number}) => {
+      if(motion.current)return;
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(
         new T.Vector2(
@@ -239,6 +304,7 @@ export function SceneView({
         const linear = gl.extensions.has("OES_texture_float_linear");
         for (let i = 0; i < 128; i++) {
           const point = hit.point.clone().addScaledVector(direction, (length * (i + 0.5)) / 128);
+          if(layer.plane && layer.plane[0]*point.x+layer.plane[1]*point.y+layer.plane[2]*point.z+layer.plane[3]<0)continue;
           const coords = point.toArray().map((p, k) => {
             const last = layer.dimensions[k] - 1;
             const t = Math.max(0, Math.min(last, last * (p / domain[k] + 0.5)));
@@ -255,7 +321,7 @@ export function SceneView({
             });
             value += weight * layer.samples[a + nx * (b + ny * c)];
           }
-          if (value >= layer.threshold)
+          if (value > layer.threshold)
             return {
               x: point.x,
               y: point.y,
@@ -279,6 +345,22 @@ export function SceneView({
       }
       return { x, y, z, data: { type: layer.type, meta: layer.meta }, value, label };
     };
+    viewport.orbit.wheelInput=wheelInput;
+    const unregister=registerPicker(canvas,{
+      unit:"µm",
+      project:point=>{
+        const at=new T.Vector3(...point).project(camera);
+        return [(at.x+1)*canvas.clientWidth/2,(1-at.y)*canvas.clientHeight/2];
+      },
+      pick:e=>{
+        const sample=pick(e);
+        if(sample)return {point:[sample.x,sample.y,sample.z],label:sample.label};
+      }
+    });
+    canvas.ondblclick=e=>{
+      const sample=pick(e);
+      if(sample)rig.framePoint([sample.x,sample.y,sample.z],size,size/3);
+    };
     // Capture on the persistent host so a redraw can replace the picked marker.
     let drag: { id: number; pin: number; origin: Vec; x: number; y: number } | undefined;
     const begin = (e: PointerEvent) => {
@@ -296,8 +378,22 @@ export function SceneView({
     };
     const track = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const done = e.type === "pointerup",
-        hit = pick(e);
+      const done = e.type === "pointerup";
+      let hit = pick(e);
+      // A cursor-anchored zoom can leave the release point just outside
+      // the slice. Intersect the drag with its boundary to subpixel accuracy.
+      if (!hit && done && drag.pin < 0 && actions.current?.clipRegion) {
+        const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+        let inside = 0, outside = 1;
+        while ((outside-inside)*Math.hypot(dx,dy) > .25) {
+          const t = (outside+inside)/2;
+          const sample = pick({clientX:drag.x+t*dx,clientY:drag.y+t*dy});
+          if (sample) {
+            inside = t;
+            hit = sample;
+          } else outside = t;
+        }
+      }
       if (hit) {
         const point: Vec = [hit.x, hit.y, hit.z];
         if (drag.pin >= 0) {
@@ -323,6 +419,7 @@ export function SceneView({
       if (hit) onPick.current?.(hit);
     };
     const scope=root.closest(".work3");
+    const study = root.closest(".study-builder");
     const dot=document.createElement("span");
     dot.className="trace-dot";
     dot.hidden=true;
@@ -337,10 +434,12 @@ export function SceneView({
       }
     };
     scope?.addEventListener("trace-point",highlight);
-    canvas.onpointermove = (e) => {
-      if (e.buttons) return;
+    // Raycasting a dense surface more than once per displayed frame wastes work.
+    let pending = 0;
+    const inspectPointer = (e: PointerEvent) => {
+      pending = 0;
       const hit = pick(e);
-      if(actions.current || comparison){
+      if(actions.current || comparison || study){
         if(!hit)sampleAt(root);
         else {
           const point:Vec=[hit.x,hit.y,hit.z];
@@ -360,10 +459,18 @@ export function SceneView({
         tooltip.style.top = Math.max(0, e.offsetY - 35) + "px";
       }
     };
-    canvas.onpointerleave = () => {tooltip.hidden=true;sampleAt(root)};
+    canvas.onpointermove = e => {
+      cancelAnimationFrame(pending);
+      if (!e.buttons) pending = requestAnimationFrame(()=>inspectPointer(e));
+    };
+    canvas.onpointerleave = () => {cancelAnimationFrame(pending);tooltip.hidden=true;sampleAt(root)};
     return () => {
+      cancelAnimationFrame(pending);
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
+      cancelAnimationFrame(animation);
+      framing.disconnect();
+      shell?.dispose();
       viewport.dispose();
       clearTags();
       for (const line of guides) {
@@ -373,10 +480,12 @@ export function SceneView({
       scope?.removeEventListener("trace-point",highlight);
       dot.remove();
       tooltip.remove();
+      unregister();
+      canvas.ondblclick=null;
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
-  }, [rig, size, comparison]);
-  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, interaction?.outline]);
+  }, [rig, size, comparison, perspective]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   return (
     <div ref={host} className="chart scene-view">
@@ -391,7 +500,7 @@ export function SceneView({
           />
           <span>
             {numeric(scale.max)} {scale.unit}
-            {scale.log ? " · log" : ""}
+            {scale.log ? " · log" : scale.scaleFactor ? " · asinh" : ""}
           </span>
         </div>
       )}

@@ -1,0 +1,50 @@
+.inspector-scroll .transfer-map > button {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:4px 8px;
+  width:100%;
+  height:auto;
+  padding:10px 6px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  text-align:left;
+  white-space:normal;
+}
+.inspector-scroll .transfer-map > button + button {border-top:1px solid var(--line)}
+.inspector-scroll .transfer-map > button:disabled {opacity:1;cursor:default}
+.inspector-scroll .transfer-map > button:enabled:hover {background:var(--tint)}
+.transfer-route,.transfer-state {display:flex;align-items:center;gap:6px}
+.transfer-route {font-size:13px;font-weight:600;flex-wrap:wrap}
+.transfer-map .transfer-route svg {width:19px;height:16px}
+.transfer-map button[aria-pressed=true] .transfer-route svg {color:var(--blue)}
+.transfer-effect,.transfer-state {font-size:12px;color:var(--mute);font-weight:400}
+.transfer-state {grid-area:1/2/3/3;font-size:11px;gap:4px}
+.transfer-state svg {width:12px;height:12px}
+.transfer-switch {
+  display:flex;
+  align-items:center;
+  width:30px;
+  height:17px;
+  background:var(--line);
+  padding:3px;
+  border-radius:12px;
+}
+.transfer-switch::after {
+  content:"";
+  width:11px;
+  height:11px;
+  border-radius:50%;
+  background:var(--mute);
+}
+[aria-pressed=true] .transfer-switch {background:var(--blue);justify-content:flex-end}
+[aria-pressed=true] .transfer-switch::after {background:var(--base)}
+
+.inspector-scroll .transfer-map .number {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.inspector-scroll .transfer-map .number > div {max-width:45%;display:flex;align-items:center}
+.inspector-scroll .transfer-map .number input {min-width:0}
+@media (forced-colors: active) {
+  .transfer-switch {outline:1px solid ButtonText}
+  .transfer-switch::after,[aria-pressed=true] .transfer-switch::after {background:ButtonText}
+}

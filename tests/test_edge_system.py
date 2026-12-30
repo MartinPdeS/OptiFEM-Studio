@@ -1,7 +1,6 @@
 """Numerical checks for three-dimensional Maxwell assembly and solution."""
 
 import numpy as np
-import pytest
 from optifem_studio.builder import calculate
 
 

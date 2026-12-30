@@ -1,0 +1,178 @@
+name: Reinforced sensor support
+category: Mechanics
+description: Choose a face sheet stiffness for a compressed sensor mount. Compare
+  its first resonance and buckling margin at four preload settings.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Reinforced sensor support
+  size_micrometers:
+  - 8000
+  - 2000
+  - 1600
+  grid:
+  - 16
+  - 4
+  - 4
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Upper skin
+    kind: box
+    center_micrometers:
+    - 0
+    - 0
+    - 600
+    size_micrometers:
+    - 8000
+    - 2000
+    - 400
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Lower skin
+    kind: box
+    center_micrometers:
+    - 0
+    - 0
+    - -600
+    size_micrometers:
+    - 8000
+    - 2000
+    - 400
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 1
+    poisson: 0.28
+    contrast: 2
+    clamp: x_min
+    face: x_max
+    traction: -8
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 6
+    modal_density: 1500
+schema_version: 2
+catalog_order: 214
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.42
+      field: First mode amplitude
+      display: Surface
+      axis: 1
+      position: 0.5
+      palette: Magma
+      direction:
+      - 0.48
+      - -1
+      - 0.74
+      up: z
+      zoom: 1.18
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - First mode amplitude
+  - Von Mises stress
+  - Displacement
+  metrics:
+  - name: Clamp reaction (N)
+    expected: 25.6
+    tolerance: 0.001
+  - name: Buckling load factor
+    expected: 2.2623
+    tolerance: 0.002
+  - name: Prestressed frequency (Hz)
+    expected: 3686.5
+    tolerance: 2
+studies:
+- id: reinforced-strut
+  hint: Find the highest sampled clamp force with a buckling load factor of at least
+    two. Compare the first frequency as compression increases.
+  order: 35
+  plan:
+    version: 1
+    title: Support preload versus skin stiffness
+    method: Design grid
+    axes:
+    - key: Region stiffness ratio
+      low: 1.5
+      high: 2.5
+      count: 3
+      spacing: Linear
+    - key: Traction
+      low: -12
+      high: -6
+      count: 4
+      spacing: Linear
+    metric: Clamp reaction (N)
+    monitors:
+    - Buckling load factor
+    - Prestressed frequency (Hz)
+    goal: Maximize
+    target: 0
+    constraint: Buckling load factor
+    direction: ≥
+    limit: 2
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Region stiffness ratio
+      y: Buckling load factor
+      widget: Model
+    - kind: Surface
+      x: Region stiffness ratio
+      second: Traction
+      y: Prestressed frequency (Hz)
+    - kind: Line
+      x: Region stiffness ratio
+      y: Buckling load factor
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: First mode amplitude
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        palette: Magma
+    - kind: Heatmap
+      x: Region stiffness ratio
+      y: Buckling load factor
+      second: Traction
+    layout: Grid

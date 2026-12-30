@@ -1,0 +1,340 @@
+name: Pulsed hot-spot detector
+category: Thermal
+description: A buried heater pulses beneath a surface array. A low-conductivity pocket
+  interrupts the heat path. Follow the surface contrast during the 20 ms pulse.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Pulsed hot-spot detector
+  size_micrometers:
+  - 1600
+  - 1200
+  - 400
+  grid:
+  - 24
+  - 18
+  - 16
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 2
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 2000000.0
+  items:
+  - kind: box
+    name: Air pocket
+    center_micrometers:
+    - -200
+    - 0
+    - 50
+    size_micrometers:
+    - 400
+    - 400
+    - 100
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 0.026
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 1200
+    points: []
+  - kind: box
+    name: Buried heater
+    center_micrometers:
+    - 0
+    - 0
+    - -100
+    size_micrometers:
+    - 1000
+    - 200
+    - 50
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 60000000000.0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 3500000.0
+    points: []
+  - kind: box
+    name: Pixel -400 -400
+    center_micrometers:
+    - -400
+    - -400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel -400 0
+    center_micrometers:
+    - -400
+    - 0
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel -400 400
+    center_micrometers:
+    - -400
+    - 400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 0 -400
+    center_micrometers:
+    - 0
+    - -400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 0 0
+    center_micrometers:
+    - 0
+    - 0
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 0 400
+    center_micrometers:
+    - 0
+    - 400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 400 -400
+    center_micrometers:
+    - 400
+    - -400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 400 0
+    center_micrometers:
+    - 400
+    - 0
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  - kind: box
+    name: Pixel 400 400
+    center_micrometers:
+    - 400
+    - 400
+    - 187.5
+    size_micrometers:
+    - 300
+    - 300
+    - 25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 25
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+      capacity: 2000000.0
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  transient:
+    duration: 20000000
+    steps: 24
+    initial: 293.15
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 255
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Inferno
+      direction:
+      - 0.34
+      - -1
+      - 0.42
+      up: z
+      zoom: 1.42
+      cross: false
+      opacity: 0.19
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Top surface peak (K)
+    expected: 298.53
+    tolerance: 0.03
+  - name: Peak over time (K)
+    expected: 342.34
+    tolerance: 0.03
+studies:
+- id: hotspot-depth
+  hint: Increase the thickness of the buried air pocket. Compare heater temperature
+    with the hottest point on the top surface.
+  order: 70
+  plan:
+    version: 1
+    title: Thermal barrier thickness
+    method: Sweep
+    axes:
+    - key: Air pocket · Z
+      low: 20
+      high: 140
+      count: 7
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Top surface peak (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Air pocket · Z
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: Air pocket · Z
+      y: Peak over time (K)
+    - kind: Line
+      x: Air pocket · Z
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Air pocket · Z
+      y: Top surface peak (K)
+    layout: Grid

@@ -1,0 +1,191 @@
+name: Power connector pulse
+category: Coupled
+description: How much current can a bonded copper joint carry for 20 ms? Compare three
+  contact widths against an 80 °C temperature limit.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Power connector pulse
+  size_micrometers:
+  - 4000
+  - 2000
+  - 800
+  grid:
+  - 20
+  - 10
+  - 8
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 60
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.01
+    relative_permittivity: 1
+    capacity: 2000000.0
+  items:
+  - name: Input pad
+    kind: box
+    center_micrometers:
+    - -1100
+    - 0
+    - 100
+    size_micrometers:
+    - 1800
+    - 1600
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 55000000
+      relative_permittivity: 1
+      capacity: 3450000
+    points: []
+  - name: Output pad
+    kind: box
+    center_micrometers:
+    - 1100
+    - 0
+    - 100
+    size_micrometers:
+    - 1800
+    - 1600
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 55000000
+      relative_permittivity: 1
+      capacity: 3450000
+    points: []
+  - name: Bond
+    kind: box
+    center_micrometers:
+    - 0
+    - 0
+    - 100
+    size_micrometers:
+    - 400
+    - 800
+    - 200
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 20
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  voltage: 0.22
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 20000000
+    initial: 298.15
+    steps: 20
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 212
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.625
+      palette: Inferno
+      direction:
+      - 0.42
+      - -1
+      - 1.05
+      up: z
+      zoom: 1.15
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Current density
+  - Joule heating
+  metrics:
+  - name: Terminal current (A)
+    expected: 42.105
+    tolerance: 0.02
+  - name: Peak over time (K)
+    expected: 361.33
+    tolerance: 0.03
+studies:
+- id: power-joint
+  hint: Choose the highest sampled current keeping the joint at or below 80 °C. Each
+    voltage is held for 20 ms from a 25 °C start.
+  order: 33
+  plan:
+    version: 1
+    title: Connector current versus bond width
+    method: Design grid
+    axes:
+    - key: Bond · Y
+      low: 400
+      high: 1200
+      count: 3
+      spacing: Linear
+    - key: voltage
+      low: 0.13
+      high: 0.22
+      count: 4
+      spacing: Linear
+    metric: Terminal current (A)
+    monitors:
+    - Peak over time (K)
+    - Joule power (W)
+    goal: Maximize
+    target: 0
+    constraint: Peak over time (K)
+    direction: ≤
+    limit: 353.15
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Bond · Y
+      y: Peak over time (K)
+      widget: Model
+    - kind: Surface
+      x: Bond · Y
+      second: voltage
+      y: Peak over time (K)
+    - kind: Line
+      x: Bond · Y
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        palette: Inferno
+    - kind: Heatmap
+      x: Bond · Y
+      y: Peak over time (K)
+      second: voltage
+    layout: Grid

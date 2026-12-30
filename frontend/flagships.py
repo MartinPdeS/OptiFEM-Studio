@@ -14,6 +14,9 @@ from PIL import Image
 
 # Field, plane normal and offset (µm), horizontal and vertical axes, plot width and height (µm).
 VIEWS = {
+    "Laser-heated bead": ("Temperature", 2, 0, 0, 1, 1.2, 1.0),
+    "Thermo-optic pair": ("Index shift", 2, 0, 0, 1, 1.2, 1.0),
+    "Expanding photonic pillar": ("Displacement", 1, 0, 0, 2, 1.2, 1.2),
     "Photonic crystal cavity": ("|E|", 1, 0, 2, 0, 2, 0.25),
     "Transient microheater": ("Temperature", 0, 0, 1, 2, 3, 2),
     "Plasmonic nanorod dimer": ("|E total|", 1, 0, 2, 0, 0.52, 0.32),
@@ -23,6 +26,33 @@ VIEWS = {
     "Graded-index fiber": ("Mode 1 · |E|²", None, 0, 0, 1, 16, 14),
     "Ring-heated guide": ("Temperature", None, 0, 0, 1, 3, 2.6),
 }
+
+
+def material_corners(*, data, values):
+    """Project cell samples to area-weighted vertices within each region.
+
+    Parameters
+    ----------
+    data : dict
+        Section points (µm), triangle indices and material labels.
+    values : array_like
+        One scalar per triangle, in display units.
+
+    Returns
+    -------
+    numpy.ndarray
+        Three display samples per triangle. No averaging across interfaces.
+    """
+    points = np.asarray(data["points"])
+    cells = np.asarray(data["cells"])
+    first, second, third = points[cells].transpose(1, 0, 2)
+    a, b = second - first, third - first
+    areas = np.abs(a[:, 0]*b[:, 1] - a[:, 1]*b[:, 0])
+    keys = cells + len(points) * np.asarray(data["labels"])[:, None]
+    _, ids = np.unique(keys.ravel(), return_inverse=True)
+    total = np.bincount(ids, weights=np.repeat(areas, 3))
+    summed = np.bincount(ids, weights=np.repeat(areas * values, 3))
+    return (summed / total)[ids].reshape(-1, 3)
 
 
 def illustrate(*, model, data, slicer):
@@ -79,7 +109,14 @@ def illustrate(*, model, data, slicer):
         figure = Figure(figsize=(9.6, 4) if thumbnail else (11.2, 5.9), dpi=100 if thumbnail else 145, facecolor=background)
         canvas = FigureCanvasAgg(figure)
         if thumbnail:
-            boxes = [[0, 0, 1, 1]]
+            boxes = [[0, 0.51, 1, 0.48], [0, 0.01, 1, 0.48]] if stacked else [[0, 0, 1, 1]]
+            if name == "Thermo-optic pair":
+                # Place the bead separation along the long axis of the card.
+                horizontal, vertical = vertical, horizontal
+                x, y = y, x
+                width = 1.12
+            if name == "Transient microheater":
+                width = 1.8
         elif stacked:
             boxes = [[0.08, 0.58, 0.87, 0.21], [0.08, 0.20, 0.87, 0.21]]
         else:
@@ -93,7 +130,11 @@ def illustrate(*, model, data, slicer):
             if grid:
                 panel.triplot(x, y, triangles, color="#78b8db", linewidth=0.32, alpha=0.82)
             else:
-                artist = panel.tripcolor(x, y, triangles, values, shading="flat" if axis is None else "gouraud", norm=norm, cmap=palette)
+                if axis is None:
+                    corners = material_corners(data=data, values=values)
+                    artist = panel.tripcolor(x[triangles].ravel(), y[triangles].ravel(), np.arange(corners.size).reshape(-1, 3), corners.ravel(), shading="gouraud", norm=norm, cmap=palette)
+                else:
+                    artist = panel.tripcolor(x, y, triangles, values, shading="gouraud", norm=norm, cmap=palette)
             for item in model["items"]:
                 if axis is None:
                     shape = Circle((item["x"], item["y"]), item["w"] / 2)
@@ -102,7 +143,7 @@ def illustrate(*, model, data, slicer):
                     if abs(center[axis] - plane) > size[axis] / 2:
                         continue
                     if item["kind"] == "sphere":
-                        shape = Circle((0, 0), size[0] / 2)
+                        shape = Circle((center[horizontal], center[vertical]), size[0] / 2)
                     else:
                         shape = Rectangle(
                             (center[horizontal] - size[horizontal] / 2, center[vertical] - size[vertical] / 2), size[horizontal], size[vertical]
@@ -123,6 +164,8 @@ def illustrate(*, model, data, slicer):
             image = Image.fromarray(np.asarray(canvas.buffer_rgba())[:, :, :3])
             buffer = io.BytesIO()
             image.resize((480, 200), Image.Resampling.LANCZOS).save(buffer, format="WEBP", quality=92)
+            if stacked:
+                label += " and mesh"
             return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode(), label
         figure.text(0.055, 0.925, name, color=ink, fontsize=17, weight="bold")
         figure.text(0.96, 0.93, f"{plane_name}   /   {len(data['cells']):,} {elements}", ha="right", color=muted, fontsize=10)

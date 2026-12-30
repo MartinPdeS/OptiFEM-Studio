@@ -1,0 +1,726 @@
+{
+  "300 GHz grating mirror": {
+    "error": null,
+    "inputs": "d2177101e4184c97a65268f1074d80a3cefa9dfd38bad38debd7aa1f96a03276"
+  },
+  "Absorbing window": {
+    "error": null,
+    "inputs": "20bc0f22d94ae4dafc7d8d29820c7904b504cd9fb206a5e21ef727d113dde532"
+  },
+  "Actuator pushrod": {
+    "error": null,
+    "inputs": "cfa0b26c087e7d84626fc2f5b53a8201cd23889a2f1212a1f17e038fe8f02c8d"
+  },
+  "Air-hole fiber": {
+    "error": null,
+    "inputs": "6c7c5ea2ba7704b38f769ecc3c78d51ef8d720df1d3635ed4da0b058614988ef"
+  },
+  "Aircraft wing box": {
+    "error": null,
+    "inputs": "bb4115eb32332acdd9e523ce4c68f7b08594c51d32b42bfdf97565c1206312a9"
+  },
+  "Annular heater": {
+    "error": null,
+    "inputs": "e95bdad3c34eef89be2b6b6eec20785ba0636bf6742f5e34c454a25a20651464"
+  },
+  "Annular microheater": {
+    "error": null,
+    "inputs": "21d4b10c481e97626fa371e96558b3c903f86e56eca9dbe8ab5a70b6967d2c92"
+  },
+  "Asymmetric metasurface": {
+    "error": null,
+    "inputs": "b7a825075d532ce7370d6e9c92f7746bacda70cc7f78ecbb4e4c36528e8e191e"
+  },
+  "Biaxial guide": {
+    "error": null,
+    "inputs": "1a5cc44e673bb983876c1c017bf7af3786a29740a06f1bff9d27e49f2eb8ee2c"
+  },
+  "Bimetal thermal actuator": {
+    "error": null,
+    "inputs": "ba8faefc856a1b99a2ea3a0b09ee2d906dd1d95b31ab28109013df767f71b225"
+  },
+  "Blank volume": {
+    "error": null,
+    "inputs": "f5bcc31b17bfa52f93b92a795474198d8b26e8678e2f5166c22353aa551a0a70"
+  },
+  "Bonded laser interface": {
+    "error": null,
+    "inputs": "753e5226fac000606bb912bfffa9094ab3a8d2a6c988cba9afcc9eefb03ae172"
+  },
+  "Bragg reflector": {
+    "error": null,
+    "inputs": "a786b13564bdd97eebdc4ad8d4df17a50ae531cd27642bfea0d9a2a7febdba8f"
+  },
+  "Brake rotor thermal pulse": {
+    "error": null,
+    "inputs": "7fed588c8b6c6476e139923292e51ed6b9f0192f99f357f41b7c9102b7185873"
+  },
+  "Broadband mode splitter": {
+    "error": null,
+    "inputs": "006232064edf77780d20b298515c0410816ca8ecb7247982f9f4b7e700fc277a"
+  },
+  "Broadside cylinder": {
+    "error": null,
+    "inputs": "89468f4b12223d951ddf97602391800cfb3beceb8ce6e7761bc8bc390245918b"
+  },
+  "Buoyant cavity": {
+    "error": null,
+    "inputs": "dd931ab812c43474bf46196ef9ca31e584ee02d09c25ab11d8a030a6ca25c951"
+  },
+  "Buried heat source": {
+    "error": null,
+    "inputs": "6842d125bd7044895a86064c15998278e5fcf9f8e4d5dac6bcee205c26166354"
+  },
+  "Buried heater": {
+    "error": null,
+    "inputs": "468c4d4c4f8cb6e05667234b037d88a9a314a0be13d766cbc493f26dbfe1d675"
+  },
+  "Bypass perfusion chamber": {
+    "error": null,
+    "inputs": "dfc2ec4744d44aa16f0fc2e48ddc1d64cc8a317a99d380f5f18e0244d62dfcf1"
+  },
+  "Capacitive displacement gauge": {
+    "error": null,
+    "inputs": "d11993ed31e30f8029a82f64ce4b803005f28426c7a683a7e4b4e5990d3e3141"
+  },
+  "Capacitive wetting sensor": {
+    "error": null,
+    "inputs": "3643c0ecbca2d73318cd218ee26a1c4b6cefdb8470746c6c5c7bf31f62f1fdad"
+  },
+  "Ceramic feedthrough": {
+    "error": null,
+    "inputs": "f6a4fa7627b855d879315dd8d185d8a14e02f8093be8ea0b887f97cd836c3d94"
+  },
+  "Channel startup": {
+    "error": null,
+    "inputs": "5ed4cdcab21f001fbde9b2976318b75bb8c5f411efeca265912227446f18f855"
+  },
+  "Chiral rotor lattice": {
+    "error": null,
+    "inputs": "c7fc67ff7ea0b38fc02647f86b0a780fa40e55392d5c51f303d311a24dda4936"
+  },
+  "Comb capacitor": {
+    "error": null,
+    "inputs": "4c97ee21e49114eab60cabc5dafbef29b7bf26c34ffc2edc029deb3fd2a37982"
+  },
+  "Compliant motion inverter": {
+    "error": null,
+    "inputs": "75f46b788f0db9b3cf07d9fe6bb920d9dd328f858fb455ecedbe0c7e736828bb"
+  },
+  "Compression twist coupling": {
+    "error": null,
+    "inputs": "457b61247507acf009e86f584207d8a1c5dc5d7a7719849933540a41f250ccfc"
+  },
+  "Concentric capacitor": {
+    "error": null,
+    "inputs": "e565eb432b3196b8472e49eabadde7cae988adb3918c7f48c1176d554403fc79"
+  },
+  "Conducting via": {
+    "error": null,
+    "inputs": "7e8a8ae78bf0e2b226b8b2c219e0cdd05f8005e322edf2e986ab9a67610f7c9b"
+  },
+  "Contaminant breakthrough filter": {
+    "error": null,
+    "inputs": "8246d9198410d988c6d14261b2b3b67c4fad42acbb7270b7ffbee58d66c61511"
+  },
+  "Convection cooling": {
+    "error": null,
+    "inputs": "ed3a8787799aa1c872a1ebbc489373f21f92f5b719fb49565d289c1c54129c01"
+  },
+  "Conventional honeycomb": {
+    "error": null,
+    "inputs": "000540d28f8a8e38255f52eacc02d013ffa8095ee1a0abd5369fa0136b7de118"
+  },
+  "Coolant filter fouling": {
+    "error": null,
+    "inputs": "f7b3a836af4041e8901495e80231067e87b7406efaea0d52fb8c749fef325306"
+  },
+  "Coplanar signal launch": {
+    "error": null,
+    "inputs": "aaa3d861f6c1a99434853c4906af519a3c45e62d21d6f3a57b1cb91158d6f24e"
+  },
+  "Crossed bilayer grating": {
+    "error": null,
+    "inputs": "c71e19e5df6909d483a76df0d8fc2b20e7dc514bcb9d06f298c8de2413abc3fd"
+  },
+  "Current bottleneck": {
+    "error": null,
+    "inputs": "269fa8971f71db9da684a51dd7da4553e902e74fdebf2f069e40a645decd4bf6"
+  },
+  "Cylinder wake": {
+    "error": null,
+    "inputs": "1dd6d3472fcdf7c19d43e7a8f92dc05f265c88a58fee3a465e21d4d92500994b"
+  },
+  "DC conductivity cell": {
+    "error": null,
+    "inputs": "f036a93e042bb706e16a4eba1018653b4ab298cbad0dbaf2463490218a7411da"
+  },
+  "DC strain gauge bridge": {
+    "error": null,
+    "inputs": "a1a3059a4e70644634998c6a34eaa49d95da3fe1665b5100f2788ff8f4938e00"
+  },
+  "Defect lattice": {
+    "error": null,
+    "inputs": "9f8422456d4850ef9b9ac4e7b1072bfbc9dbcc9219e0ab757de87e5ce4b6004c"
+  },
+  "Dielectric bowtie": {
+    "error": null,
+    "inputs": "8021f6048a418e6ae83255a28acd66f05d5ede21e87b10ab02fabdc41d18283e"
+  },
+  "Dielectric dimer": {
+    "error": null,
+    "inputs": "baf935bf47ff1f4f634ab017f2155eae3e35935ad28ea27f7b6b480ee4c35ff8"
+  },
+  "Dielectric inclusion": {
+    "error": null,
+    "inputs": "ba50f78998fdfd3a542ca307ce1877458183ee3901d20bedc1483a53424fbc56"
+  },
+  "Dielectric pillar grating": {
+    "error": null,
+    "inputs": "4072214eead25c2287d6390a7f8e9709ad29d4508b85a8ca40545e0f5694fcff"
+  },
+  "Dielectric shell": {
+    "error": null,
+    "inputs": "992e99392eb7ca234d24f3de7753232798b5795a049cd7c64700216afb4728a6"
+  },
+  "Dielectric slab": {
+    "error": null,
+    "inputs": "8a42d2cd21fe409021b9247b48b7a28e424499e45cf0ad2d28ff6fe10b0b5673"
+  },
+  "Dielectric sphere": {
+    "error": null,
+    "inputs": "a618ac3658e42f3f8a8a06deaa95915f4a14bd656f3144a046ac72693bb330b8"
+  },
+  "Diffusion relay": {
+    "error": null,
+    "inputs": "7992486f5add89597161e0354ec53b7b575aa783c88bccc57f473c4fdc8fb663"
+  },
+  "Directional coupler": {
+    "error": null,
+    "inputs": "8e8a593e64b5a1d6aa5345c0b2e8d213e2882addf8e9145afdcf4169da1e0cdf"
+  },
+  "Double diamond flexure": {
+    "error": null,
+    "inputs": "b400dc19df715e3218f2775f17d7ec45e88b5b4c11f21039786197489dfddaa2"
+  },
+  "Drifting plume": {
+    "error": null,
+    "inputs": "cfe2d0e3f2f08ae6a998102d6d7e7a87a18ef752d0d0a906b965205e63344e20"
+  },
+  "Dual-path current shunt": {
+    "error": null,
+    "inputs": "681ce535ea023e5243484d71d44161a226fef4bf1b0ce9cd31e106809fc54b50"
+  },
+  "Dual-slot refractometer": {
+    "error": null,
+    "inputs": "8ac3a711475d896235d2f91c02e437ea77232363fd29d6fb8554e9aaf79ce0ed"
+  },
+  "Dual-throat flow cell": {
+    "error": null,
+    "inputs": "fb31f8f50b087cb78fe8375292b27d83c73dfe1a4ece1ee25f03c8f5b5b1535d"
+  },
+  "Duct closure comparison": {
+    "error": null,
+    "inputs": "ed5ea46a2ced7bd66d10f0349a7064e8e2941abcf594c797b547f5496996ff30"
+  },
+  "EME cavity": {
+    "error": null,
+    "inputs": "07965a66ccec596d161b8f772501ab0982d7b031ca562204fbc723d4a9c89dc2"
+  },
+  "EV battery module busbar": {
+    "error": null,
+    "inputs": "20e87635b9f65040b6c0548a57bd15e224feafe73352259410644a8f2097e8c9"
+  },
+  "Eight-core fiber ring": {
+    "error": null,
+    "inputs": "d5c3aac9421c67796680ac9b2df4b9f234448a2a654f47567c33f56cc551c45a"
+  },
+  "Elliptical fiber": {
+    "error": null,
+    "inputs": "b24e8d9c6c8b3397dc19232f9dbed66c41c4e08c5361930cefc3ec3180877e96"
+  },
+  "Empty TEM guide": {
+    "error": null,
+    "inputs": "39269f82e919983d0886404a54baf117014ab5d4ae14b37d1b0131e507fde35e"
+  },
+  "Etched foil heater": {
+    "error": null,
+    "inputs": "3d679f19ba412cb5b520a0a202b58928f55b802646ec8ed331cf38dcc27e0bdb"
+  },
+  "Expanding photonic pillar": {
+    "error": null,
+    "inputs": "34e9b197172c49dbf3aad8e68ab3d8403acffb00ea0c00d68c51c16bb1562514"
+  },
+  "Fabry-Perot cavity": {
+    "error": null,
+    "inputs": "a095ce17d0df8f0de38f2f459954ef8cc3cc74d9f3b77855fc784719e387d2d9"
+  },
+  "Flow past a cylinder": {
+    "error": null,
+    "inputs": "4a467c88224df8ac05996c29f8d8a6f3e7b85ce901f53b3830e76895762e9550"
+  },
+  "Foam-filled box spar": {
+    "error": null,
+    "inputs": "c6b82a0045ea7b79334fff2e8bb6d0a2b3385c0d2c0ff6927ca27def1f6df0b6"
+  },
+  "Folded diffusion mixer": {
+    "error": null,
+    "inputs": "205ef674a6fec003a3f6346484595383bb08a1db2677a6cf905939a8fd226b72"
+  },
+  "Folded flexure stage": {
+    "error": null,
+    "inputs": "24becba2c4513eaa542f91a7543910fe2ce8dd82a32746dc3d55dedd3a290817"
+  },
+  "Four-port waveguide crossing": {
+    "error": null,
+    "inputs": "3a6753cabe76565df0f6e0679f37d47fbd447f52f249ca1c8e35e08772d6949b"
+  },
+  "Fuse link": {
+    "error": null,
+    "inputs": "87308e8afae430ecf6e135ad3278b358f6f1c27673e69cfcc9dc71edafa1b892"
+  },
+  "Graded-index fiber": {
+    "error": null,
+    "inputs": "ce9627756d849fd58d7087c6eed086d58da42c640094a2af6c84c9765d0749b2"
+  },
+  "Guarded plate capacitor": {
+    "error": null,
+    "inputs": "a41b240c5c8e127dd0acaa86e3909c8133b31619ece7f5278418093bca418f3e"
+  },
+  "Heat capacity race": {
+    "error": null,
+    "inputs": "8e5b0eeb4ea539ff8769c971c53767950446ea56c220392e50624df6b8658fdb"
+  },
+  "Heat pulses": {
+    "error": null,
+    "inputs": "af87b4c3d1c1037adeeac85a52e5c70436bc0993a7ba6241e8c57bba51bb0d7a"
+  },
+  "Heat sink design": {
+    "error": null,
+    "inputs": "d5616d115d595bb364fc6ba5719322c2a94a5b5eb5897804c968499fd196a75e"
+  },
+  "Heat spreader": {
+    "error": null,
+    "inputs": "688d64239289dc955cf27b10fc366dbdc06fe62a1214caf988c9aabb7a569d5f"
+  },
+  "Heated microchannel": {
+    "error": null,
+    "inputs": "d430e28356a45c55c391bc2ce3cc1aeb9b73e29564718066293459d88483ad2b"
+  },
+  "Heated strip": {
+    "error": null,
+    "inputs": "e72540c8f78eb84879080b5b08ce93db3c0b7279f2243c9b1cc28c33175328a2"
+  },
+  "High-voltage cable termination": {
+    "error": null,
+    "inputs": "a35cb2b03f250d55738bc28c39c5b8acbad600a72b5f1c8148d917247429098e"
+  },
+  "Hollow-core antiresonant fiber": {
+    "error": null,
+    "inputs": "90ca11bbc064ac30deb6d46172e378dbdbb150cb61289ca2f33c23a93815a332"
+  },
+  "Hydrodynamic focusing flow cell": {
+    "error": null,
+    "inputs": "7db853cebabd6104ac8845c682efa1bfe6046ae84f9eac548ba097295e546f94"
+  },
+  "Insulated microheater": {
+    "error": null,
+    "inputs": "ca3f8c2f8ee3dcb0fdf98dceb32628935653cd715a3fe488b90dadfb1c7f202b"
+  },
+  "Insulation void in a laminate": {
+    "error": null,
+    "inputs": "598eac9c9f7be85267026a6f5deba36dc8f87fed9470dae54249878f20df8730"
+  },
+  "Interlocking heat exchanger fins": {
+    "error": null,
+    "inputs": "c5c1547b22d7b7301e0e495c4125b9d731be8a3998697fd2a45b5ebbf10b0cc5"
+  },
+  "LED thermal via ring": {
+    "error": null,
+    "inputs": "186f831e40858174d47f36c30370d3bca054afdce4aa9e11d7fb1e545f46ad5b"
+  },
+  "Laser-heated bead": {
+    "error": null,
+    "inputs": "217a38809c065ce39c7563df247a0e46c9d32335162c3629c5c191faeb7d88ed"
+  },
+  "Laser-trimmed DC resistor": {
+    "error": null,
+    "inputs": "a03db07deab2a3695d5ce1b76cbf4ed65d98445d1b3ef65c8e62b5ebdf500b2e"
+  },
+  "Layered capacitor": {
+    "error": null,
+    "inputs": "1c6609104cb75869e0946cd396352d69ebe049b8d0144b788cd8f301f262d58f"
+  },
+  "Lid-driven cavity": {
+    "error": null,
+    "inputs": "d886d480e8e1aa0b8b2ca764af93d5ae64ef8d8525c0248edb1732aaa048111a"
+  },
+  "Lightweight bracket": {
+    "error": null,
+    "inputs": "cedc9afe8a5b4c25d6ce972cf5f11d38962ffc77902f31818ccbf55835a33f63"
+  },
+  "Lossy overlay": {
+    "error": null,
+    "inputs": "82a252010a622d65a5b7c45d90763d6fff192d6487a52ba312863f2cac5ab2aa"
+  },
+  "MEMS accelerometer": {
+    "error": null,
+    "inputs": "9b78b2e30a20a1b10aa3351e93cd3794a44d5a9f8bfd4e6c343a2d44d7519185"
+  },
+  "MEMS microgripper": {
+    "error": null,
+    "inputs": "7a3f367527f32700d45ca16b5ad527670a36752d9beae8a887bfed917ad6dd6c"
+  },
+  "MEMS pressure switch": {
+    "error": null,
+    "inputs": "eb141abe1cc8cc664d974e2c2f5376db0ad03d2ce79e87c9745009a285110e8e"
+  },
+  "Melting fuse film": {
+    "error": null,
+    "inputs": "d32824310da969bd02fc915808930e6000463714e7f68a793eb703d18fed0ae3"
+  },
+  "Microchip cooling": {
+    "error": null,
+    "inputs": "3f18e3a75838d1076e26d5fa3bf00aa2348c1061fec2cecf27a38f03582a7a9c"
+  },
+  "Microfluidic gradient generator": {
+    "error": null,
+    "inputs": "e2e41dcffa3d805a17bca6c6db147f05bda040868c55b3e9a850374fea2aad62"
+  },
+  "Microwave interference shield": {
+    "error": null,
+    "inputs": "a10931fbca9489f555468f66992313023e4497cb39d3bfc2f7ca3a587da89ab8"
+  },
+  "Microwave post filter": {
+    "error": null,
+    "inputs": "b73c6f67117027b42f81ce5320fe2d95c0b1d7f7fe0ceaad6f02226a83ec3a82"
+  },
+  "Mie sphere": {
+    "error": null,
+    "inputs": "a6ee2a90808aca8f887500d984e8a469cbd01641995fbca0bd56db0539fb3f0a"
+  },
+  "Multilayer ceramic chip capacitor": {
+    "error": null,
+    "inputs": "001807f3c2265882fa35209e3b396f31ba9050ec0b9a79d07fe7b317fffcd3c3"
+  },
+  "Multimode nitride bus": {
+    "error": null,
+    "inputs": "78e2cd02db3dc31d3af4fb3b8f846eabe58f82c44593b3fd8598c43ff0749e10"
+  },
+  "Nitride at 780 nm": {
+    "error": null,
+    "inputs": "4d8052932c08c209557b944c6a6210b9751ee4cda5044eb8ce00d3b6b2bba6ae"
+  },
+  "Octagonal holey fiber": {
+    "error": null,
+    "inputs": "9a85e5e8478f1eea3e85833743ef17a5f3573b59b0d41377bba38f06eebf83d0"
+  },
+  "Overmolded dovetail joint": {
+    "error": null,
+    "inputs": "ffbe04aeb2aaf620bb14610728e882928bff74e4713cad6ba05c927256cf674d"
+  },
+  "Particle flow cell": {
+    "error": null,
+    "inputs": "d1c61bc431ea4de76bb51ce2d80aa4e38a4459e74be5207b352b5cd3c7f746fa"
+  },
+  "Perforated anchor plate": {
+    "error": null,
+    "inputs": "4e8319dbf3f99f5126a3217cb7c12a6af3494ad0e4912d1f2270415c31f3eef4"
+  },
+  "Perforated bridge": {
+    "error": null,
+    "inputs": "9f41457b794d4e0990adc3fdd317b94b9c39e33d7ca988c2d467cc07d4ac8717"
+  },
+  "Photonic crystal cavity": {
+    "error": null,
+    "inputs": "53c48d809abcb0bdf07f67ee17f09f044b319d7b0581aa2259ab133c1e46e204"
+  },
+  "Photonic crystal channel": {
+    "error": null,
+    "inputs": "3383c228966254fc6777ae55ee7dd0042455bcafb9212488a78bf9d846855c5c"
+  },
+  "Photonic crystal slab": {
+    "error": null,
+    "inputs": "99766e0900622e02da95682be4577fe61dfa2ba51766b3a178520c56eaa7ef54"
+  },
+  "Photonic crystal vacancy": {
+    "error": null,
+    "inputs": "435c434026127d2a88f763e9a4ad484875ecc2e9070bec8caf442e19a38167b8"
+  },
+  "Photonic crystal woodpile": {
+    "error": null,
+    "inputs": "7e112811685021904702ee2c422da15c99b1dc619f586ae6de662c15453bfcda"
+  },
+  "Pin-fin heat sink": {
+    "error": null,
+    "inputs": "e098b4f1a25dc56f57a832ada2a43ed9af61e5ad39ccb23cf8b04d530289cbba"
+  },
+  "Pin-fin microchannel cold plate": {
+    "error": null,
+    "inputs": "27e2a12e65873e0f90165ffb85bcf4f522a581511b21f158caca59a4b5db0344"
+  },
+  "Plasmonic bowtie nanoantenna": {
+    "error": null,
+    "inputs": "bf8a6978423d17871af42e41b93ba00003791bace36561eb5379c0a579c5a276"
+  },
+  "Plasmonic nanorod dimer": {
+    "error": null,
+    "inputs": "b9b59f5eac9b3cd27eec4eb9d305723a2e49bca5190806cd19a9cf52ca7e48ec"
+  },
+  "Pockels strip": {
+    "error": null,
+    "inputs": "c0bd9fd4d1220b7a5f955b264ba46c06a9a72c8ce2a3c84cd69a3b1d6f2febb1"
+  },
+  "Power connector pulse": {
+    "error": null,
+    "inputs": "e7a7dd433f338a3f9c6e2dd8ec320fb492acc5a63e6d2da772f36ca92470e395"
+  },
+  "Processor power burst": {
+    "error": null,
+    "inputs": "a5e21b36c68a1e47ef91f5d3810398cc49fcb9d1ee4b79bb886513ae57ad7086"
+  },
+  "Pulsed hot-spot detector": {
+    "error": null,
+    "inputs": "702d46123d49e6c1669b96b1a6a25e8d257288ed358c9726481254968024124e"
+  },
+  "Push-pull modulator": {
+    "error": null,
+    "inputs": "a67c71a3a82e5bcf712dbd6ae2ce07600d31ad760a6e0a33c8149e4bb5df89db"
+  },
+  "Quadrupole electrodes": {
+    "error": null,
+    "inputs": "b4ad615ae93a6eb96763afc6c0d9ced364314f62ff376ccabf86e575162ac150"
+  },
+  "Re-entrant auxetic lattice": {
+    "error": null,
+    "inputs": "e5b08d01bc6c49baf9adf60b7b6288eda0d6d0aa926d196d7d928f90ef88d73c"
+  },
+  "Reactive screen": {
+    "error": null,
+    "inputs": "6019238e0c8bb3ab04c140f4644d8b84ea7a396917c2ae457745cd03cc01b3e6"
+  },
+  "Reinforced sensor support": {
+    "error": null,
+    "inputs": "daa678729ac4f8bea366006be5a6c588a95c0508a0b351d2bc57e7c0702b45c8"
+  },
+  "Reinforced trim tab": {
+    "error": null,
+    "inputs": "0cb6ed212e7a70414a990a22242584316bfadb51b77357943c4d73ce749ec018"
+  },
+  "Resistive plug": {
+    "error": null,
+    "inputs": "a7da323fce1c7068df4e8f88d965d48dd46d10cb02b0fba05772e7fa176b90f3"
+  },
+  "Rib waveguide": {
+    "error": null,
+    "inputs": "f16dc4a6deaf3056436b87842b401101b8c3a09ea3308cdcbe14b93602f84091"
+  },
+  "Ring-core fiber": {
+    "error": null,
+    "inputs": "b1c252ac2d526cffc77e877d4a098d257e272ef039588e4bc8a0a80a15e49c25"
+  },
+  "Ring-heated guide": {
+    "error": null,
+    "inputs": "7001342f6162f6c314db16c4d8c4281f7a57b5f85f45747eb782d6013675653e"
+  },
+  "SSH waveguide chain": {
+    "error": null,
+    "inputs": "fb8b1fe9eac347b8ad3e936d68f42e160e54f11a1a4329739d8d2a488e60ad60"
+  },
+  "Sandwich radome panel": {
+    "error": null,
+    "inputs": "129256fa9cabf45cedf794a6dc3bd9eaa1df6b7f0c5ec9956263622ddfaf831a"
+  },
+  "Scattering post": {
+    "error": null,
+    "inputs": "08964d109e74c54afbd7454b4ef4a25aa8f6e4635b2f756c5588372a8f5ffc72"
+  },
+  "Self-heating microbridge": {
+    "error": null,
+    "inputs": "3fca9592fe7089b335619703f62e854283b6cbaf8f8e66a8a7fb391691d5a2f2"
+  },
+  "Serpentine heater": {
+    "error": null,
+    "inputs": "6efa977c97abb6a6e1d7b1828bcea4244d3d8782796616c000c6c239531265c6"
+  },
+  "Seven-core fiber": {
+    "error": null,
+    "inputs": "26314a2a69c237c5242d3f0cf0522da977e6412af0c2a107b04e5e26ec67924c"
+  },
+  "SiC traction inverter module": {
+    "error": null,
+    "inputs": "e222e93d09964e1cf0fe00208a3bb7c14675bd7e920e7e9729902401ceb63f2f"
+  },
+  "Silicon strip": {
+    "error": null,
+    "inputs": "7ae96fb6a229ee040cc46043334cbc5ac026f8b761a1353b1af741537779bd2c"
+  },
+  "Slot waveguide": {
+    "error": null,
+    "inputs": "e72870b0d1199faef5cdeac63fa5c387865f123a7b8ad940b32a9db9a71e067d"
+  },
+  "Slotted DC busbar": {
+    "error": null,
+    "inputs": "458b0d74f14964bf3640735d3317ab43a5642e72745db09cdaa75a9488aad0ee"
+  },
+  "Split-fin micromixer": {
+    "error": null,
+    "inputs": "0ccb6ab890e2188233b3bda6fbdf51d24b786de7541446f9488203d671b156e8"
+  },
+  "Split-ring metamaterial": {
+    "error": null,
+    "inputs": "b4b80eae4071868c9f7fc6d7be764704f9b429b781712c8f0ed3064e6644fd1d"
+  },
+  "Staggered DC via chain": {
+    "error": null,
+    "inputs": "11fa6af7b7be11ca80f8012581b2ab3e25b60e9a00e65f712a3bce2e8e5ae48c"
+  },
+  "Staggered pillar sieve": {
+    "error": null,
+    "inputs": "03ac730acb742282a351ae00699f998e55fa89843aa8b4315f32399e0561207c"
+  },
+  "Step-index fiber": {
+    "error": null,
+    "inputs": "fccf17aaaa82de16686bbbb2eb64f7b075678566d41bc68a6cd14ae2bc679b74"
+  },
+  "Suspended diamond rib": {
+    "error": null,
+    "inputs": "1ac1ca8722b9baadc5aa58feee54489057bf70cde3f698f1e530c7543b972462"
+  },
+  "Telecom window coating": {
+    "error": null,
+    "inputs": "1e11c7e035739a0d2f29013497498572f4dbe08c615e2a560ea2b5892475f719"
+  },
+  "Terahertz cross resonator": {
+    "error": null,
+    "inputs": "98612094d73c7531b67541d0cd41566a1d6cc0513e471cdc9487b77bb00929d9"
+  },
+  "Tesla valve bypass": {
+    "error": null,
+    "inputs": "667566844206f6b69e1656c7dcad89391f835a0cb39b33a938917accf283bc5c"
+  },
+  "Thermal barrier": {
+    "error": null,
+    "inputs": "6e468f1c36d179992671791820089312d50f1e2d339d31358143cbeb5567e376"
+  },
+  "Thermal cloak": {
+    "error": null,
+    "inputs": "7fbd150f7d531c731e87ee9aa02dec507581e505370674c1de47233e80612479"
+  },
+  "Thermal concentrator": {
+    "error": null,
+    "inputs": "b03a11996a1117e145b5358a03bb3522e8bf887a4a59dcd99ec722e8f9db5162"
+  },
+  "Thermal crosstalk": {
+    "error": null,
+    "inputs": "b32917580924046eaea850086b7e2cf6c4cb49438a3de9064f41f4af130a83f7"
+  },
+  "Thermal printhead array": {
+    "error": null,
+    "inputs": "b3abffc9688c9e1b7c9d6e1252ea0031e2b8c9156c120611d62d695a70e2abb6"
+  },
+  "Thermal vias": {
+    "error": null,
+    "inputs": "916cf67bdb1c36a723a0ac744c871b927c334f702b81713b296bfc5304adcff0"
+  },
+  "Thermo-optic pair": {
+    "error": null,
+    "inputs": "e129c78b38a6514dec3a57a4988dbad354d91e7bf75c56254645727d6956c313"
+  },
+  "Thermo-optic silicon switch": {
+    "error": null,
+    "inputs": "0e5892df04815bafa58bf9d6fc9645ee9a16a2a492fa3e319b20daca8be20162"
+  },
+  "Three-guide array": {
+    "error": null,
+    "inputs": "b27ff30c1cc7ff390ecd3e4164e2e1bcbab6ec756fa59252cbc6eaec77ce90e9"
+  },
+  "Three-port junction": {
+    "error": null,
+    "inputs": "8f4d9e050fe8ff7353e59fc61e80fcbe6c376cd025d08d3a50f5c6d80966bbed"
+  },
+  "Tilted inclusion": {
+    "error": null,
+    "inputs": "c369df4099bce9c1ae9571f17da238ead21d44e38bf0b7de8b2cf2b4da6097ab"
+  },
+  "Tracer capture wall": {
+    "error": null,
+    "inputs": "19b91d19fca3c96a68c1bdcda9c2379fa8a2ae7c7d8e266e367e4409824561b6"
+  },
+  "Transient microheater": {
+    "error": null,
+    "inputs": "919d48ec63b65b98a0f197d73e07850eee5618c309b224aeef0a27c2b256b966"
+  },
+  "Trapezoidal strip": {
+    "error": null,
+    "inputs": "f5589313f09afffd51e52a8aa3600b3b07e0e285e27d0c0e8a59ea24232cb69a"
+  },
+  "Trench-assisted fiber": {
+    "error": null,
+    "inputs": "d0e56b4ad1fb415401e74e3303e023500af6315d0494e37554382f0971a8dd80"
+  },
+  "Triangular three-core fiber": {
+    "error": null,
+    "inputs": "8d413771ca51883b5700b778db2eb46691a787ffbe03dc95c1c1cb2ba07636dc"
+  },
+  "Tunable air-gap filter": {
+    "error": null,
+    "inputs": "e5c98e67ec1e8b8e37d01430deb424a74046ba1d0b4db25345a06b24714e1b2d"
+  },
+  "Turbulent channel": {
+    "error": null,
+    "inputs": "0cefe574d1fd2ff7dce29d030303f0050bb79e1e4163517df6c54b5565ebfcd7"
+  },
+  "Turbulent cooling plate": {
+    "error": null,
+    "inputs": "6873dc21fdffa7216df31961860c87aec9369807ac2fdb1acf7c7763b6222a0c"
+  },
+  "Turning microchannel": {
+    "error": null,
+    "inputs": "620d397c0a85457edadca7c77be075aa4bedf525d751a8e00350838631634377"
+  },
+  "Twin bead capacitor": {
+    "error": null,
+    "inputs": "90c1ca714725d913d81827dd506ad352966e4b7ded739ce813bed46c7e116c8c"
+  },
+  "Twin heaters": {
+    "error": null,
+    "inputs": "45d42526787f2507ca07137901fd0391cb8386c5d8c328a0bdc6ff4314704e49"
+  },
+  "Twin-core fiber": {
+    "error": null,
+    "inputs": "a31d66c97a00e2c9138b23fd706e19173acbaa4db1646ac97f153f9db4551653"
+  },
+  "Twin-lead cable": {
+    "error": null,
+    "inputs": "38f47abf25424a7bbd4310dd2bbb77d65333f7cd59543c40b1dfdc29ae6bda12"
+  },
+  "Twin-weld battery tab": {
+    "error": null,
+    "inputs": "e483f669830588574efa29a7c05c3b7d47c2588ef8c8f8502e8932ed3fe43d73"
+  },
+  "Two-mode interference": {
+    "error": null,
+    "inputs": "9aa6df66e5c8c3265ed640cfcf2fead81d51708578343bd2dcbb4ec318859197"
+  },
+  "Two-stage signal spread": {
+    "error": null,
+    "inputs": "5cb66bef07a88410d9d83fec1fc6998ecdcf7a78115aebd71a74c6a5278554b5"
+  },
+  "Two-stream mixer": {
+    "error": null,
+    "inputs": "bdae2c2a80051f428fac37e5cab88162b4e28c02b53dcc2be8729edd1a256982"
+  },
+  "Vertically coupled nitride guides": {
+    "error": null,
+    "inputs": "e07591f20c7ce174e2c915a9907095c3b8fb5d4d1672684f22ab2c5257cb7bd7"
+  },
+  "Via array": {
+    "error": null,
+    "inputs": "6e3bb19d1759f0149b165af42ca852896b4e252add273b7bf3008488be4fd38a"
+  },
+  "Wavelength demultiplexer": {
+    "error": null,
+    "inputs": "8e6012ec65f8182228b9814c9f2fb4b10b1568e4662507f72a11835ddfc3ebd5"
+  }
+}

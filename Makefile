@@ -4,12 +4,12 @@ INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
 RELEASE_KIND := $(filter major minor patch,$(MAKECMDGOALS))
 PORT ?= 8050
 
-.PHONY: help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews flagships build serve readme release-check tag release major minor patch
+.PHONY: frontend-fast browser-studies help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
 
 help:
-	@echo "Development: editable quality test coverage check docs build clean"
+	@echo "Development: editable quality test coverage check docs build clean frontend-fast browser-studies"
 	@echo "Maintenance: readme readme-check release-check tag release"
-	@echo "Studio: frontend frontend-check browser serve screenshots previews flagships"
+	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
 
 coverage:
 	$(PYTHON) -m pytest --cov=optifem_studio --cov-report=term-missing --cov-report=xml:coverage.xml
@@ -22,8 +22,16 @@ editable:
 	npm ci --prefix frontend
 
 frontend:
+	$(PYTHON) tools/compile_examples.py
 	npm --prefix frontend test
-	npm --prefix frontend run build
+	cd frontend && node build.mjs
+
+# Quick rebuild for UI iterations. Use frontend for checked, packaged assets.
+frontend-fast:
+	cd frontend && node build.mjs
+
+browser-studies: frontend-fast
+	$(PYTHON) tests/browser_smoke.py -k 'test_study_ or test_small_study_variations' --tb=short
 
 frontend-check:
 	@set -eu; output=$$(mktemp -d); trap 'rm -rf "$$output"' EXIT; \
@@ -40,7 +48,9 @@ check: frontend-check quality test release-check
 	$(PYTHON) tools/check_examples.py
 
 quality: readme-check
+	$(PYTHON) tools/compile_examples.py --check
 	$(PYTHON) -m ruff check optifem_studio tests tools
+	$(PYTHON) -m ruff format --check optifem_studio/builder.py optifem_studio/volume.py optifem_studio/refinement.py optifem_studio/limits.py tools/mesh_benchmark.py
 
 readme-check:
 	$(PYTHON) -m martinpdes_maintenance.cli readme --check
@@ -58,7 +68,11 @@ flagships:
 	$(PYTHON) tools/check_flagships.py --refine
 
 previews:
-	cd frontend && $(INTERPRETER) previews.py
+	$(PYTHON) tools/compile_examples.py --previews
+	$(MAKE) frontend-fast
+	$(PYTHON) tools/render_gallery.py $(if $(CHANGED),--changed) $(if $(EXAMPLE),--example "$(EXAMPLE)") $(if $(STUDY),--study "$(STUDY)")
+	$(MAKE) catalog
+	$(MAKE) frontend
 
 build: frontend
 	$(PYTHON) -m build
@@ -81,3 +95,6 @@ release:
 
 major minor patch:
 	@:
+
+catalog:
+	$(PYTHON) tools/check_catalog.py

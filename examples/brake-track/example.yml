@@ -1,0 +1,114 @@
+name: Brake rotor thermal pulse
+category: Thermal
+description: Apply a circumferentially averaged heat pulse to an annular friction
+  track on a cooled steel backing. Follow radial heat spreading over 250 ms.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Brake rotor thermal pulse
+  size_micrometers:
+  - 10000
+  - 10000
+  - 2000
+  grid:
+  - 16
+  - 16
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 46
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 3600000
+  items:
+  - name: Friction track
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 800
+    size_micrometers:
+    - 9000
+    - 9000
+    - 400
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 46
+      volumetric_heat_source: 5000000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3600000
+    points: []
+    mesh_size_micrometers: 480
+  - name: Inner relief
+    kind: cylinder
+    operation: subtract
+    center_micrometers:
+    - 0
+    - 0
+    - 800
+    size_micrometers:
+    - 5600
+    - 5600
+    - 400
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 46
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 3600000
+    points: []
+    mesh_size_micrometers: 480
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 250000000
+    steps: 16
+    initial: 298.15
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 234
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.9
+      palette: Inferno
+      direction:
+      - 0.68
+      - -1
+      - 1.25
+      up: z
+      zoom: 1.13
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 341.5644985
+    tolerance: 0.6
+  - name: Volumetric source power (W)
+    expected: 77.933231
+    tolerance: 0.2
+studies: []

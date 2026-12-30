@@ -1,0 +1,140 @@
+name: Sandwich radome panel
+category: Maxwell
+description: Change the foam thickness between two ceramic skins. Compare reflected power near
+  a 7.5 mm free-space wavelength.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+model:
+  project_format_version: 3
+  name: Sandwich radome panel
+  size_micrometers:
+  - 2400.0
+  - 1500.0
+  - 7500.0
+  grid:
+  - 12
+  - 8
+  - 80
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Foam core
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 2400.0
+    - 1500.0
+    - 2250.0
+    operation: layer
+    material:
+      refractive_index: 1.06
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1.1236
+      electrical_conductivity: 1
+    points: []
+    bindings:
+    - ''
+    - ''
+    - foam
+  - kind: box
+    name: Front skin
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -1312.5
+    size_micrometers:
+    - 2400.0
+    - 1500.0
+    - 375.0
+    operation: layer
+    material:
+      refractive_index: 2.15
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 4.6225
+      electrical_conductivity: 1
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - -(foam / 2 + 187.5 um)
+  - kind: box
+    name: Rear skin
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 1312.5
+    size_micrometers:
+    - 2400.0
+    - 1500.0
+    - 375.0
+    operation: layer
+    material:
+      refractive_index: 2.15
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 4.6225
+      electrical_conductivity: 1
+    points: []
+    center_bindings:
+    - ''
+    - ''
+    - (foam / 2 + 187.5 um)
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 7500.0
+  parameters: foam = 2250 um
+  linear_solver: auxiliary
+schema_version: 2
+catalog_order: 265
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.45
+      - -1
+      - 0.34
+      up: x
+      zoom: 1.38
+      opacity: 0.25
+      field: '|E|'
+      palette: Magma
+      mesh: true
+      mesh_opacity: 0.08
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.5204175
+    tolerance: 0.0003
+  - name: Transmission
+    expected: 0.4795813
+    tolerance: 0.0003
+studies: []
+thumbnail_motion: rotate

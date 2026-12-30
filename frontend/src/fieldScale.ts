@@ -1,31 +1,30 @@
 import { triangleArea, type Result } from "./model";
 
+import { palettes as sharedPalettes, type Palette } from "../vendor/scientific-studio";
+export type { Palette };
+
 export const palettes = {
-  Ocean: ["#0c182c", "#153c78", "#2271b5", "#20bdcd", "#bcf2cf", "#fffaae"],
-  Thermal: ["#100828", "#48216e", "#942c68", "#db503b", "#fd9d23", "#fcffa4"],
-  Inferno: ["#000004", "#210c4a", "#57106e", "#8a226a", "#bc3754", "#e45a31", "#f98e09", "#f9cb35", "#fcffa4"],
-  Magma: ["#000004", "#1d1147", "#51127c", "#832681", "#b73779", "#e75263", "#fc8961", "#fec488", "#fcfdbf"],
-  Viridis: ["#440154", "#443983", "#31688e", "#21918c", "#35b779", "#90d743", "#fde725"],
-  Balance: ["#204fa1", "#469ad3", "#b6dce9", "#f6f6ed", "#fac090", "#da5c44", "#962844"],
-  Phase: ["#a13e95", "#704bc8", "#327bc4", "#139993", "#84ad57", "#e6a233", "#db6546", "#a13e95"],
-  Gray: ["#111111", "#ffffff"],
+  ...sharedPalettes,
+  Balance: ["#398aff", "#135acf", "#082f76", "#000000", "#790e17", "#cc2025", "#ff493d"],
 };
-export type Palette = keyof typeof palettes;
+
 export function automaticPalette(name: string, signed: boolean): Palette {
   if (/phase/i.test(name)) return "Phase";
-  if (signed || name.startsWith("Δ ")) return "Balance";
+  if (signed || name.startsWith("Δ ") || /(?:^|· )(?:Re\(|Im\(|S[xyz]$|[EH][xyz] ·)/.test(name)) return "Balance";
+  if (/\|[EH]|Energy density/.test(name)) return "Inferno";
   if (/temperature|joule|heating/i.test(name)) return "Inferno";
   if (/intensity|power|mode/i.test(name)) return "Magma";
   return "Viridis";
 }
 
-export { fraction } from "../renderer/scale";
+export { fraction } from "../vendor/scientific-renderer";
 
-export function levels(low: number, high: number, log: boolean) {
+export function levels(low: number, high: number, log: boolean, factor?:number) {
   const floor = Math.max(low, high * 1e-6);
   if (!(high > low)) return [];
   return Array.from({ length: 9 }, (_, i) => {
     const t = (i + 1) / 10;
+    if(factor) return factor*Math.sinh((1-t)*Math.asinh(low/factor)+t*Math.asinh(high/factor));
     return log && floor > 0 ? floor * (high / floor) ** t : low + t * (high - low);
   });
 }
@@ -81,4 +80,19 @@ export function companionVector<T extends { name: string }>(fields: T[], name: s
           ? "Current density"
           : name;
   return fields.find((f) => f.name === preferred);
+}
+
+// Spreading a large field into Math.min/max can exceed the JS argument limit.
+export function fieldRange(values: ArrayLike<number>): [number, number] {
+  let low = Infinity, high = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    low = Math.min(low, values[i]);
+    high = Math.max(high, values[i]);
+  }
+  return [low, high];
+}
+
+export function peakMagnitude(values: ArrayLike<number>) {
+  const [low, high] = fieldRange(values);
+  return Math.max(Math.abs(low), Math.abs(high));
 }

@@ -1,0 +1,543 @@
+name: Photonic crystal channel
+category: Maxwell
+description: Route light between two banks of high-index posts. Can you widen the central corridor
+  without losing the 1550 nm transmission peak?
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Power redistribution
+model:
+  project_format_version: 3
+  name: Photonic crystal channel
+  size_micrometers:
+  - 0.6
+  - 0.2
+  - 1.6
+  grid:
+  - 12
+  - 4
+  - 24
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Post 1
+    center_micrometers:
+    - -0.24
+    - 0
+    - -0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 2
+    center_micrometers:
+    - -0.24
+    - 0
+    - -0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 3
+    center_micrometers:
+    - -0.24
+    - 0
+    - 0.0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 4
+    center_micrometers:
+    - -0.24
+    - 0
+    - 0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 5
+    center_micrometers:
+    - -0.24
+    - 0
+    - 0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Inner left post 1
+    center_micrometers:
+    - -0.11000000000000001
+    - 0
+    - -0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - -(clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner left post 2
+    center_micrometers:
+    - -0.11000000000000001
+    - 0
+    - -0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - -(clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner left post 3
+    center_micrometers:
+    - -0.11000000000000001
+    - 0
+    - 0.0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - -(clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner left post 4
+    center_micrometers:
+    - -0.11000000000000001
+    - 0
+    - 0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - -(clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner left post 5
+    center_micrometers:
+    - -0.11000000000000001
+    - 0
+    - 0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - -(clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner right post 1
+    center_micrometers:
+    - 0.11000000000000001
+    - 0
+    - -0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - (clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner right post 2
+    center_micrometers:
+    - 0.11000000000000001
+    - 0
+    - -0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - (clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner right post 3
+    center_micrometers:
+    - 0.11000000000000001
+    - 0
+    - 0.0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - (clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner right post 4
+    center_micrometers:
+    - 0.11000000000000001
+    - 0
+    - 0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - (clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Inner right post 5
+    center_micrometers:
+    - 0.11000000000000001
+    - 0
+    - 0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    center_bindings:
+    - (clearance / 2 + 40 nm)
+    - ''
+    - ''
+  - kind: box
+    name: Post 16
+    center_micrometers:
+    - 0.24
+    - 0
+    - -0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 17
+    center_micrometers:
+    - 0.24
+    - 0
+    - -0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 18
+    center_micrometers:
+    - 0.24
+    - 0
+    - 0.0
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 19
+    center_micrometers:
+    - 0.24
+    - 0
+    - 0.24
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Post 20
+    center_micrometers:
+    - 0.24
+    - 0
+    - 0.48
+    size_micrometers:
+    - 0.08
+    - 0.2
+    - 0.1
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.55
+  linear_solver: auxiliary
+  parameters: clearance = 140 nm
+schema_version: 2
+catalog_order: 63
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Wavefield
+      line_width: 150
+      axis: 1
+      position: 0.5
+      palette: Inferno
+      direction:
+      - 0.2
+      - -1
+      - 0.38
+      up: x
+      zoom: 1.35
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.0038466
+    tolerance: 0.001
+  - name: Transmission
+    expected: 0.9958197
+    tolerance: 0.001
+studies:
+- id: channel-passband
+  order: 52
+  hint: At 1.55 µm, find the widest sampled opening with insertion loss below 0.1 dB. Compare at
+    1.60 µm. Both inner rows move while the outer posts stay fixed.
+  plan:
+    version: 1
+    title: Channel clearance and insertion loss
+    method: Design grid
+    axes:
+    - key: Parameter · clearance
+      low: 60
+      high: 220
+      count: 3
+      spacing: Linear
+    - key: wavelength
+      low: 1.5
+      high: 1.6
+      count: 5
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    - Unreturned power (%)
+    goal: Maximize
+    target: 0
+    constraint: Insertion loss (dB)
+    direction: ≤
+    limit: 0.1
+    seed: 42
+    draws: 15
+    layout: Grid
+    formulas:
+    - name: Insertion loss (dB)
+      expression: -10 * log10(f1)
+      inputs:
+      - Transmission
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · clearance
+      y: Transmission
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · clearance
+      y: Reflection
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · clearance
+      y: Insertion loss (dB)
+thumbnail_motion: redistribution

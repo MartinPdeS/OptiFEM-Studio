@@ -1,0 +1,120 @@
+name: Pockels strip
+category: Coupled
+description: Reverse the bias and compare the effective index.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_motion: directions
+thumbnail_caption: "Electric field"
+model:
+  project_format_version: 2
+  name: Pockels strip
+  width_micrometers: 2.4
+  height_micrometers: 1.8
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: rectangle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 0.8
+    height_micrometers: 0.4
+    points: []
+    operation: layer
+    name: Strip
+    material:
+      refractive_index: 2.2
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 28
+      electrical_conductivity: 25
+      pockels_coefficient: 30
+      volumetric_heat_source: 0
+  physics:
+    optical: true
+    heat: false
+    electric: static
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 5
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 24
+    order: 2
+    count: 1
+    target: 1.95
+    wavelength_nanometers: 1550
+schema_version: 2
+catalog_order: 5
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.22
+      field: Electric field
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Electric field
+studies:
+- id: pockels-bias
+  hint: Compare the mode index under opposite voltages of equal magnitude.
+  order: 10
+  plan:
+    version: 1
+    title: Reversing the optical bias
+    method: Sweep
+    axes:
+    - key: Left voltage
+      low: -10
+      high: 10
+      count: 21
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors:
+    - Peak electric field (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Scatter
+      x: Peak electric field (V/m)
+      y: Mode 1 Re(neff)

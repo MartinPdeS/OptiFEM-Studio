@@ -1,71 +1,19 @@
-.workspace-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: stretch;
-  border-left: 1px solid var(--line);
-  padding-left: 6px;
-}
-.work2 .workflow .work-modes {
-  flex-grow: 1;
-}
-.work-modes .workspace-actions button.has-findings {
-  color: var(--warn, #e69237);
-}
-.work-modes .workspace-actions button[data-action="checks"]:not(.has-findings) svg {
-  color: #38ad85;
-}
-.work-modes .workspace-actions button[data-blocked="true"] {
-  color: #ef6262;
-}
-.workspace-actions b {
-  border-radius: 8px;
-  padding: 1px 5px;
-  background: var(--base);
-}
-@media (max-width: 1090px) {
-  .workspace-actions span {
-    display: none;
-  }
-  :is(.vol.work3, .workspace.work2) .work-modes .workspace-actions button {
-    padding: 0 7px;
-    min-width: 29px;
-    justify-content: center;
-    flex-direction: row;
-  }
-}
-@media (max-width: 620px) {
-  :is(.workspace.work2, .vol.work3) .work-modes > button[data-view] {
-    padding-inline: 2px;
-    flex: 1 0 auto;
-    min-width: 0;
-    font-size: 10px;
-    flex-direction: column;
-    gap: 3px;
-    justify-content: center;
-  }
-  .workspace-actions {
-    padding: 0;
-  }
-  .workspace-actions b {
-    display: none;
-  }
-}
-.work-modes dialog .modal:has(.inspector-panel) {
-  width: min(540px, 92vw);
+.studio-navigation dialog .modal:has(.inspector-panel) {
+  width: min(540px, calc(100vw - 42px));
   max-height: 85dvh;
   overflow: auto;
   line-height: 1.55;
   font-size: 13px;
   white-space: normal;
 }
-.work-modes .modal header button {
+.studio-navigation .modal header button {
   height: 32px;
   min-height: 32px;
 }
 .inspector-panel .branch {
   flex-wrap: wrap;
 }
-.work-modes .inspector-panel button.issue {
+.studio-navigation .inspector-panel button.issue {
   width: 100%;
   align-items: flex-start;
   line-height: 1.55;
@@ -99,8 +47,8 @@
   border: none;
   min-width: 0;
 }
-.work-modes .inspector-panel button,
-.vol .work-modes .inspector-panel button[aria-pressed] {
+.studio-navigation .inspector-panel button,
+.vol .studio-navigation .inspector-panel button[aria-pressed] {
   min-height: 28px;
   height: auto;
   padding: 5px 8px;
@@ -116,9 +64,9 @@
   font-size: 12px;
   color: var(--ink);
 }
-.work-modes .inspector-panel button:hover,
-.work-modes .inspector-panel button[aria-pressed="true"],
-.vol .work-modes .inspector-panel button[aria-pressed="true"] {
+.studio-navigation .inspector-panel button:hover,
+.studio-navigation .inspector-panel button[aria-pressed="true"],
+.vol .studio-navigation .inspector-panel button[aria-pressed="true"] {
   background: var(--tint);
   color: var(--blue);
 }
@@ -168,7 +116,7 @@
 .inspector-panel [role="alert"] {
   color: #e79743;
 }
-.work-modes .inspector-panel button.primary {
+.studio-navigation .inspector-panel button.primary {
   background: var(--blue);
   color: var(--base);
   font-weight: 600;
@@ -183,11 +131,11 @@
   border-radius: 5px;
 }
 
-.work-modes dialog .modal:has(.inspector-panel) header {
+.studio-navigation dialog .modal:has(.inspector-panel) header {
   display: flex;
   justify-content: space-between;
 }
-.work-modes dialog .modal:has(.inspector-panel) header button {
+.studio-navigation dialog .modal:has(.inspector-panel) header button {
   flex: none;
 }
 .inspector-panel .issue span + span {
@@ -199,55 +147,16 @@
   font-size: 12px;
 }
 
-@media (max-width: 900px) {
-  .workspace.work2 .workflow {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  .workspace.work2 .workflow .work-modes {
-    width: auto;
-    min-width: 0;
-    order: 1;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    padding: 0 8px;
-    min-width: 0;
-    flex-shrink: 0;
-  }
-}
-@media (max-width: 480px) {
-  .workspace.work2 .workflow .work-modes {
-    padding: 0;
-    gap: 0;
-  }
-  .workspace.work2 .workflow .work-modes .workspace-actions button {
-    min-width: 25px;
-    padding: 0 4px;
-  }
-  .workspace.work2 .workflow #solve,
-  .workspace.work2 .workflow .stop {
-    font-size: 0;
-    gap: 0;
-    padding: 0 7px;
-  }
-  .workspace.work2 .workflow #solve svg,
-  .workspace.work2 .workflow .stop svg {
-    display: block;
-    width: 16px;
-  }
-}
-
-.verify-study {
+:is(.verify-study,.quality-summary) {
   margin: 14px 0;
   padding: 12px 0;
   border-block: 1px solid var(--line);
   display: grid;
   gap: 8px;
 }
-.verify-study table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
-.verify-study :is(th,td) {text-align:right;padding:5px 2px}
-.verify-study :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+:is(.verify-study,.quality-summary) table {width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+:is(.verify-study,.quality-summary) :is(th,td) {text-align:right;padding:5px 2px}
+:is(.verify-study,.quality-summary) :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
 .inspector-panel .example-reference {
   margin: 10px 0;
   padding: 6px 12px;
@@ -271,15 +180,66 @@
 .tutorial small {color:var(--mute)}
 .lesson-options {display:flex;flex-wrap:wrap;gap:6px}
 .lesson-chart {background:var(--area);padding:14px;border:1px solid var(--line);border-radius:8px}
-.work-modes .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
+.studio-navigation .lesson-chart svg {display:block;width:100%;height:auto;aspect-ratio:460/150;margin:6px 0}
 .lesson-chart text {fill:var(--ink);font:13px system-ui;font-variant-numeric:tabular-nums}
 .lesson-chart small {color:var(--blue)}
 .lesson-chart small span,.tutorial output {color:#39c5a1}
-@media(max-width:1300px){.workspace-actions:has([aria-label=Experiments]) span {display:none}}
 
-.work-modes .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
-.work-modes .tutorial label {min-height:0;color:var(--mute)}
-.work-modes .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
-.work-modes .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
-.work-modes .inspector-panel .tutorial .lesson-options button {transition:none}
-.work-modes .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}
+.studio-navigation .inspector-panel .tutorial button.primary {justify-content:center;min-height:36px;color:var(--base)}
+.studio-navigation .tutorial label {min-height:0;color:var(--mute)}
+.studio-navigation .tutorial .lesson-options button {padding:6px 10px;background:var(--area);border:1px solid var(--line)}
+.studio-navigation .tutorial .lesson-options button[aria-pressed=true] {border-color:var(--blue);background:var(--tint)}
+.studio-navigation .inspector-panel .tutorial .lesson-options button {transition:none}
+.studio-navigation .inspector-panel .tutorial .lesson-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--blue)}
+
+.physics-builder {
+  padding:12px;
+  margin-bottom:10px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--base);
+}
+.eq-title,.eq-start {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-bottom:8px;
+}
+.eq-title small,.physics-builder small {color:var(--mute)}
+.eq-start select {min-width:0; flex:1}
+.eq-domain button {overflow-wrap:anywhere;white-space:normal;min-width:0}
+.eq-domain strong {color:var(--blue)}
+.eq-domain {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  text-align:center;align-items:center;margin:10px 0;
+}
+.eq-domain button:nth-child(1){grid-area:2/1}
+.eq-domain button:nth-child(2){grid-area:2/3}
+.eq-domain button:nth-child(3){grid-area:3/2}
+.eq-domain button:nth-child(4){grid-area:1/2}
+.eq-domain button:nth-child(5){grid-area:3/1}
+.eq-domain button:nth-child(6){grid-area:1/3}
+.eq-domain strong {grid-area:2/2;overflow-wrap:anywhere}
+.eq-active {background:var(--tint);border-radius:6px}
+
+.inspector-panel .eq-domain button {padding-inline:3px}
+.inspector-panel .equation-face select {min-width:0;max-width:130px}
+
+.python-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 14px;
+  background: var(--base);
+  line-height: 1.5;
+}
+
+.field-graph {display:grid;grid-template-columns: minmax(0,1fr) 28% minmax(0,1fr);margin:8px 0}
+.field-graph > div {display:grid;grid-auto-rows:40px;align-items:center;min-width:0}
+.field-graph svg {width:100%;height:100%;color:var(--blue)}
+.field-graph button {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.field-edges {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.field-edges button {white-space:normal;overflow-wrap:anywhere;max-width:100%}

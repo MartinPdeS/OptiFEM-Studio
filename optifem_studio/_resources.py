@@ -1,10 +1,12 @@
-"""Per-job memory and runtime estimates for Studio scattering studies."""
+"""Per-job memory and runtime estimates for Studio studies."""
 
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
 import sys
+import OptiFEM
 from .builder import _number
+from .limits import setting
 
 _MIB = 1024**2
 
@@ -36,6 +38,97 @@ def available_memory():
             except (OSError, ValueError):
                 continue
     return int(available // _MIB), fallback
+
+
+def working_memory(available, percent):
+    """Per-job MiB, limited by both the share and the administrator ceiling."""
+    share = _number(value=percent, low=5, high=80)
+    return min(int(available * share / 100), setting("MAX_MEMORY_MIB", 2**31-1, 2**31-1))
+
+
+_SCALAR_COST = {2: (400, 1.15), 3: (1600, 1.4)}
+
+
+def scalar_memory(nodes, fields=1, dimension=2):
+    """Estimate sparse solve working memory in MiB for a fitted scalar mesh."""
+    baseline, exponent = _SCALAR_COST[dimension]
+    return ceil(96 + baseline * fields**2 * (nodes/50000)**exponent)
+
+
+def scalar_capacity(memory, fields=1, dimension=2):
+    """Estimated node capacity for scalar sparse LU, with denser 3D fill and coupled blocks."""
+    # Reserve 96 MiB. At 50k nodes allow 8 KiB/node in 2D and 32 KiB/node
+    # in 3D for assembly, fill, field arrays and serialization. Scale dense blocks quadratically.
+    baseline, exponent = _SCALAR_COST[dimension]
+    return int(50000 * (max(0, memory - 96) / (baseline * fields**2)) ** (1 / exponent))
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpticalBudget:
+    """Plan a 2D mode solve from a snapshot of available memory.
+
+    Parameters
+    ----------
+    available : int
+        Available memory in MiB before meshing.
+    fallback : bool
+        Whether a conservative memory estimate was used.
+    percent : float
+        Share of available memory requested for one job.
+    order, count : int
+        Element degree and requested number of modes.
+
+    Notes
+    -----
+    The sparse factorization grows faster than the mesh. Allow extra
+    space for modal fields, serialization and the browser. The power laws
+    approximate the strip study in tools/optical_benchmark.py and cannot
+    predict fill-in or iteration counts for a particular geometry.
+    Cubic estimates extrapolate from quadratic data.
+    """
+
+    available: int
+    fallback: bool
+    percent: float
+    order: int
+    count: int
+
+    @property
+    def limit(self):
+        """Return the requested per-job memory allowance in MiB."""
+        return working_memory(self.available, self.percent)
+
+    @property
+    def scale(self):
+        """Return the order and retained field cost relative to one linear mode."""
+        return self.order**2 * (1 + 0.12 * (self.count - 1))
+
+    @property
+    def triangles(self):
+        """Invert the memory model, rounding down to a whole triangle."""
+        return int(50000 * (max(0, self.limit - 128) / 1050) ** (1 / 1.15) / self.scale)
+
+    def estimate(self, *, cells):
+        """Estimate memory in MiB and single-thread solve time in seconds.
+
+        Parameters
+        ----------
+        cells : int
+            Actual fitted triangle count.
+
+        Returns
+        -------
+        dict
+            Preview estimates and the resource snapshot used to size this mesh.
+        """
+        relative = cells * self.scale / 50000
+        return dict(
+            availableMiB=self.available,
+            fallback=self.fallback,
+            limitMiB=self.limit,
+            estimatedMiB=ceil(128 + 1050 * relative**1.15),
+            seconds=(10.4 if self.order == 1 else 40) * relative**1.45 * (1 + 0.3 * (self.count - 1)),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -80,7 +173,7 @@ class ScatteringBudget:
         percent = _number(value=project.get("ramPercent", 40), low=5, high=80)
         minutes = _number(value=project.get("maxMinutes", 0), low=0, high=1440)
         available, fallback = available_memory()
-        return cls(available=available, limit=int(available * percent / 100), fallback=fallback, minutes=minutes, order=order)
+        return cls(available=available, limit=working_memory(available, percent), fallback=fallback, minutes=minutes, order=order)
 
     @property
     def mesh_capacity(self):
@@ -105,19 +198,26 @@ class ScatteringBudget:
             Memory in MiB, rough seconds and an actionable blocking reason.
             Estimates are planning heuristics, not allocator or runtime caps.
         """
-        if solver not in ("auto", "direct", "iterative", "fgmres"):
+        if solver not in ("auto", "direct", "iterative", "fgmres", "matrix_free", "auxiliary"):
             raise ValueError("Choose automatic, direct or iterative Maxwell solution.")
-        iterative = solver in ("iterative", "fgmres") or (solver == "auto" and unknowns >= 10000)
+        method = solver
+        if solver == "auto":
+            method = OptiFEM.plan_scattering_solver(unknowns=unknowns, order=self.order)
+        iterative = method != "direct"
         # Native geometry, element matrices, COO conversion and result arrays.
         # GMRES stores a 140-vector complex basis and vertex patch inverses.
         # LU fill grows superlinearly on three-dimensional boxes.
         base = 128 + cells * (4 if self.order == 1 else 24) / 1024
         krylov = unknowns * (6 if self.order == 1 else 13) / 1024
-        if solver == "fgmres":
+        if solver == "auxiliary":
+            if self.order != 1:
+                raise ValueError("Choose linear elements for auxiliary GMRES.")
+            krylov += unknowns * 6 / 1024
+        if method == "fgmres":
             krylov += unknowns * 140 * 16 / _MIB
         factor = 240 * (unknowns / 10000) ** 1.55
         work = krylov if iterative else factor
-        if solver == "auto" and 10000 <= unknowns < 16000:
+        if solver == "auto" and iterative and unknowns < 16000:
             work = max(work, factor)
         peak = ceil(base + work)
         # Local CPU observations for roughly cubic first-order sphere meshes.
@@ -131,4 +231,4 @@ class ScatteringBudget:
             reason = f"RAM estimate {peak:,} MiB exceeds the {self.limit:,} MiB budget. {advice}"
         elif self.minutes and seconds > 60 * self.minutes:
             reason = f"Estimated solve {ceil(seconds):,} s exceeds the {self.minutes:g} min budget. Coarsen the mesh or increase the time budget."
-        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="FGMRES" if solver == "fgmres" else "GMRES" if iterative else "LU", warning=reason)
+        return dict(availableMiB=self.available, budgetMiB=self.limit, fallback=self.fallback, peakMiB=peak, seconds=seconds, unknowns=unknowns, method="FGMRES" if method == "fgmres" else "GMRES" if iterative else "LU", warning=reason)

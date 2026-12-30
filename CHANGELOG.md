@@ -2,6 +2,360 @@
 
 ## [Unreleased]
 
+- Inspect STEP contacts, gaps and sizing limits before meshing and apply assembly fitting settings.
+- Check transient temperature bounds, heat balance and electrical work. Add lumped heat capacity and update the SiC inverter example.
+- Connect scalar fields graphically and solve steady linear systems with segregated or Anderson iteration.
+- Record simulation environment fingerprints, compare saved runs and check compatibility before resuming.
+
+## [0.42.2] - 2026-12-29
+
+- Install the locked frontend dependencies in test and coverage jobs so the photonic crystal tests can run on clean runners.
+
+## [0.42.1] - 2026-12-29
+
+- Keep batch solves from failing on Windows when redirected output cannot display units such as Ω.
+- Read catalog files as UTF-8, include PyYAML in the testing extra and stabilize mesh checks on runners with limited available memory.
+
+## [0.42.0] - 2026-12-29
+
+- Choose linear or quadratic displacement elements, adaptive load stepping and arc-length continuation for finite-strain solids. Inspect the load–displacement curve, Newton residuals, damping and retry history.
+- Refine solid meshes using traction jumps, smooth the fitted mesh and monitor tangent stiffness for signs of instability. Install the results extra for SciPy support for stability monitoring and Schwarz GMRES.
+- Explore 20 new examples and three new studies in the gallery, with updated guides and engineering showcases.
+- Require OptiFEM 0.39.2 or later in the 0.39 series.
+
+## [0.41.0] - 2026-12-29
+
+- Open a six-switch traction inverter, a pin-fin cold plate or a multilayer chip capacitor from the featured gallery. Inspect the solved fields and sweep one operating condition in each system.
+- Improve the framing and colour contrast of six engineering previews.
+
+- Explore a four-port crossing, microwave shield, gradient generator, reactive filter, guarded capacitor and buried hot spot. Each example includes an animated preview and a seven-point study.
+
+- Explore nine animated mechanical examples and eight studies, including a MEMS gripper, an accelerometer, a bimetal actuator and a comparison of conventional and auxetic honeycombs.
+- Solve freestanding elastic parts with face traction, distributed drive force or base acceleration. Measure jaw closure and travel gain or assign separate thermal expansion coefficients to bonded layers.
+- Keep the Surface and 3D paths toolbars compact on narrow and wide plots.
+
+## [0.40.0] - 2026-12-29
+
+- Save PNG images from the Export menu in 2D and 3D, including Surface and 3D paths in planar projects. Export animations as looping GIFs or videos with independent frame rates from 5 to 30 fps. Video export uses MP4 or WebM depending on browser support.
+- Watch opposing diagonal ribs twist a coupling and paired diamond cells widen under compression. Switch between magnified and true-scale displacement.
+- Review solution quality in Results, follow live mesh changes in Verification, compare the original and refined meshes and export the numerical checks.
+- Replace three uniform beam examples with a MEMS pressure switch, a reinforced trim tab and an actuator pushrod. Sweep contact clearance, reinforcement stiffness and compressive thrust.
+
+## [0.39.0] - 2026-12-29
+
+- Explore 141 examples and 55 studies across photonics, thermal design, fluid flow and structural mechanics.
+- Open ten photonic crystal and metamaterial examples in the same 3D scattering view shown in the gallery. Adjust line width and density or overlay the scattered electric field.
+- Inspect signed electromagnetic fields through a phase cycle, view field strength in 3D and follow power flow around material boundaries.
+- Keep the selected plot and palette when switching fields. Color streamlines by a scalar such as temperature while tracing the associated vector field.
+- Get more specific model diagnostics with suggested settings to change.
+- Compare woodpile thickness, channel insertion loss, membrane etch depth and optical defect contrast in four photonic crystal studies with animated wavefield previews.
+
+## [0.38.0] - 2026-12-29
+
+- Explore 124 examples and 43 studies, including hydrodynamic focusing, thermal via sizing, capacitive sensing and bonded inserts.
+- Set independent sample and sheath flow rates, track particles in 3D and measure the focused band at a downstream detector.
+- Preview time-dependent results, electric field streamlines and temperature surfaces in the gallery. Pause previews or use reduced motion.
+- Inspect physics couplings, control streamline seeds and review mesh convergence evidence across study samples.
+- Export studies as Python scripts or Jupyter notebooks and generate native OptiFEM scripts for supported planar models.
+- Transfer solver arrays in binary frames and return compact study measurements.
+
+## [0.37.3] - 2026-12-29
+
+- Keep saved solver inputs intact when opening projects. The archive reader no longer creates optimization studies from individual solver requests.
+- Document the OptiFEM 0.39.1 requirements for binary study storage, mode expansion and open ports.
+
+## [0.37.2] - 2026-12-29
+
+- Share the four plot settings sections, camera history, saved views, annotations and viewport exports with MomentRT Studio.
+- Keep region measurements when a drag ends just outside the slice.
+- Add guided studies for broadband ports, demultiplexer ports, bracket topology and heat sink topology.
+- Expand study exchange and replay checks with versioned project and study fixtures.
+
+## [0.37.1] - 2026-12-29
+
+- Share 3D field controls, compact plot switches, orientation axes and the threshold slider with MomentRT Studio.
+- Explore signed fields with asinh scaling and the expanded palette library.
+
+## [0.37.0] - 2026-12-28
+
+- Switch 3D views between orthographic and perspective projection and play through static slices.
+- Share the editor footer, Results toolbar, field histogram and playback controls with MomentRT Studio.
+- Expand material selection, equation support and solver resource controls. Add optional binary study storage and job automation.
+- Document the scientific audit and include a reproducible cylinder wake showcase.
+
+- Keep inspector visibility independent of window width and place its toggle at the lower edge.
+
+- Share the viewport toolbar and field view selector across both Studios.
+
+- Keep editor navigation on the left at every window size.
+
+- Preview and download Python from the editor beside Publish, even before solving.
+
+- Show a single optional floor grid beneath 3D models. Keep orientation axes in the corner.
+- Apply the shared Graphite & Copper theme to the 3D geometry viewport.
+- Carry the active theme between editors and study windows and share dashboard navigation with MomentRT.
+
+- Use shared Studio controls in both editors, the gallery and Studies. Add keyboard navigation.
+
+## [0.36.0] - 2026-12-28
+
+- Customize solution mesh edges, evaluate expressions at points and along lines, and integrate fields over regions and boundaries.
+- Review field coverage, mesh quality, modal residuals and refinement evidence together in Checks.
+- Bind a named selection to one dimension expression in 2D and 3D. Set individual linear coupling coefficients by material in scalar equation systems.
+- Compare complex optical modes and rank recorded designs by normalized objectives, constraints and Pareto membership.
+- Keep file actions clear of undo and redo at narrow phone widths.
+
+## [0.35.1] - 2026-12-28
+
+- Show mesh edges over solved fields in 50 gallery thumbnails and their initial editor views. Set `mesh` and `mesh_opacity` on an example's default plot to customize the overlay.
+- Toggle mesh edges on 3D surfaces and deformed solids in Plot settings.
+
+## [0.35.0] - 2026-12-28
+
+- Frame 3D examples individually and show the same camera and field overlays on first solve.
+- Define gallery views, validation and study plans in YAML v2. Capture native editor views and completed study dashboards.
+- Save personal examples with an embedded project archive and reopen them from the gallery.
+
+- Solve on imported STEP meshes with planar wave ports or a selected fluid volume.
+- Add mixer, thermal cloak and absorbing film design studies with quantitative objectives.
+- Navigate 2D and 3D models in a tree, organize named selections, retain model edit history in project archives and open saved studies directly.
+- Compare fields with synchronized views and reuse plot definitions in study panels.
+- Add heated cavity flow, adaptive time steps, prestressed vibration and buckling, and guided apertures on named solid footprints.
+- Optimize thermal and elastic compliance at fixed fill and check port adjoints on two meshes. Add six example models.
+
+- Select up to six full-face guided ports in Studio. Inspect power by aperture and the complex scattering matrix.
+- Model tetrahedral incompressible flow, transient eddy viscosity, finite-strain solids and frictionless contact with a rigid plane. These features require the matching OptiFEM development engine.
+- Add five editable examples, three parameter studies and a searchable card or list gallery with favorites.
+
+- Hide the maximum marker by default on 3D temperature surfaces. Enable **Domain maximum** to show it in the editor or a study.
+- Choose geometry, mesh or a solved field per study panel. Replay saved samples from browser storage, compare fields on a fixed scale and export images or playback recordings.
+
+## [0.34.0] - 2026-12-28
+
+- Solve AC Joule heating in steady 3D models and combine thermal expansion with face pressure. Sweep frequency or pressure and inspect active power, reactive power and clamp reaction.
+- Add a theory guide covering the Maxwell waveguide formulation and simplify documentation navigation.
+
+## [0.33.0] - 2026-12-28
+
+- Start with six guided examples or draw a first region or solid directly in a blank project.
+- Group desktop navigation by task, preview material properties in search results, track the mesh budget and filter solved fields by name or unit.
+
+- Design steady or transient scalar systems with field connections, material overrides and exchange boundaries in both editors.
+- Add WALE for 3D channel startup and wall heat transfer in developed turbulent channels.
+- Model latent heat and conductivity relaxation in 3D transient heat and Joule studies. Add five editable examples and new study parameters.
+
+- Refine opposing STEP surfaces by clearance and apply constrained mesh quality passes. Save both settings with the STEP study.
+
+- Explore up to three linked measurements, select intervals and export figures and data. Adjust dashboard panel sizes and link 3D cameras.
+- Inspect weighted field percentiles and threshold coverage in 2D and 3D Results.
+- Run fixed Studio designs from Python with per-sample checkpoints. Import numeric results, export CSV and NumPy tables, and read fields as arrays or VTK XML.
+
+## [0.32.0] - 2026-12-28
+
+- Group editor and study controls in collapsible sections. Inspect the selected run’s inputs in Results and vary parameters in Studies.
+- Require OptiFEM 0.36 for the new solver and material design tools.
+- Share model snapshots, reusable studies and replayable results across editor, worker and batch execution.
+- Add a two-level Schwarz option for 3D steady transport and regulated heater feedback for material design.
+
+- Reopen STEP studies across machines when CAD measurements differ by rounding. Reject ambiguous solid assignments.
+
+- Compare fitted and analytic volumes for isolated spherical material layers in the Mesh inspector.
+
+- Keep 3D contacts tied to the original solid across remeshing and warn when another solid reuses its name. Inspect fitted triangle counts from Mesh.
+- Show the mean and lower percentiles of element quality in both editors.
+
+## [0.31.0] - 2026-12-27
+
+- Open Study Designer in a new tab from either editor. Open the dashboard in the same tab, start a run in place and use the Runs panel to revisit results.
+- Open gallery studies and imported files directly in the workspace. Add optional linked sample tables to dashboards.
+
+- Share editor hover help, solver status, console, queue and diagnostics in the study designer and workspace.
+- Edit a study while its independent snapshots run in the background. Preview sampling and cost, inspect checkpoints and compare results.
+- Keep numeric grid labels on one line on narrow screens.
+
+- Arrange model views, fields, charts and data together in the Study Designer. Save a 2 × 2 grid or choose one of four other layouts. All panels follow the selected sample.
+- Move the shortcuts for field sweeps and design comparisons to the bottom of Parameters and identify the destination editor.
+
+- Add nine editable studies, including a two-mode adjoint splitter, an adaptive cavity sweep and a Bayesian bias search.
+- Support custom values, linked parameters, multidimensional grids, Latin hypercube and Sobol sampling, and bounded sequential optimization.
+- Queue runs in the current tab, checkpoint readings in browser storage, restore interrupted runs and compare fields on identical meshes.
+- Add measurement formulas, verification limits, per-sample mesh checks, configurable plots and report exports.
+
+## [0.30.0] - 2026-12-27
+
+- Keep editor navigation labels visible. Use Solver for one model and Studies for sweeps and optimization, with a labeled return to the originating editor.
+
+- Filter studies by method, preview exact sample inputs, resume interrupted runs and compare monitored values against a reference. Sorting samples preserves the original CSV order.
+
+- Keep nearly constant study readings in proportion, distinguish close axis labels and offer a plot of changes from the first sample.
+
+- Fold each parameter's settings independently while keeping its slider and live model preview visible. Choose **Solve one sample** to check measurements before running the full study.
+
+- Inspect geometry, meshes and fields in the study workspace, save the camera and field settings, and step through computed samples without clearing the series.
+
+- Add thirteen editable gallery studies with 17 to 49 samples each, including Bragg reflection, cylinder flow, electro-optic bias and laser heating. Expand the model or results in place and press Escape to restore the combined view. Share the editor logo, navigation layout and run controls across study workspaces.
+
+- Create reusable studies from 2D and 3D models. Inspect the model at each sample, compare measurements and save studies in projects, the local gallery or portable .ofstudy files.
+
+- Open built-in and saved studies in the same full-page editor. The specialized demo gallery and guided lessons remain available in the isolated browser test build.
+
+- Add a planar Workbench for coupling, expression measurements, constrained parameter searches and port optimization over a drawn layer. Save the settings and chosen design with the project.
+- Check transmission on a refined mesh with the optimized permittivity held fixed. Report target error and mesh change separately.
+
+## [0.29.0] - 2026-12-26
+
+- Add five engineering workflows with verification targets, pinned comparisons, router checkpoints and HTML, CSV, Python and JSON exports. Studio now requires OptiFEM 0.35.
+- Update branding and canvas tools in both Studio editors.
+- Check tracked optical modes and scattering observables against a user-selected target. Add global mesh checks for transient 3D heat and custom equations.
+- Compare initial and optimized splitter powers and audit directional gradients.
+- Add material allocation with a fixed budget, filtered design region, bias scenarios and mesh history for heat, conduction, duct flow and elasticity. These studies require an engine with `material_response`.
+- Import CSV observations, fit a material coefficient and offset, inspect held-out residuals and reopen saved inverse study inputs.
+- Link the dedicated validation checklist and performance tables from the README.
+
+## [0.28.0] - 2026-12-26
+
+- Organize 97 examples as editable YAML models with local thumbnails and a validated catalog compiler. Add three guided investigations.
+- Require OptiFEM 0.34 and use its optical tracker for sweeps and mesh refinement. Report measured overlap only after a comparison.
+- Show changes in modal indices and polarization splitting over the last two refinements.
+
+## [0.27.0] - 2026-12-26
+
+- Require the 0.33 engine series. Remove older engine branches.
+- **Breaking change** — Studio reads and writes only `ofem/2` archives. Keep the originating Studio version to open older files.
+- Preserve unreadable drawing collections and verify cancellation and worker recycling.
+- Add synchronized cross-sections, camera paths and editable figure legends.
+- Share TEM solver selection and convergence diagnostics with the engine.
+
+## [0.26.0] - 2026-12-26
+
+- Keep camera controls in a fixed position across tabs, including surface, phase and particle views.
+- Use OptiFEM 0.32 for fitted inclusions and reuse compatible sections when sweeping cylindrical meshes.
+
+- Float 2D and 3D inspectors over the canvas. Remember their position, width and visibility while keeping the camera stable.
+- Access mesh presets and local refinement on the canvas. Open Mesh settings for advanced controls and quality checks.
+
+## [0.25.0] - 2026-12-26
+
+- Simplify Study in 2D and 3D with contextual solve modes, solver settings and resource estimates where available.
+- Move mesh convergence to Mesh, solution checks and parameter sliders to Results, saved 3D configurations to Runs and the app builder to Publish.
+- Use OptiFEM 0.31 for automatic planar mesh repair and protected end planes in compatible 3D scalar studies. Reject local triangle refinement that worsens minimum quality or increases the poor element count.
+
+## [0.24.0] - 2026-12-26
+
+- Edit material properties directly in 2D and 3D, identify shared materials and convert dispersive data to constants. Move the optional design sensitivity check below geometry controls.
+- Add contact studies, guided port analysis, research examples and benchmark links.
+- Inspect complex electric and magnetic components, phase playback, polarization and power flow in Results. Export the selected field at cell centers.
+- Plan 2D optical meshes using available memory, mode count and field order. Adjust the RAM share and inspect estimates under Mesh.
+- Edit the six independent crystal permittivity components directly in Materials.
+
+## [0.23.0] - 2026-12-26
+
+- Edit constrained profiles, revolutions and edge treatments and compose scientific figures.
+- Build and package simulation apps, compare inputs and resume batch jobs.
+- Add nonlinear equation sources, detector signals and two-way suspension experiments.
+
+## [0.22.2] - 2026-12-26
+
+- Separate planar and volume workspace panels and share solve, cancellation and probe controls.
+- Use common client and server budgets and separate the solver and mesh refinement stages.
+- Add independent browser scenarios and benchmark comparisons for warm solve times and memory.
+- Support OptiFEM 0.28 alongside 0.27 and bundle Scientific-Studio 0.3.
+
+## [0.22.1] - 2026-12-25
+
+- Keep slider tracks steady as level, section, time and CAD parameter readings change width.
+- Update isosurface volume statistics with the rendered surface to keep dragging responsive.
+
+## [0.22.0] - 2026-12-25
+
+- Highlight low-quality triangles and tetrahedra, refine selected areas and compare minimum quality before and after each pass.
+- Preview geometry changes with coarse solves and inspect coupling paths, hotspots, wake frequencies and wavelength sweeps.
+- Keep a comparison baseline only when you choose Keep as reference. Move point placement and field extrema to Probes.
+- Group viewport exports in one menu and document the verification scope of each workflow.
+
+## [0.21.0] - 2026-12-25
+
+- Explore the cylinder wake with animated vorticity, particle paths and synchronized playback in comparison views.
+- Highlight snap points and edges while drawing polygons and simplify project navigation.
+- Keep hover help available during solver failures. Open Diagnostics to inspect wake limits and jump to the relevant setting.
+- Require OptiFEM 0.27 for the wake solver and structured diagnostics.
+
+## [0.20.0] - 2026-12-25
+
+- Add guided mode studies, memory-aware solver selection and stable workspace navigation.
+
+## [0.19.0] - 2026-12-25
+
+- Recheck saved mesh and time evidence, suggest tighter accuracy targets and align trajectory readings with field samples.
+
+## [0.18.0] - 2026-12-25
+
+- Add searchable workspace actions, direct dimension edits, material previews, narrow gap suggestions and a convergence drawer.
+
+- Extend 2D adaptive meshing to optical modes, channels, transient heat and custom equations with editable change targets and separate time checks.
+
+- Minimize the 2D and 3D model panels with the same edge control and keep the measurement and activity drawers independent.
+
+- Add a featured engineering gallery, synchronized wake playback, scientific figure export, oblique volume cuts and automatic solution checks.
+
+## [0.17.0] - 2026-12-25
+
+- Substep particle tracking independently of playback. Add a straight turbulent channel example with wall shear, pressure and eddy viscosity.
+
+- Raise scalar mesh densities with memory-aware preview limits, add adaptive planar solves and interpolate gallery fields within material boundaries.
+
+- Add a 3D sheath focusing experiment with playback, crossing exports and rate search. Solve editable channels with finite depth, drag and diffusion.
+
+- Add 2D fluid flow, six channel studies, particle playback and trajectory CSV export with a matching OptiFEM engine.
+
+- Add two-parameter objective maps, session edit history, adaptive scattering order, particle forces and optical mesh motion with a matching engine.
+
+- Add sampled optimization, scattering convergence checks, flow textures, cap selection after edits, Mueller spectra and reproducible notebook exports.
+- Add mirrored copies, profile edge editing, accuracy presets, verification exports, imported heating, nested isosurfaces and a ring-assisted interferometer study.
+
+- Add a temperature-dependent ring filter with through and drop spectra, CSV export and Maxwell port diagnostics.
+
+## [0.16.2] - 2026-12-24
+
+- Inspect and export complex port responses in the laboratory. With the updated engine, explore coherent conversion, heater feedback, chip cooling and splitter tolerances.
+
+## [0.16.1] - 2026-12-24
+
+- Fix the assembly guide heading and wait for compatible OptiFEM wheels before testing and building documentation.
+
+## [0.16.0] - 2026-12-24
+
+- Use pinned Scientific-Renderer and Scientific-Studio sources. Separate result snapshots, far-field plots, phase playback and panel resizing from the workspace.
+
+- Add target and tolerance optimization, dimensioned extrusion sketches, assembly inspection, model history and STEP export.
+
+- Explore periodic photonic bands, inspect probe spectra and field distributions, and run larger iterative TEM guides.
+
+## [0.15.0] - 2026-12-24
+
+- Add twelve 3D examples with geometry and field previews. Find the woodpile, slab, channel, vacancy and mirror cavity under Photonic crystals.
+
+- Give planar and volume projects distinct colors and illustrations, and move project actions above the full-width example gallery.
+
+- Explore eight digital laboratory studies in Device experiments with live controls, field probes and JSON export.
+
+- Add Adaptive to steady 3D mesh presets, improve cylinder and thin cap sizing and show relative assembly work and memory estimates.
+- Add a deformation view, charge drift, phase playback for scattering and surface integrals between three probes.
+- Record labeled 1080p transient plots and include time or displacement scale in figure exports.
+
+## [0.14.0] - 2026-12-24
+
+- Render whole-body boundary conditions directly on CAD solids to keep curved electrodes smooth and selectable.
+- Add a heated microring experiment with a thermal mesh section, cold and heated transmission spectra, gap optimization and JSON export when the engine supports Microring.
+
+## [0.13.0] - 2026-12-24
+
+- Choose one-way optical heating, index feedback or expansion feedback in free-space scattering. Add three solved gallery studies with field and mesh figures.
+- Add automatic feature sizing, wall layers and peak-temperature adjoint weighting for scalar volume workflows.
+- Extend CPU and thermal expansion budgets with matrix-free solves and reuse linear electrical fields across voltage changes.
+
+## [0.12.0] - 2026-12-24
+
 - Support local tetrahedron refinement, replay and coarsening in scalar volume studies.
 - Add thermal expansion, constrained design searches and profile editing.
 - Run saved projects in batch mode and export richer engineering reports.
@@ -123,7 +477,48 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.2...HEAD
+[0.42.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.2
+[0.42.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.1
+[0.42.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.0
+[0.41.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.41.0
+[0.40.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.40.0
+[0.39.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.39.0
+[0.38.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.38.0
+[0.37.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.3
+[0.37.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.2
+[0.37.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.1
+[0.37.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.37.0
+[0.36.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.36.0
+[0.35.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.1
+[0.35.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.35.0
+[0.34.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.34.0
+[0.33.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.33.0
+[0.32.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.32.0
+[0.31.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.31.0
+[0.30.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.30.0
+[0.29.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.29.0
+[0.28.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.28.0
+[0.27.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.27.0
+[0.26.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.26.0
+[0.25.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.25.0
+[0.24.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.24.0
+[0.23.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.23.0
+[0.22.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.2
+[0.22.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.1
+[0.22.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.22.0
+[0.21.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.21.0
+[0.20.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.20.0
+[0.19.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.19.0
+[0.18.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.18.0
+[0.17.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.17.0
+[0.16.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.2
+[0.16.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.1
+[0.16.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.16.0
+[0.15.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.15.0
+[0.14.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.14.0
+[0.13.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.13.0
+[0.12.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.12.0
 [0.11.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.11.0
 [0.10.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.10.0
 [0.9.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.9.1

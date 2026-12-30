@@ -115,9 +115,6 @@
   align-items: center;
   justify-content: center;
 }
-.v-center [role="alert"] {
-  padding: 12px 18px;
-}
 .vol .chart {
   position: absolute;
   inset: 0;
@@ -196,29 +193,12 @@
 @media (max-width: 800px) {
 }
 .vol {
-  --glass: #16212ee8;
-  --stage: #0a1019;
-  --glow: #1b2b40;
-  --panel: #131b26;
-  --base: #0d141e;
-  --line: #253245;
-  --raised: #1b2737;
-  --mute: #9badc3;
-  --ink: #e0eaf8;
+  --glass: color-mix(in srgb,var(--panel) 91%,transparent);
+  --stage: var(--base);
+  --glow: var(--raised);
   background: var(--base);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-.light .vol {
-  --glass: #ffffffeb;
-  --stage: #e9eff6;
-  --glow: #fff;
-  --panel: #f8fafc;
-  --base: white;
-  --line: #d5dfe9;
-  --raised: #edf3fa;
-  --mute: #52657e;
-  --ink: #1f334a;
 }
 .vol button {
   transition:
@@ -339,11 +319,9 @@
   color: var(--accent);
 }
 .vol .v-canvas {
-  background: radial-gradient(ellipse at 48% 42%, var(--glow), var(--stage) 77%);
+  background: var(--stage);
 }
-.view-corner,
-.view-actions,
-.view-cameras {
+.view-corner {
   position: absolute;
   display: flex;
   z-index: 2;
@@ -367,40 +345,6 @@
 .view-corner span {
   font-size: 12px;
   color: var(--mute);
-}
-.view-actions,
-.view-cameras {
-  background: var(--glass);
-  border-radius: 8px;
-  box-shadow: 0 2px 10px #0001;
-  border: 1px solid var(--line);
-  gap: 2px;
-  padding: 3px;
-  right: 16px;
-}
-.view-cameras {
-  top: 16px;
-}
-.view-actions {
-  bottom: 16px;
-}
-.view-actions button,
-.view-cameras button {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--mute);
-  width: 30px;
-  height: 28px;
-  padding: 0;
-}
-.view-cameras button:nth-child(2) {
-  color: #ec737c;
-}
-.view-cameras button:nth-child(3) {
-  color: #4eba89;
-}
-.view-cameras button:nth-child(4) {
-  color: #509aee;
 }
 .vol .v-controls {
   gap: 6px;
@@ -441,10 +385,6 @@
   }
 }
 @media (max-width: 800px) {
-  .vol .v-tools button[title$="viewport"],
-  .vol .v-tools button[title="Restore panels"] {
-    display: none;
-  }
   .vol .v-center {
     height: max(490px, 68dvh);
   }
@@ -461,16 +401,6 @@
   }
   .view-corner span {
     font-size: 10px;
-  }
-  .view-actions,
-  .view-cameras {
-    right: 8px;
-  }
-  .view-actions {
-    bottom: 8px;
-  }
-  .view-cameras {
-    top: 7px;
   }
   .vol .v-add button {
     justify-content: center;
@@ -546,43 +476,6 @@
   height: 100%;
 }
 
-.computeGuide {
-  margin: 10px 0;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.computeGuide summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--accent, var(--blue));
-}
-.computeGuide .computeBody p {
-  margin: 9px 0;
-  color: var(--mute);
-}
-.computeGuide b {
-  color: var(--ink);
-}
-.computeSample {
-  padding: 10px 12px;
-  background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.computeSample div {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 5px;
-}
-.computeSample small {
-  display: block;
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--mute);
-}
-
 .cad .cad-hint, .cad .cad-contact {
   position: absolute;
   pointer-events: none;
@@ -599,13 +492,6 @@
 .cad .cad-contact { transform:translate(-50%, -50%);border-color:currentColor; }
 
 .vol .plots3 .colorbar { cursor: pointer; pointer-events: all; }
-.vol .view-cameras { width:82px;height:64px; background:none;border:0;box-shadow:none;padding:0; }
-.vol .view-cameras button { position:absolute; width:27px;height:27px;background:var(--panel);border:1px solid var(--axis);border-radius:3px; }
-.vol .view-cameras button:first-child { left:-12px; top:0; border:0; background:var(--glass); }
-.vol .view-cameras button:nth-child(2) { left:48px;top:24px;transform:skewY(-28deg); }
-.vol .view-cameras button:nth-child(3) { left:21px;top:24px;transform:skewY(28deg); }
-.vol .view-cameras button:nth-child(4) { left:35px;top:4px;transform:matrix(1,.53,-1,.53,0,0); }
-.vol .view-cameras button:hover { background:var(--tint);border-color:var(--blue); }
 
 .vol .v-tools[hidden] { display: none; }
 
@@ -643,3 +529,44 @@
 
 .adaptive-outcome { flex-wrap:wrap; }
 .adaptive-outcome small { flex-basis:100%; color:var(--mute); }
+
+.sketch-edit { display:grid; gap:8px; margin-top:12px; }
+.sketch-edit .spread, .assembly-report>div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sketch-edit button[aria-pressed=true] { color:var(--blue); background:var(--tint); }
+.assembly-report { display:grid; gap:12px; width:100%; overflow-wrap:anywhere; }
+.assembly-report>div { padding-bottom:6px; border-bottom:1px solid var(--line); }
+.assembly-report b { white-space:nowrap; }
+.step-inspection { border-top:1px solid var(--line); padding-top:14px; }
+.step-inspection>button { border:1px solid var(--line); background:var(--raised); border-radius:6px; }
+.step-inspection small { line-height:1.4; color:var(--mute); }
+.step-inspection b { font-variant-numeric:tabular-nums; }
+.step-import { border:0; margin:0; padding:0; display:grid; gap:10px; min-width:0; }
+.step-import label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.step-import label.check { justify-content:flex-start; }
+.step-mesh { display:grid; gap:9px; min-width:0; border-top:1px solid var(--line); padding-top:12px; }
+.step-mesh canvas { position:static; display:block; height:auto; touch-action:pan-y; width:100%; background:#111a23; border-radius:8px; }
+.step-mesh>label { display:flex; align-items:center; justify-content:space-between; }
+.step-mesh>label>* { width:55%; }
+.step-mesh input[aria-label="Bonded faces"] { max-width:55%; }
+.step-import select { width:55%; min-width:0; }
+.step-import section small { display:block; margin-top:4px; }
+.assembly-hit { color:#eba451; }
+
+.modal:has(.assembly-report) { width:min(520px,94vw); overflow:auto; max-height:86dvh; }
+.assembly-report details>button { display:flex; width:100%; justify-content:space-between; height:auto; white-space:normal; padding:8px; }
+.assembly-report summary { cursor:pointer; padding:6px 0; }
+.interface-study { display:grid; border:0; gap:10px; padding:8px 0; min-width:0; }
+.modal:has(.network-study) { width:min(660px,94vw); max-height:86dvh; overflow:auto }
+.network-study { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.network-study table { width:100%; font-variant-numeric:tabular-nums }
+.network-study td button { display:grid; width:100%; min-width:80px; height:auto; padding:6px; gap:2px }
+.network-study td button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor }
+.network-actions { display:flex; flex-wrap:wrap; gap:8px }
+.network-study summary { cursor:pointer; padding:8px 0 }
+.step-level { display:grid; gap:3px; border-left:2px solid #3099ad; padding-left:9px; }
+.step-scale { display:flex; gap:10px; align-items:center; }
+.step-scale i { flex:1; height:7px; border-radius:4px; background:linear-gradient(90deg,#2d69e3,#2bc7d9,#faf3ad,#f9943f,#de3037); }
+.step-mesh progress { width:100%; }
+.step-fit { border-block:1px solid var(--line); padding-block:9px; }
+.step-fit summary { cursor:pointer; font-weight:600; }
+.step-fit .step-import { padding-top:10px; }

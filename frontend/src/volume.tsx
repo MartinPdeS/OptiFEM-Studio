@@ -1,140 +1,98 @@
-import { ProfileEditor } from "./ProfileEditor";
-import { Timeline } from "./transient";
-import { Trace } from "./insights";
+import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
+import { waveComponents, temReference } from "./waveLayers";
+import { fieldDefaults, viewportDefaults } from "../vendor/scientific-studio";
+import { HistoryButtons, ScientificViewport, type MeshMetric } from "../vendor/scientific-studio/components";
+import { useStudioLight } from "../vendor/scientific-studio/components";
+import {SaveExample} from "./PersonalExamples";
+import {attachedStudies,defaultPlot} from "./exampleData";
+import {ModelTree} from "./ModelTree";
+import { modeLabel } from "./modeLabel";
+import {StudyEntry,useStudyBook} from "./StudyBuilder";
+import {useEM} from "./results/EMControls";
+import {Application,readApplication,type MiniApp} from "./experiment";
+import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
+import { VolumeGeometry } from "./VolumeGeometry";
+import { VolumePhysics } from "./VolumePhysics";
+import { VolumeMeshingStudy, Configurations } from "./VolumeMeshingStudy";
+import { VolumeResults } from "./VolumeResults";
+import { VolumeTools } from "./VolumeTools";
+import { VolumeCanvas, VolumeScale } from "./VolumeCanvas";
+import { VolumeAnalysis } from "./VolumeAnalysis";
+import { type DraftListener } from "./LiveDesign";
+import { resonance } from "./engineering";
+import { frameAtTime, sampleSeries } from "./results/playback";
+import { ParameterDialog } from "./bindings";
+import { EditHistory, restoredSelection } from "./geometry";
+import { assignmentCommands, assignVolume } from "./materials/library";
+import { StudioInspector, usePanelState } from "./StudioInspector";
+import { sampledOptimum } from "./designStudy";
+import { useFieldPhase } from "./results/useFieldPhase";
+import { Assembly } from "./Assembly";
 import { volumeAbove } from "./threshold";
-import {importLayout} from "./layoutImport";
-import { formatIntegral, formatQuantity } from "./quantities";
-import { AnalysisDrawer, MeasurementSummary, Swipe } from "./ResultTools";
-import { locate } from "./tetra";
-import { checks } from "./checks";
-import { previewRefinement } from "./meshPreview";
+import { importLayout } from "./layoutImport";
+import { solveTiming, SweepQueue, volumeSolver } from "./solver";
+import { locate, displayField } from "./tetra";
+import { checks, type Finding } from "./checks";
+import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
-import {Vector3} from "three";
-import {Ruler,Grid2X2,ScanLine} from "lucide-react";
-import {PatternDialog,Commands} from "./ViewportTools";
-import {regionStats, sliceIntegral} from "./inspection";
-import { captureVolume } from "./publication";
-import { ScaleRange } from "./ScaleRange";
-import { palettes, phaseSamples, companionVector } from "./fieldScale";
-import { SectionMap } from "./SectionMap";
-import { FlowScene } from "./FlowScene";
-import { StudioCamera,captureScene } from "../renderer";
-import { Materials3 } from "./materials/volume";
-import { MeshQuality } from "./meshPanel";
-import { Options } from "./options";
-import { ExperimentControls } from "./bench";
-import { Experiment } from "./experiment";
-import { ModelEquations, PhysicsSections } from "./guide";
+import { Vector3 } from "three";
+import {
+  Eye, EyeOff, Box,
+  CircleDot, Cylinder, Triangle,
+} from "lucide-react";
+import { PatternDialog, Commands } from "./ViewportTools";
+import { regionStats, sliceIntegral, probeTriangle } from "./inspection";
+import { fieldRange, companionVector } from "./fieldScale";
+import { StudioCamera } from "../vendor/scientific-renderer";
 import type { Crop } from "./tetra";
-import { CropControl, PlaneControl } from "./plane";
 import { Inspector, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
-import { StudioBar } from "./StudioBar";
+import { Dock, useActivityQueue } from "./studies";
+import { StudioBar, useDesktop } from "./StudioBar";
 import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
-import { Cad, Tool } from "./cad";
+import { Tool } from "./cad";
 import {
-  Issue,
-  Run,
-  contacts,
-  contactNames,
-  boundary,
-  prepare,
-  validate,
-  difference,
-  meshLimit,
+  Run, contacts, contactNames, boundary, bindContacts, contactLayer, prepare, validate, difference, meshLimit,
   meshCandidates,
 } from "./project3";
+import { Series, variants, parameters } from "./panels3";
 import {
-  ProbeInput,
-  Convergence,
-  Integrals,
-  Boundaries,
-  Sizing,
-  Study3,
-  ResourcePanel,
-  Profile,
-  Series,
-  variants,
-  parameters,
-} from "./panels3";
-import { Contact, FaceMode, BoundaryTarget } from "./solid";
-import {
-  SlidersHorizontal,
-  X,
-  Eye,
-  EyeOff,
-  Plus,
-  Redo2,
-  MousePointer2,
-  Move3d,
-  Scaling,
-  RotateCw,
-  Magnet,
-  ChevronDown,
-} from "lucide-react";
-import { useEffect, useRef, useState, useMemo, useDeferredValue } from "react";
-import {
-  Box,
-  Download,
-  Play,
-  Square,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  Copy,
-  Undo2,
-  Grid3X3,
-  Scan,
-  Maximize2,
-  Minimize2,
-  Camera,
-  Orbit,
-  Waypoints,
-  Aperture,
-  CircleDot,
-  Cylinder,
-  Triangle,
-} from "lucide-react";
-import { SceneView } from "./SceneView";
-import { Gallery } from "./gallery";
-import { ProbeTool, ResistivitySlope, Check, NumberBox, Choice, Group, ResultFields, Modal } from "./controls";
-import { color, download, numeric, parse } from "./model";
-import {
-  Vec,
-  Volume,
-  Body,
-  body,
-  examples,
-  volumeCatalog,
-  preset,
-  physicsChoices,
-  activePhysics,
-  selectPhysics,
-  VolumeResult,
-  extrude,
-  cornerProfile,
-  extendEnd,
+  Contact, FaceMode, BoundaryTarget, Vec, Volume, Body, body, examples,
+  preset, activePhysics, VolumeResult, extrude,
 } from "./solid";
-import { displayField, extremePoint } from "./tetra";
-import { interpolate, roundLayers } from "./surfaces";
-import { views, volumeFigure } from "./volumeView";
-import { SweepQueue, runJob } from "./solver";
+import { useEffect, useRef, useState, useMemo, useDeferredValue } from "react";
+import { geometryColors, numeric, parse } from "./model";
+import { roundLayers } from "./surfaces";
+import { volumeFigure } from "./volumeView";
 import "./volume.css";
 
-const meshDisplays = { wire: "Elements", quality: "Quality", size: "Cell size" } as const;
-
-function meshDisplay(saved?: string): keyof typeof meshDisplays {
+function meshDisplay(saved?: string): MeshMetric {
   if (saved === "poor") return "quality";
   return saved === "size" || saved === "quality" ? saved : "wire";
 }
 
 const axes = ["x", "y", "z"];
 const kinds = { box: "Box", cylinder: "Cylinder", sphere: "Sphere", extrusion: "Extrusion" };
-export function VolumeStudio({ initial }: { initial?: { model: Volume; state: VolumeState } }) {
+function hasMeshContacts(model:Volume){
+  return Object.values(model.contacts??{}).some(c=>typeof c==="object"&&"meshId" in c);
+}
+
+function refinementMetric(model:Volume){
+  if(hasMeshContacts(model))return "";
+  if(model.equations?.length)return "Mean "+model.equations[0].name+" ("+model.equations[0].unit+")";
+  if(model.transient)return "Final peak temperature (K)";
+  if(model.structural)return "Peak displacement (nm)";
+  return {heat:"Peak above sink (K)",joule:"Joule power (W)",static:"Stored energy (J)",
+          fluid:"Pressure span (Pa)",solid:"Peak displacement (nm)",current:"Joule power (W)",wave:"Transmission",scattering:"Scattering (µm²)"}[model.physics];
+}
+
+export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; state?: VolumeState } }) {
+  const [sensitivity,check]=useState(false);
+  const designListener=useRef<DraftListener>(null);
   const session = initial?.state;
   const [draft, set] = useState<Volume>(
     () =>
-      initial?.model ??
+      initial?.model ? bindContacts(initial.model) :
       prepare(
         (() => {
           try {
@@ -159,6 +117,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         })(),
       ),
   );
+  const book=useStudyBook(session?.plans ?? (()=>attachedStudies(draft)));
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.has("example")) {
@@ -169,22 +128,21 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }, []);
   const [selected, select] = useState(session?.selected ?? -1),
     [mesh, setResult] = useState<VolumeResult | null>(session?.mesh ?? null),
-    [error, fail] = useState(""),
-    [backgroundError, reportFailure] = useState(""),
-    [stage, status] = useState(""),
+    [problem, fail] = useState<string|Guidance>(""),
+    [backgroundProblem, reportFailure] = useState<string|Guidance>(""),
+    [stage, setStage] = useState(""),
     [view, show] = useState(session?.view ?? "Solids"),
     [fieldIndex, pick] = useState(session?.fieldIndex ?? 0),
     [axis, orient] = useState(session?.axis ?? 2),
     [position, move] = useState(session?.position ?? 0.5),
     [level, threshold] = useState(session?.level ?? 0.45),
-    [light, theme] = useState(localStorage.getItem("theme") === "light");
+    light = useStudioLight();
   const [drawer,openDrawer]=useState("");
   const [swipe,split]=useState(false);
   const [probes, setProbes] = useState<Vec[]>(session?.probes ?? []);
   const [areaTool,selectArea]=useState(false);
   const [rectangle,outline]=useState<[Vec,Vec]|null>(null);
   const [segment,traceSegment]=useState<Vec[]>([]);
-  const [placingProbe, setPlacingProbe] = useState(false);
   function inspect(point: Vec | null) {
     if(point)openDrawer("Probes");
     setPlacingProbe(false);
@@ -193,12 +151,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [mode, workspace] = useState<Mode>(session?.runId ? "Results" : session?.view === "Mesh" ? "Mesh" : "Geometry");
   const [presentation, present] = useState(false);
   const [measuring,measure]=useState(false);
+  const [parameterDialog, showParameters] = useState(false);
+  const [assembly,showAssembly]=useState(false);
   const [arrayOpen,openArray]=useState(false);
   const [displayStyle,setDisplayStyle]=useState("Presentation");
   const [spread,separate]=useState(0),[opacity,fade]=useState(1),[cut,clip]=useState(1);
-  const appearance=useMemo(()=>presentation&&mode==="Geometry"?{spread,opacity,cut,paper:displayStyle==="Publication"}:{spread:0,opacity:1,cut:1,paper:false},[presentation,mode,spread,opacity,cut,displayStyle]);
+  const [dimensionLabels,setDimensionLabels]=useState(false);
+  const [direction,setDirection]=useState("Z"),[shade,setShade]=useState(true),[inspectPart,setInspectPart]=useState(false);
+  const appearance=useMemo(()=>presentation&&mode==="Geometry"?{spread,opacity,cut,direction,shade,inspectPart,paper:displayStyle==="Publication"}:{spread:0,opacity:1,cut:1,paper:false,direction:"Z",shade:false,inspectPart:false},[presentation,mode,spread,opacity,cut,displayStyle,direction,shade,inspectPart]);
   const [surfaceMenu,assignSurface]=useState<{target:BoundaryTarget;x:number;y:number}|null>(null);
-  useEffect(()=>{present(false);measure(false);assignSurface(null);},[mode]);
+  useEffect(()=>{present(false);measure(false);assignSurface(null);if(mode!=="Geometry")check(false);},[mode]);
   const [tool, changeTool] = useState<Tool>("select");
   const [hidden, hide] = useState<number[]>(session?.hidden ?? []);
   const [snap, snapping] = useState(false);
@@ -207,25 +169,30 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [adding, addMenu] = useState(false);
   const [multi, second] = useState(-1);
   const [context, menu] = useState<[number, number] | null>(null);
-  const [library, browse] = useState(false);
   const [keymap, commands] = useState(false);
   const [editingFaces, setEditingFaces] = useState(false);
   const [contact, chooseContact] = useState<Contact>("sink");
   const [configs, saveConfigs] = useState<{ name: string; project: Volume; study: Series }[]>(session?.configs ?? []);
   const [configName, titleConfig] = useState("");
   const [picking, setPicking] = useState<{ scope: number; method: FaceMode | null } | null>(null);
-  const [runs, store] = useState<Run[]>(session?.runs ?? []),
-    [runId, setRunId] = useState(session?.runId ?? 0),
+  const {runs, set: store, keptId, publish, pin, reset} = useRunList<Run>(session?.runs ?? [], session?.keptId);
+  const [runId, setRunId] = useState(session?.runId ?? 0),
     [refId, compareTo] = useState(session?.refId ?? 0);
   const inspector = useRef<(page: InspectorPage) => void>(null);
   const serial = useRef(Math.max(0, ...runs.map((r) => r.id)));
   const [study, setStudy] = useState<Series>(session?.study ?? { kind: "single", key: "", start: 0, end: 1, count: 4 });
+  // Archived mesh comparisons and incompatible port sweeps must never
+  // become hidden batch actions when the user presses Solve in Study.
+  useEffect(() => {
+    if (study.kind === "convergence" || (study.kind === "pml" && (draft.physics !== "wave" || draft.guidedMode || draft.twoPort))) {
+      setStudy({...study, kind:"single", second:undefined});
+    }
+  }, [study, draft.physics, draft.guidedMode, draft.twoPort]);
   const [sweepQueue] = useState(()=>new SweepQueue<VolumeResult>());
   const sweepKey = useMemo(()=>JSON.stringify([draft,study]),[draft,study]);
   const [report, summary] = useState<string[]>(session?.report ?? []);
   const [meshView, setMeshView] = useState(session?.meshView ?? "Full mesh");
   const [quality, qualityMode] = useState(meshDisplay(session?.quality));
-  const [panelWidth, width] = useState(306);
   const [manual, range] = useState(session?.manual ?? false),
     [low, lower] = useState(session?.low ?? 0),
     [high, upper] = useState(session?.high ?? 1);
@@ -235,10 +202,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const reference = runs.find((r) => r.id === refId);
   const p = run?.project ?? draft;
   const [timeIndex,seek] = useState(session?.timeIndex ?? Infinity);
-  const timeline = !fieldIndex && !reference && view !== "Streamlines" ? run?.data.timeline : undefined;
+  const timeline = view !== "Streamlines" && run?.data.timeline?.samples[fieldIndex] ? run.data.timeline : undefined;
   const lastFrame = (timeline?.samples[0].length ?? 1)-1;
-  const frame = Math.min(timeIndex,lastFrame);
-  // Keep the mesh identity stable so slice playback reuses surface and spatial indices.
+  const [exportIndex, setExportIndex] = useState<number | null>(null);
+  const [exportCount, setExportCount] = useState(30);
+  const exportPhase = exportIndex !== null && !timeline ? exportIndex * 360 / exportCount : undefined;
+  const optics = useEM(run?.data,p,fieldIndex,pick,mode==="Results",probes.at(-1),reference,exportPhase);
+  const frame = exportIndex !== null && timeline && exportCount > 1
+    ? Math.round(exportIndex * lastFrame / (exportCount - 1)) : Math.min(timeIndex,lastFrame);
+  useEffect(() => setExportIndex(null), [runId, mode, view, fieldIndex, refId]);
+  const activeField = run?.data.fields[fieldIndex];
+  const refIndex = reference?.data.fields.findIndex(f=>f.name===activeField?.name && f.unit===activeField.unit) ?? -1;
+  const refTimeline = reference?.data.timeline?.samples[refIndex] ? reference.data.timeline : undefined;
+  const refTime = timeline && refTimeline ? Math.min(timeline.duration * frame / lastFrame, refTimeline.duration) : undefined;
+  // Keep the mesh identity stable so time playback reuses surface and spatial indices.
   const result = run?.data ?? mesh;
   const earlierFrame = !!timeline && frame !== lastFrame;
   const trace = useMemo(()=>{
@@ -246,15 +223,32 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     const point = probes.at(-1) ?? [0,0,0];
     const hit = locate(run.data,point);
     if(!hit)return;
-    return timeline.samples[0].map(values=>[hit.nodes.reduce((v,j,k)=>v+hit.weights[k]*values[j],0)]);
-  },[timeline,run,probes]);
+    return timeline.samples[fieldIndex].map(values=>[hit.nodes.reduce((v,j,k)=>v+hit.weights[k]*values[j],0)]);
+  },[timeline,run,probes,fieldIndex]);
   const findings = useMemo(() => checks(draft, mesh), [draft, mesh]);
   const issues = findings.filter((item) => item.severity === "Error");
   const displayedFindings = useMemo(() => run ? checks(run.project, run.data) : findings, [run, findings]);
   const [checkingSize, setCheckingSize] = useState(false);
-  const [sizingNotice, setSizingNotice] = useState<{ region?: number; message: string; limited: boolean } | null>(null);
-  const blocked = checkingSize || !!(issues.length || meshLimit(error));
+  const [sizingNotice, setSizingNotice] = useState<{ region?: number; message: string; limited: boolean; limit?: string } | null>(null);
+  const [tab,panel]=useState("");
+  const activity=useActivityQueue(session, async (model:Volume,signal,report)=>{
+    const issue=validate(model)[0];
+    if(issue)throw Error(issue.message);
+    const metric=refinementMetric(model);
+    if(metric && model.adaptiveTarget)return volumeSolver.refine(model,metric,model.adaptiveTarget,signal,report);
+    return {model,data:await volumeSolver.run(model,"solve",signal,report)};
+  },(_,output,append)=>{
+    const entry={id:++serial.current,project:output.model,data:output.data,time:new Date().toLocaleTimeString()};
+    publish([entry],append);
+    activity.log("Run "+entry.id+" · "+entry.project.name+" · "+entry.data.cells.length+" tetrahedra");
+  });
+  const error=typeof problem==="string" ? problem : problem.detail;
+  const backgroundError=typeof backgroundProblem==="string" ? backgroundProblem : backgroundProblem.detail;
+  const blocked = checkingSize || !!(issues.length || meshLimit(error)) || !!activity.stage;
   const warning = error || backgroundError || (mode !== "Results" && mode !== "Geometry" && !stage && mesh?.resources?.warning) || "";
+  const problemReport=problem || backgroundProblem;
+  const guidance=typeof problemReport!=="string" ? problemReport :
+    warning ? describeFailure(draft,"edit",warning) : undefined;
 
   const cad = mode !== "Results" && mode !== "Mesh";
   const activeContact = contacts(p).includes(contact) ? contact : (contacts(p)[0] ?? "terminal");
@@ -265,7 +259,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     (typeof assignment === "string"
       ? 0
       : "body" in assignment
-        ? layers.findIndex((s) => s.name === assignment.body) + 1
+        ? layers.findIndex(layer => layer === contactLayer(p, assignment)) + 1
         : (assignment.region ?? 0));
   const scope = layers[selectedRegion - 1] ? selectedRegion : 0;
   const faceMode: FaceMode | null = picking
@@ -287,65 +281,80 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const stale = run && runLabels[runs.indexOf(run)].stale;
   const [savedRegion, changeSavedRegion] = useState({run:0, region:0});
   const region=savedRegion.run===runId?savedRegion.region:-1;
-  const future = useRef<Volume[]>([]);
+  const [edits] = useState(() => {
+    const history=new EditHistory<Volume>(Infinity);
+    history.past=session?.history?.past.slice()??[];
+    history.future=session?.history?.future.slice()??[];
+    return history;
+  });
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
-      ghost: true,
-      overlay: false,
-      cross: false,
+      ...fieldDefaults,
+      animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       arrows: 0,
-      grid: true,
-      frame: false,
+      grid: viewportDefaults.grid,
+      frame: viewportDefaults.frame,
       paths: true,
       local: true,
       camera: "iso",
-      palette: "Auto",
       revision: 0,
     },
   );
   const [rig] = useState(()=>new StudioCamera(options.camera, options.pose));
   useEffect(()=>rig.dispose,[rig]);
-  const [left, toggleLeft] = useState(true);
+  const [left, toggleLeft] = usePanelState("3d",mode);
   const expanded = !left;
   // An in-flight solve owns its input snapshot. Navigation and edits release
   // its claim on the viewport, while the finished run stays in history.
   const background = useRef(false);
   const [solving, setSolving] = useState(false);
   const preview = useRef<number | undefined>(undefined);
-  const history = useRef<Volume[]>([]),
-    active = useRef<AbortController | null>(null),
+  const active = useSolverJob(),
     input = useRef<HTMLInputElement>(null);
-  const sourceField = useMemo(()=>{
-    const selected = run?.data.fields[fieldIndex];
+  const sourceField = useMemo<import("./solid").Scalar|undefined>(()=>{
+    const native = run?.data.fields[fieldIndex];
+    const selected = optics.field && optics.field.name !== native?.name ? optics.field : native;
     if(!selected || !timeline || !earlierFrame) return selected;
-    return {...selected,values:timeline.samples[0][frame]};
-  },[run,fieldIndex,timeline,earlierFrame,frame]);
-  const imaginary = !reference && view==="Slice" && p.physics==="wave" && sourceField?.name.startsWith("Re ")
-    ? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
-  const [phase,setPhase] = useState(0);
-  const [playingPhase,playPhase] = useState(false);
-  useEffect(()=>{setPhase(0);playPhase(false);},[runId,fieldIndex,view,refId,mode]);
-  useEffect(()=>{
-    if(!playingPhase || !imaginary)return;
-    const timer=setInterval(()=>setPhase(a=>(a+12)%360),125);
-    return ()=>clearInterval(timer);
-  },[playingPhase,imaginary]);
-  const rawField=useMemo(()=>{
-    if(!imaginary || !sourceField || !phase)return sourceField;
-    return {...sourceField,name:sourceField.name.slice(3)+" · "+phase+"°",
-      values:phaseSamples(sourceField.values,imaginary.values,phase),
-      cellValues:sourceField.cellValues && imaginary.cellValues
-        ? phaseSamples(sourceField.cellValues,imaginary.cellValues,phase) : undefined};
-  },[sourceField,imaginary,phase]);
-  const amplitude=useMemo(()=>{
-    if(!imaginary || !sourceField)return 0;
-    const real=sourceField.cellValues??sourceField.values, imag=imaginary.cellValues??imaginary.values;
-    return real.reduce((peak,v,i)=>Math.max(peak,Math.hypot(v,imag[i])),0);
-  },[imaginary,sourceField]);
+    return {...selected,vectors:undefined,cellValues:undefined,values:timeline.samples[fieldIndex][frame]};
+  },[run,fieldIndex,timeline,earlierFrame,frame,optics.field]);
+  const inspectorData = useMemo(() => {
+    if (!result || !sourceField || sourceField === result.fields[fieldIndex]) return result;
+    const fields = result.fields.map((item, index) => {
+      if (index === fieldIndex) return sourceField;
+      const values = timeline?.samples[index]?.[frame];
+      return values ? {...item, values, vectors:undefined, cellValues:undefined} : item;
+    });
+    return { ...result, fields };
+  }, [result, sourceField, fieldIndex, timeline, frame]);
+  const imaginary = !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
+    ? sourceField.imaginary ?? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
+  const [cycling,cycle]=useState(false);
+  const [trueScale,actual]=useState(false);
+  const motion=run?.data.displacementNm;
+  const amplification=useMemo(()=>{
+    const peak=motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
+    if (!peak) return 1;
+    const scale=defaultPlot(run?.project.name ?? "")?.deformation_scale;
+    return scale ?? Math.max(1,0.12*Math.min(...p.size)*1000/peak);
+  },[motion,p.size,run]);
+  useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
+  useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
+  const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
+    useFieldPhase(sourceField, imaginary, runId, fieldIndex, view, refId, mode,
+      optics.temporal ? undefined : exportPhase);
   const [relative, percent] = useState(session?.relative ?? false);
+  const referenceField = useMemo(() => {
+    if (!run || !reference || !rawField || run.project.size.some((size,i) => size !== reference.project.size[i])) return;
+    if(optics.field)return optics.previous;
+    const other = reference.data.fields.find(f => f.name === rawField.name && f.unit === rawField.unit);
+    if (!other || !refTimeline || refTime === undefined) return other;
+    const series = refTimeline.samples[refIndex];
+    const values = sampleSeries(series, frameAtTime(refTime, refTimeline.duration, series.length - 1));
+    return { ...other, vectors:undefined, cellValues:undefined, values };
+  }, [run, reference, rawField, refTimeline, refTime,refIndex,optics.field,optics.previous]);
   const delta = useMemo(
-    () => (run && reference && rawField ? difference(run, reference, rawField, relative && !pair) : undefined),
-    [run, reference, rawField, relative, pair],
+    () => (!pair && run && reference && rawField && referenceField ? difference(run, reference, rawField, relative, referenceField) : undefined),
+    [run, reference, rawField, referenceField, relative, pair],
   );
   const [bounds, setBounds] = useState<Crop | undefined>(session?.crop);
   const boxed = view === "Clip" && !!bounds;
@@ -356,33 +365,51 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const [sampling, setSampling] = useState(session?.sampling ?? "quadratic");
   const supportsSampling = view === "Slice" || view === "Clip" || view === "Surface";
   const quadratic = view === "Slice" && !!rawField?.quadratic;
-  const diagnostic = rawField?.name === "Flux jump indicator";
+  const diagnostic = rawField?.name === "Flux jump indicator" || rawField?.name === "Traction jump indicator" || rawField?.unit === "rad";
   const method = diagnostic && supportsSampling ? "raw" : !supportsSampling ? "nodal" : sampling === "quadratic" && !quadratic ? "material" : sampling;
   const source = pair ? rawField : (delta ?? rawField);
   const field = useMemo(
     () => (run && source ? displayField(run.data, source, method) : undefined),
     [run, source, method],
   );
-  const companion = useMemo(() => {
-    if (!pair || !reference || !delta) return;
-    const other = reference.data.fields.find((f) => f.name === field?.name && f.unit === field?.unit);
-    return other ? displayField(reference.data, other, method) : undefined;
-  }, [pair, reference, delta, field, method]);
-  const extent = useMemo(() => {
+  // A fixed color range can be shared by components, but never across units.
+  const rangeUnit=useRef(field?.unit);
+  useEffect(()=>{
+    if (!field) return;
+    if (rangeUnit.current!==undefined && rangeUnit.current!==field.unit) range(false);
+    rangeUnit.current=field.unit;
+  },[field?.unit]);
+  const companion = useMemo(() => pair && reference && referenceField
+    ? displayField(reference.data, referenceField, method) : undefined, [pair, reference, referenceField, method]);
+  const extent = useMemo<[number,number] | undefined>(() => {
     if (manual && high > low) return [low, high];
-    if(timeline && timeline.ranges[0][1]>timeline.ranges[0][0])return timeline.ranges[0];
+    if (timeline && (!delta || pair)) {
+      const [min, max] = timeline.ranges[fieldIndex];
+      const other = refTimeline?.ranges[refIndex] ?? companion?.limits;
+      if (companion && other) return [Math.min(min, other[0]), Math.max(max, other[1])];
+      if (max > min) return timeline.ranges[fieldIndex];
+    }
     if(amplitude) return [-amplitude,amplitude];
+    if(optics.field && (!delta || pair)){
+      const radius=Math.max(optics.field.extent,pair ? optics.previous?.extent??0 : 0);
+      if(radius)return [-radius,radius];
+      if(optics.field.signed && field){
+        const peak=Math.max(...field.limits.map(Math.abs),...(companion?.limits??[]).map(Math.abs));
+        if(peak)return [-peak,peak];
+      }
+    }
     if (!companion || !field) return;
     const min=Math.min(field.limits[0],companion.limits[0]), max=Math.max(field.limits[1],companion.limits[1]);
     const peak=Math.max(Math.abs(min),Math.abs(max));
     return min<0 && max>0 ? [-peak,peak] : [min,max];
-  }, [manual, high, low, field, companion, amplitude,timeline]);
+  }, [manual, high, low, field, companion, amplitude,timeline,fieldIndex,refTimeline,refIndex,delta,pair,optics.field,optics.previous]);
   const balance = result?.ports
-    ? Object.values(result.ports)
+    ? [result.ports.S11, result.ports.S21]
         .flat()
         .reduce((sum, v) => sum + v * v, 0)
     : 0;
-  useEffect(() => {setPlacingProbe(false);selectArea(false);outline(null);traceSegment([])}, [mode, view, runId, fieldIndex]);
+  const [placingProbe, setPlacingProbe] = useProbePlacement([mode, view, runId, fieldIndex, drawer]);
+  useEffect(() => {selectArea(false);outline(null);traceSegment([])}, [mode, view, runId, fieldIndex]);
   useEffect(()=>outline(null),[axis,position,options.normal,options.cross]);
   const current = p.items[selected];
   const round = current?.kind === "sphere" || current?.kind === "cylinder";
@@ -390,32 +417,33 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   const curved = roundLayers(p);
   const surface = curved.length > 0;
   const vectors = earlierFrame ? [] : result?.fields.filter(f=>f.vectors) ?? [];
-  const flow = field?.name==="Von Mises stress" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
+  const flow = field?.vectors && optics.field ? field : field?.name==="Von Mises stress" || field?.name==="Displacement" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
-  const [levelMin,levelMax] = timeline?.ranges[0] ?? [min,max];
+  const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[fieldIndex]) : undefined;
+  const [levelMin,levelMax] = thresholdRange ?? [min,max];
+  const renderedLevel = useDeferredValue(level);
   const above = useMemo(()=>view==="Isosurface" && result && field ?
-    volumeAbove(result,field,levelMin+level*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,level]);
-  const [designGrid, setDesignGrid] = useState(false);
-  const gridVisible = mode === "Geometry" ? designGrid : viewing ? !!options.resultGrid : options.grid;
+    volumeAbove(result,field,levelMin+renderedLevel*(levelMax-levelMin)):undefined,[result,field,view,levelMin,levelMax,renderedLevel]);
+  const [designGrid, setDesignGrid] = useState<boolean>(viewportDefaults.grid);
+  const gridVisible = mode === "Geometry" ? designGrid : viewing ? (options.resultGrid ?? viewportDefaults.grid) : options.grid;
   const isolines = method!=="raw" && (options.isolines ?? (field?.name==="Temperature" || field?.name==="Potential"));
   const useLog = log && !signed && min>0 && (!extent || extent[0]>0);
-  const cameraButtons = ["iso", "x", "y", "z"];
   const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
   const scattering = !p.equations && p.physics === "scattering",
     wave = !p.equations && p.physics === "wave";
-  const modelKind = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
-  const boundaries = mode === "Physics" && !wave && !scattering && !p.equations && editingFaces;
+  const components = useMemo(()=>wave && run && !reference && webgl ? waveComponents(run.data.fields) : [],
+    [wave,run,reference,webgl]);
+  const tem = useMemo(()=>run && components.length && optics.rows?.[0]?.length===12
+    ? temReference(run.project,run.data) : undefined,[run,components,optics.rows]);
+  useEffect(()=>{
+    if (view==="Wavefield" && !components.length) show("Slice");
+  },[view,components]);
+  const modelKind: ReturnType<typeof activePhysics> | "equations" | "coupled" = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
+  const boundaries = mode === "Physics" && p.physics!=="fluid" && p.physics!=="solid" && !wave && !scattering && !p.equations && editingFaces;
   const canvas = useRef<HTMLDivElement>(null);
-  const [compact, resize] = useState(window.innerWidth <= 800);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width < 570));
-    observer.observe(canvas.current!);
-    return () => observer.disconnect();
-  }, []);
   // Keep the thumb responsive while React coalesces intermediate slice positions.
   const renderedPosition=useDeferredValue(position);
-  const renderedLevel=useDeferredValue(level);
   const figure = useMemo(
     () =>
       !cad && result && (mode === "Mesh" || field)
@@ -430,12 +458,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             light,
             selected,
             {
-              ...options,
-              crop, grid:gridVisible, isolines,
+              ...options, useSelectedPalette:options.palette!=="Auto",
+              crop, grid:gridVisible, isolines, showMax: view!=="Deformation" && options.showMax,
               meshView,
               quality,
               range: extent,
-              thresholdRange: timeline?.ranges[0],
+              thresholdRange,
               sliceFlow: !earlierFrame && options.sliceFlow && (!delta || pair),
               paths: !earlierFrame && options.paths && (!delta || pair),
               log: useLog,
@@ -458,6 +486,8 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       probes,
       quality,
       meshView,
+      thresholdRange,
+      earlierFrame,
       extent,
       delta,
       pair,
@@ -478,14 +508,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     const opposite=new Vector3(...a).addScaledVector(v,v.dot(diagonal)).toArray();
     return {...regionStats(figure.cut,a,b,u.toArray(),v.toArray()),points:[a,corner,b,opposite,a]};
   },[rectangle,figure,axis,options.normal,view,options.cross]);
-  const inspectionLine=useMemo(()=>segment.length?segment:areaSelection?.points??(probes.length>1?probes.slice(-2):undefined),[segment,areaSelection,probes]);
+  const triangle = useMemo(()=>{
+    if(drawer!=="Integrals" || probes.length<3 || !result || !field || !viewing || view==="Deformation")return;
+    return probeTriangle(result,field,probes.slice(-3));
+  },[drawer,probes,result,field,viewing,view]);
+  const inspectionLine=useMemo(()=>view==="Deformation"?undefined:segment.length?segment:
+    triangle?[...probes.slice(-3),probes.at(-3)!]:areaSelection?.points??(probes.length>1?probes.slice(-2):undefined),
+    [segment,areaSelection,probes,triangle,view]);
   const sliceTotal = useMemo(() => {
     if (drawer !== "Integrals" || view !== "Slice" || options.cross || !figure?.cut || !field) return;
     const normal = options.normal ?? [0,1,2].map(i => Number(axis === i)) as Vec;
     return sliceIntegral(figure.cut, normal, field.vectors);
   }, [drawer, view, options.cross, figure, field, options.normal, axis]);
-  const seeded = !!options.probeSeeds && !!probes.length;
   const hasLines = view==="Streamlines" || (flow && (!delta || pair) && (view==="Surface" && options.paths || view==="Slice" && options.sliceFlow));
+  const seedPlane = !!hasLines && options.seeding?.source === "plane";
   const linked = view === "Slice" && !!options.linked && !companion;
   const otherPlot = useMemo(
     () =>
@@ -500,18 +536,17 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             renderedLevel,
             light,
             -1,
-            { ...options, crop, grid:gridVisible,isolines,quality, range: extent, log: useLog },
+            { ...options, useSelectedPalette:options.palette!=="Auto", crop, grid:gridVisible,isolines,quality, range: extent, thresholdRange, sliceFlow: !earlierFrame && options.sliceFlow, paths: !earlierFrame && options.paths, log: useLog },
             probes,
           )
         : null,
-    [companion, reference, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
+    [companion, reference, thresholdRange, earlierFrame, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
   );
-  useEffect(() => {
-    document.documentElement.classList.toggle("light", light);
-  }, [light]);
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
+    if (next.transient || next.equations || next.physics !== "joule" || next.feedback !== undefined) delete next.ac;
     if (next.transient || next.equations || !["joule","heat"].includes(next.physics)) delete next.structural;
+    if (next.items.filter(item=>item.op==="layer").length<2) delete next.particleForces;
     const ready = prepare(next);
     reportFailure("");
     setSizingNotice(null);
@@ -520,16 +555,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       fail("Too many faces. Select a smaller patch or use a domain plane.");
       return;
     }
-    if (record) {
-      future.current = [];
-      history.current.push(draft);
-      if (history.current.length > 60) history.current.shift();
-    }
+    if (record) edits.record(draft);
     if (solving) background.current = true;
     else active.current?.abort();
-    const saved = runs.find((r) => JSON.stringify(r.project) === snapshot);
+    if (!fitted?.fields.length) {
+      store(old=>old.filter((r,i)=>i===0||r.id===keptId));
+      compareTo(0);
+    }
+    const saved = runs.find(r => r.id === keptId && JSON.stringify(r.project) === snapshot);
     setResult(fitted ?? saved?.data ?? null);
-    if (saved) setRunId(saved.id);
+    setRunId(saved?.id ?? 0);
     inspect(null);
     second(-1);
     set(ready);
@@ -543,9 +578,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (
       next.physics !== draft.physics ||
       next.items.length !== draft.items.length ||
-      !Object.hasOwn(parameters(ready), study.key)
+      (study.second && !Object.hasOwn(parameters(ready),study.second.key)) || !Object.hasOwn(parameters(ready), study.key)
     )
-      setStudy({ ...study, kind: "single", key: "" });
+      setStudy({ ...study, second:undefined, kind: "single", key: "" });
     select(id);
     pick(0);
     show(view === "Mesh" ? "Mesh" : "Solids");
@@ -554,10 +589,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   function edit(change: (draft: Volume) => void, id = selected) {
     const next = structuredClone(draft);
     change(next);
-    if (next.bisections && (next.physics!==draft.physics || next.transient || next.equations ||
-        JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings]) !==
-        JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings]))) delete next.bisections;
-    replace(next, id);
+    if (next.bisections && (next.physics!==draft.physics || next.solid?.freestanding!==draft.solid?.freestanding || next.solid?.modalDensity!==draft.solid?.modalDensity || next.transient || next.equations ||
+        JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings,next.featureSizing,next.wallLayers]) !==
+        JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings,draft.featureSizing,draft.wallLayers]))) delete next.bisections;
+    try { replace(next, id); } catch(error){ fail((error as Error).message); }
   }
   function choose(i: number, extend = false, scale = false) {
     if (extend && mode === "Geometry" && selected !== i && current?.op === "layer" && draft.items[i]?.op === "layer") {
@@ -569,7 +604,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     second(-1);
     select(i);
     changeTool(i < 0 ? "select" : scale && mode === "Geometry" ? "scale" : "translate");
-    toggleLeft(true);
   }
   const previousResultView = useRef("Slice");
   function go(m: Mode) {
@@ -579,7 +613,6 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     if (checkingSize && m !== "Mesh") active.current?.abort();
     workspace(m);
     setEditingFaces(false);
-    toggleLeft(true);
     menu(null);
     changeTool(m === "Geometry" && selected >= 0 ? "translate" : "select");
     if (m === "Materials" && draft.items[selected]?.op !== "layer") select(-1);
@@ -591,13 +624,16 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }
   function load(next: Volume) {
     active.current?.abort();
+    activity.restore();
+    panel("");
     replace(next, -1);
     setMeshView("Full mesh");
     go("Geometry");
-    setStudy({ ...study, kind: "single", key: "" });
+    setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
+    book.store(attachedStudies(next));
     titleConfig("");
-    store([]);
+    reset([]);
     summary([]);
     compareTo(0);
     hide([]);
@@ -606,11 +642,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     configure({ ...options, camera: "iso", pose: undefined, normal: undefined, revision: options.revision + 1 });
   }
   function undo(redo: boolean) {
-    const next = (redo ? future : history).current.pop();
+    const next = edits.step(draft, redo);
     if (next) {
-      (redo ? history : future).current.push(draft);
-      replace(next, -1, false);
-      go("Geometry");
+      replace(structuredClone(next), restoredSelection(draft,next,selected), false);
+      if (mode !== "Materials") go("Geometry");
     }
   }
   function create(kind: Body["kind"]) {
@@ -629,6 +664,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   function duplicate() {
     if (!current || p.items.length >= 24) return;
     const copy = structuredClone(current);
+    delete copy.selectionId;
     copy.name += " copy";
     copy.op = "layer";
     const k = p.size.findIndex((v, i) => v > current.size[i] * 1.25);
@@ -670,7 +706,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
     });
   }
-  function jump(issue: Issue) {
+  function jump(issue: Finding) {
+    toggleLeft(true,issue.mode);
+    if (issue.resolveGap && !stale && !solving) {
+      if (mode === "Results" || !mesh) edit(d=>{ d.featureSizing = true; });
+      else resizeMesh(d=>{ d.featureSizing = true; });
+    }
     go(issue.mode);
     if (issue.mode === "Physics") setEditingFaces(true);
     if (issue.item !== undefined) choose(issue.item);
@@ -680,21 +721,47 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     seek(Infinity);
     setRunId(out.id);
     compareTo(0);
-    pick(
-      out.project.name==="Plasmonic nanorod dimer" && out.project.irradiance===undefined
-        ? Math.max(0,out.data.fields.findIndex(f=>f.name==="|E total|"))
-        : out.project.physics === "scattering" && out.project.irradiance !== undefined
-        ? Math.max(
-            0,
-            out.data.fields.findIndex((f) => f.name === "Temperature"),
-          )
-        : 0,
-    );
+    const plot = defaultPlot(out.project.name);
+    const heating = out.project.physics === "scattering" && out.project.irradiance !== undefined;
+    const preferred = out.data.fields.findIndex(f => f.name === plot?.field);
+    const field = heating && plot?.field === "|E scattered|" ? "Temperature" : plot?.field;
+    pick(Math.max(0, out.data.fields.findIndex(f => f.name === (field ?? (heating ? "Temperature" : "")))));
     inspect(null);
     workspace("Results");
-    toggleLeft(true);
     range(false);
     logarithm(false);
+    if (plot && preferred >= 0 && plot.display !== "Map" && plot.display !== "Profile") {
+      const scatteringView=plot.display==="Wavefield" && out.project.physics==="wave" && !out.project.guidedMode;
+      const currentView=mode==="Results" ? view : previousResultView.current;
+      if (scatteringView && runs.length) show(currentView);
+      else if (plot.display==="Wavefield" && !scatteringView) show("Slice");
+      else show(plot.display);
+      orient(plot.axis ?? 2);
+      move(plot.position ?? 0.5);
+      if (!runs.length) {
+        if (plot.direction) {
+          const [x,y,z] = plot.direction;
+          const scale = 2.4 / ((plot.zoom ?? 1) * Math.hypot(x,y,z));
+          const up = plot.up ?? "z";
+          rig.restore("iso", {
+            eye: { x:x*scale, y:y*scale, z:z*scale },
+            up: { x:Number(up==="x"), y:Number(up==="y"), z:Number(up==="z") },
+          });
+        } else if (plot.camera) rig.focus(plot.camera);
+        configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
+          wavefield:scatteringView ? {scattering:true,lineWidth:plot.line_width} : undefined,
+          overlay:plot.mesh ?? options.overlay, meshOpacity:plot.mesh_opacity,
+          cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
+          paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
+        threshold(plot.level ?? 0.45);
+      }
+      if (plot.range && field===plot.field) {
+        lower(plot.range[0]);
+        upper(plot.range[1]);
+        range(true);
+      }
+      return;
+    }
     show(roundLayers(out.project).length && out.project.physics === "static" ? "Surface" : "Slice");
     if (out.project.physics === "scattering") {
       const [azimuth, elevation] = (out.project.angles ?? [0, 0, 0]).map((v) => (v * Math.PI) / 180);
@@ -702,7 +769,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         Math.abs(Math.sin(elevation)) < 0.5 ? 2 : Math.abs(Math.cos(azimuth)) > Math.abs(Math.sin(azimuth)) ? 1 : 0;
       orient(normal);
       if (!runs.length) rig.focus(["x", "y", "z"][normal]);
-    } else orient(out.project.physics === "wave" || out.project.name === "Thermal vias" ? 1 : 2);
+    } else orient(["wave","fluid","solid"].includes(out.project.physics) ? 1 : 2);
     move(0.5);
   }
   function resizeMesh(change: (model: Volume) => void, region?: number) {
@@ -715,33 +782,35 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     change(candidate);
     void calculate(false, { sizing: { model: prepare(candidate), region } });
   }
-  const adaptiveMetric = !draft.transient && !draft.equations &&
-    !Object.values(draft.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c)
-    ? ({heat: "Peak above sink (K)", joule: "Joule power (W)", static: "Stored energy (J)",
-        current: "Joule power (W)", wave: "", scattering: ""})[draft.physics] : "";
+  const meshBoundContacts = hasMeshContacts(draft);
+  const adaptiveMetric = refinementMetric(draft);
   async function calculate(
     solve: boolean,
-    { batch, fit, sizing }: { batch?: boolean; fit?: boolean; sizing?: { model: Volume; region?: number } } = {},
+    { batch, fit, sizing, convergence }: { convergence?: boolean; batch?: boolean; fit?: boolean; sizing?: { model: Volume; region?: number } } = {},
   ) {
     if (solving || (solve && blocked)) return;
     if (solve) reportFailure("");
     background.current = false;
-    active.current?.abort();
     window.clearTimeout(preview.current);
     setSolving(solve);
     setCheckingSize(!!sizing);
-    const controller = new AbortController();
-    active.current = controller;
+    const controller = active.start();
+    const status=(message:string)=>{
+      if(controller.signal.aborted)return;
+      setStage(message);
+      if(message)activity.log(draft.name+" · "+message);
+    };
     fail("");
+    let attempted=draft;
     try {
       if (sizing && mesh) {
         const { model, region } = sizing;
         status("Checking mesh");
         const step = await previewRefinement(draft, mesh, model, region, controller.signal,
-          (candidate) => runJob<VolumeResult>(candidate, "mesh", controller.signal, () => {}));
+          (candidate) => volumeSolver.run(candidate, "mesh", controller.signal, () => {}));
         if (controller.signal.aborted) return;
         if (step.model) replace(step.model, region ?? selected, true, step.data);
-        if (step.message) setSizingNotice({ region, limited: step.limited, message: step.message });
+        if (step.message) setSizingNotice({ region, limit: step.limit, limited: step.limited, message: step.message });
         return;
       }
       if (fit) {
@@ -749,7 +818,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         for (const candidate of meshCandidates(draft)) {
           let fitted: VolumeResult;
           try {
-            fitted = await runJob<VolumeResult>(candidate, "mesh", controller.signal, () => {});
+            fitted = await volumeSolver.run(candidate, "mesh", controller.signal, () => {});
           } catch (reason) {
             if (meshLimit((reason as Error).message)) continue;
             throw reason;
@@ -762,20 +831,27 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         }
         throw Error("No mesh fit the budget. Adjust intervals or simplify geometry.");
       }
-      const inputs = batch ? variants(draft, study) : [draft];
+      const plan: Series = convergence ? {...study,kind:"convergence",second:undefined} : study;
+      const inputs = batch ? variants(draft, plan) : [draft];
+      // Legacy projects kept the optimizer on the volume. A normal solve
+      // evaluates the unmodified solid under the same load.
+      for (const [i,model] of inputs.entries()) if(model.topology){
+        const {topology,...forward}=model;
+        inputs[i]={...forward,complianceLoad:{face:topology.face,flux:topology.flux}};
+      }
       if (
         batch &&
-        study.kind === "convergence" &&
+        plan.kind === "convergence" &&
         new Set(inputs.map((model) => model.grid.join())).size < inputs.length
       )
         throw Error("Increase base intervals for three distinct meshes.");
-      if (batch && study.kind === "sensitivity" && study.start === study.end) throw Error("Choose distinct endpoints.");
+      if (batch && ["optimization","sensitivity"].includes(plan.kind) && plan.start === plan.end) throw Error("Choose distinct endpoints.");
       if (solve && inputs.length === 1 && adaptiveMetric && draft.adaptiveTarget) {
-        const {model, data} = await runJob<{model: Volume; data: VolumeResult}>(
-          {model: draft, quantity: adaptiveMetric, tolerance: draft.adaptiveTarget}, "refine", controller.signal, status);
+        const {model, data} = await volumeSolver.refine(draft, adaptiveMetric, draft.adaptiveTarget, controller.signal, status);
         if (controller.signal.aborted) return;
         const entry = {id: ++serial.current, project: model, data, time: new Date().toLocaleTimeString()};
-        store(old => [entry, ...old]);
+        activity.log("Run "+entry.id+" · "+model.name+" · "+data.cells.length+" tetrahedra");
+        publish([entry]);
         if (!background.current) {
           replace(model, selected, true, data);
           summary([]);
@@ -785,8 +861,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
       if (!solve) {
         status("Meshing");
-        const preview = await runJob<VolumeResult>(draft,"mesh",controller.signal,status);
-        if(!controller.signal.aborted)setResult(preview);
+        const preview = await volumeSolver.run(draft,"mesh",controller.signal,status);
+        if(!controller.signal.aborted){
+          setResult(preview);
+          activity.log(draft.name+" · Mesh ready · "+preview.cells.length+" tetrahedra");
+        }
         return;
       }
       for(const model of inputs){
@@ -798,41 +877,75 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       // server also enforces a global two-worker limit across browser tabs.
       const parallel=inputs.every(m=>!m.transient && !m.equations && m.compute==="cpu" &&
         !["wave","scattering"].includes(m.physics) && m.grid[0]*m.grid[1]*m.grid[2]<=6000);
+      const started = performance.now();
       const outputs = inputs.length===1
-        ? [await runJob<VolumeResult>(inputs[0],"solve",controller.signal,status)]
-        : await sweepQueue.execute(sweepKey,inputs.length,parallel,controller.signal,
-            (i,signal)=>runJob(inputs[i],"solve",signal,msg=>status((i+1)+"/"+inputs.length+" · "+msg)));
+        ? [await volumeSolver.run(inputs[0],"solve",controller.signal,status)]
+        : await sweepQueue.execute(convergence ? JSON.stringify([draft,plan]) : sweepKey,inputs.length,parallel,controller.signal,
+            async (i,signal)=>{
+              try {
+                return await volumeSolver.run(inputs[i],"solve",signal,msg=>status((i+1)+"/"+inputs.length+" · "+msg));
+              } catch (reason) {
+                if (!signal.aborted) attempted=inputs[i];
+                throw reason;
+              }
+            });
       if(controller.signal.aborted)return;
+      if (!batch && outputs.length===1) solveTiming(draft, outputs[0].cells.length, (performance.now()-started)/1000);
       const results:Run[]=outputs.map((data,i)=>({
         id:++serial.current,project:inputs[i],data,time:new Date().toLocaleTimeString()
       }));
-      store(prev=>[...results.slice().reverse(),...prev]);
+      for(const entry of results)activity.log("Run "+entry.id+" · "+entry.project.name+" · "+entry.data.cells.length+" tetrahedra");
+      if (batch && plan.kind==="sweep" && plan.key==="wavelength") {
+        const dip = draft.physics==="wave";
+        const metric = dip ? "Transmission" : "Scattering (µm²)";
+        const samples = results.map(({project,data}):[number,number] =>
+          [project.wavelength*1000,data.metrics.find(([name])=>name===metric)?.[1] ?? NaN]);
+        if (samples.every(row=>Number.isFinite(row[1]))) {
+          const estimate = resonance(samples,dip ? undefined : false);
+          for (const entry of results) entry.data = {...entry.data,spectrumReading:{metric,estimate}};
+        }
+      }
+      if (batch && plan.kind==="optimization") {
+        const objective=plan.objective!;
+        const values=results.map(r=>r.data.metrics.find(([name])=>name===objective)?.[1]??NaN);
+        const {scores,best}=sampledOptimum(values,plan.goal!=="min",!!plan.robust);
+        const settings=results.map(r=>parameters(r.project)[plan.key][0]);
+        const parameter=plan.key.startsWith("size") ? draft.items[+plan.key.slice(4)].name+" · size X" : plan.key;
+        const other=plan.second;
+        const second=other?{parameter:other.key.startsWith("size")?draft.items[+other.key.slice(4)].name+" · size X":other.key,unit:parameters(draft)[other.key][1],values:results.map(r=>parameters(r.project)[other.key][0]),columns:plan.count}:undefined;
+        const optimization={second,objective,parameter,unit:parameters(draft)[plan.key][1],values,settings,scores,best,ids:results.map(r=>r.id),goal:plan.goal??"max",robust:!!plan.robust};
+        for(const entry of results) entry.data={...entry.data,optimization};
+        publish(results.slice().reverse());
+        if(!background.current){summary([]);displayRun(results[best]);}
+        return;
+      }
+      publish(results.slice().reverse());
       if(inputs[0]===draft && !background.current)setResult(outputs[0]);
       if (background.current) return;
       const first = results[0],
         last = results.at(-1)!;
-      const metric = (run: Run) => run.data.metrics[0]?.[1] ?? Math.max(...run.data.fields[0].values);
+      const metric = (run: Run) => run.data.metrics[0]?.[1] ?? fieldRange(run.data.fields[0].values)[1];
       const report =
-        inputs.length > 1 && study.kind !== "convergence"
+        inputs.length > 1 && plan.kind !== "convergence"
           ? [
               first.data.metrics[0]?.[0] ?? "Peak " + first.data.fields[0].name,
               ...results.map((o) => {
-                const v = study.kind === "pml" ? o.project.pml + " layers" : parameters(o.project)[study.key].join(" ");
+                const v = plan.kind === "pml" ? o.project.pml + " layers" : parameters(o.project)[plan.key].join(" ");
                 return "#" + o.id + " · " + v + " → " + numeric(metric(o), 6);
               }),
             ]
           : [];
-      if (results.length > 1 && study.kind === "sensitivity")
+      if (results.length > 1 && plan.kind === "sensitivity")
         report.push(
           "Slope per " +
-            parameters(draft)[study.key][1] +
+            parameters(draft)[plan.key][1] +
             " · " +
-            numeric((metric(last) - metric(first)) / (study.end - study.start), 6),
+            numeric((metric(last) - metric(first)) / (plan.end - plan.start), 6),
         );
-      if (batch && study.kind === "convergence") setResult(last.data);
+      if (batch && plan.kind === "convergence") setResult(last.data);
       summary(report);
       displayRun(last);
-      const baseline = reference ?? runs[0];
+      const baseline = runs.find(r => r.id === keptId);
       if (
         inputs.length === 1 &&
         baseline &&
@@ -845,29 +958,33 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
     } catch (e) {
       if (!controller.signal.aborted) {
+        activity.log(draft.name+" · "+(e as Error).message);
+        if(solve&&!background.current)panel("Diagnostics");
         if (sizing)
           setSizingNotice({
             region: sizing.region,
             limited: false,
             message: (e as Error).message + " Current mesh kept.",
           });
-        else if (background.current) reportFailure("Background solve failed. " + (e as Error).message);
-        else fail((e as Error).message);
+        else {
+          const report=describeFailure(attempted,solve?"solve":"mesh",e);
+          if (background.current) reportFailure({...report,title:"Background solve · "+report.title,target:undefined,parameter:undefined});
+          else fail(report);
+        }
       }
     } finally {
-      if (controller === active.current) {
-        status("");
+      if (active.finish(controller)) {
+        if(controller.signal.aborted&&solve)activity.log(draft.name+" · Solve stopped");
+        setStage("");
         setCheckingSize(false);
         setSolving(false);
-        active.current = null;
       }
     }
   }
   useEffect(() => {
-    if (saveDraft(draft, history.current.length > 0 || future.current.length > 0).length)
+    if (saveDraft(draft, edits.past.length > 0 || edits.future.length > 0).length)
       fail("Browser recovery incomplete. Save your project to a file.");
   }, [draft]);
-  useEffect(() => () => active.current?.abort(), []);
   // Geometry uses the design primitives even when a solved mesh is available.
   useEffect(() => {
     // Older saved previews only identify materials. Refresh the preview on
@@ -881,8 +998,11 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
   }, [draft, mesh, !!run, solving, error, mode]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (library || document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
+        if(tab){panel("");return}
+        if (!left && !placingProbe && !measuring && !presentation && !surfaceMenu && !context && !adding && !areaTool) toggleLeft(true);
+        if (mode === "Geometry" && !context && !adding && !measuring && !presentation && !surfaceMenu) choose(-1);
         setPlacingProbe(false);
         commands(false);
         measure(false);present(false);assignSurface(null);selectArea(false);outline(null);traceSegment([]);
@@ -890,13 +1010,20 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         menu(null);
         changeTool("select");
       }
-      if ((e.target as HTMLElement)?.matches("input,textarea,select") || solving) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!solving) commands(true);
+        return;
+      }
+      if ((e.target as HTMLElement)?.matches("input,textarea,select")) return;
+      if (!e.ctrlKey && !e.metaKey && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (!e.repeat) toggleLeft(!left);
+        return;
+      }
+      if (solving) return;
       const control = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
-      if (control && k === "k") {
-        e.preventDefault();
-        commands(true);
-      }
       if (control && k === "z") {
         e.preventDefault();
         undo(e.shiftKey);
@@ -908,10 +1035,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
       }
       if (control && k === "enter") {
         e.preventDefault();
-        calculate(true, { batch: mode === "Study" });
+        calculate(true, { batch: mode === "Series" });
         return;
       }
-      if (e.shiftKey && k === "f") {e.preventDefault();toggleLeft(!left);return;}
       if (mode !== "Geometry") return;
       if (!control && k === "v") changeTool("select");
       if (control && k === "d") {
@@ -934,10 +1060,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     return () => window.removeEventListener("keydown", key);
   });
 
-  const cutNormal = ["Slice", "Clip"].includes(view) ? options.normal : undefined;
+  const cutNormal = ["Slice", "Clip","Volume"].includes(view) ? options.normal : undefined;
   const sample = Math.round(position * 1000);
   const count = p.grid[0] * p.grid[1] * (p.grid[2] + (wave ? p.pml : 0));
-  const multimode = wave && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
+  const multimode = wave && !p.guidedMode && Math.max(p.size[0], p.size[1]) * p.bg.n >= p.wavelength / 2;
   const powerNotice = multimode && (
     <p
       className="warn"
@@ -953,11 +1079,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
     choose(index);
   }
   const hasTools = mode === "Geometry" || mode === "Mesh" || mode === "Results" || boundaries || !webgl;
-  const focusButton = !compact && (
-    <button title={expanded ? "Restore panels" : "Focus viewport"} onClick={() => toggleLeft(expanded)}>
-      {expanded ? <Minimize2 /> : <Maximize2 />}
-    </button>
-  );
+  const regionColors = useMemo(() => geometryColors(draft), [draft]);
   const regions = (
     <div className="tree3">
       <button aria-pressed={selected < 0} onClick={() => selectRegion(-1)}>
@@ -983,7 +1105,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             >
               <Icon
                 style={{
-                  color: color((draft.items.slice(0, i + 1).filter((t) => t.op === "layer").length - 1) * 2),
+                  color: regionColors[i],
                 }}
               />
               <span>
@@ -1000,79 +1122,214 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           </div>
         );
       })}
+      {mode==="Geometry" && (edits.past.length>0 || edits.future.length>0) && <details>
+        <summary style={{padding:"10px",cursor:"pointer"}}>Edit history</summary>
+        {[...edits.past,draft,...edits.future.slice().reverse()].map((snapshot,i,states)=>{
+          const before=states[i-1];
+          const changed=snapshot.items.find((item,k)=>JSON.stringify(item)!==JSON.stringify(before?.items[k]));
+          const label=!before?"Initial state":snapshot.items.length<before.items.length?"Remove solid":changed?(snapshot.items.length>before.items.length?"Add ":"Edit ")+changed.name:"Model settings";
+          return <button key={i} disabled={i===edits.past.length} data-help="Restore this model and its inputs. Later edits stay available until the next change." onClick={()=>{
+            const next=structuredClone(edits.seek(states, i));
+            replace(next,restoredSelection(draft,next,selected),false);
+            hide([]);
+          }}>{i+1} · {label}</button>;
+        })}
+      </details>}
       {hidden.length > 0 && <button onClick={() => hide([])}>Show all</button>}
     </div>
   );
+  function budgetHelp(reason: string) {
+    const guide = budgetGuide(draft, reason);
+    if (!guide) return null;
+    const { setting, advice } = guide;
+    const destination = setting === "Linear solver" || setting === "Compute" ? "Study" : "Mesh";
+    return (
+      <>
+        {" "}{advice}
+        {setting && (
+          <button type="button" className="budget-link" onClick={() => {
+            toggleLeft(true,destination);
+            if (mode !== destination) go(destination);
+            requestAnimationFrame(()=>focusSetting("volume-panel",setting));
+          }}>
+            {modeLabel(destination)} → {setting}
+          </button>
+        )}
+      </>
+    );
+  }
+  return {
+    shell: {
+      book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+      solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+      frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
+      mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
+      sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
+      threshold, configure, setProbes, hide, qualityMode, meshDisplay, setMeshView, saveConfigs, setStudy,
+      summary, setResult, paired, percent, setSampling, setBounds, range, lower, upper, logarithm, workspace,
+      show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
+      displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
+      assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
+      mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
+      present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
+    },
+    VolumeGeometry: {
+      mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving, sensitivity, check,
+      multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
+      setCornerSize, extension, setExtension, snap
+    },
+    VolumePhysics: {
+      mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
+      activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
+    },
+    VolumeMeshingStudy: {book,
+      inspectContact: (key: Contact) => { go("Physics"); chooseContact(key); setEditingFaces(true); },
+      mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
+      quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
+      figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
+      titleConfig, configs, saveConfigs, setPicking, hide, check, go
+    },
+    VolumeResults: {
+      inspector, displayedFindings, optics, components, tem, options, configure, probes, figure, hasLines,
+      edit,
+      mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
+      keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
+      relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
+    },
+    VolumeTools: {
+      light, canWave:components.length>0,
+      mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
+      snapping, draft, showAssembly, boundaries, activeContact, layers, scope, quality,
+      qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
+      show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
+      direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
+      phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
+      supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, manual, lower, upper, figure
+    },
+    VolumeCanvas: {
+      components, tem, waveRows:optics.rows,
+      canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
+      wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
+      mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
+      activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
+      otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
+      trueScale, amplification, cycling, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
+      openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
+      error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
+      present, setDesignGrid, flow, fail, meshView, setMeshView
+    },
+    VolumeAnalysis: {
+      show, viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex, inspectorData,
+      pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
+      actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
+      options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
+      min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
+      setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
+    },
+  };
+}
+
+export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeState } }) {
+  const [treeOpen, showTree] = useState(false);
+  const [mini,launch]=useState<MiniApp>();
+  const panels = useVolumeWorkspace(props);
+  const {
+    book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+    solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
+    frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
+    mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
+    sweepQueue, sweepKey, active, calculate, set, serial, reset, setRunId, select, compareTo, seek, pick,
+    threshold, configure, setProbes, hide, qualityMode, meshDisplay, setMeshView, saveConfigs, setStudy,
+    summary, setResult, paired, percent, setSampling, setBounds, range, lower, upper, logarithm, workspace,
+    show, go, jump, inspector, displayedFindings, result, inspectorData, field, lastFrame, publish, stale, replace,
+    displayRun, edit, store, runLabels, pin, toggleLeft, parameterDialog, showParameters,
+    assembly, showAssembly, arrayOpen, current, p, openArray, surfaceMenu, chooseContact, setEditingFaces,
+    mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
+    present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
+  } = panels.shell;
+  function snapshot(){
+    const pose=rig.pose;
+    return {
+      kind: "volume" as const,
+      model: draft,
+      state: {
+        runs,
+        jobs:activity.jobs, logs:activity.logs,
+        runId: run?.id ?? 0,
+        refId, keptId,
+        selected,
+        fieldIndex,
+        timeIndex:timeline?frame:undefined,
+        view,
+        axis,
+        position,
+        level,
+        options: { ...options, pose },
+        probes,
+        hidden,
+        quality,
+        meshView,
+        history:{past:edits.past,future:edits.future},plans:book.plans, configs,
+        study,
+        report,
+        mesh: mesh && !run ? mesh : null,
+        pair,
+        relative,
+        sampling,
+        crop: bounds,
+        manual,
+        low,
+        high,
+        log,
+      },
+    };
+  }
+  const docked=useDesktop();
+  const diagnostics=displayedFindings.filter(item=>item.severity!=="Tip");
+  for(const message of result?.linearSolve?.warnings??[]){
+    if(!diagnostics.some(item=>item.message===message))diagnostics.push({message,mode:"Study",severity:"Warning"});
+  }
+  const failure=warning&&!diagnostics.some(item=>item.message===warning)
+    ? guidance : undefined;
+  const dock=tab&&<Dock tab={tab} open={panel} p={draft} studies={activity} progress={stage}
+    data={result} issues={diagnostics} failure={failure}
+    review={(item,field)=>{
+      panel("");
+      if(item.mode==="Mesh")qualityMode("quality");
+      jump(item);
+      if (field) requestAnimationFrame(()=>focusSetting("volume-panel",field));
+    }}/>;
   return (
     <div
       data-physics={modelKind}
       className={"vol work3" + (left ? "" : " no-model")}
-      style={{ "--panel3": panelWidth + "px" } as React.CSSProperties}
       onPointerDown={() => {
         menu(null);
         assignSurface(null);
         addMenu(false);
       }}
     >
+      {mini && <Application initial={mini} close={()=>launch(undefined)}/>}
       <StudioBar
         dimension="3D"
+        onCommands={()=>commands(true)}
+        onNew={() => {
+          if (!window.confirm("Start a blank 3D project? This replaces the current volume and its results.")) return;
+          load(preset("Blank volume"));
+          orient(2);
+          move(0.5);
+        }}
         light={light}
         onHome={() => location.assign("/")}
-        onExamples={() => browse(true)}
-        disableExamples={solving}
+        disableNew={solving}
         onOpen={() => input.current?.click()}
-        onTheme={() => theme(!light)}
-        onSave={() => {
-          const pose = rig.pose;
-          saveArchive(
-            {
-              kind: "volume",
-              model: draft,
-              state: {
-                runs,
-                runId: run?.id ?? 0,
-                refId,
-                selected,
-                fieldIndex,
-                timeIndex:timeline?frame:undefined,
-                view,
-                axis,
-                position,
-                level,
-                options: { ...options, pose },
-                probes,
-                hidden,
-                quality,
-                meshView,
-                configs,
-                study,
-                report,
-                mesh: mesh && !run ? mesh : null,
-                pair,
-                relative,
-                sampling,
-                crop: bounds,
-                manual,
-                low,
-                high,
-                log,
-              },
-            },
-            draft.name,
-          ).catch((e) => fail(e.message));
-        }}
+        localCopy={<SaveExample disabled={solving} snapshot={snapshot}/>}
+        onSave={()=>saveArchive(snapshot(),draft.name).catch(e=>fail(e.message))}
         actions={<>
-          <div className="bar-history">
-            <button aria-label="Undo" disabled={!history.current.length} onClick={() => undo(false)}>
-              <Undo2 />
-            </button>
-            <button aria-label="Redo" disabled={!future.current.length} onClick={() => undo(true)}>
-              <Redo2 />
-            </button>
-          </div>
+          <HistoryButtons canUndo={!!edits.past.length} canRedo={!!edits.future.length} step={undo} />
           <SolveAction busy={solving} blocked={blocked}
-            label={mode === "Study" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : draft.equations ? "Solve equations" : "Solve"}
-            action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Study"})} />
+            label={mode === "Series" && study.kind !== "single" ? sweepQueue.resumable(sweepKey) ? "Resume study" : "Run study" : "Solve"}
+            action={() => solving ? active.current?.abort() : calculate(true, {batch:mode === "Series"})} />
         </>}
       >
         <input
@@ -1087,7 +1344,10 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           onBlur={(e) => {
             const name = e.target.value.trim() || draft.name;
             e.target.value = name;
-            if (name !== draft.name) replace({ ...draft, name });
+            if (name !== draft.name) {
+              edits.record(draft);
+              set({ ...draft, name });
+            }
           }}
         />
       </StudioBar>
@@ -1095,13 +1355,14 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
         ref={input}
         hidden
         type="file"
-        accept=".ofem,.dxf,.gds,.gdsii"
+        accept=".ofapp,.ofem,.dxf,.gds,.gdsii"
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
           try {
-            if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
+            if (file.name.toLowerCase().endsWith(".ofapp")) {launch(await readApplication(file));return;}
+      if (/\.(dxf|gds|gdsii)$/i.test(file.name)) {
               load(extrude(await importLayout(file)));
               return;
             }
@@ -1113,11 +1374,12 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
               return;
             }
             load(archive.model);
-            history.current = [];
-            future.current = [];
             const state = archive.state;
+            edits.past = state.history?.past.slice()??[];
+            edits.future = state.history?.future.slice()??[];
+            activity.restore(state);
             serial.current = Math.max(0, ...state.runs.map((r) => r.id));
-            store(state.runs);
+            reset(state.runs, state.keptId);
             setRunId(state.runId);
             select(state.selected ?? -1);
             compareTo(state.refId);
@@ -1133,6 +1395,7 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
             qualityMode(meshDisplay(state.quality));
             setMeshView(state.meshView);
             saveConfigs(state.configs);
+            book.store(state.plans??[]);
             setStudy(state.study);
             summary(state.report);
             setResult(state.mesh);
@@ -1155,34 +1418,42 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           }
         }}
       />
-      <Modes solved={!!runs.length} mode={mode} go={go}>
-        <Inspector
+      <div className="studio-body">
+      <Modes verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
+        <StudyEntry book={book} seriesActive={mode === "Series"}
+          openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
+          busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
+          <Inspector
           locate={jump}
+          runId={run?.id}
+          earlier={!!run && !!runLabels[runs.indexOf(run)]?.stale}
+          showIndicator={index=>{pick(index);range(false);logarithm(false);show("Slice")}}
+          history={runs}
           ref={inspector}
           model={draft}
           solved={run?.project}
           warnings={displayedFindings}
-          data={result}
+          data={inspectorData}
           figureTitle={timeline && field ? field.name+" · "+numeric(timeline.duration*frame/lastFrame)+" ns" : field?.name}
           field={fieldIndex}
           verified={({model,data})=>{
             if(model.format!==3 || !("volumes" in data))return;
             const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
-            store(old=>[entry,...old]);
+            publish([entry],true);
             if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
             summary([]);
             displayRun(entry);
           }}
+          reviewing={mode==="Results" && !!run}
+          configurations={close=><Configurations state={panels.VolumeMeshingStudy} close={close}/>}
           canPublish={!!run}
           busy={solving}
-          bindingTarget={selected}
-          bind={(next) => replace(next)}
           equations={(rows) => {
             edit((d) => {
               if (rows) d.equations = rows;
               else delete d.equations;
             });
-            setStudy({ ...study, kind: "single", key: "" });
+            setStudy({ ...study, second:undefined, kind: "single", key: "" });
             go("Study");
           }}
           append={(f) => {
@@ -1199,1540 +1470,48 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           restore={(i) => displayRun(runs[i])}
           remove={(i) => {
             store((old) => old.filter((_, j) => i !== j));
+            if (runs[i].id === keptId) pin(0, 0);
             if (runs[i].id === refId) compareTo(0);
           }}
         />
       </Modes>
-      <section className="v-layout">
-        <aside className="v-left" key={mode}>
-          {mode === "Geometry" && (
-            <>
-              <div className="title3">
-                <strong>Solids</strong>
-                <div onPointerDown={(e) => e.stopPropagation()}>
-                  <button
-                    className="parameter-link"
-                    data-help="Define named lengths and use expressions to drive dimensions."
-                    onClick={() => inspector.current?.("Parameters")}
-                  >
-                    Parameters
-                  </button>
-                  <button className="add3" aria-expanded={adding} onClick={() => addMenu(!adding)}>
-                    <Plus />
-                    Add
-                    <ChevronDown />
-                  </button>
-                  {adding && (
-                    <div className="addlist3">
-                      {Object.entries(kinds).map(([k, name], i) => {
-                        const Icon = [Box, Cylinder, CircleDot, Triangle][i];
-                        return (
-                          <button key={k} onClick={() => create(k as Body["kind"])}>
-                            <Icon />
-                            {name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-              {draft.items.length > 0 && regions}
-              {multi >= 0 && (
-                <Group name={"Combine with " + p.items[multi].name}>
-                  <div className="segments3">
-                    {axes.map((axis, i) => (
-                      <button
-                        key={axis}
-                        onClick={() => {
-                          edit((d) => (d.items[multi].center[i] = d.items[selected].center[i]));
-                          second(multi);
-                        }}
-                      >
-                        Align {axis}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="segments3">
-                    {(["union", "subtract", "intersect"] as const).map((op) => (
-                      <button
-                        key={op}
-                        disabled={p.items[multi + 1]?.op !== undefined && p.items[multi + 1].op !== "layer"}
-                        onClick={() =>
-                          edit(
-                            (d) => {
-                              const [operand] = d.items.splice(multi, 1);
-                              operand.op = op;
-                              let at = selected - (multi < selected ? 1 : 0) + 1;
-                              while (d.items[at] && d.items[at].op !== "layer") at++;
-                              d.items.splice(at, 0, operand);
-                            },
-                            selected - (multi < selected ? 1 : 0),
-                          )
-                        }
-                      >
-                        {op}
-                      </button>
-                    ))}
-                  </div>
-                </Group>
-              )}
-              {multi < 0 && <Group name={current ? kinds[current.kind] : draft.items.length ? undefined : "Domain"}>
-                {current && (
-                  <>
-                    <div className="solid-actions">
-                      <input
-                        aria-label="Solid name"
-                        key={selected + current.name}
-                        defaultValue={current.name}
-                        maxLength={50}
-                        onBlur={(e) => {
-                          const name = e.target.value.trim();
-                          if (!name || draft.items.some((s,i)=>i!==selected && s.name===name)) {
-                            e.target.value=current.name;
-                            fail("Choose a unique solid name.");
-                            return;
-                          }
-                          if (name !== current.name) edit(d=>{
-                            if (current.op==="layer") for (const contact of Object.values(d.contacts??{}))
-                              if (typeof contact==="object" && "body" in contact && contact.body===current.name) contact.body=name;
-                            d.items[selected].name=name;
-                          });
-                        }}
-                      />
-                      <div className="row">
-                        {p.items.length > 1 && [-1, 1].map((offset) => (
-                          <button
-                            key={offset}
-                            title={offset < 0 ? "Move up" : "Move down"}
-                            disabled={
-                              !p.items[selected + offset] ||
-                              (offset === -1 && selected === 1 && current.op !== "layer") ||
-                              (offset === 1 && selected === 0 && p.items[1]?.op !== "layer")
-                            }
-                            onClick={() =>
-                              edit((d) => {
-                                d.items.splice(selected + offset, 0, ...d.items.splice(selected, 1));
-                              }, selected + offset)
-                            }
-                          >
-                            {offset < 0 ? <ArrowUp /> : <ArrowDown />}
-                          </button>
-                        ))}
-                        {current.op === "layer" && (!p.items[selected + 1] || p.items[selected + 1].op === "layer") && <button aria-label="Create array" data-help="Repeat the selected layer in a grid or around a vertical axis."
-                          disabled={p.items.length >= 24} onClick={() => openArray(true)}><Grid2X2/></button>}
-                        <button aria-label="Duplicate" disabled={p.items.length >= 24} onClick={duplicate}>
-                          <Copy />
-                        </button>
-                        <button aria-label="Delete solid" onClick={() => remove()}>
-                          <Trash2 />
-                        </button>
-                      </div>
-                    </div>
-                    {selected > 0 && (
-                      <Choice
-                        label="Combine"
-                        value={current.op}
-                        choices={{ layer: "Layer", union: "Union", subtract: "Subtract", intersect: "Intersect" }}
-                        onChange={(s) => edit((d) => (d.items[selected].op = s as Body["op"]))}
-                      />
-                    )}
-                    <fieldset className="geometry-vector">
-                      <legend>Center</legend>
-                      {axes.map((a, i) => (
-                        <NumberBox
-                          key={a}
-                          shortLabel={a.toUpperCase()}
-                          label={"Center " + a}
-                          unit="µm"
-                          value={current.center[i]}
-                          binding={{parameters:p.parameters ?? "", set:source => edit(d => {
-                            (d.items[selected].centerBindings ??= ["", "", ""])[i] = source;
-                          })}}
-                          onChange={(v) => edit((d) => {
-                            const body = d.items[selected];
-                            if (body.centerBindings) body.centerBindings[i] = "";
-                            body.center[i] = v;
-                          })}
-                        />
-                      ))}
-                    </fieldset>
-                  </>
-                )}
-                <fieldset className={round ? "geometry-round" : "geometry-vector"}>
-                  <legend>Size</legend>
-                  {axes.map((a, i) => {
-                    if (round && (i === 1 || (i === 2 && current.kind === "sphere"))) return null;
-                    const binding = (current ?? p).bindings?.[i];
-                    if (binding)
-                      return (
-                        <div className="metric" key={a}>
-                          <span>
-                            {round ? (i === 0 ? "Diameter" : "Depth") : a.toUpperCase()} · {binding}
-                          </span>
-                          <b>
-                            {(current ?? p).size[i]} µm
-                          </b>
-                        </div>
-                      );
-                    return (
-                      <NumberBox
-                        key={a}
-                        shortLabel={round ? undefined : a.toUpperCase()}
-                        label={round && i === 0 ? "Diameter" : i === 2 ? "Depth" : "Size " + a}
-                        unit="µm"
-                        value={(current ?? p).size[i]}
-                        binding={{
-                          parameters: p.parameters ?? "",
-                          set: (source) => edit((d) => {
-                            const target = d.items[selected] ?? d;
-                            target.bindings ??= ["", "", ""];
-                            target.bindings[i] = source;
-                          }),
-                        }}
-                        max={10000}
-                        min={0.001}
-                        onChange={(v) =>
-                          edit((d) => {
-                            const size = (d.items[selected] ?? d).size;
-                            size[i] = v;
-                            if (round && i === 0) {
-                              size[1] = v;
-                              if (current.kind === "sphere") size[2] = v;
-                            }
-                          })
-                        }
-                      />
-                    );
-                  })}
-                </fieldset>
-                {current?.kind === "box" && <details>
-                  <summary>Shape vertical edges</summary>
-                  <NumberBox label="Corner size" unit="µm" min={0.000001}
-                    value={cornerSize ?? Math.min(current.size[0],current.size[1])/10} onChange={setCornerSize}/>
-                  <div className="segments3">{["Chamfer","Round"].map((label,index) => <button key={label}
-                    data-help="Convert all four vertical corners to an editable extrusion. Rounded corners use five planar segments per arc."
-                    onClick={() => {
-                      try {
-                        const profile = cornerProfile(current.size,cornerSize ?? Math.min(current.size[0],current.size[1])/10,index===1);
-                        edit(d => {d.items[selected].points=profile; d.items[selected].kind="extrusion"});
-                        setCornerSize(undefined);
-                      } catch (error) { fail((error as Error).message); }
-                    }}>{label}</button>)}</div>
-                </details>}
-                {current && (current.kind === "box" || current.kind === "extrusion") && (
-                  <NumberBox
-                    label="Rotation Z"
-                    unit="°"
-                    value={current.angle ?? 0}
-                    min={-360}
-                    max={360}
-                    onChange={(v) => edit((d) => (d.items[selected].angle = v))}
-                  />
-                )}
-                {current && current.kind!=="sphere" && !current.bindings?.[2] && !current.centerBindings?.[2] &&
-                  <details><summary>Extend end face</summary>
-                    <NumberBox label="Distance" unit="µm" min={.000001} value={extension ?? current.size[2]/10} onChange={setExtension}/>
-                    <div className="segments3">{([-1,1] as const).map(sign=><button key={sign}
-                      data-help="Move one end face outward and keep the opposite end fixed."
-                      onClick={()=>{
-                        const distance=extension ?? current.size[2]/10;
-                        if (Math.abs(current.center[2]+sign*(current.size[2]/2+distance))>p.size[2]/2+1e-10)
-                          return fail("The extended face would leave the domain.");
-                        try { edit(d=>extendEnd(d.items[selected],distance,sign)); }
-                        catch(error){ fail((error as Error).message); }
-                      }}>{sign===1?"Extend +Z":"Extend −Z"}</button>)}</div>
-                  </details>}
-                {current?.kind === "extrusion" && <ProfileEditor key={selected} points={current.points} snap={snap}
-                  fail={fail} commit={points=>edit(d=>d.items[selected].points=points)}/>}
-              </Group>}
-            </>
-          )}
-          {mode === "Materials" && <Materials3 key={selected} p={p} edit={edit} selected={selected} select={choose} />}
-          {mode === "Physics" && !p.equations && !wave && !scattering && (
-            <PhysicsSections boundaries={boundaries} select={setEditingFaces} />
-          )}
-          {mode === "Physics" && (
-            <ModelEquations
-              model={p}
-              editor={
-                boundaries
-                  ? undefined
-                  : {
-                      dimension: 3,
-                      custom: () => inspector.current?.("Equations"),
-                      select: (kind) =>
-                        edit((d) => {
-                          selectPhysics(d, kind);
-                          if (kind === "scattering" && !d.waveSteps && count > 512)
-                            d.waveSteps = d.order === 2 ? 4 : 6.5;
-                          if (kind === "wave" && count > 1500) d.grid = [6, 6, 20];
-                        }),
-                    }
-              }
-            />
-          )}
-          {boundaries && (
-            <Boundaries
-              p={p}
-              edit={edit}
-              r={mesh}
-              contact={activeContact}
-              pick={(key) => {
-                chooseContact(key);
-                setPicking(null);
-              }}
-              scope={scope}
-              method={faceMode}
-              setPicking={setPicking}
-              mark={mark}
-            />
-          )}
-          {mode === "Physics" && !boundaries && !p.equations && (
-            <>
-              {(scattering || wave) && (
-                <Group name="Excitation">
-                  <NumberBox
-                    label="Vacuum wavelength"
-                    help="Wavelength in free space. A wider guide or shorter wavelength can allow additional wave patterns."
-                    unit="µm"
-                    min={0.001}
-                    value={p.wavelength}
-                    onChange={(v) => edit((d) => (d.wavelength = v))}
-                  />
-                  {scattering ? (
-                    <>
-                      <Check
-                        label="Absorption → temperature"
-                        help="Use absorbed light as the only heat source. Set the incoming intensity and outer wall temperature."
-                        value={p.irradiance !== undefined}
-                        onChange={(v) =>
-                          edit((d) => {
-                            if (v) d.irradiance = 1e9;
-                            else delete d.irradiance;
-                          })
-                        }
-                      />
-                      {p.irradiance !== undefined && (
-                        <>
-                          <NumberBox
-                            label="Irradiance"
-                            help="Set thermal conductivity k in Material library. Optical fields stay normalized to 1 V/m."
-                            unit="W/m²"
-                            min={0}
-                            max={1e16}
-                            value={p.irradiance}
-                            onChange={(v) => edit((d) => (d.irradiance = v))}
-                          />
-                          <NumberBox
-                            label="All outer walls"
-                            unit="K"
-                            min={0}
-                            value={p.temperature}
-                            onChange={(v) => edit((d) => (d.temperature = v))}
-                          />
-                        </>
-                      )}
-                      {["Azimuth", "Elevation", "Polarization"].map((label, i) => (
-                        <NumberBox
-                          key={label}
-                          label={label}
-                          help={["Direction from +X toward +Y.", "Angle toward +Z.", "Rotation of the electric field about the wave vector."][i]}
-                          unit="°"
-                          min={-360}
-                          max={360}
-                          value={p.angles?.[i] ?? 0}
-                          onChange={(v) =>
-                            edit((d) => {
-                              d.angles ??= [0, 0, 0];
-                              d.angles[i] = v;
-                            })
-                          }
-                        />
-                      ))}
-                      <NumberBox
-                        label="Ellipticity"
-                        help="0° is linear polarization. ±45° is circular."
-                        unit="°"
-                        min={-45}
-                        max={45}
-                        value={p.ellipticity ?? 0}
-                        onChange={(v) => edit((d) => (d.ellipticity = v))}
-                      />
-                      <p>Incident field · 1 V/m</p>
-                      <Choice
-                        label="PML per side"
-                        value={String(p.shell ?? 2)}
-                        choices={{ 2: "2 layers", 3: "3 layers", 4: "4 layers", 5: "5 layers", 6: "6 layers" }}
-                        onChange={(v) => edit((d) => (d.shell = Number(v)))}
-                      />
-                      <Choice
-                        label="Nédélec"
-                        help="Local second order adds detail on scatterer edges and faces, with a limit of 16,000 tetrahedra."
-                        value={String(p.order ?? 1)}
-                        choices={{ 1: "First order", 2: "Local second order" }}
-                        onChange={(v) =>
-                          edit((d) => {
-                            d.order = Number(v);
-                            if (d.waveSteps) d.waveSteps = d.order === 2 ? 4 : 6.5;
-                          })
-                        }
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <Choice
-                        label="Output"
-                        help="Matched uses the input wave’s impedance. A perfectly matched layer (PML) absorbs outgoing waves beyond the +Z end. The number sets its thickness in mesh cells."
-                        value={String(p.pml)}
-                        choices={{ 0: "Matched", 4: "PML · 4", 8: "PML · 8", 12: "PML · 12", 16: "PML · 16" }}
-                        onChange={(s) => edit((d) => (d.pml = Number(s)))}
-                      />
-                      <p
-                        tabIndex={0}
-                        data-help="In a transverse electromagnetic (TEM) wave, both fields point across the guide. The walls at ±Y are perfect electric conductors. The walls at ±X are perfect magnetic conductors."
-                      >
-                        The wave travels along +Z. The electric field points along Y (1 V/m).
-                      </p>
-                      {powerNotice}
-                    </>
-                  )}
-                </Group>
-              )}
-
-              {!p.transient && ["heat","joule"].includes(p.physics) && (
-                <Group help="One uniform elastic material covers the full domain. The sink temperature is stress-free. One face is fixed. Small strains only, up to 5,000 nodes.">
-                  <Check label="Thermal expansion" value={!!p.structural} onChange={enabled => edit(d => {
-                    if (enabled) d.structural = {young: 70, poisson: 0.33, expansion: 23, clamp: "z_min"};
-                    else delete d.structural;
-                  })}/>
-                  {p.structural && <>
-                    <Choice label="Fixed face" value={p.structural.clamp} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.clamp = v)}/>
-                    <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
-                    <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
-                    <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>
-                  </>}
-                </Group>
-              )}
-              {p.physics === "joule" && p.feedback !== undefined && (
-                <Group name="Resistivity">
-                  <ResistivitySlope
-                    value={p.feedback}
-                    set={(value) =>
-                      edit((d) => {
-                        d.feedback = value;
-                      })
-                    }
-                  />
-                </Group>
-              )}
-              {contacts(p).includes("sink") && (
-                <Group name="Heat generation" help="Set the heat released per unit volume in each region.">
-                  {[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i) => (
-                    <NumberBox
-                      key={i}
-                      label={p.items[i]?.name ?? "Background"}
-                      value={(p.items[i]?.mat ?? p.bg).q}
-                      unit="W/m³"
-                      onChange={(v) => edit((d) => ((d.items[i]?.mat ?? d.bg).q = v))}
-                    />
-                  ))}
-                </Group>
-              )}
-              <Group name="Solver settings">
-                {!wave && !scattering && (
-                  <>
-                    <Choice
-                      label="Compute"
-                      help="Select the solver and hardware. Auto keeps double precision. Choose Metal explicitly on a Mac."
-                      value={p.compute!}
-                      choices={{
-                        cpu: "CPU · CG",
-                        direct: "CPU · LU",
-                        auto: "Auto · CG",
-                        metal: "Metal GPU",
-                        cuda: "CUDA GPU",
-                      }}
-                      onChange={(v) => edit((d) => (d.compute = v as Volume["compute"]))}
-                    />
-                    <NumberBox
-                      label="CPU workers"
-                      help="Choose how many CPU workers can share assembly. A single source may use fewer workers."
-                      value={p.workers!}
-                      min={1}
-                      max={64}
-                      integer
-                      onChange={(v) => edit((d) => (d.workers = v))}
-                    />
-                    <details className="computeGuide">
-                      <summary>CPU vs GPU</summary>
-                      <div className="computeBody">
-                        <p>
-                          <b>Multicore CPU</b> shares assembly across workers. A single source may use fewer than six.
-                        </p>
-                        <p>
-                          <b>GPU</b> can help on large meshes. Apple Metal uses mixed precision. NVIDIA CUDA uses double
-                          precision.
-                        </p>
-                        <p>
-                          <b>Auto</b> keeps double precision. On a Mac, choose Metal to use the GPU.
-                        </p>
-                        <div className="computeSample">
-                          <strong>Example · six sources</strong>
-                          <div>
-                            CPU · 6 workers <b>44.5 ms</b>
-                          </div>
-                          <div>
-                            GPU · Metal <b>94.5 ms</b>
-                          </div>
-                          <small>13,824 nodes · Apple Silicon · median of three warm diffusion solves.</small>
-                        </div>
-                      </div>
-                    </details>
-                  </>
-                )}
-                {(wave || scattering) && (
-                  <Choice
-                    label="Linear solver"
-                    value={p.linearSolver ?? "auto"}
-                    choices={{ auto: "Automatic", direct: "Sparse LU", iterative: "GMRES", fgmres: "Flexible GMRES" }}
-                    onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
-                  />
-                )}
-              </Group>
-            </>
-          )}
-          {mode === "Mesh" && (
-            <>
-              {adaptiveMetric && <Group help="Single solves alternate local tetrahedron bisection at flux jumps with global checks, up to four meshes. The target measures successive changes in the monitored result.">
-                <Check label="Adaptive mesh" value={!!draft.adaptiveTarget}
-                  onChange={enabled => edit(d => { if (enabled) d.adaptiveTarget = 1; else {delete d.adaptiveTarget; delete d.bisections;} })}/>
-                {draft.adaptiveTarget && <>
-                  <small>{adaptiveMetric}</small>
-                  {!!draft.bisections?.length && <button data-help="Undo the last conforming bisection pass. Disable Adaptive mesh to restore the original grid."
-                    onClick={() => edit(d => { d.bisections?.pop(); })}>Coarsen one level</button>}
-                  <NumberBox label="Change target" min={0.001} max={25} unit="%" fixedUnit
-                    value={draft.adaptiveTarget} onChange={target => edit(d => { d.adaptiveTarget = target; })}/>
-                </>}
-              </Group>}
-              <Sizing
-                p={p}
-                edit={resizeMesh}
-                checking={checkingSize || solving || (!mesh && !error)}
-                notice={sizingNotice}
-                selected={quality === "wire" ? selected : -1}
-                select={(i) => {
-                  select(i);
-                  qualityMode("wire");
-                }}
-                targets={mesh?.localTargets}
-              />
-              {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
-              {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
-              {mesh && <MeshQuality result={mesh} />}
-              {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
-            </>
-          )}
-          {mode === "Study" && (
-            <>
-              <Study3 edit={edit} p={draft} study={study} setStudy={setStudy} />
-              <ExperimentControls
-                busy={solving}
-                ready={!blocked}
-                run={() => calculate(true)}
-                variables={[
-                  ...Object.entries(parameters(draft)).map(([key, [value, unit]]) => ({
-                    key: key.startsWith("size")
-                      ? draft.items[+key.slice(4)].name + " · size X (" + (+key.slice(4) + 1) + ")"
-                      : key,
-                    value,
-                    unit,
-                    set: (v: number) => {
-                      try {
-                        replace(variants(draft, { kind: "sweep", key, start: v, end: v, count: 2 })[0]);
-                      } catch (e) {
-                        fail((e as Error).message);
-                      }
-                    },
-                  })),
-                ]}
-              />
-              <Experiment
-                base={draft}
-                apply={(m) => {
-                  if (m.format === 3) replace(m, selected);
-                }}
-              />
-              {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
-              <Group name="Configurations" help="Keep and restore study inputs for this tab.">
-                <div className="row">
-                  <input
-                    aria-label="Configuration name"
-                    placeholder="Name"
-                    value={configName}
-                    maxLength={45}
-                    onChange={(e) => titleConfig(e.target.value)}
-                  />
-                  <button
-                    title="Keep study inputs"
-                    disabled={configs.length >= 12 || !configName.trim()}
-                    onClick={() => {
-                      saveConfigs([...configs, { name: configName.trim(), project: draft, study }]);
-                      titleConfig("");
-                    }}
-                  >
-                    <Plus />
-                  </button>
-                </div>
-                {configs.map((config, i) => (
-                  <div className="config3" key={i}>
-                    <button
-                      title="Restore study inputs"
-                      onClick={() => {
-                        replace(config.project, -1);
-                        setStudy(config.study);
-                        setPicking(null);
-                        hide([]);
-                      }}
-                    >
-                      {config.name}
-                      <small>{config.study.kind}</small>
-                    </button>
-                    <button title="Remove configuration" onClick={() => saveConfigs(configs.filter((_, k) => k !== i))}>
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))}
-              </Group>
-            </>
-          )}
-          {mode === "Results" && (
-            <>
-              {!run ? (
-                <>
-                  <p>Run a study to inspect fields and measurements.</p>
-                </>
-              ) : (
-                <>
-                  {run.data.refinement && <div className="adaptive-outcome" role="status"
-                    data-help={run.data.refinement.quantity + " · Target " + run.data.refinement.tolerance + "% over two changes. See Checks for every mesh."}>
-                    <strong>{run.data.refinement.reason}</strong>
-                    <span>{run.data.refinement.history.length} meshes</span>
-                    <small>{run.data.refinement.quantity.replace(/ \([^)]+\)$/, "")} · {run.data.refinement.tolerance}% target</small>
-                  </div>}
-                  {field && (
-                    <ResultFields
-                      label="3D field"
-                      fields={run.data.fields}
-                      run={run.id}
-                      index={fieldIndex}
-                      select={(next) => {
-                        pick(next);
-                        range(false);
-                        logarithm(false);
-                        if (view === "Streamlines" && !run.data.fields[next].vectors) show("Slice");
-                      }}
-                      field={field}
-                      min={min}
-                      max={max}
-                      locate={value => {
-                        const at = extremePoint(run.data, field, value);
-                        if (!at) return;
-                        inspect(at);
-                        if (boxed) setBounds(undefined);
-                        if (view === "Slice" || view === "Clip") {
-                          const n = options.normal;
-                          const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
-                            n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
-                          move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
-                        }
-                      }}
-                    />
-                  )}
-                {view === "Clip" && <Group>
-                  <Check label="Clipping box" value={boxed}
-                    help="Trim both ends of each axis. The six faces sample the field inside the retained box."
-                    onChange={enabled=>setBounds(enabled ? [[-.35,-.35,-.35],[.35,.35,.35]] : undefined)}/>
-                  {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
-                </Group>}
-                  {field && <MeasurementSummary data={run.data} field={field}/>}
-                  {stale && (
-                    <div className="stale3">
-                      Viewing saved inputs{" "}
-                      <button
-                        onClick={() => {
-                          replace(run.project, -1);
-                          go("Geometry");
-                        }}
-                      >
-                        Restore
-                      </button>
-                    </div>
-                  )}
-                  {runs.length > 1 && (
-                    <Choice
-                      label="Compare with"
-                      value={String(refId)}
-                      choices={{
-                        0: "None",
-                        ...Object.fromEntries(
-                          runs.filter((r) => r !== run).map((o) => [o.id, "#" + o.id + " · " + o.time]),
-                        ),
-                      }}
-                      onChange={(v) => {
-                        compareTo(+v);split(false);
-                        paired(true);
-                        range(false);
-                        if (view === "Streamlines") show("Slice");
-                      }}
-                    />
-                  )}
-                  {reference && (delta || relative) && (
-                    <Choice
-                      label="Comparison"
-                      value={pair ? swipe?"swipe":"pair" : relative ? "percent" : "diff"}
-                      choices={{ pair: "Side by side", swipe:"Swipe", diff: "Subtract", percent: "Δ / peak |ref| (%)" }}
-                      onChange={(v) => {
-                        paired(v === "pair"||v==="swipe");split(v==="swipe");
-                        percent(v === "percent");
-                        range(false);
-                        logarithm(false);
-                      }}
-                    />
-                  )}
-                  {reference && !delta && (
-                    <p className="warn">
-                      Use matching fields and domains, with a nonzero reference for percentages. Showing original.
-                    </p>
-                  )}
-                  {result?.fields.length ? (
-                    <>
-                        {field && min === max && (
-                          <p className="warn">{view === "Slice" ? "Constant field." : "Constant field. Use Slice."}</p>
-                        )}
-
-                      <section className="reading3">
-                        <details className="diagnostics">
-                        <summary>Solver details</summary>
-                        <div className="metric">
-                          Solved at<b>{run.time}</b>
-                        </div>
-                        {result.resources?.elapsedSeconds !== undefined && (
-                          <div className="metric">
-                            Solve time<b>{numeric(result.resources.elapsedSeconds, 3)} s</b>
-                          </div>
-                        )}
-                        {result.studySeconds !== undefined && (
-                          <div className="metric">
-                            Study time<b>{numeric(result.studySeconds, 3)} s</b>
-                          </div>
-                        )}
-                        {result.electricResidual !== undefined && (
-                          <div className="metric">
-                            Free-node imbalance
-                            <b>
-                              {result.electricResidual.toExponential(2)} {p.physics === "static" ? "C" : "A"}
-                            </b>
-                          </div>
-                        )}
-                        {result.heatImbalance !== undefined && (
-                          <div className="metric">
-                            Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
-                          </div>
-                        )}
-                        {result.thermalResidual !== undefined && (
-                          <div className="metric">
-                            Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
-                          </div>
-                        )}
-                        {result.peakBytes && (
-                          <div className="metric">
-                            Worker lifetime peak<b>{Math.ceil(result.peakBytes / 1048576).toLocaleString()} MiB</b>
-                          </div>
-                        )}
-                        {result.linearSolve && (
-                          <p>
-                            {["iterative", "fgmres"].includes(result.linearSolve.method)
-                              ? (result.linearSolve.method === "fgmres" ? "FGMRES" : "GMRES") +
-                                " · " +
-                                result.linearSolve.iterations +
-                                " iterations"
-                              : result.linearSolve.method === "zero"
-                                ? "Zero source"
-                                : "Sparse LU"}
-                          </p>
-                        )}
-                        {result.reusedThermalSystem && <div>Reused thermal system</div>}
-                        {result.compute && <div>Compute · {result.compute}</div>}
-                        </details>
-                        {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
-                          const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
-                          const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
-                          const change = baseline === undefined ? undefined : value - baseline;
-                          return (
-                          <div className="metric" key={key}>
-                            {key.replace(/ \([^)]+\)$/, "")}
-                            <b>{formatQuantity(value,unit,6)}
-                              {change !== undefined && <small className="metric-delta"
-                                data-help={"Current minus run #" + reference!.id + " · Reference " + formatQuantity(baseline!,unit,6)}>
-                                Δ {change > 0 ? "+" : ""}{formatQuantity(change,unit,5)}
-                              </small>}
-                            </b>
-                          </div>
-                        )})}
-                        {wave && (
-                          <>
-                            <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
-                              Reflected + transmitted<b>{numeric(balance, 6)}</b>
-                            </div>
-                            {powerNotice}
-                          </>
-                        )}
-                      </section>
-                      {result.farField && (
-                        <Group name="Far field · µm²/sr" help="Check mesh convergence in Study. Vary PML thickness separately.">
-                          <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
-                          <button
-                            className="soft"
-                            onClick={() =>
-                              download(
-                                [
-                                  "sx,sy,sz,differential_um2_per_sr,weight_sr",
-                                  ...result.farField!.map((row) => row.join(",")),
-                                ].join("\n"),
-                                p.name + "-far-field.csv",
-                              )
-                            }
-                          >
-                            Export angular data
-                          </button>
-                        </Group>
-                      )}
-                      <Convergence runs={runs} run={run} />
-                      {report.length > 0 && (
-                        <Group name="Study series">
-                          {report.map((line, i) => (
-                            <p key={i}>{line}</p>
-                          ))}
-                        </Group>
-                      )}
-                      <ModelEquations model={p} />
-                      <section className="measure3">
-                        <button
-                          className="fields-export"
-                          onClick={() => download(JSON.stringify({ project: p, ...result }), p.name + "-fields.json")}
-                        >
-                          <Download />
-                          Export fields
-                        </button>
-                      </section>
-                    </>
-                  ) : null}
-                </>
-              )}
-            </>
-          )}
+      <section className="v-layout float-host">
+        {treeOpen && <ModelTree close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
+          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items})}}
+          group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
+          parameters={()=>showParameters(true)} commands={()=>commands(true)}
+          runs={runs.map((r,i)=>({...r,title:runLabels[i].title+(runLabels[i].stale?" · Earlier inputs":"")}))} restore={i=>displayRun(runs[i])}
+          pick={(i,material)=>{go(material?"Materials":"Geometry");select(i);changeTool(i<0?"select":"translate")}}
+          apply={(i,name,folder)=>edit(d=>{
+           const old=d.items[i].name;
+           if(d.items.filter(s=>s.name===old).length===1){
+             for(const key in d.portPatches)if(d.portPatches[key]===old)d.portPatches[key]=name;
+             for(const contact of Object.values(d.contacts??{}))
+               if(contact&&typeof contact==="object"&&"body" in contact&&contact.body===old)contact.body=name;
+           }
+           d.items[i].name=name;d.items[i].folder=folder;
+          })}/>}
+        <StudioInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+          count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
+        <aside className="v-left inspector-scroll" id="volume-panel" key={mode}>
+          <VolumeGeometry state={panels.VolumeGeometry} />
+          <VolumePhysics state={panels.VolumePhysics} />
+          <VolumeMeshingStudy state={panels.VolumeMeshingStudy} />
+          <VolumeResults state={panels.VolumeResults} />
         </aside>
-        <div
-          className="splitter"
-          onPointerDown={(e) => {
-            const el = e.currentTarget;
-            el.setPointerCapture(e.pointerId);
-            el.onpointermove = (ev) =>
-              width(Math.max(255, Math.min(460, innerWidth > 800 ? innerWidth - ev.clientX : ev.clientX)));
-            el.onlostpointercapture = () => (el.onpointermove = null);
-          }}
+        </StudioInspector>
+        <ScientificViewport className="v-center"
+          tools={<VolumeTools state={panels.VolumeTools}/>}
+          scene={<VolumeCanvas state={panels.VolumeCanvas}/>}
+          scale={<VolumeScale state={panels.VolumeCanvas}/>}
+          analysis={view!=="Wavefield" && <VolumeAnalysis state={panels.VolumeAnalysis}/>}
         />
-        <section className="v-center">
-          <div className="v-tools" hidden={!hasTools || (mode==="Geometry"&&presentation)}>
-            {mode === "Geometry" && (
-              <fieldset className="cad-tools" disabled={presentation}>
-                {(["select", "translate", "scale", "rotate"] as const).map((t, i) => {
-                  if (i > 0 && (!current || multi >= 0 || (i === 3 && !["box", "extrusion"].includes(current.kind)))) return null;
-                  const Icon = [MousePointer2, Move3d, Scaling, RotateCw][i];
-                  return (
-                    <button
-                      key={t}
-                      data-help={
-                        [
-                          "Hide the handles. Select a solid to show its move arrows. Shift-click a second layer to combine.",
-                          "Drag an arrow to move. Alt-drag to copy. Command-click for Scale handles (Ctrl on Windows or Linux).",
-                          "Drag a handle or double-click a dimension to type its size.",
-                          "Rotate a box or extrusion around the z axis.",
-                        ][i]
-                      }
-                      aria-pressed={!measuring&&tool === t}
-                      onClick={() => {measure(false);changeTool(t)}}
-                    >
-                      <Icon />
-                      {["Select", "Move", "Scale", "Rotate Z"][i]}
-                    </button>
-                  );
-                })}
-                <button
-                  aria-pressed={snap}
-                  data-help="Align centres and bounding faces with other solids or the domain. Snap measurements to box corners and edge midpoints."
-                  onClick={() => snapping(!snap)}
-                >
-                  <Magnet />
-                  Snap
-                </button>
-                <button aria-pressed={measuring} data-help="Pick two points for distance. A third gives the angle at the second point and triangle area. Escape ends measurement."
-                  onClick={()=>measure(!measuring)}><Ruler/>Measure</button>
-              </fieldset>
-            )}
-            {boundaries && (
-              <span>Assign {contactNames[activeContact].toLowerCase()} · {layers[scope - 1]?.name ?? "Domain"}</span>
-            )}
-            {mode === "Mesh" &&
-              (Object.keys(meshDisplays) as (keyof typeof meshDisplays)[]).map((key) => (
-                <button key={key} aria-pressed={quality === key} onClick={() => qualityMode(key)}>
-                  {meshDisplays[key]}
-                </button>
-              ))}
-            {mode === "Results" && viewing && view !== "Streamlines" && (
-              <><ProbeTool help="Click to place a probe or drag a profile between two points. Drag a numbered pin to move it." active={placingProbe} toggle={() => {setPlacingProbe(!placingProbe);selectArea(false);outline(null);traceSegment([])}} />
-              {view==="Slice"&&!options.cross&&<button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-                aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}</>
-            )}
-            {mode === "Results" &&
-              field &&
-              views
-                .slice(2)
-                .filter((v) => (v !== "Surface" || !!p.items.length) && (v !== "Streamlines" || (flow && !delta)))
-                .map((v) => (
-                  <button
-                    key={v}
-                    aria-pressed={view === v}
-                    onClick={() => {
-                      if (v === "Streamlines" && !field.vectors) {
-                        const vector = wave
-                          ? (result!.fields.find((f) => f.name === "Power flow" && f.vectors) ?? flow)
-                          : flow;
-                        pick(result!.fields.indexOf(vector!));
-                        range(false);
-                        logarithm(false);
-                      }
-                      show(v);
-                    }}
-                  >
-                    {v}
-                  </button>
-                ))}
-            <span className="grow" />
-            {viewing && (
-              <button
-                className="plot-trigger"
-                popoverTarget="plot-settings"
-                aria-label="Plot settings"
-                title="Plot settings"
-              >
-                <SlidersHorizontal />
-                <span>Plot settings</span>
-              </button>
-            )}
-            {hasTools && focusButton}
-          </div>
-          {mode==="Geometry"&&presentation&&<div className="display-tools">
-            <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>
-            {layers.length>1&&<label>Explode<input type="range" min={0} max={1} step={.01} value={spread} onChange={e=>separate(+e.target.value)}/></label>}
-            <label>Opacity<input type="range" min={.1} max={1} step={.01} value={opacity} onChange={e=>fade(+e.target.value)}/></label>
-            <label>Cut Z<input type="range" min={0} max={1} step={.01} value={cut} onChange={e=>clip(+e.target.value)}/></label>
-          </div>}
-          {viewing && (
-            <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-              <div className="spread">
-                <strong>Plot settings</strong>
-                <button popoverTarget="plot-settings" popoverTargetAction="hide" aria-label="Close plot settings">
-                  <X />
-                </button>
-              </div>
-              <div className="group">
-                {!signed && (
-                  <label>
-                    Color scale
-                    <select
-                      aria-label="Color scale"
-                      value={options.palette}
-                      onChange={(e) => configure({ ...options, palette: e.target.value })}
-                    >
-                      {["Auto", ...Object.keys(palettes)].map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {view !== "Streamlines" && min < max && <label>Domain maximum
-                  <input type="checkbox" checked={!!options.showMax} onChange={e=>configure({...options,showMax:e.target.checked})}/>
-                </label>}
-                {view === "Slice" && <>
-                  {imaginary && <label>Phase · {phase}°<input aria-label="Phase angle" type="range" min="0" max="359" value={phase}
-                    onChange={event=>{playPhase(false);setPhase(+event.target.value)}}/></label>}
-                  {!companion && <label data-help="Inspect the same cutting plane face-on. Shift-drag to move both views.">
-                    Linked section<input type="checkbox" checked={!!options.linked} onChange={e=>configure({...options,linked:e.target.checked})}/>
-                  </label>}
-                  {method !== "raw" && <label>Isolines<input type="checkbox" checked={isolines} onChange={e=>configure({...options,isolines:e.target.checked})}/></label>}
-                  {isolines && <label>Label isolines<input type="checkbox" checked={!!options.contourLabels} onChange={e=>configure({...options,contourLabels:e.target.checked})}/></label>}
-                  {flow && (!delta || pair) && <label>{flow.name} lines<input type="checkbox" checked={!!options.sliceFlow} onChange={e=>configure({...options,sliceFlow:e.target.checked})}/></label>}
-                </>}
-                {view === "Streamlines" && <>
-                  <label data-help="Moving markers show direction only. Their speed has no physical meaning.">Animate direction
-                    <input type="checkbox" checked={!!options.animate} onChange={e=>configure({...options,animate:e.target.checked})}/>
-                  </label>
-                </>}
-                {["Streamlines","Isosurface"].includes(view) && <label>Transparent solids<input type="checkbox" checked={!!options.ghost} onChange={e=>configure({...options,ghost:e.target.checked})}/></label>}
-                {hasLines && !!probes.length && <label data-help="Trace in both directions from each saved probe instead of a uniform seed grid.">
-                  Seed at probes<input type="checkbox" checked={seeded} onChange={e=>configure({...options,probeSeeds:e.target.checked})}/>
-                </label>}
-                {hasLines && !seeded &&
-                  <Choice label="Line density" choices={{4:"Low",6:"Medium",9:"High"}} value={String(options.density??6)}
-                    onChange={v=>configure({...options,density:+v})}/>}
-                {view === "Surface" && !field?.corner && surface && p.items.length === 1 && (
-                  <button
-                    aria-pressed={options.local}
-                    onClick={() => configure({ ...options, local: !options.local })}
-                    title="Fit color limits to interpolated surface values"
-                  >
-                    Surface range
-                  </button>
-                )}
-                {view === "Surface" && flow && (!delta || pair) && (
-                  <button
-                    aria-pressed={options.paths}
-                    title={flow.name + " streamlines"}
-                    onClick={() => configure({ ...options, paths: !options.paths })}
-                  >
-                    <Waypoints />
-                    {flow.name} lines
-                  </button>
-                )}
-                {supportsSampling && !diagnostic && field.cellValues && (
-                  <Choice
-                    label="Sampling"
-                    value={method}
-                    choices={{
-                      ...(quadratic ? { quadratic: "Quadratic · by material" } : {}),
-                      material: "By material",
-                      raw: "Raw elements",
-                      nodal: "Smooth across all",
-                    }}
-                    onChange={(value) => {
-                      setSampling(value);
-                      range(false);
-                      logarithm(false);
-                    }}
-                  />
-                )}
-                {supportsSampling && delta && !pair && rawField?.cellValues && <p>Subtract compares nodal averages.</p>}
-                {view === "Slice" && (
-                  <>
-                    <label>
-                      Three planes
-                      <input
-                        type="checkbox"
-                        checked={options.cross}
-                        disabled={!!options.normal}
-                        onChange={(e) => configure({ ...options, cross: e.target.checked })}
-                      />
-                    </label>
-                    {field.vectors && (
-                      <Choice
-                        label="Direction arrows"
-                        value={String(options.arrows)}
-                        choices={{ 0: "Off", 6: "Sparse", 12: "Normal", 18: "Dense" }}
-                        onChange={(v) => configure({ ...options, arrows: +v })}
-                      />
-                    )}
-                  </>
-                )}
-                {!boxed && ["Slice", "Clip"].includes(view) && (
-                  <PlaneControl
-                    normal={options.normal}
-                    set={(normal) => configure({ ...options, normal, cross: false })}
-                  />
-                )}
-                {["Slice", "Clip"].includes(view) && (
-                  <>
-                    {view === "Slice" && (
-                      <label className="check">
-                        Transparent solids
-                        <input
-                          type="checkbox"
-                          checked={!!options.ghost}
-                          onChange={(event) => configure({ ...options, ghost: event.target.checked })}
-                        />
-                      </label>
-                    )}
-                    <label>
-                      Mesh overlay
-                      <input
-                        type="checkbox"
-                        checked={options.overlay}
-                        onChange={(e) => configure({ ...options, overlay: e.target.checked })}
-                      />
-                    </label>
-                  </>
-                )}
-                {min > 0 && !signed && (
-                  <label>
-                    Log colors
-                    <input type="checkbox" checked={useLog} disabled={!!extent && extent[0]<=0} onChange={(e) => logarithm(e.target.checked)} />
-                  </label>
-                )}
-              </div>
-            </div>
-          )}
-          {warning && (
-            <div role="alert">
-              {warning}
-              {(error || !backgroundError) && meshLimit(warning) && (
-                <button
-                  className="fit-mesh"
-                  title="Try coarser spacing and intervals. Review the mesh before solving."
-                  onClick={() => calculate(false, { fit: true })}
-                >
-                  Fit mesh to budget
-                </button>
-              )}
-            </div>
-          )}
-          {!warning && !mesh?.resources?.warning && issues.length > 0 && mode !== "Geometry" && mode !== "Study" && mode !== "Results" && (
-            <div role="status" className="model-warning">
-              {issues[0].message}
-            </div>
-          )}
-          <div
-            ref={canvas}
-            className="v-canvas"
-            onPointerDownCapture={e => {
-              if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !["Clip","Slice"].includes(view) || !(e.target as Element).closest(".plots3")) return;
-              e.stopPropagation();
-              const el = e.currentTarget;
-              el.setPointerCapture(e.pointerId);
-              const start = e.clientY;
-              const n = options.normal ?? [0,1,2].map(i=>Number(i===axis));
-              const elevation = Math.asin(Math.max(-1,Math.min(1,n[2])));
-              const azimuth = Math.atan2(n[1],n[0]);
-              el.onpointermove = event => {
-                if (event.pointerId !== e.pointerId) return;
-                if (e.altKey) {
-                  const az = azimuth+(event.clientX-e.clientX)*2*Math.PI/el.clientWidth;
-                  const tilt = Math.max(-Math.PI/2,Math.min(Math.PI/2,elevation+(start-event.clientY)*Math.PI/el.clientHeight));
-                  configure({...options, cross:false, normal:[Math.cos(az)*Math.cos(tilt),Math.sin(az)*Math.cos(tilt),Math.sin(tilt)]});
-                } else move(Math.max(view === "Clip" ? .001 : 0, Math.min(1, position + (start-event.clientY)/el.clientHeight)));
-              };
-              el.onlostpointercapture = () => {el.onpointermove=null;el.onlostpointercapture=null;};
-            }}
-            data-help={
-              areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
-              mode==="Physics"&&!wave&&!scattering&&!p.equations&&!boundaries?"Right-click a solid or a domain face to assign a boundary condition.":
-              view !== "Solids"
-                ? placingProbe ? "Click to place a point or drag a line for a profile. Escape cancels." : !boxed && ["Slice","Clip"].includes(view) ? "Shift-drag to move the plane. Option-drag (Alt on Windows) to rotate it." : undefined
-                : boundaries
-                  ? faceMode === "triangles"
-                    ? "Click a triangle. Shift-click to add or remove triangles."
-                    : faceMode === "flat"
-                      ? "Click a flat face in the model."
-                      : faceMode === "surface"
-                        ? "The highlighted surface follows the solid when you remesh."
-                        : "Choose how much of the region to select."
-                  : mode === "Materials"
-                    ? "Select a solid to assign a material. Drag to orbit and scroll to zoom."
-                    : mode === "Geometry"
-                      ? current
-                        ? current.kind === "box" && !current.angle
-                          ? "Drag an arrow to move. Command-drag a face to resize (Ctrl on Windows or Linux). Shift-drag a face to add a pad."
-                          : "Drag an arrow to move. Command-click for Scale handles (Ctrl on Windows or Linux)."
-                        : "Shift-click two layers to combine them. Drag to orbit and scroll to zoom."
-                      : undefined
-            }
-          >
-            {!webgl ? (
-              <p>Enable WebGL 2 for 3D rendering. Solves and exports remain available.</p>
-            ) : cad ? (
-              <Cad
-                p={draft}
-                r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
-                mode={mode}
-                selected={selected}
-                hidden={hidden}
-                light={light}
-                tool={tool}
-                snap={snap}
-                rig={rig}
-                appearance={appearance}
-                measuring={measuring&&mode==="Geometry"}
-                assign={(target,x,y)=>assignSurface({target,x:Math.max(0,Math.min(x,innerWidth-220)),y:Math.max(0,Math.min(y,innerHeight-172))})}
-                presentation={mode==="Geometry" && presentation}
-                grid={gridVisible && !(mode==="Geometry" && presentation)}
-                frame={options.frame}
-                contact={activeContact}
-                scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
-                method={faceMode}
-                choose={choose}
-                editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
-                insert={body => {
-                  if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
-                }}
-                commit={(i, s) => edit((d) => (d.items[i] = s), i)}
-                menu={(id, x, y) => {
-                  choose(id);
-                  menu([Math.min(x, innerWidth - 190), Math.min(y, innerHeight - 175)]);
-                }}
-                mark={boundaries && (faceMode === "flat" || faceMode === "triangles") ? mark : undefined}
-              />
-            ) : figure ? (
-              <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
-                {otherPlot && swipe && <Swipe/>}
-                {view==="Streamlines" && result && field && !otherPlot
-                  ? <FlowScene rig={rig} figure={figure} data={result} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
-                  : <div>
-                  {otherPlot && <strong>#{runId}</strong>}
-                  <SceneView
-                    fig={figure}
-                    rig={rig}
-                    interaction={viewing?{
-                      region:point=>{
-                        if(!result)return "";
-                        const hit=locate(result,point);
-                        return hit?layers[result.labels[hit.cell]-1]?.name??"Background":"";
-                      },
-                      outline:inspectionLine,
-                      move:(i,point)=>setProbes(old=>old.map((v,k)=>i===k?point:v)),
-                      draw:areaTool ? (a,b,done)=>{
-                        outline(a===b?null:[a,b]);
-                        if(done){selectArea(false);openDrawer("Integrals")}
-                      }:placingProbe?(a,b,done)=>{
-                        if(!done){traceSegment(a===b?[]:[a,b]);return}
-                        traceSegment([]);
-                        if(Math.hypot(...a.map((v,k)=>v-b[k]))<Math.max(...p.size)*.002)inspect(b);
-                        else {openDrawer("Profile");setPlacingProbe(false);setProbes(old=>[...old,a,b].slice(-12))}
-                        toggleLeft(true);
-                      }:undefined,
-                    }:undefined}
-                    click={({ x, y, z, data }) => {
-                      if(viewing && result && !placingProbe && !areaTool && data?.type!=="lines"){
-                        const hit=locate(result,[x,y,z]);
-                        if(hit){
-                          const id=result.labels[hit.cell];
-                          changeSavedRegion({run:runId,region:id});
-                          if(drawer!=="Probes")openDrawer("Integrals");
-                        }
-                        return;
-                      }
-                      if (mode === "Mesh" && typeof data?.meta === "number") {
-                        choose(data.meta);
-                        return;
-                      }
-                      if (
-                        viewing && placingProbe &&
-                        typeof z === "number" &&
-                        [x, y, z].every(Number.isFinite) &&
-                        data?.type !== "lines"
-                      ) {
-                        inspect([x, y, z]);
-                        toggleLeft(true);
-                      }
-                    }}
-                  />
-                </div>}
-                {linked && <SectionMap domain={p.size} figure={figure} axis={axis} normal={options.normal}
-                  probes={probes} place={placingProbe ? point=>{inspect(point);toggleLeft(true);} : undefined}
-                  overlay={options.overlay} contours={isolines} log={useLog}/>}
-                {otherPlot && (
-                  <div>
-                    <strong>#{refId}</strong>
-                    <SceneView comparison
-                      fig={otherPlot}
-                      rig={rig}
-                      click={({ x, y, z, data }) => {
-                        if (placingProbe && typeof z === "number" && [x, y, z].every(Number.isFinite) && data?.type !== "lines") {
-                          inspect([x, y, z]);
-                          toggleLeft(true);
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p>
-                {error
-                  ? "Adjust the model to rebuild the mesh."
-                  : stage ||
-                    (mode === "Results" && !run ? "Choose Solve to compute the first solution." : "Updating geometry")}
-              </p>
-            )}
-            {viewing && !boxed && (view==="Clip" || view==="Slice") && <button className="plane-grip"
-              aria-label="Drag cutting plane" data-help="Drag vertically to move the plane. Use the arrow keys for fine steps."
-              style={{top:(85-position*65)+"%"}}
-              onKeyDown={e=>{
-                if(e.key==="ArrowUp"||e.key==="ArrowDown")move(Math.max(.001,Math.min(1,position+(e.key==="ArrowUp"?.001:-.001))));
-              }}
-              onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-              onPointerMove={e=>{
-                if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
-                const rect=e.currentTarget.parentElement!.getBoundingClientRect();
-                move(Math.max(view==="Clip"?.001:0,Math.min(1,(.85-(e.clientY-rect.top)/rect.height)/.65)));
-              }}>↕</button>}
-            {viewing && field && figure && <ScaleRange key={fieldIndex}
-              values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
-              reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette}
-              unit={field.unit} log={useLog} reset={()=>range(false)} manual={manual}
-              set={([a,b])=>{range(true);lower(a);upper(b);}}/>}
-            {(figure || cad) && webgl && (
-              <>
-                {viewing && (view === "Surface" || view === "Streamlines") && (
-                  <div className="view-corner result-caption">
-                    <span>
-                      {view === "Surface"
-                        ? field.corner
-                          ? "Fitted faces · " + field.unit
-                          : "Interpolated on boundary"
-                        : options.animate ? "Direction markers · illustrative speed" : "Interpolated trajectories"}
-                    </span>
-                  </div>
-                )}
-                <div className="view-cameras">
-                  {cameraButtons.map((key) => (
-                    <button
-                      key={key}
-                      aria-label={key === "iso" ? "Reset isometric view" : "Look along " + key}
-                      onClick={() => rig.focus(key)}
-                    >
-                      {key === "iso" ? <Orbit /> : key.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-                <div className="view-actions">
-                  {(!hasTools||presentation) && focusButton}
-                  {mode==="Geometry" && <button aria-label="Presentation view" aria-pressed={presentation}
-                    data-help="Orbit and export shaded geometry without handles, edges or axes. Switch off to edit."
-                    onClick={()=>{measure(false);present(!presentation)}}><Aperture/></button>}
-                  <button
-                    disabled={mode==="Geometry" && presentation}
-                    aria-label="Axes and grid"
-                    aria-pressed={gridVisible}
-                    onClick={() => mode === "Geometry" ? setDesignGrid(!gridVisible) : configure({ ...options, [viewing?"resultGrid":"grid"]: !gridVisible })}
-                  >
-                    <Grid3X3 />
-                  </button>
-                  <button
-                    disabled={mode==="Geometry" && presentation}
-                    aria-label="Domain frame"
-                    aria-pressed={options.frame}
-                    onClick={() => configure({ ...options, frame: !options.frame })}
-                  >
-                    <Scan />
-                  </button>
-                  <button
-                    aria-label="Download plot as PNG"
-                    onClick={async () => {
-                      const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
-                      if (design) {
-                        const a = document.createElement("a");
-                        a.href = captureScene(design,appearance.paper?3000:2160).toDataURL();
-                        a.download = p.name + ".png";
-                        a.click();
-                        return;
-                      }
-                      if (figure)
-                        try {
-                          const plot = new Image();
-                          plot.src = await captureVolume(3600,2520,light);
-                          await plot.decode();
-                          const sheet = document.createElement("canvas");
-                          sheet.width = 3600;
-                          sheet.height = 2700;
-                          const pen = sheet.getContext("2d")!;
-                          pen.fillStyle = light ? "#ffffff" : "#101a28";
-                          pen.fillRect(0, 0, sheet.width, sheet.height);
-                          pen.scale(2, 2);
-                          pen.fillStyle = light ? "#152535" : "#e0eaf8";
-                          pen.font = "600 30px system-ui";
-                          pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
-                          pen.font = "22px system-ui";
-                          pen.fillStyle = light ? "#435972" : "#a8c6df";
-                          const quantity = viewing ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
-                          const extra =
-                            view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
-                          pen.fillText(
-                            (p.equations ? "Custom equations" : physicsChoices[activePhysics(p)]) +
-                              "  ·  " +
-                              quantity +
-                              extra,
-                            42,
-                            85,
-                            1650,
-                          );
-                          pen.drawImage(plot, 0, 90, 1800, 1260);
-                          const anchor = document.createElement("a");
-                          anchor.href = sheet.toDataURL("image/png");
-                          anchor.download = p.name + "-" + view + ".png";
-                          anchor.click();
-                        } catch {
-                          fail("Could not export this plot.");
-                        }
-                    }}
-                  >
-                    <Camera />
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-          {viewing && run?.data.timeline && (timeline ?
-            <Timeline key={run.id} volume duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
-            <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns</small>)}
-          <div className="v-controls" hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines" && seeded) && !expanded)}>
-            {expanded && viewing && (
-              <Options
-                label="3D field"
-                value={fieldIndex}
-                onPick={(nextValue) => {
-                  pick(+nextValue);
-                  range(false);
-                  logarithm(false);
-                }}
-              >
-                {result!.fields.map((f, i) => (
-                  <option key={i} value={i} disabled={view === "Streamlines" && !f.vectors}>
-                    {f.name} · {f.unit}
-                  </option>
-                ))}
-              </Options>
-            )}
-            {view === "Mesh" &&
-              (p.items.length ? ["Full mesh", "Solids", "Section"] : ["Full mesh", "Section"]).map((name) => (
-                <button
-                  key={name}
-                  aria-pressed={meshView === name}
-                  onClick={() => setMeshView(name)}
-                >
-                  {name}
-                </button>
-              ))}
-            {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
-              data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
-              onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
-            {(!boxed && ["Slice", "Clip"].includes(view) || (view==="Streamlines" && !seeded) || (view === "Mesh" && meshView === "Section")) && (
-              <>
-                {axes.map((a, i) => (
-                  <button
-                    aria-pressed={!cutNormal && axis === i}
-                    key={a}
-                    onClick={() => {
-                      orient(i);
-                      configure({ ...options, normal: undefined });
-                    }}
-                  >
-                    {a.toUpperCase()}
-                  </button>
-                ))}
-                <input
-                  aria-label="Plane position"
-                  data-help="Move the section along the selected normal, or Shift-drag up and down in the viewport."
-                  type="range"
-                  min={view === "Clip" || view === "Mesh" ? 1 : 0}
-                  max={1000}
-                  value={sample}
-                  onChange={(e) => move(+e.target.value / 1000)}
-                />
-                <span>
-                  {numeric(
-                    (sample / 1000 - 0.5) *
-                      (cutNormal ? cutNormal.reduce((sum, n, i) => sum + Math.abs(n) * p.size[i], 0) : p.size[axis]),
-                  )}{" "}
-                  µm
-                </span>
-              </>
-            )}
-            {["Isosurface", "Volume"].includes(view) && field && (
-              <>
-                <span>Level</span>
-                <input
-                  aria-label="Threshold"
-                  type="range"
-                  min={0.01}
-                  max={0.99}
-                  step={0.01}
-                  value={level}
-                  onChange={(e) => threshold(+e.target.value)}
-                />
-                <span>
-                  {numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
-                </span>
-                {above && <output data-help="Volume at or above the isosurface, using linear interpolation inside each displayed tetrahedron.">
-                  {numeric(above.volume,4)} µm³ · {numeric(above.percent,4)}%
-                </output>}
-              </>
-            )}
-          </div>
-          {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
-            panels={{
-              "Time history":trace && timeline && <section>
-                <div className="spread">
-                  <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} K</span>
-                  <button onClick={()=>download(["time_ns,temperature_K",...trace.map(([t],i)=>[i*timeline.duration/lastFrame,t].join(","))].join("\n"),"temperature-history.csv")}>Export trace</button>
-                </div>
-                <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit="K" seek={seek}/>
-              </section>,
-              Probes:<section className="measure3">
-                        {field && <ProbeInput key={"probe-"+run.id} size={p.size} add={inspect} />}
-                        {field &&
-                          probes.map((probe, i) => (
-                            <div className="v-probe" key={i}>
-                              <div className="spread">
-                                <span className="probe-id">{i + 1}</span>
-                                <code>{probe.map((v) => numeric(v, 4)).join(", ")} µm</code>
-                                <button
-                                  aria-label={"Remove probe " + (i + 1)}
-                                  onClick={() => setProbes(probes.filter((_, k) => k !== i))}
-                                >
-                                  ×
-                                </button>
-                              </div>
-                              <strong>
-                                {numeric(interpolate(result, field.values, probe, field.corner), 6)} {field.unit}
-                                {reference && companion && (
-                                  <small>
-                                    {" "}
-                                    · Ref{" "}
-                                    {numeric(
-                                      interpolate(reference.data, companion.values, probe, companion.corner),
-                                      6,
-                                    )}{" "}
-                                    {companion.unit}
-                                  </small>
-                                )}
-                              </strong>
-                            </div>
-                          ))}
-                        {probes.length === 2 && <div className="metric">Distance
-                          <b>{numeric(Math.hypot(...probes[0].map((x,i) => x-probes[1][i])))} µm</b></div>}
-              </section>,
-              Profile:probes.length>1 && <Profile points={probes} r={result} field={field}/>,
-              Integrals:<section className="measure3">
-                        {sliceTotal && field && <Group name="Full slice" help="The mean uses the displayed triangle samples. Signed flux uses cell vectors dotted with the positive plane normal.">
-                          <div className="metric">Area <b>{numeric(sliceTotal.area)} µm²</b></div>
-                          <div className="metric">Mean <b>{sliceTotal.area ? formatQuantity(sliceTotal.integral / sliceTotal.area, field.unit, 5) : "—"}</b></div>
-                          <div className="metric">Integral <b>{formatIntegral(sliceTotal.integral, field.unit, 2)}</b></div>
-                          {sliceTotal.flux !== undefined && <div className="metric">Signed flux
-                            <b>{formatIntegral(sliceTotal.flux, field.unit, 2)}</b>
-                          </div>}
-                        </Group>}
-                        {areaSelection && field && <Group name="Slice region" help="Area and integral over the selected rectangle clipped to the displayed slice.">
-                          <div className="metric">Area <b>{numeric(areaSelection.area)} µm²</b></div>
-                          <div className="metric">Mean <b>{areaSelection.area?numeric(areaSelection.average):"—"} {field.unit}</b></div>
-                          <div className="metric">Integral <b>{numeric(areaSelection.integral)} {field.unit} · µm²</b></div>
-                          <button onClick={()=>outline(null)}>Clear region</button>
-                        </Group>}
-                        {field && <Integrals key={"integrals-"+run.id} p={p} r={result} field={field} region={region}
-                          select={region=>changeSavedRegion({run:run.id,region})} />}
-              </section>
-            }}/>}
-        </section>
+        {docked && dock}
       </section>
+      </div>
+      {parameterDialog && <ParameterDialog model={draft} initial={selected} busy={solving}
+        close={() => showParameters(false)} apply={next => replace(next)}/>}
+      {assembly && <Assembly project={draft} append={(next,preview)=>{replace(next,-1,true,preview);showAssembly(false)}} history={edits.past} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
       {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
         onPointerDown={e=>e.stopPropagation()}>
@@ -2752,40 +1531,56 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
           <button onClick={() => hide(p.items.map((_, j) => j).filter((j) => j !== selected))}>Isolate</button>
         </div>
       )}
-      {library && (
-        <Modal heading="3D examples" close={() => browse(false)}>
-          <Gallery
-            catalog={volumeCatalog}
-            note="Replaces current model and results"
-            open={(name) => {
-              load(preset(name));
-              orient(2);
-              move(0.5);
-              browse(false);
-            }}
-          />
-        </Modal>
-      )}
       {keymap&&<Commands close={()=>commands(false)} actions={{
+        "Model tree": () => showTree(true),
         ...Object.fromEntries(modes.filter(m=>m!==mode&&(m!=="Results"||runs.length)).map(m=>[m,()=>go(m)])),
         ...Object.fromEntries(Object.keys(kinds).map(k=>["Add "+k,()=>create(k as Body["kind"])])),
+        "Parameters": () => showParameters(true),
+        ...(mode==="Geometry" && selected>=0 ? assignmentCommands(draft,multi>=0?[selected,multi]:[selected],(reference,study)=>{
+          edit(d=>assignVolume(d,multi>=0?[selected,multi]:[selected],reference,study));
+        }) : {}),
+        "Checks": () => inspector.current?.("Checks"),
+        "Diagnostics": () => panel("Diagnostics"),
+        "Console": () => panel("Console"),
+        "Queue configuration": () => {activity.queue(items=>[...items,structuredClone(draft)]);panel("Queue")},
+        "Toggle model panel": () => toggleLeft(!left),
+        ...Object.fromEntries(draft.items.map((item,index) => ["Select · " + item.name + " · " + (index+1), () => {
+          go("Geometry"); toggleLeft(true); select(index); changeTool("translate");
+        }])),
+        ...Object.fromEntries((runs.find(r => r.id === runId) ?? runs[0])?.data.fields.map((field,index) => [
+          "Field · " + field.name + " · " + (index+1), () => {
+            go("Results"); pick(index);
+          }
+        ]) ?? []),
         "Reset isometric view":()=>rig.focus("iso"),
         "Measure distance, angle or area":()=>{go("Geometry");present(false);measure(true)},
         "Presentation view":()=>{go("Geometry");measure(false);present(true)},
         ...(current?.op==="layer"&&mode==="Geometry"&&p.items.length<24&&(!p.items[selected+1]||p.items[selected+1].op==="layer")?{"Create array":()=>openArray(true)}:{}),
       }}/>}
       <StudioFooter
+        activity={{tab,open:panel,count:activity.jobs.length,running:!!activity.stage,issue:!!failure||!!activity.queueError||diagnostics.length>0}}
+        notice={tab==="Diagnostics" && !meshLimit(warning) ? undefined : warning || (!mesh?.resources?.warning && mode !== "Geometry" && mode !== "Study" && mode !== "Results"
+          ? issues[0]?.message : undefined)}
+        noticeHelp={meshLimit(warning) && budgetHelp(warning)}
+        noticeAction={failure?.advice && !meshLimit(warning) && tab!=="Diagnostics" ? (
+          <button onClick={()=>panel("Diagnostics")}>How to fix</button>
+        ) : warning && (error || !backgroundError) && meshLimit(warning) && (
+          <button
+            title="Try coarser spacing and intervals. Review the mesh before solving."
+            onClick={() => calculate(false, { fit: true })}
+          >
+            Fit mesh to budget
+          </button>
+        )}
         mode={mode}
         kind={modelKind}
-        status={stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
-        busy={!!stage}
+        status={stage || activity.stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
+        busy={!!stage||!!activity.stage}
         issue={!!warning}
-        detail={stage || warning || (stale ? "This saved result uses a different model. Counts describe the displayed run." : undefined)}
-        mesh={result}
-        elements="tetrahedra"
+        detail={stage || (stale ? "This saved result uses a different model." : undefined)}
         idle={
           mode === "Materials"
-            ? "Colors show material assignments. Edit properties in the material library."
+            ? "Select a region to edit its material. Shared values update every region using that material."
             : mode === "Physics" && scattering
               ? "Plane wave with absorbing layers on all six sides."
               : view === "Solids"
@@ -2794,76 +1589,9 @@ export function VolumeStudio({ initial }: { initial?: { model: Volume; state: Vo
                   ? "Select a region to highlight it in Elements."
                   : undefined
         }
-      />
-    </div>
-  );
-}
-
-function FarPattern({
-  rows,
-  angles,
-  elliptical,
-}: {
-  elliptical: boolean;
-  angles?: Vec;
-  rows: NonNullable<VolumeResult["farField"]>;
-}) {
-  const [a, e] = (angles ?? [0, 0, 0]).map((v) => (v * Math.PI) / 180);
-  const direction = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
-  const peak = Math.max(...rows.map((row) => row[3]));
-  const n = Math.sqrt(rows.length / 2);
-  return (
-    <>
-      <svg
-        role="img"
-        aria-label="Differential scattering in electric and magnetic planes"
-        viewBox="0 0 260 218"
-        style={{ width: "100%" }}
       >
-        {[30, 60, 90].map((r) => (
-          <circle key={r} cx="130" cy="109" r={r} fill="none" stroke="currentColor" opacity=".24" />
-        ))}
-        <path d="M40 109h180 M130 19v180" stroke="currentColor" opacity=".3" />
-        <g fontSize="11" fill="currentColor" textAnchor="middle">
-          <text x="237" y="113">
-            0°
-          </text>
-          <text x="19" y="113">
-            180°
-          </text>
-          <text x="130" y="13">
-            90°
-          </text>
-          <text x="130" y="213">
-            270°
-          </text>
-        </g>
-        {[0, n / 2].map((offset, i) => {
-          const pairs = Array.from({ length: n }, (_, j) => [rows[2 * n * j + offset], rows[2 * n * j + offset + n]]);
-          const points = [...pairs.map((pair) => pair[0]), ...pairs.reverse().map((pair) => pair[1])].map((row, j) => {
-            const c = Math.max(-1, Math.min(1, row[0] * direction[0] + row[1] * direction[1] + row[2] * direction[2]));
-            const radius = peak ? (90 * row[3]) / peak : 0;
-            return [130 + radius * c, 109 + (j < n ? -1 : 1) * radius * Math.sqrt(1 - c * c)].join(",");
-          });
-          return (
-            <polygon
-              key={offset}
-              points={points.join(" ")}
-              fill="none"
-              stroke={i ? "#48b6bf" : "#ad8df4"}
-              strokeWidth="2"
-            >
-              <title>{elliptical ? (i ? "90° cut" : "0° cut") : i ? "H plane" : "E plane"}</title>
-            </polygon>
-          );
-        })}
-      </svg>
-      <p>
-        <span style={{ color: "#ad8df4" }}>{elliptical ? "0° cut" : "E plane"}</span> ·{" "}
-        <span style={{ color: "#48b6bf" }}>{elliptical ? "90° cut" : "H plane"}</span> · 0° forward
-        <br />
-        Outer ring {numeric(peak, 4)} µm²/sr
-      </p>
-    </>
+        {!docked && dock}
+      </StudioFooter>
+    </div>
   );
 }

@@ -1,0 +1,333 @@
+name: Multilayer ceramic chip capacitor
+category: Electrical
+description: Look inside a 1.6 mm chip. Eight alternating plates connect to opposite
+  end caps. Compare stored energy with the peak electric field near the plate tips.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+model:
+  project_format_version: 3
+  name: Multilayer ceramic chip capacitor
+  size_micrometers:
+  - 1800
+  - 1000
+  - 1000
+  grid:
+  - 28
+  - 10
+  - 26
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Ceramic
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 1400
+    - 800
+    - 800
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 900
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Left cap
+    center_micrometers:
+    - -750
+    - 0
+    - 0
+    size_micrometers:
+    - 100
+    - 800
+    - 800
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Left foil 1
+    center_micrometers:
+    - -100
+    - 0
+    - -315
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Left foil 2
+    center_micrometers:
+    - -100
+    - 0
+    - -135
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Left foil 3
+    center_micrometers:
+    - -100
+    - 0
+    - 45
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Left foil 4
+    center_micrometers:
+    - -100
+    - 0
+    - 225
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Right cap
+    center_micrometers:
+    - 750
+    - 0
+    - 0
+    size_micrometers:
+    - 100
+    - 800
+    - 800
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Right foil 1
+    center_micrometers:
+    - 100
+    - 0
+    - -225
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Right foil 2
+    center_micrometers:
+    - 100
+    - 0
+    - -45
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Right foil 3
+    center_micrometers:
+    - 100
+    - 0
+    - 135
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Right foil 4
+    center_micrometers:
+    - 100
+    - 0
+    - 315
+    size_micrometers:
+    - 1200
+    - 680
+    - 20
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 1
+      electrical_conductivity: 50
+    points: []
+  voltage: 5
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Left cap
+      surface: true
+    ground:
+      body: Right cap
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 257
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.28
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: z
+      zoom: 1.22
+      opacity: 0.17
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Capacitance (pF)
+    expected: 680.91
+    tolerance: 1
+  - name: Stored energy (J)
+    expected: 8.51e-09
+    tolerance: 1.0e-11
+studies:
+- id: ceramic-bias
+  hint: Double the voltage and compare the change in energy and peak field. The model
+    uses a linear ceramic dielectric.
+  order: 72
+  plan:
+    version: 1
+    title: Chip capacitor bias
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 1
+      high: 7
+      count: 7
+      spacing: Linear
+    metric: Stored energy (J)
+    monitors:
+    - Peak electric field (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Potential
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: voltage
+      y: Peak electric field (V/m)
+    layout: Grid
+thumbnail_motion: rotate

@@ -1,0 +1,169 @@
+name: Self-heating microbridge
+category: Coupled
+description: Drive a narrow resistive neck and test how self-heating changes the power.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "Temperature"
+model:
+  project_format_version: 3
+  name: Self-heating microbridge
+  size_micrometers:
+  - 4
+  - 3
+  - 2
+  grid:
+  - 24
+  - 18
+  - 16
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.001
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Neck
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 1
+    - 0.5
+    - 0.4
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 250
+    points: []
+  - kind: box
+    name: Left pad
+    center_micrometers:
+    - -1.25
+    - 0
+    - 0
+    size_micrometers:
+    - 1.5
+    - 2
+    - 0.4
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 250
+    points: []
+  - kind: box
+    name: Right pad
+    center_micrometers:
+    - 1.25
+    - 0
+    - 0
+    size_micrometers:
+    - 1.5
+    - 2
+    - 0.4
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 250
+    points: []
+  voltage: 3
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  feedback: 0.0039
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 92
+new: false
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.42
+      field: Temperature
+      display: Surface
+      axis: 2
+      position: 0.5
+      palette: Thermal
+      direction: [0.54, -1, 0.87]
+      up: z
+      zoom: 1.35
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: bridge-map
+  hint: Compare hot spots and power across five neck widths and five bias voltages.
+  order: 2
+  plan:
+    version: 1
+    title: Microbridge heating map
+    method: Design grid
+    axes:
+    - key: Neck · Y
+      low: 0.3
+      high: 0.7
+      count: 5
+      spacing: Linear
+    - key: voltage
+      low: 1
+      high: 3
+      count: 5
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors:
+    - Joule power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Neck · Y
+      y: Peak temperature (K)
+      widget: Model
+    - kind: Surface
+      x: Neck · Y
+      second: voltage
+      y: Peak temperature (K)
+    - kind: Line
+      x: Neck · Y
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: ''
+        display: Surface
+        axis: 2
+        position: 0.5
+        overlay: false
+        palette: Thermal
+    - kind: Heatmap
+      x: Neck · Y
+      y: Joule power (W)
+      second: voltage
+    layout: Grid

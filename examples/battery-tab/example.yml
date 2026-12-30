@@ -1,0 +1,202 @@
+name: Twin-weld battery tab
+category: Coupled
+description: Pass current across overlapping metal tabs joined by two weld nuggets.
+  Compare hot spots for unequal weld diameters under a 20 ms voltage pulse.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: Temperature
+model:
+  project_format_version: 3
+  name: Twin-weld battery tab
+  size_micrometers:
+  - 6000
+  - 3000
+  - 1000
+  grid:
+  - 15
+  - 9
+  - 5
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 0.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1500000
+  items:
+  - name: Copper collector
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -900
+    - 0
+    - -200
+    size_micrometers:
+    - 4200
+    - 2400
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 55000000
+      relative_permittivity: 1
+      capacity: 3450000
+    points: []
+  - name: Nickel tab
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 900
+    - 0
+    - 200
+    size_micrometers:
+    - 4200
+    - 2400
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 85
+      volumetric_heat_source: 0
+      electrical_conductivity: 14000000
+      relative_permittivity: 1
+      capacity: 3900000
+    points: []
+  - name: Upper weld
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 600
+    - 0
+    size_micrometers:
+    - 650
+    - 650
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 0
+      electrical_conductivity: 1500000
+      relative_permittivity: 1
+      capacity: 3000000
+    points: []
+    mesh_size_micrometers: 260
+  - name: Lower weld
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - -600
+    - 0
+    size_micrometers:
+    - 650
+    - 650
+    - 200
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 0
+      electrical_conductivity: 1500000
+      relative_permittivity: 1
+      capacity: 3000000
+    points: []
+    mesh_size_micrometers: 260
+  voltage: 0.06
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 20000000
+    initial: 298.15
+    steps: 12
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 232
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Inferno
+      direction:
+      - 0.65
+      - -1
+      - 0.84
+      up: z
+      zoom: 1.08
+      cross: true
+      opacity: 0.28
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Joule power (W)
+    expected: 4.7548123
+    tolerance: 0.04
+  - name: Peak over time (K)
+    expected: 305.7191759
+    tolerance: 0.6
+studies:
+- id: weld-imbalance
+  hint: Keep the lower weld at 650 µm. Vary the upper weld and find the largest pulse
+    current under a 310 K limit.
+  order: 45
+  plan:
+    version: 1
+    title: Weld diameter and current capacity
+    method: Design grid
+    axes:
+    - key: Upper weld · diameter
+      low: 350
+      high: 950
+      count: 3
+      spacing: Linear
+    - key: voltage
+      low: 0.03
+      high: 0.12
+      count: 4
+      spacing: Linear
+    metric: Terminal current (A)
+    monitors:
+    - Peak over time (K)
+    - Joule power (W)
+    goal: Maximize
+    target: 0
+    constraint: Peak over time (K)
+    direction: ≤
+    limit: 310
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Upper weld · diameter
+      y: Terminal current (A)
+      widget: Model
+    - kind: Heatmap
+      x: Upper weld · diameter
+      second: voltage
+      y: Peak over time (K)
+    - kind: Heatmap
+      x: Upper weld · diameter
+      second: voltage
+      y: Terminal current (A)
+    - kind: Heatmap
+      x: Upper weld · diameter
+      second: voltage
+      y: Joule power (W)
+    layout: Grid

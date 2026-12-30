@@ -28,6 +28,7 @@ globals().update(
             "image": "_static/bridge.png",
             "image_alt": "Temperature of a resistive neck between two pads at a bias of 3 V.",
         },
+        html_css_files=["paths.css"],
         html_theme_options={"check_switcher": False, "logo": {"image_dark": "../images/logo-dark.svg"}},
     )
 )

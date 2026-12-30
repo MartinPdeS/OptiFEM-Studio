@@ -1,0 +1,235 @@
+name: Guarded plate capacitor
+category: Electrical
+description: A square guard frame shares the sensing pad bias. Inspect fringing in
+  the gap and measure the combined capacitance of pad and guard.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+model:
+  project_format_version: 3
+  name: Guarded plate capacitor
+  size_micrometers:
+  - 5
+  - 5
+  - 2
+  grid:
+  - 32
+  - 26
+  - 12
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Sense pad
+    center_micrometers:
+    - 0
+    - 0
+    - 0.5
+    size_micrometers:
+    - 1.6
+    - 1.6
+    - 0.25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Guard 1
+    center_micrometers:
+    - 0
+    - 1.75
+    - 0.5
+    size_micrometers:
+    - 4.5
+    - 1
+    - 0.25
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Guard 2
+    center_micrometers:
+    - 0
+    - -1.75
+    - 0.5
+    size_micrometers:
+    - 4.5
+    - 1
+    - 0.25
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Guard 3
+    center_micrometers:
+    - 1.75
+    - 0
+    - 0.5
+    size_micrometers:
+    - 1
+    - 2.5
+    - 0.25
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Guard 4
+    center_micrometers:
+    - -1.75
+    - 0
+    - 0.5
+    size_micrometers:
+    - 1
+    - 2.5
+    - 0.25
+    operation: union
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Return plate
+    center_micrometers:
+    - 0
+    - 0
+    - -0.5
+    size_micrometers:
+    - 4.5
+    - 4.5
+    - 0.25
+    operation: layer
+    material:
+      refractive_index: 1.6
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Sense pad
+      surface: true
+    ground:
+      body: Return plate
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 254
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.28
+      field: Potential
+      display: Slice
+      axis: 1
+      position: 0.5
+      palette: Viridis
+      direction:
+      - 0.36
+      - -1
+      - 0.42
+      up: z
+      zoom: 1.04
+      opacity: 0.32
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Capacitance (pF)
+    expected: 0.00028346
+    tolerance: 2.0e-06
+studies:
+- id: guard-clearance
+  hint: Widen the sensing pad inside the fixed guard frame. Track combined capacitance
+    and peak electric field.
+  order: 69
+  plan:
+    version: 1
+    title: Guard clearance
+    method: Sweep
+    axes:
+    - key: Sense pad · X
+      low: 1
+      high: 2.2
+      count: 7
+      spacing: Linear
+    metric: Capacitance (pF)
+    monitors:
+    - Peak electric field (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Sense pad · X
+      y: Capacitance (pF)
+      widget: Model
+    - kind: Line
+      x: Sense pad · X
+      y: Capacitance (pF)
+    - kind: Line
+      x: Sense pad · X
+      y: Capacitance (pF)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Potential
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Sense pad · X
+      y: Peak electric field (V/m)
+    layout: Grid
+thumbnail_motion: rotate

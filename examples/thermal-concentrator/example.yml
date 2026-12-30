@@ -1,0 +1,445 @@
+name: Thermal concentrator
+category: Thermal
+description: Compare the temperature drop across the center with and without twelve
+  forked fins that split into paired branches at the outer rim.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_motion: directions
+thumbnail_caption: "Temperature"
+model:
+  project_format_version: 2
+  name: Thermal concentrator
+  width_micrometers: 6
+  height_micrometers: 3
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 10
+    thermo_optic_coefficient: 0
+    relative_permittivity: 1
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Fin 1A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.2, -0.026]
+    - [0.48, -0.071]
+    - [0.49, -0.061]
+    - [0.495, -0.023]
+    - [0.32, 0.0]
+    - [0.2, 0.0]
+    material: &conductor
+      refractive_index: 3.48
+      thermal_conductivity: 200
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Fin 1B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.2, 0.0]
+    - [0.32, 0.0]
+    - [0.495, 0.023]
+    - [0.49, 0.061]
+    - [0.48, 0.071]
+    - [0.2, 0.026]
+    material: *conductor
+  - name: Fin 2A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.18620508, 0.07748334]
+    - [0.45119219, 0.1785122]
+    - [0.45485245, 0.19217245]
+    - [0.44018257, 0.22758142]
+    - [0.27712813, 0.16]
+    - [0.17320508, 0.1]
+    material: *conductor
+  - name: Fin 2B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.17320508, 0.1]
+    - [0.27712813, 0.16]
+    - [0.41718257, 0.26741858]
+    - [0.39385245, 0.29782755]
+    - [0.38019219, 0.3014878]
+    - [0.16020508, 0.12251666]
+    material: *conductor
+  - name: Fin 3A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.12251666, 0.16020508]
+    - [0.3014878, 0.38019219]
+    - [0.29782755, 0.39385245]
+    - [0.26741858, 0.41718257]
+    - [0.16, 0.27712813]
+    - [0.1, 0.17320508]
+    material: *conductor
+  - name: Fin 3B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.1, 0.17320508]
+    - [0.16, 0.27712813]
+    - [0.22758142, 0.44018257]
+    - [0.19217245, 0.45485245]
+    - [0.1785122, 0.45119219]
+    - [0.07748334, 0.18620508]
+    material: *conductor
+  - name: Fin 4A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.026, 0.2]
+    - [0.071, 0.48]
+    - [0.061, 0.49]
+    - [0.023, 0.495]
+    - [0.0, 0.32]
+    - [0.0, 0.2]
+    material: *conductor
+  - name: Fin 4B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.0, 0.2]
+    - [0.0, 0.32]
+    - [-0.023, 0.495]
+    - [-0.061, 0.49]
+    - [-0.071, 0.48]
+    - [-0.026, 0.2]
+    material: *conductor
+  - name: Fin 5A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.07748334, 0.18620508]
+    - [-0.1785122, 0.45119219]
+    - [-0.19217245, 0.45485245]
+    - [-0.22758142, 0.44018257]
+    - [-0.16, 0.27712813]
+    - [-0.1, 0.17320508]
+    material: *conductor
+  - name: Fin 5B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.1, 0.17320508]
+    - [-0.16, 0.27712813]
+    - [-0.26741858, 0.41718257]
+    - [-0.29782755, 0.39385245]
+    - [-0.3014878, 0.38019219]
+    - [-0.12251666, 0.16020508]
+    material: *conductor
+  - name: Fin 6A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.16020508, 0.12251666]
+    - [-0.38019219, 0.3014878]
+    - [-0.39385245, 0.29782755]
+    - [-0.41718257, 0.26741858]
+    - [-0.27712813, 0.16]
+    - [-0.17320508, 0.1]
+    material: *conductor
+  - name: Fin 6B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.17320508, 0.1]
+    - [-0.27712813, 0.16]
+    - [-0.44018257, 0.22758142]
+    - [-0.45485245, 0.19217245]
+    - [-0.45119219, 0.1785122]
+    - [-0.18620508, 0.07748334]
+    material: *conductor
+  - name: Fin 7A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.2, 0.026]
+    - [-0.48, 0.071]
+    - [-0.49, 0.061]
+    - [-0.495, 0.023]
+    - [-0.32, 0.0]
+    - [-0.2, 0.0]
+    material: *conductor
+  - name: Fin 7B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.2, 0.0]
+    - [-0.32, 0.0]
+    - [-0.495, -0.023]
+    - [-0.49, -0.061]
+    - [-0.48, -0.071]
+    - [-0.2, -0.026]
+    material: *conductor
+  - name: Fin 8A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.18620508, -0.07748334]
+    - [-0.45119219, -0.1785122]
+    - [-0.45485245, -0.19217245]
+    - [-0.44018257, -0.22758142]
+    - [-0.27712813, -0.16]
+    - [-0.17320508, -0.1]
+    material: *conductor
+  - name: Fin 8B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.17320508, -0.1]
+    - [-0.27712813, -0.16]
+    - [-0.41718257, -0.26741858]
+    - [-0.39385245, -0.29782755]
+    - [-0.38019219, -0.3014878]
+    - [-0.16020508, -0.12251666]
+    material: *conductor
+  - name: Fin 9A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.12251666, -0.16020508]
+    - [-0.3014878, -0.38019219]
+    - [-0.29782755, -0.39385245]
+    - [-0.26741858, -0.41718257]
+    - [-0.16, -0.27712813]
+    - [-0.1, -0.17320508]
+    material: *conductor
+  - name: Fin 9B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.1, -0.17320508]
+    - [-0.16, -0.27712813]
+    - [-0.22758142, -0.44018257]
+    - [-0.19217245, -0.45485245]
+    - [-0.1785122, -0.45119219]
+    - [-0.07748334, -0.18620508]
+    material: *conductor
+  - name: Fin 10A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [-0.026, -0.2]
+    - [-0.071, -0.48]
+    - [-0.061, -0.49]
+    - [-0.023, -0.495]
+    - [0.0, -0.32]
+    - [0.0, -0.2]
+    material: *conductor
+  - name: Fin 10B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.0, -0.2]
+    - [0.0, -0.32]
+    - [0.023, -0.495]
+    - [0.061, -0.49]
+    - [0.071, -0.48]
+    - [0.026, -0.2]
+    material: *conductor
+  - name: Fin 11A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.07748334, -0.18620508]
+    - [0.1785122, -0.45119219]
+    - [0.19217245, -0.45485245]
+    - [0.22758142, -0.44018257]
+    - [0.16, -0.27712813]
+    - [0.1, -0.17320508]
+    material: *conductor
+  - name: Fin 11B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.1, -0.17320508]
+    - [0.16, -0.27712813]
+    - [0.26741858, -0.41718257]
+    - [0.29782755, -0.39385245]
+    - [0.3014878, -0.38019219]
+    - [0.12251666, -0.16020508]
+    material: *conductor
+  - name: Fin 12A
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.16020508, -0.12251666]
+    - [0.38019219, -0.3014878]
+    - [0.39385245, -0.29782755]
+    - [0.41718257, -0.26741858]
+    - [0.27712813, -0.16]
+    - [0.17320508, -0.1]
+    material: *conductor
+  - name: Fin 12B
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 2.4
+    height_micrometers: 2.4
+    points:
+    - [0.17320508, -0.1]
+    - [0.27712813, -0.16]
+    - [0.44018257, -0.22758142]
+    - [0.45485245, -0.19217245]
+    - [0.45119219, -0.1785122]
+    - [0.18620508, -0.07748334]
+    material: *conductor
+  physics:
+    optical: false
+    electric: 'off'
+    heat: true
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: fixed
+      value: 353.15
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 128
+    order: 2
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+schema_version: 2
+catalog_order: 12
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.22
+      field: Temperature
+      display: Map
+      palette: Auto
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies: []

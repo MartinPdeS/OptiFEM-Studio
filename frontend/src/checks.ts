@@ -1,9 +1,10 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import type { Project, Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
 import { validate, type Issue } from "./project3";
 import { checkEquations } from "./equations";
 
-export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean };
+export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; resolveGap?: boolean; refinement?: boolean };
 export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
   const findings: Finding[] = [];
   if (model.format === 3) {
@@ -14,7 +15,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
   } else {
     const { heat, optical, electric } = model.physics;
     if (!model.equations) {
-      if (!heat && !optical && electric === "off")
+      if (!model.flow && !heat && !optical && electric === "off")
         findings.push({ mode: "Physics", message: "Add at least one field.", severity: "Error" });
       if (heat && !model.transient && !model.bc.heat.some((c) => c.type === "fixed" || (c.type === "film" && c.value > 0)))
         findings.push({
@@ -44,6 +45,34 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
         findings.push({ mode: "Materials", item, message: "Check properties of " + s.name + ".", severity: "Error" });
     });
   }
+  // Measure only opposing faces with overlap in every transverse axis.
+  // A Boolean operand or a rotated solid invalidates the box calculation.
+  const canSize = model.format === 2
+    ? !model.layerGrading && !model.adaptiveMesh && (model.featureResolution ?? 1) === 1
+    : !model.featureSizing && !model.bisections && !["wave","scattering"].includes(model.physics) &&
+      !Object.values(model.contacts ?? {}).some(c => typeof c === "object" && "meshId" in c);
+  if (canSize && model.items.every(item => item.op === "layer")) {
+    const boxes = model.format === 2
+      ? model.items.filter(s=>s.kind==="rectangle" && !s.refinement).map(s=>({name:s.name,center:[s.x,s.y],size:[s.w,s.h]}))
+      : model.items.filter(s=>s.kind==="box" && !s.angle && !s.meshSize);
+    let narrowest = Infinity;
+    let message = "";
+    boxes.forEach((a,i) => {
+      for (const b of boxes.slice(i+1)) {
+        const gaps = a.center.map((v,k) => Math.abs(v-b.center[k])-(a.size[k]+b.size[k])/2);
+        const axis = gaps.findIndex(g=>g>0);
+        if (axis<0 || gaps.some((gap,k)=>k!==axis && gap>=0)) continue;
+        const spacing = model.format===2 ? Math.max(model.w,model.h)/model.study.res : model.size[axis]/model.grid[axis];
+        const gap = gaps[axis];
+        if (gap > 1e-10*spacing && gap < spacing && gap < narrowest) {
+          narrowest = gap;
+          message = a.name + " and " + b.name + " have a face separation of " +
+            +(gap*1000).toPrecision(4) + " nm, below the base spacing along " + "XYZ"[axis] + ".";
+        }
+      }
+    });
+    if (message) findings.push({mode:"Mesh", severity:"Tip", message, resolveGap:true});
+  }
   if (!model.equations) {
     const n = Math.max(model.bg.n, ...model.items.map((s) => s.mat.n));
     const samples =
@@ -54,7 +83,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
         : ["wave", "scattering"].includes(model.physics)
           ? model.wavelength / n / Math.max(...model.size.map((v, i) => v / model.grid[i]))
           : Infinity;
-    const solvedSteps = mesh && "volumes" in mesh && mesh.ports
+    const solvedSteps = mesh && "volumes" in mesh && (mesh.ports || mesh.modal)
       ? mesh.metrics.find(([name]) => name === "Min. steps / λ")?.[1] : undefined;
     if (solvedSteps !== undefined && solvedSteps < 8)
       findings.push({ mode: "Mesh", severity: "Warning",
@@ -79,14 +108,14 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
     } catch (e) {
       findings.push({ mode: "Physics", message: (e as Error).message, severity: "Error" });
     }
-  if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < 0.1) : mesh.quality.minimum < 0.1))
-    findings.push({ mode: "Mesh", message: "Element quality below 0.1. Inspect the grid.", severity: "Warning" });
+  if (mesh && (Array.isArray(mesh.quality) ? mesh.quality.some((q) => q < studyLimits.poorQuality) : mesh.quality.minimum < studyLimits.poorQuality))
+    findings.push({ mode: "Mesh", message: `Element quality below ${studyLimits.poorQuality}. Inspect the grid.`, severity: "Warning" });
   if (mesh?.fields.length) {
     for (const [label, imbalance] of [["Current",mesh.currentImbalance],["Charge",mesh.chargeImbalance]] as const)
       if (imbalance !== undefined && imbalance > 1)
         findings.push({mode:"Study",severity:"Warning",message:label+" imbalance exceeds 1%. Check the contacts and solver residuals."});
     if (mesh.refinement && mesh.refinement.reason !== "Target met")
-      findings.push({mode:"Mesh",severity:"Warning",message:mesh.refinement.reason+". Mesh sensitivity target was not demonstrated."});
+      findings.push({mode:"Mesh",severity:"Warning",refinement:true,message:mesh.refinement.reason+". Mesh sensitivity target was not demonstrated."});
     for (const [name,value] of mesh.metrics)
       if ((name === "Relative residual" || name.endsWith(" · residual")) && Number(value) > 1e-5)
         findings.push({mode:"Study",severity:"Warning",message:name+" exceeds 10⁻⁵. Check solver convergence."});

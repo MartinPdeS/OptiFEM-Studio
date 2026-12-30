@@ -1,0 +1,226 @@
+name: Dielectric pillar grating
+category: Maxwell
+description: Compare the near field across three rows of stepped dielectric pillars.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "|E|"
+model:
+  project_format_version: 3
+  name: Dielectric pillar grating
+  size_micrometers:
+  - 0.48
+  - 0.48
+  - 0.6
+  grid:
+  - 8
+  - 8
+  - 10
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Pillar 1
+    center_micrometers:
+    - -0.18
+    - -0.18
+    - -0.12
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.12
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 2
+    center_micrometers:
+    - -0.18
+    - 0
+    - -0.12
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.12
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 3
+    center_micrometers:
+    - -0.18
+    - 0.18
+    - -0.12
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.12
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 4
+    center_micrometers:
+    - 0
+    - -0.18
+    - -0.06
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.24
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 5
+    center_micrometers:
+    - 0
+    - 0
+    - -0.06
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.24
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 6
+    center_micrometers:
+    - 0
+    - 0.18
+    - -0.06
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.24
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 7
+    center_micrometers:
+    - 0.18
+    - -0.18
+    - 0
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.36
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 8
+    center_micrometers:
+    - 0.18
+    - 0
+    - 0
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.36
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: box
+    name: Pillar 9
+    center_micrometers:
+    - 0.18
+    - 0.18
+    - 0
+    size_micrometers:
+    - 0.06
+    - 0.06
+    - 0.36
+    operation: layer
+    material:
+      refractive_index: 1.75
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.08
+schema_version: 2
+catalog_order: 65
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.28
+      field: '|E|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Auto
+      direction: [0.42, -0.8, 1.6]
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+studies: []

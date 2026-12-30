@@ -2,11 +2,11 @@ import { equationRows } from "./guide";
 import { checks } from "./checks";
 import { section } from "./tetra";
 import { color } from "./model";
-import {captureScene} from "../renderer";
+import {captureScene} from "../vendor/scientific-renderer";
 import { runtime, downloadBlob } from "./archive";
 import { download, type Project, type Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
-import { palettes, fraction, type Palette } from "./fieldScale";
+import { fieldRange, palettes, fraction, type Palette } from "./fieldScale";
 
 export type FigureScale = {limits: [number,number]; log:boolean; palette:Palette};
 
@@ -14,6 +14,10 @@ const escape = (value: unknown) =>
   String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 export async function captureVolume(width:number,height:number,light:boolean) {
+  return volumeFrame(width,height,light).toDataURL();
+}
+
+export function volumeFrame(width:number,height:number,light:boolean) {
   const panels = Array.from(document.querySelectorAll<HTMLElement>(".plots3 > div"));
   if(!panels.length)throw Error("Select a solved plot in Results first.");
   const output=document.createElement("canvas");
@@ -33,7 +37,7 @@ export async function captureVolume(width:number,height:number,light:boolean) {
       const w=source.width*scale,h=source.height*scale;
       ctx.drawImage(captureScene(source,Math.ceil(Math.max(w,h))),x+(span-w)/2,(height-h)/2-font,w,h);
       const rect=source.getBoundingClientRect();
-      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.axis-label,.iso-tag:not([hidden])")){
+      for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.iso-tag:not([hidden])")){
         const box=tag.getBoundingClientRect();
         ctx.fillText(tag.textContent??"",x+(span-w)/2+(box.left-rect.left)*w/rect.width,(height-h)/2-font+(box.bottom-rect.top)*h/rect.height);
       }
@@ -54,7 +58,40 @@ export async function captureVolume(width:number,height:number,light:boolean) {
       }
     }
   }
-  return output.toDataURL();
+  return output;
+}
+
+export function pythonExport(model: Project | Volume, data?: Result | VolumeResult, versions: unknown = null) {
+  const record = JSON.stringify({project:model, metrics:data ? ("volumes" in data?data.metrics:data.observables) : [], runtime:versions, solve:data?.runtime??data?.refinement?.versions??null});
+  // Encode all project strings as data, including arbitrary user expressions.
+  const setup = [
+    "import json, sys",
+    "from pathlib import Path",
+    "import OptiFEM, optifem_studio",
+    "from optifem_studio.batch import solve_archive",
+    "record = json.loads(" + JSON.stringify(record) + ")",
+    'project = record["project"]',
+    'print("Export runtime", record["runtime"], "Recorded solve runtime", record["solve"])',
+    'print("Current runtime", sys.version.split()[0], OptiFEM.__version__, optifem_studio.__version__)',
+  ].join("\n");
+  const solve = [
+    'output = Path("result.ofem")',
+    'counter = 1',
+    'while output.exists():',
+    '    counter += 1',
+    '    output = output.with_name("result-" + str(counter) + ".ofem")',
+    'result = solve_archive(project=project, output=output)',
+    'print(output.resolve())',
+  ].join("\n");
+  const compare = !data ? 'print(result["metrics" if project["format"]==3 else "observables"])' : [
+    'baseline = dict(record["metrics"])',
+    'for metric, value in result["metrics" if project["format"]==3 else "observables"]:',
+    '    original = baseline.get(metric)',
+    '    delta = value - original if isinstance(value, (int, float)) and isinstance(original, (int, float)) else None',
+    '    print(metric, value, "change", delta)',
+  ].join("\n");
+  const title = !data ? "Solve this Studio model. Geometry inputs use micrometres." : "Reproduce a resolved Studio model. Geometry inputs use micrometres. This reruns the saved mesh settings, without repeating a parameter search.";
+  return {title, setup, solve, compare, script: ["# " + title, setup, solve, compare].join("\n\n")+"\n"};
 }
 
 export async function publish(
@@ -133,14 +170,15 @@ export async function publish(
     download(csv.join("\n"), name + ".csv");
     return;
   }
-  if (format === "py") {
-    const json = "r'''" + JSON.stringify(model,null,2).replaceAll("'", "\\u0027") + "'''";
-    download(
-      '"""Reproduce the selected Studio dataset using SI conversion in the builder."""\n\nimport json\nfrom pathlib import Path\nfrom optifem_studio.batch import solve_archive\n\nproject = json.loads(' +
-        json +
-        ')\nresult = solve_archive(project=project, output=Path("result.ofem"))\nfor metric, value in result["metrics"]:\n    print(metric, value)\n',
-      name + ".py",
-    );
+  if (format === "py" || format === "ipynb") {
+    const {title, setup, solve, compare, script} = pythonExport(model, data, await runtime());
+    if (format === "py") {
+      download(script,name+".py");
+    } else {
+      const cells = [title, setup, "Edit project parameters here, then solve.", solve, "Compare matching observables to the selected run.", compare].map((source,index) =>
+        index%2 ? {cell_type:"code",metadata:{},source,execution_count:null,outputs:[]} : {cell_type:"markdown",metadata:{},source});
+      download(JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{name:"python3",display_name:"Python 3",language:"python"}},cells},null,2),name+".ipynb");
+    }
     return;
   }
   const height = Math.round(width * (layout === "paired" && !("volumes" in data) ? 0.49 : 0.7));
@@ -151,11 +189,10 @@ export async function publish(
   } else {
     const { values } = selected;
     const limits = display?.limits, log = display?.log ?? false;
-    const min = limits?.[0] ?? Math.min(...values),
-      max = limits?.[1] ?? Math.max(...values);
+    const [min, max] = limits ?? fieldRange(values);
     const bounds = [0, 1].map((axis) => {
       const x = data.points.map((p) => p[axis]);
-      return [Math.min(...x), Math.max(...x)];
+      return fieldRange(x);
     });
     const [dx, dy] = bounds.map(([a, b]) => b - a);
     const scale = Math.min((width - 12 * font) / dx, (height - 6 * font) / dy);
@@ -272,6 +309,7 @@ export async function publish(
     escape(selected.unit) +
     ")</text></svg>";
   const image = new Blob([svg], { type: "image/svg+xml" });
+  if (format === "panel") return image;
   if (format === "svg") {
     downloadBlob(image, name + ".svg");
     return;
@@ -294,16 +332,18 @@ export async function publish(
     }
     return;
   }
-  const meta = await runtime();
+  const meta = data.runtime??await runtime();
   const study = data.refinement;
   const findings = checks(model,data);
   const rows = (items:unknown[][])=>items.map(row=>"<tr>"+row.map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
   const verification:unknown[][] = [
-    ["Lowest element quality","volumes" in data ? data.quality.minimum : Math.min(...data.quality)],
+    ["Lowest element quality","volumes" in data ? data.quality.minimum : fieldRange(data.quality)[0]],
     ...[["Heat",data.heatImbalance],["Charge",data.chargeImbalance],["Current",data.currentImbalance]].flatMap(([key,value])=>
       typeof value==="number"?[[key+" imbalance",value.toPrecision(4)+"%"]]:[]),
     ...findings.map(f=>[f.severity+" · "+f.mode,f.message]),
   ];
+  for(const [name,check] of Object.entries(data.physicalChecks??{}))
+    verification.push([name,check.value.toPrecision(5)+" / "+check.limit+" "+check.unit+(check.step?" · step "+check.step:"")]);
   if ("volumes" in data) {
     if(data.electricResidual!==undefined)verification.push(["Electrical free-node residual",data.electricResidual]);
     if(data.thermalResidual!==undefined)verification.push(["Thermal free-node residual (W)",data.thermalResidual]);
@@ -342,6 +382,7 @@ export async function publish(
   <style>body{font:15px/1.5 system-ui;color:#172e44;max-width:950px;margin:4% auto;padding:0 24px}header{border-top:5px solid #087c86;padding-top:16px;color:#087c86}h1{font-size:32px;margin:10px 0}h2{font-size:19px;border-bottom:1px solid #87aaba;padding-bottom:5px;break-after:avoid}
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}tr{break-inside:avoid}td,th{text-align:left;padding:6px;border-bottom:1px solid #d5e0ec}th{background:#edf4fa}img{width:49%}svg{width:100%;height:auto;max-height:70vh}figure{margin:0;break-inside:avoid}pre,td{overflow-wrap:anywhere;white-space:pre-wrap}pre{font:12px monospace}small{color:#49637b}@media print{body{margin:0;padding:0;font-size:10pt}details{display:none}svg{max-height:135mm}}</style>
   <header>OptiFEM Studio ${escape(meta.studio)} · ENGINE ${escape(data.engine??meta.engine)} · ${new Date().toISOString()}</header>
+  ${data.runtime?.fingerprint?`<p>Simulation environment · ${escape(data.runtime.fingerprint)}</p>`:""}
   <h1>${escape(model.name)}</h1>${model.format}D · ${escape(dimensions.join(" × "))} µm · ${data.points.length} nodes · ${data.cells.length} elements
   <figure>${svg}</figure>${explorer}<h2>Study metrics</h2><table>${rows(data.metrics)}</table>
   <h2>Verification</h2><table>${rows(verification)}</table>

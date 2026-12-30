@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { Project, Result, download, numeric } from "./model";
+import { NewtonHistory } from "./NewtonHistory";
+import { describeFailure, guidanceText, type Guidance } from "./diagnostics";
+import { modeLabel } from "./modeLabel";
+import type { Volume, VolumeResult } from "./solid";
+import { useRunList, useSolverJob } from "./useSimulation";
+import { useRef, useState } from "react";
+import { Project, Result, download, numeric, adaptiveQuantity } from "./model";
+import type { Finding } from "./checks";
 import { Reference } from "./analysis";
-import { run } from "./solver";
-import { X, Play, Square } from "lucide-react";
+import { planarSolver } from "./solver";
+import { X, Play, Square, ChevronDown } from "lucide-react";
 
 export function pythonScript(p: Project) {
   const literal = JSON.stringify(p, null, 4).replaceAll("'", "\\u0027");
@@ -32,207 +38,311 @@ print(output.resolve())
   );
 }
 export function useStudies(session?: import("./archive").SectionState) {
-  const [runs, set] = useState<Reference[]>(session?.runs ?? []),
-    [jobs, queue] = useState<Project[]>(session?.jobs ?? []),
-    [stage, status] = useState(""),
-    [logs, write] = useState<string[]>(session?.logs ?? []);
-  const seq = useRef(Math.max(0, ...runs.map((r) => r.run))),
-    working = useRef<AbortController | null>(null);
-  function log(msg: string) {
-    write((prev) => [new Date().toLocaleTimeString() + "  " + msg, ...prev].slice(0, 200));
-  }
-  function record(project: Project, data: Result) {
+  const list = useRunList<Reference>(session?.runs ?? [], session?.reference?.run);
+  const {runs} = list;
+  const seq = useRef(Math.max(0, ...runs.map((r) => r.run)));
+  const activity = useActivityQueue(session, async (project:Project, signal, report) => {
+    const quantity=project.adaptiveMesh && adaptiveQuantity(project);
+    if(quantity)return planarSolver.refine(project,quantity,project.adaptiveTarget??1,signal,report);
+    return {model:project,data:await planarSolver.run(project,"solve",signal,report)};
+  }, (_,entry,append)=>record(entry.model,entry.data,append));
+  const {log} = activity;
+  function record(project: Project, data: Result, append = false) {
     const entry = { project, data, run: ++seq.current };
-    set((prev) => [entry, ...prev]);
+    list.publish([entry], append);
     log("Run " + entry.run + " · " + project.name + " · " + data.seconds.toFixed(3) + " s");
     return entry.run;
   }
-  useEffect(
-    () => () => {
-      working.current?.abort();
-      working.current = null;
-    },
-    [],
-  );
-  async function start() {
-    if (working.current) return;
-    const batch = jobs.slice();
-    const controller = new AbortController();
-    working.current = controller;
-    for (const [i, p] of batch.entries()) {
-      if (controller.signal.aborted) break;
-      queue((items) => items.slice(1));
-      const report = (s: string) => {
-        status(i + 1 + " / " + batch.length + " · " + s);
-        log(p.name + " · " + s);
-      };
-      report("Starting");
-      try {
-        const data = await run(p, "solve", controller.signal, report);
-        if (!controller.signal.aborted) record(p, data);
-      } catch (e) {
-        log((e as Error).message);
+  return {...list, ...activity, record};
+}
+
+export function useActivityQueue<Model extends Project | Volume, Output>(
+  session: {jobs?: Model[]; logs?: string[]} | undefined,
+  solve: (model:Model, signal:AbortSignal, report:(text:string)=>void)=>Promise<Output>,
+  record: (model:Model, output:Output, append:boolean)=>void,
+) {
+  const [jobs,queue]=useState<Model[]>(session?.jobs ?? []);
+  const [stage,status]=useState("");
+  const [logs,write]=useState<string[]>(session?.logs ?? []);
+  const [queueError,reportError]=useState("");
+  const working=useSolverJob();
+  function log(message:string){
+    write(previous=>[new Date().toLocaleTimeString()+"  "+message,...previous].slice(0,200));
+  }
+  function restore(saved?:{jobs?:Model[];logs?:string[]}){
+    working.cancel();
+    status("");
+    queue(saved?.jobs??[]);
+    write(saved?.logs??[]);
+    reportError("");
+  }
+  async function start(){
+    if(working.current||!jobs.length)return;
+    const controller=working.start();
+    let completed=0;
+    reportError("");
+    try {
+      for(const [index,model] of jobs.entries()){
+        if(controller.signal.aborted)break;
+        const report=(message:string)=>{
+          if(controller.signal.aborted)return;
+          status((index+1)+" / "+jobs.length+" · "+message);
+          log(model.name+" · "+message);
+        };
+        report("Starting");
+        try{
+          const data=await solve(model,controller.signal,report);
+          if(controller.signal.aborted)break;
+          record(model,data,completed++>0);
+        }catch(error){
+          if(controller.signal.aborted)break;
+          const message=model.name+" · "+(error as Error).message;
+          log(message);
+          const report=describeFailure(model,"solve",error);
+          reportError(model.name+" · "+guidanceText(report));
+        }
+        queue(items=>items.slice(1));
+      }
+    }finally{
+      if(working.finish(controller)){
+        if(controller.signal.aborted)log("Queue stopped · Unfinished snapshots kept");
+        status("");
       }
     }
-    working.current = null;
-    status("");
   }
-  return { runs, set, record, jobs, queue, stage, start, stop: () => working.current?.abort(), log, logs };
+  return {jobs,queue,stage,start,stop:()=>working.current?.abort(),logs,log,restore,queueError,clearQueueError:()=>reportError("")};
 }
-export const panels = ["Queue", "Diagnostics", "Console", "Undo history"];
-export function Dock({
+export { ActivityTabs } from "../vendor/scientific-studio/components";
+
+export function ActivityPanel({tab, open, logs, progress, children}: {
+  tab: string;
+  open: (tab: string) => void;
+  logs: string[];
+  progress: string;
+  children: React.ReactNode;
+}) {
+  const [height, size] = useState(Number(localStorage.getItem("console-height")) || 242);
+  return (
+    <div className="console">
+      <div className="grab"
+        onPointerDown={(event) => {
+          const handle = event.currentTarget;
+          handle.setPointerCapture(event.pointerId);
+          handle.dataset.bottom = String(handle.parentElement!.getBoundingClientRect().bottom);
+        }}
+        onPointerMove={(event) => {
+          const handle = event.currentTarget;
+          if (!handle.hasPointerCapture(event.pointerId)) return;
+          const next = Math.max(140, Math.min(innerHeight * 0.48, Number(handle.dataset.bottom) - event.clientY - 36));
+          size(next);
+          localStorage.setItem("console-height", String(next));
+        }}
+      />
+      <div className="row">
+        <strong>{tab}</strong>
+        <small>{progress}</small>
+        <button aria-label={"Minimize " + tab} onClick={() => open("")}><ChevronDown size={16}/></button>
+      </div>
+      <div key={tab} role="region" aria-label={tab} className="report" style={{ height }}>
+        {tab === "Console" && (logs.length ? (
+          <ol className="solver-events">
+            {logs.map((entry, index) => {
+              const split = entry.indexOf("  ");
+              return <li key={logs.length - index}>
+                <span>{entry.slice(split < 0 ? 0 : split + 2)}</span>
+                {split > 0 && <time>{entry.slice(0, split)}</time>}
+              </li>;
+            })}
+          </ol>
+        ) : <p>{progress || "Ready"}</p>)}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function NumericalDiagnostics({data, inspect}: {data: Result | VolumeResult; inspect?: () => void}) {
+  const volume = data && "volumes" in data ? data : null;
+  const residuals = "volumes" in data ? data.linearSolve?.residualHistory ?? [] : data?.diagnostics?.residuals ?? [];
+  const bins:number[]=volume?.quality.histogram??Array(10).fill(0);
+  if(!("volumes" in data))for (const q of data.quality) bins[Math.min(9, Math.floor(q * 10))]++;
+  const logValues = residuals.map((v) => Math.log10(Math.max(v, 1e-16)));
+  const lo = logValues.reduce((a,b)=>Math.min(a,b),Infinity),
+    hi = logValues.reduce((a,b)=>Math.max(a,b),-Infinity);
+  return (
+            <div className="diagnose">
+              {"volumes" in data ? <>
+                <section>
+                  {data.cells.length.toLocaleString("en-US")} tetrahedra · {data.points.length.toLocaleString("en-US")} nodes
+                  {data.linearSolve && <p>{data.linearSolve.method} · {data.linearSolve.iterations} iterations</p>}
+                  {data.peakBytes!==undefined && <p>{(data.peakBytes/1048576).toFixed(1)} MiB peak worker RSS</p>}
+                  {data.heatImbalance!==undefined && <p>Heat imbalance · {numeric(data.heatImbalance,4)}%</p>}
+                  {data.chargeImbalance!==undefined && <p>Charge imbalance · {numeric(data.chargeImbalance,4)}%</p>}
+                  {data.currentImbalance!==undefined && <p>Current imbalance · {numeric(data.currentImbalance,4)}%</p>}
+                  {data.metrics.filter(([name])=>/residual/i.test(name)).map(([name,value])=><p key={name}>{name} · {numeric(value,4)}</p>)}
+                </section>
+              </> : <>
+              <section>
+                {data.volumeCounts
+                  ? data.volumeCounts.tetrahedra + " tetrahedra · " + data.volumeCounts.nodes + " nodes"
+                  : data.cells.length + " triangles · " + data.points.length + " nodes"}
+                <p>
+                  {data.diagnostics?.unknowns !== undefined && data.diagnostics.unknowns + " optical unknowns · "}{data.seconds.toFixed(3)} s
+                </p>
+                <p>
+                  {data.peakBytes
+                    ? (data.peakBytes / 1048576).toFixed(1) + " MiB peak worker RSS"
+                    : "Peak worker RSS unavailable"}
+                </p>
+                {data.quality.reduce((a,b)=>Math.min(a,b), Infinity) < 0.05 && (
+                  <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
+                )}
+              </section>
+              </>}
+              <section>
+                {"volumes" in data
+                  ? "Tetrahedron quality · minimum "+numeric(data.quality.minimum,4)+" · median "+numeric(data.quality.median,4)
+                  : "Triangle quality · minimum "+numeric(data.quality.reduce((a,b)=>Math.min(a,b),Infinity),4)}
+                <div className="bins">
+                  {bins.map((count,i) => (
+                    <span key={i} style={{height:Math.max(1,count/Math.max(1,...bins)*100)+"%"}}
+                      title={i/bins.length+"–"+(i+1)/bins.length+" · "+count+" cells"}/>
+                  ))}
+                </div>
+                <div className="spread">0 <span>1</span></div>
+                {volume && inspect && <button onClick={inspect}>Inspect mesh quality</button>}
+              </section>
+              {residuals.length > 0 && (
+                <section>
+                  {volume?"Solver residual":"Maximum relative residual"} · log₁₀
+                  <svg viewBox="0 0 280 84">
+                    <polyline
+                      stroke="var(--blue)"
+                      fill="none"
+                      strokeWidth="2"
+                      points={logValues
+                        .map((v, i) =>
+                          [
+                            3 + (274 * i) / Math.max(1, residuals.length - 1),
+                            5 + (74 * (hi - v)) / (hi - lo || 1),
+                          ].join(","),
+                        )
+                        .join(" ")}
+                    />
+                  </svg>
+                  {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} ·{" "}
+                  {numeric(residuals.at(-1)!)}
+                </section>
+              )}
+            </div>
+  );
+}
+
+export function Dock<Model extends Project | Volume>({
+  issues,
+  failure,
+  review,
   tab,
   open,
   studies,
   p,
   data,
-  undo,
+  undo = [],
   rewind,
   progress,
 }: {
+  issues: Finding[];
+  failure?: Guidance;
+  review: (issue: Finding, field?: string) => void;
   tab: string;
   open: (s: string) => void;
-  studies: ReturnType<typeof useStudies>;
-  p: Project;
-  data: Result | null;
-  undo: Project[];
-  rewind: (i: number) => void;
+  studies: ReturnType<typeof useActivityQueue<Model, unknown>>;
+  p: Model;
+  data: Result | VolumeResult | null;
+  undo?: Project[];
+  rewind?: (i: number) => void;
   progress: string;
 }) {
   const { queue, jobs, stage, start, stop, logs } = studies;
-  const [height, size] = useState(Number(localStorage.getItem("console-height")) || 184);
-  const residuals = data?.diagnostics?.residuals ?? [];
-  const bins = Array(10).fill(0);
-  for (const q of data?.quality ?? []) bins[Math.min(9, Math.floor(q * 10))]++;
-  const logValues = residuals.map((v) => Math.log10(Math.max(v, 1e-16)));
-  const lo = Math.min(...logValues),
-    hi = Math.max(...logValues);
+  const target = failure?.target ?? (failure?.parameter && ({
+    duration: {mode:"Study", field:"Duration"},
+    resolution: {mode:"Mesh", field:"Resolution"},
+    model: {mode:"Physics", field:"Flow model"},
+  } as const)[failure.parameter]);
   return (
-    <div className="console">
-      {tab && (
-        <div
-          className="grab"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              const h = Math.max(100, Math.min(innerHeight * 0.48, innerHeight - e.clientY - 72));
-              size(h);
-              localStorage.setItem("console-height", String(h));
-            }
-          }}
-        />
-      )}
-      <div className="row">
-        {panels.map((k) => (
-          <button key={k} className={tab === k ? "active" : ""} onClick={() => open(tab === k ? "" : k)}>
-            {k}
-            {k === "Queue" ? " " + jobs.length : ""}
-          </button>
+    <ActivityPanel tab={tab} open={open} logs={logs} progress={stage || progress}>
+        {tab === "Queue" && (
+          <>
+            <div className="row">
+              <button onClick={() => queue((v) => [...v, structuredClone(p)])}>+ Add current model</button>
+              {stage ? (
+                <button onClick={stop}>
+                  <Square />
+                  Stop queue
+                </button>
+              ) : (
+                <button className="primary" disabled={!jobs.length||!!progress} onClick={start}>
+                  <Play />
+                  Start queue
+                </button>
+              )}
+              <small>Snapshots run in sequence. Results appear in Runs.</small>
+            </div>
+            {jobs.map((j, i) => (
+              <div className="row" key={i}>
+                {i + 1} · {j.name} · {j.format===3 ? j.physics+" · "+j.grid.join(" × ") : j.study.wavelength+" nm · Resolution "+j.study.res}
+                <button aria-label={"Remove " + j.name} disabled={!!stage} onClick={() => queue((v) => v.filter((_, k) => k !== i))}>
+                  <X />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
+        {tab === "Diagnostics" && studies.queueError && <section className="diagnostic-issue" role="alert">
+          <strong>Queued solve failed</strong><p>{studies.queueError}</p>
+          <button onClick={studies.clearQueueError}>Dismiss</button>
+        </section>}
+        {tab === "Diagnostics" && failure && (
+          <section className="diagnostic-issue" role="alert">
+            <strong>{failure.title}</strong>
+            {failure.showDetail && failure.advice && <p>{failure.detail}</p>}
+            <p>{failure.advice || failure.detail}</p>
+            {failure.newtonHistory && <NewtonHistory attempts={failure.newtonHistory}/>}
+            {target && <button data-help="Focus this setting without changing its value."
+              onClick={() => review({mode:target.mode, message:failure.detail, severity:"Error"},target.field)}>
+              {target.field ? modeLabel(target.mode)+" → "+target.field : "Review "+modeLabel(target.mode)}
+            </button>}
+            {failure.advice && !failure.showDetail && <details>
+              <summary>Numerical details</summary>
+              <p>{failure.detail}</p>
+            </details>}
+          </section>
+        )}
+        {tab === "Diagnostics" && issues.filter(item => item.message !== failure?.detail).map((item, index) => (
+          <section key={index} className="diagnostic-issue">
+            <strong>{item.severity}</strong>
+            <p>{item.message}</p>
+            <button onClick={() => review(item)}>Review {modeLabel(item.mode)}</button>
+          </section>
         ))}
-        <small>{stage || progress}</small>
-      </div>
-      {tab && (
-        <div className="report" style={{ height }}>
-          {tab === "Queue" && (
-            <>
-              <div className="row">
-                <button onClick={() => queue((v) => [...v, structuredClone(p)])}>+ Add current model</button>
-                {stage ? (
-                  <button onClick={stop}>
-                    <Square />
-                    Stop queue
-                  </button>
-                ) : (
-                  <button className="primary" disabled={!jobs.length} onClick={start}>
-                    <Play />
-                    Start queue
-                  </button>
-                )}
-                <small>Snapshots run in sequence. Results appear in Runs.</small>
-              </div>
-              {jobs.map((j, i) => (
-                <div className="row" key={i}>
-                  {i + 1} · {j.name} · {j.study.wavelength} nm · Resolution {j.study.res}
-                  <button disabled={!!stage} onClick={() => queue((v) => v.filter((_, k) => k !== i))}>
-                    <X />
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {tab === "Diagnostics" &&
-            (data ? (
-              <div className="diagnose">
-                <section>
-                  {data.cells.length} triangles · {data.points.length} nodes
-                  <p>
-                    {data.diagnostics?.unknowns ?? "—"} optical unknowns · {data.seconds.toFixed(3)} s
-                  </p>
-                  <p>
-                    {data.peakBytes
-                      ? (data.peakBytes / 1048576).toFixed(1) + " MiB peak worker RSS"
-                      : "Peak worker RSS unavailable"}
-                  </p>
-                  {Math.min(...data.quality) < 0.05 && (
-                    <p className="warn">Thin triangles · Check narrow gaps or refine the mesh.</p>
-                  )}
-                </section>
-                <section>
-                  Triangle quality · minimum {numeric(Math.min(...data.quality), 4)}
-                  <div className="bins">
-                    {bins.map((n, i) => (
-                      <span
-                        key={i}
-                        style={{ height: Math.max(1, (n / Math.max(...bins)) * 68) }}
-                        title={i / 10 + "–" + (i + 1) / 10 + " · " + n + " cells"}
-                      />
-                    ))}
-                  </div>
-                  <div className="spread">
-                    0 <span>1</span>
-                  </div>
-                </section>
-                {residuals.length > 0 && (
-                  <section>
-                    Maximum relative residual · log₁₀
-                    <svg viewBox="0 0 280 84">
-                      <polyline
-                        stroke="var(--blue)"
-                        fill="none"
-                        strokeWidth="2"
-                        points={logValues
-                          .map((v, i) =>
-                            [
-                              3 + (274 * i) / Math.max(1, residuals.length - 1),
-                              5 + (74 * (hi - v)) / (hi - lo || 1),
-                            ].join(","),
-                          )
-                          .join(" ")}
-                      />
-                    </svg>
-                    {residuals.length === 1 ? "Final only" : residuals.length + " iterations"} ·{" "}
-                    {numeric(residuals.at(-1)!)}
-                  </section>
-                )}
-              </div>
-            ) : (
-              <p>Generate a mesh or solve to inspect diagnostics.</p>
-            ))}
-          {tab === "Console" && <pre>{[progress, ...logs].filter(Boolean).join("\n") || "Ready"}</pre>}
-          {tab === "Undo history" &&
-            (!undo.length ? (
-              <p>No edits yet.</p>
-            ) : (
-              undo
-                .map((d, i) => (
-                  <button key={i} onClick={() => rewind(i)}>
-                    {i + 1} · {d.name} · {d.items.length} regions · {d.study.wavelength} nm · Restore
-                  </button>
-                ))
-                .reverse()
-            ))}
-        </div>
-      )}
-    </div>
+        {tab === "Diagnostics" &&
+          (data ? (
+            <NumericalDiagnostics data={data} inspect={()=>review({mode:"Mesh",message:"Inspect mesh quality",severity:"Tip"})}/>
+          ) : (
+            !failure && !studies.queueError && !issues.length && <p>No model issues found. Build a mesh or solve for numerical checks.</p>
+          ))}
+        {tab === "Undo history" &&
+          (!undo.length ? (
+            <p>No edits yet.</p>
+          ) : (
+            undo
+              .map((d, i) => (
+                <button key={i} onClick={() => rewind?.(i)}>
+                  {i + 1} · {d.name} · {d.items.length} regions · {d.study.wavelength} nm · Restore
+                </button>
+              ))
+              .reverse()
+          ))}
+    </ActivityPanel>
   );
 }

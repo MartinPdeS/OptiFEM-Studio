@@ -1,0 +1,120 @@
+name: Concentric capacitor
+category: Electrical
+description: Map the radial field between nested cylindrical electrodes.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: "Potential"
+model:
+  project_format_version: 3
+  name: Concentric capacitor
+  size_micrometers:
+  - 4
+  - 4
+  - 2
+  grid:
+  - 24
+  - 18
+  - 16
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: cylinder
+    name: Shield
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 3
+    - 3
+    - 1.5
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: cylinder
+    name: Bore
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 2.4
+    - 2.4
+    - 1.5
+    operation: subtract
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  - kind: cylinder
+    name: Inner conductor
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 0.8
+    - 0.8
+    - 1.5
+    operation: layer
+    material:
+      refractive_index: 1.5
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 8
+      electrical_conductivity: 50
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Inner conductor
+      surface: true
+    ground:
+      body: Shield
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+schema_version: 2
+catalog_order: 70
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.35
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Ocean
+      direction: [0.48, -1, 1.35]
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+studies: []

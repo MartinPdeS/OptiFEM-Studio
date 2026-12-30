@@ -1,0 +1,196 @@
+name: Coolant filter fouling
+category: Fluid dynamics
+description: Find the highest sampled coolant flow within a pressure budget as three
+  porous inserts clog. Watch the flow develop around each insert.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 3
+  name: Coolant filter fouling
+  size_micrometers:
+  - 240
+  - 120
+  - 80
+  grid:
+  - 12
+  - 6
+  - 4
+  physics: fluid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Inlet screen
+    kind: box
+    center_micrometers:
+    - -60
+    - -20
+    - 0
+    size_micrometers:
+    - 40
+    - 80
+    - 80
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Return screen
+    kind: box
+    center_micrometers:
+    - 0
+    - 20
+    - 0
+    size_micrometers:
+    - 40
+    - 80
+    - 80
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Outlet screen
+    kind: box
+    center_micrometers:
+    - 60
+    - -20
+    - 0
+    size_micrometers:
+    - 40
+    - 80
+    - 80
+    operation: layer
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  fluid:
+    inlet: x_min
+    outlet: x_max
+    speed: 0.06
+    density: 1000
+    viscosity: 0.001
+    model: newtonian
+    scale: 0.1
+    steps: 8
+    duration: 1200
+    drag: 5000000
+schema_version: 2
+catalog_order: 213
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.28
+      field: Speed
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.35
+      - -1
+      - 1.35
+      up: z
+      zoom: 1.2
+      flow: true
+      density: 4
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Outflow (m³/s)
+    expected: 2.33333e-10
+    tolerance: 1.0e-13
+  - name: Pressure span (Pa)
+    expected: 33.679
+    tolerance: 0.05
+  - name: Flux imbalance (%)
+    expected: 0
+    tolerance: 1.0e-05
+studies:
+- id: coolant-filter
+  hint: Maximize outlet flow while the final pressure span stays within 38 Pa. Higher
+    drag represents more fouling. Check the inlet and outlet balance.
+  order: 34
+  plan:
+    version: 1
+    title: Flow capacity under filter fouling
+    method: Design grid
+    axes:
+    - key: Region drag
+      low: 1000000
+      high: 9000000
+      count: 3
+      spacing: Linear
+    - key: Drive speed
+      low: 0.02
+      high: 0.08
+      count: 4
+      spacing: Linear
+    metric: Outflow (m³/s)
+    monitors:
+    - Pressure span (Pa)
+    - Flux imbalance (%)
+    goal: Maximize
+    target: 0
+    constraint: Pressure span (Pa)
+    direction: ≤
+    limit: 38
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Region drag
+      y: Pressure span (Pa)
+      widget: Model
+    - kind: Surface
+      x: Region drag
+      second: Drive speed
+      y: Pressure span (Pa)
+    - kind: Line
+      x: Region drag
+      y: Pressure span (Pa)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Speed
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Heatmap
+      x: Region drag
+      y: Pressure span (Pa)
+      second: Drive speed
+    layout: Grid

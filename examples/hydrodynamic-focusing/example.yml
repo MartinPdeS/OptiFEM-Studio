@@ -1,0 +1,293 @@
+name: Hydrodynamic focusing flow cell
+category: Fluid flow
+description: Pinch a sample between opposed sheath flows, follow its tracers through
+  the tapered interrogation channel and measure the band at the detector.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Hydrodynamic focusing flow cell
+  width_micrometers: 360
+  height_micrometers: 200
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: polygon
+    center_x_micrometers: -135.0
+    center_y_micrometers: 65.0
+    width_micrometers: 90
+    height_micrometers: 70
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.3888888888888889
+      - -0.5
+    - - 0.5
+      - -0.35714285714285715
+    - - 0.5
+      - 0.5
+    - - -0.5
+      - 0.5
+    operation: layer
+    name: Upper sample shoulder
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: -135.0
+    center_y_micrometers: -65.0
+    width_micrometers: 90
+    height_micrometers: 70
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.35714285714285715
+    - - 0.3888888888888889
+      - 0.5
+    - - -0.5
+      - 0.5
+    operation: layer
+    name: Lower sample shoulder
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 75.0
+    center_y_micrometers: 60.0
+    width_micrometers: 210
+    height_micrometers: 80
+    points:
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.225
+    - - -0.44285714285714284
+      - -0.375
+    - - -0.23809523809523808
+      - -0.5
+    - - 0.14285714285714285
+      - -0.5
+    - - 0.5
+      - -0.0625
+    - - 0.5
+      - 0.5
+    operation: layer
+    name: Upper nozzle
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 75.0
+    center_y_micrometers: -60.0
+    width_micrometers: 210
+    height_micrometers: 80
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0625
+    - - 0.14285714285714285
+      - 0.5
+    - - -0.23809523809523808
+      - 0.5
+    - - -0.44285714285714284
+      - 0.375
+    - - -0.5
+      - 0.225
+    - - -0.5
+      - -0.5
+    operation: layer
+    name: Lower nozzle
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 30
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 50
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 72
+    speed: 2
+    density: 1000
+    viscosity: 1
+    particles: 17
+    spread: 70
+    offset: 0
+    steps: 0
+    duration: 420
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+    focusing: true
+    sample_rate: 2
+    lower_sheath: 3
+    upper_sheath: 3
+schema_version: 2
+catalog_order: 215
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Ocean
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Outlet flow (nL/s)
+    expected: 8
+    tolerance: 0.001
+  - name: Detector count
+    expected: 17
+    tolerance: 0.001
+  - name: Tracer span (µm)
+    expected: 6.43
+    tolerance: 0.15
+studies:
+- id: sheath-balance
+  hint: Minimize the sample tracer span while keeping the band within 1 µm of the
+    centerline. Compare pressure demand at equal and unequal sheath rates.
+  order: 36
+  plan:
+    version: 1
+    title: Sheath balance and focusing
+    method: Design grid
+    axes:
+    - key: Lower sheath
+      low: 1
+      high: 5
+      count: 5
+      spacing: Linear
+    - key: Upper sheath
+      low: 1
+      high: 5
+      count: 5
+      spacing: Linear
+    metric: Tracer span (µm)
+    monitors:
+    - Center error (µm)
+    - Band center (µm)
+    - Maximum inlet drop (Pa)
+    goal: Minimize
+    target: 0
+    constraint: Center error (µm)
+    direction: ≤
+    limit: 1
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Lower sheath
+      y: Band center (µm)
+      widget: Model
+    - kind: Surface
+      x: Lower sheath
+      second: Upper sheath
+      y: Band center (µm)
+    - kind: Heatmap
+      x: Lower sheath
+      second: Upper sheath
+      y: Tracer span (µm)
+    - kind: Heatmap
+      x: Lower sheath
+      second: Upper sheath
+      y: Maximum inlet drop (Pa)
+    layout: Grid

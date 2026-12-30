@@ -1,3 +1,8 @@
+import { streamlineColors, type SeedOptions } from "./streamlines";
+import { inspectorInset, positionRefinement } from "./framing";
+import studyLimits from "../../optifem_studio/limits.json";
+import { polygonTarget, type PolygonTarget } from "./polygonSnap";
+import { polygonBounds, stretchFace } from "./geometry";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { FieldRaster } from "./fieldRaster";
@@ -18,13 +23,18 @@ import {
   clamp,
   numeric,
   color,
-  title,
+  geometryColors,
 } from "./model";
 
 type Props = {
+  embedded?: boolean;
+  channelFrame?:number;
   streamlines:boolean;
+  seeding?:SeedOptions;
+  texture?:boolean;
   selectRegion:(index:number)=>void;
   selectedCell: number;
+  meshRegion?: number;
   path: Point[] | null;
   drawPath: (points: Point[]) => void;
   profile: boolean;
@@ -33,13 +43,14 @@ type Props = {
   contourLabels: boolean;
   scaleBar: boolean;
   materialsOnly: boolean;
+  context?: (x:number,y:number)=>void;
   ids: number[];
   pick: (ids: number[], append: boolean) => void;
   edge: (index: number) => void;
   inspect: (index: number) => void;
   measure: boolean;
   distance: (s: string) => void;
-  editDimension: (key: "w" | "h") => void;
+  editDimension: (key: "w" | "h", x: number, y: number) => void;
   face: number;
   reference: boolean;
   paired: boolean;
@@ -61,11 +72,15 @@ type Props = {
   point: Point | null;
   vertical: boolean;
   showMesh: boolean;
+  meshOpacity?: number;
+  meshColor?: string;
+  meshWidth?: number;
   snap: boolean;
   zoom: number;
   active: boolean;
   busy: boolean;
   light: boolean;
+  preview: (draft?:Project)=>void;
   commit: (p: Project, index: number) => void;
   select: (key: Selection) => void;
   placingProbe: boolean;
@@ -73,7 +88,10 @@ type Props = {
   message: (text: string) => void;
   cancel: () => void;
 };
+type Edge = {axis: "x" | "y"; sign: number; x: number; y: number};
 type Drag = {
+  edge?: Edge;
+  handles?: number[];
   dimension?: "w" | "h";
   x: number;
   y: number;
@@ -102,20 +120,47 @@ export function Drawing(props: Props) {
     if(!props.active||!vectors||!data)return;
     const target=flowCanvas.current!,ctx=target.getContext("2d")!;
     const worker=new Worker("/assets/flowWorker.js");
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animate=props.seeding?.animate ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    delete target.dataset.lines;
     let frame=0;
-    worker.onmessage=({data:lines}:{data:Point[][]})=>{
-      const path=new Path2D();
-      for(const line of lines){
-        path.moveTo(...line[0]);
-        for(let i=1;i<line.length;i++)path.lineTo(...line[i]);
+    worker.onmessage=({data:lines}:{data:{lines:Point[][];magnitudes:number[][];peak:number}|{pixels:Uint8ClampedArray;width:number;height:number}})=>{
+      if("pixels" in lines){
+        const image=document.createElement("canvas");
+        image.width=lines.width;image.height=lines.height;
+        image.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(lines.pixels),lines.width,lines.height),0,0);
+        let last:typeof transform.current|undefined;
+        const paint=()=>{
+          frame=requestAnimationFrame(paint);
+          if(last===transform.current)return;
+          last=transform.current;
+          const {cx,cy,scale,width,height}=last;
+          const ratio=window.devicePixelRatio||1;
+          target.width=Math.round(width*ratio);target.height=Math.round(height*ratio);
+          ctx.setTransform(scale*ratio,0,0,-scale*ratio,cx*ratio,cy*ratio);
+          ctx.drawImage(image,-props.project.w/2,-props.project.h/2,props.project.w,props.project.h);
+        };
+        paint();
+        return;
       }
-      let last=-Infinity;
+      target.dataset.lines=String(lines.lines.length);
+      const path=new Path2D();
+      const colors=streamlineColors.map(()=>new Path2D());
+      lines.lines.forEach((line,j)=>{
+        path.moveTo(...line[0]);
+        for(let i=1;i<line.length;i++){
+          path.lineTo(...line[i]);
+          const band=Math.round(lines.magnitudes[j][i]/lines.peak*(colors.length-1));
+          colors[band].moveTo(...line[i-1]);
+          colors[band].lineTo(...line[i]);
+        }
+      });
+      let last=-Infinity, previous:typeof transform.current|undefined;
       const paint=(time:number)=>{
         frame=requestAnimationFrame(paint);
-        if(time-last<32 || !target.clientWidth)return;
+        if(time-last<32 || !target.clientWidth || (!animate && previous===transform.current))return;
         last=time;
-        const {cx,cy,scale,width,height}=transform.current;
+        previous=transform.current;
+        const {cx,cy,scale,width,height}=previous;
         const ratio=window.devicePixelRatio||1;
         if(target.width!==Math.round(width*ratio))target.width=Math.round(width*ratio);
         if(target.height!==Math.round(height*ratio))target.height=Math.round(height*ratio);
@@ -123,21 +168,41 @@ export function Drawing(props: Props) {
         ctx.clearRect(0,0,width,height);
         ctx.translate(cx,cy);
         ctx.scale(scale,-scale);
-        ctx.lineWidth=2.3/scale;
-        ctx.strokeStyle="rgba(10,20,36,.55)";
-        ctx.setLineDash([]);
+        ctx.lineCap="round";
+        ctx.lineWidth=3.1/scale;
+        ctx.strokeStyle="rgba(10,20,36,.65)";
         ctx.stroke(path);
-        ctx.lineWidth=1.3/scale;
-        ctx.strokeStyle="white";
-        ctx.setLineDash([9/scale,8/scale]);
-        ctx.lineDashOffset=reduced?0:-time*.035/scale;
-        ctx.stroke(path);
+        ctx.lineWidth=1.6/scale;
+        colors.forEach((segments,i)=>{
+          ctx.strokeStyle=streamlineColors[i];
+          ctx.stroke(segments);
+        });
+        // Arrowheads follow increasing sample indices, including for static figures.
+        ctx.fillStyle="white";
+        ctx.strokeStyle="rgba(10,20,36,.8)";
+        ctx.lineWidth=1/scale;
+        ctx.beginPath();
+        lines.lines.forEach((line,i)=>{
+          const progress=animate ? (time/4200+i*.618)%1 : .55;
+          const index=progress*(line.length-1), a=line[Math.floor(index)], b=line[Math.floor(index)+1];
+          const dx=b[0]-a[0],dy=b[1]-a[1], length=Math.hypot(dx,dy)*scale;
+          if (!length) return;
+          const x=a[0]+(index%1)*dx, y=a[1]+(index%1)*dy, u=dx/length,v=dy/length;
+          ctx.moveTo(x+5*u,y+5*v);
+          ctx.lineTo(x-4*u+3*v,y-4*v-3*u);
+          ctx.lineTo(x-4*u-3*v,y-4*v+3*u);
+          ctx.closePath();
+        });
+        ctx.fill();
+        ctx.stroke();
       };
       frame=requestAnimationFrame(paint);
     };
-    worker.postMessage({mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h});
+    worker.postMessage({texture:props.texture,mesh:{points:data.points,cells:data.cells},vectors,w:props.project.w,h:props.project.h,
+      settings:props.seeding,probe:props.seeding?.source==="probes" ? props.point : null});
     return ()=>{worker.terminate();cancelAnimationFrame(frame);ctx.resetTransform();ctx.clearRect(0,0,target.width,target.height)};
-  },[props.active,vectors,data?.points,data?.cells,props.project.w,props.project.h]);
+  },[props.active,props.texture,vectors,data?.points,data?.cells,props.project.w,props.project.h,props.seeding,
+    props.seeding?.source==="probes" ? props.point : null]);
   const resultLayer = useRef<ResultLayer | null>(null);
   const raster = useRef<FieldRaster | null>(null);
   useLayoutEffect(() => () => {raster.current?.dispose(); raster.current=null;}, []);
@@ -208,9 +273,18 @@ export function Drawing(props: Props) {
     }
     const px = (x: number) => cx + x * scale,
       py = (y: number) => cy - y * scale;
+    let target: PolygonTarget | undefined;
+    let pointerPosition: Point | undefined;
+    function previewVertex(pos: Point, alt: boolean) {
+      pointerPosition = pos;
+      target = polygonTarget(p, vertices, pos, scale, snap && !alt ? gridStep()/5 : 0);
+      coords.current!.textContent = target.point.map(v => v.toFixed(3)).join(", ") + " µm";
+      return target.point;
+    }
     function position(e: PointerEvent): Point {
       const bounds = canvas.getBoundingClientRect();
       const pos: Point = [(e.clientX - bounds.left - cx) / scale, (cy - e.clientY + bounds.top) / scale];
+      if (tool === "polygon" && view === "design" && !drag) return previewVertex(pos, e.altKey);
       if (!snap || e.altKey || view !== "design" || (!drag && tool === "select")) return pos;
       const spacing = gridStep() / 5;
       return pos.map((x) => Math.round(x / spacing) * spacing) as Point;
@@ -241,12 +315,49 @@ export function Drawing(props: Props) {
         [-1, 1],
       ].map(([a, b]) => [s.x + (a * s.w) / 2, s.y + (b * s.h) / 2]);
     }
+    let hoveredOutline:number[]|undefined;
+    let hoveredEdge: Edge | undefined;
+    function handles(s: Shape) {
+      const edges: Edge[] = [];
+      if (tool !== "select" || !props.context || props.measure || props.ids.length > 1 || s.locked || s.hidden) return edges;
+      for (const sign of [-1, 1]) {
+        const fixedDiameter = s.kind === "circle" && (s.bind?.w || s.bind?.h);
+        if (!fixedDiameter && !s.bind?.w && !s.bind?.x && s.w * scale > 22)
+          edges.push({ axis: "x", sign, x: s.x + sign * s.w / 2, y: s.y });
+        if (!fixedDiameter && !s.bind?.h && !s.bind?.y && s.h * scale > 22)
+          edges.push({ axis: "y", sign, x: s.x, y: s.y + sign * s.h / 2 });
+      }
+      return edges;
+    }
+    function outlineAt([x,y]:Point){
+      const s=shape();
+      if(!s||s.kind!=="polygon"||s.hidden||s.locked)return;
+      const points=s.points.map(([u,v])=>[s.x+u*s.w,s.y+v*s.h]);
+      const nearest=points.findIndex(([a,b])=>Math.hypot(x-a,y-b)*scale<8);
+      if(nearest>=0)return [nearest];
+      for(let i=0;i<points.length;i++){
+        const [a,b]=points[i],j=(i+1)%points.length,[c,d]=points[j];
+        const t=((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2);
+        if(t>0&&t<1&&Math.hypot(a+t*(c-a)-x,b+t*(d-b)-y)*scale<5)return [i,j];
+      }
+    }
+    function edgeAt([x, y]: Point) {
+      const s = shape();
+      if (!s) return;
+      return handles(s).find(edge => {
+        const dx = Math.abs(x - edge.x) * scale, dy = Math.abs(y - edge.y) * scale;
+        if (Math.hypot(dx, dy) <= 7) return true;
+        if (s.kind !== "rectangle") return false;
+        return edge.axis === "x" ? dx < 4 && dy < s.h * scale / 2 - 9 : dy < 4 && dx < s.w * scale / 2 - 9;
+      });
+    }
     function segment(x: number, y: number, u: number, v: number) {
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(u, v);
       ctx.stroke();
     }
+    const tints = view === "design" && !props.materialsOnly ? geometryColors(p) : undefined;
     function paintLayers() {
       // Paint each additive path through its subsequent cuts. Later unions
       // start a new contribution, so an earlier cut cannot eat a later union.
@@ -264,7 +375,7 @@ export function Drawing(props: Props) {
             ctx.clip(clip,"evenodd");
           } else ctx.clip(clip);
         }
-        ctx.fillStyle=color(layer);
+        ctx.fillStyle = tints?.[layer] ?? color(layer);
         ctx.fill(path(shape));
         ctx.restore();
       }
@@ -306,17 +417,14 @@ export function Drawing(props: Props) {
           props.message("Smooth maps require WebGL 2. Showing raw elements.");
         }
       }
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = field && showMesh ? props.meshWidth ?? .6 : .6;
+      const meshColor = field ? (props.meshColor ?? "#b5d4ed") + Math.round(255*(props.meshOpacity ?? .6)).toString(16).padStart(2,"0") : "rgba(181,212,237,.6)";
       if (!corners || showMesh) modelData.cells.forEach(([a, b, c], i) => {
         const id = modelData.labels[i];
         ctx.fillStyle = field
           ? shade(normalize(field.values[i]))
-          : modelData.quality[i] < 0.1
-            ? "#ff504b"
-            : id
-              ? color(id - 1)
-              : "#283b50";
-        ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : "rgba(181,212,237,.6)";
+          : id ? color(id - 1) : "#283b50";
+        ctx.strokeStyle = field && !showMesh ? ctx.fillStyle : meshColor;
         ctx.beginPath();
         ctx.moveTo(...points[a]);
         ctx.lineTo(...points[b]);
@@ -325,6 +433,22 @@ export function Drawing(props: Props) {
         if (!corners) ctx.fill();
         ctx.stroke();
       });
+      if (view === "mesh") {
+        // Draw last so the wireframe cannot cover subpixel slivers.
+        ctx.beginPath();
+        modelData.quality.forEach((value, i) => {
+          if (value >= studyLimits.poorQuality) return;
+          const [a, b, c] = modelData.cells[i];
+          ctx.moveTo(...points[a]);
+          ctx.lineTo(...points[b]);
+          ctx.lineTo(...points[c]);
+          ctx.closePath();
+        });
+        ctx.fillStyle = ctx.strokeStyle = "#ff4056";
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+      }
       if (view === "mesh" && modelData.cells[props.selectedCell]) {
         const [a, b, c] = modelData.cells[props.selectedCell];
         ctx.beginPath();
@@ -431,7 +555,7 @@ export function Drawing(props: Props) {
       if (props.vectors && vector?.planar && modelData) {
         const arrows = layer?.arrows ?? new Path2D();
         if (!layer?.arrows) {
-          const maximum = vector.values.reduce((a, b) => Math.max(a, b), 0);
+          const maximum = vector.planar.reduce((peak,[x,y])=>Math.max(peak,Math.hypot(x,y)),0);
           const occupied = new Set<string>();
           const spacing = clamp(Math.sqrt(width*height/850),22,38);
           vector.planar.forEach(([u, v], i) => {
@@ -474,6 +598,7 @@ export function Drawing(props: Props) {
         segment(px(point[0]), py(point[1]) - 8, px(point[0]), py(point[1]) + 8);
       }
     }
+    let highlighted: number[] = [];
     function draw() {
       const ratio = Math.max(window.devicePixelRatio || 1, Number(canvas.dataset.captureRatio)||0);
       width = canvas.clientWidth;
@@ -485,19 +610,27 @@ export function Drawing(props: Props) {
       const css = getComputedStyle(canvas);
       const ink = (token: string) => css.getPropertyValue("--" + token).trim();
       const results = view === "result";
-      if (props.paired || (zoom === 1 && tool !== "pan")) {
+      if (props.paired) {
         pan.current = [0, 0];
         panX = 0;
         panY = 0;
       }
-      cx = width / 2 + 6 + panX;
-      cy = height / 2 - (results ? 22 : 0) + panY;
-      scale = Math.min((width - 86) / p.w, (height - (results ? 120 : 82)) / p.h) * zoom;
+      const thumbnail = results && canvas.dataset.thumbnailColorbar !== undefined;
+      const colorbar = !thumbnail || canvas.dataset.thumbnailColorbar === "true";
+      const reserve = thumbnail ? 0 : inspectorInset(canvas);
+      const side=canvas.closest(".swapped") ? -1 : 1;
+      cx = (width + side*reserve) / 2 + 6 + panX;
+      cy = height / 2 - (thumbnail ? (colorbar ? 27 : 6) : 15) + panY;
+      // Keep fit bounds stable across tabs and clear of the desktop tool dock.
+      const verticalInset = thumbnail ? (colorbar ? 128 : 86) : props.embedded ? 94 : matchMedia("(min-width: 901px)").matches ? 238 : 182;
+      scale = Math.min((width - reserve - 86) / p.w, (height - verticalInset) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
         top = py(p.h / 2),
         w = p.w * scale,
         h = p.h * scale;
+      const region = props.meshRegion === undefined ? undefined : p.items[props.meshRegion];
+      if(region) positionRefinement(canvas,px(region.x),py(region.y+region.h/2)-14);
       transform.current={cx,cy,scale,width,height};
       const step = gridStep();
       // Keep one display-sized snapshot below the interactive overlays. Bypass
@@ -505,7 +638,7 @@ export function Drawing(props: Props) {
       const cacheable = vector?.planar && !drag && !canvas.dataset.captureRatio &&
         canvas.width * canvas.height <= 8 * 1024 * 1024;
       const key = [modelData, fieldIndex, low, high, log, props.palette, props.smoothMap,
-        showMesh, props.contours, props.contourLabels, props.outlines, props.grid,
+        showMesh, props.meshOpacity, props.meshColor, props.meshWidth, props.contours, props.contourLabels, props.outlines, props.grid,
         css.backgroundColor, ink("grid"), ink("axis"), width, height, ratio, cx, cy, scale, p.w, p.h];
       const previous = resultLayer.current;
       let layer = cacheable && previous && key.every((value, i) => previous.key[i] === value)
@@ -526,7 +659,7 @@ export function Drawing(props: Props) {
       ctx.rect(left, top, w, h);
       ctx.clip();
       ctx.beginPath();
-      ctx.rect(0, 0, width, height - (results ? 42 : 0));
+      ctx.rect(0, 0, width, height - (results && colorbar ? 42 : 0));
       ctx.clip();
       ctx.strokeStyle = ink("grid");
       ctx.lineWidth = 0.6;
@@ -548,7 +681,7 @@ export function Drawing(props: Props) {
         segment(left, cy, left + w, cy);
         ctx.setLineDash([]);
       }
-      if (view === "design") {
+      if (view === "design" || (view === "mesh" && !modelData)) {
         paintLayers();
         if (props.labels) {
           ctx.font = "500 12px -apple-system,Arial,sans-serif";
@@ -588,6 +721,60 @@ export function Drawing(props: Props) {
       }
       resultLayer.current = layer;
       if (field) paintAnnotations(layer);
+      const positions=modelData?.channel?.positions;
+      if(field && positions){
+        const index=Math.min(props.channelFrame??positions.length-1,positions.length-1);
+        ctx.save();
+        const detector=modelData?.channel?.detector;
+        if(detector!==undefined){
+          ctx.strokeStyle="#ffbd58";
+          ctx.setLineDash([5,4]);
+          ctx.lineWidth=1.5;
+          segment(px(detector),top,px(detector),top+h);
+          ctx.setLineDash([]);
+        }
+        const left = Math.floor(index);
+        const ratio = index - left;
+        const sheath = modelData?.channel?.sheath;
+        if(sheath){
+          ctx.strokeStyle="#2de4d8";
+          ctx.fillStyle="#86fff4";
+          ctx.lineWidth=1.5;
+          for(const [i,[x,y]] of sheath[left].entries()){
+            ctx.beginPath();
+            for(let t=0;t<=left;t++) ctx.lineTo(px(sheath[t][i][0]),py(sheath[t][i][1]));
+            ctx.stroke();
+            if(Math.abs(x-p.w/2)<p.w*1e-8)continue;
+            ctx.beginPath();
+            ctx.arc(px(x),py(y),2.6,0,Math.PI*2);
+            ctx.fill();
+          }
+        }
+        for(const [i,position] of positions[left].entries()){
+          const next = positions[Math.ceil(index)][i];
+          const x = position[0] + ratio * (next[0] - position[0]);
+          const y = position[1] + ratio * (next[1] - position[1]);
+          if(index<(modelData?.channel?.release?.[i]??0))continue;
+          ctx.beginPath();
+          for(let t=0;t<=index;t++){
+            const [u,v]=positions[t][i];
+            ctx.lineTo(px(u),py(v));
+          }
+          if (ratio) ctx.lineTo(px(x),py(y));
+          ctx.lineWidth=1.2;
+          ctx.strokeStyle=p.flow?.focusing?"#ffbb51":"rgba(255,255,255,.62)";
+          ctx.stroke();
+          if(Math.abs(x-p.w/2)<p.w*1e-8)continue;
+          ctx.beginPath();
+          ctx.arc(px(x),py(y),3.7,0,Math.PI*2);
+          ctx.fillStyle="#fff";
+          ctx.fill();
+          ctx.lineWidth=1.5;
+          ctx.strokeStyle="#091728";
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.restore();
       ctx.strokeStyle = ink("axis");
       ctx.lineWidth = 1;
@@ -613,6 +800,16 @@ export function Drawing(props: Props) {
         ctx.lineWidth = 1;
         ctx.strokeStyle = ink("blue");
         for (const i of props.ids) if (p.items[i] && !p.items[i].hidden) ctx.stroke(path(p.items[i]));
+        if (highlighted.length) {
+          ctx.save();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = ink("ink");
+          for (const i of highlighted) {
+            if (i === -1) ctx.strokeRect(left, top, w, h);
+            else if (p.items[i] && !p.items[i].hidden) ctx.stroke(path(p.items[i]));
+          }
+          ctx.restore();
+        }
         ctx.setLineDash([4, 4]);
         for (const [x, y] of [...(p.guides ?? []), ...(align ? [align] : [])]) {
           if (Number.isFinite(x)) segment(px(x), top, px(x), top + h);
@@ -640,7 +837,7 @@ export function Drawing(props: Props) {
           else segment(left, top + (3 - f) * h, left + w, top + (3 - f) * h);
         }
       }
-      if (!props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
+      if (tool !== "polygon" && !props.materialsOnly && view === "design" && shape() && !shape()?.hidden && !shape()?.locked) {
         const s = shape()!;
         ctx.strokeStyle = ink("blue");
         ctx.lineWidth = 1.5;
@@ -657,6 +854,45 @@ export function Drawing(props: Props) {
           ctx.strokeStyle = ink("blue");
           ctx.stroke();
         }
+        const highlighted=drag?.handles??hoveredOutline;
+        if(s.kind==="polygon"&&highlighted&&highlighted.every(i=>i<s.points.length)){
+          const [[a,b],second]=highlighted.map(i=>[s.x+s.w*s.points[i][0],s.y+s.h*s.points[i][1]]);
+          ctx.save();
+          if(second){
+            ctx.lineWidth=3;
+            segment(px(a),py(b),px(second[0]),py(second[1]));
+          }
+          const text=(second?numeric(Math.hypot(second[0]-a,second[1]-b),5):numeric(a,4)+", "+numeric(b,4))+" µm";
+          ctx.font="12px system-ui";
+          const width=ctx.measureText(text).width;
+          const x=px(second?(a+second[0])/2:a)-width/2,y=py(second?(b+second[1])/2:b)-15;
+          ctx.fillStyle=ink("panel");ctx.fillRect(x-5,y-14,width+10,20);
+          ctx.fillStyle=ink("blue");ctx.textAlign="left";ctx.fillText(text,x,y);
+          ctx.restore();
+        }
+        if(s.kind==="polygon")s.points.forEach(([u,v],i)=>{
+          ctx.fillStyle=ink(highlighted?.includes(i)?"blue":"panel");
+          ctx.beginPath();
+          ctx.arc(px(s.x+u*s.w),py(s.y+v*s.h),4,0,Math.PI*2);
+          ctx.fill();ctx.stroke();
+        });
+        const activeEdge = drag?.edge ?? hoveredEdge;
+        for (const edge of handles(s)) {
+          const active = edge.axis === activeEdge?.axis && edge.sign === activeEdge.sign;
+          const horizontal = edge.axis === "x";
+          const x = px(edge.x), y = py(edge.y);
+          ctx.lineWidth = active ? 3 : 1.5;
+          if (active && s.kind === "rectangle") {
+            if (horizontal) segment(x, py(s.y - s.h / 2), x, py(s.y + s.h / 2));
+            else segment(px(s.x - s.w / 2), y, px(s.x + s.w / 2), y);
+          }
+          ctx.fillStyle = ink(active ? "blue" : "panel");
+          ctx.beginPath();
+          ctx.roundRect(x - (horizontal ? 3 : 6), y - (horizontal ? 6 : 3), horizontal ? 6 : 12, horizontal ? 12 : 6, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.lineWidth = 1;
         for (const [x, y] of corners(s)) {
           ctx.fillStyle = ink("panel");
           ctx.fillRect(px(x) - 4, py(y) - 4, 8, 8);
@@ -669,17 +905,64 @@ export function Drawing(props: Props) {
         ctx.strokeStyle = ink("blue");
         ctx.stroke(path(drag.draft));
       }
-      if (vertices.length) {
-        ctx.strokeStyle = ink("blue");
+      if (tool === "polygon" && view === "design") {
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ctx.fillStyle = ink("blue");
         ctx.beginPath();
-        for (const [x, y] of vertices) ctx.lineTo(px(x), py(y));
+        for (const [x,y] of vertices) ctx.lineTo(px(x),py(y));
         ctx.stroke();
-        for (const [x, y] of vertices) {
-          ctx.fillStyle = ink("blue");
-          ctx.fillRect(px(x) - 4, py(y) - 4, 8, 8);
+        for (const [x,y] of vertices) ctx.fillRect(px(x)-3, py(y)-3, 6, 6);
+        if (vertices.length >= 3) {
+          ctx.beginPath();
+          ctx.arc(px(vertices[0][0]), py(vertices[0][1]), 7, 0, 2*Math.PI);
+          ctx.stroke();
         }
+        if (target && inDomain(target.point)) {
+          const x = px(target.point[0]), y = py(target.point[1]);
+          const last = vertices.at(-1);
+          if (last) {
+            ctx.setLineDash([5,4]);
+            segment(px(last[0]),py(last[1]),x,y);
+            ctx.setLineDash([]);
+          }
+          const accent = target.kind === "close" ? "#32d7a0" : "#ffb14e";
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = target.kind === "guide" ? 1.5 : 3;
+          if (target.kind === "guide") ctx.setLineDash([5,4]);
+          for (const [a,b] of target.lines ?? []) segment(px(a[0]),py(a[1]),px(b[0]),py(b[1]));
+          if (target.rim) ctx.stroke(path(target.rim));
+          ctx.setLineDash([]);
+          if (target.kind === "edge") {
+            const markers: Point[] = [];
+            for (const [a,b] of target.lines ?? []) markers.push(a, [(a[0]+b[0])/2,(a[1]+b[1])/2], b);
+            if (target.rim) {
+              const {x,y,w,h} = target.rim;
+              markers.push([x,y], [x-w/2,y], [x+w/2,y], [x,y-h/2], [x,y+h/2]);
+            }
+            ctx.lineWidth = 1.5;
+            ctx.fillStyle = ink("area");
+            for (const [a,b] of markers) {
+              ctx.fillRect(px(a)-3,py(b)-3,6,6);
+              ctx.strokeRect(px(a)-3,py(b)-3,6,6);
+            }
+          }
+          const precise = target.kind !== "grid" && target.kind !== "free";
+          ctx.beginPath();
+          ctx.arc(x,y,precise ? 7 : 4,0,2*Math.PI);
+          ctx.fillStyle = ink("area");
+          ctx.fill();
+          ctx.strokeStyle = precise ? accent : ink("blue");
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          if (precise) {
+            ctx.fillStyle = accent;
+            ctx.fillRect(x-2,y-2,4,4);
+          }
+        }
+        ctx.restore();
       }
-      if (results && modelData) {
+      if (results && modelData && !props.embedded) {
         const field = modelData.fields[fieldIndex],
           lo = floor,
           hi = high;
@@ -688,26 +971,34 @@ export function Drawing(props: Props) {
           const decade = 10 ** Math.floor(Math.log10(target));
           const length = (target/decade >= 5 ? 5 : target/decade >= 2 ? 2 : 1)*decade;
           const start = width-48-length*scale;
+          const barY = height - (colorbar ? 49 : 14);
           ctx.save();
           ctx.strokeStyle = ctx.fillStyle = ink("ink");
           ctx.lineWidth=1.5;
-          segment(start,height-49,width-48,height-49);
-          for (const x of [start,width-48]) segment(x,height-53,x,height-45);
+          segment(start,barY,width-48,barY);
+          for (const x of [start,width-48]) segment(x,barY-4,x,barY+4);
           ctx.textAlign="right";
-          ctx.fillText(numeric(length)+" µm",start-7,height-45);
+          ctx.fillText(numeric(length)+" µm",start-7,barY+4);
           ctx.restore();
         }
-        const grad = ctx.createLinearGradient(46, 0, width - 46, 0);
-        colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
-        ctx.fillStyle = lo === hi ? shade(0.5) : grad;
-        ctx.fillRect(46, height - 31, width - 92, 8);
-        ctx.fillStyle = ink("mute");
-        ctx.textAlign = "left";
-        ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
-        ctx.textAlign = "right";
-        ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), width - 46, height - 6);
-        ctx.textAlign = "center";
-        ctx.fillText((log ? "log · " : "") + field.unit, width / 2, height - 6);
+        if (colorbar) {
+          // Keep the exported legend within the width covered by the live controls.
+          const legendWidth=width-reserve;
+          ctx.save();
+          if(side>0)ctx.translate(reserve,0);
+          const grad = ctx.createLinearGradient(46, 0, legendWidth - 46, 0);
+          colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
+          ctx.fillStyle = lo === hi ? shade(0.5) : grad;
+          ctx.fillRect(46, height - 31, legendWidth - 92, 8);
+          ctx.fillStyle = ink("mute");
+          ctx.textAlign = "left";
+          ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
+          ctx.textAlign = "right";
+          ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), legendWidth - 46, height - 6);
+          ctx.textAlign = "center";
+          ctx.fillText((log ? "log · " : "") + field.unit, legendWidth / 2, height - 6);
+          ctx.restore();
+        }
       }
       if (view === "design" && (selected === "boundary" || selected === "physics")) {
         const edges = [
@@ -760,7 +1051,7 @@ export function Drawing(props: Props) {
           );
         });
       }
-      if (!props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
+      if (tool !== "polygon" && !props.materialsOnly && view === "design" && ((shape() && !shape()?.hidden) || drag?.draft)) {
         const obj = (drag?.draft ?? shape())!;
         const y = py(obj.y + obj.h / 2) - 14;
         const x = px(obj.x),
@@ -792,43 +1083,25 @@ export function Drawing(props: Props) {
     }
     function finishPolygon() {
       if (vertices.length < 3) return message("Place at least three vertices.");
-      const xs = vertices.map((v) => v[0]),
-        ys = vertices.map((v) => v[1]);
-      const w = Math.max(...xs) - Math.min(...xs),
-        h = Math.max(...ys) - Math.min(...ys);
-      const x = Math.min(...xs) + w / 2,
-        y = Math.min(...ys) + h / 2;
-      if (!w || !h) return message("The polygon needs a nonzero area.");
-      const sides = vertices
-        .map(([ax, ay], i) => {
-          const [bx, by] = vertices[(i + 1) % vertices.length];
-          return vertices.map(([u, v]) => (bx - ax) * (v - ay) - (by - ay) * (u - ax));
-        })
-        .flat();
-      if (Math.min(...sides) < -1e-12 && Math.max(...sides) > 1e-12)
-        return message("Use a convex polygon in perimeter order. Backspace removes a vertex.");
-      add(
-        item(
-          p,
-          "polygon",
-          x,
-          y,
-          w,
-          h,
-          vertices.map(([u, v]) => [(u - x) / w, (v - y) / h]),
-        ),
-      );
+      const bounds=polygonBounds(vertices);
+      if(!bounds)return message("Use a convex polygon in perimeter order. Backspace removes a vertex.");
+      add(item(p,"polygon",bounds.x,bounds.y,bounds.w,bounds.h,bounds.points));
     }
     canvas.oncontextmenu = (e) => {
       e.preventDefault();
       const i = hit(e);
-      if (view === "design" && i >= 0 && !props.ids.includes(i)) props.pick([i], false);
+      if (view === "design" && i >= 0 && !busy && props.context) {
+        if (!props.ids.includes(i)) props.pick([i], false);
+        props.context(e.clientX, e.clientY);
+      }
     };
     canvas.ondblclick = (e) => {
-      if (props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
+      if (tool !== "select" || props.materialsOnly || view !== "design" || !shape() || shape()!.locked) return;
       const r = canvas.getBoundingClientRect(),
         s = shape()!;
-      props.editDimension(e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h");
+      const key = e.clientY - r.top < py(s.y + s.h / 2) || s.kind === "circle" ? "w" : "h";
+      if (s.bind?.[key]) return message("Edit the bound parameter to change this dimension.");
+      props.editDimension(key, e.clientX, e.clientY);
     };
     canvas.onpointerdown = (e) => {
       copyOnMove = false;
@@ -865,6 +1138,22 @@ export function Drawing(props: Props) {
         return;
       }
       if (tool === "select") {
+        const handles=outlineAt([x,y]);
+        if(handles&&!props.measure&&!e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+          const original=copy(shape()!);
+          if(Object.values(original.bind??{}).some(Boolean))return message("Release the polygon dimensions before changing its outline.");
+          moving=[];copyOnMove=false;
+          canvas.setPointerCapture(e.pointerId);
+          drag={x,y,handles,original};
+          return;
+        }
+        const edge = edgeAt([x, y]);
+        if (edge && !e.shiftKey && !e.altKey) {
+          canvas.setPointerCapture(e.pointerId);
+          moving = [];
+          drag = { edge, x, y, original: copy(shape()!) };
+          return;
+        }
         const d = [Math.abs(x + p.w / 2), Math.abs(x - p.w / 2), Math.abs(y + p.h / 2), Math.abs(y - p.h / 2)];
         if (
           !props.measure &&
@@ -884,9 +1173,10 @@ export function Drawing(props: Props) {
       if (selected === "physics" || selected === "boundary") return;
       if (tool === "polygon") {
         if (!inDomain([x, y])) return;
-        if (vertices.length >= 3 && Math.hypot(vertices[0][0] - x, vertices[0][1] - y) * scale < 12)
-          return finishPolygon();
+        if (target?.kind === "close") return finishPolygon();
+        if (vertices.some(([u,v]) => u === round(x) && v === round(y))) return;
         vertices.push([round(x), round(y)]);
+        target = undefined;
         if (vertices.length === 16) finishPolygon();
         draw();
         return;
@@ -962,8 +1252,16 @@ export function Drawing(props: Props) {
       if (kind === "circle") w = h = Math.min(w, h);
       return { x: a + (Math.sign(x - a) * w) / 2, y: b + (Math.sign(y - b) * h) / 2, w, h };
     }
+    let previewFrame = 0;
     canvas.onpointermove = (e) => {
       const location = position(e);
+      if (tool === "polygon" && !drag && view === "design") {
+        if (!previewFrame) previewFrame = requestAnimationFrame(() => {
+          previewFrame = 0;
+          draw();
+        });
+        return;
+      }
       if (boxStart) {
         end = location;
         draw();
@@ -976,10 +1274,25 @@ export function Drawing(props: Props) {
         canvas.title = s
           ? s.name + " · " + s.w + " × " + s.h + " µm · " + (s.mat.tensor ? "tensor" : "n " + numeric(s.mat.n))
           : "";
-        if (i !== hover) {
+        const outline=e.shiftKey||e.altKey||props.measure?undefined:outlineAt(location);
+        if(String(outline)!==String(hoveredOutline)){
+          hoveredOutline=outline;
+          draw();
+        }
+        if(outline){
+          canvas.style.cursor="grab";
+          canvas.title=outline.length===1?"Drag vertex":"Drag polygon edge";
+        }
+        const edge = outline||e.shiftKey || e.altKey ? undefined : edgeAt(location);
+        if (i !== hover || edge?.axis !== hoveredEdge?.axis || edge?.sign !== hoveredEdge?.sign) {
+          hoveredEdge = edge;
           hover = i;
           draw();
           canvas.style.cursor = s ? (s.locked ? "not-allowed" : "move") : "default";
+        }
+        if (edge) {
+          canvas.style.cursor = edge.axis === "x" ? "ew-resize" : "ns-resize";
+          canvas.title = "Drag this edge to resize. The opposite edge stays fixed.";
         }
       }
       coords.current!.textContent = location.map((v) => v.toFixed(3)).join(", ") + " µm";
@@ -1007,7 +1320,29 @@ export function Drawing(props: Props) {
         drag.draft = { ...item(p, drag.kind, 0, 0, 1, 1), ...box(drag.x, drag.y, x, y, drag.kind) };
       } else {
         const s = drag.original!;
-        if (drag.dimension) {
+        if(drag.handles){
+          const step=snap&&!e.altKey?gridStep()/5:0;
+          const quantize=(v:number)=>step?Math.round(v/step)*step:v;
+          const dx=quantize(x-drag.x),dy=quantize(y-drag.y);
+          const points=s.points.map(([u,v],i)=>{
+            const move=drag!.handles!.includes(i);
+            return [s.x+s.w*u+(move?dx:0),s.y+s.h*v+(move?dy:0)] as Point;
+          });
+          const bounds=polygonBounds(points);
+          if(!bounds||!points.every(inDomain)){canvas.style.cursor="not-allowed";return}
+          Object.assign(shape()!,bounds);
+          canvas.style.cursor="grabbing";
+        } else if (drag.edge) {
+          const { axis, sign } = drag.edge;
+          const length = axis === "x" ? "w" : "h";
+          const perpendicular = axis === "x" ? p.h - 2 * Math.abs(s.y) : p.w - 2 * Math.abs(s.x);
+          const travel = sign * ((axis === "x" ? x : y) - drag.edge[axis]);
+          const next = stretchFace(s[axis], s[length], sign, travel, p[length], 4 / scale,
+            s.kind === "circle" ? perpendicular : Infinity);
+          shape()![length] = round(next.size);
+          shape()![axis] = round(next.center);
+          if (s.kind === "circle") shape()!.w = shape()!.h = round(next.size);
+        } else if (drag.dimension) {
           const key = drag.dimension;
           const horizontal = key === "w";
           const limitX = p.w - 2 * Math.abs(s.x),
@@ -1048,6 +1383,7 @@ export function Drawing(props: Props) {
           if (Math.min(dimensions.w, dimensions.h) * scale >= 4) Object.assign(shape()!, dimensions);
         } else {
           const shift: Point = [x - drag.x, y - drag.y];
+          const fixedAxis = e.shiftKey ? (Math.abs(shift[0]) >= Math.abs(shift[1]) ? 1 : 0) : -1;
           align = [NaN, NaN];
           for (const [k, axis] of (["x", "y"] as const).entries()) {
             const len = k ? "h" : "w";
@@ -1057,7 +1393,8 @@ export function Drawing(props: Props) {
               ...rest.flatMap((r) => [r[axis], r[axis] - r[len] / 2, r[axis] + r[len] / 2]),
               ...(p.guides ?? []).map((g) => g[k]),
             ];
-            if (snap && !e.altKey) {
+            if (fixedAxis === k || moving.some(i => props.project.items[i].bind?.[axis])) shift[k] = 0;
+            else if (snap && !e.altKey) {
               let limit = 5 / scale,
                 delta = 0;
               for (const target of targets)
@@ -1080,6 +1417,9 @@ export function Drawing(props: Props) {
         }
       }
       draw();
+      if (drag.original && !copyOnMove) props.preview(p);
+      if (drag.edge) canvas.style.cursor = drag.edge.axis === "x" ? "ew-resize" : "ns-resize";
+      else if (moving.length && drag.original) canvas.style.cursor = "grabbing";
     };
     canvas.onpointerup = (e) => {
       if (boxStart) {
@@ -1114,6 +1454,7 @@ export function Drawing(props: Props) {
       rotation = false;
       align = null;
       if (!drag) return;
+      props.preview();
       const movement = drag;
       drag = null;
       if (movement.pan) {
@@ -1149,6 +1490,7 @@ export function Drawing(props: Props) {
       }
     };
     canvas.onpointercancel = () => {
+      props.preview();
       p.items = copy(props.project.items);
       rotation = false;
       align = null;
@@ -1156,9 +1498,17 @@ export function Drawing(props: Props) {
       drag = null;
       draw();
     };
+    const toggleSnap = (e: KeyboardEvent) => {
+      if (e.key === "Alt" && pointerPosition && !e.repeat) {
+        previewVertex(pointerPosition, e.altKey);
+        draw();
+      }
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.matches("input,textarea,select")) return;
+      toggleSnap(e);
       if (e.key === "Escape") {
+        target = undefined;
         vertices.length = 0;
         props.cancel();
         draw();
@@ -1171,6 +1521,7 @@ export function Drawing(props: Props) {
         if (e.key === "Backspace") {
           e.preventDefault();
           vertices.pop();
+          if (pointerPosition) previewVertex(pointerPosition,e.altKey);
           draw();
         }
       }
@@ -1182,6 +1533,14 @@ export function Drawing(props: Props) {
     };
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.onpointerleave = () => {
+      if (!drag && (hover >= 0 || hoveredEdge || pointerPosition)) {
+        pointerPosition = undefined;
+        target = undefined;
+        hoveredOutline=undefined;
+        hoveredEdge = undefined;
+        hover = -1;
+        draw();
+      }
       if(field)sampleAt(canvas);
       if (coords.current) coords.current.textContent = "";
     };
@@ -1193,6 +1552,11 @@ export function Drawing(props: Props) {
       dot.hidden=!point;
       if(point){dot.style.left=px(point[0])+"px";dot.style.top=py(point[1])+"px"}
     };
+    const previewMaterial = (event: Event) => {
+      highlighted = (event as CustomEvent<number[]>).detail;
+      draw();
+    };
+    if (props.materialsOnly) scope?.addEventListener("material-preview", previewMaterial);
     if(field)scope?.addEventListener("trace-point",highlight);
     const observer = new ResizeObserver(() => {
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) draw();
@@ -1200,10 +1564,13 @@ export function Drawing(props: Props) {
     observer.observe(canvas);
     canvas.addEventListener("capture-resolution",draw);
     window.addEventListener("keydown", key);
+    window.addEventListener("keyup", toggleSnap);
     draw();
     return () => {
       scope?.removeEventListener("trace-point",highlight);
+      scope?.removeEventListener("material-preview",previewMaterial);
       if(pointer.current)pointer.current.hidden=true;
+      cancelAnimationFrame(previewFrame);
       observer.disconnect();
       canvas.removeEventListener("capture-resolution",draw);
       canvas.removeEventListener("wheel", wheel);
@@ -1211,6 +1578,7 @@ export function Drawing(props: Props) {
       canvas.oncontextmenu = null;
       canvas.ondblclick = null;
       window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", toggleSnap);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
     };
   }, [props]);
@@ -1219,10 +1587,13 @@ export function Drawing(props: Props) {
       <canvas
         ref={node}
         aria-label="Cross section in micrometers"
-        id={props.active && !props.reference ? "canvas" : undefined}
+        id={!props.embedded && props.active && !props.reference ? "canvas" : undefined}
         tabIndex={0}
       />
-      {vectors && <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>}
+      {vectors && <>
+        <canvas className="stream-overlay" aria-hidden="true" ref={flowCanvas}/>
+        {!props.texture && <span className="flow-empty" role="status">No paths at these seeds. Check the source and minimum magnitude.</span>}
+      </>}
       <span ref={pointer} hidden className="trace-dot"/>
       <span ref={coords} className="coords" />
     </>

@@ -1,0 +1,259 @@
+name: Double diamond flexure
+category: Mechanics
+description: Squeeze two diamond cells in a compliant matrix. Watch the knees spread
+  apart and compare how the fixed and moving end plates constrain each cell.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+model:
+  project_format_version: 3
+  name: Double diamond flexure
+  size_micrometers:
+  - 10000
+  - 6000
+  - 1600
+  grid:
+  - 12
+  - 8
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Fixed plate
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -4500.0
+    - 0
+    - 0
+    size_micrometers:
+    - 1000
+    - 6000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Moving plate
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 4500.0
+    - 0
+    - 0
+    size_micrometers:
+    - 1000
+    - 6000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Upper chevron 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -2000
+    - 800
+    - 0
+    size_micrometers:
+    - 4000
+    - 2000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.5
+    - - 0
+      - 0.2
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.2
+    - - 0
+      - 0.5
+    - - -0.5
+      - -0.2
+  - name: Lower chevron 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -2000
+    - -800
+    - 0
+    size_micrometers:
+    - 4000
+    - 2000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - 0.2
+    - - 0
+      - -0.5
+    - - 0.5
+      - 0.2
+    - - 0.5
+      - 0.5
+    - - 0
+      - -0.2
+    - - -0.5
+      - 0.5
+  - name: Upper chevron 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 2000
+    - 800
+    - 0
+    size_micrometers:
+    - 4000
+    - 2000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.5
+    - - 0
+      - 0.2
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.2
+    - - 0
+      - 0.5
+    - - -0.5
+      - -0.2
+  - name: Lower chevron 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 2000
+    - -800
+    - 0
+    size_micrometers:
+    - 4000
+    - 2000
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - 0.2
+    - - 0
+      - -0.5
+    - - 0.5
+      - 0.2
+    - - 0.5
+      - 0.5
+    - - 0
+      - -0.2
+    - - -0.5
+      - 0.5
+  - name: Center link
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 600
+    - 1400
+    - 1600
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.001
+    poisson: 0.33
+    contrast: 12
+    clamp: x_min
+    face: x_max
+    traction: -0.12
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 10
+schema_version: 2
+catalog_order: 240
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.13
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.35
+      - -0.55
+      - 1.8
+      up: z
+      zoom: 1.1
+      deformation_scale: 2.5
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Clamp reaction (N)
+    expected: 1.152
+    tolerance: 0.0001
+  - name: Peak displacement (nm)
+    expected: 554669
+    tolerance: 5000
+studies: []

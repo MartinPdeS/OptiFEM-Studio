@@ -1,0 +1,11 @@
+{
+  "opticalResolutionMax": 2048,
+  "scalarResolutionMax": 2048,
+  "sweepMax": 101,
+  "modeMax": 32,
+  "equationMax": 8,
+  "refinementMax": 10,
+  "historySamples": 1500000,
+  "stepBytes": 8388608,
+  "poorQuality": 0.1
+}

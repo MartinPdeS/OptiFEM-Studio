@@ -1,5 +1,7 @@
 import type { Body, Vec, Volume } from "./solid";
-import type { section } from "./tetra";
+import { section, type DisplayField } from "./tetra";
+import type { VolumeResult } from "./solid";
+import { Vector3 } from "three";
 
 export function dimensions(body: Body): Vec {
   const a = ((body.angle ?? 0) * Math.PI) / 180,
@@ -18,9 +20,10 @@ export function pattern(
   dy: number,
   circular: boolean,
   origin: [number, number],
+  mirror?: {axis:number;offset:number},
 ) {
   const source = model.items[index];
-  const total = columns * (circular ? 1 : rows);
+  const total = mirror ? 2 : columns * (circular ? 1 : rows);
   const copies: Body[] = [];
   if (!Number.isInteger(total) || total < 2 || model.items.length + total - 1 > 24)
     return { copies, error: "Choose 2 to " + (25 - model.items.length) + " instances including the original." };
@@ -28,12 +31,23 @@ export function pattern(
   const [x, y, z] = source.center;
   for (let i = 1; i < total; i++) {
     const copy = structuredClone(source);
+    delete copy.selectionId;
     let suffix = i + 1;
     const prefix = source.name.slice(0, 46);
     while (names.has(prefix + " " + suffix)) suffix++;
     copy.name = prefix + " " + suffix;
     names.add(copy.name);
-    if (circular) {
+    if (mirror) {
+      const {axis,offset}=mirror;
+      copy.center[axis]=2*offset-source.center[axis];
+      if(axis!==2) {
+        if(copy.angle)copy.angle=-copy.angle;
+        if(copy.kind==="extrusion") {
+          copy.points.reverse();
+          for(const point of copy.points) point[axis]*=-1;
+        }
+      }
+    } else if (circular) {
       const angle = (i * 2 * Math.PI) / columns,
         c = Math.cos(angle),
         s = Math.sin(angle);
@@ -139,4 +153,89 @@ export function sliceIntegral(cut: ReturnType<typeof section>, normal: Vec, vect
     }
   });
   return { area, integral, flux: vectors ? flux : undefined };
+}
+
+// Intersect the actual tetrahedra, then clip each trace to the three
+// oriented half-planes. Retain the owning cell for discontinuous flux.
+export function probeTriangle(mesh:VolumeResult,field:DisplayField,points:Vec[]) {
+  const [a,b,c]=points.map(point=>new Vector3(...point));
+  const normal=b.clone().sub(a).cross(c.clone().sub(a));
+  if(normal.length()<=1e-12*Math.max(a.distanceToSquared(b),a.distanceToSquared(c)))return;
+  normal.normalize();
+  const n=normal.toArray();
+  const plane=normal.dot(a);
+  const cut=section(mesh,field.values,0,plane,false,[],field.corner,n);
+  if(!cut.triangles.length)Object.assign(cut,section(mesh,field.values,0,plane,true,[],field.corner,n));
+  const polygon=[a,b,c];
+  const sides=polygon.map((origin,i)=>normal.clone().cross(polygon[(i+1)%3].clone().sub(origin)));
+  let area=0,integral=0,flux=0;
+  cut.triangles.forEach((tri,index)=>{
+    let ring=tri.map(i=>({at:new Vector3(...cut.vertices[i]),value:cut.intensity[i]}));
+    for(let i=0;i<3 && ring.length;i++){
+      const distances=ring.map(p=>sides[i].dot(p.at.clone().sub(polygon[i])));
+      const next:typeof ring=[];
+      ring.forEach((p,j)=>{
+        const k=(j+1)%ring.length, q=ring[k];
+        if(distances[j]>=0)next.push(p);
+        if(distances[j]*distances[k]<0){
+          const f=distances[j]/(distances[j]-distances[k]);
+          next.push({at:p.at.clone().lerp(q.at,f),value:p.value+f*(q.value-p.value)});
+        }
+      });
+      ring=next;
+    }
+    for(let i=2;i<ring.length;i++){
+      const [p,q,r]=[ring[0],ring[i-1],ring[i]];
+      const weight=q.at.clone().sub(p.at).cross(r.at.clone().sub(p.at)).length()/2;
+      area+=weight;
+      integral+=weight*(p.value+q.value+r.value)/3;
+      if(field.vectors)flux+=weight*normal.dot(new Vector3(...field.vectors[cut.owners[index]]));
+    }
+  });
+  return area ? {area,integral,flux:field.vectors?flux:undefined} : undefined;
+}
+
+// Volumes and lengths arrive in µm³ and µm. Label zero is the background.
+// Each material layer advances the label, while Boolean operands do not.
+export function sphereVolumes(model: Volume, mesh: Pick<VolumeResult, "labels" | "volumes" | "cells">) {
+  const layers = model.items.filter(body => body.op === "layer");
+  if (!layers.some(layer => layer.kind === "sphere")) return [];
+  const sums = new Float64Array(layers.length + 1);
+  let valid = mesh.labels.length === mesh.cells.length && mesh.volumes.length === mesh.cells.length;
+  for (let i = 0; valid && i < mesh.cells.length; i++) {
+    const label = mesh.labels[i], volume = mesh.volumes[i];
+    valid = Number.isInteger(label) && label >= 0 && label <= layers.length && Number.isFinite(volume) && volume > 0;
+    if (valid) sums[label] += volume;
+  }
+
+  return layers.flatMap((body, index) => {
+    if (body.kind !== "sphere") return [];
+    const radius = body.size[0] / 2;
+    const label = index + 1;
+    const next = model.items[model.items.indexOf(body) + 1];
+    // Require a strictly positive clearance. For other solids the rotated
+    // bounding box gives a conservative lower bound on distance to the body.
+    const margin = 32 * Number.EPSILON * Math.max(...model.size);
+    const contained = body.center.every((v, k) => Math.abs(v) + radius + margin < model.size[k] / 2);
+    const isolated = model.items.every(other => {
+      if (other === body) return true;
+      const offset = body.center.map((v, k) => Math.abs(v - other.center[k]));
+      if (other.kind === "sphere" && other.size.every(d => d === other.size[0]))
+        return Math.hypot(...offset) > radius + other.size[0] / 2 + margin;
+      const bounds = dimensions(other);
+      return Math.hypot(...offset.map((v, k) => Math.max(0, v - bounds[k] / 2))) > radius + margin;
+    });
+    const measured = sums[label];
+    const exact = 4 * Math.PI * radius ** 3 / 3;
+    const reason = next && next.op !== "layer" ? "Boolean region"
+      : !body.size.every(d => d === body.size[0]) || !(radius > 0) ? "Unequal or invalid diameters"
+      : !contained ? "Touches or crosses the domain"
+      : !isolated ? "Separation unconfirmed"
+      : !valid || !Number.isFinite(measured) || !measured ? "Check mesh labels and volumes"
+      : undefined;
+    return [{
+      name: body.name, label, reason,
+      comparison: reason ? undefined : { measured, exact, percent: 100 * (measured - exact) / exact },
+    }];
+  });
 }

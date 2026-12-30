@@ -1,0 +1,39 @@
+.studio-body {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace.work2 .studio-body .workflow {display:contents}
+@media (min-width: 901px) {
+  .float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
+    --tool-dock-bottom: 90px;
+  }
+  /* Leave room for both the mesh display controls and density presets. */
+  .float-host:has(.mesh-dock:not(:empty)) > .v-center .flow-scale {
+    bottom: 144px;
+    left: var(--center);
+  }
+  .work3 .tree3 button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
+  .work3 .tree3 button { min-height: 35px; font-size: 13px; }
+}
+
+.v-center > .studio-results-bar:not([hidden]) {
+  anchor-name: --volume-results;
+}
+.v-center:has(.studio-mesh-row) .orientation-axes,
+.v-center > .studio-results-bar:not([hidden]) ~ .orientation-axes {
+  top: 58px;
+}
+.v-center > .studio-results-bar:not([hidden]) ~ .orientation-axes {
+  top: calc(anchor(--volume-results bottom, 42px) + 16px);
+}
+.orientation-axes {
+  position: absolute;
+  top: 16px;
+  right: calc(var(--reserve) + 18px);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .orientation-axes { display: none; }
+}

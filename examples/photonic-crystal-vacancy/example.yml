@@ -1,0 +1,464 @@
+name: Photonic crystal vacancy
+category: Maxwell
+description: Detect an undersized dielectric block in a two-layer lattice. Choose an inspection wavelength
+  that distinguishes a 40 nm remnant from an intact 160 nm cube.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Power redistribution
+model:
+  project_format_version: 3
+  name: Photonic crystal vacancy
+  size_micrometers:
+  - 0.66
+  - 0.66
+  - 1.08
+  grid:
+  - 9
+  - 9
+  - 14
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - kind: box
+    name: Cell 1
+    center_micrometers:
+    - -0.22
+    - -0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 2
+    center_micrometers:
+    - -0.22
+    - 0.0
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 3
+    center_micrometers:
+    - -0.22
+    - 0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 4
+    center_micrometers:
+    - 0.0
+    - -0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 5
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 6
+    center_micrometers:
+    - 0.0
+    - 0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 7
+    center_micrometers:
+    - 0.22
+    - -0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 8
+    center_micrometers:
+    - 0.22
+    - 0.0
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 9
+    center_micrometers:
+    - 0.22
+    - 0.22
+    - -0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 10
+    center_micrometers:
+    - -0.22
+    - -0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 11
+    center_micrometers:
+    - -0.22
+    - 0.0
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 12
+    center_micrometers:
+    - -0.22
+    - 0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 13
+    center_micrometers:
+    - 0.0
+    - -0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 14
+    center_micrometers:
+    - 0.0
+    - 0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 15
+    center_micrometers:
+    - 0.22
+    - -0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 16
+    center_micrometers:
+    - 0.22
+    - 0.0
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Cell 17
+    center_micrometers:
+    - 0.22
+    - 0.22
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.16
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+  - kind: box
+    name: Inspection site
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 0.135
+    size_micrometers:
+    - 0.16
+    - 0.16
+    - 0.04
+    operation: layer
+    material:
+      refractive_index: 3.45
+      loss: 0
+      thermal_conductivity: 5
+      volumetric_heat_source: 0
+      relative_permittivity: 11.9025
+      electrical_conductivity: 0
+    points: []
+    bindings:
+    - ''
+    - ''
+    - remnant
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.25
+  linear_solver: auxiliary
+  parameters: remnant = 40 nm
+schema_version: 2
+catalog_order: 64
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E|'
+      display: Wavefield
+      line_width: 150
+      axis: 2
+      position: 0.625
+      palette: Inferno
+      direction:
+      - 0.42
+      - -0.8
+      - 1.6
+      up: z
+      zoom: 0.96
+      opacity: 0.42
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  - '|H|'
+  - Power flow
+  metrics:
+  - name: Reflection
+    expected: 0.281518
+    tolerance: 0.001
+  - name: Transmission
+    expected: 0.7183644
+    tolerance: 0.001
+studies:
+- id: vacancy-inspection
+  order: 54
+  hint: Compare reflected power in the 40 and 160 nm rows at each wavelength. Find the largest absolute
+    difference. Use the 100 nm row to check how a partial defect responds.
+  plan:
+    version: 1
+    title: Optical inspection of a damaged cell
+    method: Design grid
+    axes:
+    - key: Parameter · remnant
+      low: 40
+      high: 160
+      count: 3
+      spacing: Linear
+    - key: wavelength
+      low: 1.15
+      high: 1.35
+      count: 5
+      spacing: Linear
+    metric: Reflection
+    monitors:
+    - Transmission
+    - Unreturned power (%)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≥
+    limit: 0
+    seed: 42
+    draws: 15
+    layout: Grid
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Reflection
+      widget: Model
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · remnant
+      y: Reflection
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · remnant
+      y: Transmission
+    - kind: Heatmap
+      x: wavelength
+      second: Parameter · remnant
+      y: Unreturned power (%)
+thumbnail_motion: redistribution

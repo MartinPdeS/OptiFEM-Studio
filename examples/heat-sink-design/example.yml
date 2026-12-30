@@ -1,0 +1,95 @@
+name: Heat sink design
+category: Thermal
+description: Minimize compliance by distributing a fixed volume of conductor from
+  a hot face to a cooled mount.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_surface: true
+thumbnail_caption: "Temperature"
+model:
+  project_format_version: 3
+  name: Heat sink design
+  size_micrometers:
+  - 10
+  - 3
+  - 4
+  grid:
+  - 12
+  - 4
+  - 6
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 150
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: x_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  compliance_load:
+    face: z_max
+    flux: 1000000.0
+schema_version: 2
+catalog_order: 210
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Clip
+      axis: 1
+      position: 0.6
+      palette: Viridis
+      direction: [0.65, -1, 0.54]
+      up: z
+      zoom: 1.22
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+studies:
+- id: sink-topology
+  hint: Compare the initial design with successive optimization budgets.
+  order: 29
+  plan:
+    version: 1
+    title: Heat sink topology optimization
+    method: Topology optimization
+    axes:
+    - key: Iteration budget
+      low: 0
+      high: 10
+      count: 11
+      spacing: Linear
+    metric: Thermal compliance (W K)
+    monitors:
+    - Material fraction (%)
+    - Compliance reduction (%)
+    - Accepted design steps
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    view:
+      mode: Field
+      field: Material fraction
+      camera: iso
+      display: Clip
+      axis: 1
+      position: 0.6
+      overlay: false
+    topology:
+      fill: 40
+      radius: 1.1
+      face: z_max
+      flux: 1000000

@@ -1,0 +1,195 @@
+/* One screen rectangle for all single-model views. Inspectors, mesh controls
+   and activity windows are siblings of the stage, outside its layout flow. */
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host {
+  --float-margin: 14px;
+  --reserve: var(--inspector-width,325px);
+  --center: calc(50% - var(--reserve) / 2);
+  position:relative;
+  display:block;
+  overflow:hidden;
+  isolation:isolate;
+  min-height:0;
+  min-width:0;
+  flex:1;
+}
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.studio-inspector[hidden]) {--reserve:0px}
+/* Keep the inspector at its chosen width. Scroll the workspace when space runs out. */
+:is(.workspace.work2,.vol.work3) .studio-body {overflow-x:auto}
+:is(.workspace.work2,.vol.work3) .studio-body > .float-host:has(.studio-inspector:not([hidden])) {
+  min-width:calc(var(--reserve) + 280px);
+}
+.workspace.work2:not(.swapped) .studio-body > .float-host {--center:calc(50% + var(--reserve) / 2)}
+:is(.workspace.work2,.vol.work3) .float-host > :is(.stage,.v-center) {
+  position:absolute; inset:0; width:auto; height:auto; min-height:0; min-width:0;
+}
+.float-reopen,.mesh-dock,.mesh-local {
+  position:absolute; z-index:6; background:var(--panel); border:1px solid var(--line);
+  box-shadow:0 6px 24px #0002,0 1px 5px #0001; border-radius:12px;
+}
+.float-reopen {right:var(--float-margin);top:var(--float-margin)}
+:is(.float-reopen)[data-left=true] {left:var(--float-margin);right:auto}
+.float-host > .studio-inspector {position:absolute;z-index:6;inset:0 0 0 auto}
+.float-host > .studio-inspector[data-left=true] {inset:0 auto 0 0}
+.float-host:has(.live-scale) .inspector-toggle {bottom: min(45%, 146px)}
+.float-host:has(.live-scale):has(.time-strip) .inspector-toggle {bottom: min(45%, 205px)}
+.float-host:has(.mesh-dock) .inspector-toggle {bottom:86px}
+.studio-inspector > .inspector-resize {left:-5px}
+.studio-inspector[data-left=true] > .inspector-resize {right:-5px;left:auto}
+:is(.workspace.work2,.vol.work3) .studio-inspector > .inspector-scroll {
+  display:block;position:static;width:auto;height:auto;border:0;border-radius:0;
+}
+.float-reopen{padding:5px}
+.float-budget{padding:0 8px 8px;display:grid;gap:8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.float-budget progress{width:100%;height:8px;accent-color:var(--accent)}
+.mesh-dock,.mesh-local {left:var(--center);transform:translateX(-50%);max-width:calc(100% - var(--reserve) - 30px);z-index:4}
+.mesh-dock{bottom:14px;width:395px;padding:4px}
+.mesh-local{bottom:94px;padding:6px 10px;max-height:30%;overflow:auto}
+.mesh-dock:empty,.mesh-local:empty{display:none}
+.float-host :is(.mesh-dock,.mesh-local)>fieldset{padding:0;border:0;margin:0;min-width:0}
+.float-host .mesh-local .refinement{margin:0;min-width:225px}
+.float-host .mesh-local .mesh-block{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0}
+.float-host .mesh-local .mesh-block h3{margin:0;font-size:12px}
+.float-host .mesh-local .option-row{margin:0;font-size:0}
+.float-host .mesh-local output{font-size:12px}
+@media(min-width:901px){
+  :is(.workspace.work2,.vol.work3) .float-host > .console {
+    position:absolute;left:12px;bottom:12px;z-index:8;border-radius:12px;border:1px solid var(--line);
+    width:min(660px,calc(100% - 24px));max-height:60%;box-shadow:0 8px 32px #0004;background:var(--panel);
+  }
+
+}
+@media(max-width:900px){
+}
+@media(prefers-reduced-motion:no-preference){
+ .float-reopen,.mesh-dock {animation:float-in .16s ease-out}
+ @keyframes float-in{from{opacity:0;translate:0 5px}}
+}
+/* The field chooser moves into the toolbar while its panel is hidden. */
+.workspace.work2.left-off .stage .tools {
+  overflow-x:auto;
+  flex-wrap:nowrap;
+}
+.work2.left-off .stage .tools > * {flex-shrink:0}
+.work2.left-off .tools .direct-options {min-width:max-content}
+.work2.left-off .tools .direct-options > button[type="button"] {white-space:nowrap}
+
+  .float-host > :is(.v-center,.stage) > :is(.v-canvas,.plots:not([hidden])) {
+    position:absolute; inset:0; z-index:-1;
+  }
+  .float-host > :is(.v-center,.stage) > :is(.tools,.v-tools):not([hidden]) {
+    margin-bottom:auto;flex:none;overflow-x:auto;flex-wrap:nowrap;
+  }
+  .float-host .live-scale {position:relative;inset:auto;flex:none;z-index:1}
+/* Stack result controls over the same canvas used during model editing. */
+.float-host > :is(.v-center,.stage) {
+  display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate;
+  padding-right:var(--reserve);
+}
+.float-host .v-center > .display-tools{margin-bottom:auto}
+.float-host .v-center:has(.live-scale) .v-canvas .flow-scale{display:none}
+@media(min-width:901px){
+  .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
+  .float-host .plots3.twin,.float-host .stage > .plots.paired {right:var(--reserve)}
+  .work2:not(.swapped) .float-host .stage > .plots.paired{left:var(--reserve);right:0}
+  .float-host .v-center:has(.live-scale) .v-canvas .view-corner {top:106px}
+  .float-host .under,.float-host .v-controls,.float-host .results-drawer{flex:none}
+  .float-host .under {background:color-mix(in srgb,var(--panel) 95%,transparent)}
+
+  .float-host .mesh-local:not(:empty) {
+    bottom:auto;top:clamp(150px,var(--anchor-y,65%),calc(100% - 135px));
+    left:clamp(160px,var(--anchor-x,var(--center)),calc(100% - 160px));
+    transform:translate(-50%,-100%);max-width:310px;max-height:140px;
+  }
+  .work2 .float-host:has(.mesh-dock) .under{background:none;border:none}
+  .work2 .float-host .mesh-dock{bottom:12px}
+}
+
+@media(max-width:900px){
+  .float-host .float-reopen {display:none}
+  .float-host .mesh-dock {bottom:55px}
+  .float-host .mesh-local {bottom:132px}
+
+  .float-host:has(.mesh-dock) .float-budget {display:none}
+  .float-host > .v-center:has(.live-scale) .view-corner {top:142px}
+
+}
+
+@media(max-width:900px){
+  .float-host > :is(.stage,.v-center) > :is(.plots:not([hidden]),.v-canvas) {right:var(--reserve);width:auto}
+  .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
+  .work2:not(.swapped) .float-host > .stage > .plots:not([hidden]) {left:var(--reserve);right:0}
+}
+@media(max-width:600px) {
+  :is(.work2,.work3) .viewport-tools[data-floating]:has(.volume-export) {
+    max-width:calc(100vw - var(--studio-sidebar-width) - 12px);
+    flex-wrap:wrap;
+    justify-content:center;
+    border-radius:12px;
+  }
+}
+.volume-export {
+  position:fixed;
+  inset:auto;
+  margin:0;
+  padding:5px;
+  width:min(232px,calc(100vw - 16px));
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel);
+  color:var(--ink);
+  box-shadow:0 6px 26px #0004;
+}
+.volume-export button {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  padding:9px 10px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:inherit;
+}
+.volume-export .animation-export {display:flex;align-items:center;gap:3px}
+.volume-export .animation-export button {flex:1;white-space:nowrap}
+.volume-export .animation-export select {
+  width:72px;
+  height:26px;
+  flex:none;
+  margin-right:10px;
+  padding:4px 3px 4px 6px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--raised);
+  color:var(--ink);
+  font:500 11px system-ui;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+}
+.volume-export .animation-export select:is(:hover,:focus-visible) {border-color:var(--blue)}
+.volume-export button:is(:hover,:focus-visible) {background:var(--tint);color:var(--blue)}
+.volume-export button {justify-content:flex-start;text-align:left;min-height:34px}
+.volume-export button svg {width:16px;height:16px;flex:0 0 16px}
+.volume-export button span {margin-left:auto;color:var(--mute);font-size:11px;font-weight:600}
+
+.float-host .v-center > .display-tools {
+  display:none;
+  position:fixed;
+  inset:auto 14px 80px auto;
+  width:min(300px,calc(100vw - 28px));
+  margin:0;
+  max-height:60dvh;
+  border:1px solid var(--line);
+  border-radius:10px;
+  color:var(--ink);
+  padding:12px;
+  box-shadow:0 12px 36px #0004;
+}
+.float-host .v-center > .display-tools:popover-open {display:grid;gap:12px}
+.display-tools > label,.display-tools .option-row {display:flex;align-items:center;justify-content:space-between}
+.display-tools label:has(input[type=checkbox]) {justify-content:start}
+.display-tools input[type=range] {width:145px}
+.display-tools .direct-options {display:flex;white-space:nowrap;gap:4px}
+.display-tools .direct-options button {padding:6px;border-radius:6px}
+.display-tools .direct-options [aria-pressed=true] {background:var(--tint);color:var(--accent)}
+.display-tools select {min-width:90px}
