@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-31
+
 - Require OptiFEM 0.39.4 or later in the 0.39 series for the new device, flow and optical solvers.
 
 - Inspect memory budgets, residuals and load attempts in Solver, export solver reports and select Newton–Krylov for coupled scalar fields.
@@ -519,7 +521,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.44.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.44.2...HEAD
+[0.44.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.2
 [0.44.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.1
 [0.44.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.0
 [0.43.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.43.0
