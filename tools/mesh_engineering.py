@@ -40,8 +40,16 @@ for key in sys.argv[1:] or designs:
         patches = dict(z_max=(offset > 1.5) & (offset < 12.5) & (z > 0.01) & (z < 241.99))
         heated = (radius - np.interp(cz, stations, radii) < 4) & (cz > 82) & (cz < 178)
     elif key == "fanjet":
-        patches = dict(z_max=r < 3.01)
-        heated = (cz > 78) & (cz < 269) & (radius > 34) & (radius < 90) & ((cz < 175) | (cz > 204))
+        with np.load(path) as data:
+            wall_ids = {tuple(row) for row in np.sort(data["coolant"], axis=1)}
+        coolant = np.array([tuple(row) in wall_ids for row in np.sort(mesh.boundary_facets, axis=1)])
+        if coolant.sum() != len(wall_ids):
+            raise ValueError("Missing blade passage faces")
+        # Tag exposed blade rows and the gas-facing inner cylinder of the liner.
+        patches = dict(z_max=r < 3.01, coolant=coolant, liner=(r > 49) & (r < 50.1) & (z > 175) & (z < 204))
+        for i, stage in enumerate([91, 125, 159, 221, 250], 1):
+            patches[f"stage{i}"] = (abs(z - stage) < 12) & (r > (34 if i < 4 else 40)) & (r < 90) & ~coolant
+        heated = (cz > 175) & (cz < 204) & (radius > 50) & (radius < 62)
     elif key == "vblock":
         patches = dict(z_max=z < 0.01)
         heated = abs(cy) * np.sin(0.54) + cz * np.cos(0.54) > 92

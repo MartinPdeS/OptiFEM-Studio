@@ -197,7 +197,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({mode:"Mesh",message:"Coarsen to 120,000 tetrahedra or fewer for AC conduction."});
   if (p.structural?.pressure !== undefined && (!p.structural.loadedFace || p.structural.loadedFace === p.structural.clamp))
     issues.push({mode:"Physics",message:"Choose a pressure face different from the fixed face."});
-  if (p.structural && r && r.cells.length > 120000)
+  if (p.structural && !p.turbofan && r && r.cells.length > 120000)
     issues.push({mode:"Mesh",message:"Thermal expansion supports 120,000 tetrahedra. Coarsen the mesh or disable expansion."});
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
       !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))

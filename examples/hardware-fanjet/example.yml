@@ -3,8 +3,7 @@ schema_version: 2
 catalog_order: 484
 new: true
 category: Heat transfer
-description: Look past the fan into five heated core stages. This bonded model conducts
-  heat to the shaft bore and omits flow and rotation.
+description: Follow heat from the combustor liner and two turbine stages to 28 blade cooling passages and the shaft. Three compressor rows see progressively warmer air. Prescribed film temperatures drive steady conduction and thermal expansion in a bonded, stationary engine.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -29,16 +28,21 @@ validation:
   required_fields:
   - Temperature
   - Heat flux
+  - Displacement
+  - Von Mises stress
   metrics:
   - name: Peak above sink (K)
-    expected: 26.507781
-    tolerance: 0.0026507780517140193
+    expected: 1041.451798
+    tolerance: 0.11
+  - name: Peak displacement (nm)
+    expected: 1263101.98
+    tolerance: 130
 model:
   project_format_version: 3
   name: Cutaway turbofan engine
   size_micrometers:
   - 301974
-  - 289615
+  - 283553
   - 345000
   grid:
   - 10
@@ -49,7 +53,7 @@ model:
     refractive_index: 1
     loss: 0
     thermal_conductivity: 28
-    volumetric_heat_source: 380000.0
+    volumetric_heat_source: 0
     electrical_conductivity: 1
     relative_permittivity: 1
   items: []
@@ -60,5 +64,20 @@ model:
   absorbing_layer: 0
   wavelength_micrometers: 1
   hardware_design: fanjet
+  turbofan:
+    inlet_air_kelvin: 295
+    discharge_air_kelvin: 535
+    combustor_gas_kelvin: 1350
+    turbine_inlet_kelvin: 1120
+    turbine_exit_kelvin: 850
+    blade_coolant_kelvin: 380
+    compressor_film: 95
+    gas_film: 180
+    coolant_film: 900
+  structural:
+    clamp: z_max
+    young: 195
+    poisson: 0.30
+    expansion: 12.5
 studies: []
 thumbnail_motion: rotate

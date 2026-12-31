@@ -17,7 +17,7 @@ from .storage import samples as output_samples
 from .thermal_history import thermal_history
 
 
-def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, scalable, transient, backend):
+def _solve_transport(*, context: VolumeStudy, cache, films, cpu_plan, mode, peak_goal, scalable, transient, backend):
     """Solve scalar conduction, transient heat and optional thermal expansion."""
     project = context.project
     mesh = context.mesh
@@ -80,7 +80,7 @@ def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, 
     if matrix_free:
         compute["matrix_free"] = True
         result["matrixFree"] = True
-    reusable = cache is not None and scalable and backend in ("direct", "cpu", "schwarz") and mode in ("heat", "joule")
+    reusable = films is None and cache is not None and scalable and backend in ("direct", "cpu", "schwarz") and mode in ("heat", "joule")
     if mode in ("heat", "joule"):
         if progress:
             progress(stage="Steady heat transfer")
@@ -108,6 +108,8 @@ def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, 
             prescribe(solver=heat, key="sink", default=sink, value=temperature)
             if reusable:
                 cache.update(key=key, heat=heat)
+        if films:
+            films.apply(heat)
         density = coefficient(key="q", low=-1e20, high=1e20)
         if "heatedVolume" in result:
             density = density * mesh.heated
@@ -354,7 +356,9 @@ def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, 
         generated = float(heat.source @ mesh.measures) + (
             bias.dissipated_power if bias is not None and project.get("feedback") is not None else 0
         )
-        if generated:
+        if films:
+            result["heatImbalance"] = films.balance(mesh, thermal, metrics)
+        elif generated:
             result["heatImbalance"] = 100 * abs(generated + thermal.reactions.sum()) / abs(generated)
         result["compute"] = f"{thermal.backend.upper()} · {thermal.precision}" + (
             " · Two-level Schwarz" if backend == "schwarz" else ""
@@ -384,8 +388,10 @@ def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, 
         if structural is not None:
             import OptiFEM as fem
 
-            iterative = len(points) > 5000
-            result["structuralSolver"] = "Block Jacobi CG" if iterative else "Direct"
+            if progress:
+                progress(stage="Thermal expansion and stress")
+            method = "ldlt" if films else "cg" if len(points) > 5000 else "direct"
+            result.setdefault("structuralSolver", "Block Jacobi CG" if method == "cg" else "Direct")
             if not isinstance(structural, dict) or structural.get("clamp") not in {
                 a + b for a in "xyz" for b in ("_min", "_max")
             }:
@@ -395,7 +401,7 @@ def _solve_transport(*, context: VolumeStudy, cache, cpu_plan, mode, peak_goal, 
                 young=_number(value=structural.get("young"), low=1e-6, high=1e5) * 1e9,
                 poisson=_number(value=structural.get("poisson"), low=-0.99, high=0.499),
                 clamp=structural["clamp"],
-                **({"method": "cg", "workers": workers} if iterative else {}),
+                method=method, workers=workers,
             )
             loads = {}
             if "pressure" in structural:

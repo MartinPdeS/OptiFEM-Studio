@@ -229,3 +229,45 @@ def test_violin_mode_bank():
     options["modeCount"] = 9
     with pytest.raises(ValueError, match="Eigenmodes"):
         calculate(project=project, solve=True)
+
+
+def test_turbofan_heat_paths(monkeypatch):
+    """The gas heats the solid, coolant and shaft remove heat, and the bore stays fixed."""
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8192, False))
+    model = models["fanjet"]
+    result = calculate(project=model, solve=True)
+    metrics = dict(result["metrics"])
+    temperatures = result["filmTemperatures"]
+    assert [temperatures[f"stage{i}"] for i in range(1, 6)] == [335, 415, 495, 1120, 850]
+    assert metrics["Combustor liner into solid (W)"] > 0
+    assert metrics["Turbine 1 into solid (W)"] > 0
+    assert metrics["Blade coolant into solid (W)"] < 0
+    assert metrics["Shaft into solid (W)"] < 0
+    assert result["heatImbalance"] < 1e-6
+    fixed = np.unique(result["hardwarePatches"]["z_max"])
+    np.testing.assert_allclose(np.asarray(result["displacementNm"])[fixed], 0, atol=1e-7)
+    assert metrics["Peak displacement (nm)"] > 0
+    assert metrics["Peak von Mises (MPa)"] > 0
+    warmer = dict(model, turbofan=dict(model["turbofan"], coolant=550))
+    changed = calculate(project=warmer, solve=True)
+    assert dict(changed["metrics"])["Blade coolant into solid (W)"] > metrics["Blade coolant into solid (W)"]
+    with pytest.raises(ValueError, match="compression"):
+        calculate(project=dict(model, turbofan=dict(model["turbofan"], discharge=200)), solve=False)
+
+
+def test_turbofan_passage_meshes():
+    """All five meshes retain the 28 separate passage walls and disjoint film patches."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from OptiFEM import FunctionSpace
+
+    for level in (8, 10, 13, 17, 22):
+        with np.load(root / "optifem_studio/assets" / f"fanjet-{level}.npz") as data:
+            space = FunctionSpace(points=data["points"], cells=data["cells"])
+            assert space.cell_quality.min() >= 0.1
+            assert np.sum([data[key] for key in data if key.startswith("patch_")], axis=0).max() == 1
+            triangles = space.boundary_facets[data["patch_coolant"]]
+            _, ids = np.unique(triangles.ravel(), return_inverse=True)
+            edges = ids.reshape(-1, 3)
+            graph = coo_matrix((np.ones(ids.size), (ids, np.roll(edges, 1, axis=1).ravel())))
+            assert connected_components(graph, directed=False, return_labels=False) == 28

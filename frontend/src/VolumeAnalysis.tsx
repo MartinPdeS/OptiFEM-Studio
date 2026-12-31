@@ -42,7 +42,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     <ResultSlot name="playback">
       <div className="deformation-controls">
         <button type="button" onClick={toggle}
-          data-help={timeline ? "Play the recorded displacement frames." : "Cycle between the undeformed and solved shapes. This is a static preview, not a time-dependent vibration."}>
+          data-help={timeline ? "Play the recorded displacement frames." : run?.data.eigenmodes ? "Preview the selected mode at a slowed, illustrative rate." : "Cycle between the original and deformed shapes. The playback speed is illustrative."}>
           {playing ? (timeline ? <Pause/> : <Square/>) : <Play/>}
           {playing ? (timeline ? "Pause deformation" : "Stop deformation") : "Play deformation"}
         </button>
@@ -51,7 +51,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
           {trueScale ? "True scale" : numeric(amplification,3)+"×"}
         </button>}
       </div>
-      <small>{timeline ? "Recorded displacement" : "Static displacement preview"}</small>
+      {timeline && <small>Recorded displacement</small>}
     </ResultSlot>
   );
   const deformation = view === "Deformation" && !!motion;

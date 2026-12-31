@@ -118,19 +118,35 @@ for key in args.designs or sizes:
         shaft = profile(
             [(3, -33), (17, -23), (38, 6), (38, 72), (29, 98), (29, 208), (39, 217), (39, 244), (16, 300), (3, 312)]
         )
+        # Place the shaft seam between roots to avoid tiny split edges.
+        occ.rotate([shaft], 0, 0, 0, 0, 0, 1, tau / 28)
         parts = [
             shaft,
             cowl,
-            *vanes([(32, 0, 31, 39, 8, 1.17), (80, 5, 28, 51, 7, 0.76), (130, 29, 28, 52, 6, 0.48)], 18),
+            *vanes([(32, 0, 31, 39, 8, 1.17), (80, 5, 28, 51, 7, 0.76), (123, 29, 28, 52, 6, 0.48)], 18),
         ]
         for z, r in [(91, 83), (125, 75), (159, 67), (221, 78), (250, 81)]:
-            parts.extend(vanes([(26, 0, z, 22, 6, 1.1), (r, 12, z, 28, 5, 0.61)], 14))
+            tip = (r, 12, z, 28, 5, 0.61) if z < 200 else (r, 0, z, 24, 6, 0.92)
+            parts.extend(vanes([(26, 0, z, 22, 6, 1.1), tip], 14))
         parts.extend([ring(50, 62, 175, 29), box(-5, 22, 179, 10, 36, 20)])
         for a in [0.55, 1.57, 2.59]:
             strut = box(24, -4, 66, 122, 8, 16)
             occ.rotate([strut], 0, 0, 0, 0, 0, 1, a)
             parts.append(strut)
-        fuse(parts)
+        rotor = fuse(parts)
+        # A blind coolant passage follows the camber line from each turbine
+        # tip into the hub. The coolant film is prescribed on the bore walls.
+        passages = []
+        for z, r in [(221, 78), (250, 81)]:
+            # Eight planar walls keep the small passage conforming even
+            # on a mesh much coarser than the blade span.
+            vertices = [
+                occ.addPoint(22, -2.55 + 1.3 * np.cos(t), z + 1.3 + 1.3 * np.sin(t)) for t in np.arange(8) * tau / 8
+            ]
+            wire = occ.addCurveLoop([occ.addLine(a, b) for a, b in zip(vertices, vertices[1:] + vertices[:1])])
+            face = occ.addPlaneSurface([wire])
+            passages.extend(array(occ.extrude([(2, face)], r - 20, 0, 0)[1], 14))
+        cut(rotor, passages)
     elif key == "vblock":
         parts = [box(-148, -70, 0, 296, 140, 62), box(-158, -80, 0, 316, 160, 12)]
         holes = []
@@ -247,7 +263,7 @@ for key in args.designs or sizes:
     gmsh.option.setNumber("Mesh.MinimumCirclePoints", 12 if key in ("runner", "regen") else 18)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0 if key in ("fanjet", "runner", "blisk") else 22)
     model.mesh.generate(3)
-    if key in ("manipulator", "runner"):
+    if key in ("manipulator", "runner", "fanjet"):
         model.mesh.optimize("Netgen")
     ids, points, _ = model.mesh.getNodes()
     lookup = np.zeros(int(ids.max()) + 1, dtype=int)
@@ -273,5 +289,20 @@ for key in args.designs or sizes:
     origin = (lo + hi) / 2
     mesh = FunctionSpace(points=(points - origin) * 1e-3, cells=cells)
     print(key, len(mesh.cells), np.min(mesh.cell_quality), lo, hi, flush=True)
-    np.savez_compressed(root / f"build/{key}-base.npz", points=mesh.points, cells=mesh.cells, origin=origin)
+    tags = {}
+    if key == "fanjet":
+        walls = []
+        for _, tag in model.getEntities(2):
+            if model.getType(2, tag) == "Plane":
+                bounds = model.getBoundingBox(2, tag)
+                if (
+                    bounds[5] - bounds[2] < 1.1
+                    and bounds[2] > 210
+                    and np.hypot(bounds[3] - bounds[0], bounds[4] - bounds[1]) > 50
+                ):
+                    walls.append(model.mesh.getElementsByType(2, tag)[1].reshape(-1, 3))
+        if len(walls) != 28 * 8:
+            raise ValueError(f"Expected 224 cooling passage walls, found {len(walls)}")
+        tags["coolant"] = np.searchsorted(unique, lookup[np.vstack(walls)])
+    np.savez_compressed(root / f"build/{key}-base.npz", points=mesh.points, cells=mesh.cells, origin=origin, **tags)
 gmsh.finalize()

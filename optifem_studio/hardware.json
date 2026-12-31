@@ -7,7 +7,7 @@
   "violin": {"physics":"solid","size":[343000,204000,4000],"faces":["x_min"]},
   "rover": {"physics":"joule","size":[46300,15800,35],"faces":["x_min","x_max"]},
   "regen": {"physics":"heat","size":[219929,219965,242000],"faces":["z_max"]},
-  "fanjet": {"physics":"heat","size":[301974,289615,345000],"faces":["z_max"]},
+  "fanjet": {"physics":"heat","size":[301974,283553,345000],"faces":["z_max"]},
   "vblock": {"physics":"heat","size":[316000,246528,157965],"faces":["z_max"]},
   "lattice": {"physics":"heat","size":[60280,60280,60283],"faces":["z_max"]},
   "blisk": {"physics":"solid","size":[323270,323270,46000],"faces":["y_min","z_min"]},

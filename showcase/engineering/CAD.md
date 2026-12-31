@@ -7,7 +7,7 @@ These original designs are simplified engineering demonstrations. Dimensions in 
 | Source | Study | Boundary assumptions |
 | --- | --- | --- |
 | regen.step | Regeneratively cooled rocket nozzle | Internal heating near the throat, 24 isothermal passages |
-| fanjet.step | Cutaway turbofan engine | Bonded core stages with prescribed heating, cooled shaft bore |
+| fanjet.step | Cutaway turbofan engine | Three compressor rows, combustor liner, two turbine rows with 28 coolant passages, cooled and fixed shaft bore |
 | vblock.step | Formula V6 engine block | Heated cylinder banks and cooled mounting flange |
 | lattice.stl | Gyroid heat exchanger core | Conduction in the periodic wall between heated and cooled ends |
 | blisk.step | Swept turbine blisk | Axial tip traction and fixed bore on a stationary disk |

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Follow heat from the combustor and turbine into 28 blade cooling passages and the shaft in the cutaway turbofan. Edit fluid temperatures and film coefficients, inspect heat balance and animate thermal expansion.
+- Explain illustrative deformation playback in hover help and keep recorded displacement labels for time histories.
+
 ## [0.45.2] - 2026-12-31
 
 - Explore ten new engineering examples with CAD sources and fitted meshes.

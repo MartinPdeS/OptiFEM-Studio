@@ -80,6 +80,22 @@ export function VolumePhysics({ state }: { state: Props }) {
     )}
     {mode === "Physics" && !boundaries && !p.equations && (
       <>
+        {p.turbofan && <>
+          <Group name="Gas and coolant temperatures">
+            <p className="reading">Hot gas heats the liner and blades (orange). Coolant in 28 blade passages and the fixed shaft remove heat (blue). The solver uses prescribed fluid temperatures.</p>
+            {([["inlet","Air inlet"],["discharge","Compressor exit"],["combustor","Combustor gas"],
+               ["turbine","Turbine inlet"],["exhaust","Turbine exit"],["coolant","Blade coolant"]] as const).map(([key,label])=>
+              <NumberBox key={key} label={label} unit="K" fixedUnit min={1} max={3000} value={p.turbofan![key]}
+                help={key==="inlet" || key==="discharge" ? "The three compressor rows use the mean air temperature across each of three equal temperature rises." :
+                  "Prescribed bulk fluid temperature. The solver calculates the metal temperature from conduction and surface convection."}
+                onChange={value=>edit(d=>{d.turbofan![key]=value})}/>)}
+          </Group>
+          <Group name="Film coefficients" help="Heat flux into the metal equals the film coefficient times the fluid-to-wall temperature difference.">
+            {([["airFilm","Compressor"],["gasFilm","Hot gas"],["coolantFilm","Passages"]] as const).map(([key,label])=>
+              <NumberBox key={key} label={label} unit="W/(m²·K)" min={0.1} max={1e5} value={p.turbofan![key]}
+                onChange={value=>edit(d=>{d.turbofan![key]=value})}/>)}
+          </Group>
+        </>}
         {scattering && p.irradiance !== undefined && (
           <Group name="Optical heating">
             <NumberBox
@@ -301,7 +317,7 @@ export function VolumePhysics({ state }: { state: Props }) {
             </>}
           </Group>
         )}
-        {contacts(p).includes("sink") && (
+        {!p.turbofan && contacts(p).includes("sink") && (
           <Group name="Heat generation" help="Set the heat released per unit volume in each region.">
             {mesh && !p.items.length && !!p.bg.q && <div className="metric">Total internal heating<b>{formatQuantity((mesh.heatedVolume ?? mesh.volumes.reduce((a,b)=>a+b,0)) * p.bg.q * 1e-18,"W",5)}</b></div>}
             {[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i) => (

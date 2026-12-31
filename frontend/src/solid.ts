@@ -72,6 +72,10 @@ export type ArrayFeature = {
 };
 export type Volume = {
   hardware?: Hardware;
+  turbofan?: {
+    inlet:number; discharge:number; combustor:number; turbine:number; exhaust:number; coolant:number;
+    airFilm:number; gasFilm:number; coolantFilm:number;
+  };
   windTunnel?: "motorBike";
   patterns?:ArrayFeature[];
   analysis?: Analysis;
@@ -171,6 +175,7 @@ export type VolumeResult = {
   localTargets?: number[];
   primitiveBits?: number[];
   heatedVolume?: number;
+  filmTemperatures?: Record<string,number>;
   hardwarePatches?: Record<string, Vec[]>;
   resources?: {
     availableMiB: number;
@@ -429,6 +434,12 @@ export function parseVolume(input: unknown): Volume {
       (pass.cells!=="all" && (!Array.isArray(pass.cells) || !pass.cells.length || pass.cells.length>1500 ||
         pass.cells.some(i=>!Number.isSafeInteger(i) || i<0))))))
     throw Error("Invalid element refinement history.");
+  if (p.turbofan !== undefined) {
+    const t=p.turbofan;
+    if (p.hardware!=="fanjet" || !t || ![t.inlet,t.discharge,t.combustor,t.turbine,t.exhaust,t.coolant].every(v=>Number.isFinite(v)&&v>=1&&v<=3000) ||
+        ![t.airFilm,t.gasFilm,t.coolantFilm].every(v=>Number.isFinite(v)&&v>=0.1&&v<=1e5))
+      throw Error("Invalid engine temperatures or film coefficients.");
+  }
   if (p.structural !== undefined) {
     const s = p.structural;
     if (!s || (s.regionExpansion !== undefined && !Number.isFinite(s.regionExpansion)) || ![s.young,s.poisson,s.expansion].every(Number.isFinite) || s.young <= 0 ||

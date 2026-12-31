@@ -2895,6 +2895,26 @@ def test_violin_plate_shading(page):
         assert high > 100 and high - low < 12, (view, low, high)
 
 
+def test_turbofan_films_and_expansion(page):
+    """Edit a passage temperature from the model and play the coupled deformation."""
+    page.goto(url + "&example=Cutaway%20turbofan%20engine")
+    page.locator("[data-view=physics]").click()
+    coolant = page.locator('.cad-contact[data-face="coolant"]')
+    coolant.click()
+    page.locator('input[aria-label="Blade coolant"]:focus').wait_for()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("395")
+    page.keyboard.press("Enter")
+    coolant.filter(has_text="395 K").wait_for()
+    page.locator('.cad-contact[data-face="liner"]').click()
+    assert page.get_by_label("Combustor gas", exact=True).input_value() == "1350"
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Temperature"]').wait_for(timeout=90000)
+    page.get_by_role("button", name="Deformation", exact=True).click()
+    page.get_by_role("button", name="Play deformation").click()
+    page.get_by_role("button", name="Stop deformation").click()
+
+
 def test_violin_solver_modes(page):
     """Request several shapes and switch the displayed mode within a single run."""
     page.goto(url + "&example=Antonius%20violin%20plate")

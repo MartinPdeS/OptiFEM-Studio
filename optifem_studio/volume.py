@@ -68,6 +68,13 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         "solid",
     ):
         raise ValueError("Choose a supported 3D study.")
+    films = None
+    if "turbofan" in project:
+        from .turbofan import TurbofanFilms
+
+        if project.get("hardware") != "fanjet" or project.get("deposition"):
+            raise ValueError("Turbofan films require the cutaway engine without imported heating.")
+        films = TurbofanFilms.from_inputs(project["turbofan"])
     size = triple(values=project["size"], low=0.001, high=1372000 if "hardware" in project else 10000)
     scalable = (
         mode in ("heat", "current", "static", "joule")
@@ -170,8 +177,9 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                 allowance += 8192
                 caps["AC conduction"] = 120000
             if project.get("structural") is not None:
-                allowance += 2048
-                caps["Thermal expansion"] = 120000
+                allowance = max(allowance, 10240) if films else allowance + 2048
+                if not films:
+                    caps["Thermal expansion"] = 120000
         plan = VolumeBudget(memory=memory, bytes_per_cell=allowance, direct_scale=direct_scale)
         capacity = plan.capacity
         # Direct scalar solves also depend on the actual number of fitted nodes.
@@ -386,7 +394,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             raise ValueError(estimate["warning"])
     if project.get("ac") is not None and len(labels) > 120000:
         raise ValueError("Use at most 120,000 tetrahedra for direct AC conduction.")
-    if project.get("structural") is not None and mode in ("heat", "joule") and len(labels) > 120000:
+    if project.get("structural") is not None and not films and mode in ("heat", "joule") and len(labels) > 120000:
         raise ValueError("Mesh preview exceeds 120,000 tetrahedra for thermal expansion.")
     keep = np.zeros(len(points), dtype=bool)
     keep[mesh.cells[physical]] = True
@@ -436,11 +444,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     )
     if "hardware" in project:
         # Keep the displayed patches identical to the solver's facet selections.
-        if mesh.heated is not None:
+        if films:
+            result["filmTemperatures"] = {face: temp for face, (_, temp, _) in films.films.items()}
+        elif mesh.heated is not None:
             result["heatedVolume"] = float(mesh.measures[mesh.heated].sum()) * 1e18
         node_ids = np.cumsum(keep) - 1
         result["hardwarePatches"] = {
-            face: node_ids[mesh.boundary_facets[mesh.face_indices(name=face)]].tolist() for face in mesh.patch_names
+            face: node_ids[mesh.boundary_facets[mesh.face_indices(name=face)]].tolist()
+            for face in [*mesh.patch_names, *result.get("filmTemperatures", {})]
         }
     if compound:
         result["primitiveBits"] = output_samples(primitive_bits[physical])
@@ -502,6 +513,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             estimate = max(estimate, scalar_memory(len(points), components, 3))
         if destination.get() is None and transient and type(transient.get("steps")) is int:
             estimate += (len(points) * (max(0, transient["steps"]) + 1) * 32 + 1048575) // 1048576
+        if films and project.get("structural"):
+            result["structuralSolver"] = "Sparse LDLᵀ"
         result["planningMiB"] = estimate
         if estimate > memory:
             raise ValueError(
@@ -965,6 +978,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     return _solve_transport(
         context=context,
         cache=cache,
+        films=films,
         cpu_plan=cpu_plan,
         mode=mode,
         peak_goal=peak_goal,

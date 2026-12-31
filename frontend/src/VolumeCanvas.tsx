@@ -116,7 +116,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
           scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
           method={faceMode}
           choose={choose}
-          revealPhysics={() => state.toggleLeft(true, "Physics")}
+          revealPhysics={() => {state.toggleLeft(true, "Physics"); if(p.turbofan)setEditingFaces(false);}}
           editContacts={key => { state.toggleLeft(true, "Physics"); chooseContact(key); setPicking(null); setEditingFaces(true); }}
           insert={body => {
             delete body.selectionId;

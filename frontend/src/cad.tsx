@@ -322,16 +322,34 @@ export function Cad(props: Props) {
         })));
         root.dataset.reference = "ready";
         const sink = numeric(p.temperature) + " K";
+        const films: Record<string, [string,string[],number]> = {
+          stage1:["Compressor 1",["Air inlet","Compressor"],0xd48b46],
+          stage2:["Compressor 2",["Compressor exit","Air inlet","Compressor"],0xe89240],
+          stage3:["Compressor 3",["Compressor exit","Compressor"],0xf69336],
+          liner:["Combustor",["Combustor gas","Hot gas"],0xff5926],
+          stage4:["Turbine 1",["Turbine inlet","Hot gas"],0xff7025],
+          stage5:["Turbine 2",["Turbine exit","Hot gas"],0xf68b32],
+          coolant:["28 passages",["Blade coolant","Passages"],0x2388ef],
+        };
         for (const [face, facets] of Object.entries(r.hardwarePatches ?? {})) {
           if (!facets.length) continue;
+          const film = r.filmTemperatures?.[face] !== undefined ? films[face] : undefined;
           const patch = new T.BufferGeometry();
           patch.setAttribute("position", geometry.getAttribute("position"));
           patch.setIndex(facets.flat());
-          const patchMaterial = new T.MeshBasicMaterial({
-            color: cooling ? 0x3479cd : 0x374756, side: T.DoubleSide,
+          const PatchMaterial = film && face.startsWith("stage") ? T.MeshStandardMaterial : T.MeshBasicMaterial;
+          const patchMaterial = new PatchMaterial({
+            color: film?.[2] ?? (cooling ? 0x3479cd : 0x374756), side: T.DoubleSide,
             polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
           });
           const region = new T.Mesh(patch, patchMaterial);
+          if (patchMaterial instanceof T.MeshStandardMaterial) patchMaterial.flatShading=true;
+          if (p.turbofan && (face==="coolant" || face==="z_max" || face==="liner")) {
+            patchMaterial.depthTest = patchMaterial.depthWrite = false;
+            patchMaterial.transparent = true;
+            patchMaterial.opacity = face==="liner" ? .68 : .86;
+            region.renderOrder = face==="liner" ? 1 : 2;
+          }
           scene.add(region);
           // The violin clamp spans two disconnected edges. Label each at its own position.
           const groups = p.hardware === "violin"
@@ -354,6 +372,26 @@ export function Cad(props: Props) {
                 }
               }
               at.copy(nearest);
+            }
+            if (film) {
+              const [name,fields] = film;
+              // Spread the labels along the exposed blade tips in the default cutaway view.
+              const side = face==="stage1" || face==="stage3" || face==="stage5" || face==="liner" ? -1 : 1;
+              let extreme = -Infinity;
+              for (const facet of group) for (const index of facet) {
+                const point=r.points[index];
+                if (side*point[0] > extreme) {
+                  extreme=side*point[0];
+                  at.fromArray(point);
+                }
+              }
+              const el=symbol(name+" · "+numeric(r.filmTemperatures![face])+" K",at,fields,patchMaterial);
+              el.classList.add("cad-contact");
+              el.dataset.face=face;
+              el.style.color=face==="coolant" ? "#69baff" : "#ffad68";
+              region.userData.symbol=el;
+              targets.push(region);
+              continue;
             }
             const key = p.hardware === "rover" ? (face === "x_min" ? "terminal" : "ground") :
               cooling || p.structural?.clamp === face ? "sink" : undefined;
@@ -384,6 +422,9 @@ export function Cad(props: Props) {
               }
             } else if (p.hardware === "rover") {
               el.textContent = face === "x_min" ? numeric(p.voltage * 1000) + " mV · " + sink : "0 V";
+            } else if (p.turbofan) {
+              el.textContent = "Fixed shaft · " + sink;
+              at.z = -p.size[2]*.36;
             } else if (cooling) el.textContent = "Sink · " + sink;
             else el.textContent = p.structural?.clamp === face ? "Fixed · " + sink : "Fixed";
           }

@@ -93,7 +93,10 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         with np.load(path, allow_pickle=False) as data:
             if len(data["cells"]) > budget:
                 raise ValueError(f"Hardware mesh needs {len(data['cells']):,} tetrahedra. Current limit is {budget:,}. Choose a coarser resolution or free memory.")
-            if "heated" in data and (project.get("sink") != "z_max" or project.get("structural") or project.get("transient")):
+            if "turbofan" in project:
+                if design != "fanjet" or project.get("structural", {}).get("clamp") != "z_max" or project["bg"].get("q"):
+                    raise ValueError("Use the cooled shaft restraint and surface heating alone for the turbofan.")
+            if "heated" in data and (project.get("sink") != "z_max" or (project.get("structural") and "turbofan" not in project) or project.get("transient")):
                 raise ValueError("Use steady conduction with the supplied cooling patches.")
             mesh = HardwareSpace(
                 design=design, stretch=stretch, points=data["points"] * stretch, cells=data["cells"],

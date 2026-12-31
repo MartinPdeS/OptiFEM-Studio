@@ -91,7 +91,10 @@ export function equationRows(model: Project | Volume) {
         "∇×∇×E = k₀² " + permittivity + " E",
       ]);
     }
-    if (heat)
+    if (model.format===3 && model.turbofan) {
+      rows.push(["heat", "Steady conduction", "−∇·(k∇T) = 0"]);
+      rows.push(["equations", "Heat into the metal", "qᵢₙ = h(Tfluid − T)"]);
+    } else if (heat)
       rows.push(["heat", "Heat transfer", ((model.transient || composition?.duration) && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "") +
         (composition ? " + Qabs" + composition.laws.map((law,i)=>law.returnGain ? " + b"+(i+1)+"u"+(i+1) : "").join("") : "")]);
     if (composition) {
