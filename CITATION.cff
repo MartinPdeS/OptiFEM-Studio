@@ -7,7 +7,7 @@ authors:
   - family-names: "Poinsinet de Sivry-Houle"
     given-names: "Martin"
 repository-code: "https://github.com/MartinPdeS/OptiFEM-Studio"
-license: MIT
+license-url: "https://github.com/MartinPdeS/OptiFEM-Studio/blob/codex/cad-meshing-integration/LICENSE"
 keywords:
   - finite element method
   - photonics

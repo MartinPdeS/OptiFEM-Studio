@@ -1,0 +1,29 @@
+name: Licensing checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  terms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify reviewed notices and package terms
+        run: |
+          sha256sum --check <<'SUMS'
+          3fa84419a2c4e7e6a7c2ccc1a03d51c55ef79c2914e4fa0eefaac9e13f50d358  LICENSE
+          81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2  LICENSE-MIT.txt
+          400b11e89a390de00c86693bb46339ac78bf3ae7dac2cf8ad1799f36d0f6120b  LICENSING.md
+          8d86dfd7dedfa7ec1c1d80698cb03fbc5dd4fdaecb65d945690a29d977967661  .github/workflows/deploy_release.yml
+          SUMS
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          project = tomllib.loads(Path('pyproject.toml').read_text())['project']
+          if project['license'] != 'LicenseRef-OptiFEM-Studio-Proprietary':
+              raise SystemExit('Unexpected package license')
+          for notice in ('LICENSE', 'LICENSE-MIT.txt', 'LICENSING.md'):
+              if notice not in project['license-files']:
+                  raise SystemExit(f'Missing distribution notice {notice}')
+          PY

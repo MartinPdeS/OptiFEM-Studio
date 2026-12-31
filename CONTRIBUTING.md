@@ -1,5 +1,7 @@
 # Developing OptiFEM Studio
 
+Read [the licensing and contribution terms](LICENSING.md) before submitting code.
+
 Use Python 3.12–3.14 and Node.js 22. From a virtual environment run
 
 ```sh
@@ -38,9 +40,7 @@ the compiled engine from the martinpdes channel. Test it with
 `conda build conda.recipe -c martinpdes -c conda-forge`.
 
 Add release notes under Unreleased, fetch tags and run `make release-check`.
-From a clean checkout, `make release patch` (or `minor` or `major`) creates
-a version commit and annotated tag and pushes both. The tag workflow runs
-checks before publishing the Python package, Conda package and versioned docs.
+Public publishing is disabled. See LICENSING.md before preparing any build.
 
 Run `make help` for developer commands. Use `make quality` for Ruff and README
 checks, `make coverage` for the terminal and XML reports, and `make build`

@@ -13,6 +13,9 @@ OptiFEM-Studio
 
 |mps-conda| |mps-conda-downloads| |mps-conda-release|
 
+**Licensing.** New Studio changes are proprietary. Earlier MIT grants remain valid.
+See ``LICENSING.md`` and ``LICENSE`` in this checkout.
+
 **Draw a device, solve its fields and explore how the design changes the result.**
 OptiFEM Studio is a local, browser-based finite element workspace for
 photonics, electromagnetics, heat transfer and fluid flow. Start with
@@ -404,6 +407,13 @@ Save and share your work
 * **Export CSV** saves computed readings in their original sample order.
   Send it alongside the study file so others can compare their run with yours.
 
+License
+-------
+
+New first-party Studio changes are **proprietary**. See ``LICENSE`` and
+``LICENSING.md`` for the scope of the reservation and the MIT baseline.
+Check the terms shipped with the specific version you use.
+
 Contributing
 ------------
 
@@ -415,11 +425,6 @@ Contact
 -------
 
 For questions, contact Martin Poinsinet de Sivry-Houle.
-
-License
--------
-
-OptiFEM-Studio is licensed under `MIT <https://github.com/MartinPdeS/OptiFEM-Studio/blob/HEAD/LICENSE>`__.
 
 .. |mps-python| image:: https://img.shields.io/pypi/pyversions/optifem-studio.svg?style=flat&labelColor=282D35&logoColor=white&label=Python&logo=python&color=505E70
    :height: 22px

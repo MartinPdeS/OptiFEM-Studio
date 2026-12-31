@@ -35,6 +35,11 @@ test:
 
 about:
   home: https://github.com/MartinPdeS/OptiFEM-Studio
-  license: MIT
-  license_file: LICENSE
+  license: LicenseRef-OptiFEM-Studio-Proprietary
+  license_file:
+    - LICENSE
+    - LICENSE-MIT.txt
+    - optifem_studio/assets/NOTICE.txt
+    - frontend/vendor/scientific-renderer/LICENSE
+    - frontend/vendor/scientific-studio/LICENSE
   summary: Local browser workspace for optical and multiphysics simulations with OptiFEM

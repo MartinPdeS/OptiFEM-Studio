@@ -1,21 +1,17 @@
-MIT License
+OptiFEM Studio proprietary notice
+Copyright (c) 2026 Martin Poinsinet de Sivry-Houle. All rights reserved.
 
-Copyright (c) 2026 Martin Poinsinet de Sivry-Houle
+New first-party changes after the MIT baseline below are proprietary.
+No license to use, reproduce, modify, distribute, sublicense or provide
+these changes as a service is granted here. Permission requires a separate
+written agreement with the rights holder. Applicable law, existing licenses
+and rights granted under the hosting platform's terms remain unaffected.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The first-party material already published under MIT through commit
+da5972f976e689a8b121ae6f30f9c51d285765a5 remains available under its original
+terms in LICENSE-MIT.txt, including when extracted unchanged. This change
+does not revoke any earlier grant. Third-party components retain their own
+licenses. The commit identifies the boundary on this development branch.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+See optifem_studio/assets/NOTICE.txt and the frontend vendor licenses
+for additional notices. No rights to the OptiFEM engine are granted here.

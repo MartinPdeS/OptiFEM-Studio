@@ -1,6 +1,9 @@
 logo_width: 360
 show_description: false
 introduction: |-
+  **Licensing.** New Studio changes are proprietary. Earlier MIT grants remain valid.
+  See ``LICENSING.md`` and ``LICENSE`` in this checkout.
+
   **Draw a device, solve its fields and explore how the design changes the result.**
   OptiFEM Studio is a local, browser-based finite element workspace for
   photonics, electromagnetics, heat transfer and fluid flow. Start with
@@ -386,3 +389,9 @@ sections:
       monitors. Choose **Import study** on the home page to run it elsewhere.
     * **Export CSV** saves computed readings in their original sample order.
       Send it alongside the study file so others can compare their run with yours.
+
+- title: License
+  content: |-
+    New first-party Studio changes are **proprietary**. See ``LICENSE`` and
+    ``LICENSING.md`` for the scope of the reservation and the MIT baseline.
+    Check the terms shipped with the specific version you use.
