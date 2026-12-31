@@ -41,7 +41,7 @@ Build your own study
 #. **Share the evidence.** :doc:`Save the project and export the field
    <workspace>` with units, mesh settings and the measured quantity.
 
-Studio aims to provide an open-source alternative to COMSOL Multiphysics
+Studio provides a local workspace
 for optics and coupled physics. The browser handles editing and visualization.
 The `OptiFEM engine <https://martinpdes.github.io/OptiFEM/docs/latest/>`__
 solves locally. Studio uses its own project format and cannot open COMSOL files.

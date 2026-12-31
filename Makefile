@@ -1,14 +1,13 @@
 .DEFAULT_GOAL := check
 PYTHON ?= python3
 INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
-RELEASE_KIND := $(filter major minor patch,$(MAKECMDGOALS))
 PORT ?= 8050
 
 .PHONY: frontend-fast browser-studies benchmark-study help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
 
 help:
 	@echo "Development: editable quality test coverage check docs build clean frontend-fast browser-studies benchmark-study"
-	@echo "Maintenance: readme readme-check release-check tag release"
+	@echo "Maintenance: readme readme-check release-check"
 	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
 
 coverage:
@@ -87,14 +86,9 @@ readme:
 release-check:
 	$(PYTHON) -m martinpdes_maintenance.cli check $(if $(VERSION),--version $(VERSION),)
 
-tag:
-	$(PYTHON) -m martinpdes_maintenance.cli tag "$(VERSION)"
-
-release:
-	@test "$(words $(RELEASE_KIND))" -eq 1 || { echo "usage: make release [patch|minor|major]" >&2; exit 2; }
-	@set -eu; release_tag="$$($(PYTHON) -m martinpdes_maintenance.cli next $(RELEASE_KIND))"; \
-	$(PYTHON) -m martinpdes_maintenance.cli tag "$$release_tag"; \
-	git push origin HEAD "refs/tags/$$release_tag"
+tag release:
+	@echo "Public Studio releases are disabled. See LICENSING.md." >&2
+	@exit 1
 
 major minor patch:
 	@:
