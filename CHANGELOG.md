@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-31
+
 - Select samples across plots and tables, compare fields against a reference, inspect sensitivity and refine a region in a new study. Export selections, verification evidence and annotated reports.
 - Organize results into Plot, Measure, Compare and Export tabs and inspect convergence and individual numerical checks.
 - Couple optical modes, heating and mechanical deformation in waveguide studies. Follow the new guide to inspect power transfer, displacement and mode overlap.
@@ -525,7 +527,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.44.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.0...HEAD
+[0.45.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.0
 [0.44.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.2
 [0.44.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.1
 [0.44.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.0
