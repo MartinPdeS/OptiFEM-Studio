@@ -1,10 +1,10 @@
-import { ArrowRight, CircleCheck, CirclePause, TriangleAlert } from "lucide-react";
+import { CircleCheck, CirclePause, TriangleAlert } from "lucide-react";
 import type { auditRun } from "./evaluation";
 
 type Assessment = ReturnType<typeof auditRun>;
 
-export function VerificationChecks({assessment,ports,navigate}:{
-  assessment:Assessment; ports:boolean; navigate:(mode:"Study"|"Mesh")=>void;
+export function VerificationChecks({assessment,ports}:{
+  assessment:Assessment; ports:boolean;
 }) {
   const {checks,refinement:study,missing}=assessment;
   const history=study?.history ?? [];
@@ -12,7 +12,7 @@ export function VerificationChecks({assessment,ports,navigate}:{
   const comparisons=history.filter(row=>row.change!=null).length;
   const passed=checks.some(c=>c.label.startsWith("Refinement ·") && c.pass);
   const incomplete=!study || comparisons<2;
-  const limited=study?.reason==="Mesh limit reached";
+  const limited=study?.reason==="Mesh limit reached" || assessment.displayStatus==="Limited";
   const mesh=checks.find(c=>c.label.startsWith("Elements below"));
   const flagged=assessment.poorElements;
   const groups=[
@@ -39,10 +39,7 @@ export function VerificationChecks({assessment,ports,navigate}:{
         <div className="check-body">
           {rows.map(c=><p key={c.label}>{c.label} · {c.value}{!c.pass && " · Review"}</p>)}
           {group.missing && <p>This run did not report all the required measurements.</p>}
-          {quality && <>
-            {!mesh.pass && <p>Thin or distorted elements can reduce accuracy, even when the solver succeeds.</p>}
-            <button type="button" onClick={()=>navigate("Mesh")}>Inspect mesh <ArrowRight/></button>
-          </>}
+          {quality && !mesh.pass && <p>Thin or distorted elements can reduce accuracy, even when the solver succeeds.</p>}
           {rows.some(c=>!c.pass && c.label.includes("against uniform field")) &&
             <p>Check electrode spacing, applied voltage and background material against the uniform-field reference.</p>}
         </div>
@@ -51,22 +48,21 @@ export function VerificationChecks({assessment,ports,navigate}:{
     {!ports && study && <details open>
       <summary data-tone={passed?"pass":"pending"}>
         {passed?<CircleCheck/>:<CirclePause/>}Convergence
-        <b>{passed?"Target met":!study?"Unchecked":incomplete?"Unknown":"Target not met"}</b>
+        <b>{passed?"Target met":limited?"Limited":incomplete?"Unknown":"Target not met"}</b>
       </summary>
       <div className="check-body">
         {last ? <>
-          <strong>{study.quantity} · {Number(last.value.toPrecision(6))}</strong>
+          {history.some(row=>row.solver==="iterative") && history.some(row=>row.solver==="direct") && <p>Switched to GMRES to fit the memory budget.</p>}
           <div className="mesh-steps">
             {Array.from({length:Math.max(3,history.length+(limited?1:0))},(_,i)=>{
               const status=i<history.length?"Solved":limited && i===history.length?"Blocked":"Pending";
               return <span key={i} data-step={status}><b>{i+1}</b>{status}</span>;
             })}
           </div>
-          <p>{comparisons===0?"No mesh comparisons yet.":comparisons===1?"One mesh comparison.":comparisons+" mesh comparisons."} Two consecutive changes must be at or below {study.tolerance}%.</p>
+          {!passed && <p>{comparisons===0?"No mesh comparisons yet.":comparisons===1?"One mesh comparison.":comparisons+" mesh comparisons."} Two consecutive changes must be at or below {study.tolerance}%.</p>}
           {comparisons>0 && <p>Latest {comparisons===1?"change":"changes"} · {history.slice(-2).filter(row=>row.change!=null).map(row=>Number(row.change!.toPrecision(3))+"%").join(" → ")}</p>}
           {!passed && <p>{study.stopDetail || study.reason}</p>}
           {!passed && study.reason==="Level limit reached" && <p>Increase Maximum meshes in Mesh to continue refinement.</p>}
-          {limited && <button type="button" onClick={()=>navigate("Study")}>Review solver settings <ArrowRight/></button>}
         </> : <p>{study.stopDetail || study.reason}</p>}
       </div>
     </details>}

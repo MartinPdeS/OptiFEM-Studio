@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import studyLimits from "../../optifem_studio/limits.json";
 import { dispersionRows } from "./designStudy";
 import { Options } from "./options";
@@ -116,7 +117,7 @@ export function Sweep({ project, plan, change, scan, busy }: {
             Minimum overlap · {(score*100).toFixed(1)}%{uncertain && " · ambiguous branch, dispersion withheld"}
           </p>}
           {dispersion.length>0 && <>
-            <p>Group index · {numeric(dispersion[Math.floor(dispersion.length/2)][1],6)} at {numeric(dispersion[Math.floor(dispersion.length/2)][0],6)} nm</p>
+            <p>Group index · {numeric(dispersion[Math.floor(dispersion.length/2)][1],6)} at {formatQuantity(dispersion[Math.floor(dispersion.length/2)][0],"nm",6)}</p>
             <p>Dispersion · {numeric(dispersion[Math.floor(dispersion.length/2)][2],6)} ps/(nm km)</p>
             <button data-help="Centered differences along the tracked branch. Check mode identity and wavelength step before interpreting dispersion."
               onClick={()=>download(["wavelength_nm,group_index,D_ps_per_nm_km",...dispersion.map(row=>row.join(","))].join("\n"),"dispersion.csv")}>Export dispersion</button>

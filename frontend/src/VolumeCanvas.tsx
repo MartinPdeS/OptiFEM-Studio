@@ -56,6 +56,10 @@ export function VolumeCanvas({ state }: { state: Props }) {
   const deformationFactor = trueScale ? 1 : amplification;
   const cycleFraction = state.timeline || state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
   const activeView=()=>({
+    renderControls:["style","quality","diagnostics",
+      ...(modelView?["edges","silhouette","labels","transparency","ao"]:
+          mode==="Mesh"?["wire","labels"]:view==="Wavefield"||view==="Isosurface"?
+          ["transparency","ao","edges","labels"]:["labels","edges"])],
     owner:rig, scope:"optifem."+view, pose:{camera:rig.pose,perspective},
     settings:{options,position,layout:{...layout,camera:secondary.pose}}, capture:captureScene,
     plane:!boxed&&["Slice","Clip"].includes(view),
@@ -202,7 +206,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             : view==="Streamlines" && result && field && !otherPlot
             ? <FlowScene progress={state.exportIndex === null ? undefined : state.exportIndex/state.exportCount} perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
             : <div style={primaryStyle}>
-            {otherPlot && <strong>#{runId}{timeline && " · " + numeric(timeline.duration * frame / lastFrame) + " ns"}</strong>}
+            {otherPlot && <strong>#{runId}{timeline && " · " + formatQuantity(timeline.duration * frame / lastFrame,"ns",5)}</strong>}
             <SceneView perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
               fig={figure}
@@ -258,7 +262,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             overlay={options.overlay} meshOpacity={options.meshOpacity} meshColor={options.meshColor} contours={isolines} log={useLog}/>}
           {otherPlot && (
             <div>
-              <strong>#{refId}{refTime !== undefined && " · " + numeric(refTime) + " ns"}</strong>
+              <strong>#{refId}{refTime !== undefined && " · " + formatQuantity(refTime,"ns",5)}</strong>
               <SceneView perspective={perspective} comparison
                 fig={otherPlot}
                 rig={rig}

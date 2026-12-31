@@ -35,6 +35,7 @@ export type Example = {
   visualization: { default: string; plots: Record<string, ExamplePlot> };
   studies: CatalogStudy[];
   images: Record<string, string>;
+  validation: {metrics?:{name:string;expected:number;tolerance:number}[]};
   verified?: boolean;
   failure?: string;
   image: string;

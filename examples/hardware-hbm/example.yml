@@ -1,0 +1,101 @@
+name: AI accelerator with stacked HBM
+schema_version: 2
+catalog_order: 488
+new: true
+category: Heat transfer
+description: Trace heat from a powered compute die into a silicon interposer and eight
+  memory stacks above a cooled substrate.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.84
+      - -1.6
+      - 1.6
+      up: z
+      zoom: 1.03
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 63.892633
+    tolerance: 0.00638926327393819
+model:
+  project_format_version: 3
+  name: AI accelerator with stacked HBM
+  size_micrometers:
+  - 80000
+  - 72001
+  - 9000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 135
+    volumetric_heat_source: 90000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: hbm
+  fitted_regions:
+  - name: Substrate
+    material_name: Package laminate
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+  - name: Interposer
+    material_name: Silicon
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 115
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+  - name: Compute die
+    material_name: Silicon
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 135
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+  - name: Memory and passives
+    material_name: Stack equivalent
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 28
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+studies: []
+thumbnail_motion: rotate

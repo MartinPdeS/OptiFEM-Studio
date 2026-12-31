@@ -124,7 +124,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [bounds, limits] = useState<[number, number] | null>(session?.bounds ?? null);
   const [vertical, direction] = useState(session?.vertical ?? false),
     [snap, snapping] = useState(true),
-    [overlay, setOverlay] = useState(session?.overlay ?? false),
+    [overlay, setOverlay] = useState(session?.overlay ?? true),
     [zoom, zoomTo] = useState(1),
     [fit, reset] = useState(0);
   const [progress, setProgress] = useState(""),
@@ -676,7 +676,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const plot = defaultPlot(p.name);
       const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
       if (!lastField.current && retained >= 0 && plot) {
-        if (plot.mesh !== undefined) setOverlay(plot.mesh);
+        if (new URLSearchParams(location.search).has("galleryCapture")) setOverlay(plot.mesh ?? false);
         if (plot.mesh_opacity !== undefined) styleMesh({meshOpacity:plot.mesh_opacity});
         recolor(plot.palette ?? "Auto");
         limits(plot.range ?? null);

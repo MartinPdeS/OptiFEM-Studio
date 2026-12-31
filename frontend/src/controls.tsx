@@ -593,6 +593,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               {result.scalarBudget.fallback && <p>RAM unavailable. Assuming 2 GiB.</p>}
             </>}
             {budget && <>
+              {budget.method && <div className="metric">Port solver<b>{budget.method}</b></div>}
               <div className="metric" data-help="Estimated peak memory per job, including room for the solver and field data.">
                 Estimated RAM <b>{budget.estimatedMiB.toLocaleString("en-US")} / {budget.limitMiB.toLocaleString("en-US")} MiB</b>
               </div>
@@ -697,25 +698,17 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
 }
 
 type Quantity = { name: string; unit: string };
-export function ProbeActions({min, max, locate, active, toggle, help}: {
-  min: number;
-  max: number;
-  locate?: (value: number) => void;
-  active: boolean;
-  toggle?: () => void;
-  help?: string;
+export function ProbeActions({active,toggle,help}: {
+  active:boolean;
+  toggle?:()=>void;
+  help?:string;
 }) {
-  if (!toggle && !locate) return null;
+  if(!toggle)return null;
   return <div className="probe-actions">
-    {toggle && <button aria-pressed={active} onClick={toggle}
+    <button aria-pressed={active} onClick={toggle}
       data-help={help ?? "Pick one point on the field. Press Escape to cancel."}>
       <Crosshair /> Place probe
-    </button>}
-    {locate && [min, max].map((value, i) => (
-      <button key={i} onClick={() => locate(value)} data-help="Place a probe at this extreme of the displayed field across the full domain.">
-        {i ? "Probe maximum" : "Probe minimum"}
-      </button>
-    ))}
+    </button>
   </div>;
 }
 

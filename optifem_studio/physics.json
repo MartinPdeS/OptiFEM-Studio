@@ -11,6 +11,7 @@
     "loss": ["Loss factor", "", 0.02, 0, 1],
     "pressure": ["Drive pressure", "Pa", 1, 0.001, 100000000.0],
     "density": ["Solid density", "kg/m³", 2700, 0.1, 100000.0],
+    "modeCount": ["Eigenmodes", "", 6, 1, 8, true],
     "mode": ["Mode number", "", 1, 1, 8, true],
     "phase": ["Phase", "°", 0, -360, 360],
     "current": ["Excitation", "MA/m²", 4, -100, 100],
@@ -150,9 +151,9 @@
       "adapter": "dynamics",
       "title": "Structural vibration modes",
       "dimension": 3,
-      "controls": ["density", "mode"],
+      "controls": ["density", "mode", "modeCount"],
       "metrics": ["Natural frequency (Hz)", "First frequency (Hz)"],
-      "description": "Clamped linear tetrahedra with uniform density. The selected mode has unit peak amplitude. The deformation preview uses a scaled shape."
+      "description": "Clamped linear tetrahedra with uniform density. Each shape has unit peak amplitude. The deformation preview uses a scaled shape."
     },
     "harmonic": {
       "physics": "solid",

@@ -1,6 +1,6 @@
+import { formatQuantity } from "./quantities";
 import { Options } from "./options";
 import { expressions } from "./parameters";
-import { numeric } from "./model";
 
 export function Promote({
   source,
@@ -39,7 +39,7 @@ export function Promote({
       </option>
       {values.map((entry, i) => (
         <option value={i} key={entry.name}>
-          {entry.name} · {numeric(entry.value)} µm
+          {entry.name} · {formatQuantity(entry.value,"µm",5)}
         </option>
       ))}
     </Options>

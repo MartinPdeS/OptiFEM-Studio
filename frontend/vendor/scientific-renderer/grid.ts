@@ -1,3 +1,4 @@
+import { appearance, pixelRatio } from "./appearance";
 /** A scalar grid is ordered [x,y,z] with z varying fastest, in physical units. */
 export type GridField = {shape:number[];values:number[] | Float32Array};
 export type GridPlot = {
@@ -112,6 +113,7 @@ export class GridRenderer {
  uniform float scale;
  uniform vec3 planes,boxLow,boxHigh;
  uniform int steps;
+ uniform bool flatLight;
  uniform int sliceAxis;
  uniform bool oblique,logarithmic,compress,diverging,slices,outerFace,clip,contours;
  uniform vec3 transfer;
@@ -202,7 +204,7 @@ export class GridRenderer {
            texture(field,coord+vec3(0,d.y,0)).r-texture(field,coord-vec3(0,d.y,0)).r,
            texture(field,coord+vec3(0,0,d.z)).r-texture(field,coord-vec3(0,0,d.z)).r);
          vec3 normal=gradient.zyx*(nodes.zyx-1.)/size;
-         float shade=.48+.52*abs(dot(normal/max(length(normal),1.e-20),normalize(ray+vec3(.3,-.4,.15))));
+         float shade=flatLight?1.:.48+.52*abs(dot(normal/max(length(normal),1.e-20),normalize(ray+vec3(.3,-.4,.15))));
          float alpha=surfaceCount==1?1.:.28;
          sum+=(1.-sum.a)*alpha*vec4(palette((mapped(level)-low)/span)*shade,1.);
        }
@@ -257,8 +259,11 @@ export class GridRenderer {
     gl.uniform3fv(loc("boxLow"),bounds.slice(0,3));
     gl.uniform3fv(loc("boxHigh"),bounds.slice(3));
     gl.uniform1i(loc("steps"),steps);
-    w = Math.round(w);
-    h = Math.round(h);
+    const ratio=pixelRatio(w,h,1);
+    const originalHeight=h;
+    w = Math.round(w*ratio);
+    h = Math.round(h*ratio);
+    gl.uniform1i(loc("flatLight"),+(appearance.style==="Scientific"));
     if (this.volume.width !== w || this.volume.height !== h) {
       this.volume.width = w;
       this.volume.height = h;
@@ -275,8 +280,8 @@ export class GridRenderer {
     gl.uniform1i(loc("diverging"), +!!plot.signed);
     gl.uniform1f(loc("exponent"),plot.exponent ?? 1);
     gl.uniform1f(loc("perspectiveFactor"),camera.perspective);
-    gl.uniform1f(loc("scale"),camera.scale);
-    gl.uniform2f(loc("screen"),2*camera.center[0],2*(h-camera.center[1]));
+    gl.uniform1f(loc("scale"),ratio*camera.scale);
+    gl.uniform2f(loc("screen"),2*ratio*camera.center[0],2*ratio*(originalHeight-camera.center[1]));
     gl.uniform1i(loc("oblique"),+!!plot.oblique);
     gl.uniform1i(loc("slices"),+(view==="Slice"));
     gl.uniform1i(loc("outerFace"),+(view==="Surface"));

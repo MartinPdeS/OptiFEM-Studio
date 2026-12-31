@@ -1,5 +1,6 @@
 """Process newline-framed Studio jobs in an isolated cancellable worker."""
 
+from collections import OrderedDict
 import json
 import sys
 from time import perf_counter
@@ -8,6 +9,7 @@ from OptiFEM import ModeTracker, ModeSweepError
 from optifem_studio.limits import SWEEP_MAX
 from optifem_studio.execution import Model, Study
 from optifem_studio.diagnostics import solver_failure
+from optifem_studio.verification_plan import VerificationPlan
 
 
 def emit(*, stage):
@@ -20,7 +22,7 @@ def checkpoint(data):
     print(json.dumps({"sample": data}, allow_nan=False, separators=(",", ":")), flush=True)
 
 
-def execute(*, request, cache):
+def execute(*, request, cache, saved=None):
     """Emit one terminal result or error after any progress messages."""
     try:
         # Do not keep a sparse factorization resident alongside an
@@ -65,17 +67,22 @@ def execute(*, request, cache):
             result = measured = {"count": len(models)}
         elif request["action"] == "refine":
             options = request["project"]
+            plan = VerificationPlan(saved=saved, uniform=options.get("uniform") is True) if options.get("automatic") is True else None
             refined = Study("refine", options["quantity"], options["tolerance"])._run(
                 Model(project=options["model"]), progress=emit,
-                on_level=checkpoint if options.get("streamLevels") is True else None,
+                on_level=checkpoint if options.get("streamLevels") is True else None, plan=plan,
             )
             result = refined.payload()
+            if plan is not None:
+                result["frames"] = plan.frames[:-1]
             result["data"]["verification"] = refined.verify()
             result["data"]["runtime"] = refined.runtime
             measured = result["data"]
         elif request["action"] in ("mesh", "solve"):
             run = Study(request["action"]).run(Model(project=model), progress=emit, cache=cache)
             result = run.data
+            if saved is not None and request["action"] == "solve" and "refinement" not in result:
+                VerificationPlan(saved=saved).remember(model, result)
             measured = result
         else:
             raise ValueError("Unknown study operation.")
@@ -116,6 +123,7 @@ def execute(*, request, cache):
 
 if __name__ == "__main__":
     cache = {}
+    saved = OrderedDict()
     for line in sys.stdin.buffer:
-        execute(request=json.loads(line), cache=cache)
+        execute(request=json.loads(line), cache=cache, saved=saved)
         del line

@@ -79,7 +79,7 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error, issues=page_errors: issues.append(str(error)))
         try:
             page.goto(
-                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, **({"volume": "1"} if volume else {})})
+                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, "galleryCapture": "1", **({"volume": "1"} if volume else {})})
             )
             images = {}
             auto = not volume and item["model"].get("transient")
@@ -111,10 +111,10 @@ with sync_playwright() as pw:
                             page.get_by_label("Time frame", exact=True).wait_for()
                         elif motion == "deformation":
                             page.get_by_role("button", name="Deformation", exact=True).click()
-                            page.get_by_role("button", name="Animate deformation").wait_for()
-                            page.get_by_role("button", name="Plot settings", exact=True).click()
-                            page.get_by_role("checkbox", name="Mesh overlay", exact=True).uncheck()
-                            page.keyboard.press("Escape")
+                            page.get_by_role("button", name="Play deformation").wait_for()
+                            overlay = page.get_by_role("checkbox", name="Mesh overlay", exact=True)
+                            if overlay.is_visible():
+                                overlay.uncheck()
                             if item["model"].get("physics") == "scattering":
                                 page.get_by_role("button", name="Reset isometric view").click()
                                 page.locator(".plots3 canvas").first.hover()
@@ -196,7 +196,7 @@ with sync_playwright() as pw:
                         durations = [125] * 30
                     elif motion == "deformation":
                         # The viewport cycles the solved nodal displacement over three seconds.
-                        page.get_by_role("button", name="Animate deformation").click()
+                        page.get_by_role("button", name="Play deformation").click()
                         durations = [100] * 30
                     elif motion == "directions":
                         # Planar direction markers traverse each path in 4.2 seconds.

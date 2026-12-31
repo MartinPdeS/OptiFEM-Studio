@@ -1,16 +1,13 @@
 import { usePrecision } from "./displayPrecision";
-import { Crosshair, Pin, PinOff } from "lucide-react";
+import { Pin, PinOff } from "lucide-react";
 import { RevealPlot } from "./StudioInspector";
 import { useContext, useState, type ReactNode } from "react";
 import { InspectorCard } from "./InspectorCard";
 import { formatQuantity } from "./quantities";
 import { numeric } from "./model";
 
-export function FieldReadout({field, min, max, locate, series, frame, history, probe}: {
+export function FieldReadout({field, series, frame, history, probe}: {
   field: {name:string; unit:string};
-  min:number;
-  max:number;
-  locate:(value:number)=>void;
   series?:number[];
   frame?:number;
   history?:()=>void;
@@ -22,17 +19,8 @@ export function FieldReadout({field, min, max, locate, series, frame, history, p
   const low = values ? Math.min(...values) : 0;
   const high = values ? Math.max(...values) : 0;
   const y = (v:number) => high===low ? 12 : 21-18*(v-low)/(high-low);
-  return <section className="field-readout" aria-label="Current field">
-    <strong>{field.name}</strong>
-    <div className="domain-range">
-      {[min,max].map((value,i) => <button key={i} onClick={()=>{locate(value);revealPlot?.()}}
-        aria-label={i?"Probe maximum":"Probe minimum"}
-        title={"Probe the "+(i?"maximum":"minimum")+" · "+formatQuantity(value,field.unit,digits)}>
-        <span>{i?"Maximum":"Minimum"} <Crosshair size={12}/></span>
-        <strong>{formatQuantity(value,field.unit,digits)}</strong>
-      </button>)}
-    </div>
-    {values && frame!==undefined && values[frame]!==undefined && history &&
+  if(!values || frame===undefined || values[frame]===undefined || !history)return null;
+  return <section className="field-readout">
       <button className="probe-history" onClick={()=>{history();revealPlot?.()}} title="Open time history">
         <span>{probe ?? "Center"} · {formatQuantity(values[frame],field.unit,digits)}</span>
         <svg viewBox="0 0 100 24" aria-hidden="true">
@@ -40,7 +28,7 @@ export function FieldReadout({field, min, max, locate, series, frame, history, p
             points={values.map((v,i)=>3+94*i/(values.length-1)+","+y(v)).join(" ")}/>
           <circle cx={3+94*frame/(values.length-1)} cy={y(values[frame])} r="3" fill="currentColor"/>
         </svg>
-      </button>}
+      </button>
   </section>;
 }
 

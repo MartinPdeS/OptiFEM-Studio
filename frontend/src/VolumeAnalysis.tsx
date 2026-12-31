@@ -6,7 +6,8 @@ import { Distribution, Spectrum, Polarization } from "./Measurements";
 import { Timeline } from "./transient";
 import { Trace } from "./insights";
 import { formatIntegral, formatQuantity } from "./quantities";
-import { ConvergenceHistory, MeasurementPanel } from "./ResultTools";
+import { ConvergenceHistory } from "./ConvergenceHistory";
+import { MeasurementPanel } from "./ResultTools";
 import { ProbeInput, Integrals, Profile } from "./panels3";
 import { Pause, Play, Square } from "lucide-react";
 import { Group, ProbeActions } from "./controls";
@@ -19,11 +20,11 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeAnalysis"];
 
 export function VolumeAnalysis({ state }: { state: Props }) {
   const {
-    viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex,
+    viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, fieldIndex,
     pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
     actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
     options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
-    min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect,
+    placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect,
     setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
   } = state;
   const [bookmarks,save]=useState<{run:number;name:string;points:typeof probes}[]>([]);
@@ -58,7 +59,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     {deformation && !timeline && deformationControls(cycling, () => cycle(!cycling))}
     {viewing && run?.data.timeline && (timeline ?
       <Timeline playbackControls={deformation ? deformationControls : undefined} allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
-      <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns
+      <small className="time-final">Final state · {formatQuantity(run.data.timeline.duration,"ns",5)}
         <button onClick={()=>{pick(0);range(false);logarithm(false);if(view==="Streamlines")state.show("Slice");}}>
           Show {run.data.fields[0].name} playback
         </button>
@@ -89,10 +90,10 @@ export function VolumeAnalysis({ state }: { state: Props }) {
           <span>Level</span>
           <ThresholdSlider value={level} change={threshold}/>
           <span data-nested={view==="Isosurface" && options.nestedLevels || undefined}>
-            {view==="Isosurface" && options.nestedLevels ? [-1,0,1].map(offset=>numeric(levelMin+(level+offset*Math.min(level,1-level,0.2))*(levelMax-levelMin))).join(" · ") : numeric(levelMin + level * (levelMax - levelMin))} {field.unit}
+            {view==="Isosurface" && options.nestedLevels ? [-1,0,1].map(offset=>formatQuantity(levelMin+(level+offset*Math.min(level,1-level,0.2))*(levelMax-levelMin),field.unit,5)).join(" · ") : formatQuantity(levelMin + level * (levelMax - levelMin),field.unit,5)}
           </span>
           {above && <output data-help="Volume at or above the isosurface, using linear interpolation inside each displayed tetrahedron.">
-            {numeric(above.volume,4)} µm³ · {numeric(above.percent,4)}%
+            {formatQuantity(above.volume,"µm³",4)} · {numeric(above.percent,4)}%
           </output>}
         </>
       )}
@@ -134,13 +135,13 @@ export function VolumeAnalysis({ state }: { state: Props }) {
         Spectrum:trace && trace.length>=4 && timeline && <Spectrum samples={trace} index={0} duration={timeline.duration} unit={field.unit}/>,
         "Time history":trace && timeline && <section>
           <div className="spread">
-            <span>{probes.length?"Probe "+probes.length:"Domain center"} · {numeric(trace[frame][0],6)} {field.unit}</span>
+            <span>{probes.length?"Probe "+probes.length:"Domain center"} · {formatQuantity(trace[frame][0],field.unit,6)}</span>
             <button onClick={()=>download([`time_ns,${field.name.toLowerCase()}_${field.unit}`,...trace.map(([t],i)=>[i*timeline.duration/lastFrame,t].join(","))].join("\n"),`${field.name.toLowerCase()}-history.csv`)}>Export trace</button>
           </div>
           <Trace samples={trace} index={0} frame={frame} duration={timeline.duration} unit={field.unit} seek={seek}/>
         </section>,
         Probes:<section className="measure3">
-              {field && <ProbeActions min={min} max={max} active={placingProbe}
+              {field && <ProbeActions active={placingProbe}
                 help="Click to place a point or drag a line for a profile. Escape cancels."
                 toggle={view === "Streamlines" || view === "Deformation" ? undefined : () => {
                   setPlacingProbe(!placingProbe);
@@ -148,7 +149,6 @@ export function VolumeAnalysis({ state }: { state: Props }) {
                   outline(null);
                   traceSegment([]);
                 }}
-                locate={expanded ? state.locateExtreme : undefined}
               />}
                   {field && <ProbeInput key={"probe-"+run.id} size={p.size} add={inspect} />}
                   {field &&
@@ -165,35 +165,31 @@ export function VolumeAnalysis({ state }: { state: Props }) {
                           </button>
                         </div>
                         <strong>
-                          {numeric(interpolate(result, field.values, probe, field.corner), 6)} {field.unit}
+                          {formatQuantity(interpolate(result, field.values, probe, field.corner),field.unit,6)}
                           {reference && companion && (
                             <small>
                               {" "}
                               · Ref{" "}
-                              {numeric(
-                                interpolate(reference.data, companion.values, probe, companion.corner),
-                                6,
-                              )}{" "}
-                              {companion.unit}
+                              {formatQuantity(interpolate(reference.data, companion.values, probe, companion.corner),companion.unit,6)}
                             </small>
                           )}
                         </strong>
                       </div>
                     ))}
                   {probes.length === 2 && <div className="metric">Distance
-                    <b>{numeric(Math.hypot(...probes[0].map((x,i) => x-probes[1][i])))} µm</b></div>}
+                    <b>{formatQuantity(Math.hypot(...probes[0].map((x,i) => x-probes[1][i])),"µm",5)}</b></div>}
         </section>,
         Profile:probes.length>1 && <Profile points={probes} r={result} field={field} reference={reference?.data} companion={companion}/>,
         Integrals:<section className="measure3">
                   {triangle && field && <Group name={"Probes "+(probes.length-2)+" → "+(probes.length-1)+" → "+probes.length}
                     help="Integrate over the triangle formed by the last three probes. The right-hand rule sets the positive flux direction.">
-                    <div className="metric">Area <b>{numeric(triangle.area)} µm²</b></div>
+                    <div className="metric">Area <b>{formatQuantity(triangle.area,"µm²",5)}</b></div>
                     <div className="metric">Mean <b>{formatQuantity(triangle.integral/triangle.area,field.unit,5)}</b></div>
                     <div className="metric">Integral <b>{formatIntegral(triangle.integral,field.unit,2)}</b></div>
                     {triangle.flux!==undefined && <div className="metric">Signed flux <b>{formatIntegral(triangle.flux,field.unit,2)}</b></div>}
                   </Group>}
                   {sliceTotal && field && <Group name="Full slice" help="The mean uses the displayed triangle samples. Signed flux uses cell vectors dotted with the positive plane normal.">
-                    <div className="metric">Area <b>{numeric(sliceTotal.area)} µm²</b></div>
+                    <div className="metric">Area <b>{formatQuantity(sliceTotal.area,"µm²",5)}</b></div>
                     <div className="metric">Mean <b>{sliceTotal.area ? formatQuantity(sliceTotal.integral / sliceTotal.area, field.unit, 5) : "—"}</b></div>
                     <div className="metric">Integral <b>{formatIntegral(sliceTotal.integral, field.unit, 2)}</b></div>
                     {sliceTotal.flux !== undefined && <div className="metric">Signed flux
@@ -201,9 +197,9 @@ export function VolumeAnalysis({ state }: { state: Props }) {
                     </div>}
                   </Group>}
                   {areaSelection && field && <Group name="Slice region" help="Area and integral over the selected rectangle clipped to the displayed slice.">
-                    <div className="metric">Area <b>{numeric(areaSelection.area)} µm²</b></div>
-                    <div className="metric">Mean <b>{areaSelection.area?numeric(areaSelection.average):"—"} {field.unit}</b></div>
-                    <div className="metric">Integral <b>{numeric(areaSelection.integral)} {field.unit} · µm²</b></div>
+                    <div className="metric">Area <b>{formatQuantity(areaSelection.area,"µm²",5)}</b></div>
+                    <div className="metric">Mean <b>{areaSelection.area?formatQuantity(areaSelection.average,field.unit,5):"—"}</b></div>
+                    <div className="metric">Integral <b>{formatIntegral(areaSelection.integral,field.unit,2)}</b></div>
                     <button onClick={()=>outline(null)}>Clear region</button>
                   </Group>}
                   {field && <Integrals key={"integrals-"+run.id} p={p} r={result} field={field} region={region}

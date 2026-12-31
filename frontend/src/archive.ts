@@ -1,5 +1,6 @@
 import { validWaveSettings, type WaveSettings } from "./waveLayers";
 import { validSeeds, type SeedOptions } from "./streamlines";
+import { controls } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
@@ -351,7 +352,12 @@ export async function openArchive(file: File): Promise<Payload> {
         (study.temporal !== undefined && (!Array.isArray(study.temporal) || study.temporal.some(row => !row ||
           !Number.isSafeInteger(row.steps) || row.steps < 1 || !Number.isFinite(row.value) || !Number.isFinite(row.change)))) ||
         !Number.isFinite(study.tolerance) || !Array.isArray(study.history) || !study.history.length || study.history.length > studyLimits.refinementMax ||
-        study.history.some(row => !row || !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
+        (study.estimate !== undefined && (!study.estimate || typeof study.estimate.reason !== "string" ||
+          (study.estimate.limit != null && !Number.isFinite(study.estimate.limit)) ||
+          (study.estimate.gciPercent !== undefined && !Number.isFinite(study.estimate.gciPercent)) ||
+          (study.estimate.orders !== undefined && (!Array.isArray(study.estimate.orders) || !study.estimate.orders.every(Number.isFinite))))) ||
+        study.history.some(row => !row || (row.dofs !== undefined && (!Number.isSafeInteger(row.dofs) || row.dofs < 1)) ||
+          !Number.isInteger(row.elements) || !Number.isFinite(row.value) ||
           (row.residual !== undefined && !Number.isFinite(row.residual)) ||
           (row.changes !== undefined && (!row.changes || typeof row.changes !== "object" || Array.isArray(row.changes) ||
             !Object.values(row.changes).every(value => Number.isFinite(value) && value >= 0))) ||
@@ -397,6 +403,12 @@ export async function openArchive(file: File): Promise<Payload> {
     )
       throw Error("Invalid triangular mesh.");
     if (
+      ("eigenmodes" in r && r.eigenmodes!==undefined &&
+        (!Array.isArray(r.eigenmodes) || !r.eigenmodes.length || r.eigenmodes.length>controls.modeCount[4] ||
+          !Number.isInteger(r.activeMode) || r.activeMode!<1 || r.activeMode!>r.eigenmodes.length ||
+          r.eigenmodes.some(m=>!m || !Number.isFinite(m.frequency) || m.frequency<=0 ||
+            !Array.isArray(m.shape) || m.shape.length!==r.points.length ||
+            m.shape.some(v=>!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite))))) ||
       ("displacementNm" in r && r.displacementNm!==undefined &&
         (!Array.isArray(r.displacementNm) || r.displacementNm.length!==r.points.length ||
           r.displacementNm.some(v=>!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite)))) ||

@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import { Composition } from "./Composition";
 import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
@@ -23,7 +24,7 @@ import { RunInputs } from "./RunInputs";
 import { Experiment } from "./experiment";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { Plus, Minus, Camera } from "lucide-react";
-import { Results, probeExtreme } from "./analysis";
+import { Results } from "./analysis";
 import { Sweep } from "./scan";
 import type { usePlanarWorkspace } from "./workspace";
 
@@ -92,7 +93,7 @@ export function PlanarInspector({ state }: { state: Props }) {
                 }
           }
         >
-          {node === "physics" && <CouplingGraph model={p} edit={edit} inspect={item=>{go("Materials");pick([item],false,true)}}/>}
+          {node === "physics" && <CouplingGraph model={p} edit={edit}/>}
         </ModelEquations>
       )}
       {p.composition && (node==="physics" || node==="study" || node==="mesh") && !p.analysis && !p.equations &&
@@ -149,8 +150,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           delete d.adaptiveStrips;
           delete d.qualityPasses;
         })}
-        mesh={()=>go("Mesh")} failure={failure?.title}
-        review={()=>failure ? state.panel("Diagnostics") : inspector.current?.("Checks")}/>}
+        failure={failure?.title}/>}
       {reference && mode !== "Results" && (
         <div className="stored">
           <Camera />
@@ -192,11 +192,6 @@ export function PlanarInspector({ state }: { state: Props }) {
         <>
           <ResultsPanel>
           <Results optics={optics}
-            locate={value=>{
-              if(state.alternate) state.display("Map");
-              probeExtreme(result,field,value,state.probe);
-              state.openDrawer("Probes");
-            }}
             series={state.readingCell>=0 ? timeline?.samples[field]?.map(row=>row[state.readingCell]) : undefined}
             frame={index} probe={state.point?"Probe":undefined}
             history={()=>{state.display("Map");state.openDrawer("Time history")}}
@@ -281,7 +276,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
             <InspectorCard className="group" title={"Triangle " + cell}>
               <p>Nodes · {result.cells[cell].join(", ")}</p>
-              <p>Area · {numeric(triangleArea(result, cell), 5)} µm²</p>
+              <p>Area · {formatQuantity(triangleArea(result, cell),"µm²",5)}</p>
               <p>
                 Quality {result.quality[cell].toFixed(5)}
                 {target !== result.labels[cell] - 1 && " · " + (p.items[result.labels[cell] - 1]?.name ?? "Background")}

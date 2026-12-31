@@ -202,6 +202,10 @@ export function auditRun(data: Solution, issues: number | readonly Finding[] = 0
       displayStatus = data.refinement!.history.length<3 ? "Inconclusive" : "Refine";
     }
   }
+  if ((!failed.length || onlyMeshWarnings) && data.refinement && !data.refinement.passed &&
+      ["Mesh limit reached","Time check exceeds budget","Axis limit reached","Resolution limit reached","Absorber resolution limit reached"].includes(data.refinement.reason)) {
+    displayStatus = "Limited";
+  }
   return {
     ...assessment,
     checks,

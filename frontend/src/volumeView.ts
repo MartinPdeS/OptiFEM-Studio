@@ -1,3 +1,4 @@
+import { weightedSeeds } from "../vendor/scientific-renderer";
 import routing from "./rover-routing.json";
 import { StreamSeeds, type SeedOptions } from "./streamlines";
 import { meshAppearance, shellOpacity } from "../vendor/scientific-studio";
@@ -656,7 +657,23 @@ export function volumeFigure(
       if (norm > 0 && norm >= cutoff) return { dir: delta.map((d) => d / norm), magnitude, norm };
     };
     const maxSteps = Math.min(1200, Math.max(32, Math.ceil(2*Math.hypot(...p.size)/step)));
-    for (const seed of peak > 0 ? seeds.origins() : []) {
+    let origins:Iterable<Vec>=seeds.origins();
+    if(seedOptions.weighted && seedOptions.source!=="probes"){
+      const density=seedOptions.density??6;
+      if(seedOptions.source==="domain"){
+        const indices=weightedSeeds(vectors.map((v,i)=>Math.hypot(...v)*r.volumes[i]),density**2);
+        origins=indices.map(i=>[0,1,2].map(k=>cells[i].reduce((sum,j)=>sum+points[j][k],0)/4) as Vec);
+      }else{
+        const candidates=Array.from(new StreamSeeds<Vec>(p.size,{...seedOptions,density:9},probes).origins());
+        const normal=seedOptions.source==="boundary"?Math.floor((seedOptions.face??0)/2):axis;
+        const weights=candidates.map(pt=>{
+          const v=directionAt(pt);
+          return v?Math.abs(v.dir[normal])*v.norm:0;
+        });
+        origins=weightedSeeds(weights,density**2).map(i=>candidates[i]);
+      }
+    }
+    for (const seed of peak > 0 ? origins : []) {
       const mobility = !scalarLines && view==="Streamlines" && flux.name==="Electric field" ? options.mobility : undefined;
       // Model distances are in µm and electric field is in V/m.
       const trajectory=traceStreamline(seed,step,directionAt,
@@ -683,7 +700,7 @@ export function volumeFigure(
   });
   if (field && !geometry && high > low && (options.showMax ?? defaultMaximumMarker(view, field.name))) {
     const peak = extremePoint(r, field, high);
-    if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
+    if (peak) marks.push({ at: peak, text: "Max · " + formatQuantity(high,field.unit,5) });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
   return { obstacle, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };

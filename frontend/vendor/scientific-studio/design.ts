@@ -875,22 +875,41 @@ body .time-strip:has([aria-label="Slice axis"]) output {flex:0 0 11ch;font-size:
 
 
 .studio-view-menu:popover-open {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0;
-  width:min(298px,90vw);max-height:min(65vh,300px);overflow:auto;
+  display:flex;flex-direction:column;gap:2px;margin:0;
+  width:min(298px,90vw);max-height:min(80dvh,620px);overflow:auto;box-shadow:0 12px 32px #0005;
   color:var(--ink);background:var(--panel,#202020);padding:7px;
   border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 32px #0005;
 }
 button.studio-stop-recording {position:absolute;z-index:16;left:12px;bottom:68px;padding:7px 10px;background:var(--panel);color:#e35f58}
-.studio-view-menu details {font-size:12px;align-self:center}
+.studio-view-menu:has(.render-options[open]) {max-height:min(75vh,540px)}
+.studio-view-menu .render-options {grid-column:1/-1;border-bottom:1px solid var(--line);padding:3px}
+.studio-view-menu .render-options label {display:flex;align-items:center;justify-content:space-between;margin:6px;min-height:23px}
+.studio-view-menu .render-options select {width:55%;font:inherit}
+.studio-view-menu details {font-size:12px;align-self:stretch}
 .studio-view-menu summary {cursor:pointer;padding:7px}
 .studio-view-menu details[open] {grid-column:1/-1}
-.studio-view-menu details button:nth-child(even) {width:calc(100% - 35px)}
-.studio-view-menu button {font:inherit;font-size:12px;text-align:left;padding:7px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.studio-view-menu button:hover {background:#ed983526}
+.studio-view-menu > * {flex:none}
+.studio-view-menu > strong {font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:10px 8px 4px}
+.studio-view-menu > :not(details)+strong {border-top:1px solid var(--line);margin-top:5px}
+.studio-view-menu button {display:flex;gap:8px;align-items:center;font:inherit;font-size:13px;text-align:left;padding:7px 9px;border-radius:6px;border:0;background:transparent;color:var(--ink);min-width:0}
+.studio-view-menu button span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.studio-view-menu kbd {margin-left:auto;color:var(--mute);font:11px monospace;border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+.studio-view-menu button:enabled:hover {background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.studio-view-menu button:disabled {opacity:.4}
+.studio-view-menu details:not(.render-options)[open] {display:grid;grid-template-columns:1fr auto}
+.studio-view-menu details summary {grid-column:1/-1}
+.studio-view-menu .annotation-tools {display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.studio-view-menu .annotation-tools button {border:1px solid var(--line);background:var(--area)}
+.studio-view-menu .annotation-tools svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--blue)}
+.studio-view-menu small {padding:5px 8px;color:var(--mute);font-size:11px}
 .studio-plane-grip,.studio-view-pin,[data-picking]::after {
   position:absolute;z-index:12;pointer-events:none;color:white;background:#151515dc;
   border-left:3px solid #ffa550;padding:3px 6px;font-size:12px;border-radius:3px;
 }
+body button.studio-view-pin {pointer-events:auto;cursor:pointer;line-height:1.35;max-width:230px;overflow-wrap:anywhere;border:1px solid #ffffff42;border-left:3px solid #ffa550;background:#151515ed;color:white;padding:4px 7px;text-align:left}
+body button.studio-view-pin:hover {border-color:var(--blue)}
+body button.studio-view-pin[aria-pressed=true] {outline:2px solid var(--blue);outline-offset:2px;background:var(--blue);color:#101319;z-index:15}
+[data-picking] button.studio-view-pin {pointer-events:none}
 [data-picking]::after {content:attr(data-picking) " · Click to pick · Esc to cancel";left:38%;top:12%}
 [data-picking] canvas {cursor:crosshair!important}
 .scientific-viewport:fullscreen {background:var(--area,#101112);--reserve:0px!important;width:100vw;height:100vh}

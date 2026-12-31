@@ -5,7 +5,7 @@ import OptiFEM as fem
 from .sensitivity import SensitivityStudy
 
 
-def design_ports(*, project, result, space, progress=None):
+def design_ports(*, project, result, space, budget, progress=None):
     """Solve the drawn device or a requested adjoint design sample."""
     plan = project["workbench"]
     if (
@@ -15,8 +15,6 @@ def design_ports(*, project, result, space, progress=None):
         or project["bc"].get("bottom")
     ):
         raise ValueError("Port design requires optical physics alone on a full rectangular section without symmetry.")
-    if len(space.points) > 1400:
-        raise ValueError("Reduce mesh resolution to stay within the 1,400-node dense port solve budget.")
     for key, low, high in (
         ("incident", 1, 16),
         ("modeA", 1, 16),
@@ -79,8 +77,25 @@ def design_ports(*, project, result, space, progress=None):
         raise ValueError("Select one uniquely named material layer in Workbench.")
     region = matches[0]
     mask = labels == region
-    if not mask.any() or mask.sum() > 1800:
-        raise ValueError("Resolve the design layer with 1–1,800 triangles.")
+    if not mask.any():
+        raise ValueError("Refine the mesh to resolve the design layer.")
+    # Bound filter storage by the nine neighbouring bins used by PortOptimizer.
+    pairs = 0
+    if plan["radius"]:
+        sites = space.points[space.cells[mask]].mean(axis=1)
+        bins = np.floor((sites - sites.min(axis=0)) / (plan["radius"] * 1e-9))
+        occupied, counts = np.unique(bins, axis=0, return_counts=True)
+        sizes = dict(zip(map(tuple, occupied), map(int, counts)))
+        pairs = sum(count * sizes.get((i + a, j + b), 0) for (i, j), count in sizes.items()
+                    for a in (-1, 0, 1) for b in (-1, 0, 1))
+    peak = budget.fitted(space, pairs)
+    if peak > budget.limit:
+        raise ValueError(f"Port design needs about {peak:,} MiB of {budget.limit:,} MiB. Reduce filter radius or resolution.")
+    fine = space.refine(marked=np.ones(len(labels), dtype=bool))
+    comparison_peak = budget.fitted(fine, pairs)
+    if plan.get("dualGrid") and comparison_peak > budget.limit:
+        raise ValueError(f"Two-mesh design needs about {comparison_peak:,} MiB. Reduce resolution or increase Available RAM share.")
+    result["opticalBudget"]["estimatedMiB"] = max(peak, comparison_peak if comparison_peak <= budget.limit else 0)
     x = space.points[:, 0]
     if np.any(np.isin(space.cells[mask], np.flatnonzero((x == x.min()) | (x == x.max())))):
         raise ValueError("Leave a fixed lead between the design region and each port.")
@@ -161,9 +176,8 @@ def design_ports(*, project, result, space, progress=None):
     )
     if progress:
         progress(stage="Checking the frozen layout on a refined mesh")
-    fine = space.refine(marked=np.ones(len(labels), dtype=bool))
     comparison = None
-    if len(fine.points) <= 1800:
+    if comparison_peak <= budget.limit:
         comparison = fem.PlanarMaxwell(mesh=fine, permittivity=final[fine.parent_cells])
     change = 0.0
     refined_error = 0.0
@@ -212,5 +226,5 @@ def design_ports(*, project, result, space, progress=None):
             ],
         )
     else:
-        result["metrics"].insert(1, ["Frozen mesh", "Unchecked · refined grid exceeds 1,800 nodes"])
+        result["metrics"].insert(1, ["Frozen mesh", f"Unchecked · refined grid needs {comparison_peak:,} MiB of {budget.limit:,} MiB"])
     result["metrics"].extend([["Mean fill", f"{fill:.4g}%"], ["Loss", f"{end.history[0]:.4g} → {end.history[-1]:.4g}"]])

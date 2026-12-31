@@ -176,7 +176,6 @@ export function Home({
         ? galleryTab
         : "All",
   );
-  const library = useLibrary(dimension !== "Studies");
   const home = useRef<HTMLDivElement>(null),
     scroll = useRef(0),
     last = useRef("");
@@ -195,9 +194,10 @@ export function Home({
     setDimension(value);
     if (topic.startsWith("method:")) setTopic("");
   }
-  const [topic, setTopic] = useState(galleryTab==="HARDWARE" ? "Real-world engineering" : "");
+  const [topic, setTopic] = useState(galleryTab==="HARDWARE" ? "Real-world engineering" : galleryTab==="CAD" ? "Engineering CAD" : "");
+  const library = useLibrary(dimension !== "Studies", topic==="Engineering CAD");
   useLayoutEffect(()=>{
-    if (topic==="Real-world engineering") home.current?.querySelector(".discover")?.scrollIntoView();
+    if (topic==="Real-world engineering" || topic==="Engineering CAD") home.current?.querySelector(".discover")?.scrollIntoView();
   },[topic]);
   const method = topic.startsWith("method:") ? topic.slice(7) : "";
   const terms = query
@@ -674,15 +674,16 @@ export function Home({
           <div className="catalog-layout">
             <aside className="physics-topics" aria-label="Filter by physics">
               <h2>Physics</h2>
-              {["", "Real-world engineering", ...filters.filter(t=>t!=="Real-world engineering")].map((value) => (
+              {["", "Real-world engineering", "Engineering CAD", ...filters.filter(t=>t!=="Real-world engineering" && t!=="Engineering CAD")].map((value) => (
                 <button key={value} aria-pressed={topic === value}
                   disabled={!!value && value !== topic && !topicCounts.has(value)}
                   onClick={() => {
                     setTopic(value);
-                    if(value==="Real-world engineering" || galleryTab==="HARDWARE"){
+                    if(value==="Real-world engineering" || value==="Engineering CAD" || galleryTab==="HARDWARE" || galleryTab==="CAD"){
                       const target=new URL(location.href);
                       if(value==="Real-world engineering" && dimension==="All") target.searchParams.set("gallery","hardware");
-                      else if(galleryTab==="HARDWARE") target.searchParams.delete("gallery");
+                      else if(value==="Engineering CAD" && dimension==="All") target.searchParams.set("gallery","cad");
+                      else target.searchParams.delete("gallery");
                       history.replaceState(history.state,"",target);
                     }
                   }}>

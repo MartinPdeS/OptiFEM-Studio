@@ -1,5 +1,5 @@
+import { formatQuantity } from "./quantities";
 import { coolingModel } from "./hardware";
-import { numeric } from "./model";
 import { EngineeringControls } from "./EngineeringControls";
 import { CouplingGraph, expansion } from "./CouplingGraph";
 import { Materials3 } from "./materials/volume";
@@ -15,7 +15,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumePhysics"];
 
 export function VolumePhysics({ state }: { state: Props }) {
   const {
-    go, mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
+    mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
     activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
   } = state;
   const domain = fittedDomain(p);
@@ -47,7 +47,7 @@ export function VolumePhysics({ state }: { state: Props }) {
               }
         }
       >
-        {!boundaries && <CouplingGraph model={p} edit={edit} inspect={item=>{go("Materials");choose(item)}}/>}
+        {!boundaries && <CouplingGraph model={p} edit={edit}/>}
       </ModelEquations>
     )}
     {mode==="Physics"&&p.physics==="heat"&&p.complianceLoad&&
@@ -303,7 +303,7 @@ export function VolumePhysics({ state }: { state: Props }) {
         )}
         {contacts(p).includes("sink") && (
           <Group name="Heat generation" help="Set the heat released per unit volume in each region.">
-            {mesh && !p.items.length && !!p.bg.q && <div className="metric">Total internal heating<b>{numeric((mesh.heatedVolume ?? mesh.volumes.reduce((a,b)=>a+b,0)) * p.bg.q * 1e-18)} W</b></div>}
+            {mesh && !p.items.length && !!p.bg.q && <div className="metric">Total internal heating<b>{formatQuantity((mesh.heatedVolume ?? mesh.volumes.reduce((a,b)=>a+b,0)) * p.bg.q * 1e-18,"W",5)}</b></div>}
             {[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i) => (
               <NumberBox
                 key={i}

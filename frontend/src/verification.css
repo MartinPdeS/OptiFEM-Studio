@@ -148,3 +148,18 @@ body .quality-card button.verify-more{color:var(--mute)}
 .verify-home .verification-checks {min-width:0}
 #root .verify-study button.primary:disabled {opacity:.55;cursor:not-allowed}
 #root .verify-study button.verify-again {display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;background:var(--tint);color:var(--accent);border-radius:8px}
+
+#root .verification-cost summary {align-items:center;color:var(--mute);font-size:12px;gap:6px}
+.verification-cost b {margin-left:auto;color:var(--ink);font-weight:500}
+.verification-cost summary::after {margin-left:0}
+.mesh-action .verify-value {align-items:baseline;gap:8px;margin-bottom:4px}
+.mesh-action .verify-value small {text-align:left}
+.mesh-action .verify-value strong {font-size:17px}
+.verify-home>button {width:100%;margin-top:7px}
+.verify-chart circle[role=button] {cursor:pointer}
+.verify-chart circle[role=button]:is(:focus,:hover) {stroke:var(--ink);stroke-width:3px;r:7px}
+#root .verify-table td button {padding:0;color:var(--accent);background:none;border:0;text-align:left}
+.verify-repair { display:flex; align-items:center; gap:8px; font-size:var(--small, 12px); line-height:1.4; cursor:pointer; }
+.verify-repair input { width:15px; flex:none; accent-color:var(--accent); }
+.verify-chart line, .verify-chart text { pointer-events:none; }
+.verify-chart circle[role=button] { pointer-events:bounding-box; }

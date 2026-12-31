@@ -791,6 +791,12 @@ export function Wavefield({
     ],
   );
 
+  const [blendRevision,reblend]=useState(0);
+  useLayoutEffect(()=>{
+    const update=()=>reblend(n=>n+1);
+    window.addEventListener("studio-render",update);
+    return ()=>window.removeEventListener("studio-render",update);
+  },[]);
   const surfaces = useMemo(
     () => (signed ? signedSurfaces(result, component, degrees, level / 100) : []),
     [signed, result, component, degrees, level],
@@ -840,7 +846,7 @@ export function Wavefield({
         });
       });
     },
-    [surfaces, settings.blend],
+    [blendRevision, surfaces, settings.blend],
   );
 
   const paths = useMemo(() => {

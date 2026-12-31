@@ -1,4 +1,4 @@
-import { fitCamera, type ViewCamera } from "../vendor/scientific-renderer";
+import { pixelRatio, fitCamera, type ViewCamera } from "../vendor/scientific-renderer";
 
 // Reserve only the portion of a floating panel that covers the canvas.
 // A drawer in normal layout has already reduced the canvas height.
@@ -26,7 +26,7 @@ export function observeFrame(root:HTMLElement, observer:ResizeObserver) {
 
 export function displayRatio(root:HTMLElement) {
   const pixels = Math.max(1,root.clientWidth*root.clientHeight);
-  return Math.max(1,Math.min(2,Math.max(1.35,devicePixelRatio),Math.sqrt(6000000/pixels)));
+  return pixelRatio(root.clientWidth,root.clientHeight,Math.max(1,Math.min(2,Math.max(1.35,devicePixelRatio),Math.sqrt(6000000/pixels))));
 }
 
 export function frameVolume(host:HTMLElement, camera:ViewCamera, size:number, padding=1, dock=0) {

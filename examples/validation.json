@@ -3,6 +3,10 @@
     "error": null,
     "inputs": "d2177101e4184c97a65268f1074d80a3cefa9dfd38bad38debd7aa1f96a03276"
   },
+  "AI accelerator with stacked HBM": {
+    "error": null,
+    "inputs": "2fa8930b8a56b10d6146dfbaababf100a838203fbdec2ca4a2b7d4f592b7cfb1"
+  },
   "Absorbing window": {
     "error": null,
     "inputs": "20bc0f22d94ae4dafc7d8d29820c7904b504cd9fb206a5e21ef727d113dde532"
@@ -203,6 +207,10 @@
     "error": null,
     "inputs": "aaa3d861f6c1a99434853c4906af519a3c45e62d21d6f3a57b1cb91158d6f24e"
   },
+  "Corrugated feed horn thermal drift": {
+    "error": null,
+    "inputs": "1afb9f43abaea195d02e37cb8bb266682ace10df9e89fe34e698cf3c569fb140"
+  },
   "Crossed bilayer grating": {
     "error": null,
     "inputs": "c71e19e5df6909d483a76df0d8fc2b20e7dc514bcb9d06f298c8de2413abc3fd"
@@ -210,6 +218,10 @@
   "Current bottleneck": {
     "error": null,
     "inputs": "269fa8971f71db9da684a51dd7da4553e902e74fdebf2f069e40a645decd4bf6"
+  },
+  "Cutaway turbofan engine": {
+    "error": null,
+    "inputs": "0d18af3fc04ef30260397e01df82776695771840f7ba1b170b8190c347438fec"
   },
   "Cyclic fatigue assessment": {
     "error": null,
@@ -411,6 +423,10 @@
     "error": null,
     "inputs": "24becba2c4513eaa542f91a7543910fe2ce8dd82a32746dc3d55dedd3a290817"
   },
+  "Formula V6 engine block": {
+    "error": null,
+    "inputs": "7eba74202e5106fd847439875e034461fb7b55685429307020ce3b69867053fe"
+  },
   "Formula brake vent sector": {
     "error": null,
     "inputs": "f25c2820926b3e24154dcef9fd4bf2b70099c3494760aa3fd30bbdcb8ff75567"
@@ -430,6 +446,10 @@
   "Four-port waveguide crossing": {
     "error": null,
     "inputs": "990e2742d5753eae3ddb88667c0c4de616e8d655eaa4ac4538747d8a535ef224"
+  },
+  "Francis turbine runner": {
+    "error": null,
+    "inputs": "c2ecfbf2eb200c79a56a204d2852bdfb519dafcc93ea7e0017f0d55a0f64caae"
   },
   "Frequency selective screen": {
     "error": null,
@@ -458,6 +478,10 @@
   "Guarded plate capacitor": {
     "error": null,
     "inputs": "5ea207c2a256ebdebb65c0c5f5502812f582b9d3b29e9912ede9307b8233d6be"
+  },
+  "Gyroid heat exchanger core": {
+    "error": null,
+    "inputs": "4f3a0dc76f775f5f8255328637923227dfcb2c5ea75ad19ec5b082a7b4bcf932"
   },
   "Harmonic response": {
     "error": null,
@@ -510,6 +534,10 @@
   "Induction rotor at slip": {
     "error": null,
     "inputs": "d87e56dafc264854c69f57de60b4982891798d92443ef0bcc97bb1cbfc8c63c1"
+  },
+  "Industrial robot under payload": {
+    "error": null,
+    "inputs": "25ec155f1afe09d5defc2c89880d7309df125149d7662bd1aa0bbc524cdbc306"
   },
   "Insulated microheater": {
     "error": null,
@@ -871,6 +899,10 @@
     "error": null,
     "inputs": "2cc1e4f542d0fdd4ff461d268c6e4da19d61ecda1f12db984a5fc45fd1c56c74"
   },
+  "Regeneratively cooled rocket nozzle": {
+    "error": null,
+    "inputs": "815d11a30bd83d4845c3eaa6f42d2fb2474fed1dd7b39f92114eeae5be44ff0c"
+  },
   "Reinforced sensor support": {
     "error": null,
     "inputs": "daa678729ac4f8bea366006be5a6c588a95c0508a0b351d2bc57e7c0702b45c8"
@@ -1027,6 +1059,10 @@
     "error": null,
     "inputs": "6b31f54494fb8ab219de8c8c6df442247d57d27b8efd0eb0e93d9b4efc9852b6"
   },
+  "Swept turbine blisk": {
+    "error": null,
+    "inputs": "ac5098cb120373792dd2cdae8bdae3edb2208cf073b10e176e57b9876ee0d7e1"
+  },
   "Telecom window coating": {
     "error": null,
     "inputs": "1e11c7e035739a0d2f29013497498572f4dbe08c615e2a560ea2b5892475f719"
@@ -1086,6 +1122,10 @@
   "Tilted inclusion": {
     "error": null,
     "inputs": "c369df4099bce9c1ae9571f17da238ead21d44e38bf0b7de8b2cf2b4da6097ab"
+  },
+  "Tokamak divertor cassette": {
+    "error": null,
+    "inputs": "320a6294be9f3e6eeeb85d2a105b7b84dcfa6506d1c3d6142de2e29f3b7f2be1"
   },
   "Tracer capture wall": {
     "error": null,

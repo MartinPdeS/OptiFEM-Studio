@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Explore ten new engineering examples with CAD sources and fitted meshes.
+- Follow mesh convergence in Verification and inspect numerical checks alongside the model.
+- Choose up to eight structural eigenmodes in Solver and switch between their shapes and frequencies in Results.
+- Show mesh overlays by default, simplify inspector navigation and correct false shadows on imported surfaces.
+- Size planar port solves against available RAM and use sparse CPU factorization for large meshes with OptiFEM 0.39.6.
+
 ## [0.45.1] - 2026-12-31
 
 - Reload saved study fields with a bounded mesh cache and search up to four compatible runs for reusable samples.

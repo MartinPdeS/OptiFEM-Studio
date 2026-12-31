@@ -262,9 +262,9 @@
 .transfer-regions {padding:8px 0}
 .transfer-regions button[aria-expanded] {color:var(--mute);font-size:12px;cursor:pointer}
 .transfer-regions .spread {display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
-.transfer-regions>button {display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;gap:6px}
-.transfer-regions>button span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.transfer-regions>button small {flex-shrink:0}
+.transfer-regions>:is(button,.material-summary) {display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;gap:6px}
+.transfer-regions>:is(button,.material-summary) span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.transfer-regions>:is(button,.material-summary) small {flex-shrink:0}
 .play-coupling {width:100%;margin-block:5px}
 
 .result-fields .play-coupling ~ small {display:block;margin:4px 0}
@@ -309,15 +309,15 @@
 }
 #root .overview-link>:last-child {margin-left:auto;color:var(--mute)}
 #root .studio-inspector .overview-link:hover {color:var(--accent)}
-#root .studio-inspector .study-status {margin-top:7px;padding-top:10px;border-top:var(--divider);border-radius:0}
+#root .studio-inspector .study-status {display:flex;align-items:center;gap:7px;margin-top:7px;padding-top:10px;border-top:var(--divider);border-radius:0}
 .study-status>svg:first-child {color:#41ae95}
-#root .studio-inspector .overview-link[data-warning=true] svg:first-child {color:var(--accent)}
+#root .studio-inspector .study-status[data-warning=true] svg:first-child {color:var(--accent)}
 #root .studio-inspector .result-overview .field-readout {padding:0 0 10px;border:0}
 #root .studio-inspector .result-overview .field-summary {padding:0;margin:0}
 #root .studio-inspector .result-overview .metric {padding:3px 0}
 #root .result-verdict:not(:empty) {border-bottom:var(--divider);padding-bottom:7px;margin-bottom:12px}
-#root .result-verdict .verification-link {color:var(--mute)}
-#root .result-verdict .verification-link span:last-child {font-size:18px}
+#root .result-verdict .verification-summary {display:flex;align-items:center;gap:8px;color:var(--mute)}
+#root .result-verdict .verification-summary[data-warning=true] svg {color:var(--accent)}
 #root .studio-inspector :is(button,input,summary,select):focus-visible {
   outline:2px solid var(--accent);outline-offset:-2px;
 }

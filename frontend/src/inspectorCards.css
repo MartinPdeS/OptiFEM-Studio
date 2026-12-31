@@ -3,7 +3,6 @@ body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
   color:var(--blue);margin:0;border:0;background:var(--tint);
   width:auto;white-space:normal;
 }
-body .inspector-card .result-check:hover {text-decoration:underline}
 body .inspector-card .field-summary {padding:0;margin:0;border:0}
 body .inspector-card .metric {font-variant-numeric:tabular-nums;gap:6px}
 body .inspector-card .metric b {text-align:right}

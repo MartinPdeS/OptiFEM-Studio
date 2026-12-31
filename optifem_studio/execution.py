@@ -103,7 +103,7 @@ class Study:
         """Run with process-local resources. Only the definition is serialized."""
         return self._run(model, progress=progress, cache=cache, branch=branch, wavelength_sweep=wavelength_sweep)
 
-    def _run(self, model: Model, *, progress=None, cache=None, branch=None, wavelength_sweep=False, on_level=None):
+    def _run(self, model: Model, *, progress=None, cache=None, branch=None, wavelength_sweep=False, on_level=None, plan=None):
         """Allow the worker to stream completed levels without changing the public study API."""
         if (self.operation == "inverse") != (model.kind == "specimen"):
             raise ValueError("Incompatible model and study")
@@ -120,7 +120,7 @@ class Study:
                 quantity=self.quantity,
                 tolerance=self.tolerance,
                 levels=project.get("adaptiveLevels", 4),
-                on_level=on_level,
+                on_level=on_level, plan=plan,
                 progress=progress,
             )
             project = details.pop("model")

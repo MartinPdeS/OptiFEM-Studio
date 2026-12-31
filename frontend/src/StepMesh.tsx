@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import { StepPreflight, type Preflight } from "./StepPreflight";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {downloadBlob} from "./archive";
@@ -94,9 +95,9 @@ function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
   return <>
     <canvas aria-label="STEP surface triangles" width="960" height="460" ref={ref}/>
     {field && <>
-      <small className="step-scale">{numeric(lo,6)} {unit} <i/> {numeric(hi,6)} {unit}</small>
+      <small className="step-scale">{formatQuantity(lo,unit,6)} <i/> {formatQuantity(hi,unit,6)}</small>
       <NumberBox label="Probe node" integer min={1} max={field.length} value={node} onChange={pick}/>
-      <small>Node {node} · {numeric(field[node-1],8)} {unit} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
+      <small>Node {node} · {formatQuantity(field[node-1],unit,8)} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
     </>}
     <label>View<select disabled={!!mesh.solution?.part} aria-label="Show STEP solid" value={focus} onChange={e=>select(+e.target.value)}>
       <option value="0">All solids</option>
@@ -245,7 +246,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
           </>}
         </div>
       </details>
-      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {numeric(spacing*250,6)} nm under local sizing and verification.</small>}
+      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {formatQuantity(spacing*250,"nm",6)} under local sizing and verification.</small>}
       {unsafeGap && <small role="alert">This gap target is below 1/32 of the spacing. Use at most {gapLimit} gap intervals or decrease spacing.</small>}
       {preflight && <StepPreflight report={preflight} spacing={spacing} bonds={bonds} apply={value=>{
         pairs(value);invalidateMesh();
@@ -281,8 +282,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
     {result && <strong role="status">{result.status}</strong>}
     {history.map((row,i)=><section key={i} className="step-level">
       <b>{i+1} · {numeric(row.resistance,7)} K/W{row.change!==null && " · Δ "+numeric(row.change,4)+"%"}</b>
-      <small>{row.cells} cells · {row.nodes} nodes · {numeric(row.spacing,4)} µm · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
-      {row.bound!==null && <small>Trimmed face bound {numeric(row.bound,5)} nm</small>}
+      <small>{row.cells} cells · {row.nodes} nodes · {formatQuantity(row.spacing,"µm",4)} · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
+      {row.bound!==null && <small>Trimmed face bound {formatQuantity(row.bound,"nm",5)}</small>}
       <small>Min mean ratio {numeric(row.minimum,3)} · Worst area or volume error {numeric(row.geometry,3)}%</small>
     </section>)}
     {result && <>
@@ -295,7 +296,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       {mesh.attempts.length>1 && <section className="step-level" aria-label="Geometry fit history">
         <b>Geometry fit · {mesh.attempts.length} passes</b>
         {mesh.attempts.map((a,i)=><small key={i}>
-          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {numeric(a.spacing,5)} µm · {a.curvature} seg/circle · {a.cells} cells<br/>
+          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {formatQuantity(a.spacing,"µm",5)} · {a.curvature} seg/circle · {a.cells} cells<br/>
           {numeric(a.geometry,4)}% worst area or volume error · {a.bound===null ? numeric(a.deviation,5)+" nm sampled" : numeric(a.bound,6)+" nm bound"}
         </small>)}
       </section>}
@@ -358,11 +359,11 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       {!heat&&mesh.cells.length>12000&&<small>Use at most 12,000 tetrahedra for STEP flow or 6,000 for guided ports.</small>}
       <div className="metric">Minimum mean ratio<b>{numeric(mesh.minimum,4)}</b></div>
       {mesh.parts.map((p,i)=><section key={i}>
-        <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {numeric(p.volume,6)} µm³
-        <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {numeric(p.deviation,3)} nm</small>
-        {p.bound!==null && <><br/><small>Trimmed face bound {numeric(p.bound,6)} nm · Limit {numeric(mesh.limit,6)} nm · Assumed CAD error ≤ {numeric(fit.witness,6)} nm</small></>}
+        <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {formatQuantity(p.volume,"µm³",6)}
+        <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {formatQuantity(p.deviation,"nm",3)}</small>
+        {p.bound!==null && <><br/><small>Trimmed face bound {formatQuantity(p.bound,"nm",6)} · Limit {formatQuantity(mesh.limit,"nm",6)} · Assumed CAD error ≤ {formatQuantity(fit.witness,"nm",6)}</small></>}
       </section>)}
-      {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {numeric(area,5)} µm²</small>)}
+      {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {formatQuantity(area,"µm²",5)}</small>)}
       {result && <button onClick={()=>saveHistory(result.history)}>Download convergence CSV</button>}
       <button className="primary" onClick={()=>save(mesh,materials)}>Download Gmsh mesh</button>
       <small>MSH 2.2 · metres · {result && "nodal temperature (K) · "} linear tetrahedra with named material groups. No property values or boundary conditions.</small>

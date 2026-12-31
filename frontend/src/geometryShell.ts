@@ -57,6 +57,7 @@ export class GeometryShell extends T.Group {
       const lines = wide
         ? new LineSegments2(wide, new LineMaterial({...style, linewidth:2.6, opacity:hidden ? .36 : .96}))
         : new T.LineSegments(edges, new T.LineBasicMaterial(style));
+      lines.material.userData.featureEdge=lines.material.opacity;
       lines.renderOrder = hidden ? 2 : 3;
       this.add(lines);
     }

@@ -1,6 +1,7 @@
 import { Evaluate, ModalAnalysis } from "./EvaluationPanels";
 import { Distribution, Spectrum } from "./Measurements";
-import { ConvergenceHistory, MeasurementPanel } from "./ResultTools";
+import { ConvergenceHistory } from "./ConvergenceHistory";
+import { MeasurementPanel } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
 import { Timeline } from "./transient";
 import { Ruler, Copy, ClipboardPaste, Group as Bundle, ArrowUp, ArrowDown } from "lucide-react";
@@ -44,7 +45,7 @@ export function PlanarAnalysis({ state }: { state: Props }) {
         pin={pin}
         setPin={setPin}
       />,
-      Probes:<PointReading showExtrema={state.focus} placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
+      Probes:<PointReading placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
       Convergence:result.refinement && <ConvergenceHistory study={result.refinement}/>,
         Distribution:<Distribution key={current.name} data={result} field={current}/>,
       Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,

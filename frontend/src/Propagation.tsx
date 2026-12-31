@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import { useState } from "react";
 import { Choice, NumberBox } from "./controls";
 import { InspectorCard } from "./InspectorCard";
@@ -54,7 +55,7 @@ export function Propagation() {
         <path d="M8 21V105H252" stroke="currentColor" opacity=".4" fill="none"/>
         {names.map((name,i)=><polyline key={name} fill="none" stroke={i?"var(--accent)":"currentColor"} strokeDasharray={i?undefined:"4 3"} strokeWidth="1.6"
           points={rows.map((r,j)=>[8+244*j/(rows.length-1),105-84*r[i+1]/peak].join(",")).join(" ")}/>)}
-        <text x="8" y="13">{numeric(peak,3)} {unit}</text>
+        <text x="8" y="13">{formatQuantity(peak,unit,3)}</text>
         <text x="8" y="120">{numeric(rows[0][0],3)}</text><text x="130" y="131" textAnchor="middle">{axis}</text>
         <text x="252" y="120" textAnchor="end">{numeric(rows.at(-1)![0],3)}</text>
       </svg>

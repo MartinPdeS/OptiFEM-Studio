@@ -58,6 +58,18 @@ export function VolumeResults({ state }: { state: Props }) {
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
             <ResultsPanel>
+            {run.data.eigenmodes && <ResultSlot name="field">
+              <label className="plot-field"><span>Eigenmode</span>
+                <select aria-label="Eigenmode" value={run.data.activeMode}
+                  onChange={event=>state.selectMode(Number(event.target.value))}>
+                  {run.data.eigenmodes.map(({frequency},i)=><option key={i} value={i+1}>
+                    Mode {i+1} · {numeric(frequency,6)} Hz
+                  </option>)}
+                </select>
+                {run.data.activeMode!==(run.project.analysis?.options.mode??1) &&
+                  <small>Study frequency tracks mode {run.project.analysis?.options.mode??1}.</small>}
+              </label>
+            </ResultSlot>}
             {runs.length>1 && <ResultSlot name="field">
               <label className="plot-field"><span>Solution</span>
                 <select aria-label="Active solution" value={run.id} onChange={event=>{
@@ -68,11 +80,11 @@ export function VolumeResults({ state }: { state: Props }) {
                 </select>
               </label>
             </ResultSlot>}
-            {field && view!=="Wavefield" && <><ResultSlot name="overview"><FieldReadout field={field} min={min} max={max} locate={state.locateExtreme}
+            {field && view!=="Wavefield" && <><ResultSlot name="measure"><FieldReadout field={field}
               series={field.name===run.data.fields[fieldIndex]?.name ? state.trace?.map(row=>row[0]) : undefined}
               frame={state.frame} probe={state.probes.length?"Probe "+state.probes.length:undefined}
               history={()=>state.openDrawer("Time history")}/>
-              </ResultSlot><ResultSlot name="measure"><MeasurementSummary data={run.data} field={field}/></ResultSlot></>}
+              </ResultSlot><ResultSlot name="overview"><MeasurementSummary data={run.data} field={field} min={min} max={max}/></ResultSlot></>}
             {view==="Wavefield" && state.components.length ? (
               <WavefieldControls model={run.project} key={run.id} components={state.components} tem={state.tem} options={state.options}
                 configure={state.configure} strengthAvailable={!!state.waveRows}
@@ -113,8 +125,8 @@ export function VolumeResults({ state }: { state: Props }) {
             {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
               <small>{run.data.spectrumReading.metric} · sweep</small><br/>
               {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
-                <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {numeric(run.data.spectrumReading.estimate.center)} nm · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
-                <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
+                <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {formatQuantity(run.data.spectrumReading.estimate.center,"nm",5)} · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
+                <br/>Width ≈ {formatQuantity(run.data.spectrumReading.estimate.width,"nm",4)}</>}
             </div>}
                   {result.modal && (
                     <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
@@ -353,9 +365,9 @@ function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeRe
   const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
   return <Group name="Optimization">
     <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>
-    <p>{parameter} · {numeric(settings[best],6)} {unit}</p>
+    <p>{parameter} · {formatQuantity(settings[best],unit,6)}</p>
     {other ? <>
-      <p>{other.parameter} · {numeric(other.values[best],6)} {other.unit}</p>
+      <p>{other.parameter} · {formatQuantity(other.values[best],other.unit,6)}</p>
       <strong>{numeric(values[best],6)}</strong>
       <div role="group" aria-label="Objective map" style={{display:"grid",gap:2,gridTemplateColumns:"repeat("+other.columns+",1fr)"}}>
         {values.map((v,i)=>{
@@ -372,7 +384,7 @@ function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeRe
     <small>{robust?"Worst of three adjacent samples":"Best sampled value"} · {numeric(scores[best]!,6)}</small>
     <div style={{maxHeight:175,overflowY:"auto"}}>{values.map((v,i)=>
       <button key={i} disabled={!available.includes(ids[i])} aria-pressed={selected===ids[i]} style={{width:"100%",justifyContent:"space-between"}} onClick={()=>open(ids[i])}>
-        <span>{i===best?"★ ":""}{numeric(settings[i],5)} {unit}</span><span>{numeric(v,6)}</span>
+        <span>{i===best?"★ ":""}{formatQuantity(settings[i],unit,5)}</span><span>{numeric(v,6)}</span>
       </button>)}</div>
     </>}
   </Group>;

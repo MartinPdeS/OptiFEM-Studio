@@ -87,6 +87,7 @@ export function EngineeringControls<M extends Model>({
     <Group name={analyses[active.kind].title}>
       <p>{analyses[active.kind].description}</p>
       {analyses[active.kind].controls.map((key) => {
+        if (active.kind === "modes" && (key === "modeCount" || key === "mode")) return null;
         const [label, unit, initial, min, max, integer] = controls[key];
         if (key === "rigid" || key === "radiating") return (
           <Check key={key} label={label} value={!!active.options[key]}

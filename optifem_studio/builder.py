@@ -170,7 +170,7 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         raise ValueError("Choose one to three subdivisions per feature.")
     if project.get("adaptiveMesh"):
         features = max(features, 2)
-    from ._resources import OpticalBudget, available_memory, working_memory, scalar_capacity, scalar_memory
+    from ._resources import OpticalBudget, PortBudget, available_memory, working_memory, scalar_capacity, scalar_memory
 
     time = project.get("transient")
     if time is not None and (
@@ -181,6 +181,10 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         raise ValueError("Time-dependent studies require heat transfer alone.")
     available, fallback = available_memory()
     budget = None
+    plan = project.get("workbench", {})
+    if not isinstance(plan, dict):
+        raise ValueError("Invalid workbench study.")
+    port_budget = None
     memory = working_memory(available, project.get("ramPercent", 40))
     components = max(1, len(project.get("equations") or []))
     triangle_limit = min((2**31 - 1) // 9, 2 * scalar_capacity(memory, components))
@@ -220,7 +224,9 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         orders = OptiFEM.MaxwellSolver.supported_orders
         if type(order) is not int or order not in orders or type(count) is not int or not 1 <= count <= MODE_MAX:
             raise ValueError(f"Choose optical order 1–{max(orders)} and 1–{MODE_MAX} modes.")
-        budget = OpticalBudget(
+        if plan.get("kind") == "ports":
+            port_budget = PortBudget(limit=memory, aspect=size[1] / size[0])
+        budget = port_budget or OpticalBudget(
             available=available,
             fallback=fallback,
             order=order,
@@ -295,6 +301,14 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
                 section = layer_mesh(guide=guide, shape=shape, max_triangles=triangle_limit, **grading)
             else:
                 section = guide.mesh(resolution=resolution, region_operations=operations, fit_interfaces=True, **sizing)
+            if port_budget and port_budget.fitted(section.space) > memory:
+                if not solve and project.get("fitDensity") is True and resolution > 4:
+                    resolution = max(4, int(resolution * 0.88))
+                    continue
+                raise ValueError(
+                    f"Port mesh needs about {port_budget.fitted(section.space):,} MiB of {memory:,} MiB. "
+                    "Reduce resolution or increase Available RAM share."
+                )
             break
         except ValueError as error:
             if solve or project.get("fitDensity") is not True or resolution <= 4 or "triangles" not in str(error):
@@ -374,7 +388,20 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     if grading:
         heights = np.diff(np.unique(space.points[:, 1])) * 1e9
         result["layerMesh"] = dict(shape=shape, minNm=float(heights.min()), maxNm=float(heights.max()))
-    if budget:
+    if port_budget:
+        peak = port_budget.fitted(space)
+        if peak > memory:
+            raise ValueError(
+                f"Refined port mesh needs {peak:,} MiB. Reduce resolution or increase Available RAM share."
+            )
+        result["opticalBudget"] = dict(
+            availableMiB=available,
+            limitMiB=memory,
+            fallback=fallback,
+            estimatedMiB=peak,
+            method="CPU · sparse LU" if len(space.points) > port_budget.dense_limit else "CPU · dense LU",
+        )
+    elif budget:
         result["opticalBudget"] = budget.estimate(cells=len(space.cells))
         result["opticalOrders"] = list(orders)
     elif not project.get("flow"):
@@ -416,13 +443,12 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         section_analysis(project, space, labels, result, progress)
         result["seconds"] = perf_counter() - start
         return result
-    plan = project.get("workbench", {})
-    if not isinstance(plan, dict):
-        raise ValueError("Invalid workbench study.")
     if plan.get("kind") == "ports":
+        if not port_budget:
+            raise ValueError("Port design requires optical physics alone.")
         from .port_design import design_ports
 
-        design_ports(project=project, result=result, space=space, progress=progress)
+        design_ports(project=project, result=result, space=space, budget=port_budget, progress=progress)
         result["seconds"] = perf_counter() - start
         return result
     if "flow" in project:

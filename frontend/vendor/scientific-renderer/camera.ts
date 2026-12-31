@@ -37,7 +37,7 @@ export class StudioCamera {
   attach(host: HTMLElement, label: string, comparison = false) {
     let renderer = this.engines.get(comparison);
     if (!renderer) {
-      renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer = new WebGLRenderer({ antialias: true, stencil:true, alpha: true, preserveDrawingBuffer: true });
       this.engines.set(comparison, renderer);
     }
     renderer.shadowMap.enabled = false;

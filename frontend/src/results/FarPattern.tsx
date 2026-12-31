@@ -1,3 +1,4 @@
+import { formatQuantity } from "../quantities";
 import { Vector3 } from "three";
 import { useLayoutEffect, useRef, useState } from "react";
 import { mountViewport, captureScene } from "../../vendor/scientific-renderer";
@@ -189,7 +190,7 @@ export function FarPattern({
                   background: "linear-gradient(90deg," + palettes.Inferno.join(",") + ")",
                 }}
               />{" "}
-              {numeric(peak, 4)} µm²/sr
+              {formatQuantity(peak,"µm²/sr",4)}
             </div>
             <p>
               Nearest projected sample · (
@@ -197,10 +198,10 @@ export function FarPattern({
                 .slice(0, 3)
                 .map((v) => numeric(v, 3))
                 .join(", ")}
-              ) · {numeric(sample[3], 4)} µm²/sr
+              ) · {formatQuantity(sample[3],"µm²/sr",4)}
             </p>
             <p>
-              Integrated scattering {numeric(integrated, 4)} µm² · {rows.length} directions · cyan indicates
+              Integrated scattering {formatQuantity(integrated,"µm²",4)} · {rows.length} directions · cyan indicates
               incidence · polar caps interpolated
             </p>
           </dialog>
@@ -262,7 +263,7 @@ export function FarPattern({
         <span style={{ color: "#ad8df4" }}>{elliptical ? "0° cut" : "E plane"}</span> ·{" "}
         <span style={{ color: "#48b6bf" }}>{elliptical ? "90° cut" : "H plane"}</span> · 0° forward
         <br />
-        Outer ring {numeric(peak, 4)} µm²/sr
+        Outer ring {formatQuantity(peak,"µm²/sr",4)}
       </p>
     </>
   );

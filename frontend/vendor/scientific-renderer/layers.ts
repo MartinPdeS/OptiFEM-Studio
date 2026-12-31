@@ -52,6 +52,10 @@ const mapShader = `
 const rayShader = `
  precision highp sampler3D;
  uniform sampler3D field;
+ uniform sampler2D opaqueDepth;
+ uniform bool depthEnabled;
+ uniform vec2 depthSize;
+ uniform mat4 inverseProjection;
  uniform vec3 span;
  uniform float threshold, extinction;
  uniform vec3 transfer;
@@ -67,10 +71,25 @@ const rayShader = `
   vec3 distances=(step(.0,stepDir)-start)/(stepDir+vec3(1.e-15));
   distances=mix(vec3(1.e30),distances,greaterThan(abs(direction),vec3(1.e-7)));
   float lengthInside=min(distances.x,min(distances.y,distances.z));
+  if(depthEnabled){
+    vec2 screenUV=gl_FragCoord.xy/depthSize;
+    float depth=texture2D(opaqueDepth,screenUV).x;
+    if(depth<1.){
+      vec4 hit=inverseProjection*vec4(screenUV*2.-1.,depth*2.-1.,1.);
+      float startZ=(viewMatrix*vec4(local,1.)).z;
+      float dz=(viewMatrix*vec4(direction,0.)).z;
+      lengthInside=min(lengthInside,(hit.z/hit.w-startZ)/dz);
+    }
+  }
+  float entry=dot(cutPlane,vec4(local,1.));
+  float rate=dot(direction,cutPlane.xyz);
+  if(rate<0.)lengthInside=min(lengthInside,-entry/rate);
+  float begin=entry<0. && rate>0.?-entry/rate:0.;
+  if(lengthInside<=begin || (entry<0. && rate<=0.))discard;
   vec3 dims=vec3(textureSize(field,0));
   vec4 sum=vec4(0.);
-  float stride=lengthInside/float(raySteps);
-  float distanceAlong=0.;
+  float stride=(lengthInside-begin)/float(raySteps);
+  float distanceAlong=begin;
   float previous=0.;
   for(int i=0;i<raySteps*2;i++){
     if(distanceAlong>=lengthInside) break;
@@ -310,6 +329,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     #include <colorspace_fragment>
    }`),
   });
+  material.userData.volume=volume;
   material.addEventListener("dispose", () => {
     palette.dispose();
     field?.dispose();

@@ -33,16 +33,19 @@ def scattering_size(*, mesh, active, order):
 class HardwareSpace(FunctionSpace):
     """Use physical attachment and load patches on nonplanar hardware surfaces."""
 
-    def __init__(self, *, design, stretch, heated=None, cooled=None, regions=None, **kwargs):
+    def __init__(self, *, design, stretch, patches=None, heated=None, cooled=None, regions=None, **kwargs):
         super().__init__(**kwargs)
         self.design = design
         self.stretch = stretch
+        self.patches = patches or {}
         self.patch_names = HARDWARE[design]["faces"]
         self.regions = regions
         self.heated = heated
         self.cooled = cooled
 
     def face_indices(self, *, name):
+        if name in self.patches:
+            return np.flatnonzero(self.patches[name])
         if self.cooled is not None and name == "z_max":
             return np.flatnonzero(self.cooled[self.boundary_facets].all(axis=1))
         # Centroids in the reference STL coordinates, shifted to the Studio origin.
@@ -75,25 +78,26 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         if any(project.get(key) for key in ("wallLayers", "featureSizing", "bisections", "topology", "contacts", "equations", "windTunnel", "complianceLoad")):
             raise ValueError("This hardware uses fitted surfaces and fixed boundary assignments.")
         level = int(grid[0])
-        if level not in (8, 10, 13) or not np.all(grid == level):
-            raise ValueError("Select the coarse, medium or fine hardware mesh.")
+        if level not in (8, 10, 13, 17, 22) or not np.all(grid == level):
+            raise ValueError("Select a supplied hardware mesh from Coarse through Ultra Fine.")
         control = project.get("solid", {})
-        if design == "ada" and (control.get("clamp") != "y_min" or control.get("face") != "z_min" or control.get("order", 1) != 1 or control.get("stop")):
-            raise ValueError("Use the fixed wrist and middle finger load with linear tetrahedra.")
+        if mode == "solid" and len(spec["faces"]) == 2 and (control.get("clamp") != "y_min" or control.get("face") != "z_min" or control.get("order", 1) != 1 or control.get("stop")):
+            raise ValueError("Use the supplied support and load patches with linear tetrahedra.")
         if design == "violin" and (control.get("clamp") != "x_min" or project.get("analysis", {}).get("kind") != "modes"):
             raise ValueError("The violin plate requires clamped neck vibration modes.")
-        if design == "webb" and (project.get("sink") != "y_min" or project.get("structural", {}).get("clamp") != "y_min"):
-            raise ValueError("Use the rear Webb mount for cooling and restraint.")
+        if mode == "heat" and spec["faces"] == ["y_min"] and (project.get("sink") != "y_min" or project.get("structural", {}).get("clamp") != "y_min"):
+            raise ValueError("Use the supplied mount for cooling and restraint.")
         if design == "rover" and (project.get("sink") != "x_min" or project.get("electrodes") != "x"):
             raise ValueError("Use the two cut ends and the left thermal anchor.")
         path = Path(__file__).with_name("assets") / f"{design}-{level}.npz"
         with np.load(path, allow_pickle=False) as data:
             if len(data["cells"]) > budget:
                 raise ValueError(f"Hardware mesh needs {len(data['cells']):,} tetrahedra. Current limit is {budget:,}. Choose a coarser resolution or free memory.")
-            if "cooled" in data and (project.get("sink") != "z_max" or project.get("structural") or project.get("transient")):
+            if "heated" in data and (project.get("sink") != "z_max" or project.get("structural") or project.get("transient")):
                 raise ValueError("Use steady conduction with the supplied cooling patches.")
             mesh = HardwareSpace(
                 design=design, stretch=stretch, points=data["points"] * stretch, cells=data["cells"],
+                patches={key[6:]: data[key] for key in data.files if key.startswith("patch_")},
                 heated=data.get("heated"), cooled=data.get("cooled"), regions=data.get("regions"),
             )
         return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []

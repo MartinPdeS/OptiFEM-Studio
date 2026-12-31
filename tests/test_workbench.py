@@ -97,3 +97,38 @@ def test_ports_forward_and_study_seed(router, monkeypatch):
     metrics = dict(seed["observables"])
     assert metrics["Initial loss"] == metrics["Final loss"]
     assert metrics["Mean fill (%)"] == pytest.approx(37)
+
+
+def test_port_mesh_budget(router, monkeypatch):
+    """The demultiplexer uses the same machine budget for preview and the CPU solve."""
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (2048, False))
+    router["study"]["res"] = 80
+    router["workbench"]["steps"] = 0
+    preview = calculate(project=router, solve=False)
+    assert len(preview["points"]) == 4067
+    solved = calculate(project=router, solve=True)
+    assert solved["opticalBudget"] == preview["opticalBudget"]
+    assert solved["opticalBudget"]["method"] == "CPU · sparse LU"
+    assert dict(solved["observables"])["Power defect"] < 1e-8
+    router["ramPercent"] = 10
+    for solve in (False, True):
+        with pytest.raises(ValueError, match="MiB"):
+            calculate(project=router, solve=solve)
+    reduced = calculate(project={**router, "fitDensity": True}, solve=False)
+    assert reduced["resolution"] < 80
+    assert reduced["triangleLimit"] < preview["triangleLimit"]
+    assert reduced["opticalBudget"]["estimatedMiB"] <= reduced["opticalBudget"]["limitMiB"]
+    router["ramPercent"] = 80
+    monkeypatch.setenv("OPTIFEM_MAX_MEMORY_MIB", "204")
+    assert calculate(project={**router, "fitDensity": True}, solve=False)["triangleLimit"] == reduced["triangleLimit"]
+
+
+def test_port_refined_sparse_design(router, monkeypatch):
+    """Check a two-grid adjoint with a refined grid beyond the former dense limit."""
+    monkeypatch.setattr("optifem_studio._resources.available_memory", lambda: (4096, False))
+    router["workbench"].update(dualGrid=True, designSample=True, samples=1, steps=0, offset=0)
+    router["study"]["res"] = 56
+    result = calculate(project=router, solve=True)
+    assert len(result["points"]) > 1600
+    assert dict(result["observables"])["Seed gradient max absolute error"] < 1e-5
+    assert "Frozen mesh change (pp)" in dict(result["observables"])

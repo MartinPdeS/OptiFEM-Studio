@@ -1,10 +1,11 @@
+import { formatQuantity } from "./quantities";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
 import { Drawing } from "./drawing";
 import { Geometry } from "./experiment";
 import { automaticPalette, companionVector, palettes, fieldRange } from "./fieldScale";
-import { numeric, type Project } from "./model";
+import { type Project } from "./model";
 import { SceneView } from "./SceneView";
 import type { Volume } from "./solid";
 import { resolveStudyView, type StudyData } from "./studyStorage";
@@ -212,7 +213,7 @@ export function StudyModel({
                     onChange={(e) => update({ ...view, position: +e.target.value })}
                   />
                   {model.format === 3 && (
-                    <small>{numeric((view.position - 0.5) * model.size[view.axis], 4)} µm</small>
+                    <small>{formatQuantity((view.position - 0.5) * model.size[view.axis],"µm",4)}</small>
                   )}
                 </>
               )}
@@ -361,10 +362,10 @@ export function StudyModel({
           </div>
           {field && (
             <div className="study-legend">
-              <span>{numeric(low, 5)}</span>
+              <span>{formatQuantity(low,field.unit,5)}</span>
               <i style={{ background: "linear-gradient(90deg," + palettes[palette].join(",") + ")" }} />
               <span>
-                {numeric(high, 5)} {field.unit}
+                {formatQuantity(high,field.unit,5)}
               </span>
             </div>
           )}

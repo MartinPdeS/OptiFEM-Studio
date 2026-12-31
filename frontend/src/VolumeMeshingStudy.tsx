@@ -1,3 +1,4 @@
+import { controls } from "./physicsRegistry";
 import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
 import { StudyOverview } from "./StudyOverview";
@@ -40,7 +41,7 @@ function SphereVolumes({ model, mesh }: { model: Volume; mesh: VolumeResult }) {
   </section>;
 }
 
-function MeshContacts({ draft, mesh, inspectContact }: Props) {
+function MeshContacts({ draft, mesh }: Props) {
   if (draft.equations) return null;
   const keys = contacts(draft).filter(key => typeof boundary(draft, key) !== "string");
   if (!keys.length) return null;
@@ -57,15 +58,15 @@ function MeshContacts({ draft, mesh, inspectContact }: Props) {
         ? target.body + ("plane" in target ? " · " + faces[target.plane as keyof typeof faces] : "")
         : "Mesh only";
       const count = "body" in target ? mesh?.selections?.[key]?.length : mesh && target.faces.length;
-      return <button key={key} type="button" onClick={() => inspectContact(key)}
+      return <div key={key} className="contact-summary"
           data-help={"body" in target
-            ? "Inspect the fitted surface in Physics. The triangle count follows the current mesh."
+            ? "The triangle count follows the current mesh."
             : "This patch uses triangle IDs. Choose a named surface to keep the assignment across meshes."}>
         <span>{contactNames[key]}<small>{label}</small></span>
         {invalid ? <b className="warn">Reselect</b> : count
           ? <b>{count.toLocaleString("en-US")} {count === 1 ? "triangle" : "triangles"}</b>
           : <b>Unverified</b>}
-      </button>;
+      </div>;
     })}
   </section>;
 }
@@ -79,6 +80,8 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
   } = state;
   const {lab,openLab}=state.book;
   const domain = fittedDomain(p);
+  const monitored = draft.analysis?.options.mode ?? 1;
+  const modeCount = Math.max(monitored, draft.analysis?.options.modeCount ?? controls.modeCount[2]);
   const nonlinear = !p.analysis && p.physics==="solid" && p.solid && !p.solid.freestanding &&
     p.solid.modalDensity===undefined && !p.topology && !p.complianceLoad;
   return <>
@@ -152,12 +155,24 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
         {!mesh && error && !stage && <button onClick={() => calculate(false)}>Retry mesh</button>}
       </>
     )}
-    {(mode === "Series" || mode === "Study") && (
+    {(mode === "Series" || (mode === "Study" && draft.analysis?.kind!=="modes")) && (
       <Study3 series={mode === "Series"} openDesign={()=>openLab("design")} edit={edit} p={draft}
         study={mode === "Series" ? study : {...study, kind:"single", second:undefined}} setStudy={setStudy} />
     )}
     {mode === "Study" && (
       <>
+        {draft.analysis?.kind==="modes" && <Group name="Vibration modes">
+          <NumberBox label="Eigenmodes" integer min={1} max={controls.modeCount[4]} value={modeCount}
+            help="Compute the lowest frequencies together. Choose a shape in Results without solving again."
+            onChange={value=>edit(d=>{
+              d.analysis!.options.modeCount=value;
+              if(monitored>value)d.analysis!.options.mode=value;
+            })}/>
+          {modeCount>1 && <Choice label="Monitor mode" value={String(monitored)}
+            help="The initial shape and natural frequency used for studies and mesh checks."
+            choices={Object.fromEntries(Array.from({length:modeCount},(_,i)=>[String(i+1),"Mode "+(i+1)]))}
+            onChange={value=>edit(d=>{d.analysis!.options.mode=Number(value);d.analysis!.options.modeCount=modeCount})}/>}
+        </Group>}
         {!!draft.equations?.length && !draft.equations.some(row=>row.expression) && <Group name="Field coupling">
           <FieldSolver rows={draft.equations} update={rows=>edit(d=>{d.equations=rows})}/>
         </Group>}
@@ -168,8 +183,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             if(target) d.adaptiveTarget=target;
             else delete d.adaptiveTarget;
           })}
-          mesh={()=>go("Mesh")} failure={error}
-          review={()=>error || mesh?.resources?.warning ? state.panel("Diagnostics") : state.inspector.current?.("Checks")}/>
+          failure={error}/>
         {(wave || scattering) && !p.equations && <Propagation/>}
         {nonlinear && <Group name="Finite-strain solver">
           <Choice label="Tangent solver" value={p.solid!.tangentSolver ?? "direct"}

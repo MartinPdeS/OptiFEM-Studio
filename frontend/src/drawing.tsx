@@ -6,7 +6,7 @@ import { drawerInset, observeFrame, inspectorInset, positionRefinement } from ".
 import studyLimits from "../../optifem_studio/limits.json";
 import { polygonTarget, type PolygonTarget } from "./polygonSnap";
 import { polygonBounds, stretchFace } from "./geometry";
-import { formatQuantity } from "./quantities";
+import { displayRange, formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { FieldRaster } from "./fieldRaster";
 import { companionVector, recoverCorners, crossing, levels, fraction } from "./fieldScale";
@@ -1103,11 +1103,12 @@ export function Drawing(props: Props) {
           ctx.fillRect(46, height - 31, legendWidth - 92, 8);
           ctx.fillStyle = ink("mute");
           ctx.textAlign = "left";
-          ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(lo), 46, height - 6);
+          const ticks = displayRange(lo,hi,field.unit);
+          ctx.fillText((floor > low || field.values.some(v=>v<lo) ? "≤" : "") + numeric(ticks.low), 46, height - 6);
           ctx.textAlign = "right";
-          ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(hi), legendWidth - 46, height - 6);
+          ctx.fillText((field.values.some(v=>v>hi) ? "≥" : "") + numeric(ticks.high), legendWidth - 46, height - 6);
           ctx.textAlign = "center";
-          ctx.fillText((log ? "log · " : "") + field.unit, legendWidth / 2, height - 6);
+          ctx.fillText((log ? "log · " : "") + ticks.unit, legendWidth / 2, height - 6);
           ctx.restore();
         }
       }
@@ -1131,7 +1132,7 @@ export function Drawing(props: Props) {
             if (i === 0) {
               const flow = p.flow;
               labels.push(flow.focusing ? ["Sample flow","Sample →"] : flow.turbulent ? ["Friction Re","Mean flow →"] :
-                ["Left inlet",numeric(flow.speed)+" mm/s"]);
+                ["Left inlet",formatQuantity(flow.speed,"mm/s",5)]);
               if (!flow.turbulent && !flow.focusing) {
                 ctx.strokeStyle = ink("blue");
                 ctx.lineWidth = 1.8;

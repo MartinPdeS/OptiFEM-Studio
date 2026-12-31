@@ -11,7 +11,6 @@ import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
-import { modeLabel } from "./modeLabel";
 import {StudyEntry,useStudyBook} from "./StudyEntry";
 import {useEM} from "./results/EMControls";
 import {Application,readApplication,type MiniApp} from "./experiment";
@@ -36,7 +35,7 @@ import { Assembly } from "./Assembly";
 import { volumeAbove } from "./threshold";
 import { importLayout } from "./layoutImport";
 import { solveTiming, SweepQueue, volumeSolver } from "./solver";
-import { extremePoint, locate, displayField } from "./tetra";
+import { locate, displayField } from "./tetra";
 import { checks, type Finding } from "./checks";
 import { budgetGuide, previewRefinement } from "./meshPreview";
 import { recoverVolume, saveDraft } from "./recovery";
@@ -299,6 +298,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
       ...fieldDefaults,
+      overlay: true,
       animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       arrows: 0,
       grid: viewportDefaults.grid,
@@ -441,19 +441,6 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const surface = curved.length > 0;
   const vectors = earlierFrame ? [] : result?.fields.filter(f=>f.vectors) ?? [];
   const flow = field?.vectors && optics.field ? field : field?.name==="Von Mises stress" || field?.name==="Displacement" ? undefined : companionVector(vectors,p.physics==="wave" ? "Power flow" : field?.name??"") ?? vectors[0];
-  function locateExtreme(value:number) {
-    if (!run || !field) return;
-    const at = extremePoint(run.data, field, value);
-    if (!at) return;
-    inspect(at);
-    if (boxed) setBounds(undefined);
-    if (view === "Slice" || view === "Clip") {
-      const n = options.normal;
-      const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
-        n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
-      move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
-    }
-  }
   const [min, max] = field?.limits ?? [0, 0];
   const signed = (min < 0 && max > 0) || !!field?.name.startsWith("Δ ") || !!(extent && extent[0]<0 && extent[1]>0);
   const thresholdRange = timeline && !delta ? (companion ? extent : timeline.ranges[fieldIndex]) : undefined;
@@ -765,6 +752,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   function jump(issue: Finding) {
     toggleLeft(true,issue.mode);
+    if(issue.meshQuality){
+      setMeshView("Full mesh");
+      qualityMode("wire");
+      setRevealPoor(true);
+    }
     if (issue.resolveGap && !stale && !solving) {
       if (mode === "Results" || !mesh) edit(d=>{ d.featureSizing = true; });
       else resizeMesh(d=>{ d.featureSizing = true; });
@@ -812,7 +804,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
             strength:true, optical:"Intensity", cutoff:12, mid:26, opacity:78, ghost:14,
             lineWidth:55, material:true, axis:1,
           } : undefined,
-          overlay:plot.mesh ?? options.overlay, meshOpacity:plot.mesh_opacity,
+          overlay:new URLSearchParams(location.search).has("galleryCapture") ? plot.mesh ?? false : options.overlay, meshOpacity:plot.mesh_opacity,
           cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
           paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
         threshold(plot.level ?? 0.45);
@@ -1203,22 +1195,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   function budgetHelp(reason: string) {
     const guide = budgetGuide(draft, reason);
     if (!guide) return null;
-    const { setting, advice } = guide;
-    const destination = setting === "Linear solver" || setting === "Compute" ? "Study" : "Mesh";
-    return (
-      <>
-        {" "}{advice}
-        {setting && (
-          <button type="button" className="budget-link" onClick={() => {
-            toggleLeft(true,destination);
-            if (mode !== destination) go(destination);
-            requestAnimationFrame(()=>focusSetting("volume-panel",setting));
-          }}>
-            {modeLabel(destination)} → {setting}
-          </button>
-        )}
-      </>
-    );
+    return <> {guide.advice}</>;
   }
   return {
     shell: {
@@ -1241,17 +1218,30 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       setCornerSize, extension, setExtension, snap
     },
     VolumePhysics: {
-      go, mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
+      mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
       activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
     },
     VolumeMeshingStudy: {book, findings, inspector, panel,
-      inspectContact: (key: Contact) => { go("Physics"); chooseContact(key); setEditingFaces(true); },
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
-    VolumeResults: {locateExtreme, trace, frame, openDrawer, canDerive,calculated,setDerived,activeField,
+    VolumeResults: {
+      selectMode: (number:number) => {
+        const shape=run?.data.eigenmodes?.[number-1]?.shape;
+        if(!run || !shape)return;
+        const scale=Math.max(...run.project.size)*10;
+        const fields=run.data.fields.map(field=>{
+          if(field.name==="Mode shape")return {...field,values:shape.map(v=>Math.hypot(...v))};
+          const axis=["Mode X","Mode Y","Mode Z"].indexOf(field.name);
+          return axis<0 ? field : {...field,values:shape.map(v=>v[axis])};
+        });
+        const displacementNm=shape.map(([x,y,z]):Vec=>[x*scale,y*scale,z*scale]);
+        const data={...run.data,activeMode:number,fields,displacementNm};
+        store(old=>old.map(item=>item.id===run.id ? {...item,data} : item));
+        range(false);
+      }, trace, frame, openDrawer, canDerive,calculated,setDerived,activeField,
       inspector, displayedFindings, optics, components, waveRows, tem, options, configure, probes, figure, hasLines,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
@@ -1281,7 +1271,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       error, stage, solving, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail, meshView, setMeshView
     },
-    VolumeAnalysis: {locateExtreme,
+    VolumeAnalysis: {
       show, viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex, inspectorData,
       pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
@@ -1496,7 +1486,19 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           locate={jump}
           runId={run?.id}
           earlier={!!run && !!runLabels[runs.indexOf(run)]?.stale}
-          showIndicator={index=>{pick(index);range(false);logarithm(false);show("Slice")}}
+          showIndicator={index=>{
+            const scores=inspectorData?.fields[index]?.cellValues;
+            if(inspectorData && scores?.length) {
+              let peak=0;
+              for(let i=1;i<scores.length;i++) if(scores[i]>scores[peak])peak=i;
+              const cell=inspectorData.cells[peak];
+              const z=cell.reduce((sum,node)=>sum+inspectorData.points[node][2],0)/cell.length;
+              configure({...options,normal:undefined});
+              orient(2);
+              move(Math.max(0,Math.min(1,0.5+z/p.size[2])));
+            }
+            pick(index);range(false);logarithm(false);show("Slice");
+          }}
           history={runs}
           ref={inspector}
           model={draft}
@@ -1505,11 +1507,11 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           data={inspectorData}
           figureTitle={timeline && field ? field.name+" · "+numeric(timeline.duration*frame/lastFrame)+" ns" : field?.name}
           field={fieldIndex}
-          verified={({model,data})=>{
+          verified={({model,data},preview)=>{
             if(model.format!==3 || !("volumes" in data))return;
             const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
             publish([entry],true);
-            if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
+            if (!preview && JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
             summary([]);
             displayRun(entry);
           }}

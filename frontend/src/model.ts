@@ -100,7 +100,7 @@ export type Result = {
   triangleLimit?: number;
   layerMesh?: { shape: [number, number]; minNm: number; maxNm: number };
   opticalOrders?: number[];
-  opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds?: number };
+  opticalBudget?: { method?: string; availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds?: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
   channel?: {sheath?:[number,number,number][][];diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};

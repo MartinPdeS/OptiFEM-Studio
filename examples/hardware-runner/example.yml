@@ -1,0 +1,74 @@
+name: Francis turbine runner
+schema_version: 2
+catalog_order: 490
+new: true
+category: Mechanics
+description: Inspect the shroud and 13 vanes under axial midspan traction with a fixed
+  shaft bore. The load approximates hydraulic thrust.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.62
+      - -1.4
+      - -1.44
+      up: z
+      zoom: 1.03
+      deformation_scale: 1931
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 4971.9742
+    tolerance: 0.49719741512855065
+model:
+  project_format_version: 3
+  name: Francis turbine runner
+  size_micrometers:
+  - 240000
+  - 240000
+  - 97000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 195
+    poisson: 0.3
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0.45
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  hardware_design: runner
+studies: []

@@ -1,3 +1,4 @@
+import { appearance } from "./appearance";
 import * as T from "three";
 import type { mountViewport } from "./index";
 
@@ -25,14 +26,15 @@ export function refineVolume(
   const { canvas, gl, draw } = view;
   const steps = material.uniforms.raySteps;
   const maximum = renderModes[mode];
-  const ratio = gl.getPixelRatio();
+  let ratio = gl.getPixelRatio();
   let stamp = 0,
     frame = 0,
     settle = 0,
     finish = 0,
     budget = 64;
-  steps.value = maximum;
+  steps.value = appearance.quality==="Interactive"?Math.min(80,maximum):maximum;
   const moving = (event: PointerEvent | WheelEvent) => {
+    if(appearance.quality!=="Automatic")return;
     if (event.type === "pointermove" && !event.buttons) return;
     if (!frame)
       frame = requestAnimationFrame((time) => {
@@ -61,6 +63,13 @@ export function refineVolume(
         }, 130);
     }, 125);
   };
+  const update=()=>{
+    clearTimeout(settle);clearTimeout(finish);cancelAnimationFrame(frame);frame=0;
+    ratio=gl.getPixelRatio();
+    steps.value=appearance.quality==="Interactive"?Math.min(80,maximum):maximum;
+    draw();
+  };
+  window.addEventListener("studio-render",update);
   canvas.addEventListener("pointermove", moving, true);
   canvas.addEventListener("wheel", moving, true);
   draw();
@@ -68,6 +77,7 @@ export function refineVolume(
     clearTimeout(settle);
     clearTimeout(finish);
     cancelAnimationFrame(frame);
+    window.removeEventListener("studio-render",update);
     canvas.removeEventListener("pointermove", moving, true);
     canvas.removeEventListener("wheel", moving, true);
     if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
@@ -80,11 +90,11 @@ export function refineVolume(
  * Volumetric integration and quantitative scalar maps stay on separate paths.
  */
 export function transparentShells(
-  view: ReturnType<typeof mountViewport>,
-  surfaces: { geometry: T.BufferGeometry; color: string; opacity: number }[],
+  view: Pick<ReturnType<typeof mountViewport>,"gl"|"scene"|"camera"|"passes"|"depthUniforms">,
+  surfaces: { geometry: T.BufferGeometry; color: string; opacity: number; source?:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial> }[],
 ) {
   const { gl, camera, scene, passes } = view;
-  if (!gl.extensions.has("EXT_color_buffer_float")) return;
+  if (appearance.transparency==="Standard" || !gl.extensions.has("EXT_color_buffer_float")) return;
   const target = new T.WebGLRenderTarget(1, 1, {
     type: T.HalfFloatType,
     depthBuffer: false,
@@ -95,7 +105,8 @@ export function transparentShells(
   const front = target.clone();
   front.depthBuffer = true;
   const shells = new T.Scene();
-  const materials = surfaces.map(({ geometry, color, opacity }) => {
+  const instances:T.Mesh[]=[];
+  const materials = surfaces.map(({ geometry, color, opacity, source }) => {
     const shader = new T.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
@@ -105,6 +116,8 @@ export function transparentShells(
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
       uniforms: {
+        ...view.depthUniforms,
+        flatLight:{value:false},
         nearest: { value: false },
         tint: { value: new T.Color(color) },
         opacity: { value: opacity },
@@ -113,12 +126,15 @@ export function transparentShells(
       vertexShader: `varying vec3 eye;
         void main(){eye=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*vec4(eye,1.);}`,
       fragmentShader: `varying vec3 eye;
-        uniform bool nearest;
+        uniform bool nearest,depthEnabled,flatLight;
+        uniform sampler2D opaqueDepth;
+        uniform vec2 depthSize;
         uniform vec3 tint;
         uniform float opacity,sceneScale;
         void main(){
+          if(depthEnabled && gl_FragCoord.z>texture2D(opaqueDepth,gl_FragCoord.xy/depthSize).x)discard;
           vec3 n=normalize(cross(dFdx(eye),dFdy(eye)));
-          float shade=.56+.44*max(0.,dot(n,normalize(vec3(-.4,.6,.8))));
+          float shade=flatLight?1.:.56+.44*max(0.,dot(n,normalize(vec3(-.4,.6,.8))));
           if(nearest){
             gl_FragColor=vec4(tint*shade,-eye.z/sceneScale);
             return;
@@ -129,7 +145,10 @@ export function transparentShells(
         }`,
     });
     shader.forceSinglePass = true;
-    shells.add(new T.Mesh(geometry, shader));
+    const mesh=new T.Mesh(geometry,shader);
+    if(source)mesh.matrixAutoUpdate=false;
+    instances.push(mesh);
+    shells.add(mesh);
     return shader;
   });
   const composite = new T.Mesh(
@@ -138,16 +157,17 @@ export function transparentShells(
       depthTest: false,
       depthWrite: false,
       transparent: true,
-      uniforms: { accum: { value: target.texture }, nearestLayer: { value: front.texture } },
+      uniforms: { aoEnabled:{value:true}, accum: { value: target.texture }, nearestLayer: { value: front.texture } },
       vertexShader: `varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-      fragmentShader: `uniform sampler2D accum,nearestLayer;varying vec2 coord;
+      fragmentShader: `uniform bool aoEnabled;
+    uniform sampler2D accum,nearestLayer;varying vec2 coord;
     void main(){
       vec4 v=texture2D(accum,coord);
       if(v.a<.00001)discard;
       vec4 front=texture2D(nearestLayer,coord);
       vec2 texel=1./vec2(textureSize(nearestLayer,0));
       float ao=0.;
-      for(int i=0;i<8;i++){
+      if(aoEnabled)for(int i=0;i<8;i++){
         float theta=float(i)*.785398;
         vec2 delta=vec2(cos(theta),sin(theta))*texel*4.;
         float diff=front.a-texture2D(nearestLayer,coord+delta).a;
@@ -165,6 +185,15 @@ export function transparentShells(
   const size = new T.Vector2(),
     background = new T.Color();
   const prepare = () => {
+    surfaces.forEach(({source},i)=>{
+      if(!source)return;
+      source.updateWorldMatrix(true,false);
+      instances[i].matrix.copy(source.matrixWorld);
+      instances[i].matrixWorldNeedsUpdate=true;
+      materials[i].uniforms.tint.value.copy(source.material.color);
+      materials[i].uniforms.opacity.value=source.material.opacity;
+    });
+    composite.material.uniforms.aoEnabled.value=appearance.ao && appearance.style!=="Scientific";
     gl.getDrawingBufferSize(size);
     target.setSize(size.x, size.y);
     front.setSize(size.x, size.y);
@@ -175,6 +204,7 @@ export function transparentShells(
       gl.setClearColor(0, 0);
       gl.setRenderTarget(front);
       for (const shader of materials) {
+        shader.uniforms.flatLight.value=appearance.style==="Scientific";
         shader.uniforms.nearest.value = true;
         shader.blending = T.NoBlending;
         shader.depthWrite = shader.depthTest = true;

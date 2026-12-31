@@ -1,3 +1,4 @@
+import { opaqueDepthPass, transparentShells, appearance as rendering, positionLabel } from "../vendor/scientific-renderer";
 import referenceDimensions from "../../optifem_studio/hardware.json";
 import { boundaryButton, linkBoundaries } from "./boundaryTools";
 import { bindMaterialDrop } from "./materials/drag";
@@ -76,6 +77,12 @@ export function Cad(props: Props) {
   handlers.current = props;
   // Keep only display geometry while a property edit invalidates the solve.
   const fittedSkin = useRef<{key: string; positions: Float32Array; indices: number[][]} | null>(null);
+  const [revision,rebuild]=useState(0);
+  useLayoutEffect(()=>{
+    const update=()=>rebuild(n=>n+1);
+    window.addEventListener("studio-render",update);
+    return ()=>window.removeEventListener("studio-render",update);
+  },[]);
   const [showMedium,setShowMedium]=useState(false);
   const surface=useHardware(props.p.hardware,showMedium);
   const bike = useMotorBike(!!props.p.windTunnel);
@@ -105,17 +112,31 @@ export function Cad(props: Props) {
     const gridLines: T.GridHelper[] = [];
     // Only shade the geometry preview. The quantitative renderer never uses this pass.
     const occlusion =
-      mode === "Geometry" && (props.presentation ? props.appearance.shade : !!p.hardware) && renderer.extensions.has("EXT_color_buffer_float")
+      rendering.ao && rendering.style!=="Scientific" && (mode==="Materials" || mode === "Geometry" &&
+        (props.presentation ? props.appearance.shade : !!p.hardware || rendering.style==="Presentation")) && renderer.extensions.has("EXT_color_buffer_float")
         ? new SSAOPass(scene, cam, 1, 1, 16)
         : null;
     if (occlusion) {
       occlusion.renderToScreen = true;
+      // Imported triangles may have mixed winding. Match the two-sided CAD
+      // surface so the depth pass never sees the far wall through a front face.
+      occlusion.normalMaterial.side = T.DoubleSide;
       occlusion.ssaoMaterial.defines.PERSPECTIVE_CAMERA = Number(!!props.perspective);
       occlusion.kernelRadius = size * 0.048;
       occlusion.minDistance = 0.00002;
       occlusion.maxDistance = 0.002;
     }
+    const objects: T.Mesh[] = [];
+    const passes=new Set<()=>void>();
+    const depth=opaqueDepthPass(renderer,scene,cam);
+    const pipeline={gl:renderer,scene,camera:cam,passes,depthUniforms:depth.depthUniforms};
+    let ghosts:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[];
+    let releaseBlend:(()=>void)|undefined;
+    const diagnostics=document.createElement("output");
+    diagnostics.style.cssText="position:absolute;bottom:40px;left:12px;background:#101721df;color:#dbe8ff;padding:5px;font:11px monospace;pointer-events:none";
+    if(rendering.diagnostics)root.append(diagnostics);
     const draw = () => {
+      const start=performance.now();
       const detail = Math.min(3, Math.max(0, Math.floor(Math.log2(cam.zoom))));
       const elevation = Math.abs(cam.getWorldDirection(new T.Vector3()).z);
       gridLines.forEach((lines, i) => {
@@ -124,6 +145,10 @@ export function Cad(props: Props) {
       });
       const placed: {x:number;y:number;width:number}[] = [];
       for (const { el, at } of tags) {
+        el.hidden=false;
+        el.style.opacity="";
+        if(!renderer.clippingPlanes.length && tags.length<=24)positionLabel(cam,at,el,objects,size);
+        if(el.hidden)continue;
         const location = at.clone().project(cam);
         if (el.classList.contains("boundary-symbol")) {
           const width = el.offsetWidth;
@@ -143,9 +168,36 @@ export function Cad(props: Props) {
         el.style.left = (location.x + 1) * 50 + "%";
         el.style.top = (1 - location.y) * 50 + "%";
       }
-      // SSAOPass multiplies the shaded color already on screen.
-      renderer.render(scene,cam);
-      if (occlusion && canvas.width && canvas.height && !handlers.current.appearance.inspectPart && handlers.current.appearance.opacity===1) {
+      const transparent=renderer.clippingPlanes.length || rendering.transparency==="Standard" ? [] :
+        objects.filter((o):o is T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>=>o.visible &&
+          o.material instanceof T.MeshStandardMaterial && o.material.transparent && o.material.opacity>0);
+      if(transparent.length!==ghosts.length || transparent.some((o,i)=>ghosts[i]!==o)){
+        releaseBlend?.();
+        ghosts=transparent;
+        releaseBlend=ghosts.length>1 ? transparentShells(pipeline,ghosts.map(source=>({
+          source,geometry:source.geometry,color:"#"+source.material.color.getHexString(),opacity:source.material.opacity
+        }))) : undefined;
+      }
+      if(releaseBlend){
+        const hidden=new Set<T.Material>();
+        scene.traverseVisible(o=>{
+          const material=(o as T.Mesh).material;
+          if(!material)return;
+          for(const m of Array.isArray(material)?material:[material]){
+            if(m.visible && (!(o instanceof T.Mesh)||!m.depthWrite||m.transparent))hidden.add(m);
+          }
+        });
+        depth.prepare(true,hidden);
+        for(const pass of passes)pass();
+        try{
+          for(const ghost of ghosts)ghost.material.visible=false;
+          renderer.render(scene,cam);
+        }finally{
+          for(const ghost of ghosts)ghost.material.visible=true;
+        }
+      }else renderer.render(scene,cam);
+      if(rendering.diagnostics)diagnostics.textContent=canvas.width+" × "+canvas.height+" · "+renderer.info.render.triangles.toLocaleString()+" triangles · "+(performance.now()-start).toFixed(1)+" ms CPU";
+      if (occlusion && !renderer.clippingPlanes.length && !objects.some(o=>(o.material as T.Material).transparent) && canvas.width && canvas.height && !handlers.current.appearance.inspectPart && handlers.current.appearance.opacity===1) {
         occlusion.setSize(canvas.width, canvas.height);
         // Screen output bypasses the composer buffers.
         occlusion.render(renderer, occlusion.ssaoRenderTarget, occlusion.blurRenderTarget, 0, false);
@@ -163,7 +215,7 @@ export function Cad(props: Props) {
     });
     observeFrame(root,resize);
     scene.add(new T.HemisphereLight(0xe4f1ff, 0xb7bdcd, 1.55));
-    const sun = new T.DirectionalLight(0xfff4e3, 2.1);
+    const sun = new T.DirectionalLight(0xfff4e3, rendering.style==="Scientific"?1.4:2.1);
     sun.position
       .set(-1, -3, 5)
       .normalize()
@@ -174,18 +226,20 @@ export function Cad(props: Props) {
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -size, right: size, bottom: -size, top: size, near: size, far: size * 5 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = size * 0.00065;
+    // Bias along the light for double-sided hardware. Its vertex normals can
+    // point either way, so a normal offset can push faces into their own shadow.
+    sun.shadow.normalBias = p.hardware ? 0 : size * 0.00065;
     sun.shadow.radius = 3;
-    sun.shadow.bias = -0.00015;
+    sun.shadow.bias = p.hardware ? -0.00032 : -0.00015;
     scene.add(sun);
-    const rim = new T.DirectionalLight(0xbde3ff, 1.3);
+    const rim = new T.DirectionalLight(0xbde3ff, rendering.style==="Presentation"?1.8:1.3);
     rim.position.set(1, 2, 1);
     scene.add(rim);
     const physics = mode === "Physics";
     const wave = p.physics === "wave" || p.physics === "scattering";
     const plane = physics && !!props.mark && !wave && scope === -1;
     const editing = mode === "Geometry" && !props.presentation && !props.measuring;
-    const objects: T.Mesh[] = [];
+
     const arrows: T.ArrowHelper[] = [];
     const vector = (arrow:T.ArrowHelper, field:string) => {
       arrow.userData.field = field;
@@ -239,6 +293,12 @@ export function Cad(props: Props) {
             polygonOffset: props.materialMesh, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
           });
           const part = new T.Mesh(geometry, material);
+          if(rendering.edges && geometry.index && geometry.index.count<600000){
+            const boundary=new T.LineSegments(new T.EdgesGeometry(geometry,32),
+              new T.LineBasicMaterial({color:light?0x173447:0x102336,transparent:true,opacity:active ? .72 : .48,depthWrite:false}));
+            boundary.raycast=()=>{};
+            part.add(boundary);
+          }
           if (props.materialMesh) {
             part.add(new T.Mesh(geometry, new T.MeshBasicMaterial({
               wireframe: true, color: 0x101a28, transparent: true,
@@ -282,7 +342,7 @@ export function Cad(props: Props) {
             const at = new T.Vector3();
             for (const i of group.flat()) at.add(new T.Vector3(...r.points[i]));
             at.divideScalar(group.length * 3);
-            if (cooling) {
+            if (cooling || p.solid || p.structural) {
               // Disconnected bands can have their centroid in empty space.
               const nearest = new T.Vector3(), point = new T.Vector3();
               let distance = Infinity;
@@ -296,10 +356,10 @@ export function Cad(props: Props) {
               at.copy(nearest);
             }
             const key = p.hardware === "rover" ? (face === "x_min" ? "terminal" : "ground") :
-              cooling || p.hardware === "webb" ? "sink" : undefined;
-            const field = key ?? (p.hardware === "ada" && face === "z_min" ? "Traction" : "Clamp");
+              cooling || p.structural?.clamp === face ? "sink" : undefined;
+            const field = key ?? (p.physics === "solid" && face === p.solid?.face ? "Traction" : "Clamp");
             const fields = p.hardware === "rover" && key === "terminal" ? [field,"sink"] :
-              p.hardware === "webb" ? [field,"Fixed face"] : [field];
+              p.structural?.clamp === face ? [field,"Fixed face"] : [field];
             const el = symbol("",at,fields,patchMaterial,key);
             el.classList.add("cad-contact");
             el.dataset.face = face;
@@ -307,7 +367,7 @@ export function Cad(props: Props) {
               region.userData.symbol = el;
               targets.push(region);
             }
-            if (p.hardware === "ada" && face === "z_min") {
+            if (p.physics === "solid" && face === p.solid?.face) {
               const load = p.solid!.traction * 1000;
               el.textContent = numeric(load) + " kPa";
               if (load) {
@@ -325,7 +385,7 @@ export function Cad(props: Props) {
             } else if (p.hardware === "rover") {
               el.textContent = face === "x_min" ? numeric(p.voltage * 1000) + " mV · " + sink : "0 V";
             } else if (cooling) el.textContent = "Sink · " + sink;
-            else el.textContent = p.hardware === "webb" ? "Fixed · " + sink : "Fixed";
+            else el.textContent = p.structural?.clamp === face ? "Fixed · " + sink : "Fixed";
           }
         }
         root.dataset.patches = String(tags.length);
@@ -361,7 +421,7 @@ export function Cad(props: Props) {
             context.scale(object.scale.x,object.scale.y,object.scale.z);
             scene.add(new T.LineSegments(context,new T.LineBasicMaterial({color:light?0x626568:0xbfc4c9,transparent:true,opacity:.4})));
           }
-          if((p.hardware==="ada" || p.hardware==="webb" || cooling) && mode==="Geometry"){
+          if((p.hardware==="ada" || p.structural || cooling) && mode==="Geometry"){
             const toggle=document.createElement("button");
             toggle.className="bike-surface";
             toggle.textContent=showMedium?"Medium mesh ⇄":"Reference geometry ⇄";
@@ -481,7 +541,7 @@ export function Cad(props: Props) {
       }
       solid.userData.origin = solid.position.clone();
       // Back faces of the expanded shell leave a continuous silhouette even on smooth solids.
-      if (active && !physics) {
+      if (active && !physics && rendering.silhouette) {
         const shell=new T.Mesh(g,new T.MeshBasicMaterial({color:light?0x006cb0:0x85e4ff,side:T.BackSide,depthWrite:false}));
         const extent=new T.Box3().setFromBufferAttribute(g.getAttribute("position") as T.BufferAttribute).getSize(new T.Vector3());
         shell.scale.set(...extent.toArray().map(length=>1+Math.min(.15,.006*size/Math.max(1e-10,length))) as Vec);
@@ -491,7 +551,7 @@ export function Cad(props: Props) {
       solid.userData.layer = layer;
       scene.add(solid);
       objects.push(solid);
-      if (!tools.length && (!props.presentation || paper) && s.kind !== "sphere")
+      if (rendering.edges && !tools.length && (!props.presentation || paper || rendering.style==="Engineering") && s.kind !== "sphere")
         solid.add(
           new T.LineSegments(
             new T.EdgesGeometry(g, 22),
@@ -1574,6 +1634,9 @@ export function Cad(props: Props) {
       for (const o of targets) if (o.userData.name) (o.material as T.MeshBasicMaterial).opacity = o.userData.alpha;
       draw();
     };
+    // Parity of the retained triangles fills only the inside of a closed body.
+    // Use a separate stencil interval for each part so holes and exploded views survive.
+    const caps=new Map<T.Mesh,{mask:T.Mesh;face:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>}>();
     refresh.current = () => {
       if (!handlers.current.presentation) return;
       const { spread, opacity, cut, direction, inspectPart } = handlers.current.appearance;
@@ -1592,6 +1655,33 @@ export function Cad(props: Props) {
         material.transparent = material.opacity < 1;
         material.depthWrite = !material.transparent;
         obj.castShadow=!material.transparent;
+        let cap=caps.get(obj);
+        if(!cap && cut<1 && renderer.getContext().getContextAttributes()?.stencil){
+          const mask=new T.Mesh(obj.geometry,new T.MeshBasicMaterial({
+            side:T.DoubleSide,depthTest:false,depthWrite:false,colorWrite:false,stencilWrite:true,
+            stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.InvertStencilOp
+          }));
+          mask.matrixAutoUpdate=false;
+          const face=new T.Mesh(new T.PlaneGeometry(size*5,size*5),new T.MeshBasicMaterial({
+            color:material.color,side:T.DoubleSide,stencilWrite:true,stencilFunc:T.NotEqualStencilFunc,
+            stencilRef:0,stencilFail:T.ZeroStencilOp,stencilZFail:T.ZeroStencilOp,stencilZPass:T.ZeroStencilOp
+          }));
+          mask.renderOrder=100+rank*2;
+          face.renderOrder=mask.renderOrder+1;
+          mask.raycast=face.raycast=()=>{};
+          face.onAfterRender=gl=>gl.clearStencil();
+          scene.add(mask,face);
+          cap={mask,face};
+          caps.set(obj,cap);
+        }
+        if(cap){
+          cap.mask.visible=cap.face.visible=cut<1 && obj.visible && !material.transparent;
+          obj.updateWorldMatrix(true,false);
+          cap.mask.matrix.copy(obj.matrixWorld);
+          cap.mask.matrixWorldNeedsUpdate=true;
+          cap.face.position.set(0,0,p.size[2]*(cut-.5)-size*1e-6);
+          cap.face.material.color.copy(material.color).lerp(new T.Color(0xffffff),.15);
+        }
       }
       draw();
     };
@@ -1633,6 +1723,9 @@ export function Cad(props: Props) {
       if (unlink) unlink();
       workspace?.removeEventListener("material-preview",previewMaterial);
       renderer.clippingPlanes = [];
+      releaseBlend?.();
+      depth.dispose();
+      diagnostics.remove();
       badge.remove();
       tooltip.remove();
       tags.forEach(({ el }) => el.remove());
@@ -1667,7 +1760,7 @@ export function Cad(props: Props) {
           null;
     };
   }, [
-    surface, bike.geometry, bike.failed,
+    revision, surface, bike.geometry, bike.failed,
     p,
     r,
     mode,

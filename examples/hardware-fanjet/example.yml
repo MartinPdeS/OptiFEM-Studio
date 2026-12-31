@@ -1,0 +1,64 @@
+name: Cutaway turbofan engine
+schema_version: 2
+catalog_order: 484
+new: true
+category: Heat transfer
+description: Look past the fan into five heated core stages. This bonded model conducts
+  heat to the shaft bore and omits flow and rotation.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.38
+      - -1.7
+      - -0.85
+      up: x
+      zoom: 1.27
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 26.507781
+    tolerance: 0.0026507780517140193
+model:
+  project_format_version: 3
+  name: Cutaway turbofan engine
+  size_micrometers:
+  - 301974
+  - 289615
+  - 345000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 28
+    volumetric_heat_source: 380000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: fanjet
+studies: []
+thumbnail_motion: rotate

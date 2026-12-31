@@ -1,14 +1,15 @@
+import { ramp } from "../vendor/scientific-renderer/layers";
 import { GeometryShell, type Shell } from "./geometryShell";
 import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
 import { displayRatio, observeFrame, frameVolume, positionRefinement } from "./framing";
-import { formatQuantity } from "./quantities";
+import { displayRange, formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
+import { fraction, transparentShells, positionLabel, meshEdges, StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 
@@ -91,6 +92,11 @@ export function SceneView({
           node.hidden=placed.some(p=>Math.abs(p.x-pos.x)*root.clientWidth<184 && Math.abs(p.y-pos.y)*root.clientHeight<48);
           if(node.hidden)continue;
         }
+        node.hidden=false;
+        node.style.opacity="";
+        if(!node.classList.contains("iso-tag") && tags.length<=24)
+          positionLabel(camera,at,node,viewport.objects,size);
+        if(node.hidden)continue;
         placed.push(pos);
         node.style.left = 50 + 50 * pos.x + "%";
         node.style.top = 50 - 50 * pos.y + "%";
@@ -114,6 +120,30 @@ export function SceneView({
     let animation=0;
     let shell: GeometryShell | undefined;
     let previous: SceneData | undefined;
+    let releaseShells:(()=>void)|undefined;
+    const blendLevels=()=>{
+      releaseShells?.();
+      releaseShells=undefined;
+      const surfaces=objects.flatMap(object=>{
+        const layer=object.userData.layer as Layer;
+        if(layer?.type!=="surface"||!layer.relief||!layer.scale||!layer.intensity?.length||(layer.opacity??1)>=1)return [];
+        const value=layer.intensity[0];
+        if(!layer.intensity.every(sample=>sample===value))return [];
+        const {stops,min,max,log,scaleFactor}=layer.scale;
+        const color="#"+ramp(stops,fraction(value,min,max,log,scaleFactor)).getHexString();
+        return [{geometry:object.geometry,color,opacity:layer.opacity!,material:object.material}];
+      });
+      if(!surfaces.length)return;
+      const release=transparentShells(viewport,surfaces);
+      if(!release)return;
+      for(const surface of surfaces)surface.material.visible=false;
+      releaseShells=()=>{
+        release();
+        for(const surface of surfaces)surface.material.visible=true;
+      };
+    };
+    const reblend=()=>{blendLevels();draw()};
+    window.addEventListener("studio-render",reblend);
     update.current = (next) => {
       const spec = next.contextShell, prior = previous?.contextShell;
       if (spec?.triangles !== prior?.triangles || spec?.points !== prior?.points || spec?.light !== prior?.light) {
@@ -158,7 +188,7 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (!motion.current && previous && JSON.stringify(previous.foregroundMesh)===JSON.stringify(next.foregroundMesh) && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
+      if (!releaseShells && !motion.current && previous && JSON.stringify(previous.foregroundMesh)===JSON.stringify(next.foregroundMesh) && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
           JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
@@ -210,6 +240,7 @@ export function SceneView({
         return;
       }
       previous = next;
+      releaseShells?.();releaseShells=undefined;
       viewport.clear();
       clearTags();
       const layers = next.data;
@@ -229,6 +260,11 @@ export function SceneView({
           material.transparent=true;
           material.depthTest=material.depthWrite=false;
         }
+        if(next.meshView && layer.type==="lines" && !layer.directions){
+          object.material.userData.elementEdge=layer.opacity??1;
+          object.material.transparent=true;
+          object.material.depthWrite=false;
+        }
         if (!next.meshEdges || layer.type !== "surface") continue;
         const material = object.material as T.Material;
         const poor = layer.name === "Low quality" && layer.meta === undefined;
@@ -240,29 +276,9 @@ export function SceneView({
         // The renderer expands faces to three consecutive vertices. Draw each
         // edge in the same depth-tested fragment as its face, with a pixel
         // footprint that tapers on subpixel triangles. No duplicate line pass.
-        material.polygonOffset = false;
-        const shade = !layer.scale && !poor;
-        material.customProgramCacheKey = () => shade ? "mesh-lit" : "mesh-flat";
-        material.onBeforeCompile = shader => {
-          const varyings = "varying vec3 meshBary; varying vec3 meshEye;\n";
-          shader.vertexShader = varyings + shader.vertexShader.replace(/void main\s*\(\s*\)\s*\{/, `
-            void main() {
-              meshBary = vec3(gl_VertexID % 3 == 0, gl_VertexID % 3 == 1, gl_VertexID % 3 == 2);
-              meshEye = (modelViewMatrix * vec4(position, 1.)).xyz;
-          `);
-          shader.fragmentShader = varyings + shader.fragmentShader.replace("#include <colorspace_fragment>", `
-            ${shade ? `vec3 meshNormal = normalize(cross(dFdx(meshEye), dFdy(meshEye)));
-              gl_FragColor.rgb *= .48 + .72 * max(0., dot(meshNormal, normalize(vec3(-.4,.65,1.))));` : ""}
-            vec3 dxBary = dFdx(meshBary), dyBary = dFdy(meshBary);
-            vec3 gradient = max(sqrt(dxBary*dxBary + dyBary*dyBary), vec3(1e-7));
-            vec3 pixels = meshBary / gradient;
-            float radius = 1. / dot(gradient, vec3(1.));
-            float edge = 1. - smoothstep(.05, .95, min(pixels.x, min(pixels.y, pixels.z)));
-            #include <colorspace_fragment>
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.035,.085,.15), edge * (.21 + .55 * smoothstep(.35, 2.2, radius)));
-          `);
-        };
+        meshEdges(material,!layer.scale && !poor);
       }
+      blendLevels();
       if (next.grid) {
         const light = document.documentElement.classList.contains("light");
         for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
@@ -534,6 +550,8 @@ export function SceneView({
       cancelAnimationFrame(animation);
       framing.disconnect();
       shell?.dispose();
+      window.removeEventListener("studio-render",reblend);
+      releaseShells?.();
       viewport.dispose();
       clearTags();
       for (const line of guides) {
@@ -550,11 +568,12 @@ export function SceneView({
   }, [rig, size, comparison, perspective, fig.meshView]);
   useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
+  const ticks=scale && displayRange(scale.min,scale.max,scale.unit);
   return (
     <div ref={host} className="chart scene-view">
-      {scale && (
+      {scale && ticks && (
         <div className="flow-scale colorbar" data-stops={JSON.stringify(scale.stops)}>
-          <span>{numeric(scale.min)}</span>
+          <span>{numeric(ticks.low)}</span>
           <i
             style={{
               background:
@@ -562,7 +581,7 @@ export function SceneView({
             }}
           />
           <span>
-            {numeric(scale.max)} {scale.unit}
+            {numeric(ticks.high)} {ticks.unit}
             {scale.log ? " · log" : scale.scaleFactor ? " · asinh" : ""}
           </span>
         </div>

@@ -75,7 +75,7 @@ type Props = {
   showIndicator:(index:number)=>void;
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
-  verified: (run: VerifiedRun) => void;
+  verified: (run: VerifiedRun, preview?: boolean) => void;
   canPublish: boolean;
   figureTitle?: string;
   scale?: import("./publication").FigureScale;
@@ -105,6 +105,7 @@ function verdict(status:string){
     case "Converged with warnings": return "Mesh target met with warnings";
     case "Mesh warning": return "Solved with mesh warnings";
     case "Refine": return "Mesh target not met";
+    case "Limited": return "Resource limited";
     case "Mesh unchecked": return "Solved · mesh check pending";
     case "One refinement": return "One mesh comparison";
     default: return "Incomplete evidence";
@@ -146,25 +147,22 @@ export function ResultCheck({data,warnings,open,model,earlier=false}:{
     model.format===2?model.workbench:undefined),[data,warnings,model]);
   const plan=verificationPlan(model,data);
   const review=assessment.displayStatus==="Review";
-  const attention=assessment.status==="Review" || earlier || assessment.status==="Inconclusive" || assessment.status==="Refine";
+  const attention=assessment.status==="Review" || earlier || assessment.displayStatus==="Limited" || assessment.status==="Inconclusive" || assessment.status==="Refine";
   const quick=!earlier && !review && !data.refinement && !plan.unavailable;
   return <>
     <ResultSlot name="verdict">
-      <button type="button" className="overview-link verification-link" data-warning={attention}
-        onClick={()=>open(false)} data-help="Inspect numerical checks and mesh convergence for this run.">
+      <div className="verification-summary" data-warning={attention}>
         {attention ? <TriangleAlert size={15}/> : <ShieldCheck size={15}/>}
-        <span>{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span> <span aria-hidden="true">›</span>
-      </button>
+        <span>{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>
+      </div>
     </ResultSlot>
     <InspectorCard title="Solution quality" tone="quality" className="quality-card" expanded={review || earlier}
-    status={<button className="result-check" data-action="checks" aria-label="Checks"
-      onClick={e=>{e.preventDefault();open(false)}}>{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</button>}>
+    status={<span className="result-check">{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>}>
     <QualityOverview assessment={assessment}/>
     <small>{earlier?"This assessment belongs to an earlier version of the model. Solve again to check your edits." :
       review?warnings.find(w=>!w.refinement && w.severity!=="Tip")?.message ?? assessment.guidance[0] ?? "Open Verification to inspect failed checks." :
       data.refinement?assessment.mesh : plan.unavailable || "Check "+plan.quantity+" against a "+plan.target+"% target on up to "+(model.adaptiveLevels??4)+" meshes."}</small>
-    <button className="verify-link" onClick={()=>open(quick)}><ShieldCheck size={15}/>{quick?"Verify solution":"View verification"}</button>
-    {quick && <button className="verify-more" onClick={()=>open(false)}>Settings and evidence →</button>}
+    {quick && <button className="verify-link" onClick={()=>open(true)}><ShieldCheck size={15}/>Verify solution</button>}
   </InspectorCard></>;
 }
 
@@ -301,27 +299,23 @@ export function Inspector({
                       <SegmentedControl label="Verification views" className="verify-target" value={verificationTab}
                         options={["Checks","History","Settings"].map(key=>({key,text:key}))} onChange={setVerificationTab}/>
                     </section>
-                      <Verification tab={verificationTab} drawer={dock.drawer}
+                      <Verification restoreRun={id=>{
+                        const index=history.findIndex(entry=>(entry.id??entry.run)===id);
+                        if(index>=0)restore(index);
+                        else fail("This verification run is no longer in Runs.");
+                      }} tab={verificationTab} drawer={dock.drawer}
                         passed={assessment.checks.some(c=>c.label.startsWith("Refinement ·") && c.pass)} key={runId} model={inspected} data={data} disabled={busy || blocked || earlier}
                         quick={quick} runId={runId} baseline={baseline}
                         showIndicator={index=>{showIndicator(index);open(null)}}
-                        complete={next=>{setQuick(false);setVerificationTab("Checks");verified(next)}} onSettings={()=>setVerificationTab("Settings")}>
-                        <VerificationChecks assessment={assessment} ports={plan?.kind==="ports"}
-                          navigate={mode=>{open(null);locate({mode,severity:"Tip",message:"Verification"})}}/>
+                        complete={(next,preview)=>{setQuick(false);setVerificationTab("Checks");verified(next,preview)}} onSettings={()=>setVerificationTab("Settings")}>
+                        <VerificationChecks assessment={assessment} ports={plan?.kind==="ports"}/>
                       </Verification>
                     </>
                   ) : <h4>Preflight · {model.format}D</h4>}
                   {groups.size ? (
                     Array.from(groups, ([target, group]) => (
                       <div key={target}>
-                      <button
-                        className="issue"
-                        disabled={!!group[0].resolveGap && busy}
-                        onClick={() => {
-                          open(null);
-                          locate(group[0]);
-                        }}
-                      >
+                      <div className="issue">
                         <TriangleAlert />
                         <span>
                           {group.map((w, i) => (
@@ -330,11 +324,10 @@ export function Inspector({
                                 {w.severity} · {w.boundary ? "Boundaries" : modeLabel(w.mode)}
                               </strong>
                               {w.message}
-                              {w.resolveGap && <strong>{inspected === model || JSON.stringify(inspected) === JSON.stringify(model) ? "Resolve fine features →" : "Review current mesh →"}</strong>}
                             </span>
                           ))}
                         </span>
-                      </button>
+                      </div>
                       {group[0].canFitDomain && !earlier && model.format===2 && group[0].item!==undefined &&
                         (!solved || JSON.stringify(solved)===JSON.stringify(model)) && <button disabled={busy}
                           title="Expand the centered domain to include this region. Boundaries move with the domain."
@@ -397,7 +390,7 @@ export function Inspector({
                           <small>Mesh change measures sensitivity. It does not bound the error.</small>
                         </details>
                         <details><summary>Reference and solver data</summary>
-                          <RunEvidence key={runId} data={data}/>
+                          <RunEvidence key={runId} data={data} model={inspected}/>
                         </details>
                       </div>}
                       <details className="verify-raw"><summary>Solver details and measurements</summary>

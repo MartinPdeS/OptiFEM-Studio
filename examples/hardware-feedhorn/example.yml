@@ -1,0 +1,68 @@
+name: Corrugated feed horn thermal drift
+schema_version: 2
+catalog_order: 491
+new: true
+category: Heat transfer
+description: Measure thermal drift of a 14-groove aluminium horn under uniform heating
+  with a cooled, fixed flange.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.78
+      - -1.5
+      - 1.53
+      up: z
+      zoom: 0.88
+      deformation_scale: 20
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 283319.07
+    tolerance: 28.331907470099267
+model:
+  project_format_version: 3
+  name: Corrugated feed horn thermal drift
+  size_micrometers:
+  - 122000
+  - 121951
+  - 140000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 170
+    volumetric_heat_source: 900000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: y_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: feedhorn
+  structural:
+    young: 70
+    poisson: 0.33
+    expansion: 23
+    clamp: y_min
+studies: []

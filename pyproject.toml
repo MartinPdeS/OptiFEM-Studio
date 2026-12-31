@@ -12,8 +12,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Martin Poinsinet de Sivry-Houle"}]
 dependencies = [
-  "OptiFEM>=0.39.5,<0.40",
+  "OptiFEM>=0.39.6,<0.40",
   "numpy>=1.26",
+  "scipy>=1.12",
   "psutil>=5.9",
   "fastapi>=0.115,<1",
   "uvicorn>=0.35,<1",

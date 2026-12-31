@@ -135,3 +135,10 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 .probe-shelf :is(input,button) {min-width:0;padding:7px;border-radius:6px;background:var(--area);border:1px solid var(--line);color:var(--ink)}
 .probe-shelf input,.probe-shelf button:first-child {flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .probe-shelf button[aria-pressed=true] {border-color:var(--blue);color:var(--blue)}
+
+#root .result-overview .field-summary {margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+#root .result-overview .field-summary strong {font-size:14px;overflow-wrap:anywhere}
+#root .field-summary .domain-range {display:grid;grid-template-columns:1fr;gap:7px;margin:10px 0 0;padding:0}
+#root .field-summary .domain-range > div {display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
+.field-summary dt {color:var(--mute)}
+.field-summary dd {margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

@@ -1,18 +1,14 @@
 import { SolverHistory } from "./SolverHistory";
 import { StatusIndicator } from "./StudioControls";
-import { ChevronRight } from "lucide-react";
 import { solveTiming } from "./solver";
 import { download, numeric, type Project, type Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
 import type { Finding } from "./checks";
-import { modeLabel } from "./modeLabel";
 
 type Props = {
   model: Project | Volume;
   preview?: Result | VolumeResult | null;
   findings: Finding[];
-  review: () => void;
-  mesh: () => void;
   metric?: string;
   target?: number;
   change: (target?:number) => void;
@@ -21,7 +17,7 @@ type Props = {
   stage?: string;
 };
 
-export function StudyOverview({model,preview,findings,review,mesh,metric,target,change,busy,failure,stage}: Props) {
+export function StudyOverview({model,preview,findings,metric,target,change,busy,failure,stage}: Props) {
   const volume = preview && "volumes" in preview ? preview : undefined;
   const section = preview && !("volumes" in preview) ? preview : undefined;
   const plan = volume?.resources;
@@ -54,9 +50,7 @@ export function StudyOverview({model,preview,findings,review,mesh,metric,target,
       </div>
       <small>{target ? metric+" · "+target+"% change target" : "Use the current mesh"}</small>
     </div>}
-    <button className="overview-link" type="button" onClick={mesh}>
-      <span>{count ? count.toLocaleString("en-US")+(volume?" tetrahedra":" triangles") : "Preview mesh"}</span><ChevronRight size={14}/>
-    </button>
+    {count!=null && <div className="metric">Mesh<b>{count.toLocaleString("en-US")}{volume?" tetrahedra":" triangles"}</b></div>}
     {unknowns!=null && <div className="metric">Unknowns<b>{unknowns.toLocaleString("en-US")}</b></div>}
     {memory!=null && <div className="metric" data-help="Working memory estimate for the current mesh. Refinement can increase memory use.">Estimated RAM<b>{memory.toLocaleString("en-US")} MiB</b></div>}
     {fraction!=null && budget!=null && <div className="solver-budget" data-warning={fraction>=.85}>
@@ -66,10 +60,9 @@ export function StudyOverview({model,preview,findings,review,mesh,metric,target,
     </div>}
     {volume?.peakBytes!=null && <div className="metric">Peak worker RAM<b>{numeric(volume.peakBytes/1048576,4)} MiB</b></div>}
     {seconds!=null && <div className="metric">{timing?.measured?"Last solve":"Estimated solve"}<b>{numeric(seconds,3)} s</b></div>}
-    <button type="button" className="overview-link study-status" onClick={review} data-warning={!!message}>
-      <StatusIndicator warning={!!message}>{message ? issue && !failure && !plan?.warning ? "Review "+modeLabel(issue.mode) : "Review diagnostics" : "Input checks passed"}</StatusIndicator>
-      <ChevronRight size={14}/>
-    </button>
+    <div className="study-status" data-warning={!!message}>
+      <StatusIndicator warning={!!message}>{message?"Check solver inputs":"Input checks passed"}</StatusIndicator>
+    </div>
     {message && <small>{message}</small>}
     {warnings.filter(item=>item!==message).map((text,i)=><small key={i}>{text}</small>)}
     <SolverHistory attempts={attempts} residuals={residuals}/>

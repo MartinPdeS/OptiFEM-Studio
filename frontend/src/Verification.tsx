@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { createPortal } from "react-dom";
 import { ConvergenceGraph } from "./ConvergenceGraph";
 import { Play } from "lucide-react";
@@ -16,7 +17,8 @@ export type Refinement = {
   quantity: string;
   tolerance: number;
   temporal?: {steps:number; change:number; value:number}[];
-  history: { changes?:Record<string,number>; residual?:number; meanSpeed?:number; pathChange?:number; overlap?:number; elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
+  estimate?: {limit?:number|null; correction?:number|null; gciPercent?:number; orders?:number[]; reason:string};
+  history: { dofs?:number; reused?:boolean; solver?:string; changes?:Record<string,number>; residual?:number; meanSpeed?:number; pathChange?:number; overlap?:number; elements: number; value: number; change: number | null; mismatch?:number; step: string }[];
   reason: string;
   stopDetail?: string;
   criterion?:string;
@@ -26,6 +28,18 @@ export type Refinement = {
 export type VerifiedRun = { model: Project; data: Result } | { model: Volume; data: VolumeResult };
 
 type Reading = Refinement["history"][number];
+type Frame = {model?: Project|Volume; data?: Result|VolumeResult};
+// Only live worker responses can supply executable inputs. Never replay arbitrary archive data.
+const frames = new WeakMap<Refinement,Frame[]>();
+const sourceStudy = new WeakMap<object,number>();
+
+function uniformEligible(model:Project|Volume) {
+  if(model.items.length || model.analysis || model.equations || model.transient || model.adaptiveTarget)return false;
+  return model.format===3 ? ["heat","current","static"].includes(model.physics) && !model.hardware &&
+    !model.windTunnel && !model.ac && !model.structural && !model.bisections && model.feedback==null :
+    !model.adaptiveMesh && !model.layerGrading && !model.qualityPasses && !model.adaptiveStrips &&
+    !model.composition && !model.flow && !model.physics.optical && !!model.physics.heat!==(model.physics.electric!=="off");
+}
 
 export function verificationPlan(model:Project|Volume, data:Result|VolumeResult) {
   const study = data.refinement;
@@ -51,9 +65,9 @@ export function verificationPlan(model:Project|Volume, data:Result|VolumeResult)
   return {quantities, quantity, target, unavailable, wave, scattering};
 }
 
-export function Verification({tab,children,onSettings,drawer,passed,model,data,complete,disabled,quick,runId,showIndicator,baseline}:{
-  tab:string; children:React.ReactNode; onSettings:()=>void; drawer:HTMLElement|null; passed:boolean;
-  model:Project|Volume; data:Result|VolumeResult; complete:(run:VerifiedRun)=>void;
+export function Verification({tab,children,restoreRun,onSettings,drawer,passed,model,data,complete,disabled,quick,runId,showIndicator,baseline}:{
+  tab:string; restoreRun:(id:number)=>void; children:React.ReactNode; onSettings:()=>void; drawer:HTMLElement|null; passed:boolean;
+  model:Project|Volume; data:Result|VolumeResult; complete:(run:VerifiedRun,preview?:boolean)=>void;
   disabled:boolean; quick:boolean; runId?:number; showIndicator:(index:number)=>void;
   baseline?:Result|VolumeResult;
 }) {
@@ -64,6 +78,10 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
   const solid=model.format===3 && model.physics==="solid" && model.solid && !model.solid.freestanding &&
     model.solid.modalDensity===undefined && !model.topology && !model.complianceLoad;
   const [local,setLocal]=useState(!!model.adaptiveTarget);
+  const repairable=model.format===2 && model.items.length>0 && !model.layerGrading && (model.qualityPasses??0)<8 &&
+    !("volumes" in data) && data.quality.some(q=>q<studyLimits.poorQuality);
+  const [repair,setRepair]=useState(true);
+  const [uniform,setUniform]=useState(false);
   const [stage,show]=useState("");
   const [mesh,setMesh]=useState(0);
   const [elapsed,setElapsed]=useState(0);
@@ -75,11 +93,15 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
     return ()=>window.clearInterval(timer);
   },[running]);
   const levels=model.format===3 ? fittedDomain(model)?.levels : undefined;
-  const maxLevels=Math.min(model.adaptiveLevels??4,levels?.length??Infinity);
+  const maxLevels=uniform?4:Math.min(model.adaptiveLevels??levels?.length??4,levels?.length??Infinity);
   // A supplied domain cannot refine beyond its last file. Include earlier
   // levels when the current grid leaves too few comparisons for a verdict.
-  const startGrid=model.format===3 && levels && levels.slice(-2).some(level=>level.grid.every((n,i)=>n===model.grid[i]))
-    ? levels[levels.length-maxLevels].grid : undefined;
+  const firstLevel = levels && model.format===3 ?
+    Math.max(0,Math.min(levels.length-maxLevels,levels.findIndex(l=>l.grid.every((n,i)=>n===model.grid[i])))) : 0;
+  const uniformGrid=uniform && model.format===3 && Math.max(...model.grid)>6 ?
+    model.grid.map(n=>Math.max(3,Math.round(n*6/Math.max(...model.grid)))) as Volume["grid"] : undefined;
+  const startRes=uniform && model.format===2 && model.study.res*8>studyLimits.scalarResolutionMax ? Math.floor(studyLimits.scalarResolutionMax/8) : undefined;
+  const startGrid=uniformGrid ?? (model.format===3 && levels && levels[firstLevel].grid[0]!==model.grid[0] ? levels[firstLevel].grid : undefined);
 
   const [error,fail]=useState("");
   const [compare,setCompare]=useState(false);
@@ -96,6 +118,37 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
   const baselineValue=("volumes" in data ? data.metrics : data.observables).find(([name])=>name===quantity)?.[1];
   const retryGMRES=scattering && model.format===3 && model.linearSolver==="direct" &&
     study?.reason==="Mesh limit reached" && study.stopDetail?.includes("Choose GMRES");
+  const snapshots=study && frames.get(study);
+  const parentRun=sourceStudy.get(data.cells);
+  const [opening,setOpening]=useState(false);
+  async function inspect(index:number) {
+    const frame=snapshots?.[index];
+    if(!frame?.model || active.current || disabled || opening)return;
+    const job=new AbortController();
+    active.current=job;
+    setOpening(true);
+    fail("");
+    try {
+      const result=frame.data ?? await runJob<Result|VolumeResult>(frame.model,"solve",job.signal,()=>{});
+      if(job.signal.aborted)return;
+      if(result.cells.length!==study?.history[index].elements)throw Error("The recreated mesh differs from the original.");
+      if(runId!=null)sourceStudy.set(result.cells,runId);
+      complete({model:frame.model,data:result} as VerifiedRun, true);
+    } catch(e) {
+      if(!job.signal.aborted)fail((e as Error).message);
+    } finally {active.current=null;setOpening(false)}
+  }
+  const memory="volumes" in data?data.resources?.peakMiB??data.planningMiB:data.scalarBudget?.estimatedMiB??data.opticalBudget?.estimatedMiB;
+  const seconds=data.profile?.executionMs!=null ? data.profile.executionMs/1000 :
+    "volumes" in data ? data.resources?.seconds : data.opticalBudget?.seconds;
+  // Base the preview on measured cost and available fitted counts. The worker
+  // rechecks the assembled system before allocating each solve.
+  const budget="volumes" in data ? data.resources?.budgetMiB??data.budgetMiB : data.scalarBudget?.limitMiB??data.opticalBudget?.limitMiB;
+  const sizeRatios=Array.from({length:maxLevels},(_,i)=>levels ? levels[firstLevel+i].cells/data.cells.length :
+    (uniformGrid && model.format===3 ? uniformGrid.reduce((r,n,j)=>r*n/model.grid[j],1) :
+      startRes && model.format===2 ? (startRes/model.study.res)**2 : 1) * Math.pow(uniform?2:model.format===2?1.4:scattering?1.5:1.25,model.format*i));
+  const projectedMemory=memory && Math.ceil(memory*Math.max(...sizeRatios));
+  const projectedTime=seconds && sizeRatios.reduce((sum,r)=>sum+seconds*r,0);
   async function start(solver?:"iterative"|"auxiliary"){
     if(active.current || disabled || unavailable)return;
     const job=new AbortController();
@@ -107,9 +160,11 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
     fail("");
     update([]);
     try {
-      const inputs=startGrid && model.format===3 ? {...model,grid:startGrid} : solver && model.format===3 ? {...model,linearSolver:solver} :
+      const inputs=repairable && repair && model.format===2 ? {...model,qualityPasses:Math.min(8,(model.qualityPasses??0)+2)} :
+        startRes && model.format===2 ? {...model,study:{...model.study,res:startRes}} : startGrid && model.format===3 ? {...model,grid:startGrid} : solver && model.format===3 ? {...model,linearSolver:solver} :
         solid && model.format===3 ? {...model,adaptiveTarget:local?target:undefined} : model;
-      const run=await runJob<VerifiedRun,Reading>({model:inputs,quantity,tolerance:target,streamLevels:true},
+      const configured=uniform || (levels && maxLevels!==4) ? {...inputs,adaptiveLevels:maxLevels} : inputs;
+      const run=await runJob<VerifiedRun & {frames?:Frame[]},Reading>({model:configured,quantity,tolerance:target,streamLevels:true,automatic:true,uniform},
         "refine",job.signal,message=>{
           // Earlier workers report mesh stages but only return measurements at the end.
           const level=/^Mesh (\d+)\/\d+ · (.+)$/.exec(message);
@@ -122,7 +177,10 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
           update(old=>[...old,row]);
         });
       if(!job.signal.aborted){
-        if(run.data.refinement)run.data.refinement.sourceRun=runId;
+        if(run.data.refinement){
+          run.data.refinement.sourceRun=runId;
+          if(run.frames)frames.set(run.data.refinement,run.frames);
+        }
         complete(run);
       }
     } catch(e) {
@@ -135,20 +193,43 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
     const timer=quick ? setTimeout(start,0) : undefined;
     return ()=>{clearTimeout(timer);active.current?.abort()};
   },[]);
-  const runButton=<button type="button" className={passed && tab==="Checks"?"verify-again":"primary"} disabled={disabled}
+  const runButton=<button type="button" className={passed && tab==="Checks"?"verify-again":"primary"} disabled={disabled || opening}
     onClick={()=>start(retryGMRES?"iterative":undefined)}>
-    <Play size={15}/>{retryGMRES?"Retry with GMRES":startGrid?"Verify from coarser mesh":study?"Run mesh check again":"Run mesh check"}
+    <Play size={15}/>{retryGMRES?"Retry with GMRES":startGrid||startRes?"Verify from coarser mesh":study?"Run mesh check again":"Run mesh check"}
   </button>;
   return <section className="verify-study">
     {tab==="Checks" && !running && !interrupted && <div className="verify-home">
+      {parentRun!=null && <button className="verify-again" onClick={()=>restoreRun(parentRun)}>← Return to study · Run {parentRun}</button>}
       {!unavailable && <div className="mesh-action">
+        {Number.isFinite(baselineValue) && <div className="verify-value"><small>{quantity}</small><strong>{+baselineValue!.toPrecision(6)}</strong></div>}
+        {repairable && <label className="verify-repair">
+          <input type="checkbox" checked={repair} onChange={event=>setRepair(event.target.checked)}/>
+          Try repairing flagged triangles before checking
+        </label>}
+        {uniform && <small>Uniform study · {uniformGrid?.join(" × ") ?? startRes ?? "current grid"} to start</small>}
         {runButton}
         {disabled ? <small>Solve the current model and resolve blocking errors first.</small> :
-          <small>{quantity} · {target}% target · up to {maxLevels} meshes</small>}
+          <small>{target}% target · up to {maxLevels} meshes</small>}
+        {(projectedMemory || projectedTime) && <details className="verification-cost">
+          <summary>Cost estimate <b>{[projectedTime?Math.ceil(projectedTime)+" s":"",projectedMemory?projectedMemory.toLocaleString()+" MiB":""].filter(Boolean).join(" · ")}</b></summary>
+          <small>Full sequence at current cost per element. Local refinement, early convergence and solver memory can change this substantially.
+            {budget?" RAM budget "+budget.toLocaleString()+" MiB.":""} Each level is checked separately.</small>
+        </details>}
+        {opening && <small role="status">Opening selected mesh…</small>}
         {retryGMRES && <small>Uses an iterative solver for this check to reduce memory use.</small>}
         {error && <p role="alert">{error}</p>}
       </div>}
       {children}
+      {indicator>=0 && <button className="verify-again" onClick={()=>showIndicator(indicator)}>Show refinement indicator →</button>}
+      {study?.estimate && <div className="check-body">
+        <strong>Grid uncertainty</strong>
+        {study.estimate.limit!=null ? <>
+          <p>Richardson limit · {Number(study.estimate.limit.toPrecision(7))} ({study.quantity})</p>
+          <p>Observed order · {study.estimate.orders?.map(n=>n.toFixed(2)).join(" → ")}</p>
+          {study.estimate.gciPercent!=null && <p>Fine grid GCI · {Number(study.estimate.gciPercent.toPrecision(3))}%</p>}
+          <small>Spatial discretization only. Safety factor 1.25. Excludes model and input uncertainty.</small>
+        </> : <p>{study.estimate.reason}</p>}
+      </div>}
       {unavailable && <small>{unavailable}</small>}
     </div>}
     {(tab==="Settings" || running || interrupted) && <div className="verify-setup">
@@ -177,6 +258,8 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
           </> : <p>{error}</p>}
         <button onClick={()=>{fail("");update([]);onSettings()}}>Back to settings</button>
       </> : <>
+        {uniformEligible(model) && <label><input type="checkbox" checked={uniform} onChange={e=>setUniform(e.target.checked)}/> Uniform grid uncertainty study</label>}
+        {uniform && <small>Four grids, doubling intervals per axis. The solver checks memory before each solve.</small>}
         {study && <small>Settings for the next study</small>}
         <label className="monitor-label">Monitor</label>
         <Options label="Monitor quantity" value={quantity} onPick={select}>
@@ -207,12 +290,15 @@ export function Verification({tab,children,onSettings,drawer,passed,model,data,c
     </div>}
     <div className="verify-trend">
       {drawer && !unavailable && createPortal(<ConvergenceGraph history={history} quantity={monitored} limit={limit}
-        running={running} partial={interrupted} scattering={scattering}/>,drawer)}
+        running={running} partial={interrupted} scattering={scattering}
+        estimate={running||interrupted?undefined:study?.estimate}
+        inspect={inspect} available={i=>!running && !interrupted && !disabled && !opening && !!snapshots?.[i]?.model}/>,drawer)}
       {tab==="History" && !history.length && !stage && <p>No refinement history for this run.</p>}
       {tab==="History" && study && !stage && !interrupted && <>
+        {!!snapshots?.length && <small>Open a level in Runs from the graph or table. Large meshes are solved again on demand.</small>}
         <h4>{study.quantity}</h4>
         {history.map((row,index)=><div className="mesh-reading" key={index}>
-          <div>{index+1} · {row.step}<small>{row.elements.toLocaleString()} elements</small></div>
+          <div>{index+1} · {row.step}<small>{row.elements.toLocaleString()} elements{row.reused?" · Reused":""}{row.solver?" · "+row.solver:""}</small></div>
           <div>{Number(row.value.toPrecision(6))}<small>{row.change==null?"Baseline":Number(row.change.toPrecision(3))+"% change"}</small></div>
         </div>)}
       </>}

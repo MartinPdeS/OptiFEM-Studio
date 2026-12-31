@@ -49,13 +49,12 @@ export function ResultsPanel({children}:{children:ReactNode}) {
       </div>
     </header>
     {tabs.map(name=><div role="tabpanel" key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>
-      {name==="Measure" && <><Outlet name="measureTools"/><Outlet name="verdict"/></>}
+      {name==="Measure" && <><Outlet name="overview"/><Outlet name="measureTools"/><Outlet name="verdict"/></>}
       {name==="Plot" ? <>
         <Outlet name="field"/>
         <Outlet name="display"/>
         <Outlet name="playback"/>
         <Outlet name="plane"/>
-        <Outlet name="overview"/>
         <Outlet name="appearance"/>
         <Outlet name="layers"/>
         {children}

@@ -25,7 +25,7 @@ export function expansion(d: Volume, enabled: boolean) {
 }
 
 type Edge = {from:string; to:string; quantity:string; active:boolean; toggle?:()=>void};
-type Props<T> = {model:T; inspect:(item:number)=>void; edit:(change:(draft:T)=>void)=>void};
+type Props<T> = {model:T; edit:(change:(draft:T)=>void)=>void};
 
 export function CouplingGraph(props: Props<Project> | Props<Volume>) {
   const [expanded,expand]=useState(false);
@@ -119,12 +119,12 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
           active==="Current" || active==="AC" ? "σ · "+mat.sigma+" S/m" :
           active==="Electric" ? "εᵣ · "+mat.eps :
           active==="Mechanics" ? "E · "+(("young" in mat ? mat.young : undefined) ?? 70)+" GPa" :
-          active==="Elasticity" ? "Edit material" : "n · "+mat.n;
-        return <button key={item} title={"Open "+name+" in Materials"} onClick={()=>props.inspect(item)}
+          active==="Elasticity" ? "Elastic material" : "n · "+mat.n;
+        return <div key={item} className="material-summary"
           onPointerEnter={event=>event.currentTarget.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview",{detail:[item]}))}
           onPointerLeave={event=>event.currentTarget.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview",{detail:[]}))}>
           <span>{name}</span><small>{property}</small>
-        </button>
+        </div>
       })}
       </>}
     </div>

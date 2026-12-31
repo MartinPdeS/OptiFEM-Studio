@@ -144,3 +144,88 @@ def test_resize_preserves_patches(key, metric, ratio):
     assert dict(scaled["metrics"])[metric] == pytest.approx(ratio*float(dict(reference["metrics"])[metric]), rel=2e-5)
     with pytest.raises(ValueError, match="dimension"):
         calculate(project=dict(model, size=[x/5 for x in model["size"]]), solve=False)
+
+
+@pytest.mark.parametrize("key", list(models))
+def test_hardware_refinement_inherits_geometry(key):
+    """Refinement preserves volume, thermal regions and loaded boundary area."""
+    from optifem_studio.mesh import fitted_mesh
+
+    model = models[key]
+    size = np.array(model["size"])
+    previous = 0
+    for n in (13, 17, 22):
+        grid = np.full(3, n)
+        space, *_ = fitted_mesh(
+            project=dict(model, grid=grid.tolist()), extent=size, size=size, grid=grid, spacing=size/grid,
+            mode=model["physics"], layers=0, order=1, solids=[], budget=1000000, resources=None, cache=None,
+        )
+        assert space.cell_quality.min() > 0
+        measurements = [space.measures.sum()]
+        if space.heated is not None:
+            measurements.append(space.measures[space.heated].sum())
+            measurements.extend(np.bincount(space.regions, weights=space.measures))
+        for face in space.patch_names:
+            facets = space.boundary_facets[space.face_indices(name=face)]
+            a, b, c = space.points[facets].transpose(1, 0, 2)
+            measurements.append(np.linalg.norm(np.cross(b-a, c-a), axis=1).sum()/2)
+        if n == 13:
+            baseline = measurements
+        else:
+            assert len(space.cells) > previous
+            np.testing.assert_allclose(measurements, baseline, atol=0, rtol=1e-8)
+        previous = len(space.cells)
+
+
+engineering = json.loads((root / "frontend/src/engineeringHardware.json").read_text())
+
+
+@pytest.mark.parametrize("key", list(engineering))
+def test_engineering_cad_family(key):
+    """Check each preset, CAD source, gallery surface and five selectable densities agree."""
+    from optifem_studio.mesh import HARDWARE
+
+    description = engineering[key]
+    model = models[key]
+    assert model["name"] == description["title"]
+    assert model["size"] == HARDWARE[key]["size"]
+    assert set(description["faces"]) == set(HARDWARE[key]["faces"])
+    extension = "stl" if key == "lattice" else "step"
+    assert (root / "showcase/engineering" / f"{key}.{extension}").stat().st_size > 0
+    assets = root / "optifem_studio/assets"
+    previous = 0
+    for level, count in zip((8, 10, 13, 17, 22), description["cells"], strict=True):
+        with np.load(assets / f"{key}-{level}.npz") as mesh:
+            assert len(mesh["cells"]) == count > previous
+            previous = count
+            for face in description["faces"]:
+                assert mesh["patch_" + face].any()
+            if "cooling" in description:
+                assert 0 < mesh["heated"].sum() < count
+            if model.get("fittedRegions"):
+                assert set(mesh["regions"]) == set(range(len(model["fittedRegions"])))
+            if level == 10:
+                assert (assets/f"{key}.f32").stat().st_size == 36*len(mesh["patch_"+next(iter(description["faces"]))])
+
+
+def test_violin_mode_bank():
+    """Keep the monitored eigenpair and provide every solved shape for the viewer."""
+    project = dict(models["violin"], grid=[8]*3)
+    options = dict(project["analysis"]["options"], mode=2, modeCount=4)
+    project["analysis"] = dict(kind="modes", options=options)
+    result = calculate(project=project, solve=True)
+    modes = result["eigenmodes"]
+    assert len(modes) == 4
+    assert np.all(np.diff([mode["frequency"] for mode in modes]) > 0)
+    assert result["activeMode"] == 2
+    assert dict(result["metrics"])["Natural frequency (Hz)"] == modes[1]["frequency"]
+    fixed = np.unique(result["hardwarePatches"]["x_min"])
+    for mode in modes:
+        shape = np.asarray(mode["shape"])
+        assert shape.shape == (len(result["points"]), 3)
+        assert np.linalg.norm(shape, axis=1).max() == pytest.approx(1)
+        np.testing.assert_allclose(shape[fixed], 0, atol=1e-10)
+    np.testing.assert_allclose(result["displacementNm"], np.asarray(modes[1]["shape"]) * max(project["size"]) * 10)
+    options["modeCount"] = 9
+    with pytest.raises(ValueError, match="Eigenmodes"):
+        calculate(project=project, solve=True)

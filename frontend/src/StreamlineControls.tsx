@@ -19,6 +19,9 @@ export function StreamlineControls({settings, change, probes, planar, count, tub
     <Choice label="Seed from" value={source}
       choices={{domain:"Whole domain",plane:planar?"Line":"Plane",boundary:planar?"Boundary edge":"Boundary face",probes:planar?"Probe":"Probes"}}
       onChange={v=>change({...settings,source:v as SeedOptions["source"]})}/>
+    {!planar && source!=="probes" && <Check label={source==="domain"?"Favor strong vectors":"Weight by normal flux"}
+      value={!!settings.weighted} onChange={weighted=>change({...settings,weighted})}
+      help="Bias seed locations toward high magnitude or normal flow. Line spacing is qualitative."/>}
     {source==="boundary" && <Choice label={planar?"Seed edge":"Seed face"} value={String(face)}
       choices={Object.fromEntries(faces.map((name,i)=>[i,name]))}
       onChange={v=>change({...settings,face:+v})}/>}
@@ -44,6 +47,6 @@ export function StreamlineControls({settings, change, probes, planar, count, tub
     </>}
     {tubes && <Check label="Fade distant lines" value={settings.depthFade!==false}
       onChange={depthFade=>change({...settings,depthFade})}/>}
-    {source==="domain" && <small>Spacing shows coverage.{(planar || tubes) && " Color shows magnitude."}</small>}
+    {source==="domain" && !settings.weighted && <small>Spacing shows coverage.{(planar || tubes) && " Color shows magnitude."}</small>}
   </InspectorCard>;
 }

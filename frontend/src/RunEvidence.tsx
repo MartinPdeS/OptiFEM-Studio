@@ -1,16 +1,23 @@
+import {exampleData} from "./exampleData";
+import type {Project} from "./model";
+import type {Volume} from "./solid";
 import { runtime } from "./archive";
 import { useState } from "react";
 import { download, numeric, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 import "./runEvidence.css";
 
-export function RunEvidence({data}: {data: Result | VolumeResult}) {
+export function RunEvidence({data,model}: {data: Result | VolumeResult; model:Project|Volume}) {
   const {verification, profile, refinement, runtime:saved} = data;
   const [current,compare]=useState<Record<string,string>|null>();
   const differences=current && saved ? Object.keys({...current,...saved}).filter(k=>k!=="fingerprint" && saved[k]!==current[k]) : [];
   const balance=data.physicalChecks?.["Transient heat balance"];
   const checks = Object.entries(verification?.checks ?? {});
   const readings = ("volumes" in data ? data.metrics : data.observables).filter(([,v])=>Number.isFinite(v));
+  const catalog=exampleData.find(entry=>entry.name===model.name);
+  const preset=catalog && JSON.stringify(catalog.model)===JSON.stringify(model) ? catalog : undefined;
+  const [source,setSource]=useState("Measurement");
+  const [citation,setCitation]=useState("");
   const [quantity, select] = useState("");
   const [reference, enter] = useState("");
   const [tolerance, target] = useState("");
@@ -48,8 +55,24 @@ export function RunEvidence({data}: {data: Result | VolumeResult}) {
       {current && differences.map(k=><p key={k} style={{overflowWrap:"anywhere"}}>{k} · {saved[k]??"unknown"} → {current[k]??"unknown"}</p>)}
       <button onClick={()=>download(JSON.stringify(saved,null,2),"optifem-environment.json")}>Save environment</button>
     </details>}
+    {preset?.validation.metrics?.length ? <details>
+      <summary>Example regression checks</summary>
+      <small>Expected values for the original preset. These are software checks, not independent measurements.</small>
+      {preset.validation.metrics.map(check=>{
+        const measured=readings.find(([key])=>key===check.name)?.[1];
+        return <p key={check.name}>{check.name} · {check.expected} ± {check.tolerance} · {measured==null?"Missing":Math.abs(measured-check.expected)<=check.tolerance?"Passed":"Outside tolerance"}</p>;
+      })}
+    </details>:null}
+    {preset?.refinement && <details><summary>Reference mesh history</summary>
+      <small>Catalog study · {preset.refinement.quantity}</small>
+      {preset.refinement.levels.map(row=><p key={row.cells}>{row.cells.toLocaleString()} elements · {numeric(row.value,6)}</p>)}
+    </details>}
     {selected && <details>
       <summary>Compare with a reference</summary>
+      <label>Source type<select value={source} onChange={e=>setSource(e.target.value)}>
+        {["Measurement","Analytical solution","Published benchmark","Independent simulation"].map(s=><option key={s}>{s}</option>)}
+      </select></label>
+      <label>Source or experiment ID<input value={citation} onChange={e=>setCitation(e.target.value)}/></label>
       <label>Observable<select aria-label="Observable" value={selected[0]} onChange={e=>{select(e.target.value);enter("");target("")}}>
         {readings.map(([key])=><option key={key}>{key}</option>)}
       </select></label>
@@ -57,7 +80,7 @@ export function RunEvidence({data}: {data: Result | VolumeResult}) {
       <label>Reference value<input type="number" step="any" value={reference} onChange={e=>enter(e.target.value)}/></label>
       <label>Absolute tolerance<input type="number" step="any" min="0" value={tolerance} onChange={e=>target(e.target.value)}/></label>
       {difference!==undefined && <p role="status">Absolute error {numeric(difference,6)} · {comparison ? comparison.passed?"Within tolerance":"Outside tolerance":"Enter a nonnegative tolerance"}</p>}
-      {comparison && <button onClick={()=>download(JSON.stringify({comparison,verification,refinement,runtime:saved},null,2),"reference-check.json")}>Save reference check</button>}
+      {comparison && <button onClick={()=>download(JSON.stringify({comparison,source,citation,verification,refinement,runtime:saved},null,2),"reference-check.json")}>Save reference check</button>}
     </details>}
     {profile && <details>
       <summary>Performance · {numeric(profile.elapsedMs,4)} ms</summary>

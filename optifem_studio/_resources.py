@@ -1,7 +1,7 @@
 """Per-job memory and runtime estimates for Studio studies."""
 
 from dataclasses import dataclass
-from math import ceil
+from math import ceil, sqrt
 from pathlib import Path
 import sys
 import OptiFEM
@@ -89,6 +89,49 @@ class VolumeBudget:
         if scale and cells > scale:
             cells = scale * (cells / scale) ** _SCALAR_COST[3][1]
         return 128 + ceil(cells * self.bytes_per_cell / _MIB)
+
+
+@dataclass(frozen=True, kw_only=True)
+class PortBudget:
+    """CPU port solve planning in MiB, including dense lead traces and sparse LU.
+
+    The triangle capacity is a regular-grid estimate. Check the actual fitted
+    node and boundary counts before allocating any Maxwell matrices.
+    """
+
+    limit: int
+    aspect: float
+    # Older installed engines only have the dense path for port problems.
+    dense_limit: float = getattr(OptiFEM.PlanarMaxwell, "dense_limit", float("inf"))
+
+    def estimate(self, nodes, lead, pairs=0):
+        # Reserve Studio overhead, six complex dense work arrays up to the
+        # engine crossover, and allow for superlinear sparse factor fill.
+        dense = 96 * min(nodes, self.dense_limit)**2
+        sparse = 16384 * nodes * max(1, nodes / 50000)**0.15
+        # Both leads, all incident fields, eigensystems and density filter COO.
+        traces = 256 * lead**2 + 160 * nodes * lead
+        return 128 + ceil((max(dense, sparse) + traces + 128 * pairs) / _MIB)
+
+    @property
+    def triangles(self):
+        low, high = 0, (2**31 - 1) // 9
+        while low < high:
+            cells = (low + high + 1) // 2
+            rows = sqrt(cells * self.aspect / 2)
+            columns = sqrt(cells / (2 * self.aspect))
+            if self.estimate(ceil((rows + 1) * (columns + 1)), ceil(rows + 1)) <= self.limit:
+                low = cells
+            else:
+                high = cells - 1
+        return low
+
+    def fitted(self, space, pairs=0):
+        """Use the longer trace for both leads, including locally refined nodes."""
+        x = space.points[:, 0]
+        tolerance = (x.max() - x.min()) * 1e-10
+        lead = max(int((abs(x - edge) < tolerance).sum()) for edge in (x.min(), x.max()))
+        return self.estimate(len(x), lead, pairs)
 
 
 @dataclass(frozen=True, kw_only=True)

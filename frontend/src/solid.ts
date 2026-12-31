@@ -31,7 +31,7 @@ export function fittedDomain(p: Volume): {
   if (p.windTunnel) return {title: "Air domain", faces: {}, levels: motorBikeMeshes};
   if (!p.hardware) return;
   const {title, faces, cells} = hardware[p.hardware];
-  return {title, faces, levels: [8, 10, 13].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  return {title, faces, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -148,6 +148,8 @@ export type VolumeResult = {
   failedNewtonHistory?: VolumeResult["newtonHistory"];
   solidDofs?:number;
   newtonHistory?: {lowestStiffness?:number;peakMeters?:number;linearIterations?:number[];method:"load"|"arc";start:number;load:number;accepted:boolean;residuals:number[];damping:number[]}[];
+  eigenmodes?: {frequency:number; shape:Vec[]}[];
+  activeMode?: number;
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;

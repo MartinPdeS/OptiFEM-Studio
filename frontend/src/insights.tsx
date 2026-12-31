@@ -1,6 +1,7 @@
+import { formatIntegral, formatQuantity } from "./quantities";
 import { ScientificPlot } from "../vendor/scientific-studio/plots";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { numeric, triangleArea, type Project, type Result } from "./model";
+import { triangleArea, type Project, type Result } from "./model";
 
 export function RegionSummary({
   data,
@@ -51,18 +52,18 @@ export function RegionSummary({
       <div className="integral-values" role="status" aria-atomic="true">
         <strong>{name}</strong>
         <div className="metric">
-          Area <b>{numeric(totals.area)} µm²</b>
+          Area <b>{formatQuantity(totals.area,"µm²",5)}</b>
         </div>
         <div className="metric">
           Mean{" "}
           <b>
-            {totals.area ? numeric(totals.integral / totals.area) : "—"} {quantity.unit}
+            {totals.area ? formatQuantity(totals.integral / totals.area,quantity.unit,5) : "—"}
           </b>
         </div>
         <div className="metric">
           Integral{" "}
           <b>
-            {numeric(totals.integral * 1e-12)} ({quantity.unit}) m²
+            {formatIntegral(totals.integral,quantity.unit,2)}
           </b>
         </div>
       </div>

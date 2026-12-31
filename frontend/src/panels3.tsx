@@ -434,7 +434,7 @@ export function Sizing({
                   </button>
                   <output className={solid.meshSize ? "manual" : ""}>
                     {!solid.meshSize && <small className={pending ? "" : "mesh-auto"}>Auto</small>}
-                    {!pending && <span>{numeric(target, 4)} µm</span>}
+                    {!pending && <span>{formatQuantity(target,"µm",4)}</span>}
                   </output>
                   <button
                     aria-label={"More refinement for " + solid.name}
@@ -842,7 +842,7 @@ export function Integrals({ r, p, field, region, select }: {
             onChange={(s) => select(+s)}
           />
         ) : <div className="metric">Region <b>Domain</b></div>}
-        <div className="metric">Volume <b>{numeric(total.volume, 6)} µm³</b></div>
+        <div className="metric">Volume <b>{formatQuantity(total.volume,"µm³",6)}</b></div>
         <div className="metric">Mean <b>{total.volume ? formatQuantity(total.bulk / total.volume, field.unit, 6) : "—"}</b></div>
         <div className="metric">Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b></div>
       </div>
@@ -852,7 +852,7 @@ export function Integrals({ r, p, field, region, select }: {
           ...Object.fromEntries(["x","y","z"].flatMap(a=>["min","max"].map(side=>[a+"_"+side,"Domain "+(side==="min"?"−":"+")+a.toUpperCase()]))),
           ...Object.fromEntries(Object.keys(r.selections??{}).map(k=>["contact:"+k,"Contact · "+k])),
         }} onChange={pickSurface}/>
-        <div className="metric">Surface area <b>{numeric(total.area, 6)} µm²</b></div>
+        <div className="metric">Surface area <b>{formatQuantity(total.area,"µm²",6)}</b></div>
         <div className="metric">Integral <b>{formatIntegral(total.border, field.unit, 2)}</b></div>
       </div>
     </div>

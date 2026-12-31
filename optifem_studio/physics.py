@@ -262,8 +262,22 @@ def dynamics(kind, options, mesh, context):
     solid = fem.ElasticSolid(space=mesh, young=young, poisson=s["poisson"], clamp=s["clamp"])
     count = options.get("mode", 1)
     if kind == "modes":
-        freq, modes = solid.modes(density=options["density"], count=count)
-        readings = [freq[-1], freq[0]]
+        # Legacy projects specify only the monitored mode. Keep its frequency
+        # as the study observable even when the viewer inspects another shape.
+        requested = max(count, options["modeCount"])
+        freq, modes = solid.modes(density=options["density"], count=requested)
+        if len(freq) != requested:
+            raise ValueError("Too few vibration modes. Refine the mesh or request fewer eigenmodes.")
+        peaks = np.linalg.norm(modes, axis=1).max(axis=0)
+        if not np.all(np.isfinite(peaks) & (peaks > 0)):
+            raise ValueError("Invalid vibration mode amplitude.")
+        shapes = modes / peaks
+        context.result["activeMode"] = count
+        context.result["eigenmodes"] = [
+            dict(frequency=float(frequency), shape=shapes[context.keep, :, i].tolist())
+            for i, frequency in enumerate(freq)
+        ]
+        readings = [freq[count - 1], freq[0]]
     else:
         normal, area = plane_load(mesh, s["face"])
         force = area[:, None] * normal * s["traction"] * 1e6
@@ -324,8 +338,11 @@ def dynamics(kind, options, mesh, context):
             factors, modes = solid.buckling(stress=base.stress, count=count)
             readings = [factors[-1], abs(s["traction"]) * factors[-1]]
     if kind != "harmonic":
-        vector = modes[:, :, -1]
-        shape = vector / np.max(np.linalg.norm(vector, axis=1))
+        if kind == "modes":
+            shape = shapes[:, :, count - 1]
+        else:
+            vector = modes[:, :, -1]
+            shape = vector / np.max(np.linalg.norm(vector, axis=1))
         context.display(name="Mode shape", unit="1", values=np.linalg.norm(shape, axis=1), nodal=True)
         for axis, component in zip("XYZ", shape.T):
             context.display(name=f"Mode {axis}", unit="1", values=component, nodal=True)

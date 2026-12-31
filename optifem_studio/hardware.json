@@ -5,5 +5,15 @@
   "ada": {"physics":"solid","size":[176000,194000,44000],"faces":["y_min","z_min"]},
   "webb": {"physics":"heat","size":[116000,72000,158000],"faces":["y_min"]},
   "violin": {"physics":"solid","size":[343000,204000,4000],"faces":["x_min"]},
-  "rover": {"physics":"joule","size":[46300,15800,35],"faces":["x_min","x_max"]}
+  "rover": {"physics":"joule","size":[46300,15800,35],"faces":["x_min","x_max"]},
+  "regen": {"physics":"heat","size":[219929,219965,242000],"faces":["z_max"]},
+  "fanjet": {"physics":"heat","size":[301974,289615,345000],"faces":["z_max"]},
+  "vblock": {"physics":"heat","size":[316000,246528,157965],"faces":["z_max"]},
+  "lattice": {"physics":"heat","size":[60280,60280,60283],"faces":["z_max"]},
+  "blisk": {"physics":"solid","size":[323270,323270,46000],"faces":["y_min","z_min"]},
+  "hbm": {"physics":"heat","size":[80000,72001,9000],"faces":["z_max"]},
+  "manipulator": {"physics":"solid","size":[358000,179868,461000],"faces":["y_min","z_min"]},
+  "runner": {"physics":"solid","size":[240000,240000,97000],"faces":["y_min","z_min"]},
+  "feedhorn": {"physics":"heat","size":[122000,121951,140000],"faces":["y_min"]},
+  "divertor": {"physics":"heat","size":[290000,92000,37000],"faces":["z_max"]}
 }
