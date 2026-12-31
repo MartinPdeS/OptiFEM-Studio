@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.45.2] - 2026-12-31
+
 - Explore ten new engineering examples with CAD sources and fitted meshes.
 - Follow mesh convergence in Verification and inspect numerical checks alongside the model.
 - Choose up to eight structural eigenmodes in Solver and switch between their shapes and frequencies in Results.
@@ -538,7 +540,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.2...HEAD
+[0.45.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.2
 [0.45.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.1
 [0.45.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.0
 [0.44.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.2
