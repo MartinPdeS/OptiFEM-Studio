@@ -58,7 +58,7 @@ export function Results({
   return (
     <>
       <ResultSlot name="overview"><FieldReadout field={f} min={low} max={high} locate={locate} series={series} frame={frame} history={history} probe={probe}/>
-      <MeasurementSummary data={data} field={f}/></ResultSlot>
+      </ResultSlot><ResultSlot name="measure"><MeasurementSummary data={data} field={f}/></ResultSlot>
       <ResultFields balances={data} optics={optics} model={project} points={data.points} cells={data.cells}
         fields={data.fields}
         label="Field"

@@ -41,7 +41,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from "react-dom";
 import { RunPlan, SampleComparison } from "./StudyInsights";
 import { StudyModel, IndependentModel } from "./StudyModel";
-import { planarSolver, volumeSolver } from "./solver";
+import studyLimits from "../../optifem_studio/limits.json";
+import { planarSolver, volumeSolver, runJob } from "./solver";
 import type { Result } from "./model";
 import type { VolumeResult } from "./solid";
 import { SystemFigure } from "./SystemFigure";
@@ -63,7 +64,12 @@ import {
 } from "./studyPlan";
 import type { Catalog } from "./devices";
 import type { CreateProject } from "./TemplateButton";
+import { PanelLeft, PanelRight, Command } from "lucide-react";
+import { StudyNavigator, type LabView } from "./StudyNavigator";
+import { StudyComparison } from "./StudyComparison";
+import { DesignSpace } from "./DesignSpace";
 import "./studyBuilder.css";
+import "./studyLab.css";
 
 type Props = {
   library?: React.ReactNode;
@@ -76,6 +82,12 @@ type Props = {
   apply?: (model: Parameters<CreateProject>[0]) => void | boolean;
   storageKey?: string;
 };
+function readPreference(key:string){
+  try{return localStorage.getItem(key)}catch{return null}
+}
+function savePreference(key:string,value:string){
+  try{localStorage.setItem(key,value)}catch{ /* Keep the active in-memory layout. */ }
+}
 export const studyPrefix = "ofem:saved-study:";
 export function StudyBuilder({
   source: origin,
@@ -90,6 +102,23 @@ export function StudyBuilder({
 }: Props) {
   const light = useStudioLight();
   const desktop = useDesktop();
+  const [sidebar,showSidebar]=useState(()=>readPreference("study.navigation")!=="false");
+  const [details,showDetails]=useState(()=>readPreference("study.inspector")!=="false");
+  const [popout,setPopout]=useState<Window>();
+  useEffect(()=>{
+    if(!popout)return;
+    const close=()=>setPopout(undefined);
+    popout.addEventListener("pagehide",close);
+    return ()=>{popout.removeEventListener("pagehide",close);popout.close()};
+  },[popout]);
+  const [commands,showCommands]=useState(false);
+  const [search,query]=useState("");
+  useLayoutEffect(()=>{
+    for(const side of ["left","right"]){
+      const size=Number(readPreference("study.width."+side));
+      if(size>=180&&size<=900)dialog.current?.style.setProperty("--"+side+"-width",size+"px");
+    }
+  },[]);
   function resizePanel(side: "left" | "right") {
     return (
       <div
@@ -97,7 +126,11 @@ export function StudyBuilder({
         role="separator"
         aria-orientation="vertical"
         aria-label={"Resize " + side + " panel"}
-        onDoubleClick={() => dialog.current?.style.removeProperty("--" + side + "-width")}
+        onDoubleClick={() => {
+          dialog.current?.style.removeProperty("--" + side + "-width");
+          savePreference("study.width."+side,"");
+        }}
+        onPointerUp={()=>savePreference("study.width."+side,String(parseFloat(dialog.current?.style.getPropertyValue("--"+side+"-width")||"0")))}
         onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerMove={(e) => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -369,7 +402,71 @@ export function StudyBuilder({
     return { valid, scores, limits, ranked };
   }, [plan, rows, values]);
   const busy = !!stage;
-  const [reference, pin] = useState(0);
+  const [baseline,setBaseline] = useState<number>();
+  const reference = baseline ?? 0;
+  const [marked,mark] = useState<number[]>([]);
+  const markedSet = useMemo(()=>new Set(marked),[marked]);
+  const [lab,openLab] = useState<"Design space"|"Compare">();
+  const [notes,writeNotes] = useState<Record<string,string>>({});
+  const [verification,audit] = useState<Record<number,Readings>>({});
+  const [verificationTolerance,tolerance]=useState(1);
+  function pin(i:number){setBaseline(i)}
+  const view:LabView = lab??(designing?"Dashboard":"Samples");
+  function navigate(next:LabView){
+    play(false);
+    openLab(next==="Compare"||next==="Design space"?next:undefined);
+    setFocus(next==="Samples"?"both":"dashboard");
+    if(output.current) output.current.scrollTop=0;
+  }
+  const inspectedRows=useMemo(()=>!Object.keys(verification).length?rows:rows.map((r,i)=>{
+    const check=verification[i];
+    return check?{...r,metrics:{...r.metrics,"Mesh check":check["Mesh check"],"Mesh change (%)":check["Mesh change (%)"]}}:r;
+  }),[verification,rows]);
+  const investigation={rows:inspectedRows,plan,axes,index,pick:(i:number)=>{play(false);pick(i)},marked,mark,reference,pin};
+  function clearSelection(){
+    mark([]);
+    audit({});
+    track([]);
+    setBaseline(undefined);
+    openLab(undefined);
+    play(false);
+  }
+  const [tracked,track]=useState<{index:number;metrics:Readings;tracking:Result["tracking"]}[]>([]);
+  async function trackModes(){
+    if(controller.current)return;
+    const job=controller.current=new AbortController();
+    fail("");track([]);play(false);
+    status("Tracking optical modes");
+    try{
+      const ids=(marked.length?marked:rows.map((_,i)=>i)).slice().sort((i,j)=>rows[i].point[axes[0].key]-rows[j].point[axes[0].key]);
+      const readings:typeof tracked=[];
+      await runJob(ids.map(i=>adapter.model(rows[i].point,true)),"track",job.signal,status,result=>{
+        readings.push({index:ids[readings.length],metrics:Object.fromEntries(result.observables),tracking:result.tracking});
+      });
+      job.signal.throwIfAborted();
+      track(readings);
+    }catch(e){fail(job.signal.aborted?"Stopped mode tracking":(e as Error).message)}
+    finally{controller.current=null;status("")}
+  }
+  async function checkSample(ids:number[]){
+    if(!active||controller.current)return;
+    const job=controller.current=new AbortController();
+    play(false);
+    fail("");
+    status("Verifying sample");
+    try{
+      for(const [j,i] of ids.entries()){
+        const metrics={...rows[i].metrics};
+        for(const k of Object.keys(metrics))if(/^Mesh change|^Mesh check|^Refined /.test(k))delete metrics[k];
+        await verifySample(adapter,{...plan,verify:{levels:2,tolerance:verificationTolerance}},rows[i].point,metrics,plan.metric,job.signal,
+          msg=>status("Verification "+(j+1)+"/"+ids.length+" · "+msg));
+        job.signal.throwIfAborted();
+        metrics["Tolerance (%)"]=verificationTolerance;
+        audit(prev=>({...prev,[i]:metrics}));
+      }
+    }catch(e){fail(job.signal.aborted?"Stopped verification":(e as Error).message)}
+    finally{controller.current=null;status("")}
+  }
   const [page, showPage] = useState(0);
   const [order, sort] = useState("sample");
   function switchTo(editor: boolean, dashboard = true) {
@@ -381,6 +478,7 @@ export function StudyBuilder({
         const { presentation } = splitStudyPlan(opened);
         arrange(previous => ({ ...previous, [activeRun.id]: presentation }));
       } else {
+        clearSelection();
         select(undefined);
         compare(undefined);
         pick(undefined);
@@ -391,6 +489,7 @@ export function StudyBuilder({
       const { presentation } = splitStudyPlan(JSON.parse(serializePlan()));
       edit(current => ({ ...current, ...presentation }));
     }
+    openLab(undefined);
     history(false);
     detach(false);
     design(editor);
@@ -406,7 +505,7 @@ export function StudyBuilder({
     if (selected?.run.id !== run.id) {
       pick(run.state === "Completed" ? 0 : undefined);
       showPage(0);
-      pin(0);
+      clearSelection();
       sort("sample");
       compare(undefined);
       showDifference(false);
@@ -420,7 +519,7 @@ export function StudyBuilder({
     notify("");
     inspect(undefined);
     showDetail("");
-    pin(0);
+    clearSelection();
     sort("sample");
     showPage(0);
     if (focus === "results") setFocus("both");
@@ -503,7 +602,7 @@ export function StudyBuilder({
       fail((e as Error).message);
     }
   }
-  async function loadView(action: "mesh" | "solve") {
+  async function loadView(action: "mesh" | "solve", allFields=false) {
     if (controller.current || !model || model.format === "preset") return;
     if (action === "solve" && !rows.length && defining) return run(true);
     const job = (controller.current = new AbortController());
@@ -522,7 +621,7 @@ export function StudyBuilder({
             const recovered = projectView(data, [
               ...requestedViews(plan),
               plan.view ?? defaultView,
-              ...(currentData?.fields ?? []).map(f => ({...defaultView, mode:"Field" as const, field:f.name})),
+              ...((allFields?data.fields:currentData?.fields) ?? []).map(f => ({...defaultView, mode:"Field" as const, field:f.name})),
             ]);
             await saveRecoveredView(displayedRun,index,recovered);
             restoreView({key:sampleKey,data:recovered});
@@ -679,7 +778,7 @@ export function StudyBuilder({
   );
   const sampleTable = (
     <StudyTable plan={plan} axes={axes} availableAxes={adapter.axes} rows={rows} index={index} pick={pick}
-      shown={shown} defining={defining} valid={valid} values={values} page={page} showPage={showPage} order={order} sort={sort} />
+      marked={markedSet} mark={mark} shown={shown} defining={defining} valid={valid} values={values} page={page} showPage={showPage} order={order} sort={sort} />
   );
   const dashboardView = (
     <div ref={dashboard}>
@@ -768,16 +867,54 @@ export function StudyBuilder({
         index={index}
         pick={pick}
         axes={axes}
+        marked={markedSet}
         other={other}
         clear={() => compare(undefined)}
         update={(plots) => set((current) => ({ ...current, plots }))}
       />
     </div>
   );
+  const actions=[
+    {label:"Setup",run:()=>switchTo(true)},
+    ...(["Dashboard","Samples","Design space","Compare"] as const).map(label=>({label,run:()=>navigate(label),disabled:!rows.length&&label!=="Dashboard"})),
+    {label:"Report",run:()=>openReport(true),disabled:!active},
+    {label:"Execution queue",run:()=>panel("Queue")},
+    {label:"Diagnostics",run:()=>panel("Diagnostics")},
+    {label:"Run history",run:()=>history(true)},
+    {label:"Toggle selected sample",run:()=>mark(marked.includes(index)?marked.filter(i=>i!==index):[...marked,index]),disabled:!active},
+    {label:"Set reference",run:()=>pin(index),disabled:!active},
+    {label:"Save dashboard layout",run:()=>{
+      const title=prompt("Layout name",plan.title)?.trim();
+      if(!title)return;
+      try{
+        const {presentation}=splitStudyPlan(JSON.parse(serializePlan()));
+        localStorage.setItem("ofem:dashboard:"+title,JSON.stringify(presentation));
+        notify("Saved dashboard layout · "+title);
+      }catch{fail("Cannot save this layout in browser storage.")}
+    }},
+    {label:"Load dashboard layout",run:()=>{
+      try{
+        const names=Object.keys(localStorage).filter(k=>k.startsWith("ofem:dashboard:")).map(k=>k.slice(15)).sort();
+        if(!names.length){notify("Save a dashboard layout first.");return}
+        const name=prompt("Layout name · "+names.join(", "),names[0])?.trim();
+        if(!name)return;
+        const value=localStorage.getItem("ofem:dashboard:"+name);
+        if(!value)throw Error("Unknown layout.");
+        const {presentation}=splitStudyPlan(JSON.parse(value));
+        const restored=readPlan(JSON.stringify({...plan,...presentation}),catalog);
+        const allowed=new Set([...labels,...axes.map(a=>a.key),"#Sample"]);
+        if(restored.plots?.some(p=>!p.widget&&[p.x,p.y,p.second,p.curve].some(k=>k&&!allowed.has(k))))
+          throw Error("Layout contains inputs or readings unavailable in this study.");
+        set(()=>restored);navigate("Dashboard");
+      }catch(e){fail((e as Error).message)}
+    }},
+    {label:"Show both panels",run:()=>{showSidebar(true);showDetails(true);savePreference("study.navigation","true");savePreference("study.inspector","true")}},
+  ].filter(a=>a.label.toLowerCase().includes(search.toLowerCase()));
   return createPortal(
     <dialog
       aria-label="Study builder"
       className="study-builder"
+      data-lab={lab}
       data-mode={defining ? "designer" : "workspace"}
       data-physics={
         source.format === 2 ? physicsKind(source) : source.format === 3 ? source.physics : "preset"
@@ -793,7 +930,18 @@ export function StudyBuilder({
           setFocus("both");
         }
       }}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={e=>{
+        e.stopPropagation();
+        const el=e.target as HTMLElement;
+        if(defining||busy||el.closest("dialog")!==dialog.current)return;
+        if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){
+          e.preventDefault();query("");showCommands(true);return;
+        }
+        if(!active||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||el.closest("input,textarea,select,button,[contenteditable=true],[role=slider],canvas"))return;
+        if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+          e.preventDefault();investigation.pick(Math.min(rows.length-1,Math.max(0,index+(e.key==="ArrowLeft"?-1:1))));
+        }
+      }}
     >
       <header className="bar studio-bar study-bar">
         <StudioHome
@@ -945,9 +1093,16 @@ export function StudyBuilder({
           </>
         ) : (
           <>
-            <StudyTabs dashboard={designing} items={[
-              {label:"Dashboard", disabled:busy, action:()=>switchTo(false)},
-              {label:"Samples", disabled:busy, action:()=>switchTo(false, false)},
+            <div className="lab-switches">
+            <button title="Toggle study navigation" aria-label="Toggle study navigation" aria-pressed={sidebar}
+              onClick={()=>{showSidebar(!sidebar);savePreference("study.navigation",String(!sidebar))}}><PanelLeft size={16}/></button>
+            <button title="Study commands (Ctrl or ⌘ K)" aria-label="Study commands" disabled={busy} onClick={()=>{query("");showCommands(true)}}><Command size={16}/></button>
+            <button title="Toggle sample inspector" aria-label="Toggle sample inspector" aria-pressed={details}
+              onClick={()=>{showDetails(!details);savePreference("study.inspector",String(!details))}}><PanelRight size={16}/></button>
+          </div>
+          <StudyTabs dashboard={designing} items={[
+              {label:"Dashboard", disabled:busy, action:()=>navigate("Dashboard")},
+              {label:"Samples", disabled:busy, action:()=>navigate("Samples")},
               {label:"Explore", disabled:!rows.length, action:()=>{play(false);openTool("Analyze samples");},
                 help:"Inspect linked measurements, select a range and export figures."},
               {label:"Python", disabled:busy || !!issue, action:()=>{play(false);openTool("Python exchange");},
@@ -989,6 +1144,16 @@ export function StudyBuilder({
           </>
         )}
       </div>
+      {popout&&!popout.closed&&createPortal(<div className="lab-popout">
+        <h2>{plan.title}</h2><p>{rows.length} readings · {marked.length} selected</p>
+        {rows.length?sampleTable:<p>No recorded readings</p>}
+      </div>,popout.document.body)}
+      {commands&&<Sheet title="Study commands" close={()=>showCommands(false)}>
+        <div className="lab-nav"><input autoFocus aria-label="Search commands" value={search} placeholder="Find a command" onChange={e=>query(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter"&&actions[0]&&!actions[0].disabled){showCommands(false);actions[0].run()}}}/>
+          {actions.map(a=><button key={a.label} disabled={a.disabled} onClick={()=>{showCommands(false);a.run()}}>{a.label}</button>)}
+          {!actions.length&&<small>No matching commands</small>}
+        </div></Sheet>}
       {tool && <Sheet title={tool} close={() => openTool(undefined)}>
         {tool === "Analyze samples" ? (rows.length > 0 &&
           <StudyAnalysis {...{plan, rows, axes, index, pick}}/>) :
@@ -1010,7 +1175,7 @@ export function StudyBuilder({
               selected={execution?.id}
               hasRows={!!rows.length}
               deleted={(id) => {
-                if (selected?.run.id === id) select(undefined);
+                if (selected?.run.id === id) {clearSelection();select(undefined)}
                 if (other?.run.id === id) compare(undefined);
               }}
               inspect={inspectRun}
@@ -1046,6 +1211,7 @@ export function StudyBuilder({
       )}
       <div
         data-board={designing && !defining}
+        data-nav={sidebar} data-inspect={details}
         className="study-columns"
         data-setup={!desktop || setup}
         data-measurements={!desktop || measurements}
@@ -1430,27 +1596,29 @@ export function StudyBuilder({
           </>
         )}
         {!defining && (
-          <StudyInspector
-            key={execution?.id}
-            plan={plan}
-            axes={axes}
-            rows={rows}
-            index={index}
-            point={point}
-            labels={shown}
-            label={metricLabel}
-            execution={execution}
-            busy={busy}
-            progress={progress}
-            warning={warning}
-            error={error}
-            issue={issue}
-            pick={pick}
-            move={move}
-            pause={() => play(false)}
-          />
+          <aside className="study-navigator" hidden={!sidebar}>
+            {resizePanel("left")}
+            <StudyNavigator {...investigation} view={view} navigate={navigate} busy={busy} run={execution} total={total}
+              popout={()=>{
+                if(popout&&!popout.closed){popout.focus();return}
+                const win=window.open("","_blank","popup,width=800,height=550");
+                if(!win){fail("Allow popups to detach readings.");return}
+                win.document.title=plan.title+" · Readings";
+                document.querySelectorAll('link[rel="stylesheet"],style').forEach(el=>win.document.head.append(el.cloneNode(true)));
+                win.document.documentElement.className=document.documentElement.className;
+                setPopout(win);
+              }} activity={panel}/>
+          </aside>
         )}
-        <div ref={output} className="study-output" data-focus={focus}>
+        <div ref={output} className="study-output" data-focus={focus} onContextMenu={e=>{
+          if(defining||busy||!(e.target as Element).closest(".study-table tbody tr, .plot-panel circle, .brush-map circle"))return;
+          e.preventDefault();
+          const target=e.target as Element;
+          if(target.closest(".study-table tbody tr"))target.closest("tr")?.click();
+          else if(target.closest(".brush-map"))pick(Number(target.getAttribute("data-index")));
+          else target.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+          query("");showCommands(true);
+        }}>
           <div className="study-heading">
             <strong>{source.name}</strong>
             {!defining && !rows.length && !busy && !issue && <span className="study-ready">Press Start run to compute {total} {total === 1 ? "sample" : "samples"}</span>}
@@ -1481,8 +1649,21 @@ export function StudyBuilder({
             )}
             {!designing && focus !== "results" && expandButton("model")}
           </div>
+          {!defining&&active&&execution&&lab&&<fieldset className="lab-surface" disabled={busy} key={execution.id}>
+            {lab==="Compare"?<StudyComparison {...investigation} solve={()=>loadView("solve",true)} working={busy||!!progress||loadingView} adapter={adapter} runId={execution.id} data={currentData} labels={shown} camera={camera}/>:
+              <DesignSpace {...investigation} originalRows={rows} verification={verification} refine={next=>{
+                try{
+                  const validated=readPlan(JSON.stringify(next),catalog);
+                  studyPoints(validated,adapter);
+                  if(!sameInputs&&!confirm("Replace the current draft with this refined plan? Saved runs stay unchanged."))return;
+                  switchTo(true);reset();move({});identify(undefined);select(undefined);compare(undefined);
+                  edit(validated);describe("");discover([]);pick(undefined);setExpanded([true,false]);
+                  notify("Review the refined inputs and open the study to run.");
+                }catch(e){fail((e as Error).message)}
+              }}/>}
+          </fieldset>}
           {designing && (
-            <div id="dashboard-panel">
+            <div id="dashboard-panel" hidden={!!lab}>
               {estimate !== undefined && defining && (
                 <small className="view-estimate" data-help="Estimated numeric payload for all samples. Actual mesh sizes and browser storage overhead vary.">
                   {needsField ? "Mesh and selected fields" : "Mesh"} · about {numeric(estimate,3)} MiB in this browser
@@ -1545,7 +1726,7 @@ export function StudyBuilder({
               </div>
             )}
           </div>
-          {(!designing || defining) && apply && model && model.format !== "preset" && (
+          {(!designing || defining || !!active) && apply && model && model.format !== "preset" && (
             <button
               disabled={busy || !!issue}
               onClick={() => {
@@ -1556,6 +1737,48 @@ export function StudyBuilder({
             </button>
           )}
         </div>
+        {!defining && (
+          <StudyInspector
+            key={execution?.id}
+            baseline={baseline}
+            setBaseline={setBaseline}
+            checkSample={()=>checkSample([index])}
+            batchCheck={marked.length>1?()=>checkSample(marked):undefined}
+            selectedCount={marked.length}
+            tracking={source.format===2&&source.physics.optical&&!source.equations&&source.workbench?.kind!=="ports"&&axes.length===1&&rows.length>1?
+              <div className="mode-tracking"><strong>Branch tracking</strong>
+                <button disabled={busy||!!progress||(marked.length||rows.length)<2||(marked.length||rows.length)>studyLimits.sweepMax} onClick={trackModes}>
+                  Track optical modes · {marked.length||rows.length} solves</button>
+                <small>Re-solve 2–{studyLimits.sweepMax} inputs in ascending order. Original readings stay unchanged.</small>
+                {tracked.map(({index:i,metrics,tracking},j)=><button key={i} aria-pressed={i===index} onClick={()=>pick(i)}>
+                  #{i+1} {Object.entries(metrics).filter(([k])=>/^Mode .*Re\(neff/.test(k)).map(([k,v])=>k+" "+numeric(v,6)).join(" · ")}
+                  {j>0&&tracking&&<small>Overlap · {tracking.confidence.map(v=>numeric(v,3)).join(", ")}
+                    {tracking.degenerate.some(Boolean)||tracking.confidence.some(v=>v<0.8)?" · Review branch":""}</small>}
+                </button>)}
+              </div>:undefined}
+            verification={verification[index]}
+            tolerance={verificationTolerance}
+            setTolerance={tolerance}
+            resize={resizePanel("right")}
+            hidden={!details}
+            plan={plan}
+            axes={axes}
+            rows={rows}
+            index={index}
+            point={point}
+            labels={shown}
+            label={metricLabel}
+            execution={execution}
+            busy={busy}
+            progress={progress}
+            warning={warning}
+            error={error}
+            issue={issue}
+            pick={pick}
+            move={move}
+            pause={() => play(false)}
+          />
+        )}
         {defining && (
           <aside ref={measurementPanel} hidden={desktop && !measurements}>
             {resizePanel("right")}
@@ -1980,6 +2203,9 @@ export function StudyBuilder({
           run={execution}
           close={() => openReport(false)}
           dashboard={dashboard.current}
+          selection={marked} tracked={tracked} baseline={baseline} verification={verification}
+          description={notes[execution?.id??""]??""}
+          edit={value=>writeNotes(prev=>({...prev,[execution?.id??""]:value}))}
         />
       )}
     </dialog>,

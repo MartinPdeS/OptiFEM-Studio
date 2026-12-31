@@ -231,7 +231,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         if progress:
             progress(stage=f"Mesh {level + 1}/{levels} · {step}")
         proposed_grid = model.get("grid")
-        result, stop = _solve_level(
+        result, stop, stop_detail = _solve_level(
             model=model,
             accepted=accepted,
             level=level,
@@ -537,6 +537,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         versions=dict(engine=engine_version, studio=studio_version),
         passed=reason == "Target met",
     )
+    if stop_detail:
+        accepted["data"]["refinement"]["stopDetail"] = stop_detail
     return accepted
 
 
@@ -656,10 +658,10 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                 result = calculate(project=model, solve=True, progress=progress, branch=branch)
             else:
                 result = calculate(project=model, solve=True, progress=progress)
-            return result, None
+            return result, None, None
         except OptiFEM.ModeSweepError:
             if accepted and optical:
-                return None, "Optical mode changed"
+                return None, "Optical mode changed", None
             raise
         except (ValueError, OptiFEM.ConvergenceError) as error:
             if accepted is None:
@@ -687,7 +689,7 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                 accepted["data"]["failedNewtonHistory"] = error.history
             reason = str(error) if newton else "Mesh limit reached"
             if scattering or (wave and model.get("pml")) or model.get("bisections") or attempt == 2:
-                return None, reason
+                return None, reason, None if newton else str(error)
             previous_model = accepted["model"]
             if volume:
                 model["grid"] = [(old + new) // 2 for old, new in zip(previous_model["grid"], model["grid"])]
@@ -705,7 +707,7 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                     if item.get("refinement", 1) != old.get("refinement", 1):
                         item["refinement"] = old.get("refinement", 1)
             if model == previous_model or (not volume and model["study"]["res"] == previous_model["study"]["res"]):
-                return None, reason
+                return None, reason, None if newton else str(error)
             if progress:
                 message = "Retrying intermediate mesh after Newton failure" if newton else "Reducing refinement to fit"
                 progress(stage=f"Mesh {level + 1}/{levels} · {message}")

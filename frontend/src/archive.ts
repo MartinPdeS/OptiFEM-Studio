@@ -364,7 +364,7 @@ export async function openArchive(file: File): Promise<Payload> {
       if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {
       const t = r.timeline;
-      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || (dimension===3 ? !t.samples.length : t.samples.length!==2) ||
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || (dimension===3 ? !t.samples.length : t.samples.length!==("coupled" in r ? 1 : 2)) ||
           t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
           t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
             series.some(values => !Array.isArray(values) || values.length !== (dimension===3?r.points.length:r.cells.length) || !values.every(Number.isFinite))) ||

@@ -89,7 +89,8 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
     !network && !acousticMode && !physical?.["Acoustic energy imbalance"] && (!eigenmode || fixedValues) && !physical?.["Transient heat balance"] && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
     timed && !time && "time step comparison",
   ].filter((value): value is string => !!value);
-  const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
+  const insufficient = !!study && !study.passed && study.history.length<3;
+  const status=failed?"Review":insufficient?"Inconclusive":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
   const mesh = !study ? "No refinement study" : study.passed && !supported ? "Insufficient evidence for the saved mesh target"
     : study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason);
   if(study)checks.push({label:"Refinement · "+study.quantity,value:study.reason,pass:!!study.passed && supported});
@@ -107,8 +108,15 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   for (const check of checks) {
     if (check.pass) continue;
     if(check.label.startsWith("Refinement ·")){
+      if (insufficient && study) {
+        const reading = change == null ? "No mesh comparison was possible."
+          : "The only change was "+Number(change.toPrecision(3))+"%.";
+        guidance.add(reading+" Two consecutive changes at or below "+study.tolerance+"% are required.");
+        continue;
+      }
       guidance.add(study?.reason==="Increase time steps" || study?.reason==="Time check exceeds budget"
         ? "Increase the time step count in Solver and repeat the spatial check."
+        : study?.reason?.startsWith("Finest supplied") ? "The last two changes were "+last.map(row=>row.change==null?"unavailable":Number(row.change.toPrecision(3))+"%").join(" and ")+". Both must be at or below "+study.tolerance+"%. No finer mesh is supplied."
         : study?.reason==="Level limit reached" ? "Increase Maximum meshes in Mesh and repeat the study. Two consecutive changes must meet the "+study.tolerance+"% target."
         : "Review the last changes. Refine the smallest features in Mesh and repeat the check for the same quantity.");
       continue;

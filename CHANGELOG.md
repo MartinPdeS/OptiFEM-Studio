@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Select samples across plots and tables, compare fields against a reference, inspect sensitivity and refine a region in a new study. Export selections, verification evidence and annotated reports.
+- Organize results into Plot, Measure, Compare and Export tabs and inspect convergence and individual numerical checks.
+- Couple optical modes, heating and mechanical deformation in waveguide studies. Follow the new guide to inspect power transfer, displacement and mode overlap.
+
 ## [0.44.2] - 2026-12-31
 
 - Require OptiFEM 0.39.4 or later in the 0.39 series for the new device, flow and optical solvers.

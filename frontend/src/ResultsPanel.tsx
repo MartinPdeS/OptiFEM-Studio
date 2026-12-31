@@ -4,7 +4,7 @@ import "./resultsPanel.css";
 
 const tabs = ["Plot","Measure","Compare","Export"] as const;
 type Tab = typeof tabs[number];
-type Slot = "overview" | "verdict" | "display" | "playback" | "plane" | "appearance" | "layers" | "measureTools" | "measure" | "compare" | "export";
+type Slot = "field" | "overview" | "verdict" | "display" | "playback" | "plane" | "appearance" | "layers" | "measureTools" | "measure" | "compare" | "export";
 type Targets = Partial<Record<Slot, HTMLElement | null>>;
 const Dock = createContext<{targets:Targets; register:(key:Slot,node:HTMLElement|null)=>void}|null>(null);
 
@@ -49,16 +49,16 @@ export function ResultsPanel({children}:{children:ReactNode}) {
       </div>
     </header>
     {tabs.map(name=><div role="tabpanel" key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>
-      {name==="Measure" && <Outlet name="measureTools"/>}
+      {name==="Measure" && <><Outlet name="measureTools"/><Outlet name="verdict"/></>}
       {name==="Plot" ? <>
-        <Outlet name="overview"/>
-        <Outlet name="verdict"/>
+        <Outlet name="field"/>
         <Outlet name="display"/>
         <Outlet name="playback"/>
-        {children}
         <Outlet name="plane"/>
+        <Outlet name="overview"/>
         <Outlet name="appearance"/>
         <Outlet name="layers"/>
+        {children}
       </> : <Outlet name={name.toLowerCase() as Slot}/>}
     </div>)}
   </div>;

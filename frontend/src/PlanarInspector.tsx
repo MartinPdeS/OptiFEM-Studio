@@ -1,3 +1,4 @@
+import { Composition } from "./Composition";
 import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
 import { StudyOverview } from "./StudyOverview";
@@ -94,6 +95,8 @@ export function PlanarInspector({ state }: { state: Props }) {
           {node === "physics" && <CouplingGraph model={p} edit={edit} inspect={item=>{go("Materials");pick([item],false,true)}}/>}
         </ModelEquations>
       )}
+      {p.composition && (node==="physics" || node==="study" || node==="mesh") && !p.analysis && !p.equations &&
+        <Composition p={p} panel={node} result={result} edit={edit}/>}
       {node==="physics" && p.analysis &&
         <EngineeringControls model={p} edit={edit} />}
       {mode === "Materials" && !p.flow && (

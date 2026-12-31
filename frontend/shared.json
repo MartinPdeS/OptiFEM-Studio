@@ -15,15 +15,15 @@
     "version": "0.6.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "efa5a3bb70205dd829b4301ba28740dddaaddfaa5cc5faa610c317e3d796ac11",
-      "vendor/scientific-studio/design.ts": "7ba01082d6c1934dbd85adb1bca8b29e3355d4c664bc43121cda136be3789b27",
+      "vendor/scientific-studio/components.tsx": "95ae31c150ca4fc159abbe65c18a461b479f7f5ea9054f88616956a05c409fce",
+      "vendor/scientific-studio/design.ts": "484a7b338857729615430c210522f6b256e55a3caa7f962647de0bb7669c47c2",
       "vendor/scientific-studio/figures.tsx": "e0320241a6794361a0ae3ed13143c80eae5d0a04ab829af0ca97c84c72ab7b7e",
       "vendor/scientific-studio/index.ts": "328f9d7d1831ee16631fbafcd63c49108cf3eace77f0d121bfe9f012395ec45a",
       "vendor/scientific-studio/measurements.ts": "260cfc331f5894b213f0dd91a43d3953c2b179da429e3aa09e3df451cd8aaef2",
       "vendor/scientific-studio/plots.tsx": "08059dcd86810e9af669d425f73e6af801f827f440d459285fd4f065594105a7",
       "vendor/scientific-studio/scientific-plot.ts": "08fd721d4e4887f523939352c540f26d2a3e7fd25b6ed24194ac787d95a4e91c",
       "vendor/scientific-studio/view.ts": "733b77c86c0a6c44da4bdb58186c9cbd160d0a7819a6837ef8ff1d06a712e01b",
-      "vendor/scientific-studio/views.tsx": "dfc9cb04d958eacc6562627cfa213b63b400f7d6ba11acbb78e02fd4884895c5",
+      "vendor/scientific-studio/views.tsx": "2fff2b9b13357000cc903ea2e27ab1ea0caaad5cfa6bcb3b8fd7aa02e12f9cfa",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }
   }

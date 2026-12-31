@@ -39,7 +39,7 @@ import { checks, type Finding } from "./checks";
 import { automaticPalette, companionVector, fieldRange, peakMagnitude } from "./fieldScale";
 import { createPortal } from "react-dom";
 import { Modal } from "./controls";
-import { Inspector, type InspectorPage } from "./inspector";
+import { Inspector, useVerificationDock, type InspectorPage } from "./inspector";
 import type { SectionState } from "./archive";
 import { Mode, Modes, SolveAction, physicsKind, StudioFooter } from "./modes";
 import { ArrayTool } from "./design";
@@ -517,6 +517,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     multi([]);
     measure(false);
     if (!restoring) studies.set(old=>old.filter((r,i)=>i===0||r.run===storedReference?.run));
+    if(next.composition && (!next.physics.heat || !next.physics.optical || next.physics.electric==="static" || next.equations || next.analysis || next.flow)) delete next.composition;
     const snapshot = JSON.stringify(next);
     const saved = studies.runs.find(r => r.run === storedReference?.run && JSON.stringify(r.project) === snapshot);
     data(saved?.data ?? null);
@@ -1062,15 +1063,19 @@ export function Workspace(props: Props) {
     pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
     panel, issues, sizeMesh
   } = panels.shell;
+  const verification = useVerificationDock(mode==="Results", !!result?.fields.length, () => {
+    if (mode!=="Results") go("Results");
+    setPanelOpen(true,"Results");
+  });
   return (
-    <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
+    <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap || verification.active ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="studio-body">
       <div className="workflow">
-        <Modes reveal={next=>setPanelOpen(true,next)} verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
+        <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();setPanelOpen(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <StudyEntry book={book} seriesActive={node === "sweep"}
             openSeries={!p.flow && parameterList(p).length ? () => { choose("sweep"); expand(false); } : undefined}
             busy={busy||locked} source={p} apply={m=>{if(m.format===2)update(m,"study")}}/>
-          <Inspector
+          <Inspector dock={verification}
             locate={locate}
             runId={runId}
             history={studies.runs}
@@ -1143,9 +1148,11 @@ export function Workspace(props: Props) {
             })}/>}
         <StudioInspector panel="section-panel"
           selection={mode==="Geometry" || mode==="Materials" ? ids.length>1 ? ids.length+" regions" : p.items[ids[0]]?.name ?? (mode==="Materials" ? "Background" : "Domain") : undefined} mode={mode} open={!focus} toggle={()=>expand(!focus)}
-          ratios={result?.quality} ram={p.ramPercent ?? 40} count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
+          ratios={result?.quality} ram={p.ramPercent ?? 40} count={result?.cells.length} limit={result?.triangleLimit} left={!swap && !verification.active} busy={busy || locked}>
           <PlanarInspector state={panels.PlanarInspector} />
+          <div className="verification-slot" ref={verification.attachSidebar}/>
         </StudioInspector>
+        <div className="convergence-slot" ref={verification.attachDrawer}/>
         <div className="stage">
           <PlanarTools state={panels.PlanarTools} />
           <PlanarCanvas state={panels.PlanarCanvas} />

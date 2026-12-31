@@ -7,6 +7,7 @@ OptiFEM Studio
 
    Getting Started <getting_started>
    User Guide <guide>
+   Coupled waveguide studies <guided_feedback>
    Theory <theory>
    Examples <examples>
    Reference <developers>

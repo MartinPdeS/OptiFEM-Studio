@@ -24,6 +24,7 @@ const built = await build({
       export * from "./src/spectra";
       export * from "./src/designStudy";
       export * from "./src/studyScale";
+      export * from "./src/studySelection";
       export {samples as studySamples,propose,customList,linkInputs,passes} from "./src/studyAlgorithms";
       export * from "./src/layoutImport";
       export * from "./src/network";
@@ -55,11 +56,14 @@ const built = await build({
     `,
     resolveDir: process.cwd(),
   },
+  // Only the JavaScript API runs in Node. Browser builds still bundle styles.
+  loader: { ".css": "empty" },
   bundle: true,
   format: "esm",
   write: false,
 });
 export const {
+  assessment, refineStudy, correlation, insideBrush, gridEffects, interpolateGrid, robustCandidate,
   projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
   compareMeasurements, ResultStream, resolveGeometry, describeFailure, guidanceText, SolverError, importStudyYaml, exportStudyYaml, readPlan, compareModes, auditRun, integrateField, lineReadings, selectionDraft, designFront,
   frameVolume, studyLabels, studyScale, gridAxis, studySamples, propose, customList, linkInputs, passes,

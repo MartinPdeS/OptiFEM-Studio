@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Matrix } from "./experiment";
 import { download, numeric } from "./model";
 import type { Sample } from "./studyAlgorithms";
@@ -17,8 +17,10 @@ type Samples = {
 };
 
 export function StudyTable({
-  plan, rows, axes, index, pick, values, valid, availableAxes, shown, defining, order, sort, page, showPage,
+  plan, rows, axes, index, pick, values, valid, availableAxes, shown, defining, order, sort, page, showPage, marked, mark,
 }: Samples & {
+  marked:Set<number>;
+  mark:(ids:number[])=>void;
   availableAxes: Axis[];
   shown: string[];
   defining: boolean;
@@ -27,18 +29,24 @@ export function StudyTable({
   page: number;
   showPage: (page: number) => void;
 }) {
+  const [only,filter]=useState(false);
   const ordered = useMemo(() => {
-    const indices = values.map((_, i) => i);
+    const indices = values.map((_, i) => i).filter(i=>!only||!marked.size||marked.has(i));
     if (valid && order !== "sample") {
       indices.sort((i, j) => (order === "low" ? values[i] - values[j] : values[j] - values[i]));
     }
     return indices;
-  }, [values, valid, order]);
+  }, [values, valid, order, only, marked]);
+  useEffect(()=>{
+    const position=ordered.indexOf(index);
+    showPage(position<0?0:Math.floor(position/100));
+  },[ordered,index,showPage]);
   return (
     <>
       {valid && rows.length > 1 && (
         <div className="study-heading table-order">
           <strong>Samples</strong>
+          {!!marked.size&&<button aria-pressed={only} onClick={()=>filter(!only)}>Selection only · {marked.size}</button>}
           <select aria-label="Sort samples" value={order} onChange={(e) => sort(e.target.value)}>
             <option value="sample">Run order</option>
             <option value="low">Lowest first</option>
@@ -75,11 +83,14 @@ export function StudyTable({
               ))}
             </tr>
           </thead>
-          <tbody>
+          {!!rows.length&&<tbody>
             {ordered.slice(page * 100, (page + 1) * 100).map((i) => {
               const r = rows[i];
               return (
-                <tr key={i} aria-selected={i === index} onClick={() => pick(i)}>
+                <tr key={i} aria-selected={i === index} data-marked={marked.has(i)} onClick={e=>{
+                  if(e.shiftKey)mark(marked.has(i)?[...marked].filter(j=>j!==i):[...marked,i]);
+                  pick(i);
+                }}>
                   <td>
                     <button>#{i + 1}</button>
                   </td>
@@ -106,7 +117,7 @@ export function StudyTable({
                 </tr>
               );
             })}
-          </tbody>
+          </tbody>}
         </table>
         {!rows.length && <small>{defining ? "Table preview" : "Start a run to populate the table."}</small>}
       </div>

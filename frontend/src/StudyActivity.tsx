@@ -150,6 +150,19 @@ export function StudyActivity({
                 </button>
                 <small>Start run adds a job to this tab. Jobs run in order.</small>
               </div>
+              {run&&<section>
+                <strong>{run.plan.title} · {run.state}</strong>
+                <p>{run.count} / {run.total} · {run.plan.workers??1} requested workers · {run.reused??0} reused · {numeric(run.elapsed/1000,4)} s elapsed</p>
+                {run.error&&<p role="alert">{run.error}</p>}
+                {!!rows.length&&<details><summary>Recent sample timings</summary>
+                  {rows.slice(-50).map(({evidence},j)=>{
+                    const i=Math.max(0,rows.length-50)+j;
+                    return <button key={i} disabled={!!stage} onClick={()=>pick(i)}>#{i+1} · {evidence?
+                      numeric(evidence.profile.executionMs,4)+" ms"+(evidence.profile.workerPeak?" · "+numeric(evidence.profile.workerPeak/1048576,4)+" MiB peak":""):"No profile"}</button>
+                  })}
+                  <small>Original solve times and worker lifetime peaks, including cached profiles.</small>
+                </details>}
+              </section>}
               {!queue.length && <p>No studies queued in this tab.</p>}
               {queue.map(({ run: job, controller }) => (
                 <div key={job.id} className="row">

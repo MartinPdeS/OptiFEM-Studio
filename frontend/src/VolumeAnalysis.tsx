@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ResultSlot } from "./ResultsPanel";
 import { PlaneOffset, ThresholdSlider } from "../vendor/scientific-studio/components";
 import { Evaluate } from "./EvaluationPanels";
@@ -25,6 +26,9 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect,
     setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
   } = state;
+  const [bookmarks,save]=useState<{run:number;name:string;points:typeof probes}[]>([]);
+  const [name,rename]=useState("");
+  const saved=bookmarks.filter(item=>item.run===run?.id);
   const selectAxis = (i:number) => {
     if(view==="Slice" && options.cross){
       const sections=axes.map((_,k)=>k===axis?sample/1000:options.sections?.[k]??.5);
@@ -93,6 +97,34 @@ export function VolumeAnalysis({ state }: { state: Props }) {
         </>
       )}
     </div></ResultSlot>
+    {viewing && field && result && run && <ResultSlot name="measureTools">
+      <section className="probe-shelf" aria-label="Saved probes">
+        {view!=="Streamlines" && view!=="Deformation" && <button type="button" aria-pressed={placingProbe}
+          onClick={()=>{setPlacingProbe(!placingProbe);selectArea(false);outline(null);traceSegment([])}}>
+          {placingProbe?"Cancel placement":"Place point or draw profile"}
+        </button>}
+        {!!probes.length && <div>
+          <input aria-label="Probe set name" placeholder={"Probe set "+(saved.length+1)} value={name}
+            maxLength={60} onChange={event=>rename(event.target.value)}/>
+          <button type="button" onClick={()=>{
+            save([...bookmarks,{run:run.id,name:name.trim()||"Probe set "+(saved.length+1),points:probes}]);
+            rename("");
+          }}>Save {probes.length} {probes.length===1?"point":"points"}</button>
+        </div>}
+        {saved.map((item,i)=>{
+          const visible=item.points===probes;
+          return <div key={i}>
+            <button type="button" aria-pressed={visible} title={(visible?"Hide ":"Show ")+item.name}
+              onClick={()=>{
+                setPlacingProbe(false);selectArea(false);outline(null);traceSegment([]);
+                setProbes(visible?[]:item.points);
+                openDrawer(visible?"":item.points.length>1?"Profile":"Probes");
+              }}>{item.name} · {item.points.length}</button>
+            <button type="button" aria-label={"Remove "+item.name} onClick={()=>save(bookmarks.filter(entry=>entry!==item))}>×</button>
+          </div>;
+        })}
+      </section>
+    </ResultSlot>}
     {viewing && field && result && run && <MeasurementPanel active={drawer} select={openDrawer}
       panels={{
         Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,

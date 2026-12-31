@@ -780,7 +780,7 @@ export function Profile({ points, r, field, reference, companion }: {
   return (
     <Group name="Last two probes">
       {paired && <button type="button" aria-pressed={residual} onClick={()=>showResidual(!residual)}>Signed difference</button>}
-      <div ref={chart} style={{height:220,minWidth:0}}>
+      <div ref={chart} className="profile-chart" style={{minWidth:0}}>
         <ScientificPlot horizontal="Distance (µm)" vertical={field.name+" ("+field.unit+")"}
           series={series} cursor={cursor} onSample={sample=>{
             const [a,b]=points.slice(-2);

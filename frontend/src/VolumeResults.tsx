@@ -58,11 +58,21 @@ export function VolumeResults({ state }: { state: Props }) {
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
             <ResultsPanel>
-            {field && view!=="Wavefield" && <ResultSlot name="overview"><FieldReadout field={field} min={min} max={max} locate={state.locateExtreme}
+            {runs.length>1 && <ResultSlot name="field">
+              <label className="plot-field"><span>Solution</span>
+                <select aria-label="Active solution" value={run.id} onChange={event=>{
+                  const next=runs.find(item=>item.id===Number(event.target.value));
+                  if(next)displayRun(next);
+                }}>
+                  {runs.map(item=><option key={item.id} value={item.id}>Run {item.id} · {item.time}</option>)}
+                </select>
+              </label>
+            </ResultSlot>}
+            {field && view!=="Wavefield" && <><ResultSlot name="overview"><FieldReadout field={field} min={min} max={max} locate={state.locateExtreme}
               series={field.name===run.data.fields[fieldIndex]?.name ? state.trace?.map(row=>row[0]) : undefined}
               frame={state.frame} probe={state.probes.length?"Probe "+state.probes.length:undefined}
               history={()=>state.openDrawer("Time history")}/>
-              <MeasurementSummary data={run.data} field={field}/></ResultSlot>}
+              </ResultSlot><ResultSlot name="measure"><MeasurementSummary data={run.data} field={field}/></ResultSlot></>}
             {view==="Wavefield" && state.components.length ? (
               <WavefieldControls model={run.project} key={run.id} components={state.components} tem={state.tem} options={state.options}
                 configure={state.configure} strengthAvailable={!!state.waveRows}

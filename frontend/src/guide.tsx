@@ -58,6 +58,7 @@ export function equationRows(model: Project | Volume) {
         ? model.physics.electric === "current"
         : model.physics === "current" || model.physics === "joule";
     const electrostatic = model.format === 2 ? model.physics.electric === "static" : model.physics === "static";
+    const composition = model.format === 2 ? model.composition : undefined;
     const absorption = model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined;
     const feedback = model.format === 3 && absorption ? model.opticalFeedback : undefined;
     const heat =
@@ -78,8 +79,9 @@ export function equationRows(model: Project | Volume) {
       const response =
         model.format === 2
           ? [
+              ...composition?.laws.map((law,i)=>law.indexGain && "u"+(i+1)) ?? [],
               heat && model.coupling?.thermal !== false && "T",
-              (electrostatic || current) && model.coupling?.pockels !== false && "Eₛ",
+              !composition && (electrostatic || current) && model.coupling?.pockels !== false && "Eₛ",
             ].filter(Boolean)
           : feedback ? (feedback.expansion === undefined ? ["T"] : ["T", "∇·u"]) : [];
       const permittivity = response.length ? "εᵣ(" + response.join(", ") + ")" : "εᵣ";
@@ -90,7 +92,14 @@ export function equationRows(model: Project | Volume) {
       ]);
     }
     if (heat)
-      rows.push(["heat", "Heat transfer", (model.transient && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "")]);
+      rows.push(["heat", "Heat transfer", ((model.transient || composition?.duration) && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "") +
+        (composition ? " + Qabs" + composition.laws.map((law,i)=>law.returnGain ? " + b"+(i+1)+"u"+(i+1) : "").join("") : "")]);
+    if (composition) {
+      if (composition.mechanics) rows.push(["equations", "Plane strain", "∇·σ = 0, εzz = 0, εₜₕ = α(T − T₀)I"]);
+      if (composition.motion !== "fixed") rows.push(["equations", "Optical geometry", "x = X + d"]);
+      composition.laws.forEach((_,i)=>rows.push(["equations", "Auxiliary field u"+(i+1),
+        (composition.duration ? "C ∂u/∂t " : "") + "−∇·(k∇u) + r u = S + g ΔT"]));
+    }
     if (model.format===3 && heat && (absorption ? feedback?.expansion !== undefined : model.structural))
       rows.push(["equations", "Thermal expansion", "∇·σ = 0, εₜₕ = α(T − T₀)I"]);
     if (feedback) rows.push(["equations", "Index shift", feedback.expansion === undefined ? "Δn = (dn/dT) ΔT" : "Δn = (dn/dT) ΔT + p ∇·u"]);

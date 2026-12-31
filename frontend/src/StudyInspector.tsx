@@ -1,4 +1,5 @@
-import { useMemo, useState, type PointerEvent } from "react";
+import { useMemo, type PointerEvent } from "react";
+import { assessment } from "./studySelection";
 import { InspectorCard } from "./InspectorCard";
 import { Tradeoffs } from "./Tradeoffs";
 import { numeric } from "./model";
@@ -17,6 +18,17 @@ type Navigation = {
 };
 
 type Props = Navigation & {
+  baseline?: number;
+  setBaseline:(index?:number)=>void;
+  checkSample:()=>void;
+  batchCheck? :()=>void;
+  selectedCount:number;
+  tracking:React.ReactNode;
+  verification?:Readings;
+  tolerance:number;
+  setTolerance:(n:number)=>void;
+  resize:React.ReactNode;
+  hidden:boolean;
   axes: Axis[];
   plan: Plan;
   point: Readings;
@@ -31,13 +43,17 @@ type Props = Navigation & {
 };
 
 export function StudyInspector({
-  axes, plan, point, move, labels, label, execution, progress, warning, error, issue, ...navigation
+  axes, plan, point, move, labels, label, execution, progress, warning, error, issue, baseline, setBaseline, checkSample, batchCheck, selectedCount, tracking, verification, tolerance, setTolerance, resize, hidden, ...navigation
 }: Props) {
   const { rows, index, pick, pause, busy } = navigation;
-  const [baseline, pin] = useState<Sample>();
-  const reference = baseline ? rows.indexOf(baseline) : -1;
+  const reference = baseline??-1;
+  const row=rows[index];
+  const checks=row&&assessment(plan,row);
+  const mesh=verification??row?.metrics;
   return (
-    <aside className="study-inspector">
+    <aside className="study-inspector" hidden={hidden}>
+      {resize}
+      {row&&<div className="sample-strip"><strong>Sample {index+1}</strong><small>of {rows.length}</small></div>}
       <InspectorCard title="Parameters" tone="field">
         {axes.map((axis, i) => {
           const range = plan.axes[i];
@@ -85,7 +101,7 @@ export function StudyInspector({
       </InspectorCard>
       <InspectorCard title="Measurements" tone="measurement">
         {rows.length > 1 && !busy && (
-          <button aria-pressed={reference >= 0} onClick={() => pin(reference >= 0 ? undefined : rows[index])}>
+          <button aria-pressed={reference >= 0} onClick={() => setBaseline(reference >= 0 ? undefined : index)}>
             {reference >= 0 ? "Clear baseline · sample " + (reference + 1) : "Use sample " + (index + 1) + " as baseline"}
           </button>
         )}
@@ -93,6 +109,25 @@ export function StudyInspector({
           <SampleTrend key={key} metric={key} title={label(key)} reference={reference} {...navigation} />
         ))}
       </InspectorCard>
+      {row&&<InspectorCard title="Verification" tone="measurement">
+        {([["Numerical checks",checks.numerical],["Design limits",checks.feasible],
+          ["Mesh sensitivity",verification?mesh["Mesh check"]===1?true:mesh["Mesh check"]===0?false:undefined:checks.mesh]] as const).map(([label,state])=>
+          <div className="lab-status" key={label}><span>{label}</span><b data-pass={state}>{state===undefined?"Unchecked":state?"Passed":"Failed"}</b></div>)}
+        {row.evidence&&<details><summary>Residuals and limits</summary>{Object.entries(row.evidence.verification.checks).map(([k,v])=>
+          <div key={k} className="lab-status"><span>{k}</span><span>{numeric(v.value,4)} / {numeric(v.limit,4)}</span></div>)}</details>}
+        {Number.isFinite(mesh["Mesh change (%)"])&&<small>Last mesh change · {numeric(mesh["Mesh change (%)"],4)}%</small>}
+        {verification&&<p>Local check at {verification["Tolerance (%)"]}% · {verification["Mesh check"]===-1?"inconclusive":numeric(verification["Refined reading"],6)+" refined"} · original readings retained</p>}
+        {plan.source.format!=="preset"&&!["Mesh convergence","Topology optimization","Port optimization"].includes(plan.method)&&!!plan.metric&&<>
+          <label>Mesh tolerance (%)
+            <input aria-label="Mesh tolerance (%)" type="number" min={0} step="any" value={Number.isFinite(tolerance)?tolerance:""}
+              onChange={e=>setTolerance(e.target.valueAsNumber)}/></label>
+          <button disabled={busy||!!progress||!Number.isFinite(tolerance)||tolerance<0} onClick={checkSample}>Verify sample #{index+1}</button>
+          {batchCheck&&<button disabled={busy||!!progress||!Number.isFinite(tolerance)||tolerance<0} onClick={batchCheck}>Verify selection · {selectedCount} samples</button>}
+          <small>Up to two finer solves per sample. This check stays separate from the run.</small>
+        </>}
+        {row.evidence&&<p>{numeric(row.evidence.profile.executionMs,4)} ms · {row.evidence.profile.elements.toLocaleString()} elements</p>}
+      </InspectorCard>}
+      {tracking}
       {rows.length > 1 && !busy && !progress && (
         <Tradeoffs key={execution?.id ?? plan.metric} rows={rows} plan={plan} axes={axes} pick={pick} label={label} />
       )}

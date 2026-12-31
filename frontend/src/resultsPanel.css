@@ -11,7 +11,7 @@
 .result-inspector [role=tablist] button[aria-selected=true] {border-color:var(--blue);color:var(--blue);font-weight:600}
 .result-inspector>[role=tabpanel]:not([hidden]) {overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 14px 24px;flex:1;scrollbar-width:thin}
 .result-inspector [hidden], .result-inspector .plot-trigger, .result-inspector #plot-settings .studio-plot-heading {display:none!important}
-.result-inspector .result-display:has(.view-choices)::before {content:"Display";display:block;font-weight:600;margin-bottom:9px}
+.result-inspector .result-display:has(.view-choices)::before {content:"Plot type";display:block;font-weight:600;margin-bottom:9px}
 .result-inspector .result-display .result-modes {display:grid;position:static;width:auto;max-width:none;transform:none;padding:0;background:none;box-shadow:none;border:0;gap:7px;margin:0 0 12px;overflow:visible}
 .result-inspector .result-display .view-choices[role=group] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:none;padding:0}
 .result-inspector .result-display .view-choices[role=group] button,.result-inspector .overlays button {
@@ -45,7 +45,7 @@
 .result-inspector .result-compare label {display:flex;justify-content:space-between;align-items:center;gap:6px;margin:10px 0}
 .result-inspector .result-compare select {max-width:60%}
 body .studio-inspector .result-inspector>header {display:block;height:auto;flex:none;position:static;line-height:1.4;padding:13px 14px 0}
-.result-inspector .result-display .view-choices button:last-child:nth-child(odd) {grid-column:1/-1}
+
 .result-inspector .result-display .view-choices button:only-child {grid-column:auto}
 .result-inspector .lab-tools {display:flex;flex-wrap:wrap;gap:6px;max-width:100%;height:auto;position:static;transform:none;padding:6px 0}
 .result-inspector .result-files>div:not([hidden]) {display:grid;gap:7px}
@@ -109,3 +109,29 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
   .float-host .drawer-body:has(.region-summary),.float-host .drawer-bar {padding-inline:10px}
   .float-host:has(.region-summary) .viewport-tools[data-floating] {--viewport-top:5px}
 }
+
+.result-inspector .result-display .view-choices[role=group] {
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; width:100%;
+}
+.result-inspector .result-display .view-choices[role=group] button {
+  flex-direction:column;justify-content:center;align-items:center;
+  height:auto;min-height:62px;padding:8px 2px;gap:6px;white-space:normal;
+  font-size:11px;line-height:1.2;text-align:center;overflow-wrap:anywhere;
+}
+.result-inspector .result-display .view-choices[role=group] button svg {width:22px;height:22px;stroke-width:1.65}
+.result-inspector .result-display .view-choices[role=group] button:nth-child(3n+1):last-child {grid-column:1/-1;flex-direction:row;min-height:40px}
+#root .result-inspector .plot-field {display:grid;gap:7px;margin:0 0 14px;font-weight:600}
+.plot-field > span {display:flex;justify-content:space-between;align-items:center}
+.plot-field small {font-size:11px;font-weight:400;color:var(--mute)}
+#root .result-inspector .plot-field select {max-width:100%;width:100%;min-width:0;height:36px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.chart-grip {height:10px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+.chart-grip::before {content:"";width:48px;height:3px;border-radius:4px;background:var(--line)}
+.chart-grip:is(:hover,:focus-visible)::before {background:var(--blue)}
+.profile-chart {height:220px}
+.results-drawer:has(.chart-grip) .drawer-body:has(.profile-chart) {container-type:size}
+.results-drawer:has(.chart-grip) .drawer-body .profile-chart {height:max(140px,calc(100cqh - 62px))}
+.probe-shelf {display:grid;gap:6px;margin-bottom:12px}
+.probe-shelf > div {display:flex;align-items:center;gap:5px}
+.probe-shelf :is(input,button) {min-width:0;padding:7px;border-radius:6px;background:var(--area);border:1px solid var(--line);color:var(--ink)}
+.probe-shelf input,.probe-shelf button:first-child {flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.probe-shelf button[aria-pressed=true] {border-color:var(--blue);color:var(--blue)}

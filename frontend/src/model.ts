@@ -6,7 +6,17 @@ export type Kind = "rectangle" | "ellipse" | "circle" | "polygon";
 export type Tool = Kind | "select" | "pan";
 export type View = "design" | "mesh" | "result";
 export type Selection = number | "domain" | "physics" | "boundary" | "study" | "mesh" | "result" | "sweep";
+export const auxiliaryDefaults={unit:"K",domain:"",k:1,capacity:2e6,reaction:1e10,source:0,drive:1e10,returnGain:0,indexGain:0,substeps:1,refine:false};
+export const compositionDefaults={
+  power:.01,bath:293.15,mechanics:false,motion:"fixed",clamp:"y_min",transfer:"conservative",
+  heatRefine:false,solidRefine:false,method:"anderson",tolerance:1e-6,iterations:40,relaxation:1,retry:true,
+  duration:0,steps:10,heatSteps:1,laws:[] as (typeof auxiliaryDefaults)[]
+};
 export type Material = {
+  young?: number;
+  poisson?: number;
+  expansion?: number;
+  conversion?: number;
   spectrum?: import("./spectra").Spectrum;
   alpha?: number;
   capacity?: number;
@@ -50,6 +60,7 @@ export const studyDefaults = {
 };
 export type Recipe = typeof studyDefaults & {dualGrid?:boolean};
 export type Project = {
+  composition?:typeof compositionDefaults;
   analysis?: Analysis;
   workbench?: Recipe;
   flow?: typeof channelDefaults;
@@ -81,6 +92,7 @@ export type Project = {
 };
 export type SearchRow = {input:number;value:number;limit?:number;ok:boolean};
 export type Result = {
+  coupled?: {counts:Record<string,number>;opticalCells:number;retries:number;history:Record<string,number>[][];displacementNm?:Point[];steps:{timeNs:number;neff:number;peak:number;absorbed:number}[]};
   searchRows?:SearchRow[];
   reading?:[string,number];
   resolution?: number;
@@ -88,7 +100,7 @@ export type Result = {
   triangleLimit?: number;
   layerMesh?: { shape: [number, number]; minNm: number; maxNm: number };
   opticalOrders?: number[];
-  opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds: number };
+  opticalBudget?: { availableMiB: number; fallback: boolean; limitMiB: number; estimatedMiB: number; seconds?: number };
   volumeCounts?: {nodes:number; tetrahedra:number};
   channel?: {sheath?:[number,number,number][][];diameters?:number[];z?:number[][];release?:number[];detector?:number;events?:number[][];positions?:Point[][];stops?:(number|null)[];exits?:(number|null)[];frames:Result["fields"][];last:number;duration:number};
   tracking?: {confidence:number[]; degenerate:boolean[]};
@@ -296,7 +308,8 @@ export function supportsTime(p: Project) {
 }
 export function parse(doc: Project) {
   const scalar = (m: Material) => {
-    const { model, loss, tensor, capacity, spectrum, alpha, ...plain } = m;
+    const { model, loss, tensor, capacity, spectrum, alpha, young,poisson,expansion,conversion,...plain } = m;
+    for(const v of [young,poisson,expansion,conversion]) if(v!==undefined) validate(v,0);
     if (spectrum !== undefined && (!spectrum || model || tensor)) throw Error("Choose one optical model.");
     if (alpha !== undefined && (!Number.isFinite(alpha) || Math.abs(alpha)>1)) throw Error("Invalid resistivity slope.");
     if (capacity !== undefined && (!Number.isFinite(capacity) || capacity < 1)) throw Error("Invalid heat capacity.");
@@ -322,7 +335,17 @@ export function parse(doc: Project) {
       throw Error("Invalid workbench study.");
   }
   validateAnalysis(doc.analysis, 2);
-  const { analysis, workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  const { composition, analysis, workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  if(composition!==undefined) {
+    validate(composition,compositionDefaults);
+    if(composition.laws.length>4 || !["fixed","move","remesh"].includes(composition.motion) ||
+       !["conservative","interpolate"].includes(composition.transfer) ||
+       !["anderson","segregated","newton_krylov"].includes(composition.method)) throw Error("Invalid coupled solver.");
+    for(const law of composition.laws) {
+      validate(law,auxiliaryDefaults);
+      if(law.unit!=="K") throw Error("Invalid auxiliary field unit.");
+    }
+  }
   if (layerGrading !== undefined) {
     validate(layerGrading, {growth: 1, layers: 1});
     if (layerGrading.growth < 1 || layerGrading.growth > 2 || !Number.isInteger(layerGrading.layers) ||

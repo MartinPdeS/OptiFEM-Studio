@@ -230,6 +230,17 @@ body #plot-settings input[type=checkbox]:disabled {opacity:.45;cursor:default}
 #plot-settings .studio-field-settings details summary {color:var(--ink);font-weight:600;cursor:pointer;padding:9px 0;font-size:12px}
 #plot-settings .studio-field-settings summary::marker {color:var(--blue)}
 #plot-settings .studio-field-settings .field-objects summary {color:var(--mute);font-weight:400;padding:3px 0}
+#plot-settings .studio-field-settings .plot-layer-toggle > span {display:flex;gap:7px;align-items:center}
+#plot-settings .studio-field-settings .plot-layer-toggle svg {color:var(--mute);flex:none}
+#plot-settings .studio-field-settings .plot-layer-toggle:has(input:checked) svg {color:var(--blue)}
+#plot-settings .studio-field-settings .plot-layers input[type=range] {width:40%;min-width:50px}
+#plot-settings .studio-field-settings .plot-bookmarks {display:flex;gap:6px;padding:12px 0}
+#plot-settings .studio-field-settings .plot-bookmarks button {flex:1;background:var(--area);border:1px solid var(--line);border-radius:6px;padding:8px 3px;color:var(--ink);font-size:12px}
+#plot-settings .studio-field-settings .plot-bookmarks button:disabled {opacity:.45}
+#plot-settings .studio-field-settings .plot-bookmarks button:enabled:hover {border-color:var(--blue)}
+
+.plane-controls .plane-distance,.studio-mesh-section .plane-distance {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.plane-distance input[type=number] {width:86px;min-width:0;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
 #plot-settings .field-objects label {padding-top:7px}
 #plot-settings .field-visual:has(>.viewport-appearance:empty) {display:none}
 #plot-settings .studio-field-settings .viewport-appearance {margin:1px 0 11px}

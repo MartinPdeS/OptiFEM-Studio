@@ -1,4 +1,5 @@
 import { triangleArea, type Point, type Result } from "./model";
+import type { Finding } from "./checks";
 import type { VolumeResult, Vec } from "./solid";
 import { cellAt } from "./planarIndex";
 import { locate, meshFaces } from "./tetra";
@@ -141,7 +142,11 @@ export function compareModes(data: Result, a: number, b: number, label: number, 
   };
 }
 
-export function auditRun(data: Solution, findings = 0, plan?: import("./model").Project["workbench"]) {
+export function auditRun(data: Solution, issues: number | readonly Finding[] = 0, plan?: import("./model").Project["workbench"]) {
+  // Quality and convergence have dedicated rows. Do not count their editor messages twice.
+  const editor = typeof issues==="number" ? [] : issues.filter(w=>!w.refinement && !w.meshQuality && w.severity!=="Tip");
+  const findings = typeof issues==="number" ? issues : editor.length;
+  const meshWarnings = editor.filter(w=>w.mode==="Mesh" && w.severity==="Warning").length;
   const quality = "volumes" in data ? data.ratios : data.quality;
   const fields = data.fields.map((field) => ({
     name: field.name,
@@ -152,6 +157,7 @@ export function auditRun(data: Solution, findings = 0, plan?: import("./model").
       field.values.every(Number.isFinite),
   }));
   const poor = quality.reduce((n, q) => n + Number(!Number.isFinite(q) || q < limits.poorQuality), 0);
+  const validQuality = quality.length===data.cells.length && data.cells.length>0 && quality.every(q=>Number.isFinite(q) && q>0);
   const assessment = assessSolution(data, findings, plan);
   // Merge the engine limit with the corresponding Studio check. Preserve a failure from either.
   const numerical = new Map(assessment.checks.map(check=>[check.label,check]));
@@ -178,17 +184,33 @@ export function auditRun(data: Solution, findings = 0, plan?: import("./model").
     {
       label: "Elements below " + limits.poorQuality,
       value: poor + " / " + data.cells.length,
-      pass: !!data.cells.length && !poor && quality.length === data.cells.length,
+      pass: validQuality && !poor,
     },
     ...numerical.values(),
   ];
+  // Keep the strict audit for exports. A mesh advisory is different from a
+  // failed solver, invalid field, missing quality data or editor error.
+  const failed = checks.filter(c=>!c.pass && !c.label.startsWith("Refinement ·"));
+  const onlyMeshWarnings = failed.length>0 && failed.every(c=>
+    c.label==="Editor findings" ? meshWarnings===findings : c.label.startsWith("Elements below ") && validQuality);
+  const status = failed.length ? "Review" : assessment.status;
+  const meshCheck = checks.find(c=>c.label.startsWith("Refinement ·"));
+  let displayStatus = status;
+  if (onlyMeshWarnings) {
+    displayStatus = meshCheck?.pass ? "Converged with warnings" : "Mesh warning";
+    if (meshCheck && !meshCheck.pass) {
+      displayStatus = data.refinement!.history.length<3 ? "Inconclusive" : "Refine";
+    }
+  }
   return {
     ...assessment,
     checks,
     fields,
-    status: checks.some((c) => !c.pass && !c.label.startsWith("Refinement ·")) ? "Review" : assessment.status,
+    status,
+    displayStatus,
     engine: data.engine,
     refinement: data.refinement,
+    poorElements: poor,
     points: data.points.length,
     elements: data.cells.length,
   };

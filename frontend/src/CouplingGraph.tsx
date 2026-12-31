@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { InspectorCard } from "./InspectorCard";
 import { ResistivitySlope } from "./controls";
-import type { Project } from "./model";
+import { compositionDefaults, type Project } from "./model";
 import { fittedDomain, type Volume } from "./solid";
 
 function toggleLink(d: Project, key: "joule"|"thermal"|"pockels", enabled: boolean) {
@@ -49,6 +49,21 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
     }
     if (optical && heat) edges.push({from:"Heat",to:"Modes",quantity:"Thermo-optic effect · dn/dT",
       active:m.coupling?.thermal!==false,toggle:()=>edit(d=>toggleLink(d,"thermal",m.coupling?.thermal===false))});
+    if (optical && heat && electric!=="static" && !m.bend && !m.bc.left && !m.bc.bottom && m.workbench?.kind!=="ports") {
+      const c=m.composition;
+      edges.push({from:"Modes",to:"Heat",quantity:"Absorption · W/m³",active:!!c,toggle:()=>edit(d=>{
+        if(c) delete d.composition;
+        else d.composition=structuredClone(compositionDefaults);
+      })});
+      if(c) {
+        edges.push({from:"Heat",to:"Mechanics",quantity:"Thermal expansion · 1/K",active:c.mechanics,toggle:()=>edit(d=>{
+          d.composition!.mechanics=!c.mechanics;
+          if(c.mechanics) d.composition!.motion="fixed";
+        })});
+        if(c.mechanics)edges.push({from:"Mechanics",to:"Modes",quantity:"Deformed geometry · m",active:c.motion!=="fixed",
+          toggle:()=>edit(d=>{d.composition!.motion=c.motion==="fixed"?"move":"fixed"})});
+      }
+    }
     if (optical && electric!=="off") edges.push({from:"Electric",to:"Modes",quantity:"Pockels · V/m",
       active:m.coupling?.pockels!==false,toggle:()=>edit(d=>toggleLink(d,"pockels",m.coupling?.pockels===false))});
   } else {
@@ -103,6 +118,7 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
         const property=active==="Heat" ? "k · "+mat.k+" W/(m·K)" :
           active==="Current" || active==="AC" ? "σ · "+mat.sigma+" S/m" :
           active==="Electric" ? "εᵣ · "+mat.eps :
+          active==="Mechanics" ? "E · "+(("young" in mat ? mat.young : undefined) ?? 70)+" GPa" :
           active==="Elasticity" ? "Edit material" : "n · "+mat.n;
         return <button key={item} title={"Open "+name+" in Materials"} onClick={()=>props.inspect(item)}
           onPointerEnter={event=>event.currentTarget.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview",{detail:[item]}))}

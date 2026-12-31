@@ -50,7 +50,7 @@ import { regionStats, sliceIntegral, probeTriangle } from "./inspection";
 import { fieldRange, companionVector } from "./fieldScale";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import type { Crop } from "./tetra";
-import { Inspector, type InspectorPage } from "./inspector";
+import { Inspector, useVerificationDock, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
 import { Dock, useActivityQueue } from "./studies";
 import { StudioBar, useDesktop } from "./StudioBar";
@@ -1310,6 +1310,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
     present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
+  const verification = useVerificationDock(mode==="Results", !!inspectorData?.fields.length, () => {
+    if (mode!=="Results") go("Results");
+    toggleLeft(true,"Results");
+  });
   function snapshot(){
     const pose=rig.pose;
     return {
@@ -1484,11 +1488,11 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         }}
       />
       <div className="studio-body">
-      <Modes reveal={next=>toggleLeft(true,next)} verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
+      <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();toggleLeft(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
         <StudyEntry book={book} seriesActive={mode === "Series"}
           openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
           busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
-          <Inspector
+          <Inspector dock={verification}
           locate={jump}
           runId={run?.id}
           earlier={!!run && !!runLabels[runs.indexOf(run)]?.stale}
@@ -1566,7 +1570,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           <VolumeMeshingStudy state={panels.VolumeMeshingStudy} />
           <VolumeResults state={panels.VolumeResults} />
         </aside>
+          <div className="verification-slot" ref={verification.attachSidebar}/>
         </StudioInspector>
+        <div className="convergence-slot" ref={verification.attachDrawer}/>
         <ScientificViewport className="v-center"
           tools={<VolumeTools state={panels.VolumeTools}/>}
           scene={<VolumeCanvas state={panels.VolumeCanvas}/>}

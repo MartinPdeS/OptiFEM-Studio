@@ -1,3 +1,4 @@
+import { ResultSlot } from "./ResultsPanel";
 import { InspectorCard } from "./InspectorCard";
 import studyLimits from "../../optifem_studio/limits.json";
 import { stages } from "./engineering";
@@ -204,11 +205,21 @@ function Medium({ mat, project, change }: { mat: Material; project: Project; cha
       {heat && (
         <Group name="Thermal properties">
           {value("k", "Thermal k", "W/m/K")}
-          {project.transient && value("capacity", "Heat capacity", "J/m³/K")}
+          {(project.transient || project.composition?.duration!==undefined && project.composition.duration>0) && value("capacity", "Heat capacity", "J/m³/K")}
           {value("q", "Heat source", "W/m³")}
           {optical && value("dn", "dn/dT", "1/K")}
         </Group>
       )}
+      {project.composition && <Group name="Coupled properties">
+        <NumberBox label="Heat conversion" min={0} max={1} value={mat.conversion??1}
+          help="Fraction of absorbed power deposited as heat here. Zero excludes the region from optical heat deposition."
+          onChange={conversion=>change({conversion})}/>
+        {project.composition.mechanics && <>
+          <NumberBox label="Young modulus" unit="GPa" min={.000001} max={1e5} value={mat.young??70} onChange={young=>change({young})}/>
+          <NumberBox label="Poisson ratio" min={-.99} max={.499} value={mat.poisson??.2} onChange={poisson=>change({poisson})}/>
+          <NumberBox label="Thermal expansion" unit="µ/K" fixedUnit min={-1e5} max={1e5} value={mat.expansion??12} onChange={expansion=>change({expansion})}/>
+        </>}
+      </Group>}
       {!heat && !optical && electric === "off" && <p>Choose physics to see its material properties.</p>}
     </>
   );
@@ -585,9 +596,9 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               <div className="metric" data-help="Estimated peak memory per job, including room for the solver and field data.">
                 Estimated RAM <b>{budget.estimatedMiB.toLocaleString("en-US")} / {budget.limitMiB.toLocaleString("en-US")} MiB</b>
               </div>
-              <div className="metric" data-help="Approximate single-thread optical solve time based on a silicon strip benchmark. Geometry, convergence and hardware affect runtime.">
+              {budget.seconds != null && <div className="metric" data-help="Approximate single-thread optical solve time based on a silicon strip benchmark. Geometry, convergence and hardware affect runtime.">
                 Estimated solve <b>{budget.seconds < 1 ? "<1 s" : budget.seconds < 60 ? Math.round(budget.seconds) + " s" : numeric(budget.seconds / 60, 2) + " min"}</b>
-              </div>
+              </div>}
               <div className="metric">Triangle budget <b>{result?.triangleLimit?.toLocaleString("en-US")}</b></div>
               {budget.estimatedMiB >= budget.limitMiB * 0.85 && <p role="status">Near the memory budget. Close other jobs before solving.</p>}
               {budget.fallback && <p>RAM unavailable. Assuming 2 GiB.</p>}
@@ -620,7 +631,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               value={study.wavelength}
               onChange={(v) => edit((d) => (d.study.wavelength = v))}
             />
-            <Check
+            {!p.composition && <Check
               label="Bent guide with PML"
               help="The bend faces +X. Vary the domain size and absorbing layer (PML) thickness to check attenuation."
               value={!!p.bend}
@@ -630,7 +641,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
                   else delete d.bend;
                 })
               }
-            />
+            />}
             {p.bend && (
               <>
                 <NumberBox
@@ -773,7 +784,21 @@ export function ResultFields({
     revealRow(box, active);
   }, [index, run, workflow, term]);
   return (
-    <InspectorCard className="result-fields" tone="field" title={links.length ? "Field display" : fields.length === 1 ? "Field" : "Fields"} status={"Run " + run}>
+    <>
+    <ResultSlot name="field">
+      <label className="plot-field">
+        <span>Field <small>Run {run}</small></span>
+        <select aria-label={label} value={options.find(option=>option.active)?.index??index}
+          onChange={event=>{toggle(false);search("");select(Number(event.target.value))}}>
+          {!options.some(option=>option.active||option.index===index)&&<option value={index}>{field.name}</option>}
+          {options.map(option=><option key={option.index} value={option.index}>
+            {option.label}{fields[option.index].unit && option.label===fields[option.index].name?" · "+fields[option.index].unit:""}
+          </option>)}
+        </select>
+      </label>
+      {optics.panel}
+    </ResultSlot>
+    {(links.length>0 || searchable) && <InspectorCard expanded={false} className="result-fields" tone="field" title={links.length ? "Fields and coupling" : "Browse fields"} status={options.length}>
       {links.length > 0 && <span className="path-choice">
           <button aria-pressed={!workflow} onClick={()=>toggle(false)}>Fields</button>
           <button aria-pressed={workflow} onClick={()=>toggle(true)} data-help="Inspect the fields passed between physics models in this run.">Coupling</button>
@@ -831,8 +856,9 @@ export function ResultFields({
           );
         })}
       </div>}
-      {optics.panel}</>}
+      </>}
       {workflow && !links.some(link=>link.index===index) && <strong>{field.name}</strong>}
+      </InspectorCard>}
       {field.name !== fields[index]?.name && field.name !== optics.field?.name && (
         <strong className="difference-name">
           {field.name} · {field.unit}
@@ -842,7 +868,7 @@ export function ResultFields({
         Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
       </small>}
       {temperature && min<0 && <p className="reading" role="alert">Below absolute zero. Check temperature units, sources and boundary conditions.</p>}
-    </InspectorCard>
+    </>
   );
 }
 

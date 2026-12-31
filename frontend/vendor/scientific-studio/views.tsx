@@ -1,5 +1,5 @@
 import { useEffect, useState, useId, useRef, type ReactNode } from "react";
-import { PanelLeft, Maximize, Minimize, PanelsTopLeft, X } from "lucide-react";
+import { Eye, EyeOff, PanelLeft, Maximize, Minimize, PanelsTopLeft, X } from "lucide-react";
 import { createPortal } from "react-dom";
 
 export type ViewLayer = {
@@ -263,8 +263,9 @@ export function LayerControl({label, visible, toggle, opacity, fade, opacityLabe
   opacityLabel?:string; minimum?:number; maximum?:number; step?:number; children?:ReactNode;
 }) {
   return <>
-    <label>{label}<input type="checkbox" checked={visible} onChange={event=>toggle(event.target.checked)}/></label>
-    {visible && fade && <label>{opacityLabel ?? label+" opacity"}<input type="range" min={minimum} max={maximum}
+    <label className="plot-layer-toggle"><span>{visible?<Eye size={15} aria-hidden/>:<EyeOff size={15} aria-hidden/>}{label}</span>
+      <input type="checkbox" checked={visible} onChange={event=>toggle(event.target.checked)}/></label>
+    {visible && fade && <label><span>{opacityLabel ?? label+" opacity"} · {Math.round((opacity??1)*100)}%</span><input type="range" min={minimum} max={maximum}
       aria-label={opacityLabel ?? label+" opacity"} step={step} value={opacity} onChange={event=>fade(event.target.valueAsNumber)}/></label>}
     {visible && children}
   </>;

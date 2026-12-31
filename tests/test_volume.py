@@ -435,6 +435,7 @@ def test_adaptive_budget_retry(volume, monkeypatch):
     out = refine_study(project=volume, quantity="Joule power (W)")
     assert out["model"]["grid"] == [9, 7, 4]
     assert out["data"]["refinement"]["reason"] == "Mesh limit reached"
+    assert out["data"]["refinement"]["stopDetail"] == "Exceeded the test mesh budget."
     rows = out["data"]["refinement"]["history"]
     assert len(rows) == 2 and rows[1]["elements"] > rows[0]["elements"]
     assert rows[-1]["value"] == pytest.approx(12e-6, rel=1e-7)

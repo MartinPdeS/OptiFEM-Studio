@@ -417,7 +417,7 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 
 **STEP requirements.** Install the engine's CAD extra in the same
 environment as Studio with
-``python -m pip install "OptiFEM[cad]>=0.39.4,<0.40"``.
+``python -m pip install "OptiFEM[cad]>=0.39.5,<0.40"``.
 
 **Check a STEP assembly.** In the 3D editor, choose **Geometry →
 Assembly → Choose STEP file**. Use trusted, self-contained text

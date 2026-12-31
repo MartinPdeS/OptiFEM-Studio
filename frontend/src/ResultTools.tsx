@@ -2,7 +2,7 @@ import {ResultSlot, useResultsDock} from "./ResultsPanel";
 import { AnalysisTabs } from "../vendor/scientific-studio/components";
 import { fieldRange } from "./fieldScale";
 import { formatQuantity } from "./quantities";
-import { useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
+import { useMemo, useRef, useState, useLayoutEffect, type ReactNode } from "react";
 import { numeric, triangleArea, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
@@ -51,6 +51,8 @@ export function MeasurementPanel({
 }) {
   const visible = Object.keys(panels).filter((key) => panels[key]);
   const docked=useResultsDock();
+  const [height,resize]=useState(270);
+  const drag=useRef(0);
   return (
     <section className="results-drawer">
       {docked ? <>
@@ -58,11 +60,24 @@ export function MeasurementPanel({
           {visible.map(name=><button type="button" key={name} aria-expanded={name===active}
             onClick={()=>select(name===active?"":name)}>{name}</button>)}
         </div></ResultSlot>
-        {visible.includes(active) && <div className="drawer-bar"><h3>{active}</h3>
-          <button type="button" aria-label="Collapse results" onClick={()=>select("")}>×</button></div>}
+        {visible.includes(active) && <><div className="chart-grip" role="separator" aria-label="Resize measurements" aria-orientation="horizontal"
+          tabIndex={0} aria-valuemin={120} aria-valuemax={720} aria-valuenow={height}
+          onPointerDown={e=>{
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current=e.clientY+(e.currentTarget.parentElement?.querySelector(".drawer-body")?.clientHeight??height);
+          }}
+          onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))resize(Math.min(720,Math.max(120,drag.current-e.clientY))) }}
+          onDoubleClick={()=>resize(270)}
+          onKeyDown={e=>{
+            if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
+            e.preventDefault();
+            resize(Math.min(720,Math.max(120,height+(e.key==="ArrowUp"?24:-24))));
+          }}/>
+          <div className="drawer-bar"><h3>{active}</h3>
+          <button type="button" aria-label="Collapse results" onClick={()=>select("")}>×</button></div></>}
       </> : <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>}
       {visible.includes(active) && (
-        <div className="drawer-body" key={active}>
+        <div className="drawer-body" key={active} style={docked?{height:"min("+height+"px, 46dvh)",maxHeight:"none"}:undefined}>
           {panels[active]}
         </div>
       )}

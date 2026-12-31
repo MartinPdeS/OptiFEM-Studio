@@ -28,7 +28,7 @@ export function Modes({
   go,
   busy,
   solved,
-  verify,
+  verify, verifying,
   reveal,
   children,
 }: {
@@ -38,10 +38,11 @@ export function Modes({
   busy?: boolean;
   solved: boolean;
   verify?: () => void;
+  verifying?: boolean;
   reveal?: (destination: Mode) => void;
 }) {
   return (
-    <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
+    <WorkspaceNavigation active={verifying || mode==="Series"?"":views[mode].key}
         items={modes.map((name):NavigationItem=>({
           ...views[name], label:modeLabel(name),
           disabled:busy || (name==="Results"&&!solved),
@@ -60,7 +61,7 @@ export function Modes({
           reveal?.(next);
           if (next !== mode) go(next);
         }}>
-      {solved && verify && <button type="button" data-studio-nav="" aria-label="Verification" title="Verification"
+      {solved && verify && <button type="button" data-studio-nav="" data-view="verification" aria-label="Verification" aria-pressed={!!verifying} title="Verification"
         disabled={busy} data-help="Review the solved run, compare meshes and export numerical evidence."
         onClick={()=>{if(mode!=="Results")go("Results");verify()}}>
         <ShieldCheck className="icon" size={17}/><span>Verification</span>

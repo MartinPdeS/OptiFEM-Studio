@@ -80,7 +80,7 @@ export function StudyOverview({model,preview,findings,review,mesh,metric,target,
     {preview && <button className="overview-link" type="button" disabled={busy} onClick={()=>download(JSON.stringify({
       model, elements:count, unknowns, estimatedMiB:memory, budgetMiB:budget, peakBytes:volume?.peakBytes,
       method, timing:timing ?? {seconds,measured:false}, findings, failure, warnings, diagnostics,
-      residuals, newtonHistory:volume?.newtonHistory, failedNewtonHistory:volume?.failedNewtonHistory,
+      coupled:section?.coupled, residuals, newtonHistory:volume?.newtonHistory, failedNewtonHistory:volume?.failedNewtonHistory,
       refinement:target ? {metric,targetPercent:target} : undefined
     },null,2),model.name+"-solver.json")}>Export solver report</button>}
   </section>;

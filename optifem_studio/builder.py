@@ -394,6 +394,20 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
             )
     result["quality"] = output_samples(quality)
     result["seconds"] = perf_counter() - start
+    if "composition" in project:
+        from .composition import compose_section
+
+        compose_section(
+            project=project,
+            section=section,
+            sources=sources,
+            result=result,
+            budget=budget,
+            progress=progress,
+            solve=solve,
+        )
+        result["seconds"] = perf_counter() - start
+        return result
     if not solve:
         return result
     if "analysis" in project:
