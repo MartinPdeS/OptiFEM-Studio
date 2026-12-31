@@ -1,13 +1,14 @@
+import { formatQuantity } from "./quantities";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
 import { Drawing } from "./drawing";
 import { Geometry } from "./experiment";
 import { automaticPalette, companionVector, palettes, fieldRange } from "./fieldScale";
-import { numeric, type Project } from "./model";
+import { type Project } from "./model";
 import { SceneView } from "./SceneView";
 import type { Volume } from "./solid";
-import type { StudyData } from "./studyStorage";
+import { resolveStudyView, type StudyData } from "./studyStorage";
 import { checkView, previewModes, type StudyView } from "./studyPlan";
 import { displayField } from "./tetra";
 import { defaultMaximumMarker, volumeFigure } from "./volumeView";
@@ -59,16 +60,12 @@ export function StudyModel({
   const light = document.documentElement.classList.contains("light");
   const fieldMode = view.mode === "Field";
   const mesh = view.mode === "Mesh";
-  const requested = view.field || (!panel && data?.fields[0]?.name) || data?.primaryField;
-  const fieldIndex = requested ? data?.fields.findIndex((f) => f.name === requested) ?? -1 : 0;
-  const field = fieldMode ? data?.fields[fieldIndex] : undefined;
+  const { field, fieldIndex, ready, requested } = resolveStudyView(data, view, !panel);
   const motion=data&&"volumes" in data?data.displacementNm:undefined;
   const vectors=!!(field&&"vectors" in field&&field.vectors);
-  const supported=view.display==="Streamlines"?vectors:view.display==="Deformation"?!!motion:true;
-  const ready = mesh ? !!data : fieldMode ? !!field&&supported : true;
   const section = fieldMode && ["Slice", "Clip"].includes(view.display);
   const figure = useMemo(() => {
-    if (model.format !== 3 || !webgl || !data || !("volumes" in data) || (!mesh && (!field||!supported))) return;
+    if (model.format !== 3 || !webgl || !data || !("volumes" in data) || !ready || (!mesh && !field)) return;
     const scalar = field && displayField(data, data.fields[fieldIndex], "raw");
     return volumeFigure(
       model,
@@ -109,7 +106,7 @@ export function StudyModel({
     view.axis,
     view.position,
     view.display,
-    supported,view.level,
+    ready,view.level,
     view.overlay,
     view.range,sharedRange,
     view.showMax,
@@ -216,7 +213,7 @@ export function StudyModel({
                     onChange={(e) => update({ ...view, position: +e.target.value })}
                   />
                   {model.format === 3 && (
-                    <small>{numeric((view.position - 0.5) * model.size[view.axis], 4)} µm</small>
+                    <small>{formatQuantity((view.position - 0.5) * model.size[view.axis],"µm",4)}</small>
                   )}
                 </>
               )}
@@ -294,7 +291,7 @@ export function StudyModel({
       ) : !ready ? (
         <div className="study-view-empty">
           <strong>{mesh ? "Mesh" : view.field || "Solved field"}</strong>
-          <small>{field&&!supported?"Choose a field compatible with this display.":loading ? "Loading saved sample…" : busy ? "Waiting for results…" :
+          <small>{field ?"Choose a field compatible with this display.":loading ? "Loading saved sample…" : busy ? "Waiting for results…" :
             sample ? "This view was not saved for this sample." :
             preview ? "Preview once to configure this plot, or use the default when you run." :
             "Appears automatically when samples finish."}</small>
@@ -365,10 +362,10 @@ export function StudyModel({
           </div>
           {field && (
             <div className="study-legend">
-              <span>{numeric(low, 5)}</span>
+              <span>{formatQuantity(low,field.unit,5)}</span>
               <i style={{ background: "linear-gradient(90deg," + palettes[palette].join(",") + ")" }} />
               <span>
-                {numeric(high, 5)} {field.unit}
+                {formatQuantity(high,field.unit,5)}
               </span>
             </div>
           )}
@@ -401,6 +398,7 @@ export function StudyModel({
               insert={noop}
               assign={noop}
               editContacts={noop}
+              revealPhysics={noop}
               preview={noop}
               commit={noop}
               menu={noop}

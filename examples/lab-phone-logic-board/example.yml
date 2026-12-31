@@ -1,0 +1,375 @@
+schema_version: 2
+catalog_order: 315
+new: true
+name: Phone logic board
+category: Thermal
+description: Engineering showcase · Find the hotspot among a processor, radio, memory
+  and copper shielding rails.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.82
+      palette: Inferno
+      direction:
+      - 0.36
+      - -0.85
+      - 1.58
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 320.2768577048043
+    tolerance: 3.202768577048043
+model:
+  project_format_version: 3
+  name: Phone logic board
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.6
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1087.5
+    - 0.0
+    - 450.0
+    size_micrometers:
+    - 2625.0
+    - 2625.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Ground plane
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 8850.0
+    - 5850.0
+    - 300.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 360
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 975.0
+    - -1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 100000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2437.5
+    - -1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 200000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3787.5
+    - -1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 300000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3495.0
+    - -1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 975.0
+    - 1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 500000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 6
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2437.5
+    - 1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 600000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 7
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3787.5
+    - 1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 700000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Bank 8
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3495.0
+    - 1305.0
+    - 450.0
+    size_micrometers:
+    - 1125.0
+    - 1560.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rail -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -2527.5
+    - 360.0
+    size_micrometers:
+    - 8250.0
+    - 270.0
+    - 420.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 320
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rail 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 2527.5
+    - 360.0
+    size_micrometers:
+    - 8250.0
+    - 270.0
+    - 420.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 320
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-phone-logic-board
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 315
+  plan:
+    version: 1
+    title: Phone logic board · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.82
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 14904
+    value: 320.1868544857016
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 19152
+    value: 320.2768577048043
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 27360
+    value: 320.4990981218361

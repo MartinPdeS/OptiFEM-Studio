@@ -1,0 +1,335 @@
+schema_version: 2
+catalog_order: 314
+new: true
+name: Formula brake vent sector
+category: Thermal
+description: Engineering showcase · Compare friction heating above alternating vents
+  in an unwrapped rotor sector.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.54
+      palette: Inferno
+      direction:
+      - 0.36
+      - -0.85
+      - 1.58
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 314.72498993383095
+    tolerance: 3.1472498993383096
+model:
+  project_format_version: 3
+  name: Formula brake vent sector
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 47
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 615.0
+    size_micrometers:
+    - 8850.0
+    - 5700.0
+    - 270.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 44
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Air vent 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3780.0
+    - 435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2835.0
+    - -435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1890.0
+    - 435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -945.0
+    - -435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 6
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 945.0
+    - -435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 7
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1890.0
+    - 435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 8
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2835.0
+    - -435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Air vent 9
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3780.0
+    - 435.0
+    - 0.0
+    size_micrometers:
+    - 495.0
+    - 4800.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.03
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-formula-brake-vent-sector
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 314
+  plan:
+    version: 1
+    title: Formula brake vent sector · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.54
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 10584
+    value: 314.71935141911734
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 12096
+    value: 314.72498993383095
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 41040
+    value: 316.06618099727774

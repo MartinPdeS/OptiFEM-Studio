@@ -1,0 +1,272 @@
+schema_version: 2
+catalog_order: 333
+new: true
+name: Three-core buried cable
+category: Electrical
+description: Engineering showcase · Energize two conductors around a passive third
+  inclusion in a common jacket. Static snapshot only.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.52
+      palette: Viridis
+      direction:
+      - 0.27
+      - -0.55
+      - 1.55
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Stored energy (J)
+    expected: 4.8242660599357935e-15
+    tolerance: 4.824266059935794e-17
+model:
+  project_format_version: 3
+  name: Three-core buried cable
+  size_micrometers:
+  - 900
+  - 600
+  - 120
+  grid:
+  - 22
+  - 16
+  - 4
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Jacket
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 560
+    - 560
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 3
+    points: []
+  - name: Screen 0
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 7.654042494670958e-15
+    - 125.0
+    - 0
+    size_micrometers:
+    - 194
+    - 194
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5
+    points: []
+  - name: Anode
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 7.654042494670958e-15
+    - 125.0
+    - 0
+    size_micrometers:
+    - 115
+    - 115
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 16
+    points: []
+  - name: Screen 1
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -108.253175473
+    - -62.5
+    - 0
+    size_micrometers:
+    - 194
+    - 194
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5
+    points: []
+  - name: Cathode
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -108.253175473
+    - -62.5
+    - 0
+    size_micrometers:
+    - 115
+    - 115
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 16
+    points: []
+  - name: Screen 2
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 108.253175473
+    - -62.5
+    - 0
+    size_micrometers:
+    - 194
+    - 194
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5
+    points: []
+  - name: Passive
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 108.253175473
+    - -62.5
+    - 0
+    size_micrometers:
+    - 115
+    - 115
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 16
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Anode
+      surface: true
+    ground:
+      body: Cathode
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+studies:
+- id: lab-three-core-buried-cable
+  hint: Compare stored energy with peak field as the applied voltage increases.
+  order: 333
+  plan:
+    version: 1
+    title: Three-core buried cable · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.25
+      high: 2
+      count: 8
+      spacing: Linear
+    metric: Stored energy (J)
+    monitors:
+    - Peak |Electric field| (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Potential
+        display: Slice
+        axis: 2
+        position: 0.52
+    - kind: Line
+      x: voltage
+      y: Peak |Electric field| (V/m)
+    layout: Grid
+refinement:
+  quantity: Stored energy (J)
+  levels:
+  - grid:
+    - 16
+    - 12
+    - 3
+    cells: 17246
+    value: 4.8284336278847645e-15
+  - grid:
+    - 22
+    - 16
+    - 4
+    cells: 37988
+    value: 4.8242660599357935e-15
+  - grid:
+    - 28
+    - 20
+    - 5
+    cells: 71263
+    value: 4.810872438535568e-15

@@ -1,0 +1,170 @@
+name: Metal beyond yield
+schema_version: 2
+catalog_order: 462
+new: true
+category: Mechanics
+description: Monotone load increments with small-strain J2 plasticity and isotropic
+  hardening. Choose positive hardening and refine the mesh near the clamp.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Plastic strain
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Plastic strain
+      palette: Thermal
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.5
+      - -1
+      - 0.6
+      up: z
+      zoom: 1.2
+      deformation_scale: 8
+validation:
+  finite_fields: true
+  required_fields:
+  - Plastic strain
+  metrics:
+  - name: Equivalent plastic strain (%)
+    expected: 0.11126089501972013
+    tolerance: 0.0011126089501972013
+model:
+  project_format_version: 3
+  name: Metal beyond yield
+  size_micrometers:
+  - 5400
+  - 1800
+  - 300
+  grid:
+  - 18
+  - 8
+  - 2
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Reduced section
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 5400
+    - 1800
+    - 300
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.5
+    - - -0.32
+      - -0.5
+    - - -0.24
+      - -0.46
+    - - -0.18
+      - -0.34
+    - - -0.11
+      - -0.25
+    - - 0.11
+      - -0.25
+    - - 0.18
+      - -0.34
+    - - 0.24
+      - -0.46
+    - - 0.32
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.5
+    - - 0.32
+      - 0.5
+    - - 0.24
+      - 0.46
+    - - 0.18
+      - 0.34
+    - - 0.11
+      - 0.25
+    - - -0.11
+      - 0.25
+    - - -0.18
+      - 0.34
+    - - -0.24
+      - 0.46
+    - - -0.32
+      - 0.5
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 205
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.3
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: 72
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 4
+    freestanding: true
+  analysis:
+    kind: plastic
+    options:
+      yieldMPa: 120
+      hardening: 25
+studies:
+- id: physics-plastic
+  hint: Compare Equivalent plastic strain (%) across eleven settings.
+  plan:
+    version: 1
+    title: Metal beyond yield sweep
+    method: Sweep
+    axes:
+    - key: Initial yield stress
+      low: 110
+      high: 150
+      count: 11
+      spacing: Linear
+    metric: Equivalent plastic strain (%)
+    monitors:
+    - Peak displacement (nm)
+    - Peak stress (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Initial yield stress
+      y: Equivalent plastic strain (%)
+    - kind: Line
+      x: Initial yield stress
+      y: Peak displacement (nm)
+    layout: Grid
+  order: 462

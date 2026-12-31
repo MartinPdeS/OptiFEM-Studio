@@ -6,6 +6,13 @@ Choose **New 3D model** on the home screen or go directly to
 independent. The separate **Surface** option in the cross-section
 editor uses height to display a scalar.
 
+For a fitted hardware example, edit the three **Size** values in
+**Geometry**. Each axis accepts 25–400% of its reference dimension.
+Stretching transforms the existing nodes and preserves patch membership
+and region assignments. Inspect mesh quality after anisotropic scaling.
+The available mesh levels and connectivity are predefined. The motorcycle
+wind tunnel retains its original dimensions.
+
 **Geometry** shows the original solids and their Boolean operations.
 Solids with matching material properties share a base color, even when
 their material records are separate. Selecting a solid highlights just
@@ -112,7 +119,8 @@ The two exchange sources cancel locally. Repeated additions accumulate.
 Check the units of any other terms you supply.
 
 **Direct** solves the assembled system. For steady linear systems with
-two to eight fields, **Segregated** and **Anderson acceleration** reuse a
+two to eight fields, **Segregated**, **Anderson acceleration** and
+**Newton–Krylov** reuse a
 factorization for each individual field. Each field must be solvable with
 the others held fixed. Compare with the direct result. Inspect the
 iteration count, worst normalized update and full coupled residual.
@@ -333,14 +341,14 @@ and field palettes keep their own scales.
    **Isosurface** selects a field level. **Volume** renders a range of
    values. For **Streamlines**, choose a vector quantity and rotate
    the model to inspect paths throughout its volume.
-#. In **Results**, select a field at the top of the sidebar. Open
-   **Plot settings** for sampling and overlays. Drag the colorbar handles
+#. In **Results → Plot**, choose the field, sampling and overlays. Drag the colorbar handles
    to adjust contrast, click a limit to type it, or double-click the bar
    to reset. For **Slice** and **Clip**, drag the double arrow at the left
    of the view to move the cutting plane. On a slice, enable **Isolines**
    and **Label isolines** to read contour values in the displayed field unit.
-   Open **Probes** or **Integrals** below the plot for measurements.
-#. For derived fields such as current density, open **Plot settings**
+   Open **Measure** for **Probes** and **Integrals**. Charts open below
+   the model. Use **Compare** for reference runs and **Export** for files.
+#. For derived fields such as current density, open **Plot**
    and select **Sampling** in **Slice**, **Clip** or **Surface**. **By material** averages incident
    cell samples by volume separately for each region at a vertex.
    **Raw elements** uses the owning tetrahedron's sample without
@@ -447,7 +455,7 @@ half of the z extent. Wide devices can excite modes beyond the TEM model.
 Explore a linked section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Open **Thermal vias**, solve and select **Slice**. Under **Plot settings**
+Open **Thermal vias**, solve and select **Slice**. Under **Plot**
 enable **Linked section** and **Isolines**. The second view draws the same
 cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt-drag on Windows or Linux) to rotate the cut, or use
 **Oblique plane** to enter a normal. **Mesh overlay** outlines the
@@ -455,7 +463,7 @@ intersections of the actual tetrahedra on both views. Choose **Probes → Place 
 and click the flat map to read a value at the corresponding 3D position.
 Moving the section leaves that probe fixed. Temperature surfaces show the
 colorbar without a peak label by default. Enable **Domain maximum** under
-**Plot settings** (or **Panel settings** in a study) to mark the hottest
+**Plot** (or **Panel settings** in a study) to mark the hottest
 point. This point can lie outside the current slice.
 
 **Heat flux lines** adds paths to the temperature slice. Select
@@ -481,8 +489,14 @@ symmetric through the cycle. Select **H** for magnetic components or
 lossless, nondispersive material model. The CSV button exports centroid
 samples. Mesh interpolation can change displayed extrema.
 
-For **Split-ring metamaterial**, the first solve opens **Wavefield** with
-the same scattering lines as the gallery. **Signed field** starts with the electric
+In **Results → Plot → Wavefield**, choose a **Preset** to set up a view.
+For example, **Resonator** selects propagation with a 20% amplitude mask.
+Changing the mask keeps the preset name and marks it **Modified**.
+Use **Reset preset** to restore its settings, or select **Custom** to
+keep the current settings and clear the preset name.
+
+For **Split-ring metamaterial**, the first solve opens **Wavefield**.
+**Signed field** starts with the electric
 component of greatest nodal amplitude. Try **Ez** at **90°** and raise
 **Level** to isolate the stronger lobes. The play button shows the real
 part of the complex component times exp(−iωt). The two surfaces use
@@ -560,7 +574,7 @@ Trace charges and view motion
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 * **Twin bead capacitor**. Solve, choose **Electric field**, then
-  **Streamlines → Plot settings → Trace positive charges**. Enter a mobility
+  **Plot → Streamlines → Trace positive charges**. Enter a mobility
   in m²/(V s). Each tracer follows the interpolated electric field with
   speed equal to mobility times field strength. All seeds share the same
   playback clock. The drift window shows the longest sampled time.
@@ -589,7 +603,7 @@ For potential, probes and slices interpolate nodal values inside the containing 
 It draws triangles through these crossings. Shading helps reveal the shape.
 Every point on the surface represents the same field level.
 
-Open **Plot settings** to change the palette and scale across field views.
+Open **Plot** to change the palette and scale across field views.
 **Auto** picks a palette for each field. An explicit palette stays selected
 when you change fields. Manual color limits carry over between components
 with the same units and reset when the units change.
@@ -602,7 +616,7 @@ enable **Three levels** to compare field thresholds.
 least 28 intervals along each axis. Three.js combines samples along the
 viewing ray. Opacity depends on distance through the model and normalized
 field magnitude. It is a display transfer function, not a measured absorption
-coefficient. The threshold hides lower values. In **Plot settings**, enable
+coefficient. The threshold hides lower values. In **Plot**, enable
 **Oblique plane**. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
@@ -628,7 +642,7 @@ right-drag to pan. Moving a slice or changing a threshold preserves the
 view. The camera animates to the selected axis unless reduced motion
 is enabled on your device.
 
-**Plot settings → Surface range** fits the colors to the sampled boundary of an isolated
+**Plot → Surface range** fits the colors to the sampled boundary of an isolated
 curved solid. Turn it off to compare with the full domain. The inspector
 always shows domain extrema. **Slice** overlays the circular intersection
 of the design sphere and the selected plane. **Mesh** shows the actual
@@ -657,10 +671,12 @@ a factor of 1.4. This disables smoothing to preserve the wall spacing.
 
 For steady scalar CPU studies, the presets request 16 × 12 × 10,
 24 × 18 × 16, 40 × 32 × 26 or 64 × 52 × 48 base intervals. The largest
-request starts at 958,464 tetrahedra before fitting. For eligible steady
-CPU and automatic studies, Studio measures available RAM and reserves
-two thirds for other work. It checks the remaining allowance before
-meshing and during fitting. CPU solves use matrix-free products above
+request starts at 958,464 tetrahedra before fitting. Studio checks **Available RAM share**
+before meshing and during fitting. The default is 40% of currently
+available memory. Increasing it raises the allowance while preserving
+the current mesh. Change the spacing or density to add elements.
+The panel identifies any server or solver cap that takes precedence.
+CPU solves use matrix-free products above
 200,000 elements. Select **Adaptive** to prioritize geometry and flux jumps.
 
 With automatic feature sizing, separated vertical cylinders in heat,
@@ -671,9 +687,9 @@ section. Wall layers and more complex solids use the standard volume
 mesher. During scalar refinement, differences in normal flux across faces
 guide the direction of edge splits. Check convergence of the quantity
 you need even when mesh quality looks good.
-Metal and CUDA allow 24,000 base cells and 200,000 fitted tetrahedra.
-Direct scalar solves, feedback and transient studies keep the 12,000 and
-100,000 limits. The mesh panel compares assembly work with the Medium grid using
+Metal and CUDA use the host RAM budget. GPU memory can still limit a
+solve. Direct scalar plans also check the fitted node count for sparse fill.
+The mesh panel compares assembly work with the Medium grid using
 the tetrahedron count before the solve. This ratio excludes factorization
 and iteration costs. The scalar working memory estimate includes a
 32-byte allowance per retained temperature per node for transient runs. It reserves 128 MiB plus 4 KiB per iterative element or 8 KiB
@@ -924,9 +940,9 @@ transmission to exceed unity. **Automatic** shares its solver plan with the engi
 Narrow layered guides with 8,000–40,000 tetrahedra, at least 32
 equally populated z planes of up to 100 vertices and no skipped layers
 use auxiliary GMRES with SciPy or direct LU without it. Other guides
-above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct and
-assembled iterative choices retain the limits of 2,000 base cells and
-16,000 tetrahedra including the absorber.
+above 16,000 fitted tetrahedra use matrix-free GMRES. Explicit direct plans
+budget 128 KiB per tetrahedron including the absorber, with a higher
+allowance for sparse fill above 16,000 elements.
 Automatic, matrix-free and auxiliary plans check the configured share of available RAM
 with a 128 MiB reserve and 32 KiB per tetrahedron. This estimate cannot
 guarantee convergence or prevent an allocation failure.
@@ -1255,7 +1271,7 @@ a JSON record of the inputs, mesh and available diagnostics. For an
 imported heating project, check the deposited watts in **Solver details**.
 The source is interpolated over the domain and normalized to preserve
 its integral on remeshing. In **Results**, choose **Isosurface**, open
-**Plot settings** and enable **Three levels**. Statistics refer to the
+**Plot** and enable **Three levels**. Statistics refer to the
 middle threshold.
 
 Optimization and verification
@@ -1275,7 +1291,7 @@ that stays zero contributes zero. An entirely dark result cannot pass. It checks
 the result. The six-layer cap can stop a study early. The engine's
 ``verify_scattering`` also checks independent domain and absorber changes.
 
-For planar results with a vector field, choose **Plot settings** then
+For planar results with a vector field, choose **Plot** then
 **Flow style** and **Texture**. Line integral convolution follows the
 local vector orientation. Use arrows to distinguish opposite directions.
 
@@ -1425,7 +1441,7 @@ Contact shadows use ambient occlusion on compatible GPUs for opaque
 assemblies. The results renderer preserves the quantitative color scale.
 
 For three simultaneous cuts, solve and choose **Slice**. Enable **Three
-planes** in **Plot settings**. Select X, Y or Z and move the slider.
+planes** in **Plot**. Select X, Y or Z and move the slider.
 Each plane retains its own position. Linked comparisons share these settings.
 The plane slider moves the slice manually in µm from the domain center.
 
@@ -1439,7 +1455,12 @@ to return to a recorded field. Static results have no time bar.
 
 Use **Perspective projection** in the camera toolbar to switch between
 perspective and orthographic views without changing the solved field.
-Use **Export** in the 3D toolbar to save the current view.
+In **Plot → Deformation**, choose **Play deformation**. A static preview
+cycles between the original and solved shapes. **Stop deformation**
+restores the solved shape. For a recorded displacement history, the
+button follows the timeline and **Pause deformation** holds the current frame.
+
+Use **Results → Export** to save the current view.
 
 * **Still image (PNG)** saves a single image. For deformation, stop
   playback first if you want the full displacement.

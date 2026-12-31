@@ -863,7 +863,7 @@ select {
   overflow: hidden;
 }
 @media (min-width: 1350px) {
-  .workspace:not(:has(.presets)) .workflow {
+  .workspace .workflow {
     grid-template-columns: auto minmax(255px, 1fr) auto minmax(424px, 1fr) auto auto;
   }
   .workspace .workflow .steps {

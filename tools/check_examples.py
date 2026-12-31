@@ -64,8 +64,13 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
         elif model["physics"] == "wave":
             assert metrics["Relative residual"] < 1e-8
             power = metrics["Reflection"] + metrics["Transmission"]
-            # Both lossy fixtures dissipate part of the incident power.
-            absorption = {"Absorbing window": 32.8, "Microwave interference shield": 44.77}.get(name, 0)
+            # Fixed-grid regression values for the fixtures with dielectric loss.
+            absorption = {
+                "Absorbing window": 32.8,
+                "Microwave interference shield": 44.77,
+                "Microwave oven cavity insert": 5.285,
+                "Shielded enclosure vents": 59.131,
+            }.get(name, 0)
             np.testing.assert_allclose(power, 1 - absorption / 100, atol=0.005)
             if absorption:
                 np.testing.assert_allclose(metrics["Unreturned power (%)"], absorption, atol=0.5)
@@ -85,6 +90,14 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
         elif model["physics"] == "scattering":
             assert metrics["Scattering (µm²)"] > 0
             assert metrics["Energy mismatch (%)"] < 1
+        elif name in ("Sliding wall", "Sliding wall with SST", "Flexible channel wall"):
+            assert metrics["Wall travel (µm)"] > 0 and metrics["Wall speed (mm/s)"] > 0
+            if name == "Flexible channel wall":
+                assert metrics["Coupling residual"] < 1e-6
+            else:
+                assert metrics["Fluid reaction (mN)"] < 0
+                if name == "Sliding wall with SST":
+                    assert metrics["Peak turbulent energy (m²/s²)"] > 0
         elif model["physics"] == "fluid":
             assert metrics["Final relative update"] < 1e-8
             if model["fluid"].get("buoyancy"):
@@ -94,8 +107,15 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
             else:
                 assert metrics["Peak viscosity ratio"] > 1
         elif model["physics"] == "solid":
-            assert metrics["Peak displacement (nm)"] > 0
-            if model["solid"]["stop"]:
+            quantity = {
+                "Structural vibration modes": "Natural frequency (Hz)",
+                "Antonius violin plate": "Natural frequency (Hz)",
+                "Harmonic response": "Peak amplitude (nm)",
+                "Linear buckling": "Buckling factor",
+                "Cyclic fatigue assessment": "Estimated cycles",
+            }.get(name, "Peak displacement (nm)")
+            assert metrics[quantity] > 0
+            if model["solid"].get("stop"):
                 solid = model["solid"]
                 normal = "xyz".index(solid["face"][0])
                 area_um2 = np.prod(np.delete(model["size"], normal))
@@ -105,10 +125,12 @@ assert.equal(payload.state.runs[0].data.fields.length, Number(process.argv[3]));
                 )
         elif model["physics"] in ("static", "current"):
             assert np.ptp(fields["Potential"]) > 0
-        elif name == "Contaminant breakthrough filter":
+        elif "Tracer" in fields:
             # The custom transport equation uses the scalar solver and reports concentration.
             assert np.ptp(fields["Tracer"]) > 0
-            np.testing.assert_allclose(metrics["Peak Tracer at +X (1)"], 0.22157, atol=0.001)
+            assert 0 < metrics["Mean Tracer (1)"] < 1
+            if name == "Contaminant breakthrough filter":
+                np.testing.assert_allclose(metrics["Peak Tracer at +X (1)"], 0.22157, atol=0.001)
         else:
             assert fields["Temperature"].max() > model["temperature"]
         print(name, len(result["cells"]), "tetrahedra")

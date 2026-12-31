@@ -1,3 +1,6 @@
+import { ResultSlot, ResultsPanel } from "./ResultsPanel";
+import { FieldReadout, Measurements } from "./ResultReadings";
+import {FieldLab} from "../vendor/scientific-studio/figures";
 import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
 import { StreamlineControls } from "./StreamlineControls";
@@ -26,6 +29,9 @@ export function VolumeResults({ state }: { state: Props }) {
     keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
     relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
   } = state;
+  const angular=field?.unit==="rad";
+  const operation=state.options.comparison??"diff";
+  const comparison=angular && ["pointwise","ratio"].includes(operation) || !angular && operation==="aligned" ? "diff" : operation;
   const attempts = result?.newtonHistory;
   const last = attempts?.at(-1);
   const unstable = attempts?.find(a=>a.accepted && a.lowestStiffness!==undefined && a.lowestStiffness<=0);
@@ -51,12 +57,40 @@ export function VolumeResults({ state }: { state: Props }) {
                 <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
+            <ResultsPanel>
+            {run.data.eigenmodes && <ResultSlot name="field">
+              <label className="plot-field"><span>Eigenmode</span>
+                <select aria-label="Eigenmode" value={run.data.activeMode}
+                  onChange={event=>state.selectMode(Number(event.target.value))}>
+                  {run.data.eigenmodes.map(({frequency},i)=><option key={i} value={i+1}>
+                    Mode {i+1} · {numeric(frequency,6)} Hz
+                  </option>)}
+                </select>
+                {run.data.activeMode!==(run.project.analysis?.options.mode??1) &&
+                  <small>Study frequency tracks mode {run.project.analysis?.options.mode??1}.</small>}
+              </label>
+            </ResultSlot>}
+            {runs.length>1 && <ResultSlot name="field">
+              <label className="plot-field"><span>Solution</span>
+                <select aria-label="Active solution" value={run.id} onChange={event=>{
+                  const next=runs.find(item=>item.id===Number(event.target.value));
+                  if(next)displayRun(next);
+                }}>
+                  {runs.map(item=><option key={item.id} value={item.id}>Run {item.id} · {item.time}</option>)}
+                </select>
+              </label>
+            </ResultSlot>}
+            {field && view!=="Wavefield" && <><ResultSlot name="measure"><FieldReadout field={field}
+              series={field.name===run.data.fields[fieldIndex]?.name ? state.trace?.map(row=>row[0]) : undefined}
+              frame={state.frame} probe={state.probes.length?"Probe "+state.probes.length:undefined}
+              history={()=>state.openDrawer("Time history")}/>
+              </ResultSlot><ResultSlot name="overview"><MeasurementSummary data={run.data} field={field} min={min} max={max}/></ResultSlot></>}
             {view==="Wavefield" && state.components.length ? (
-              <WavefieldControls key={run.id} components={state.components} tem={state.tem} options={state.options}
-                configure={state.configure} strengthAvailable={optics.rows?.[0]?.length===12}
+              <WavefieldControls model={run.project} key={run.id} components={state.components} tem={state.tem} options={state.options}
+                configure={state.configure} strengthAvailable={!!state.waveRows}
                 powerAvailable={run.data.fields.some(f=>f.name==="Power flow" && f.vectors)}/>
             ) : field && (
-              <ResultFields optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
+              <ResultFields balances={run.data} optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
                 label="3D field"
                 fields={run.data.fields}
                 run={run.id}
@@ -67,6 +101,8 @@ export function VolumeResults({ state }: { state: Props }) {
                 max={max}
               />
             )}
+          {state.canDerive&&state.activeField&&<div className="field-calculator"><FieldLab key={run.id+"-"+fieldIndex} fields={[state.activeField,...run.data.fields.filter(f=>f!==state.activeField && f.values.length===state.activeField?.values.length)]}
+            active={state.calculated?.name} apply={field=>{range(false);state.setDerived({base:state.activeField,field})}} reset={()=>{range(false);state.setDerived(undefined)}}/></div>}
           {state.hasLines && <StreamlineControls
             settings={{source:state.options.probeSeeds && state.probes.length ? "probes" : "domain",
               ...state.options.seeding,density:state.options.density}}
@@ -78,14 +114,20 @@ export function VolumeResults({ state }: { state: Props }) {
               onChange={enabled=>setBounds(enabled ? [[-.35,-.35,-.35],[.35,.35,.35]] : undefined)}/>
             {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
           </Group>}
-            {result && <InspectorCard title="Measurements" tone="measurement" className="reading3">
+            <ResultSlot name="measure">
+            {result && <Measurements className="reading3" rows={result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
+                    const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
+                    const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
+                    const change = baseline === undefined ? undefined : value - baseline;
+                    return {key,label:key.replace(/ \([^)]+\)$/, ""),display:formatQuantity(value,unit,6),baseline,change,
+                      difference:change===undefined?undefined:formatQuantity(change,unit,5)};
+                  })}>
             {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
               <small>{run.data.spectrumReading.metric} · sweep</small><br/>
               {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
-                <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {numeric(run.data.spectrumReading.estimate.center)} nm · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
-                <br/>Width ≈ {numeric(run.data.spectrumReading.estimate.width,4)} nm</>}
+                <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {formatQuantity(run.data.spectrumReading.estimate.center,"nm",5)} · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
+                <br/>Width ≈ {formatQuantity(run.data.spectrumReading.estimate.width,"nm",4)}</>}
             </div>}
-            {view!=="Wavefield" && field && <MeasurementSummary data={run.data} field={field}/>}
                   {result.modal && (
                     <Group name="Outgoing modes" help="Each row shows the amplitude in square root watts and phase in degrees for a 1 W total input. Mode numbers restart at each port.">
                       {result.modal.frequency && <PortAnalysis key={run.id} modal={result.modal} launch={mode=>{state.edit(d=>{d.guidedMode=mode; delete d.modeMix});go("Physics")}}/>}
@@ -98,21 +140,6 @@ export function VolumeResults({ state }: { state: Props }) {
                       })}
                     </Group>
                   )}
-                  {result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
-                    const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
-                    const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
-                    const change = baseline === undefined ? undefined : value - baseline;
-                    return (
-                    <div className="metric" key={key}>
-                      {key.replace(/ \([^)]+\)$/, "")}
-                      <b>{formatQuantity(value,unit,6)}
-                        {change !== undefined && <small className="metric-delta"
-                          data-help={"Current minus run #" + reference!.id + " · Reference " + formatQuantity(baseline!,unit,6)}>
-                          Δ {change > 0 ? "+" : ""}{formatQuantity(change,unit,5)}
-                        </small>}
-                      </b>
-                    </div>
-                  )})}
                   {wave && result.ports && (
                     <>
                       <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
@@ -122,7 +149,28 @@ export function VolumeResults({ state }: { state: Props }) {
                       {powerNotice}
                     </>
                   )}
-            </InspectorCard>}
+            </Measurements>}
+            </ResultSlot>
+            <ResultSlot name="compare">
+            <section className="capture">
+              {keptId ? <>
+                <div className="spread">
+                  <span>Reference · Run {keptId}</span>
+                  <button title="Clear reference" onClick={() => {
+                    pin(0, run.id);
+                    if (refId === keptId) compareTo(0);
+                  }}><Trash2 /></button>
+                </div>
+                {keptId !== run.id && <button className="replace" onClick={() => {
+                  pin(run.id, run.id);
+                  compareTo(0);
+                }}>Replace with run {run.id}</button>}
+              </> : <button className="outline" onClick={() => pin(run.id, run.id)}>
+                <Camera /> Keep as reference
+              </button>}
+            </section>
+            </ResultSlot>
+            <ResultSlot name="measure">
             <ResultCheck model={run.project} earlier={stale} data={run.data} warnings={displayedFindings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")}/>
             <RunInputs project={run.project} run={run.id}/>
             {result && <InspectorCard title="Solver diagnostics" expanded={false} className="reading3">
@@ -165,11 +213,6 @@ export function VolumeResults({ state }: { state: Props }) {
                       Heat imbalance<b>{result.heatImbalance.toPrecision(3)}%</b>
                     </div>
                   )}
-                  {result.couplingDefects && (
-                    <div className="metric" data-help="Largest index update at each Maxwell solve. Feedback stops at 10⁻⁷.">
-                      Index updates<b style={{overflowWrap:"anywhere"}}>{result.couplingDefects.map(value => value.toExponential(1)).join(" → ")}</b>
-                    </div>
-                  )}
                   {result.thermalResidual !== undefined && (
                     <div className="metric">
                       Heat residual<b>{result.thermalResidual.toExponential(2)} W</b>
@@ -196,28 +239,12 @@ export function VolumeResults({ state }: { state: Props }) {
                   {result.compute && <div>Compute · {result.compute}</div>}
             </InspectorCard>}
             <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={run.project}/></InspectorCard>
-            <InspectorCard title="Export" expanded={false}>
+            </ResultSlot>
+            <ResultSlot name="export">
               <button className="fields-export" onClick={()=>download(JSON.stringify({project:run.project,...run.data}),run.project.name+"-fields.json")}>
                 <Download /> Export fields
               </button>
-            </InspectorCard>
-            <section className="capture">
-              {keptId ? <>
-                <div className="spread">
-                  <span>Reference · Run {keptId}</span>
-                  <button title="Clear reference" onClick={() => {
-                    pin(0, run.id);
-                    if (refId === keptId) compareTo(0);
-                  }}><Trash2 /></button>
-                </div>
-                {keptId !== run.id && <button className="replace" onClick={() => {
-                  pin(run.id, run.id);
-                  compareTo(0);
-                }}>Replace with run {run.id}</button>}
-              </> : <button className="outline" onClick={() => pin(run.id, run.id)}>
-                <Camera /> Keep as reference
-              </button>}
-            </section>
+            </ResultSlot>
             {stale && (
               <div className="stale3">
                 Viewing saved inputs{" "}
@@ -231,6 +258,7 @@ export function VolumeResults({ state }: { state: Props }) {
                 </button>
               </div>
             )}
+            <ResultSlot name="compare">
             {runs.length > 1 && (
               <Choice
                 label="Compare with"
@@ -249,24 +277,38 @@ export function VolumeResults({ state }: { state: Props }) {
                 }}
               />
             )}
-            {reference && (companion || delta || relative) && (
+            {reference && (companion || delta || relative || !pair) && (<>
               <Choice
                 label="Comparison"
-                value={pair ? swipe?"swipe":"pair" : relative ? "percent" : "diff"}
-                choices={{ pair: "Side by side", swipe:"Swipe", diff: "Subtract", percent: "Δ / peak |ref| (%)" }}
+                value={pair ? swipe?"swipe":"pair" : relative ? "percent" : comparison}
+                choices={{ pair: "Side by side", swipe:"Swipe", diff:"Subtract", absolute:"Absolute error",
+                  ...(angular?{aligned:"Align phase and subtract"}:{percent:"Δ / peak |ref| (%)",pointwise:"Local relative error (%)",ratio:"Regularized ratio"}) }}
                 onChange={(v) => {
                   paired(v === "pair"||v==="swipe");split(v==="swipe");
                   percent(v === "percent");
+                  state.configure(old=>({...old,comparison:["pair","swipe","percent"].includes(v)?"diff":v as typeof operation}));
                   range(false);
                   logarithm(false);
                 }}
               />
-            )}
+              {!pair && !relative && <>
+                <small>{run.data.meshId && run.data.meshId===reference.data.meshId?"Matching nodes":"Reference interpolated at current nodes"}{angular?" · circular phase":""}</small>
+                {comparison==="aligned" && <small>{delta?.name??"No unique phase offset"} · circular mean over current nodes</small>}
+                {["ratio","pointwise"].includes(comparison) && <>
+                  <label>Reference floor · {state.options.floorPercent??1}% of peak
+                    <input type="range" min={0.1} max={10} step={0.1} value={state.options.floorPercent??1}
+                      onChange={event=>state.configure({...state.options,floorPercent:+event.target.value})}/>
+                  </label>
+                  <small>{comparison==="ratio"?"A/B above floor, A·B/floor² below":"100·(A − B) / max(|B|, floor)"} · B is the reference</small>
+                </>}
+              </>}
+            </>)}
             {reference && !companion && !delta && (
               <p className="warn">
                 Use matching fields and domains, with a nonzero reference for percentages. Showing original.
               </p>
             )}
+            </ResultSlot>
             {result?.fields.length ? (
               <>
                   {field && min === max && (
@@ -274,6 +316,7 @@ export function VolumeResults({ state }: { state: Props }) {
                   )}
 
 
+                <ResultSlot name="measure">
                 {result.farField && (
                   <Group name="Far field · µm²/sr" help="Check convergence in Mesh. Vary PML thickness separately.">
                     <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
@@ -303,8 +346,10 @@ export function VolumeResults({ state }: { state: Props }) {
                   </Group>
                 )}
 
+                </ResultSlot>
               </>
             ) : null}
+            </ResultsPanel>
           </>
         )}
       </>
@@ -320,9 +365,9 @@ function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeRe
   const points=values.map((v,i)=>[10+240*i/(values.length-1),span?77-65*(v-minimum)/span:44]);
   return <Group name="Optimization">
     <strong>{data.goal==="min"?"Minimum":"Maximum"} · {objective}</strong>
-    <p>{parameter} · {numeric(settings[best],6)} {unit}</p>
+    <p>{parameter} · {formatQuantity(settings[best],unit,6)}</p>
     {other ? <>
-      <p>{other.parameter} · {numeric(other.values[best],6)} {other.unit}</p>
+      <p>{other.parameter} · {formatQuantity(other.values[best],other.unit,6)}</p>
       <strong>{numeric(values[best],6)}</strong>
       <div role="group" aria-label="Objective map" style={{display:"grid",gap:2,gridTemplateColumns:"repeat("+other.columns+",1fr)"}}>
         {values.map((v,i)=>{
@@ -339,7 +384,7 @@ function SampledDesign({data,selected,available,open}:{data:NonNullable<VolumeRe
     <small>{robust?"Worst of three adjacent samples":"Best sampled value"} · {numeric(scores[best]!,6)}</small>
     <div style={{maxHeight:175,overflowY:"auto"}}>{values.map((v,i)=>
       <button key={i} disabled={!available.includes(ids[i])} aria-pressed={selected===ids[i]} style={{width:"100%",justifyContent:"space-between"}} onClick={()=>open(ids[i])}>
-        <span>{i===best?"★ ":""}{numeric(settings[i],5)} {unit}</span><span>{numeric(v,6)}</span>
+        <span>{i===best?"★ ":""}{formatQuantity(settings[i],unit,5)}</span><span>{numeric(v,6)}</span>
       </button>)}</div>
     </>}
   </Group>;

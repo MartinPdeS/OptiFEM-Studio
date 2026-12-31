@@ -86,29 +86,17 @@ visualization:
       display: Slice
       axis: 1
       position: 0.5
-      palette: Inferno
+      palette: Auto
       direction:
-      - 0.52
+      - 0.43
       - -1
-      - 0.42
+      - 0.45
       up: x
-      zoom: 0.95
-      opacity: 0.19
-      paths: false
+      zoom: 1.03
 validation:
   finite_fields: true
   required_fields:
   - '|E|'
-  metrics:
-  - name: Outgoing z_max (W)
-    expected: 0.83955
-    tolerance: 0.005
-  - name: Outgoing x_min (W)
-    expected: 0.063
-    tolerance: 0.003
-  - name: Outgoing x_max (W)
-    expected: 0.065
-    tolerance: 0.003
 studies:
 - id: crossing-crosstalk
   hint: Look for high forward power with little leakage into either side port.

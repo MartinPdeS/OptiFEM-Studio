@@ -1,9 +1,10 @@
+import { SegmentedControl } from "./StudioControls";
 import { InspectorCard } from "./InspectorCard";
 import type { Project } from "./model";
 import { useState } from "react";
 import { Plus, ArrowLeftRight, X, SquareFunction } from "lucide-react";
 import { PhysicsMark, physicsMarks } from "./modes";
-import { physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume } from "./solid";
+import { fittedDomain, physics, activePhysics, physicsChoices, type PhysicsChoice, type Volume } from "./solid";
 
 type Field = Exclude<Volume["physics"], "joule" | "scattering" | "fluid" | "solid">;
 type EquationKind = Field | "fluid" | "solid" | "joule" | "equations" | "scattering";
@@ -29,24 +30,12 @@ export function PhysicsSections({
   boundaries: boolean;
   select: (boundaries: boolean) => void;
 }) {
-  return (
-    <div className="physics-sections" role="group" aria-label="Physics settings">
-      <button
-        data-help="Review the equations and configure the active fields."
-        aria-pressed={!boundaries}
-        onClick={() => select(false)}
-      >
-        Model
-      </button>
-      <button
-        data-help="Assign conditions to edges or faces while keeping the equations in view."
-        aria-pressed={boundaries}
-        onClick={() => select(true)}
-      >
-        Boundaries
-      </button>
-    </div>
-  );
+  return <SegmentedControl label="Physics settings" className="physics-sections"
+    value={boundaries ? "boundary" : "model"} onChange={value => select(value === "boundary")}
+    options={[
+      {key:"model", text:"Model", help:"Review the equations and configure the active fields."},
+      {key:"boundary", text:"Boundaries", help:"Assign conditions to edges or faces while keeping the equations in view."},
+    ]}/>;
 }
 
 export function equationRows(model: Project | Volume) {
@@ -69,6 +58,7 @@ export function equationRows(model: Project | Volume) {
         ? model.physics.electric === "current"
         : model.physics === "current" || model.physics === "joule";
     const electrostatic = model.format === 2 ? model.physics.electric === "static" : model.physics === "static";
+    const composition = model.format === 2 ? model.composition : undefined;
     const absorption = model.format === 3 && model.physics === "scattering" && model.irradiance !== undefined;
     const feedback = model.format === 3 && absorption ? model.opticalFeedback : undefined;
     const heat =
@@ -79,7 +69,8 @@ export function equationRows(model: Project | Volume) {
     const ac = model.format === 3 && model.ac;
     if (model.format===3 && model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
     if (model.format===3 && model.physics==="solid") {
-      if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
+      if (model.analysis?.kind === "modes") rows.push(["solid","Normal modes","Kφ = ω²Mφ, f = ω/(2π)"]);
+      else if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
       else rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
     }
     if (current) rows.push(ac ? ["current", "AC conduction", "∇·[(σ + ωε tan δ + iωε)∇V] = 0"] : ["current", "DC conduction", "∇·(σ∇V) = 0"]);
@@ -88,8 +79,9 @@ export function equationRows(model: Project | Volume) {
       const response =
         model.format === 2
           ? [
+              ...composition?.laws.map((law,i)=>law.indexGain && "u"+(i+1)) ?? [],
               heat && model.coupling?.thermal !== false && "T",
-              (electrostatic || current) && model.coupling?.pockels !== false && "Eₛ",
+              !composition && (electrostatic || current) && model.coupling?.pockels !== false && "Eₛ",
             ].filter(Boolean)
           : feedback ? (feedback.expansion === undefined ? ["T"] : ["T", "∇·u"]) : [];
       const permittivity = response.length ? "εᵣ(" + response.join(", ") + ")" : "εᵣ";
@@ -99,8 +91,18 @@ export function equationRows(model: Project | Volume) {
         "∇×∇×E = k₀² " + permittivity + " E",
       ]);
     }
-    if (heat)
-      rows.push(["heat", "Heat transfer", (model.transient && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "")]);
+    if (model.format===3 && model.turbofan) {
+      rows.push(["heat", "Steady conduction", "−∇·(k∇T) = 0"]);
+      rows.push(["equations", "Heat into the metal", "qᵢₙ = h(Tfluid − T)"]);
+    } else if (heat)
+      rows.push(["heat", "Heat transfer", ((model.transient || composition?.duration) && !absorption ? "ρc ∂T/∂t " : "") + "−∇·(k∇T) = Q" + (joule ? ac ? " + ½(σ + ωε tan δ)|∇V|²" : " + σ|∇V|²" : absorption ? "abs" : "") +
+        (composition ? " + Qabs" + composition.laws.map((law,i)=>law.returnGain ? " + b"+(i+1)+"u"+(i+1) : "").join("") : "")]);
+    if (composition) {
+      if (composition.mechanics) rows.push(["equations", "Plane strain", "∇·σ = 0, εzz = 0, εₜₕ = α(T − T₀)I"]);
+      if (composition.motion !== "fixed") rows.push(["equations", "Optical geometry", "x = X + d"]);
+      composition.laws.forEach((_,i)=>rows.push(["equations", "Auxiliary field u"+(i+1),
+        (composition.duration ? "C ∂u/∂t " : "") + "−∇·(k∇u) + r u = S + g ΔT"]));
+    }
     if (model.format===3 && heat && (absorption ? feedback?.expansion !== undefined : model.structural))
       rows.push(["equations", "Thermal expansion", "∇·σ = 0, εₜₕ = α(T − T₀)I"]);
     if (feedback) rows.push(["equations", "Index shift", feedback.expansion === undefined ? "Δn = (dn/dT) ΔT" : "Δn = (dn/dT) ΔT + p ∇·u"]);
@@ -157,7 +159,8 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
     kind !== "equations" && kind !== "joule" &&
     !(model.format === 3 && model.physics === "scattering" && kind === "heat")
   );
-  const showChoices = choosing || rows.length === 0;
+  const fixed = model.format === 3 && !!fittedDomain(model);
+  const showChoices = !fixed && (choosing || rows.length === 0);
   return (
     <>
       <InspectorCard title={model.equations ? "Custom equations" : "Active physics"} tone="field">
@@ -181,14 +184,14 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
         )}
         <section className="physics-actions">
           {!model.equations && rows.length > 0 && (
-            <button type="button" className="choose-physics" aria-expanded={showChoices}
+            <button type="button" className="choose-physics" disabled={fixed} aria-expanded={showChoices}
               aria-label={editor.dimension === 3 ? "Change physics" : "Add or replace physics"}
               onClick={() => choose(!choosing)}>
               {editor.dimension === 3 ? <ArrowLeftRight/> : <Plus/>}
               {editor.dimension === 3 ? "Change physics" : "Add or replace"}
             </button>
           )}
-          <button type="button" data-help="Define up to four coupled scalar fields and their boundary conditions."
+          <button type="button" disabled={fixed} data-help="Define up to four coupled scalar fields and their boundary conditions."
             aria-label={model.equations ? "Edit equations" : "Custom equations…"} onClick={editor.custom}>
             {model.equations && <SquareFunction/>}
             {model.equations ? "Edit equations" : "Custom equations…"}
@@ -248,7 +251,7 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
       </InspectorCard>
       {children}
       {!model.equations && rows.length > 0 && (
-        <InspectorCard title="Governing equations" className="model-equations">{equations}</InspectorCard>
+        <InspectorCard title="Governing equations" expanded={false} className="model-equations">{equations}</InspectorCard>
       )}
     </>
   );

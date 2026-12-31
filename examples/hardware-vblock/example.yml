@@ -1,0 +1,64 @@
+name: Formula V6 engine block
+schema_version: 2
+catalog_order: 485
+new: true
+category: Heat transfer
+description: Follow heat from six cylinder bores through the ribbed engine block to
+  a cooled sump flange.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.82
+      - -1.3
+      - 2.4
+      up: z
+      zoom: 1.13
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 57.367304
+    tolerance: 0.005736730431067156
+model:
+  project_format_version: 3
+  name: Formula V6 engine block
+  size_micrometers:
+  - 316000
+  - 246528
+  - 157965
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 155
+    volumetric_heat_source: 1300000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: vblock
+studies: []
+thumbnail_motion: rotate

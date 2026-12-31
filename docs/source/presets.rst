@@ -1,17 +1,19 @@
-Preset studio
-=============
+Guided optical studies
+======================
 
 Open the home gallery and choose **EME cavity** for the workflows below.
 
 Build and compare a study
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Choose a preset under **Model** and set its dimensions and indices.
-**Coupling** sets the core response. **Study** controls wavelength,
-target index, mode count, resolution, field order and symmetry.
+Choose a preset and set its dimensions in **Geometry**. Set wavelength
+and any electrical bias in **Physics**. Edit refractive indices and
+coupling coefficients in **Materials**. Choose a density in **Mesh**,
+then open **Advanced** for numerical resolution and element order.
+Set target index, mode count and symmetry in **Solver**.
 
 Run the heated strip at 2 V. Choose **Pin profile**, change the bias to
-3 V and press **Run study**. The dashed curve keeps the original sample
+3 V and press **Solve**. The dashed curve keeps the original sample
 coordinates and values. **Unpin** removes it. Mode numbers refer to each
 solve independently. Check mode identity before comparing branches.
 
@@ -23,10 +25,10 @@ Inspect a cross section
 
 #. Run **Heated strip**. Select a field in **Results** to inspect
    electrical, thermal and optical quantities.
-#. Choose **Directional coupler** and click **Run study**.
+#. Choose **Directional coupler** and click **Solve**.
    Choose the second mode, then **Ex** and **Real** to compare the signs on
    the two rails. The overall complex phase is arbitrary.
-#. Select **Mesh** to inspect cell boundaries. Each pixel uses the
+#. In **Results**, enable **Mesh** to inspect cell boundaries. Each pixel uses the
    corresponding triangle's centroid value. Quadratic triangles are drawn
    as four straight subtriangles. Toggle **Core** to display the nominal core outline.
 #. Click the map to move the dotted probe. **Auto** starts with a vertical
@@ -34,7 +36,7 @@ Inspect a cross section
    largest sampled absolute value for other fields. Choose **Horizontal**
    or **Vertical** to change direction. The probe stays at the selected
    point when switching physics and resets on the next successful run.
-#. Edit the gap in µm and click **Run study**. The results and CSV
+#. Edit the gap in µm and click **Solve**. The results and CSV
    correspond to the last successful solve. Check the residual and repeat
    at higher resolution before using a splitting or coupling length.
 #. Try **Silicon strip** with **Ex parity**. This applies an electric
@@ -62,11 +64,12 @@ sets the middle section and **Cladding index** sets both ports. The map
 shows a transverse mode of the middle section. To see the effect of
 multiple reflections, inspect the power curves as the length changes.
 
-#. Under **Model**, use a width of 2 µm, height of 1.2 µm, length of
-   3 µm, core index of 2 and cladding index of 1.45.
-#. Under **Study**, set **Wavelength** to 1550 nm, **Target index** to
-   1.96, **Modes** to 1 and **Resolution** to 12. Choose **Quadratic**
-   order and **Full domain** symmetry. Select **Run study**.
+#. In **Geometry**, set width to 2 µm, height to 1.2 µm and length to 3 µm.
+#. In **Materials**, use a core index of 2 and a cladding index of 1.45.
+#. Set **Wavelength** to 1.55 µm in **Physics**. In **Mesh**, choose
+   **Medium** (resolution 12) and **Quadratic** order under **Advanced**.
+#. In **Solver**, set **Target index** to 1.96 and **Modes** to 1.
+   Keep **Full domain** symmetry and select **Solve**.
 #. Read **Transmission** at the final length. Expect about 90.14% of
    incident power to leave through the far port and 9.86% to return.
    Select **Pin profile**, set **Resolution** to 24 and run again.

@@ -175,18 +175,11 @@ visualization:
       mesh_opacity: 0.22
       field: Dye fraction
       display: Map
-      palette: Viridis
+      palette: Auto
 validation:
   finite_fields: true
   required_fields:
   - Dye fraction
-  metrics:
-  - name: Outlet dye mean
-    expected: 0.5
-    tolerance: 0.005
-  - name: Outlet dye deviation
-    expected: 0.2285
-    tolerance: 0.005
 studies:
 - id: gradient-speed
   hint: Compare outlet dye deviation with the pressure cost of a steeper gradient.

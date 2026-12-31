@@ -134,6 +134,42 @@ for path in sorted(library.glob("*/example.yml")):
             or model["settings"].get("preset") != name
         ):
             raise ValueError("guided model must use format 1 and a matching preset")
+        if "refinement" in data:
+            reference = data["refinement"]
+            levels = reference["levels"]
+            grid = model["grid"] if data["kind"] == "volume" else [model["study"]["resolution"]]
+            if (
+                len(levels) != 3
+                or levels[1]["grid"] != grid
+                or not 0 < levels[0]["cells"] < levels[1]["cells"] < levels[2]["cells"]
+                or not data["studies"]
+                or data["studies"][0]["plan"]["metric"] != reference["quantity"]
+                or any(
+                    type(level["cells"]) is not int
+                    or not math.isfinite(level["value"])
+                    or len(level["grid"]) != len(grid)
+                    or any(type(n) is not int or n < 2 for n in level["grid"])
+                    for level in levels
+                )
+            ):
+                raise ValueError("Expected three increasing mesh sizes, a matching preset and finite study measurements")
+        if "mesh_reference" in data:
+            levels = data["mesh_reference"]
+            if (
+                not isinstance(levels, list)
+                or len(levels) != 3
+                or not model.get("flow", {}).get("body_forces")
+                or any(
+                    not isinstance(row, dict)
+                    or any(type(row.get(key)) is not int or row[key] <= 0 for key in ("resolution", "triangles"))
+                    or any(type(row.get(key)) not in (int, float) or not math.isfinite(row[key]) for key in ("drag", "lift"))
+                    or row["drag"] <= 0
+                    for row in levels
+                )
+                or levels[1]["resolution"] != model["study"]["resolution"]
+                or any(not levels[0][key] < levels[1][key] < levels[2][key] for key in ("triangles", "resolution"))
+            ):
+                raise ValueError("Wind tunnel references require three increasing meshes centered on the preset and finite loads")
         image = path.parent / data["thumbnail"]
         if image.parent != path.parent or image.suffix not in (".webp", ".png"):
             raise ValueError("thumbnail must be a PNG or WebP in the example folder")
@@ -147,7 +183,7 @@ for path in sorted(library.glob("*/example.yml")):
         for plot in view["plots"].values():
             modes = {
                 "section": ["Map"],
-                "volume": ["Slice", "Surface", "Clip", "Isosurface", "Deformation", "Wavefield"],
+                "volume": ["Streamlines", "Slice", "Surface", "Clip", "Isosurface", "Deformation", "Wavefield"],
                 "guided": ["Profile"],
             }
             if plot["display"] not in modes[data["kind"]]:
@@ -163,7 +199,7 @@ for path in sorted(library.glob("*/example.yml")):
             if data["kind"] != "guided" and (
                 not plot.get("field")
                 or plot["palette"]
-                not in ("Auto", "Ocean", "Thermal", "Inferno", "Magma", "Viridis", "Balance", "Phase", "Gray")
+                not in ("Auto", "Marine", "Ocean", "Thermal", "Inferno", "Magma", "Viridis", "Balance", "Phase", "Gray")
             ):
                 raise ValueError("Invalid field or palette")
             if data["kind"] == "volume" and (

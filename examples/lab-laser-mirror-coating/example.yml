@@ -1,0 +1,272 @@
+schema_version: 2
+catalog_order: 363
+new: true
+name: Laser mirror coating
+category: Coupled
+description: Engineering showcase · Compare thermal distortion of a mirror backing
+  under a prescribed striped absorption pattern.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.37
+      - -1
+      - 1
+      up: z
+      zoom: 1.12
+      deformation_scale: 32
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  - Temperature
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 7299.037897595397
+    tolerance: 72.99037897595397
+model:
+  project_format_version: 3
+  name: Laser mirror coating
+  size_micrometers:
+  - 4400
+  - 3200
+  - 600
+  grid:
+  - 16
+  - 12
+  - 4
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.6
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Coating
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 1200000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -600
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 900000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 600
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 900000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band -2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1200
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 600000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1200
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 600000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band -3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1800
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 300000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Band 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1800
+    - 0
+    - 246
+    size_micrometers:
+    - 595
+    - 3120
+    - 108
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 300000000.0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  structural:
+    young: 130
+    poisson: 0.3
+    clamp: x_min
+    expansion: 12
+    region_expansion: 19
+studies:
+- id: lab-laser-mirror-coating
+  hint: Change absorbed power density at the central coating stripe.
+  order: 363
+  plan:
+    version: 1
+    title: Laser mirror coating · 1 · Coating · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Coating · Heat source
+      low: 300000000.0
+      high: 2000000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak von Mises (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Coating · Heat source
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: 1 · Coating · Heat source
+      y: Peak displacement (nm)
+    - kind: Line
+      x: 1 · Coating · Heat source
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: 1 · Coating · Heat source
+      y: Peak von Mises (MPa)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 12
+    - 9
+    - 3
+    cells: 5808
+    value: 6740.368662574193
+  - grid:
+    - 16
+    - 12
+    - 4
+    cells: 12180
+    value: 7299.037897595397
+  - grid:
+    - 20
+    - 15
+    - 5
+    cells: 17748
+    value: 7336.843996456471

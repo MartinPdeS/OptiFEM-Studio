@@ -1,3 +1,4 @@
+import { appearance, pixelRatio } from "./appearance";
 /** A scalar grid is ordered [x,y,z] with z varying fastest, in physical units. */
 export type GridField = {shape:number[];values:number[] | Float32Array};
 export type GridPlot = {
@@ -5,29 +6,31 @@ export type GridPlot = {
   camera:{right:number[];down:number[];ray:number[];center:number[];scale:number;perspective:number};
   low:number;high:number;colors:string[];mapping:"linear"|"log"|"asinh";factor:number;
   signed?:boolean;exponent?:number;planes?:number[];axis?:number;oblique?:boolean;cut?:number[];
-  levels?:number[];transfer?:number[];isolines?:boolean;
+  bounds?:number[];steps?:64|112|224;levels?:number[];transfer?:number[];isolines?:boolean;
 };
 export class GridRenderer {
   readonly gl: WebGL2RenderingContext;
   private program: WebGLProgram;
+  private locations=new Map<string,WebGLUniformLocation|null>();
   private loaded?:GridField;
   private plot?:GridPlot;
 
   /** Visible plane or boundary in normalized grid coordinates. Integrated
-   * volume and isosurface views keep the sample-face probe convention. */
+   * volume views use the sample face. Isosurfaces use the first crossing. */
   pick(x:number,y:number) {
     if(!this.plot)return;
     const {view,size,camera,axis=-1,planes=[.5,.5,.5],cut=[0,0,1,0],oblique}=this.plot;
     const u=(x-camera.center[0])/camera.scale, v=(y-camera.center[1])/camera.scale;
     const origin=size.map((_,i)=>u*camera.right[i]+v*camera.down[i]);
     const ray=origin.map((o,i)=>camera.ray[i]+camera.perspective*o);
+    const {bounds=[0,0,0,1,1,1],steps=112}=this.plot;
     let start=-Infinity,end=Infinity;
     for(let i=0;i<3;i++){
       if(Math.abs(ray[i])<1e-8){
-        if(Math.abs(origin[i])>size[i]/2)return;
+        if(origin[i]<(bounds[i]-.5)*size[i] || origin[i]>(bounds[i+3]-.5)*size[i])return;
         continue;
       }
-      const a=(-size[i]/2-origin[i])/ray[i],b=(size[i]/2-origin[i])/ray[i];
+      const a=((bounds[i]-.5)*size[i]-origin[i])/ray[i],b=((bounds[i+3]-.5)*size[i]-origin[i])/ray[i];
       start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
     }
     if(end<start)return;
@@ -49,9 +52,41 @@ export class GridRenderer {
         const t=((planes[i]-.5)*size[i]-origin[i])/ray[i];
         if(t>=start-1e-9)hit=Math.min(hit,t);
       }
-    }else if(view==="Volume" || view==="Isosurface"){
+    }else if(view==="Isosurface"){
+      // Match the fragment shader's ray steps and trilinear texture samples.
+      const {field:{shape,values},levels=[]}=this.plot;
+      if(!levels.length || end<=start)return;
+      const step=(end-start)/steps;
+      let previous=0;
+      hit=Infinity;
+      for(let j=0;j<=steps;j++){
+        const t=start+j*step;
+        const q=origin.map((o,i)=>Math.min(1,Math.max(0,.5+(o+t*ray[i])/size[i]))*(shape[i]-1));
+        const cell=q.map(Math.floor);
+        let value=0;
+        for(let vertex=0;vertex<8;vertex++){
+          let weight=1,index=0;
+          for(let axis=0;axis<3;axis++){
+            const upper=(vertex>>axis)&1;
+            const f=q[axis]-cell[axis];
+            weight*=upper?f:1-f;
+            index=index*shape[axis]+Math.min(shape[axis]-1,cell[axis]+upper);
+          }
+          value+=weight*values[index];
+        }
+        if(j && value!==previous){
+          for(const level of levels){
+            const u=(level-previous)/(value-previous);
+            if(u>=0 && u<=1)hit=Math.min(hit,t-(1-u)*step);
+          }
+          if(Number.isFinite(hit))break;
+        }
+        previous=value;
+      }
+    }else if(view==="Volume"){
       if(Math.abs(ray[2])<1e-8)return;
-      hit=(-size[2]/2-origin[2])/ray[2];
+      hit=((bounds[2]-.5)*size[2]-origin[2])/ray[2];
+      if(oblique && ray.reduce((s,v,i)=>s+(origin[i]+v*hit)*cut[i],-cut[3])<0)return;
     }
     if(hit<start-1e-9 || hit>end+1e-9)return;
     return origin.map((o,i)=>Math.min(1,Math.max(0,.5+(o+hit*ray[i])/size[i])));
@@ -76,7 +111,9 @@ export class GridRenderer {
  uniform vec3 rightAxis,downAxis,ray,size;
  uniform vec2 screen,limits;uniform float perspectiveFactor;
  uniform float scale;
- uniform vec3 planes;
+ uniform vec3 planes,boxLow,boxHigh;
+ uniform int steps;
+ uniform bool flatLight;
  uniform int sliceAxis;
  uniform bool oblique,logarithmic,compress,diverging,slices,outerFace,clip,contours;
  uniform vec3 transfer;
@@ -99,7 +136,7 @@ export class GridRenderer {
  vec3 origin=(uv.x*rightAxis-uv.y*downAxis)/size+.5;
  vec3 direction=(ray+perspectiveFactor*(uv.x*rightAxis-uv.y*downAxis))/size;
  vec3 inv=1./mix(direction,vec3(1.e-8),lessThan(abs(direction),vec3(1.e-8)));
- vec3 a=-origin*inv,b=(1.-origin)*inv;
+ vec3 a=(boxLow-origin)*inv,b=(boxHigh-origin)*inv;
  vec3 near=min(a,b),far=max(a,b);
  float start=max(max(near.x,near.y),near.z),end=min(min(far.x,far.y),far.z);
  if(end<=start)discard;
@@ -141,11 +178,11 @@ export class GridRenderer {
    pixel=vec4(color,1.);
    return;
  }
- float stepSize=(end-start)/112.;
+ float stepSize=(end-start)/float(steps);
  vec4 sum=vec4(0.);
  float previous=0.;
- for(int i=0;i<=112;i++){
-   if(surfaceCount==0 && i==112)break;
+ for(int i=0;i<=steps;i++){
+   if(surfaceCount==0 && i==steps)break;
    vec3 p=origin+direction*(start+(float(i)+(surfaceCount==0?.5:0.))*stepSize);
    vec3 q=(p.zyx*(nodes-1.)+.5)/nodes;
    float value=texture(field,q).r;
@@ -167,7 +204,7 @@ export class GridRenderer {
            texture(field,coord+vec3(0,d.y,0)).r-texture(field,coord-vec3(0,d.y,0)).r,
            texture(field,coord+vec3(0,0,d.z)).r-texture(field,coord-vec3(0,0,d.z)).r);
          vec3 normal=gradient.zyx*(nodes.zyx-1.)/size;
-         float shade=.48+.52*abs(dot(normal/max(length(normal),1.e-20),normalize(ray+vec3(.3,-.4,.15))));
+         float shade=flatLight?1.:.48+.52*abs(dot(normal/max(length(normal),1.e-20),normalize(ray+vec3(.3,-.4,.15))));
          float alpha=surfaceCount==1?1.:.28;
          sum+=(1.-sum.a)*alpha*vec4(palette((mapped(level)-low)/span)*shade,1.);
        }
@@ -212,9 +249,21 @@ export class GridRenderer {
     const {field,view,camera,colors,levels=[],size}=plot;
     if(colors.length<2 || colors.length>16 || levels.length>8) throw RangeError("Invalid color or level count");
     const gl = this.gl,
-      loc = (key:string) => gl.getUniformLocation(this.program, key);
-    w = Math.round(w);
-    h = Math.round(h);
+      loc = (key:string) => {
+        if(!this.locations.has(key))this.locations.set(key,gl.getUniformLocation(this.program,key));
+        return this.locations.get(key)!;
+      };
+    const {bounds=[0,0,0,1,1,1],steps=112}=plot;
+    if(bounds.length!==6 || bounds.some((v,i)=>!Number.isFinite(v)||v<0||v>1||(i<3&&v>=bounds[i+3])))throw RangeError("Invalid grid bounds");
+    if(![64,112,224].includes(steps))throw RangeError("Invalid sampling density");
+    gl.uniform3fv(loc("boxLow"),bounds.slice(0,3));
+    gl.uniform3fv(loc("boxHigh"),bounds.slice(3));
+    gl.uniform1i(loc("steps"),steps);
+    const ratio=pixelRatio(w,h,1);
+    const originalHeight=h;
+    w = Math.round(w*ratio);
+    h = Math.round(h*ratio);
+    gl.uniform1i(loc("flatLight"),+(appearance.style==="Scientific"));
     if (this.volume.width !== w || this.volume.height !== h) {
       this.volume.width = w;
       this.volume.height = h;
@@ -222,7 +271,7 @@ export class GridRenderer {
     gl.viewport(0, 0, w, h);
     if (this.loaded !== field) {
       const [nx, ny, nz] = field.shape;
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.R32F, nz, ny, nx, 0, gl.RED, gl.FLOAT, new Float32Array(field.values));
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.R32F, nz, ny, nx, 0, gl.RED, gl.FLOAT, field.values instanceof Float32Array?field.values:new Float32Array(field.values));
       this.loaded = field;
     }
 
@@ -231,8 +280,8 @@ export class GridRenderer {
     gl.uniform1i(loc("diverging"), +!!plot.signed);
     gl.uniform1f(loc("exponent"),plot.exponent ?? 1);
     gl.uniform1f(loc("perspectiveFactor"),camera.perspective);
-    gl.uniform1f(loc("scale"),camera.scale);
-    gl.uniform2f(loc("screen"),2*camera.center[0],2*(h-camera.center[1]));
+    gl.uniform1f(loc("scale"),ratio*camera.scale);
+    gl.uniform2f(loc("screen"),2*ratio*camera.center[0],2*ratio*(originalHeight-camera.center[1]));
     gl.uniform1i(loc("oblique"),+!!plot.oblique);
     gl.uniform1i(loc("slices"),+(view==="Slice"));
     gl.uniform1i(loc("outerFace"),+(view==="Surface"));

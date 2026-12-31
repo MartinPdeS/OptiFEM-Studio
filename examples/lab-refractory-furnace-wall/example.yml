@@ -1,0 +1,455 @@
+schema_version: 2
+catalog_order: 317
+new: true
+name: Refractory furnace wall
+category: Thermal
+description: Engineering showcase · Track heat through staggered insulating brick
+  courses and mortar.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 1
+      position: 0.47
+      palette: Inferno
+      direction:
+      - 0.45
+      - -1
+      - 0.52
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 352.55071719622936
+    tolerance: 3.5255071719622935
+model:
+  project_format_version: 3
+  name: Refractory furnace wall
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 0.22
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 675.0
+    size_micrometers:
+    - 9000.0
+    - 6000.0
+    - 150.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 4
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Brick 1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2895.0
+    - -1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -795.0
+    - -1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 1.3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1305.0
+    - -1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 1.4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3405.0
+    - -1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 2.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3405.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 2.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1305.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 2.3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 795.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 2.4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2895.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 3.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2895.0
+    - 1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 3.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -795.0
+    - 1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 3.3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1305.0
+    - 1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Brick 3.4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3405.0
+    - 1950.0
+    - 300.0
+    size_micrometers:
+    - 1950.0
+    - 1800.0
+    - 600.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Backing 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -112.5
+    size_micrometers:
+    - 9000.0
+    - 6000.0
+    - 225.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 0.12
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Backing 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -360.0
+    size_micrometers:
+    - 9000.0
+    - 6000.0
+    - 225.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.7
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Backing 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -607.5
+    size_micrometers:
+    - 9000.0
+    - 6000.0
+    - 225.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 36
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-refractory-furnace-wall
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 317
+  plan:
+    version: 1
+    title: Refractory furnace wall · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 1
+        position: 0.47
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 17550
+    value: 353.7553682337402
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 23328
+    value: 352.55071719622936
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 35340
+    value: 355.4196258372441

@@ -1,0 +1,395 @@
+schema_version: 2
+catalog_order: 310
+new: true
+name: GPU microfin cold plate
+category: Thermal
+description: Engineering showcase · Inspect die heating under parallel copper ribs.
+  A fixed-temperature lid represents the coolant.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.35
+      palette: Inferno
+      direction:
+      - 0.36
+      - -0.85
+      - 1.58
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 302.00929228126495
+    tolerance: 3.0200929228126494
+model:
+  project_format_version: 3
+  name: GPU microfin cold plate
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.6
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -600.0
+    size_micrometers:
+    - 4875.0
+    - 3562.5
+    - 300.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Copper base
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - -300.0
+    size_micrometers:
+    - 8700.0
+    - 5700.0
+    - 300.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3750.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -3000.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2250.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1500.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -750.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 6
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 7
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 750.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 8
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1500.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 9
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2250.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 10
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3000.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Rib 11
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 3750.0
+    - 0.0
+    - 300.0
+    size_micrometers:
+    - 270.0
+    - 5400.0
+    - 900.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 380
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_max
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-gpu-microfin-cold-plate
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 310
+  plan:
+    version: 1
+    title: GPU microfin cold plate · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.35
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 11340
+    value: 302.00899122785745
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 12960
+    value: 302.00929228126495
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 35568
+    value: 302.0059689849457

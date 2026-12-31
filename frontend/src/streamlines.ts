@@ -3,6 +3,7 @@ import type { Vec } from "./solid";
 
 export type SeedOptions = {
   source?: "domain" | "plane" | "boundary" | "probes";
+  weighted?: boolean;
   density?: number;
   minimum?: number;
   face?: number;
@@ -15,6 +16,7 @@ export type SeedOptions = {
 export function validSeeds(s: SeedOptions, dimensions: number) {
   return !!s && typeof s === "object" && !Array.isArray(s) &&
     (s.source === undefined || ["domain","plane","boundary","probes"].includes(s.source)) &&
+    (s.weighted===undefined || typeof s.weighted==="boolean") &&
     (s.density === undefined || [4,6,9].includes(s.density)) &&
     (s.face === undefined || Number.isInteger(s.face) && s.face >= 0 && s.face < dimensions * 2) &&
     (s.axis === undefined || Number.isInteger(s.axis) && s.axis >= 0 && s.axis < dimensions) &&

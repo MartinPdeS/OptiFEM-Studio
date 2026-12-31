@@ -1,3 +1,14 @@
+import {
+  Changed,
+  checkpoint,
+  readings,
+  runs,
+  savedView,
+  writeRecoveredView,
+  type Entry,
+} from "./studyRepository";
+export { readings, runs, savedView } from "./studyRepository";
+import { StudyReuse } from "./studyReuse";
 import { requestedViews, projectView, type StudyData } from "./studyStorage";
 import { derive } from "./derived";
 import { passes, propose, sequential, type Sample } from "./studyAlgorithms";
@@ -5,23 +16,9 @@ import { studyAdapter, type Plan, type StudyAdapter, type Readings } from "./stu
 import type { Result } from "./model";
 import type { VolumeResult } from "./solid";
 
-export type Run = {
-  id: string;
-  plan: Plan;
-  runtime: Record<string, string>;
-  started: number;
-  elapsed: number;
-  total: number;
-  count: number;
-  state: "Queued" | "Running" | "Paused" | "Failed" | "Completed";
-  error?: string;
-  reused?: number;
-  revision?: number;
-  memoryOnly?: boolean;
-  imported?: boolean;
-  viewsIncomplete?: boolean;
-};
-type Entry = { id: string; index: number; sample: Sample; data?: StudyData };
+import type { Run } from "./studyRunTypes";
+export type { Run, RunSamples } from "./studyRunTypes";
+
 type Job = { run: Run; controller: AbortController };
 export type RunSnapshot = {
   run: Run;
@@ -44,94 +41,29 @@ export function subscribeQueue(listener: () => void) {
 }
 export const subscribeRuns = subscribeQueue;
 function refreshQueue() {
-  snapshot = Array.from(jobs.values(), ({ run, controller }) => ({ run: { ...run }, controller }));
+  // The queue only renders membership, state and completed counts. A new
+  // solver-stage message should update the active run without redrawing it.
+  if (
+    jobs.size !== snapshot.length ||
+    snapshot.some(({ run, controller }) => {
+      const job = jobs.get(run.id);
+      return job?.controller !== controller || job.run.state !== run.state || job.run.count !== run.count;
+    })
+  ) {
+    snapshot = Array.from(jobs.values(), ({ run, controller }) => ({ run: { ...run }, controller }));
+  }
   subscribers.forEach((listener) => listener());
 }
 let queue: Promise<void> = Promise.resolve();
-let opening: Promise<IDBDatabase> | undefined;
-async function database() {
-  return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("ofem-study-runs", 2);
-    req.onupgradeneeded = (event) => {
-      req.result.createObjectStore("views", { keyPath: ["id", "index"] });
-      if (event.oldVersion > 0) return;
-      req.result.createObjectStore("runs", { keyPath: "id" });
-      req.result.createObjectStore("samples", { keyPath: ["id", "index"] });
-    };
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      req.result.onversionchange = () => {
-        req.result.close();
-        opening = undefined;
-      };
-      resolve(req.result);
-    };
-  }));
-}
-export async function runs(): Promise<Run[]> {
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction("runs").objectStore("runs").getAll();
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result.sort((a, b) => b.started - a.started));
-  });
-}
-const sampleRange = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
-export async function readings(id: string): Promise<Sample[]> {
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction("samples").objectStore("samples").getAll(sampleRange(id));
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result.map((r: Entry) => r.sample));
-  });
-}
-
-export async function savedView(id: string, index: number): Promise<StudyData | undefined> {
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const views = db.transaction("views").objectStore("views");
-    const req = views.get([id, index]);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const row = req.result;
-      if (!row?.geometry) return resolve(row?.data);
-      const mesh = views.get([id,row.geometry]);
-      mesh.onerror = () => reject(mesh.error);
-      mesh.onsuccess = () => resolve(mesh.result ? {...row.data,...mesh.result.mesh} : undefined);
-    };
-  });
-}
-
-// An explicit recovery solve replaces a missing view, never the numerical readings.
 export async function saveRecoveredView(run: Run, index: number, data: StudyData) {
-  const db = await database();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["runs", "views"], "readwrite");
-    const req = tx.objectStore("runs").get(run.id);
-    req.onsuccess = () => {
-      if (!req.result || req.result.revision !== run.revision || index >= req.result.count) {
-        tx.abort();
-        return;
-      }
-      tx.objectStore("views").put({id: run.id, index, data});
-    };
-    tx.oncomplete = () => {
-      // A stale live snapshot must not override this recovery on the next visit.
-      if (index === run.count - 1) {
-        live = live.map(item => item.run.id === run.id && item.data ? {...item, data} : item);
-        refreshQueue();
-      }
-      resolve();
-    };
-    tx.onabort = () => reject(tx.error ?? new Changed());
-  });
-}
-
-class Changed extends Error {
-  constructor() {
-    super("This checkpoint changed or was deleted. Select the latest run in Runs.");
+  await writeRecoveredView(run, index, data);
+  // A stale live snapshot must not override this recovery on the next visit.
+  if (index === run.count - 1) {
+    live = live.map((item) => (item.run.id === run.id && item.data ? { ...item, data } : item));
+    refreshQueue();
   }
 }
+
 // The lock covers waiting in the queue, writes and deletion. The revision check
 // below also protects older clients and browsers without Web Locks.
 async function exclusive<T>(id: string, action: () => Promise<T>) {
@@ -142,56 +74,6 @@ async function exclusive<T>(id: string, action: () => Promise<T>) {
   });
 }
 
-async function checkpoint(run: Run, entries: Entry[], remove = false) {
-  const db = await database();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["runs", "samples", "views"], "readwrite");
-    const records = tx.objectStore("runs"),
-      samples = tx.objectStore("samples");
-    const read = records.get(run.id);
-    let stale = false;
-    const revision = (run.revision ?? 0) + 1;
-    read.onsuccess = () => {
-      const current: Run | undefined = read.result;
-      if (
-        current
-          ? (current.revision ?? 0) !== run.revision || current.count !== run.count - entries.length
-          : run.revision !== undefined || remove || run.count !== entries.length
-      ) {
-        stale = true;
-        tx.abort();
-        return;
-      }
-      if (remove) {
-        records.delete(run.id);
-        samples.delete(sampleRange(run.id));
-        // Numeric sample keys and string geometry keys share this run prefix.
-        tx.objectStore("views").delete(IDBKeyRange.bound([run.id],[run.id,[]]));
-      } else {
-        records.put({ ...run, revision });
-        for (const {id,index,sample,data} of entries) {
-          samples.add({id,index,sample});
-          if (!data) continue;
-          const views = tx.objectStore("views");
-          const geometry = data.profile?.geometry;
-          if (geometry) {
-            const {points,cells,...attributes} = data;
-            const present = views.getKey([id,geometry]);
-            present.onsuccess = () => {
-              if (present.result === undefined) views.put({id,index:geometry,mesh:{points,cells}});
-            };
-            views.put({id,index,geometry,data:attributes});
-          } else views.put({id,index,data});
-        }
-      }
-    };
-    tx.oncomplete = () => {
-      if (!remove) run.revision = revision;
-      resolve();
-    };
-    tx.onabort = () => reject(stale ? new Changed() : tx.error);
-  });
-}
 export async function forget(id: string, expected?: Run) {
   if (jobs.has(id)) throw Error("Pause the run before deleting it.");
   await exclusive(id, async () => {
@@ -202,19 +84,6 @@ export async function forget(id: string, expected?: Run) {
     refreshQueue();
   });
 }
-function identity(plan: Plan) {
-  return JSON.stringify([
-    plan.source,
-    plan.topology,
-    plan.fixed,
-    plan.field,
-    plan.formulas,
-    plan.checks,
-    plan.verify,
-    plan.metric,
-  ]);
-}
-
 export function measured(data: Readings, plan: Plan) {
   const metrics = Object.fromEntries(Object.entries(data).filter(([, v]) => Number.isFinite(v)));
   for (const f of plan.formulas ?? []) {
@@ -236,7 +105,7 @@ export async function verifySample(
   primary: string,
   signal: AbortSignal,
   status: (s: string) => void,
-  importedLevels?: Readings[],
+  importedLevels?: Readings[]
 ) {
   if (plan.verify) {
     const model = adapter.model(point);
@@ -248,17 +117,25 @@ export async function verifySample(
     for (let level = 1; level <= plan.verify.levels; level++) {
       signal.throwIfAborted();
       const current = measured(
-        importedLevels ? importedLevels[level-1] : await finer.solve(
-          { $mesh: 1.5 ** level },
-          signal,
-          (s) => status("Refining · " + s),
-          plan.field,
-          () => {},
-          undefined, [],
-        ),
-        plan,
+        importedLevels
+          ? importedLevels[level - 1]
+          : await finer.solve(
+              { $mesh: 1.5 ** level },
+              signal,
+              (s) => status("Refining · " + s),
+              plan.field,
+              () => {},
+              undefined,
+              []
+            ),
+        plan
       );
-      if (!(current.Elements > last.Elements) || !Number.isFinite(current[primary]) || !Number.isFinite(last[primary]) || last[primary] === 0) {
+      if (
+        !(current.Elements > last.Elements) ||
+        !Number.isFinite(current[primary]) ||
+        !Number.isFinite(last[primary]) ||
+        last[primary] === 0
+      ) {
         pass = -1;
         break;
       }
@@ -284,7 +161,7 @@ export function enqueue(
   initial: Readings[],
   created: (run: Run) => void,
   previous?: Run,
-  retained: Sample[] = [],
+  retained: Sample[] = []
 ) {
   const controller = new AbortController();
   // Resumes always use the frozen definition. Later edits belong to a new run.
@@ -340,7 +217,7 @@ export function enqueue(
         await checkpoint(run, pending);
       } catch (e) {
         if (e instanceof Changed) throw e;
-        if (pending.some(entry => entry.data)) {
+        if (pending.some((entry) => entry.data)) {
           run.viewsIncomplete = true;
           alert = "Browser storage is full. Some sample views could not be saved.";
           for (const entry of pending) delete entry.data;
@@ -372,7 +249,6 @@ export function enqueue(
     await Promise.race([preceding, paused]);
     const began = performance.now(),
       elapsed = run.elapsed;
-    const cache = new Map(rows.map((row,index) => [JSON.stringify(row.point), {id:run.id, index, metrics:row.metrics,evidence:row.evidence}]));
     try {
       signal.throwIfAborted();
       const runtime: Record<string, string> = await fetch("/api/runtime", { signal })
@@ -389,24 +265,19 @@ export function enqueue(
           Object.entries(previous.runtime).some(([key, value]) => runtime[key] !== value))
       )
         throw Error("Solver environment changed or could not be verified. Start a new run.");
-      if (plan.reuse && runtime.fingerprint && runtime.engine && runtime.studio && !run.memoryOnly) {
-        const spec = identity(plan);
-        const candidate = (await runs()).find(
-          (r) =>
-            r.state === "Completed" && !r.imported &&
-            r.id !== run.id &&
-            JSON.stringify(r.runtime) === JSON.stringify(runtime) &&
-            identity(r.plan) === spec,
-        );
-        if (candidate)
-          for (const [index,row] of (await readings(candidate.id)).entries())
-            cache.set(JSON.stringify(row.point), {id:candidate.id, index, metrics:row.metrics,evidence:row.evidence});
-      }
       run.runtime = runtime;
+      const cache = new StudyReuse(
+        run,
+        views,
+        { runs, readings, savedView },
+        signal,
+        sequential(plan) ? undefined : initial
+      );
+      rows.forEach((row, i) => cache.remember(row, i));
       run.state = "Running";
       report("Starting");
       await save();
-      const workers = sequential(plan) ? 1 : (plan.workers ?? 1);
+      const workers = sequential(plan) ? 1 : plan.workers ?? 1;
       let metric = plan.metric;
       while (rows.length < total) {
         signal.throwIfAborted();
@@ -418,54 +289,42 @@ export function enqueue(
         const results = await Promise.allSettled(
           batch.map(async (point, k) => {
             const prefix = offset + k + 1 + " / " + total + " · ";
+            const hit = await cache.find(point);
+            if (hit) return { ...hit, point, reused: true };
+            signal.throwIfAborted();
             report(prefix + "Solving");
-            const key = JSON.stringify(point);
-            let data: Result | VolumeResult | undefined;
-            const hit = cache.get(key);
-            let metrics = hit?.metrics;
-            let evidence = hit?.evidence;
-            if (hit && views.length) {
-              const stored = await savedView(hit.id,hit.index).catch(() => undefined);
-              if (!stored || views.some(v => v.mode === "Field" &&
-                  !stored.fields.some(f => f.name === (v.field || stored.primaryField || stored.fields[0]?.name)))) metrics = undefined;
-              else data = projectView(stored,views);
+            let data: StudyData | undefined;
+            let evidence: Sample["evidence"];
+            const metrics = measured(
+              await adapter.solve(
+                { ...plan.fixed, ...point },
+                signal,
+                (s) => report(prefix + s),
+                plan.field,
+                () => {},
+                (d) => (data = projectView(d, views)),
+                views,
+                latest,
+                (value) => {
+                  evidence = value;
+                }
+              ),
+              plan
+            );
+            const primary = metric || Object.keys(metrics)[0];
+            if (!primary || !Number.isFinite(metrics[primary]))
+              throw Error("Measurement unavailable. Select another monitor.");
+            for (const name of [
+              ...plan.monitors,
+              plan.constraint,
+              plan.objective?.key,
+              ...(plan.checks ?? []).map((c) => c.key),
+            ]) {
+              if (name && !Number.isFinite(metrics[name])) throw Error("Measurement unavailable: " + name);
             }
-            if (
-              metrics &&
-              [...plan.monitors, plan.constraint, plan.objective?.key].some(
-                (k) => k && !Number.isFinite(metrics![k]),
-              )
-            )
-              metrics = undefined;
-            const reused = !!metrics;
-            if (!metrics) {
-              metrics = measured(
-                await adapter.solve(
-                  { ...plan.fixed, ...point },
-                  signal,
-                  (s) => report(prefix + s),
-                  plan.field,
-                  () => {},
-                  (d) => (data = projectView(d, views)),
-                  views, latest, value => {evidence=value;},
-                ),
-                plan,
-              );
-              const primary = metric || Object.keys(metrics)[0];
-              if (!primary || !Number.isFinite(metrics[primary]))
-                throw Error("Measurement unavailable. Select another monitor.");
-              for (const name of [
-                ...plan.monitors,
-                plan.constraint,
-                plan.objective?.key,
-                ...(plan.checks ?? []).map((c) => c.key),
-              ]) {
-                if (name && !Number.isFinite(metrics[name])) throw Error("Measurement unavailable: " + name);
-              }
-              await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
-            }
-            return { point, metrics, data, reused, evidence };
-          }),
+            await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
+            return { point, metrics, data, reused: false, evidence };
+          })
         );
         signal.throwIfAborted();
         for (const result of results) {
@@ -474,12 +333,28 @@ export function enqueue(
           }
           const { point, metrics, data, reused, evidence } = result.value;
           if (reused) run.reused = (run.reused ?? 0) + 1;
+          // Replayed evidence describes the original solve. Counting it here
+          // would charge an old solve to the new run.
+          if (!reused && evidence?.profile) {
+            const p = evidence.profile;
+            const prior = run.performance;
+            run.performance = {
+              profiled: (prior?.profiled ?? 0) + 1,
+              executionMs: (prior?.executionMs ?? 0) + p.executionMs,
+              reductionMs: (prior?.reductionMs ?? 0) + p.reductionMs,
+              packingMs: (prior?.packingMs ?? 0) + p.packingMs,
+              decodeMs: (prior?.decodeMs ?? 0) + p.decodeMs,
+              bytes: (prior?.bytes ?? 0) + p.bytes,
+              sharedMeshes: (prior?.sharedMeshes ?? 0) + Number(!!p.shared),
+              reusedSystems: (prior?.reusedSystems ?? 0) + Number(!!p.reused),
+            };
+          }
           if (!metric) {
             metric = Object.keys(metrics)[0];
             run.plan = { ...run.plan, metric };
           }
           const sample = { point, metrics, evidence };
-          cache.set(JSON.stringify(point), {id:run.id, index:rows.length, metrics,evidence});
+          cache.remember(sample, rows.length);
           pending.push({ id: run.id, index: rows.length, sample, data: views.length ? data : undefined });
           rows.push(sample);
           run.count = rows.length;
@@ -519,8 +394,20 @@ export function enqueue(
 
 export async function importTable(plan: Plan, rows: Sample[], runtime: Run["runtime"], seconds: number) {
   const id = crypto.randomUUID();
-  const run: Run = { id, plan: structuredClone(plan), runtime, started: Date.now(), imported: true,
-    count: rows.length, total: rows.length, state: "Completed", elapsed: seconds * 1000 };
-  await checkpoint(run, rows.map((sample, index) => ({ id, index, sample })));
+  const run: Run = {
+    id,
+    plan: structuredClone(plan),
+    runtime,
+    started: Date.now(),
+    imported: true,
+    count: rows.length,
+    total: rows.length,
+    state: "Completed",
+    elapsed: seconds * 1000,
+  };
+  await checkpoint(
+    run,
+    rows.map((sample, index) => ({ id, index, sample }))
+  );
   return run;
 }

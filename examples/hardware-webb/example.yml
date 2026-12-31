@@ -1,0 +1,127 @@
+name: Webb mirror thermal drift
+schema_version: 2
+catalog_order: 477
+new: true
+category: Heat transfer
+description: Heat the NASA Webb printable primary mirror assembly and cool its rear
+  mount. Inspect thermal distortion of this simplified scale model with uniform material
+  properties.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.48
+      - 1
+      - 0.28
+      up: z
+      zoom: 1.02
+      deformation_scale: 1800
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 4203.46
+    tolerance: 10
+model:
+  project_format_version: 3
+  name: Webb mirror thermal drift
+  size_micrometers:
+  - 116000
+  - 72000
+  - 158000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 145
+    volumetric_heat_source: 80000
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: y_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: webb
+  structural:
+    young: 70
+    poisson: 0.33
+    expansion: 23
+    clamp: y_min
+studies:
+- id: webb-hardware
+  hint: Heat the NASA Webb printable primary mirror assembly and cool its rear mount.
+    Inspect thermal distortion of this simplified scale model with uniform material
+    properties.
+  order: 477
+  plan:
+    version: 1
+    title: Webb mirror thermal drift · Internal heating
+    method: Sweep
+    axes:
+    - key: Internal heating
+      low: 20000
+      high: 120000
+      count: 4
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Internal heating
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Internal heating
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Internal heating
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Internal heating
+      y: Peak temperature (K)
+    layout: Grid

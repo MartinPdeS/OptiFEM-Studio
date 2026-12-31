@@ -1,24 +1,29 @@
+import { ramp } from "../vendor/scientific-renderer/layers";
 import { GeometryShell, type Shell } from "./geometryShell";
 import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
-import { frameVolume, positionRefinement } from "./framing";
-import { formatQuantity } from "./quantities";
+import { displayRatio, observeFrame, frameVolume, positionRefinement } from "./framing";
+import { displayRange, formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
+import { fraction, transparentShells, positionLabel, meshEdges, StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
 import type { Vec } from "./solid";
 import { numeric } from "./model";
 
 export type SceneData = {
   contextShell?: Shell;
+  foregroundMesh?: number[];
   heightMap?: boolean;
+  meshView?: boolean;
+  meshEdges?: boolean;
+  revealPoor?: boolean;
   deformationMesh?: { layer: number; endpoints: number[] };
   domain: Vec;
   data: Layer[];
-  marks: { at: Vec; text: string; contour?:boolean }[];
+  marks: { at: Vec; text: string; reading?:string; contour?:boolean }[];
   ink: string;
   grid: boolean;
 };
@@ -87,6 +92,11 @@ export function SceneView({
           node.hidden=placed.some(p=>Math.abs(p.x-pos.x)*root.clientWidth<184 && Math.abs(p.y-pos.y)*root.clientHeight<48);
           if(node.hidden)continue;
         }
+        node.hidden=false;
+        node.style.opacity="";
+        if(!node.classList.contains("iso-tag") && tags.length<=24)
+          positionLabel(camera,at,node,viewport.objects,size);
+        if(node.hidden)continue;
         placed.push(pos);
         node.style.left = 50 + 50 * pos.x + "%";
         node.style.top = 50 - 50 * pos.y + "%";
@@ -95,10 +105,14 @@ export function SceneView({
     const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
     const framing = new ResizeObserver(()=>{
-      frameVolume(root,camera,size);
+      // Reserve space above the two rows of mesh controls.
+      const dock = fig.meshView && root.clientWidth > 640 ? Math.min(42, root.clientHeight * .06) : 0;
+      const ratio = displayRatio(root);
+      if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
+      frameVolume(root,camera,size,1,2*dock);
       draw();
     });
-    framing.observe(root);
+    observeFrame(root,framing);
     function clearTags() {
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
@@ -106,6 +120,30 @@ export function SceneView({
     let animation=0;
     let shell: GeometryShell | undefined;
     let previous: SceneData | undefined;
+    let releaseShells:(()=>void)|undefined;
+    const blendLevels=()=>{
+      releaseShells?.();
+      releaseShells=undefined;
+      const surfaces=objects.flatMap(object=>{
+        const layer=object.userData.layer as Layer;
+        if(layer?.type!=="surface"||!layer.relief||!layer.scale||!layer.intensity?.length||(layer.opacity??1)>=1)return [];
+        const value=layer.intensity[0];
+        if(!layer.intensity.every(sample=>sample===value))return [];
+        const {stops,min,max,log,scaleFactor}=layer.scale;
+        const color="#"+ramp(stops,fraction(value,min,max,log,scaleFactor)).getHexString();
+        return [{geometry:object.geometry,color,opacity:layer.opacity!,material:object.material}];
+      });
+      if(!surfaces.length)return;
+      const release=transparentShells(viewport,surfaces);
+      if(!release)return;
+      for(const surface of surfaces)surface.material.visible=false;
+      releaseShells=()=>{
+        release();
+        for(const surface of surfaces)surface.material.visible=true;
+      };
+    };
+    const reblend=()=>{blendLevels();draw()};
+    window.addEventListener("studio-render",reblend);
     update.current = (next) => {
       const spec = next.contextShell, prior = previous?.contextShell;
       if (spec?.triangles !== prior?.triangles || spec?.points !== prior?.points || spec?.light !== prior?.light) {
@@ -150,7 +188,7 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (!motion.current && previous && previous.grid===next.grid && previous.ink===next.ink &&
+      if (!releaseShells && !motion.current && previous && JSON.stringify(previous.foregroundMesh)===JSON.stringify(next.foregroundMesh) && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
           JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
@@ -202,16 +240,57 @@ export function SceneView({
         return;
       }
       previous = next;
+      releaseShells?.();releaseShells=undefined;
       viewport.clear();
       clearTags();
       const layers = next.data;
       scene.add(...guides);
       if (shell) scene.add(shell);
-      for (const layer of layers) viewport.add(layer, next.domain);
+      const foreground=next.foregroundMesh?.length ? new T.Group() : undefined;
+      if(foreground){
+        // Draw only the selected slice wire after the transparent shell depth pass.
+        foreground.renderOrder=11;
+        scene.add(foreground);
+      }
+      for (const [index,layer] of layers.entries()) {
+        const object = viewport.add(layer, next.domain);
+        if(foreground && next.foregroundMesh?.includes(index)){
+          foreground.add(object);
+          const material=object.material as T.Material;
+          material.transparent=true;
+          material.depthTest=material.depthWrite=false;
+        }
+        if(next.meshView && layer.type==="lines" && !layer.directions){
+          object.material.userData.elementEdge=layer.opacity??1;
+          object.material.transparent=true;
+          object.material.depthWrite=false;
+        }
+        if (!next.meshEdges || layer.type !== "surface") continue;
+        const material = object.material as T.Material;
+        const poor = layer.name === "Low quality" && layer.meta === undefined;
+        if (poor) {
+          object.renderOrder = 2;
+          material.depthTest = !next.revealPoor;
+          material.depthWrite = false;
+        }
+        // The renderer expands faces to three consecutive vertices. Draw each
+        // edge in the same depth-tested fragment as its face, with a pixel
+        // footprint that tapers on subpixel triangles. No duplicate line pass.
+        meshEdges(material,!layer.scale && !poor);
+      }
+      blendLevels();
       if (next.grid) {
         const light = document.documentElement.classList.contains("light");
         for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
-          viewport.add(layer, next.domain).raycast = () => {};
+          const lines = viewport.add(layer, next.domain);
+          lines.raycast = () => {};
+          const material = lines.material as T.Material;
+          material.depthWrite = false;
+          const direction = new T.Vector3();
+          lines.onBeforeRender = (_, __, eye) => {
+            const elevation = Math.abs(eye.getWorldDirection(direction).z);
+            material.opacity = layer.opacity * T.MathUtils.smoothstep(elevation,.025,.32);
+          };
         }
       }
       if (motion.current) {
@@ -253,10 +332,10 @@ export function SceneView({
           move(start);
         }
       }
-      next.marks.forEach(({ at, text, contour }) => {
+      next.marks.forEach(({ at, text, reading, contour }) => {
         const node = document.createElement("span");
         node.className = "flow-pin annotation-text";
-        node.textContent = text;
+        node.textContent = reading ? text+" · "+reading : text;
         if(contour)node.className="iso-tag";
         else if (actions.current && /^\d+$/.test(text)) {
           node.dataset.pin = text;
@@ -471,6 +550,8 @@ export function SceneView({
       cancelAnimationFrame(animation);
       framing.disconnect();
       shell?.dispose();
+      window.removeEventListener("studio-render",reblend);
+      releaseShells?.();
       viewport.dispose();
       clearTags();
       for (const line of guides) {
@@ -484,14 +565,15 @@ export function SceneView({
       canvas.ondblclick=null;
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
-  }, [rig, size, comparison, perspective]);
+  }, [rig, size, comparison, perspective, fig.meshView]);
   useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
+  const ticks=scale && displayRange(scale.min,scale.max,scale.unit);
   return (
     <div ref={host} className="chart scene-view">
-      {scale && (
+      {scale && ticks && (
         <div className="flow-scale colorbar" data-stops={JSON.stringify(scale.stops)}>
-          <span>{numeric(scale.min)}</span>
+          <span>{numeric(ticks.low)}</span>
           <i
             style={{
               background:
@@ -499,7 +581,7 @@ export function SceneView({
             }}
           />
           <span>
-            {numeric(scale.max)} {scale.unit}
+            {numeric(ticks.high)} {ticks.unit}
             {scale.log ? " · log" : scale.scaleFactor ? " · asinh" : ""}
           </span>
         </div>

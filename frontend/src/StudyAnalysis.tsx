@@ -1,3 +1,5 @@
+import { readingLabel } from "./studyPresentation";
+import { MeasurementCheck } from "./MeasurementCheck";
 import { useDesktop } from "./StudioBar";
 import { useMemo, useRef, useState } from "react";
 import { downloadBlob } from "./archive";
@@ -101,8 +103,6 @@ export function StudyAnalysis({
     [points, axis, plan.method, axes.length, filter],
   );
   const name = plan.title + "-analysis";
-  const metricLabel = (k: string) =>
-    k === "Field monitor" && plan.field?.unit ? k + " (" + plan.field.unit + ")" : k;
   const tracks = useMemo(() => {
     if (!points.length) return [];
     const meanX = points[0].x + points.reduce((s, p) => s + (p.x - points[0].x) / points.length, 0);
@@ -218,7 +218,7 @@ export function StudyAnalysis({
                 .filter((k) => k === key || !metrics.includes(k))
                 .map((k) => (
                   <option key={k} value={k}>
-                    {metricLabel(k)}
+                    {readingLabel(plan, k)}
                   </option>
                 ))}
             </select>
@@ -230,6 +230,7 @@ export function StudyAnalysis({
           </button>
         )}
       </div>
+      {axes.length===1 && label && metrics[0] && <MeasurementCheck key={label.key+metrics[0]} rows={rows} axis={label} metric={metrics[0]}/>}
       <div className="analysis-line">
         <strong>
           {points.length} / {rows.length} samples
@@ -321,7 +322,7 @@ export function StudyAnalysis({
               {tracks.map(({ key, values, mean, meanX, slope, limits, scale }, n) => {
                 const y = (v: number) => 126 * (1 - scale.fraction(v));
                 const color = colors[n];
-                const title = (delta !== undefined ? "Δ " : "") + metricLabel(key);
+                const title = (delta !== undefined ? "Δ " : "") + readingLabel(plan, key);
                 return (
                   <g key={key} transform={"translate(0 " + (62 + n * pitch) + ")"}>
                     <text x={compact ? 14 : left} y="-14" fontWeight="bold" fill={color}>
@@ -488,7 +489,7 @@ export function StudyAnalysis({
                   <tr key={t.key}>
                     <td>
                       {delta !== undefined && "Δ "}
-                      {metricLabel(t.key)}
+                      {readingLabel(plan, t.key)}
                     </td>
                     {[
                       t.values[points.indexOf(active)],
@@ -520,7 +521,7 @@ export function StudyAnalysis({
                   ...tracks.map(
                     (t) =>
                       (delta !== undefined ? "Δ from #" + (delta + 1) + " · " : "Reading · ") +
-                      metricLabel(t.key),
+                      readingLabel(plan, t.key),
                   ),
                 ];
                 download(

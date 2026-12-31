@@ -9,6 +9,7 @@ function localSpacing(draft: Volume, mesh: VolumeResult, region: number) {
 // Back off only the requested change. Never coarsen another region to make it fit.
 function* refinementSteps(draft: Volume, mesh: VolumeResult, target: Volume, region?: number) {
   yield target;
+  if (target.windTunnel || target.hardware) return;
   if (region !== undefined) {
     const start = localSpacing(draft, mesh, region);
     const end = target.items[region].meshSize;
@@ -83,6 +84,10 @@ export async function previewRefinement(
 
 export function budgetGuide(p: Volume, reason: string) {
   if (!reason) return;
+  if (/server RAM cap/i.test(reason)) return { advice: "The server caps RAM per job. Coarsen the mesh." };
+  if (/Schwarz GMRES/.test(reason)) return { advice: "Choose Schwarz GMRES for a larger mesh." };
+  if (/choose Automatic/.test(reason)) return { advice: "Choose Automatic for a larger mesh.", setting: "Linear solver" };
+  if (/choose CPU CG/.test(reason)) return { advice: "Choose CPU · CG for a larger mesh.", setting: "Compute" };
   if (p.physics === "scattering") {
     if (/Estimated solve .*budget/i.test(reason)) {
       return (p.maxMinutes ?? 0) >= 1440
@@ -103,6 +108,6 @@ export function budgetGuide(p: Volume, reason: string) {
       p.feedback == null && !["cpu","auto"].includes(p.compute ?? "cpu"))
     return { advice: "Choose CPU · CG for a larger mesh.", setting: "Compute" };
   if ((p.physics === "wave" || ["cpu","auto"].includes(p.compute ?? "cpu")) && !p.transient && !p.equations && p.feedback == null)
-    return { advice: "Free RAM or coarsen the mesh. Studio reserves two thirds of available RAM." };
-  return { advice: "This mesh limit cannot be raised in Studio." };
+    return { advice: "Free RAM or coarsen the mesh." };
+  return { advice: "Check the RAM share or coarsen the mesh." };
 }

@@ -67,12 +67,19 @@ export function expressions(input: string) {
 }
 // Prefix only the numerator. In particular, TW/m³ is still per cubic metre.
 const prefixes = ["a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E"];
-const units = new Map<string, { symbol: string; index: number }>();
+const units = new Map<string, { symbol: string; index: number; step: number }>();
+// Prefix the numerator only. In mm²/s the prefix is squared, but in mW/m²
+// the denominator stays fixed. Keep custom units and dimensionless labels intact.
 for (const symbol of [
-  "m", "s", "Hz", "V", "A", "C", "W", "J", "Pa", "V/m", "A/m²", "C/m²", "S/m",
-  "W/m²", "W/m³", "W/m K", "W/m/K", "W/m²/K", "J/m³/K", "m/V",
+  "m", "s", "Hz", "V", "A", "C", "W", "J", "Pa", "N", "T", "S", "F", "H", "Ω", "K", "eV", "rad",
+  "m/s", "m/sec", "m/s²", "m²", "m³", "m²/s", "m²/s²", "m³/s", "m²/sr", "L", "L/s",
+  "V/m", "V²/m²", "V²/m³", "A/m", "A/m²", "C/m²", "C/m³", "S/m", "m/V", "m/(m·K)",
+  "N/m", "N/m²", "N/m³", "Pa·s", "Pa s", "Pa·s/m²", "Pa/µm", "g/m³", "g/s",
+  "W/m", "W/m²", "W/m³", "W/m K", "W/m/K", "W/(m·K)", "W/m²/K", "W/m³/K",
+  "J/m²", "J/m³", "J/m³/K", "J/m³ K", "J/kg K", "J/kg/K",
 ]) {
-  prefixes.forEach((prefix, index) => units.set(prefix + symbol, { symbol, index }));
+  const step = symbol[1] === "²" ? 6 : symbol[1] === "³" ? 9 : 3;
+  prefixes.forEach((prefix, index) => units.set(prefix + symbol, { symbol, index, step }));
 }
 
 // Shift the decimal exponent directly to avoid displaying 0.1 * 1e-6 rounding noise.
@@ -82,15 +89,22 @@ function shift(value: number, power: number) {
   return Number(digits + "e" + (Number(exponent) + power));
 }
 
-export function displayQuantity(value: number, unit: string, scaleWith = 0) {
+export function displayQuantity(value: number, unit: string, scaleWith = 0): {value: number; unit: string} {
+  if (unit.startsWith("Δ ")) {
+    const display = displayQuantity(value, unit.slice(2), scaleWith);
+    return { value: display.value, unit: "Δ " + display.unit };
+  }
   const source = units.get(unit);
   const magnitude = Math.max(Math.abs(value), Math.abs(scaleWith));
   if (!source || !Number.isFinite(value) || !magnitude || (magnitude >= 0.1 && magnitude < 1000)) {
     return { value, unit };
   }
   const exponent = Number(magnitude.toExponential().split("e")[1]);
-  const index = Math.max(0, Math.min(prefixes.length - 1, source.index + Math.floor(exponent / 3)));
-  return { value: shift(value, (source.index - index) * 3), unit: prefixes[index] + source.symbol };
+  // A cubic prefix jumps by 10⁹. Avoid turning a small decimal into
+  // millions when the next smaller length unit would be less readable.
+  const offset = Math.floor((exponent + (source.step - 3) / 2) / source.step);
+  const index = Math.max(0, Math.min(prefixes.length - 1, source.index + offset));
+  return { value: shift(value, (source.index - index) * source.step), unit: prefixes[index] + source.symbol };
 }
 
 function literal(text: string, shown: string, stored: string) {
@@ -102,11 +116,14 @@ function literal(text: string, shown: string, stored: string) {
   const from = units.get(unit.replace(/^u/, "µ"));
   const to = units.get(stored);
   if (!from || !to || from.symbol !== to.symbol) return NaN;
-  const result = shift(value, (from.index - to.index) * 3);
+  const result = shift(value, (from.index - to.index) * from.step);
   return value && !result ? NaN : result;
 }
 
-export function parseQuantity(text: string, shown: string, stored: string) {
+export function parseQuantity(text: string, shown: string, stored: string): number {
+  if (stored.startsWith("Δ ")) {
+    return parseQuantity(text.replaceAll("Δ ", ""), shown.replace(/^Δ /, ""), stored.slice(2));
+  }
   const direct = literal(text, shown, stored);
   if (!Number.isNaN(direct)) return direct;
   // Bare arithmetic uses the displayed unit. Explicit units must yield one
@@ -117,11 +134,11 @@ export function parseQuantity(text: string, shown: string, stored: string) {
   if (target) {
     for (const [unit, source] of units) {
       if (source.symbol !== target.symbol) continue;
-      scales[unit] = shift(1, (source.index - target.index) * 3);
+      scales[unit] = shift(1, (source.index - target.index) * source.step);
       if (unit.startsWith("µ")) scales["u" + unit.slice(1)] = scales[unit];
     }
   }
-  const suffixes = Object.keys(scales).map((u) => u.replace(/[.*+?^\$\{\}()|[\]\\]/g, "\\$&"));
+  const suffixes = Object.keys(scales).sort((a,b)=>b.length-a.length).map((u) => u.replace(/[.*+?^\$\{\}()|[\]\\]/g, "\\$&"));
   const lexer = new RegExp(
     [/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, ...suffixes, /\S/.source].join("|"), "g",
   );
@@ -311,3 +328,5 @@ export const palettes = {
 };
 export type Palette = keyof typeof palettes;
 export * from "./view";
+
+export { measureCurve, fitInterval, opticalProfile } from "./measurements";

@@ -1,7 +1,7 @@
 import { AnimationOptions, type ExportFrames } from "./AnimationOptions";
 import { ExportMenu } from "./ExportMenu";
 import { downloadCanvas } from "../vendor/scientific-studio";
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ViewportToolbar } from "./StudioControls";
 import {formatQuantity} from "./quantities";
 import {NumberBox} from "./controls";
 import { useMemo, useEffect, useRef, useState } from "react";

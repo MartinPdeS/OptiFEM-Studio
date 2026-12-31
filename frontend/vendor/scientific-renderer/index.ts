@@ -1,4 +1,7 @@
-import { Plane, Vector3, CatmullRomCurve3, TubeGeometry, Scene } from "three";
+import {appearance,pixelRatio} from "./appearance";
+export * from "./appearance";
+export {metricSection} from "./section";
+import { BufferAttribute, DepthTexture, WebGLRenderTarget, Mesh, Material, Vector2, Plane, Vector3, CatmullRomCurve3, TubeGeometry, Scene } from "three";
 import { StudioCamera, bindOrbit, fitCamera, viewCamera, type ViewCamera } from "./camera";
 import { buildLayer, type Layer, type PackedLayer, type Vec } from "./layers";
 
@@ -14,6 +17,36 @@ type Options = {
   afterDraw?: (camera: ViewCamera) => void;
 };
 
+/** Capture opaque fragments using their original geometry and clipping state. */
+export function opaqueDepthPass(gl:import("three").WebGLRenderer,scene:Scene,camera:ViewCamera){
+  const screen=new Vector2();
+  const depth={value:null as DepthTexture|null};
+  const depthEnabled={value:false};
+  const depthSize={value:screen};
+  const inverseProjection={value:camera.projectionMatrixInverse};
+  const depthUniforms={opaqueDepth:depth,depthEnabled,depthSize,inverseProjection};
+  let target:WebGLRenderTarget|undefined;
+  const prepare=(enabled:boolean,hidden:Set<Material>)=>{
+    gl.getDrawingBufferSize(screen);
+    depthEnabled.value=enabled && screen.x>0 && screen.y>0;
+    if(depthEnabled.value){
+      if(!target)target=new WebGLRenderTarget(1,1,{depthTexture:new DepthTexture(1,1)});
+      target.setSize(screen.x,screen.y);
+      depth.value=target.depthTexture;
+      const previous=gl.getRenderTarget();
+      try{
+        for(const m of hidden)m.visible=false;
+        gl.setRenderTarget(target);
+        gl.render(scene,camera);
+      }finally{
+        gl.setRenderTarget(previous);
+        for(const m of hidden)m.visible=true;
+      }
+    }
+  };
+  return {screen,depthUniforms,prepare,dispose:()=>target?.dispose()};
+}
+
 /** Mount an event-driven 3D viewport. The host supplies its CSS dimensions. */
 export function mountViewport(host: HTMLElement, options: Options) {
   const { size, rig = new StudioCamera("iso"), afterDraw } = options;
@@ -24,17 +57,85 @@ export function mountViewport(host: HTMLElement, options: Options) {
   const camera = viewCamera(size,options.perspective);
   const objects: ReturnType<typeof buildLayer>[] = [];
   const linear = gl.extensions.has("OES_texture_float_linear");
+  const passes = new Set<()=>void>();
+  const depthPass=opaqueDepthPass(gl,scene,camera);
+  const {screen,depthUniforms}=depthPass;
+  const stats=document.createElement("output");
+  stats.style.cssText="position:absolute;bottom:48px;left:10px;z-index:6;pointer-events:none;background:#101721df;color:#dbe8ff;padding:5px 8px;border-radius:6px;font:11px monospace";
+  let moving=false,settle=0,finish=0,detail=1;
   const draw = () => {
+    const start=performance.now();
+    const hidden=new Set<Material>();
+    let opaque=false, needsDepth=passes.size>0;
+    scene.traverseVisible(object=>{
+      const material=(object as Mesh).material;
+      if(!material || Array.isArray(material) || !material.visible)return;
+      const weight=material.userData.edgeWeight;
+      if(weight)weight.value=appearance.wire?detail:0;
+      if(material.userData.featureEdge)material.opacity=appearance.edges?material.userData.featureEdge:0;
+      if(material.userData.elementEdge){
+        material.opacity=(appearance.wire||material.userData.wireOnly)?material.userData.elementEdge*detail:0;
+        const geometry=(object as Mesh).geometry;
+        const count=geometry.attributes.position.count;
+        if(count>150000){
+          // Interleave four spatially distributed sets of complete segments.
+          if(detail<1 && !geometry.index){
+            const indices=new Uint32Array(count);
+            let dst=0;
+            for(const phase of [0,2,1,3])for(let i=phase*2;i<count;i+=8){
+              indices[dst++]=i;indices[dst++]=i+1;
+            }
+            geometry.setIndex(new BufferAttribute(indices,1));
+          }
+          geometry.setDrawRange(0,detail===1?count:2*Math.ceil(count/(detail<.5?8:4)));
+        }
+      }
+      if("uniforms" in material){
+        const uniforms=(material as import("three").ShaderMaterial).uniforms;
+        if(uniforms.relief && object.userData.layer)uniforms.relief.value=!!object.userData.layer.relief && appearance.style!=="Scientific";
+      }
+      if(material.userData.volume){
+        Object.assign((material as import("three").ShaderMaterial).uniforms,depthUniforms);
+        needsDepth=true;
+      }
+      if(object instanceof Mesh && !material.transparent && material.depthWrite && material.colorWrite)opaque=true;
+      else hidden.add(material);
+    });
+    depthPass.prepare(needsDepth && opaque,hidden);
+    for(const prepare of passes) prepare();
     gl.render(scene, camera);
     afterDraw?.(camera);
+    if(appearance.diagnostics){
+      if(!stats.parentNode)host.append(stats);
+      stats.textContent=screen.x+" × "+screen.y+" · "+gl.info.render.triangles.toLocaleString()+" triangles · "+(performance.now()-start).toFixed(1)+" ms CPU";
+    }else stats.remove();
   };
+  const quality=()=>{
+    const base=Math.min(2,Math.max(1.35,devicePixelRatio),Math.sqrt(6000000/Math.max(1,host.clientWidth*host.clientHeight)));
+    const ratio=moving?Math.min(1,base):pixelRatio(host.clientWidth,host.clientHeight,base);
+    if(gl.getPixelRatio()!==ratio)gl.setPixelRatio(ratio);
+    draw();
+  };
+  const navigate=(event:PointerEvent|WheelEvent)=>{
+    if(appearance.quality!=="Automatic" || (event.type==="pointermove"&&!event.buttons))return;
+    if(!moving && !objects.some(o=>o.geometry.attributes.position?.count>=150000))return;
+    clearTimeout(settle);clearTimeout(finish);
+    if(!moving){moving=true;detail=.35;quality()}
+    settle=window.setTimeout(()=>{
+      moving=false;detail=.75;quality();
+      finish=window.setTimeout(()=>{detail=1;draw()},90);
+    },100);
+  };
+  window.addEventListener("studio-render",quality);
+  canvas.addEventListener("pointermove",navigate,true);
+  canvas.addEventListener("wheel",navigate,true);
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     const span = (0.69 * size) / Math.min(w, h);
     fitCamera(camera,size,w,h,span);
     gl.setSize(w, h);
-    draw();
+    quality();
   };
   resize();
   const orbit = bindOrbit(rig, camera, gl, size, draw);
@@ -49,7 +150,7 @@ export function mountViewport(host: HTMLElement, options: Options) {
     scene.clear();
   }
   return {
-    gl, canvas, camera, rig, scene, objects, orbit, draw, clear,
+    gl, canvas, camera, rig, scene, objects, orbit, draw, clear, passes, depthUniforms,
     add(layer: Layer | PackedLayer, domain: Vec) {
       const object = buildLayer(layer, domain, linear);
       object.userData.layer = layer;
@@ -63,13 +164,20 @@ export function mountViewport(host: HTMLElement, options: Options) {
         throw RangeError("Invalid section plane");
       const planes=normal?[new Plane(new Vector3(...normal).normalize(),-offset)]:[];
       for(const object of objects){
-        if(object.userData.layer.type==="volume") continue;
+        if(!object.userData.layer || object.userData.layer.type==="volume") continue;
         object.material.clippingPlanes=planes;
       }
       gl.localClippingEnabled=!!normal;
       draw();
     },
     dispose() {
+      window.removeEventListener("studio-render",quality);
+      canvas.removeEventListener("pointermove",navigate,true);
+      canvas.removeEventListener("wheel",navigate,true);
+      clearTimeout(settle);clearTimeout(finish);
+      stats.remove();
+      depthPass.dispose();
+      passes.clear();
       gl.localClippingEnabled=false;
       observer.disconnect();
       orbit.dispose();
@@ -143,3 +251,5 @@ export function traceStreamline(seed:Vec, step:number,
   if(trajectory.seconds)trajectory.seconds.length=trajectory.points.length;
   return trajectory;
 }
+
+export * from "./optics";

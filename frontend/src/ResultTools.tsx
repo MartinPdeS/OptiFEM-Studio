@@ -1,7 +1,8 @@
+import {ResultSlot, useResultsDock} from "./ResultsPanel";
 import { AnalysisTabs } from "../vendor/scientific-studio/components";
-import { fieldRange } from "./fieldScale";
+import { usePrecision } from "./displayPrecision";
 import { formatQuantity } from "./quantities";
-import { useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
+import { useMemo, useRef, useState, useLayoutEffect, type ReactNode } from "react";
 import { numeric, triangleArea, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
@@ -39,7 +40,7 @@ export function Swipe() {
   );
 }
 
-export function AnalysisDrawer({
+export function MeasurementPanel({
   panels,
   active,
   select,
@@ -49,11 +50,34 @@ export function AnalysisDrawer({
   select: (name: string) => void;
 }) {
   const visible = Object.keys(panels).filter((key) => panels[key]);
+  const docked=useResultsDock();
+  const [height,resize]=useState(270);
+  const drag=useRef(0);
   return (
     <section className="results-drawer">
-      <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>
+      {docked ? <>
+        <ResultSlot name="measureTools"><div className="measure-tools" role="group" aria-label="Measurements">
+          {visible.map(name=><button type="button" key={name} aria-expanded={name===active}
+            onClick={()=>select(name===active?"":name)}>{name}</button>)}
+        </div></ResultSlot>
+        {visible.includes(active) && <><div className="chart-grip" role="separator" aria-label="Resize measurements" aria-orientation="horizontal"
+          tabIndex={0} aria-valuemin={120} aria-valuemax={720} aria-valuenow={height}
+          onPointerDown={e=>{
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current=e.clientY+(e.currentTarget.parentElement?.querySelector(".drawer-body")?.clientHeight??height);
+          }}
+          onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))resize(Math.min(720,Math.max(120,drag.current-e.clientY))) }}
+          onDoubleClick={()=>resize(270)}
+          onKeyDown={e=>{
+            if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
+            e.preventDefault();
+            resize(Math.min(720,Math.max(120,height+(e.key==="ArrowUp"?24:-24))));
+          }}/>
+          <div className="drawer-bar"><h3>{active}</h3>
+          <button type="button" aria-label="Collapse results" onClick={()=>select("")}>×</button></div></>}
+      </> : <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>}
       {visible.includes(active) && (
-        <div className="drawer-body" key={active}>
+        <div className="drawer-body" key={active} style={docked?{height:"min("+height+"px, 46dvh)",maxHeight:"none"}:undefined}>
           {panels[active]}
         </div>
       )}
@@ -62,24 +86,13 @@ export function AnalysisDrawer({
 }
 
 export function MeasurementSummary({
-  data,
-  field,
+  data, field, min, max,
 }: {
-  data: Result | VolumeResult;
+  data: Result | VolumeResult; min:number; max:number;
   field: { name: string; unit: string; values: number[]; cellValues?: number[] };
 }) {
-  const history = "timeline" in data && field.name === "Temperature" ? data.timeline : undefined;
-  const slopes = useMemo(() => {
-    if (!history || history.duration <= 0) return [];
-    const samples = history.samples[0];
-    const peaks = samples.map(row => row.reduce((peak,v)=>Math.max(peak,v),-Infinity));
-    const rate = (Math.max(...peaks.slice(1).map((v, i) => v - peaks[i])) * (peaks.length - 1)) / history.duration;
-    return [
-      ["Peak over time", numeric(Math.max(...peaks)) + " K"],
-      ["Max. peak slope", numeric(rate) + " K/ns"],
-    ];
-  }, [history]);
-  const summary = useMemo(() => {
+  const digits=usePrecision();
+  const mean = useMemo(() => {
     let weight = 0,
       sum = 0;
     for (let i = 0; i < data.cells.length; i++) {
@@ -91,32 +104,16 @@ export function MeasurementSummary({
       weight += w;
       sum += w * value;
     }
-    const rows = [["Mean", formatQuantity(sum / weight, field.unit, 5)]];
-    if (field.name === "Temperature" || field.name === "Potential") {
-      const [low, high] = fieldRange(field.values);
-      const span = high - low;
-      rows.push([
-        field.name === "Temperature" ? "Temperature span" : "Potential span",
-        formatQuantity(span, field.unit, 5),
-      ]);
-    }
-    return rows;
+    return weight>0 ? sum/weight : NaN;
   }, [data, field]);
-  return (
-    <div
-      className="field-summary"
-      data-help="Domain mean weighted by element size, using cell samples or linear nodal averages. Span is maximum minus minimum."
-    >
-      {[...summary, ...slopes].map(([key, value]) => (
-        <div className="metric" key={key}>
-          {key}
-          <b>{value}</b>
-        </div>
-      ))}
-    </div>
-  );
+  return <section className="field-summary" aria-label="Field statistics">
+    <strong>{field.name}</strong>
+    <dl className="domain-range" title={"volumes" in data ? "Volume-weighted mean" : "Area-weighted mean"}>
+      {([["Minimum",min],["Maximum",max],["Mean",mean]] as const).map(([label,value])=>
+        <div key={label}><dt>{label}</dt><dd>{Number.isFinite(value)?formatQuantity(value,field.unit,digits):"—"}</dd></div>)}
+    </dl>
+  </section>;
 }
-
 
 export function ConvergenceHistory({study}: {study: NonNullable<Result["refinement"]>}) {
   const scale = Math.max(study.tolerance,...study.history.map(row=>row.change ?? 0));

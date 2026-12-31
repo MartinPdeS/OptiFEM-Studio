@@ -1,7 +1,8 @@
 Capability matrix
 =================
 
-Studio 0.37.x requires OptiFEM 0.39.x. The engine can also run independently
+See :doc:`guided_feedback` for the coupled waveguide capability register.
+The engine can also run independently
 from Python. New engine functions may appear in a development checkout
 before a release or a corresponding Studio editor.
 

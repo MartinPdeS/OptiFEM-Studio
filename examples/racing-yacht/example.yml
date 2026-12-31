@@ -1,0 +1,631 @@
+name: Racing yacht sail plan
+category: Fluid flow
+description: Wind tunnel · View the jib and mainsail from above and follow the air
+  through their overlapping slot. Low-speed 2D air flow with fixed walls.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Racing yacht sail plan
+  width_micrometers: 90000
+  height_micrometers: 36000
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Jib panel 1
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -27500
+    center_y_micrometers: 625
+    width_micrometers: 3250
+    height_micrometers: 2250
+    points:
+    - - -0.5
+      - 0.16666666666666666
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.16666666666666666
+    - - 0.5
+      - 0.5
+    - - 0.0
+      - 0.3888888888888889
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 2
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -24500
+    center_y_micrometers: 1125
+    width_micrometers: 3250
+    height_micrometers: 1750
+    points:
+    - - -0.5
+      - 0.35714285714285715
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.35714285714285715
+    - - 0.5
+      - 0.5
+    - - 0.0
+      - 0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 3
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -21500
+    center_y_micrometers: 1000
+    width_micrometers: 3250
+    height_micrometers: 2000
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.25
+    - - 0.0
+      - 0.4375
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.25
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 4
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -18500
+    center_y_micrometers: 375
+    width_micrometers: 3250
+    height_micrometers: 2250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.16666666666666666
+    - - 0.0
+      - 0.3888888888888889
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.16666666666666666
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 5
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -15500
+    center_y_micrometers: -500
+    width_micrometers: 3250
+    height_micrometers: 2500
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.1
+    - - 0.0
+      - 0.35
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 6
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -12500
+    center_y_micrometers: -1625
+    width_micrometers: 3250
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.045454545454545456
+    - - 0.0
+      - 0.3181818181818182
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.045454545454545456
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 7
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -9500
+    center_y_micrometers: -3125
+    width_micrometers: 3250
+    height_micrometers: 3250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.038461538461538464
+    - - 0.0
+      - 0.2692307692307692
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.038461538461538464
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Jib panel 8
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -6500
+    center_y_micrometers: -4875
+    width_micrometers: 3250
+    height_micrometers: 3250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.038461538461538464
+    - - 0.0
+      - 0.2692307692307692
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.038461538461538464
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 1
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -9250
+    center_y_micrometers: 3500
+    width_micrometers: 3750
+    height_micrometers: 2000
+    points:
+    - - -0.5
+      - 0.25
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.25
+    - - 0.5
+      - 0.5
+    - - 0.0
+      - 0.4375
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 2
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -5750
+    center_y_micrometers: 3875
+    width_micrometers: 3750
+    height_micrometers: 1750
+    points:
+    - - -0.5
+      - 0.35714285714285715
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.35714285714285715
+    - - 0.5
+      - 0.5
+    - - 0.0
+      - 0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 3
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -2250
+    center_y_micrometers: 3750
+    width_micrometers: 3750
+    height_micrometers: 2000
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.25
+    - - 0.0
+      - 0.4375
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.25
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 4
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 1250
+    center_y_micrometers: 3000
+    width_micrometers: 3750
+    height_micrometers: 2500
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.1
+    - - 0.0
+      - 0.35
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 5
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 4750
+    center_y_micrometers: 1875
+    width_micrometers: 3750
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.045454545454545456
+    - - 0.0
+      - 0.3181818181818182
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - -0.045454545454545456
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 6
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 8250
+    center_y_micrometers: 500
+    width_micrometers: 3750
+    height_micrometers: 3000
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.0
+      - 0.2916666666666667
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 7
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 11750
+    center_y_micrometers: -1000
+    width_micrometers: 3750
+    height_micrometers: 3000
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.0
+      - 0.2916666666666667
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mainsail panel 8
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 15250
+    center_y_micrometers: -2750
+    width_micrometers: 3750
+    height_micrometers: 3500
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.07142857142857142
+    - - 0.0
+      - 0.25
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.07142857142857142
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Mast
+    kind: circle
+    operation: layer
+    center_x_micrometers: -11000
+    center_y_micrometers: 4000
+    width_micrometers: 2000
+    height_micrometers: 2000
+    points: []
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 36
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 40
+    density: 1.2
+    viscosity: 0.0182
+    particles: 35
+    spread: 90
+    offset: 0
+    steps: 0
+    duration: 5600
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+    body_forces: true
+schema_version: 2
+catalog_order: 286
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Viridis
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0
+    tolerance: 0.01
+  - name: Drag (µN/m)
+    expected: 41.2108593
+    tolerance: 0.41211
+studies:
+- id: racing-yacht-drag
+  hint: Use the mast stagnation region and the jib slot as probes. Lift is transverse
+    to the incoming air in this plan view. Compare drag and signed lift per metre
+    of span over eight peak inlet speeds. Check mesh sensitivity before interpreting
+    lift.
+  order: 84
+  plan:
+    version: 1
+    title: Racing yacht sail plan · air loads
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 15
+      high: 50
+      count: 8
+      spacing: Linear
+    metric: Drag (µN/m)
+    monitors:
+    - Lift (µN/m)
+    - Section drag coefficient
+    - Pressure drop (Pa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Speed
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Pressure
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+    layout: Grid
+mesh_reference:
+- resolution: 30
+  triangles: 8519
+  drag: 41.5828109
+  lift: 39.2475729
+- resolution: 36
+  triangles: 9221
+  drag: 41.2108593
+  lift: 39.1451
+- resolution: 48
+  triangles: 10393
+  drag: 40.889562
+  lift: 38.9181939

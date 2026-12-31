@@ -183,7 +183,7 @@ Compare and publish
   time slider control both views. The current run sets the clock. Studio
   interpolates the reference at the same elapsed time and holds its last
   frame if it ends earlier. A stationary reference stays fixed.
-* For **Slice** or **Clip**, open **Plot settings → Oblique plane**.
+* For **Slice** or **Clip**, open **Plot → Oblique plane**.
   Enter a nonzero normal such as (1, 1, 1). The position slider sets the
   signed distance from the center. Choose X, Y or Z to reset.
 * With a solved dataset, enter a derived expression such as
@@ -197,3 +197,36 @@ Compare and publish
   derived expressions. Use a matching Studio and engine environment.
   Section SVGs contain vector polygons. Volume SVGs embed the current
   rasterized WebGL plot. Image width and title size are configurable.
+
+Inspect a solver plan
+---------------------
+
+Open **Solver** to request a mesh preview. The plan shows the available
+cost estimates and a memory gauge when the model provides a budget.
+These numbers apply to the current mesh. Refinement can change both
+the method and the cost. The worker peak includes process overhead.
+Open the check below the gauge to inspect input warnings.
+
+After solving, return to **Solver** to inspect the recorded residuals.
+Select a load attempt for nonlinear mechanics. Rejected increments remain
+visible when the engine returns their history. Switch off **Log scale**
+to see absolute differences. Use **Export solver report** to save model
+inputs, available estimates and diagnostics as JSON. A preview report
+contains no solved fields. Use Results to export complete field data.
+
+For optical studies, **Nonlinear propagation** is an independent,
+single-mode calculation. Supply coefficients for the mode of interest.
+The panel does not infer them from the FEM result. Export before leaving
+the tab to retain the inputs and samples.
+
+* **Gaussian pulse** uses peak power in W, the intensity half-width at
+  1/e in ps, dispersion derivatives in ps²/km through ps⁴/km and the Kerr
+  coefficient in 1/(W km). The periodic window spans 32 half-widths at
+  512 samples. Compare input and output in time and switch to **Spectrum**
+  for energy density versus detuning. Check the edges of both plots.
+  Local error control by step doubling only checks longitudinal integration.
+* **Continuous wave · SHG** uses a lossless pair of power-normalized modes
+  starting with zero harmonic power. Phase mismatch is the harmonic
+  propagation constant minus twice the pump propagation constant.
+  Inspect conversion and total power drift along the guide. Both
+  calculations omit radiation into other modes.

@@ -1,9 +1,11 @@
+import { ResultSlot } from "./ResultsPanel";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FieldControls, GeometryTools, MeshMetrics } from "../vendor/scientific-studio/components";
 import {
   ScanLine, Waves, X,
 } from "lucide-react";
+import studyLimits from "../../optifem_studio/limits.json";
 import { contactNames } from "./project3";
 import { Choice } from "./controls";
 import { defaultMaximumMarker } from "./volumeView";
@@ -21,14 +23,22 @@ export function VolumeTools({ state }: { state: Props }) {
     phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
     supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent
   } = state;
-  const bar=useRef<HTMLDivElement>(null);
+  const beforeInspection = useRef<typeof state.rig.pose | null>(null);
+  useLayoutEffect(() => {
+    if (mode === "Mesh" && state.meshView === "Section") return;
+    if (beforeInspection.current) {
+      state.rig.restore("iso", beforeInspection.current);
+      beforeInspection.current = null;
+    }
+  }, [mode, state.meshView, state.rig]);
+  const [bar,setBar]=useState<HTMLDivElement|null>(null);
+  const [settings,setSettings]=useState<HTMLDivElement|null>(null);
   const [choices,setChoices]=useState<Element|null>(null);
-  // FieldControls owns the scrolling group and the responsive icon layout.
   useLayoutEffect(()=>{
-    setChoices(state.canWave ? bar.current?.querySelector(".view-choices") ?? null : null);
-  },[state.canWave]);
+    setChoices(state.canWave ? bar?.querySelector(".view-choices") ?? null : null);
+  },[bar,state.canWave,field]);
   return <>
-    <div ref={bar} data-wavefield={view==="Wavefield" || undefined} className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "v-tools studio-results-bar" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
+    <ResultSlot name="display"><div ref={setBar} data-wavefield={view==="Wavefield" || undefined} className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "result-modes" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
         <GeometryTools tool={tool} selected={!!current && multi<0} measuring={measuring}
           disabled={presentation} change={changeTool} measure={measure}
@@ -49,8 +59,33 @@ export function VolumeTools({ state }: { state: Props }) {
       {boundaries && (
         <span>Assign {contactNames[activeContact].toLowerCase()} · {layers[scope - 1]?.name ?? "Domain"}</span>
       )}
-      {mode==="Mesh" && <MeshMetrics value={quality} change={qualityMode}/>}
-      {mode==="Results" && field && <FieldControls
+      {mode==="Mesh" && <MeshMetrics value={quality} change={qualityMode} hints={{
+        wire:"Inspect real element edges and material boundaries.",
+        quality:"Color by tetrahedron mean ratio. Lower values indicate poorer shapes.",
+        size:"Color by the cube root of each tetrahedron’s volume."
+      }}/>}
+      {mode==="Mesh" && result && result.quality.minimum < studyLimits.poorQuality && <>
+        {quality==="wire" && state.meshView!=="Section" && !!state.figure?.flaggedCells.length &&
+          <button type="button" aria-pressed={state.revealPoor}
+            data-help="Show red low-quality cells through opaque solids. Refinement includes hidden cells in this view."
+            onClick={()=>state.setRevealPoor(!state.revealPoor)}>Reveal poor cells</button>}
+        <button type="button" data-help="Cut through the centroid of the lowest-quality tetrahedron in the entire domain."
+          onClick={()=>{
+            const worst=result.ratios.reduce((best,q,i)=>q<result.ratios[best]?i:best,0);
+            const nodes=result.cells[worst].map(i=>result.points[i]);
+            const spans=p.size.map((_,k)=>Math.max(...nodes.map(v=>v[k]))-Math.min(...nodes.map(v=>v[k])));
+            const axis=spans.indexOf(Math.max(...spans));
+            const center=p.size.map((_,k)=>nodes.reduce((sum,v)=>sum+v[k],0)/4);
+            state.orient(axis);
+            state.move(.5+center[axis]/p.size[axis]);
+            state.setMeshView("Section");
+            qualityMode("wire");
+            beforeInspection.current ??= state.rig.pose;
+            state.rig.restore(["x","y","z"][axis]);
+            state.rig.framePoint(center,Math.max(...p.size),5*Math.max(...spans));
+          }}>Worst cell</button>
+      </>}
+      {mode==="Results" && field && <FieldControls inline settingsHost={settings ?? undefined}
         view={view}
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
           log:min>0 && !signed && (!extent || extent[0]>0),asinh:true,
@@ -58,10 +93,6 @@ export function VolumeTools({ state }: { state: Props }) {
           linked:!companion,maximum:min<max,arrows:!!field.vectors,lines:false,probes:false,
           animate:!(options.mobility&&field.name==="Electric field"),surfaceRange:!field.corner&&!!surface&&p.items.length===1,
           flowName:flow&&(!delta||pair)?flow.name:undefined}}
-        limits={state.figure&&min<max?{low:state.figure.bottom,high:state.figure.top,manual:state.manual,set:bounds=>{
-          range(!!bounds);
-          if(bounds){state.lower(bounds[0]);state.upper(bounds[1])}
-        }}:undefined}
         phase={imaginary?{value:phase,set:value=>{playPhase(false);setPhase(value)}}:undefined}
         sampling={supportsSampling&&!diagnostic&&field.cellValues?{method,quadratic:!!quadratic,set:value=>{
           setSampling(value);range(false);logarithm(false);
@@ -73,7 +104,10 @@ export function VolumeTools({ state }: { state: Props }) {
         }}
         select={v=>{
                 if (v==="Deformation") {
-                  pick(result!.fields.findIndex(f=>f.name==="Displacement"));
+                  const displacement = result!.fields.findIndex(f=>f.name==="Displacement");
+                  // These studies use the deformed shape to locate accumulated damage or strain.
+                  if (p.analysis?.kind !== "fatigue" && p.analysis?.kind !== "plastic")
+                    pick(displacement < 0 ? 0 : displacement);
                   range(false);
                   logarithm(false);
                 }
@@ -96,11 +130,12 @@ export function VolumeTools({ state }: { state: Props }) {
             <button type="button" aria-label="Wavefield" title="Wavefield" aria-pressed={view==="Wavefield"}
               data-help="Inspect signed field lobes or electric field strength with optional power flow."
               onClick={()=>show("Wavefield")}><Waves aria-hidden="true"/><span>Wavefield</span></button>,choices)}
-          {view==="Slice" && !options.cross && <button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
-          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/></button>}
+          {view==="Slice" && !options.cross && <ResultSlot name="measureTools"><button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
+          aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/> Measure slice region</button></ResultSlot>}
         </>}/>
       }
-    </div>
+    </div></ResultSlot>
+    {mode==="Results" && field && <ResultSlot name="appearance"><div id="plot-settings" hidden={view==="Wavefield"} ref={setSettings}/></ResultSlot>}
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
       <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
       <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>

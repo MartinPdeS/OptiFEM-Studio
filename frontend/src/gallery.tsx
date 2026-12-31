@@ -1,3 +1,4 @@
+import engineeringHardware from "./engineeringHardware.json";
 import { useEffect, useRef, useState } from "react";
 import { LayoutGrid, List, Pause, Play, Star } from "lucide-react";
 import { exampleData, type Example } from "./exampleData";
@@ -47,8 +48,10 @@ function GalleryImage({ entry, mode, caption, animate }: {
   );
 }
 
-export function useLibrary(models = true) {
-  const [view, choose] = useState("solution");
+export function useLibrary(models = true, cad = false) {
+  const ordinaryView = useState("solution");
+  const cadView = useState("geometry");
+  const [view, choose] = cad ? cadView : ordinaryView;
   const [motion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)"));
   const [animate, setAnimate] = useState(() => !motion.matches);
   const [foreground, setForeground] = useState(() => !document.hidden);
@@ -205,6 +208,8 @@ export function useLibrary(models = true) {
 export function exampleTopics(name: string, group: string): string[] {
   const topics = [group];
   const model = cards.get(name)?.model as Project | Volume | undefined;
+  if(model?.format===3 && (model.hardware || model.windTunnel)) topics.push("Real-world engineering");
+  if(model?.format===3 && model.hardware && Object.hasOwn(engineeringHardware,model.hardware)) topics.push("Engineering CAD");
   const electric = model?.format === 2 ? model.physics.electric : model?.physics;
   if (electric === "current" || (electric === "joule" && model?.format === 3 && !model.ac))
     topics.push("DC");

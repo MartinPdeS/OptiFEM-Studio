@@ -54,6 +54,20 @@ assert.throws(() => lineReadings(mesh, [2, 4], [0, 0], [3, 1], 4), /leaves/);
 assert.equal(auditRun(mesh).status, "Mesh unchecked");
 assert.equal(auditRun({ ...mesh, fields: [{ values: [NaN, 2] }] }).status, "Review");
 assert.equal(auditRun({ ...mesh, quality: [0.001, 0.8] }).status, "Review");
+const meshWarning = [{severity:"Warning", mode:"Mesh", message:"Thin PML"}];
+assert.equal(auditRun(mesh, meshWarning).displayStatus, "Mesh warning");
+assert.equal(auditRun({...mesh, quality:[0.02,0.8]}).displayStatus, "Mesh warning");
+assert.equal(auditRun({...mesh, quality:[0,0.8]}).displayStatus, "Review");
+assert.equal(auditRun({...mesh, heatImbalance:2},meshWarning).displayStatus, "Review");
+assert.equal(auditRun(mesh,[{...meshWarning[0],severity:"Error"}]).displayStatus, "Review");
+const fittedStudy = {
+  reason: "Finest supplied hardware mesh reached", tolerance: 1, passed: false,
+  history: [{elements:43200, value:154.61, change:null}, {elements:76800, value:155.31, change:0.45}],
+};
+const shortStudy = auditRun({...mesh, refinement:fittedStudy});
+assert.equal(shortStudy.status, "Inconclusive");
+assert.match(shortStudy.guidance[0], /only change was 0.45%/);
+assert.match(auditRun({...mesh, refinement:{...fittedStudy, history:fittedStudy.history.slice(0,1)}}).guidance[0], /No mesh comparison/);
 const modes = {
   ...mesh,
   observables: [

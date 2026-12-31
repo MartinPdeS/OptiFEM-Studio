@@ -28,7 +28,8 @@ export function Modes({
   go,
   busy,
   solved,
-  verify,
+  verify, verifying,
+  reveal,
   children,
 }: {
   children?: React.ReactNode;
@@ -36,10 +37,12 @@ export function Modes({
   go: (m: Mode) => void;
   busy?: boolean;
   solved: boolean;
-  verify: () => void;
+  verify?: () => void;
+  verifying?: boolean;
+  reveal?: (destination: Mode) => void;
 }) {
   return (
-    <WorkspaceNavigation active={mode==="Series"?"":views[mode].key}
+    <WorkspaceNavigation active={verifying || mode==="Series"?"":views[mode].key}
         items={modes.map((name):NavigationItem=>({
           ...views[name], label:modeLabel(name),
           disabled:busy || (name==="Results"&&!solved),
@@ -54,9 +57,11 @@ export function Modes({
         }))}
         select={key=>{
           const next=modes.find(name=>views[name].key===key);
-          if(next && next!==mode) go(next);
+          if (!next) return;
+          reveal?.(next);
+          if (next !== mode) go(next);
         }}>
-      {solved && <button type="button" data-studio-nav="" aria-label="Verification" title="Verification"
+      {solved && verify && <button type="button" data-studio-nav="" data-view="verification" aria-label="Verification" aria-pressed={!!verifying} title="Verification"
         disabled={busy} data-help="Review the solved run, compare meshes and export numerical evidence."
         onClick={()=>{if(mode!=="Results")go("Results");verify()}}>
         <ShieldCheck className="icon" size={17}/><span>Verification</span>
@@ -79,14 +84,32 @@ export const physicsMarks = {
   coupled: [Layers, "Multiphysics"],
   equations: [Orbit, "Custom equations"],
   flow: [Waves, "Fluid flow"],
+  magnetic: [Orbit, "Magnetostatics"],
+  induction: [Orbit, "Electromagnetic induction"],
+  electrode: [Zap, "Electrochemistry"],
+  junction: [Zap, "Semiconductors"],
+  sheath: [Zap, "Plasma"],
+  fracture: [Layers,"Fracture mechanics"],
+  acoustic: [Waves, "Acoustics"],
   off: [Orbit, "No active physics"],
 } as const;
 export function physicsKind({
   physics: { optical, heat, electric }, flow,
-  coupling,
+  coupling, analysis,
   feedback,
   equations,
 }: Project): keyof typeof physicsMarks {
+  if(analysis) {
+    switch(analysis.kind){
+      case "induction": case "magnetic": case "electrode": case "junction": case "sheath": case "fracture": return analysis.kind;
+      case "ultrasound": case "acoustic": case "resonance": return "acoustic";
+      case "carrier": return "junction";
+      case "nozzle": case "sloshing": case "darcy": return "flow";
+      case "radiation": return "heat";
+      case "peltier": return "electrothermal";
+      default: return "coupled";
+    }
+  }
   if(flow) return "flow";
   if (equations) return "equations";
   if (optical) return heat || electric !== "off" ? "coupled" : "wave";
@@ -106,10 +129,12 @@ export function PhysicsMark({ kind, label = false }: { kind: keyof typeof physic
 }
 
 export function StudioFooter({
-  mode, kind, status, busy, issue, detail, idle, notice, noticeHelp, noticeAction, activity, children,
+  mode, kind, elements, seconds, status, busy, issue, detail, idle, notice, noticeHelp, noticeAction, activity, children,
 }: {
   mode: Mode;
   kind: keyof typeof physicsMarks;
+  elements?:number;
+  seconds?:number;
   status: string;
   busy: boolean;
   issue?: boolean;
@@ -127,6 +152,8 @@ export function StudioFooter({
         data-help={detail || (busy ? status : undefined)} aria-live="polite">
         <span>{status}</span>
       </span>
+      {!busy && !!elements && <span className="solve-stats">{elements.toLocaleString()} elements
+        {seconds!==undefined && seconds>0 && " · "+Number(seconds.toPrecision(3))+" s"}</span>}
       <ContextHelp key={mode} idle={idle} notice={notice} noticeHelp={noticeHelp} noticeAction={noticeAction} />
       <ActivityTabs {...activity} />
       {children}

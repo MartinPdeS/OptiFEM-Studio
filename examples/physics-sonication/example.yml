@@ -1,0 +1,130 @@
+name: Piezoelectric focusing tank
+schema_version: 2
+catalog_order: 466
+new: true
+category: Acoustics
+description: Voltage drives a phased array of thickness oscillators at −X. Fluid impedance
+  loads the pistons. Acoustic attenuation heats the tank with an isothermal perimeter.
+  Temperature is steady.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Acoustic pressure
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Acoustic pressure
+      palette: Balance
+      display: Map
+validation:
+  finite_fields: true
+  required_fields:
+  - Acoustic pressure
+  metrics:
+  - name: Peak pressure (Pa)
+    expected: 28989.44108058842
+    tolerance: 289.8944108058842
+model:
+  project_format_version: 2
+  name: Piezoelectric focusing tank
+  width_micrometers: 22000
+  height_micrometers: 18000
+  background_material:
+    refractive_index: 1.444
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items: []
+  physics:
+    optical: false
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 52
+    order: 1
+    count: 1
+    target: 0
+    wavelength_micrometers: 1550
+  analysis:
+    kind: sonication
+    options:
+      arrayVoltage: 8
+      steering: 9
+      arrayHz: 350
+      arraySpeed: 1480
+      arrayCount: 12
+      focusDepth: 14
+      resonator: 390
+      mechanicalQ: 10
+      d33: 300
+      impedance: 2
+      liquid: 1000
+      loss: 0.08
+      liquidK: 0.6
+      ambient: 293.15
+studies:
+- id: physics-sonication
+  hint: Compare Peak pressure (Pa) across eleven settings.
+  plan:
+    version: 1
+    title: Piezoelectric focusing tank sweep
+    method: Sweep
+    axes:
+    - key: Voltage amplitude
+      low: 1
+      high: 12
+      count: 11
+      spacing: Linear
+    metric: Peak pressure (Pa)
+    monitors:
+    - Absorbed power (W/m)
+    - Peak temperature (K)
+    - Peak piston travel (nm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Voltage amplitude
+      y: Peak pressure (Pa)
+    - kind: Line
+      x: Voltage amplitude
+      y: Absorbed power (W/m)
+    layout: Grid
+  order: 466

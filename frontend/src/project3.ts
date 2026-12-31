@@ -1,6 +1,7 @@
+import referenceDimensions from "../../optifem_studio/hardware.json";
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
-import { type BoundaryTarget, constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
+import { fittedDomain, type BoundaryTarget, constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
 import { resolveGeometry } from "./geometry";
 import { indexAt, solids } from "./parameters";
 import type { Mode } from "./modes";
@@ -9,22 +10,26 @@ export type Run = { id: number; project: Volume; data: VolumeResult; time: strin
 export type Issue = { mode: Mode; message: string; item?: number };
 export const faces = { x_min: "−X", x_max: "+X", y_min: "−Y", y_max: "+Y", z_min: "−Z", z_max: "+Z" };
 export const contactNames = { terminal: "Terminal", ground: "Ground", sink: "Heat sink" };
-export const materialId = (p: Volume, i: number) => (i < 0 ? p.background : p.items[i]?.medium);
+export const materialRegions = (p: Volume) => p.fittedRegions ?? p.items;
+export const materialIndices = (p: Volume) => p.fittedRegions
+  ? p.fittedRegions.map((_, i) => i)
+  : [-1, ...p.items.flatMap((s, i) => s.op === "layer" ? [i] : [])];
+export const materialId = (p: Volume, i: number) => (i < 0 ? p.background : materialRegions(p)[i]?.medium);
 export function assign(p: Volume, i: number, id: string) {
   // A local constant starts with the evaluated properties of the current selection.
   if (!id) {
     id = crypto.randomUUID();
-    const mat = i < 0 ? p.bg : p.items[i].mat;
+    const mat = i < 0 ? p.bg : materialRegions(p)[i].mat;
     p.media!.push({
       id,
       custom: true,
-      name: (i < 0 ? "Background" : p.items[i].name) + " (custom)",
+      name: (i < 0 ? "Background" : materialRegions(p)[i].name) + " (custom)",
       mat: { ...mat, q: 0 },
     });
   }
   const source = p.media?.find((m) => m.id === id);
   if (!source) return;
-  const mat = i < 0 ? p.bg : p.items[i].mat;
+  const mat = i < 0 ? p.bg : materialRegions(p)[i].mat;
   // A volumetric heat source belongs to its region.
   delete mat.alpha;
   delete mat.capacity;
@@ -34,7 +39,7 @@ export function assign(p: Volume, i: number, id: string) {
   if ("model" in mat) delete mat.model;
   Object.assign(mat, source.mat, { q: mat.q });
   if (i < 0) p.background = id;
-  else p.items[i].medium = id;
+  else materialRegions(p)[i].medium = id;
 }
 export function wavelengthGrid(p: Volume, steps: number): Vec {
   // Resolve the host on the base grid. The mesher additionally applies
@@ -81,18 +86,19 @@ export function prepare(input: Volume): Volume {
       const [, low, high] = solids[m.model];
       if (p.wavelength * 1000 >= low && p.wavelength * 1000 <= high) m.mat.n = indexAt(m.model, p.wavelength * 1000);
     }
-  for (let i = -1; i < p.items.length; i++) {
-    const mat = i < 0 ? p.bg : p.items[i].mat;
+  const regions = materialRegions(p);
+  for (let i = p.fittedRegions ? 0 : -1; i < regions.length; i++) {
+    const mat = i < 0 ? p.bg : regions[i].mat;
     let id = materialId(p, i);
     if (!p.media.find((m) => m.id === id)) {
       id = crypto.randomUUID();
       const {spectrum,model,...constant} = mat as Medium & {spectrum?:import("./spectra").Spectrum; model?:string};
-      p.media.push({ id, name: i < 0 ? "Background" : p.items[i].name + " material", mat: { ...constant, q: 0 }, ...(spectrum ? { spectrum } : {}), ...(model ? { model } : {}) });
+      p.media.push({ id, name: i < 0 ? "Background" : p.fittedRegions?.[i].materialName ?? regions[i].name + " material", mat: { ...constant, q: 0 }, ...(spectrum ? { spectrum } : {}), ...(model ? { model } : {}) });
     }
     assign(p, i, id!);
   }
   if (!p.equations && p.physics === "scattering" && p.waveSteps) p.grid = wavelengthGrid(p, p.waveSteps);
-  const assignments = [p.background, ...p.items.map((s) => s.medium)];
+  const assignments = [p.background, ...regions.map((s) => s.medium)];
   p.media = p.media.filter((m) => {
     if (!m.custom) return true;
     const uses = assignments.filter((id) => id === m.id).length;
@@ -103,7 +109,7 @@ export function prepare(input: Volume): Volume {
 }
 
 export const meshLimit = (message: string) =>
-  /Mesh preview (needs|exceeds)|Solid mesh exceeds|RAM estimate|configured RAM budget|Estimated solve .*budget|Reduce mesh intervals or increase local spacing|Reduce the mesh to .*bricks/.test(
+  /Mesh preview (needs|exceeds)|(?:Motorcycle|Hardware) mesh needs|Solid mesh exceeds|RAM estimate|configured RAM budget|Estimated solve .*budget|Reduce mesh intervals or increase local spacing|Reduce the mesh to .*bricks/.test(
     message,
   );
 
@@ -112,16 +118,14 @@ export function largeScalarMesh(p: Volume) {
     p.feedback === undefined && !["wave", "scattering"].includes(p.physics);
 }
 
-export function memorySized(p: Volume) {
-  if (p.physics==="solid") return p.solid?.tangentSolver==="gmres" && !p.solid.freestanding &&
-    p.solid.modalDensity===undefined && !p.topology && !p.complianceLoad;
-  if (p.equations) return true;
-  if (p.physics === "scattering") return true;
-  if (p.physics === "wave") return !!p.guidedMode || ["auto", "matrix_free", "auxiliary"].includes(p.linearSolver ?? "auto");
-  return ["cpu", "auto"].includes(p.compute ?? "cpu") && !p.transient && !p.equations && p.feedback === undefined;
-}
-
 export function* meshCandidates(p: Volume) {
+  const domain = fittedDomain(p);
+  if (domain) {
+    for (const {grid} of [...domain.levels].reverse()) {
+      if (grid[0]<p.grid[0]) yield {...p,grid};
+    }
+    return;
+  }
   // Probe real meshes because interface planes and local refinements change the final element count.
   const wave = p.physics === "wave";
   const seen = new Set([JSON.stringify([p.grid, p.items.map((s) => s.meshSize)])]);
@@ -193,12 +197,15 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({mode:"Mesh",message:"Coarsen to 120,000 tetrahedra or fewer for AC conduction."});
   if (p.structural?.pressure !== undefined && (!p.structural.loadedFace || p.structural.loadedFace === p.structural.clamp))
     issues.push({mode:"Physics",message:"Choose a pressure face different from the fixed face."});
-  if (p.structural && r && r.cells.length > 120000)
+  if (p.structural && !p.turbofan && r && r.cells.length > 120000)
     issues.push({mode:"Mesh",message:"Thermal expansion supports 120,000 tetrahedra. Coarsen the mesh or disable expansion."});
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
       !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
     issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
-  if (p.size.some((v) => v < 0.001 || v > 10000))
+  const original = p.hardware && referenceDimensions[p.hardware].size;
+  if (original && p.size.some((v,i)=>v < original[i]/4 || v > 4*original[i]))
+    issues.push({mode:"Geometry",message:"Keep each fitted dimension within 25–400% of the original.", item:-1});
+  if (p.size.some((v) => v < 0.001 || v > (p.hardware ? 1372000 : 10000)))
     issues.push({ mode: "Geometry", message: "Check domain dimensions.", item: -1 });
   if (p.items.length && p.items[0].op !== "layer")
     issues.push({ mode: "Geometry", message: "Start with a material layer.", item: 0 });
@@ -244,12 +251,6 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   }
   if (p.physics === "wave" && p.bg.loss !== 0)
     issues.push({ mode: "Materials", message: "Ports need a lossless background.", item: -1 });
-  if (
-    !memorySized(p) &&
-    p.grid[0] * p.grid[1] * (p.grid[2] + (p.physics === "wave" ? p.pml : 0)) > (p.physics === "wave" ? 2000 :
-      !p.transient && !p.equations && p.feedback === undefined && ["metal","cuda"].includes(p.compute??"") ? 24000 : 12000)
-  )
-    issues.push({ mode: "Mesh", message: "Reduce base intervals." });
   for (const key of contacts(p)) {
     const b = boundary(p, key);
     if (typeof b !== "string" && "body" in b) {
@@ -272,18 +273,53 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     issues.push({ mode: "Physics", message: "Biased and grounded planes share an edge." });
   return issues;
 }
-export function difference(current: Run, reference: Run, f: Scalar, relative = false, other = reference.data.fields.find((g) => g.name === f.name && g.unit === f.unit)): Scalar | undefined {
-  if (!other || current.project.size.some((s, k) => s !== reference.project.size[k])) return;
+export type Comparison = "diff" | "absolute" | "pointwise" | "ratio" | "aligned";
+export function difference(
+  current: Run, reference: Run, f: Scalar, relative = false,
+  other = reference.data.fields.find(g => g.name === f.name && g.unit === f.unit),
+  operation: Comparison = "diff", floorPercent = 1,
+): Scalar | undefined {
+  if (!other || f.unit!==other.unit || current.project.size.some((s,k)=>s!==reference.project.size[k])) return;
   const same = !!current.data.meshId && current.data.meshId === reference.data.meshId && f.values.length===other.values.length;
-  const values = current.data.points.map((pt, i) => f.values[i] - (same ? other.values[i] : interpolate(reference.data, other.values, pt)));
-  if (values.some((v) => !Number.isFinite(v))) return;
-  if(f.unit==="rad" && !relative) values.forEach((v,i)=>{values[i]=Math.atan2(Math.sin(v),Math.cos(v));});
-  if (relative) {
-    const peak = other.values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    if (!peak) return;
-    return { name: "Δ " + f.name + " / peak |ref|", unit: "%", values: values.map((v) => (100 * v) / peak) };
+  const phase = f.unit==="rad";
+  // A wrapped phase cannot be linearly interpolated across the branch cut.
+  const cos = phase && !same ? other.values.map(Math.cos) : undefined;
+  const sin = phase && !same ? other.values.map(Math.sin) : undefined;
+  const ref = same ? other.values : current.data.points.map(pt=>{
+    if(!cos || !sin)return interpolate(reference.data,other.values,pt);
+    const re=interpolate(reference.data,cos,pt), im=interpolate(reference.data,sin,pt);
+    return Math.hypot(re,im)>1e-10 ? Math.atan2(im,re) : NaN;
+  });
+  const values = f.values.map((v,i)=>v-ref[i]);
+  if(values.some(v=>!Number.isFinite(v)))return;
+  if(phase){
+    let shift=0;
+    if(operation==="aligned"){
+      let re=0, im=0;
+      for(const v of values){re+=Math.cos(v);im+=Math.sin(v);}
+      if(Math.hypot(re,im)<=values.length*1e-10)return;
+      shift=Math.atan2(im,re);
+    }
+    values.forEach((v,i)=>{values[i]=Math.atan2(Math.sin(v-shift),Math.cos(v-shift));});
+    if(operation==="aligned")return {name:"Δ "+f.name+" · removed "+shift.toPrecision(4)+" rad",unit:"rad",values};
   }
-  return { name: "Δ " + f.name, unit: f.unit, values };
+  if(operation==="absolute" && !relative)return {name:"|Δ "+f.name+"|",unit:f.unit,values:values.map(Math.abs)};
+  if(relative || (!phase && (operation==="ratio" || operation==="pointwise"))){
+    const peak=other.values.reduce((m,v)=>Math.max(m,Math.abs(v)),0);
+    if(!peak)return;
+    if(relative)return {name:"Δ "+f.name+" / peak |ref|",unit:"%",values:values.map(v=>100*v/peak)};
+    const floor=peak*floorPercent/100;
+    if(!(floor>0 && floor<=peak))return;
+    if(operation==="ratio")return {
+      name:f.name+" / ref · regularized "+floorPercent+"%",unit:"1",
+      // Exact division above the floor. Taper linearly through zero below it
+      // so reference nodes near a sign change cannot produce a singularity.
+      values:f.values.map((v,i)=>Math.abs(ref[i])>=floor ? v/ref[i] : (v/floor)*(ref[i]/floor)),
+    };
+    return {name:"Δ "+f.name+" / |ref| · floor "+floorPercent+"%",unit:"%",
+      values:values.map((v,i)=>100*v/Math.max(floor,Math.abs(ref[i])))};
+  }
+  return { name:"Δ "+f.name, unit:f.unit, values };
 }
 export function exterior(r: VolumeResult, label: number, all = label === 0) {
   const table = new Map<number, Vec>();

@@ -1,0 +1,319 @@
+schema_version: 2
+catalog_order: 361
+new: true
+name: MEMS scanning mirror heater
+category: Coupled
+description: Engineering showcase · Inspect thermal bow of an electrothermal mirror
+  laminate with paired resistive tracks.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Deformation
+      axis: 2
+      position: 0.96
+      palette: Thermal
+      direction:
+      - 0.32
+      - -1
+      - 1.8
+      up: z
+      zoom: 1.15
+      cross: true
+      opacity: 0.16
+      paths: false
+      deformation_scale: 2500
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 34.05511497662202
+    tolerance: 0.34055114976622025
+model:
+  project_format_version: 3
+  name: MEMS scanning mirror heater
+  size_micrometers:
+  - 6000
+  - 3600
+  - 600
+  grid:
+  - 16
+  - 10
+  - 4
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 2.2
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1600000
+  items:
+  - name: Bus -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Bus 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track -1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -720
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 19000
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track -1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -1030
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 19000
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track -1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -1340
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 19000
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track 1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 720
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 24500
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track 1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 1030
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 24500
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Track 1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 1340
+    - 240
+    size_micrometers:
+    - 4400
+    - 144
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 12
+      volumetric_heat_source: 0
+      electrical_conductivity: 24500
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Mirror
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 240
+    size_micrometers:
+    - 1120
+    - 1120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  voltage: 0.12
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  structural:
+    young: 130
+    poisson: 0.3
+    clamp: x_min
+    expansion: 12
+    region_expansion: 19
+studies:
+- id: lab-mems-scanning-mirror-heater
+  hint: Compare delivered electrical power with the response under fixed cooling.
+  order: 361
+  plan:
+    version: 1
+    title: MEMS scanning mirror heater · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.03
+      high: 0.18
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Joule power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.96
+    - kind: Line
+      x: voltage
+      y: Joule power (W)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 12
+    - 8
+    - 3
+    cells: 6909
+    value: 29.723411313224936
+  - grid:
+    - 16
+    - 10
+    - 4
+    cells: 12044
+    value: 34.05511497662202
+  - grid:
+    - 20
+    - 12
+    - 5
+    cells: 14680
+    value: 36.04410608605782

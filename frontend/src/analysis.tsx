@@ -1,4 +1,7 @@
-import { InspectorCard } from "./InspectorCard";
+import { displayRange, formatQuantity } from "./quantities";
+import { ResultSlot } from "./ResultsPanel";
+import { FieldReadout, Measurements } from "./ResultReadings";
+
 import type {EMControls} from "./results/EMControls";
 import { wakeReading } from "./engineering";
 import { cellAt } from "./planarIndex";
@@ -13,7 +16,7 @@ export type Reference = { timeNs?: number; project: Project; data: Result; run: 
 export { palettes, type Palette };
 export { cellAt };
 export function Results({
-  streamlineControls,
+  streamlineControls, series, frame, history, probe,
   optics,
   swipe,
   split,
@@ -28,6 +31,7 @@ export function Results({
   select,
   other,
 }: {
+  series?:number[]; frame:number; history:()=>void; probe?:string;
   streamlineControls?: React.ReactNode;
   optics: EMControls;
   swipe: boolean;
@@ -49,7 +53,9 @@ export function Results({
   const [low, high] = fieldRange(f.values);
   return (
     <>
-      <ResultFields optics={optics} model={project} points={data.points} cells={data.cells}
+      <ResultSlot name="measure"><FieldReadout field={f} series={series} frame={frame} history={history} probe={probe}/>
+      </ResultSlot><ResultSlot name="overview"><MeasurementSummary data={data} field={f} min={low} max={high}/></ResultSlot>
+      <ResultFields balances={data} optics={optics} model={project} points={data.points} cells={data.cells}
         fields={data.fields}
         label="Field"
         run={run}
@@ -60,19 +66,22 @@ export function Results({
         max={high}
       />
       {streamlineControls}
-      <InspectorCard title="Measurements" tone="measurement">
+      <ResultSlot name="measure"><Measurements rows={data.metrics.filter(([name])=>!/residual|imbalance|error|mismatch/i.test(name)).filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
+          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name,display])=>{
+          const before=reference?.run!==run ? reference?.data.metrics.find(([key])=>key===name)?.[1] : undefined;
+          const baseline=Number(before);
+          const change=Number.isFinite(baseline) && Number.isFinite(Number(display)) ? Number(display)-baseline : undefined;
+          const unit = name.match(/ \(([^)]+)\)$/)?.[1];
+          if(unit && Number.isFinite(Number(display))) return {key:name,label:name.replace(/ \([^)]+\)$/,""),display:formatQuantity(Number(display),unit,7),baseline,change,
+            difference:change===undefined?undefined:formatQuantity(change,unit,4)};
+          return {key:name,display,baseline,change,difference:change===undefined?undefined:numeric(change,4),
+            label:name==="Peak temperature"?"Nodal peak":optics.mode?name.replace(/^Mode \d+ · /,""):name};
+        })}>
       {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
-        {wake.warning ?? <>Shedding ≈ {numeric(wake.hz!,4)} Hz · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
+        {wake.warning ?? <>Shedding ≈ {formatQuantity(wake.hz!,"Hz",4)} · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
       </div>}
-      <MeasurementSummary data={data} field={f} />
-        {data.metrics.filter(([name])=>!/residual|imbalance|error|mismatch/i.test(name)).filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
-          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name, v]) => (
-          <div className="metric" key={name}>
-            {name === "Peak temperature" ? "Nodal peak" : optics.mode ? name.replace(/^Mode \d+ · /,"") : name}
-            <b>{v}</b>
-          </div>
-        ))}
-      </InspectorCard>
+      </Measurements></ResultSlot>
+      <ResultSlot name="compare">
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
@@ -84,7 +93,7 @@ export function Results({
             <div className="spread">
               <span>
                 Reference · Run {reference.run}
-                {reference.timeNs !== undefined && " · " + numeric(reference.timeNs) + " ns"}
+                {reference.timeNs !== undefined && " · " + formatQuantity(reference.timeNs,"ns",5)}
               </span>
               <button title="Clear reference" onClick={() => store(null)}>
                 <Trash2 />
@@ -152,6 +161,7 @@ export function Results({
         </Group>
       )}
 
+      </ResultSlot>
     </>
   );
 }
@@ -177,7 +187,6 @@ export function PointReading({
   probe: (v: Point) => void;
 }) {
   const f = data.fields[field];
-  const [low, high] = useMemo(() => fieldRange(f.values), [f.values]);
   const pos = point ?? [0, 0];
   const i = cellAt(data, pos),
     j = reference ? cellAt(reference.data, pos) : -1;
@@ -185,12 +194,7 @@ export function PointReading({
     b = reference?.data.fields[other]?.values[j];
   return (
     <Group name="Point probe" help="Choose Place probe and click the field, or enter coordinates here.">
-      <ProbeActions min={low} max={high} active={placing} toggle={togglePlacement}
-        locate={(value) => {
-          const nodes = data.cells[f.values.indexOf(value)];
-          if (nodes) probe([0, 1].map((k) => nodes.reduce((sum, id) => sum + data.points[id][k] / 3, 0)) as Point);
-        }}
-      />
+      <ProbeActions active={placing} toggle={togglePlacement}/>
       <div className="probe-location">
         {(["x", "y"] as const).map((axis, k) => {
           const half = (k ? project.h : project.w) / 2;
@@ -212,20 +216,20 @@ export function PointReading({
       </div>
       <div className="metric">
         {project.items[data.labels[i] - 1]?.name ?? "Background"}
-        <b>{a == null ? "—" : numeric(a, 7) + " " + f.unit}</b>
+        <b>{a == null ? "—" : formatQuantity(a,f.unit,7)}</b>
       </div>
       {b != null && a != null && (
         <>
           <div className="metric">
             Reference
             <b>
-              {numeric(b, 7)} {f.unit}
+              {formatQuantity(b,f.unit,7)}
             </b>
           </div>
           <div className="metric">
             Current − reference
             <b>
-              {numeric(a - b)} {f.unit}
+              {formatQuantity(a-b,f.unit,5)}
             </b>
           </div>
         </>
@@ -295,6 +299,8 @@ export function Profile({
         }
     return [lo, hi];
   }, [curve, second]);
+  const verticalRange = displayRange(low,high,f.unit);
+  const horizontalRange = displayRange(custom?0:-curve.length/2,custom?curve.length:curve.length/2,"µm");
   const traces = useMemo(
     () =>
       [curve, second].map((c) =>
@@ -420,9 +426,9 @@ export function Profile({
           }}
         >
           <div className="limits">
-            <small>{numeric(high, 4)}</small>
-            <small>{f.unit}</small>
-            <small>{numeric(low, 4)}</small>
+            <small>{numeric(verticalRange.high, 4)}</small>
+            <small>{verticalRange.unit}</small>
+            <small>{numeric(verticalRange.low, 4)}</small>
           </div>
           <svg viewBox="0 0 1000 100" preserveAspectRatio="none" fill="none" aria-label="Line profile">
             {traces.map(
@@ -442,14 +448,14 @@ export function Profile({
           {(!custom || hover !== null) && <div className="hair" style={{ left: x * 100 + "%" }} />}
           {hover !== null && value != null && (
             <span className="readout" style={x < 0.5 ? { left: x * 100 + "%" } : { right: (1 - x) * 100 + "%" }}>
-              {numeric(custom ? coordinate + curve.length / 2 : coordinate)} µm · {numeric(value)} {f.unit}
+              {formatQuantity(custom ? coordinate + curve.length / 2 : coordinate,"µm",5)} · {formatQuantity(value,f.unit,5)}
             </span>
           )}
         </div>
         <div className="spread">
-          <small>{custom ? 0 : -curve.length / 2}</small>
-          <small>{custom ? "Distance" : vertical ? "y" : "x"} (µm)</small>
-          <small>{custom ? numeric(curve.length, 5) : curve.length / 2}</small>
+          <small>{numeric(horizontalRange.low,5)}</small>
+          <small>{custom ? "Distance" : vertical ? "y" : "x"} ({horizontalRange.unit})</small>
+          <small>{numeric(horizontalRange.high,5)}</small>
         </div>
       </div>
     </section>

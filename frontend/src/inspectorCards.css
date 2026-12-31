@@ -3,7 +3,6 @@ body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
   color:var(--blue);margin:0;border:0;background:var(--tint);
   width:auto;white-space:normal;
 }
-body .inspector-card .result-check:hover {text-decoration:underline}
 body .inspector-card .field-summary {padding:0;margin:0;border:0}
 body .inspector-card .metric {font-variant-numeric:tabular-nums;gap:6px}
 body .inspector-card .metric b {text-align:right}
@@ -21,9 +20,6 @@ body .study-columns aside > .inspector-card {--inset:10px}
 .study-columns .inspector-card section:first-of-type {border-top:none;padding-top:0}
 .study-columns .study-inspector .inspector-card > div + div {margin-top:8px}
 
-body :is(.work2,#root) .model2 :is(aside,nav,.inspector) > details.inspector-card {margin-inline:12px}
-body :is(.work2,#root) .model2 nav > details.inspector-card {margin-top:10px}
-body :is(.work2,#root) .model2 aside:has(.run-inputs) {padding-top:6px}
 body .inspector-card .governing.active-fields {display:grid;gap:8px}
 body .inspector-card > .inspector-card {margin:8px 0 0}
 .light :is(.work2 .model2,.work3 .v-left) .inspector-card .field-list button[aria-pressed=true],

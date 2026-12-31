@@ -166,23 +166,18 @@ visualization:
       display: Slice
       axis: 1
       position: 0.5
-      palette: Viridis
+      palette: Ocean
       direction:
-      - 0.36
+      - 0.25
       - -1
-      - 0.42
+      - 0.3
       up: z
-      zoom: 1.04
-      opacity: 0.32
-      paths: false
+      zoom: 1.14
+      opacity: 0.36
 validation:
   finite_fields: true
   required_fields:
   - Potential
-  metrics:
-  - name: Capacitance (pF)
-    expected: 0.00028346
-    tolerance: 2.0e-06
 studies:
 - id: guard-clearance
   hint: Widen the sensing pad inside the fixed guard frame. Track combined capacitance

@@ -2,6 +2,74 @@
 
 ## [Unreleased]
 
+## [0.45.3] - 2026-12-31
+
+- Follow heat from the combustor and turbine into 28 blade cooling passages and the shaft in the cutaway turbofan. Edit fluid temperatures and film coefficients, inspect heat balance and animate thermal expansion.
+- Explain illustrative deformation playback in hover help and keep recorded displacement labels for time histories.
+
+## [0.45.2] - 2026-12-31
+
+- Explore ten new engineering examples with CAD sources and fitted meshes.
+- Follow mesh convergence in Verification and inspect numerical checks alongside the model.
+- Choose up to eight structural eigenmodes in Solver and switch between their shapes and frequencies in Results.
+- Show mesh overlays by default, simplify inspector navigation and correct false shadows on imported surfaces.
+- Size planar port solves against available RAM and use sparse CPU factorization for large meshes with OptiFEM 0.39.6.
+
+## [0.45.1] - 2026-12-31
+
+- Reload saved study fields with a bounded mesh cache and search up to four compatible runs for reusable samples.
+- Inspect solver, packing and decoding costs in Queue. Reproduce storage timings with `make benchmark-study` and follow the study architecture diagram in the developer guide.
+
+## [0.45.0] - 2026-12-31
+
+- Select samples across plots and tables, compare fields against a reference, inspect sensitivity and refine a region in a new study. Export selections, verification evidence and annotated reports.
+- Organize results into Plot, Measure, Compare and Export tabs and inspect convergence and individual numerical checks.
+- Couple optical modes, heating and mechanical deformation in waveguide studies. Follow the new guide to inspect power transfer, displacement and mode overlap.
+
+## [0.44.2] - 2026-12-31
+
+- Require OptiFEM 0.39.4 or later in the 0.39 series for the new device, flow and optical solvers.
+
+- Inspect memory budgets, residuals and load attempts in Solver, export solver reports and select Newton–Krylov for coupled scalar fields.
+- Resize fitted hardware along each axis while retaining its mesh patches. Use fixed-step SST for transient rectangular flow volumes.
+- Compare pulse spectra with higher-order dispersion or study pump depletion in a single-mode second-harmonic calculation.
+
+- Compare reference geometry and fitted heat conduction models for a DDR5 heatsink, a Raspberry Pi 5 cooler reconstruction and a miniature stellarator blanket. Each includes three meshes and a five-point heating study. Pick a fitted region in Materials to edit its conductivity or assign a library material.
+
+- Add a Real-world engineering collection with an Open Bionics hand, Webb printable mirror assembly, Stradivari plate study and JPL rover copper route. Each includes three fitted meshes, an animated result and a four-point study.
+
+- Explore the OpenFOAM motorcycle and rider in a 3D wind tunnel. Switch between the original design and the simplified flow boundary, inspect pressure and streamlines, and compare three meshes and four inlet speeds.
+
+- Explore flow through the Eiffel Tower arch and around a tucked motorcycle rider and a bush plane with fixed landing gear. Twelve wind tunnel examples now show monochrome sections in the design and results views.
+
+- Add 18 engineering studies to the gallery, including a cooled induction drive, a parallel battery module and a voltage-driven ultrasound array. Compare 16 parameter sweeps with 11 samples each.
+- Add semiconductor transport, electrostatic plasma screening, Darcy flow, radiation, thermoelectric cooling, nozzle shocks, tank modes, phase-field fracture, piezoelectricity, plasticity and fatigue. These analyses require the matching OptiFEM engine modules.
+
+- Show part outlines in planar designs and use magnetic assignments to distinguish stators, rotors, gaps and windings. Toggle outlines beside the region labels.
+- Adjust opacity, phase fronts and layers in the 3D viewport. Refine display grids in a worker with optional WebGPU interpolation. Measure line profiles and rectangular flux, hold reference traces and combine plots with 3D snapshots for export.
+
+- Explore acoustic pressure cycles in a scattering array and a baffled cavity. Inspect the driven residual and energy balance, edit rigid inserts and compare peak and spatial RMS amplitudes in the frequency sweep.
+
+- Explore optical fields with GPU phase playback, intensity and energy maps, polarization, section probes, power flow and 3D differential scattering. Export labeled figures and harmonic cycles.
+
+- Show author, server, solver, viewport and plotting details in About. Compare requested compute settings with the backend reported by a 3D result.
+
+- Add 70 engineering examples across seven collections, with editable models, eight-sample studies, three mesh levels and downloadable source-checkout projects.
+- Add ten wind tunnel flagship models with three mesh resolutions, eight-speed studies, solved Studio projects and VTU exports.
+- Add a Formula car wind tunnel with animated tracers, obstacle drag and lift measurements and an eight-speed study.
+
+## [0.44.1] - 2026-12-30
+
+- Run the photonic crystal integration test with the frontend dependencies in development and wheel checks so Python source builds can run without Node.js.
+
+## [0.44.0] - 2026-12-30
+
+- Analyze and compare profile curves in the figure editor, plot derived nodal fields, measure 3D angles and export probe coordinates.
+
+## [0.43.0] - 2026-12-30
+
+- Keep one 3D view by default and add an optional comparison camera, layer controls and interactive profile and time plots.
+
 - Inspect STEP contacts, gaps and sizing limits before meshing and apply assembly fitting settings.
 - Check transient temperature bounds, heat balance and electrical work. Add lumped heat capacity and update the SiC inverter example.
 - Connect scalar fields graphically and solve steady linear systems with segregated or Anderson iteration.
@@ -477,7 +545,15 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.42.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.3...HEAD
+[0.45.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.3
+[0.45.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.2
+[0.45.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.1
+[0.45.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.0
+[0.44.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.2
+[0.44.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.1
+[0.44.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.0
+[0.43.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.43.0
 [0.42.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.2
 [0.42.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.1
 [0.42.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.0

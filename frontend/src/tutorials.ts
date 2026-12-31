@@ -1,3 +1,4 @@
+import { engineering, flagships, windTunnels } from "./flagships";
 import { project } from "./catalog";
 import { preset, type VolumeResult } from "./solid";
 import { metals } from "./materials/metals";
@@ -72,10 +73,45 @@ export const tutorials: Record<string, Lesson[]> = {
   ],
 };
 
+for (const [name, levels] of windTunnels) {
+  tutorials[name] = [
+    { title: "Resolve obstacle drag", axis: "Resolution", quantity: "Drag (µN/m)",
+      points: levels.map(row => [row.resolution, row.drag]),
+      expected: "Keep inlet speed fixed. Compare the total downstream force across three meshes." },
+    { title: "Check transverse force", axis: "Resolution", quantity: "Lift (µN/m)",
+      points: levels.map(row => [row.resolution, row.lift]),
+      expected: "Positive lift acts upwards. Compare signed values before interpreting a small force." },
+  ];
+}
+
+for (const [name, {quantity, levels}] of engineering) {
+  tutorials[name] = [{
+    title: "Check mesh sensitivity",
+    axis: "Mesh intervals",
+    quantity,
+    points: levels.map((row, i) => [i + 1, row.value]),
+    labels: levels.map(row => row.grid.join(" × ")),
+    expected: flagships.get(name)!.interpretation
+  }];
+}
+
 export async function experiment(name:string, lesson:number, input:number, signal:AbortSignal, progress:(stage:string)=>void):
   Promise<{run:VerifiedRun; value:number}> {
   const definition = tutorials[name][lesson];
   if (!definition.points.some(([x])=>x===input)) throw Error("Unknown experiment setting.");
+  const grid = engineering.get(name)?.levels[input - 1]?.grid;
+  if (grid?.length === 3) {
+    const model = prepare(preset(name));
+    model.grid = [grid[0], grid[1], grid[2]];
+    const data = await runJob<VolumeResult>(model, "solve", signal, progress);
+    return {run:{model,data}, value:Object.fromEntries(data.metrics)[definition.quantity]};
+  }
+  if (grid || windTunnels.has(name)) {
+    const model = resolve(project(name));
+    model.study.res = grid?.[0] ?? input;
+    const data = await runJob<Result>(model, "solve", signal, progress);
+    return {run:{model,data}, value:Object.fromEntries(data.observables)[definition.quantity]};
+  }
   if (name==="Ring-heated guide" || name==="Graded-index fiber") {
     const model = resolve(project(name));
     model.study.res = input;

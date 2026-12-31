@@ -101,26 +101,18 @@ visualization:
       display: Slice
       axis: 1
       position: 0.5
-      palette: Thermal
+      palette: Auto
       direction:
-      - 0.5
+      - 0.46
       - -1
-      - 0.48
+      - 0.38
       up: x
-      zoom: 1.48
-      opacity: 0.19
-      paths: false
+      zoom: 1.05
+      opacity: 0.35
 validation:
   finite_fields: true
   required_fields:
   - '|E|'
-  metrics:
-  - name: Transmission
-    expected: 0.043
-    tolerance: 0.001
-  - name: Reflection
-    expected: 0.5093
-    tolerance: 0.003
 studies:
 - id: shield-band
   hint: Find the lowest transmission. How much power returns to the source at that

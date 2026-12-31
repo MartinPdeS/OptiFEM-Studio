@@ -11,7 +11,7 @@ import { cellAt } from "./planarIndex";
 import { sliceIntegral } from "./inspection";
 import { interpolate, section } from "./tetra";
 import { pathSample, parse, triangleArea, type Project, type Result } from "./model";
-import { parseVolume, type Volume, type VolumeResult } from "./solid";
+import { fittedDomain, parseVolume, type Volume, type VolumeResult } from "./solid";
 import { checks } from "./checks";
 import { prepare } from "./project3";
 import { resolve } from "./parameters";
@@ -159,7 +159,7 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         });
       }
     }
-    if (!source.equations) {
+    if (!source.equations && !source.analysis) {
       const optical =
         source.format === 2
           ? source.physics.optical
@@ -192,7 +192,7 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         } else
           source.media?.forEach((medium) => {
             if (key === "n" && (medium.model || medium.spectrum)) return;
-            if (source.background !== medium.id && !source.items.some((body) => body.medium === medium.id))
+            if (source.background !== medium.id && !(source.fittedRegions ?? source.items).some((body) => body.medium === medium.id))
               return;
             inputs.push({
               key: medium.name + " · " + label,
@@ -236,7 +236,9 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
       max: 1e18,
     }));
     axes.forEach((a) => (a.label = a.key));
-    axes.push({ key: "$mesh", label: "Resolution factor", unit: "×", value: 1, min: 0.1, max: 4 });
+    if (source.format===3 && fittedDomain(source)) {
+      axes.push({key:"$mesh",label:"Mesh level",unit:"",value:2,min:1,max:3,integer:true});
+    } else axes.push({ key: "$mesh", label: "Resolution factor", unit: "×", value: 1, min: 0.1, max: 4 });
     if (design) axes.push({key:"Iteration budget",label:"Iteration budget",unit:"",value:0,min:0,max:portDesign?24:40,integer:true});
     const model = (values: Readings,forSolver=false) => {
       if (values.$mesh !== undefined) {

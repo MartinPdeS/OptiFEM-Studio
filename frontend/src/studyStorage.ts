@@ -1,3 +1,4 @@
+import { resultKeys } from "../../optifem_studio/study_preview.json";
 import { companionVector } from "./fieldScale";
 import type { Result } from "./model";
 import type { VolumeResult } from "./solid";
@@ -16,33 +17,56 @@ export function requestedViews(plan: Plan): StudyView[] {
   return views.filter(v => v.mode !== "Geometry");
 }
 
-// Keep one shared mesh per sample. Do not retain time histories, particle
-// trajectories or the full solver response in the run list.
+// A saved mesh alone cannot restore a deformation or vector plot. Cache
+// reuse, playback and rendering must agree about which samples are usable.
+export function resolveStudyView(data: StudyData | undefined, view: StudyView, preferStored = false) {
+  const requested = view.field || (preferStored && data?.fields[0]?.name) || data?.primaryField;
+  const fieldIndex = requested ? data?.fields.findIndex(field => field.name === requested) ?? -1 : 0;
+  const field = view.mode === "Field" ? data?.fields[fieldIndex] : undefined;
+  let ready = view.mode === "Geometry" || (view.mode === "Mesh" ? !!data : !!field);
+  if (field && data && "volumes" in data) {
+    if (view.display === "Deformation") ready = !!data.displacementNm?.length;
+    if (view.display === "Streamlines") ready = "vectors" in field && !!field.vectors?.length;
+  }
+  return { requested, fieldIndex, field, ready };
+}
+
+// Keep one shared mesh per sample. Profile and verification are supplied by
+// the browser after the wire preview is decoded. Never copy a full timeline.
+const previewKeys = new Set([...resultKeys, "fields", "profile", "verification"]);
+
 export function projectView(data: StudyData, views: StudyView[]): StudyData {
-  const primaryField = data.primaryField ?? data.fields[0]?.name;
-  const fieldNames = data.fieldNames ?? data.fields.map(f => f.name);
-  const names = new Set(views.filter(v => v.mode === "Field").map(v => v.field || primaryField));
-  const {labels, peakBytes, currentImbalance, chargeImbalance, heatImbalance, boundaryError, scaledResidual} = data;
-  const shared = {physicalChecks:data.physicalChecks, profile:data.profile, verification:data.verification, primaryField, fieldNames, labels, peakBytes, currentImbalance, chargeImbalance,
-    heatImbalance, boundaryError, scaledResidual};
-  if ("volumes" in data) {
-    const {meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds} = data;
-    return {...shared, displacementNm:views.some(v=>v.display==="Deformation")?data.displacementNm:undefined, metrics:data.metrics, points:data.points, linearSolve:data.linearSolve, meshId, cells, volumes, ratios, quality, primitiveBits, sampleIds,
-      fields: data.fields.filter(f => names.has(f.name))};
+  const preview = { ...data };
+  for (const key of Object.keys(preview)) {
+    if (!previewKeys.has(key)) Reflect.deleteProperty(preview, key);
   }
-  for (const name of [...names]) {
-    const vector = companionVector(data.fields.filter(f => f.planar), name);
-    if (vector) names.add(vector.name);
+  preview.primaryField = data.primaryField ?? data.fields[0]?.name;
+  preview.fieldNames = data.fieldNames ?? data.fields.map(field => field.name);
+  const names = new Set<string>();
+  for (const view of views) {
+    if (view.mode !== "Field") continue;
+    const name = view.field || preview.primaryField;
+    if (name) names.add(name);
   }
-  const {cells, observables, quality, seconds} = data;
-  return {...shared, metrics:data.metrics, points:data.points, diagnostics:data.diagnostics, cells, observables, quality, seconds,
-    fields: data.fields.filter(f => names.has(f.name))};
+  if ("volumes" in preview) {
+    if (!views.some(view => view.display === "Deformation")) delete preview.displacementNm;
+    preview.fields = preview.fields.filter(field => names.has(field.name));
+  } else {
+    const vectors = preview.fields.filter(field => field.planar);
+    for (const name of [...names]) {
+      const vector = companionVector(vectors, name);
+      if (vector) names.add(vector.name);
+    }
+    preview.fields = preview.fields.filter(field => names.has(field.name));
+  }
+  return preview;
 }
 
 export function viewBytes(data: StudyData) {
   // Estimate numeric payload, excluding browser-specific storage overhead.
   let numbers = data.points.length * (data.points[0]?.length ?? 0) + data.cells.length * ((data.cells[0]?.length ?? 0) + 2);
-  if ("volumes" in data) numbers += 3*(data.displacementNm?.length??0) + data.volumes.length + (data.primitiveBits?.length ?? 0) + (data.sampleIds?.length ?? 0);
+  numbers += data.temperatureDefects?.length ?? 0;
+  if ("volumes" in data) numbers += (data.couplingDefects?.length ?? 0) + 3*(data.displacementNm?.length??0) + data.volumes.length + (data.primitiveBits?.length ?? 0) + (data.sampleIds?.length ?? 0);
   for (const field of data.fields) {
     numbers += field.values.length;
     if ("planar" in field) numbers += 2 * (field.planar?.length ?? 0);

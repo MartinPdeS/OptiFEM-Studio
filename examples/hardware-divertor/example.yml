@@ -1,0 +1,64 @@
+name: Tokamak divertor cassette
+schema_version: 2
+catalog_order: 492
+new: true
+category: Heat transfer
+description: Trace heat from 36 armour blocks to three cooled bores. The cassette
+  uses a single effective thermal conductivity.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.94
+      - -1.55
+      - 1.22
+      up: z
+      zoom: 1.33
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 93.084178
+    tolerance: 0.009308417778679695
+model:
+  project_format_version: 3
+  name: Tokamak divertor cassette
+  size_micrometers:
+  - 290000
+  - 92000
+  - 37000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 110
+    volumetric_heat_source: 200000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: divertor
+studies: []
+thumbnail_motion: rotate

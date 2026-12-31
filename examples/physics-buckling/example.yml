@@ -1,0 +1,76 @@
+name: Linear buckling
+schema_version: 2
+catalog_order: 406
+new: true
+category: Mechanics
+description: Engineering lab · Linearized stability under a compressive reference
+  traction. Unit peak mode shape. Post-buckling motion is excluded.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode shape
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode shape
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.5
+      - -1
+      - 0.6
+      up: z
+      zoom: 1.2
+      deformation_scale: 3
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode shape
+  metrics:
+  - name: Buckling factor
+    expected: 1010.0668251518014
+    tolerance: 10.100668251518014
+model:
+  project_format_version: 3
+  name: Linear buckling
+  size_micrometers:
+  - 8000
+  - 1600
+  - 900
+  grid:
+  - 10
+  - 4
+  - 3
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.3
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -0.4
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 4
+  analysis:
+    kind: buckling
+    options:
+      mode: 1
+studies: []

@@ -495,17 +495,20 @@
 
 .vol .v-tools[hidden] { display: none; }
 
-.integral-measure {
-  margin-top: 6px;
+.volume-integrals {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
+  gap:12px 24px;
+  font-variant-numeric:tabular-nums;
 }
-.integral-measure .metric:first-child {
-  color: var(--ink);
-  font-weight: 550;
+.volume-integrals .integral-measure {min-width:0}
+.volume-integrals .integral-measure > :is(label,.option-row,.metric) {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:26px;margin:0;padding:2px 0;color:var(--mute);
 }
-.integral-measure .metric + .metric {
-  border-left: 1px solid var(--line);
-  padding-left: 10px;
-}
+.volume-integrals .integral-measure > :first-child {min-height:34px;margin-bottom:4px}
+.volume-integrals .integral-measure b {color:var(--ink);text-align:right;overflow-wrap:anywhere}
+.volume-integrals select {min-width:0;max-width:60%;width:auto}
 
 .crop-controls > div {
   display: grid;
@@ -570,3 +573,13 @@
 .step-fit { border-block:1px solid var(--line); padding-block:9px; }
 .step-fit summary { cursor:pointer; font-weight:600; }
 .step-fit .step-import { padding-top:10px; }
+
+.cad .bike-surface, .flow-scene .bike-surface {
+  position: absolute;
+  bottom: 110px;
+  left: 22px;
+  z-index: 3;
+  background: var(--base);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+}

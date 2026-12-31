@@ -1,3 +1,4 @@
+import {startMaterialDrag,endMaterialDrag} from "./drag";
 import { revealRow } from "../../vendor/scientific-studio";
 import type { Equation } from "../equations";
 import { Check, Lock } from "lucide-react";
@@ -6,18 +7,26 @@ import { useEffect, useRef } from "react";
 export function MaterialRegions({
   regions,
   caption,
-  editing = false,
   select,
 }: {
   regions: { id: number; name: string; description: string; material?: string; tint?: string; active: boolean; locked?: boolean }[];
   caption?: string;
-  editing?: boolean;
   select: (id: number, append: boolean) => void;
 }) {
   const preview = (row: HTMLElement, material?: string) => {
     const ids = material === undefined ? [] : regions.filter(r => r.material === material).map(r => r.id);
     row.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview", {detail: ids}));
   };
+  const drag = (region:typeof regions[number]) => ({
+    draggable:!!region.material,
+    onDragStart:(event:React.DragEvent<HTMLButtonElement>)=>{
+      if(!region.material) return event.preventDefault();
+      preview(event.currentTarget);
+      startMaterialDrag(event.currentTarget,event.dataTransfer,region.id);
+    },
+    onDragEnd:(event:React.DragEvent<HTMLButtonElement>)=>endMaterialDrag(event.currentTarget),
+    title:region.material ? "Drag this material onto a region in the viewport" : undefined,
+  });
   const list = useRef<HTMLDivElement>(null);
   const active = regions.find((region) => region.active)?.id;
   useEffect(() => {
@@ -28,7 +37,7 @@ export function MaterialRegions({
   if (regions.length === 1) {
     return (
       <section className="material-regions single-region" aria-label="Material regions">
-        <h3>{regions[0].name}</h3>
+        <h3>{regions[0].tint && <i style={{ background: regions[0].tint }}/>} {regions[0].name}</h3>
       </section>
     );
   }
@@ -38,7 +47,7 @@ export function MaterialRegions({
         <h3>Region</h3>
         <div className="direct-options">
           {regions.map((region) => (
-            <button type="button" key={region.id} aria-pressed={region.active}
+            <button type="button" key={region.id} {...drag(region)} aria-pressed={region.active}
               onPointerEnter={e=>preview(e.currentTarget,region.material)} onPointerLeave={e=>preview(e.currentTarget)}
               onFocus={e=>preview(e.currentTarget,region.material)} onBlur={e=>preview(e.currentTarget)} onClick={(event) => select(region.id, event.shiftKey)}>
               {region.name}
@@ -58,7 +67,9 @@ export function MaterialRegions({
         {regions.map((region) => (
           <button
             type="button"
-            key={region.id}
+            key={region.id} {...drag(region)}
+            aria-label={caption ? region.name : undefined}
+            aria-description={caption ? region.description : undefined}
             onPointerEnter={e=>preview(e.currentTarget,region.material)} onPointerLeave={e=>preview(e.currentTarget)}
             onFocus={e=>preview(e.currentTarget,region.material)} onBlur={e=>preview(e.currentTarget)}
             aria-pressed={region.active}
@@ -69,7 +80,7 @@ export function MaterialRegions({
               {region.name}
               {region.locked && <Lock aria-label="Locked" />}
             </span>
-            {!caption || (region.active && editing) ? (
+            {!caption ? (
               region.active && <Check aria-hidden="true" />
             ) : (
               <small>{region.description}</small>
@@ -77,6 +88,7 @@ export function MaterialRegions({
           </button>
         ))}
       </div>
+      {regions.some(r=>r.material) && <small className="drag-material-hint">Drag a material onto a region in the model</small>}
     </section>
   );
 }

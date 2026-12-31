@@ -373,8 +373,8 @@ dialog.study-builder {
   margin-top: 6px;
 }
 .study-builder .study-bar {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "home files project solve";
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "home files project settings solve";
 }
 .study-builder .study-bar .project-title {
   width: auto;
@@ -450,6 +450,11 @@ dialog.study-builder {
   .study-builder .study-bar {
     grid-template-areas: "home project solve";
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .study-builder .study-bar .bar-settings {
+    position: absolute;
+    top: 60px;
+    right: 8px;
   }
   .study-bar .file-actions {
     position: absolute;

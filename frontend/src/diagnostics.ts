@@ -25,7 +25,7 @@ export function focusSetting(panelId:string, field:string) {
   const control=panel?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(field)}"]`) ??
     Array.from(panel?.querySelectorAll("label") ?? []).find(label=>label.textContent?.trim()===field)?.control;
   if (!control) return;
-  for (let parent=control.parentElement;parent && parent!==panel;parent=parent.parentElement) {
+  for (let parent=control.parentElement;parent && !parent.classList.contains("studio-inspector");parent=parent.parentElement) {
     if (parent instanceof HTMLDetailsElement) parent.open=true;
   }
   const input=control.querySelector<HTMLElement>("button[aria-pressed=true]") ?? control;

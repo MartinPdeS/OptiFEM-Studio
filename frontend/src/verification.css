@@ -14,67 +14,152 @@
 body .quality-card button:is(.verify-link,.verify-more){display:flex;width:100%;justify-content:center;align-items:center;gap:7px;min-height:29px;font-size:12px}
 body .quality-card button.verify-link{color:var(--blue);background:var(--tint);font-weight:600}
 body .quality-card button.verify-more{color:var(--mute)}
-.studio-navigation dialog .modal:has(.verification-workspace){width:min(980px,94vw);max-height:92dvh;padding:18px 22px}
-.studio-navigation .verification-workspace fieldset{display:flex;flex-direction:column;gap:14px;min-width:0;max-width:100%}
-.verification-workspace :is(h3,h4,p,figure){margin:0}
-.verification-workspace :is(small,figcaption,.monitor-label,.verification-tools){color:var(--mute);font-size:12px;line-height:1.45}
-.verification-workspace h4{font-size:14px;font-weight:600;color:var(--ink)}
-.verification-workspace h3{font-size:21px;font-weight:600;margin:3px 0;color:var(--blue)}
-:is(.verify-heading,.verification-state)[data-status=Passed] :is(h3,b),.verification-state[data-status=Passed]{color:var(--ok)}
-.verify-heading:is([data-status=Review],[data-status=Refine]) h3,.verification-state[data-status=Review],.verify-row[data-state=fail]{color:var(--bad)}
-.verify-heading{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:center}
-.verify-heading p,.verify-trend p{color:var(--mute);font-size:12px}
-.verify-heading .quality-overview{gap:4px;padding-left:18px;border-left:1px solid var(--line)}
-.verify-actions:empty{display:none}
-.verify-actions p,.verify-study [role=alert]{padding:10px 12px;border-left:3px solid var(--bad);background:var(--base)}
-.verification-workspace :is(.verify-study,.verify-details){display:grid;grid-template-columns:minmax(230px, .75fr) minmax(0,1.35fr);gap:14px;margin:0;padding:0;border:0;align-items:start}
-.verification-workspace .verify-details{grid-template-columns:repeat(2,minmax(0,1fr))}
-.verification-workspace :is(.verify-setup,.verify-trend,.run-evidence,.quality-summary){background:var(--base);padding:16px;display:grid;gap:10px;align-content:start;margin:0;border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}
-.verification-workspace .verify-trend{align-self:stretch}
-.verify-setup :is(select,progress){width:100%;max-width:100%;min-width:0}
-.verify-setup progress{accent-color:var(--blue)}
-.verify-setup .direct-options{flex-wrap:wrap}
-.verify-target,.verification-tools,.verify-meshes,.verify-baseline{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.studio-navigation .verification-workspace .verify-target button{flex:1;justify-content:center;border:1px solid var(--line);background:var(--raised)}
-.studio-navigation .verification-workspace .verify-target button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);background:var(--tint)}
-.studio-navigation .verification-workspace button.primary{background:var(--blue);color:var(--base);font-weight:650;justify-content:center;min-height:36px}
-.studio-navigation .verification-workspace :is(.verification-tools,.verify-indicator) button{color:var(--blue);background:var(--tint);justify-content:center}
-.verify-indicator{display:grid;gap:5px}
-.verify-chart{color:var(--ok);width:100%}
-.verify-chart text{font:12px system-ui;fill:var(--ink)}
-.verify-table{overflow:auto;min-width:0}
-.verify-table tr+tr td,.verify-row+.verify-row{border-top:1px solid var(--line)}
-.verify-row{padding-top:4px}
-.verify-row span:last-child{color:var(--ok);min-width:48px;text-align:right}
+.verification-state[data-status=Passed]{color:var(--ok)}
+.verification-state[data-status=Review],.verify-row[data-state=fail]{color:var(--bad)}
+.verification-slot:empty,.convergence-slot:empty {display:none}
+#root .studio-inspector:has(.verification-slot:not(:empty)) > .inspector-scroll,
+#root .float-host:has(.convergence-slot:not(:empty)) .results-drawer {display:none!important}
+.verification-slot {display:flex;flex-direction:column;min-height:0;flex:1}
+.verification-header {display:flex;align-items:center;gap:8px;min-height:50px;padding:0 16px;font-size:16px;border-bottom:1px solid var(--line)}
+#root .verification-header button {display:grid;place-items:center;margin-left:auto;background:none;color:var(--mute);padding:6px;border:none}
+.verification-workspace {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;font:13px/1.5 system-ui;color:var(--ink);overflow-wrap:anywhere}
+.verification-workspace fieldset {display:flex;flex-direction:column;border:none}
+.verification-workspace :is(h4,p,figure) {margin:0}
+.verification-workspace :is(small,figcaption,.monitor-label,.verification-tools,.verify-trend p){color:var(--mute);font-size:12px;line-height:1.5}
+.verification-workspace h4 {font-size:14px;font-weight:600;color:var(--ink)}
+.verification-workspace fieldset > :not(.verify-study,.verify-details),
+.verification-workspace .verify-details > details,
+.verification-workspace .verify-trend:not(:empty),
+.verification-workspace .verify-setup {padding:14px 18px;margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);min-width:0}
+.verify-heading,.verify-setup,.verify-trend,.verification-workspace .quality-summary[open] {display:grid;gap:10px}
+.verify-verdict {font-size:18px;line-height:1.25;color:var(--accent);font-weight:600}
+.verify-heading[data-status=Passed] .verify-verdict {color:var(--ok)}
+.verify-heading:is([data-status=Review],[data-status=Refine]) .verify-verdict {color:var(--bad)}
+.verify-heading[data-status="Mesh unchecked"] .verify-verdict {color:var(--ink)}
+.verify-heading h4 {margin-top:4px}
+.verify-heading .quality-overview>div {font-size:13px}
+.verify-heading .quality-overview b {color:var(--mute);font-weight:450;text-align:right}
+.verify-trend:empty {display:none}
+.verify-study [role=alert]{padding:10px 12px;border-left:3px solid var(--bad);background:var(--base)}
+.verification-workspace .verify-study {display:block;padding:0;border:0;margin:0}
+.verification-workspace fieldset:has(.verify-setup progress,.verify-setup h4[role=alert])>:not(.verify-study){display:none}
+.verify-title,.verify-value,.verification-tools,.graph-caption,.convergence-bar,.verify-meshes {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.verify-title span {font-size:11px;color:var(--accent);border-radius:16px;padding:3px 9px;background:var(--tint)}
+.verify-title span[data-state=pass] {color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,transparent)}
+.verify-setup :is(select,progress,.number,.direct-options) {width:100%;max-width:100%;min-width:0}
+.verify-setup progress{accent-color:var(--accent)}
+.verify-setup .direct-options {display:flex;flex-wrap:wrap}
+.verify-setup .monitor-label {min-height:0;margin-bottom:-5px;color:var(--ink)}
+.verify-target,.graph-switch {display:flex;align-items:stretch;gap:3px;padding:3px;border-radius:8px;background:var(--base)}
+#root :is(.graph-switch,.verify-target) button {flex:1;padding:6px;border:none;background:none;color:var(--mute);font:500 12px system-ui;border-radius:5px}
+#root :is(.graph-switch,.verify-target) button[aria-pressed=true] {color:var(--accent);background:var(--tint)}
+#root .verification-workspace button.primary {display:flex;justify-content:center;align-items:center;gap:7px;min-height:38px;background:var(--accent);color:#271809;font:600 13px system-ui;border-radius:8px;border:none}
+#root .verification-workspace :is(.verification-tools,.verify-indicator) button {color:var(--accent);background:var(--tint);padding:7px;border-radius:6px}
+.verification-tools {order:10;flex-wrap:wrap}
+.verification-tools button {flex:1}
+.verify-indicator {display:grid;gap:5px}
+.verification-workspace .issue {width:100%;white-space:normal;text-align:left}
+.verify-row {padding-top:6px;border-top:1px solid var(--line)}
+.verify-row span:last-child{color:var(--ok)}
 .verify-row[data-state=fail] span:last-child{color:inherit}
-.verify-baseline strong{font-size:20px}
-.verify-baseline>*{flex:1;min-width:0}
-.verify-meshes figure{flex:1;min-width:0}
-.verification-workspace figure canvas{display:block;width:100%;height:auto;position:static;background:#0b1521;border-radius:6px}
-.verification-workspace figcaption{margin-top:5px}
-.verification-workspace summary{cursor:pointer;color:var(--blue);font-size:12px}
-.verification-workspace .example-reference,.verification-workspace .verify-raw{order:5;margin:0}
-.verification-workspace .verify-raw p{margin:5px 0}
-@media(max-width:730px){
-  .studio-navigation dialog .modal:has(.verification-workspace){padding:12px;width:95vw}
-  .verification-workspace :is(.verify-heading,.verify-study,.verify-details){grid-template-columns:minmax(0,1fr);gap:10px}
-  .verify-heading .quality-overview{border:0;padding:0}
-  .verification-workspace :is(.verify-setup,.verify-trend,.quality-summary,.run-evidence){padding:11px}
-  .verification-tools{flex-wrap:wrap}
+.verify-meshes figure {flex:1;min-width:0}
+.verification-workspace figure canvas {display:block;width:100%;height:auto;position:static;background:#0b1521;border-radius:6px}
+.verification-workspace figcaption {margin-top:5px}
+.verification-workspace details.quality-summary:not([open]) {display:block}
+#root .verification-workspace summary {cursor:pointer;color:var(--ink);font:500 13px/1.4 system-ui;min-height:22px;display:flex}
+.verification-workspace summary::after {content:"›";font-size:18px;color:var(--mute);margin-left:auto}
+.verification-workspace details[open]>summary::after {transform:rotate(90deg)}
+.verification-workspace .example-reference,.verification-workspace .verify-raw {order:5}
+.verification-workspace .verify-raw p {margin:5px 0}
+.verification-slot .run-evidence {padding:0;border:0}
+.verification-slot .run-evidence h4 {display:none}
+
+/* Give the graph real viewport space so scales, picking and exports stay aligned. */
+.float-host:has(.convergence-slot:not(:empty)) {--graph-height:44px}
+.float-host:has(.convergence[data-expanded=true]) {--graph-height:min(255px,36%)}
+#root .float-host:has(.convergence-slot:not(:empty)) > :is(.stage,.v-center):not(:fullscreen) {bottom:var(--graph-height)}
+.convergence-slot {
+  position:absolute;bottom:0;left:0;right:var(--reserve);height:var(--graph-height);overflow:auto;
+  color:var(--ink);background:var(--panel);border-top:1px solid var(--line);container-type:inline-size
+}
+.convergence {--ok:#51d7b3;display:flex;flex-direction:column;height:100%;font:13px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.light .convergence {--ok:#00735a}
+.convergence-bar {flex:none;min-height:43px;padding:0 15px}
+#root .convergence-bar>button {display:flex;align-items:center;gap:7px;background:none;color:var(--ink);border:none;font:600 13px system-ui}
+.convergence-bar>button[aria-expanded=false] svg:last-child {transform:rotate(180deg)}
+.convergence-bar span,.graph-caption,.convergence p {color:var(--mute);font-size:12px}
+.convergence-bar b,.graph-caption strong {color:var(--ink);font-weight:500}
+.graph-caption {padding:3px 18px 6px;flex-wrap:wrap}
+.convergence p {margin:auto;padding:16px;text-align:center}
+.verify-chart {display:block;color:var(--ok);width:100%;min-height:110px;flex:1}
+.verify-chart text {font:12px system-ui;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+.verify-chart .target-label {fill:currentColor}
+.verify-table {overflow:auto;min-width:0;padding:0 18px 8px}
+.verify-table table {width:100%;border-collapse:collapse;font-size:12px}
+.verify-table th {position:sticky;top:0;background:var(--panel);color:var(--mute)}
+.verify-table :is(th,td) {text-align:right;padding:6px 3px;border-bottom:1px solid var(--line)}
+.verify-table :is(th,td):first-child {text-align:left}
+@container(max-width:540px) {
+  .convergence-bar {padding:0 5px;gap:2px}
+  .convergence-bar span {display:none}
+  .graph-caption {padding:0 8px;gap:2px}
+  #root .graph-switch button {padding:5px 4px}
+}
+@media(min-width:661px) {
+  #root .float-host:has(.convergence-slot:not(:empty)) .inspector-toggle {bottom:calc(var(--graph-height) + 52px)}
+}
+@media(max-width:660px) {
+  #root .float-host:has(.studio-inspector:not([hidden])) > .convergence-slot {bottom:var(--dock-height)}
+  #root .float-host:has(.studio-inspector:not([hidden])):has(.convergence-slot:not(:empty)) > :is(.stage,.v-center):not(:fullscreen) {
+    bottom:calc(var(--dock-height) + var(--graph-height))
+  }
+  #root .studio-body>.float-host:has(.convergence[data-expanded=true]) {
+    --graph-height:min(204px,31%);--dock-height:min(205px,27%)
+  }
+  .verification-header {min-height:40px;padding-right:60px}
 }
 
-.studio-navigation .verification-workspace{width:100%;min-width:0;box-sizing:border-box}
-.studio-navigation dialog .modal:has(.verification-workspace){overflow-x:hidden}
-.verification-workspace fieldset{margin-inline:0;padding-inline:0}
-.verification-workspace .verify-heading{grid-template-columns:repeat(2,minmax(0,1fr))}
-.verification-workspace .verify-heading p{overflow-wrap:anywhere}
-@media(max-width:730px){
-  .verification-workspace .verify-heading{grid-template-columns:minmax(0,1fr)}
-  .studio-navigation dialog .modal:has(.verification-workspace){padding-right:26px}
-}
+/* Verification views share the same run and graph. */
+.verification-workspace fieldset:is([data-verification-tab=History],[data-verification-tab=Settings]) > :not(.verify-heading,.verify-study,.verification-tools) {display:none}
+.verification-checks details {border-top:1px solid var(--line)}
+.verification-checks details:first-child {border:none}
+#root .verification-checks summary {min-height:44px;align-items:center;gap:7px}
+.verification-checks summary b {margin-left:auto;font-weight:500;text-align:right}
+.verification-checks [data-tone=pass] :is(svg,b) {color:var(--ok)}
+.verification-checks :is([data-tone=pending],[data-tone=warning]) :is(svg,b) {color:var(--accent)}
+.verification-checks summary::after {margin-left:0}
+.verification-checks svg {width:16px;height:16px;flex-shrink:0}
+.check-body {padding:13px;border-radius:9px;background:var(--base);display:grid;gap:10px;margin-bottom:8px;min-width:0}
+.check-body p {color:var(--mute)}
+#root .check-body button {display:flex;align-items:center;gap:6px;color:var(--accent);background:none;border:none;padding:3px 0;justify-content:flex-start;text-align:left;font-weight:550}
+.mesh-steps {display:flex;gap:4px;overflow:auto;padding:3px 0}
+.mesh-steps span {flex:1;display:grid;justify-items:center;gap:5px;font-size:11px;color:var(--mute);position:relative}
+.mesh-steps b {display:grid;place-items:center;width:25px;height:25px;border:1px dashed currentColor;border-radius:50%;font-weight:500}
+.mesh-steps [data-step=Solved] b {color:var(--ok);border-style:solid}
+.mesh-steps [data-step=Blocked] b {color:var(--accent);border-style:solid;background:var(--tint)}
+.mesh-steps span:not(:last-child)::after {content:"";position:absolute;left:calc(50% + 16px);width:calc(100% - 28px);top:12px;border-top:1px dashed var(--line)}
+.mesh-reading {display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.mesh-reading div:last-child {text-align:right}
+.mesh-reading small {display:block}
 
-/* Keep the saved verdict and export separate from incoming measurements. */
-.studio-navigation .verification-workspace fieldset:has(.verify-setup progress,.verify-setup h4[role=alert])>:not(.verify-study){display:none}
-.verification-workspace details.quality-summary:not([open]){display:block}
-.verification-workspace details.quality-summary>summary{font-size:14px;font-weight:600}
-.verification-workspace .verify-actions p{line-height:1.55}
+.verify-home {padding:12px 18px;border-bottom:1px solid var(--line)}
+.mesh-action {display:grid;gap:6px;margin-bottom:8px}
+.mesh-action small {text-align:center}
+.verify-home .verification-checks {min-width:0}
+#root .verify-study button.primary:disabled {opacity:.55;cursor:not-allowed}
+#root .verify-study button.verify-again {display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;background:var(--tint);color:var(--accent);border-radius:8px}
+
+#root .verification-cost summary {align-items:center;color:var(--mute);font-size:12px;gap:6px}
+.verification-cost b {margin-left:auto;color:var(--ink);font-weight:500}
+.verification-cost summary::after {margin-left:0}
+.mesh-action .verify-value {align-items:baseline;gap:8px;margin-bottom:4px}
+.mesh-action .verify-value small {text-align:left}
+.mesh-action .verify-value strong {font-size:17px}
+.verify-home>button {width:100%;margin-top:7px}
+.verify-chart circle[role=button] {cursor:pointer}
+.verify-chart circle[role=button]:is(:focus,:hover) {stroke:var(--ink);stroke-width:3px;r:7px}
+#root .verify-table td button {padding:0;color:var(--accent);background:none;border:0;text-align:left}
+.verify-repair { display:flex; align-items:center; gap:8px; font-size:var(--small, 12px); line-height:1.4; cursor:pointer; }
+.verify-repair input { width:15px; flex:none; accent-color:var(--accent); }
+.verify-chart line, .verify-chart text { pointer-events:none; }
+.verify-chart circle[role=button] { pointer-events:bounding-box; }

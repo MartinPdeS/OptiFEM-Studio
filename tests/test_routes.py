@@ -139,6 +139,8 @@ def test_section_feedback(blank_project):
     assert dict(coupled["observables"])["Joule power (W/m)"] < dict(base["observables"])["Joule power (W/m)"]
     assert float(dict(coupled["metrics"])["Temperature defect"].split()[0]) <= 1e-4
 
+    assert len(coupled["temperatureDefects"]) == int(dict(coupled["metrics"])["Feedback iterations"])
+    assert coupled["temperatureDefects"][-1] <= 1e-4
     assert coupled["heatImbalance"] < 1e-6
     disconnected = calculate(project=dict(blank_project, coupling={"joule": False}), solve=True)
     assert dict(disconnected["observables"])["Peak temperature (K)"] == pytest.approx(293.15)
@@ -906,6 +908,14 @@ def test_step_physics(tmp_path):
     assert result["network"]["passed"]
     assert sum(dict(result["metrics"]).values()) == pytest.approx(1, abs=1e-7)
     assert len(result["values"]) == len(mesh["points"])
+    for kind in ("static", "modes", "harmonic"):
+        solid = dict(kind=kind, part=1, inlet="x_min", outlet="x_max", young=200, poisson=0,
+                     mode=1, traction=1, density=7800, frequency=1000, loss=.01)
+        state = inspect_step(source=source, settings=dict(options, analysis=solid))["mesh"]["solution"]
+        assert len(state["values"]) == len(mesh["points"])
+        assert max(state["values"]) > 0
+        if kind == "static":
+            assert max(state["values"]) == pytest.approx(3.75)
     flow = dict(kind="flow", part=1, inlet="x_min", outlet="x_max", speed=.001, density=1000, viscosity=.001)
     result = inspect_step(source=source, settings=dict(options, analysis=flow))["mesh"]["solution"]
     assert dict(result["metrics"])["Flux imbalance (%)"] < 1e-4
@@ -966,3 +976,23 @@ def test_step_preflight(tmp_path, offset, key, expected):
     assert report[key][0] == pytest.approx([1, 2, expected])
     assert report["minSpacing"] > 0
     assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["harmonic", "pulse"])
+def test_optical_propagation(kind):
+    data = dict(kind=kind, power=4, length=1, tolerance=1e-8, coupling=.5, mismatch=0,
+                beta2=0, beta3=0, beta4=0, gamma=1000, width=1)
+    with TestClient(create_app()) as client:
+        route = "/api/section/propagation"
+        response = client.post(route, json=data)
+        assert response.status_code == 200
+        result = response.json()
+        assert result["drift"] < 1e-7
+        samples = np.asarray(result["samples"])
+        if kind == "harmonic":
+            assert samples[-1, 2] == pytest.approx(4*np.tanh(1)**2)
+        else:
+            np.testing.assert_allclose(samples[:,1],samples[:,2],atol=1e-10)
+            assert result["edge"] < 1e-10
+            assert np.argmax(np.asarray(result["spectrum"])[:,1]) == 256
+        assert client.post(route, json=dict(data,length=1e5)).status_code == 400

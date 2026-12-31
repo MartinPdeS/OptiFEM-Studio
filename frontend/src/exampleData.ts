@@ -2,7 +2,7 @@ import type { Palette } from "./fieldScale";
 import type { Plan } from "./studyPlan";
 export type ExamplePlot = {
   field?: string;
-  display: "Map" | "Slice" | "Surface" | "Clip" | "Isosurface" | "Deformation" | "Wavefield" | "Profile";
+  display: "Map" | "Streamlines" | "Slice" | "Surface" | "Clip" | "Isosurface" | "Deformation" | "Wavefield" | "Profile";
   line_width?: number;
   axis?: number;
   position?: number;
@@ -35,10 +35,13 @@ export type Example = {
   visualization: { default: string; plots: Record<string, ExamplePlot> };
   studies: CatalogStudy[];
   images: Record<string, string>;
+  validation: {metrics?:{name:string;expected:number;tolerance:number}[]};
   verified?: boolean;
   failure?: string;
   image: string;
   thumbnail_caption: string;
+  refinement?: {quantity: string; levels: {grid: number[]; cells: number; value: number}[]};
+  mesh_reference?: {resolution:number;triangles:number;drag:number;lift:number}[];
   motion?: "redistribution" | "wavefield" | "deformation" | "timeline" | "streamlines" | "orbit" | "surface" | "directions" | null;
 };
 export const exampleData = Object.values(generated) as unknown as Example[];

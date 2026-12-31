@@ -1,0 +1,140 @@
+name: Motorcycle wind tunnel
+category: Fluid dynamics
+description: Flagship · Follow air around a racing motorcycle and rider from the OpenFOAM
+  motorBike benchmark. Compare the original 3D surface with the closed flow boundary
+  at 1:500 scale.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Air speed · 3D streamlines
+model:
+  project_format_version: 3
+  name: Motorcycle wind tunnel
+  size_micrometers:
+  - 10000
+  - 4000
+  - 4000
+  grid:
+  - 20
+  - 8
+  - 8
+  physics: fluid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  fluid:
+    inlet: x_min
+    outlet: x_max
+    speed: 0.05
+    density: 1.2
+    viscosity: 1.82e-05
+    model: newtonian
+    scale: 0.1
+    steps: 1
+    duration: 0
+    drag: 0
+  wind_tunnel: motorBike
+schema_version: 2
+catalog_order: 475
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Streamlines
+      axis: 1
+      position: 0.5
+      field: Speed
+      palette: Viridis
+      direction:
+      - -0.56
+      - -1
+      - 0.29
+      up: z
+      zoom: 1.6
+      density: 6
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Flux imbalance (%)
+    expected: 0
+    tolerance: 0.001
+  - name: Pressure span (Pa)
+    expected: 0.01912
+    tolerance: 0.0003
+studies:
+- id: motorbike-3d-speed
+  hint: Compare the pressure span and outflow at four peak inlet speeds. Inspect the
+    surface pressure and wake. These are scaled, steady laminar runs with stationary
+    wheels.
+  order: 475
+  plan:
+    version: 1
+    title: Motorcycle · inlet speed
+    method: Sweep
+    axes:
+    - key: Drive speed
+      low: 0.02
+      high: 0.08
+      count: 4
+      spacing: Linear
+    metric: Pressure span (Pa)
+    monitors:
+    - Outflow (m³/s)
+    - Peak speed (m/s)
+    - Flux imbalance (%)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Drive speed
+      y: Pressure span (Pa)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Pressure
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Balance
+    - kind: Line
+      x: Drive speed
+      y: Pressure span (Pa)
+    - kind: Line
+      x: Drive speed
+      y: Outflow (m³/s)
+      widget: Model
+      view:
+        mode: Field
+        camera: y
+        field: Speed
+        display: Slice
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Viridis
+    - kind: Line
+      x: Drive speed
+      y: Outflow (m³/s)
+    layout: Grid
+thumbnail_streamlines: true

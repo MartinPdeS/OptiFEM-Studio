@@ -1,5 +1,5 @@
 import { formatQuantity } from "./quantities";
-import { sequential } from "./studyAlgorithms";
+import { sequential, type Sample } from "./studyAlgorithms";
 import { numeric } from "./model";
 import type { Axis, Plan, Readings } from "./studyPlan";
 import { studyLabels } from "./studyScale";
@@ -158,7 +158,7 @@ export function SampleComparison({
   pin,
   pick,
 }: {
-  rows: { point: Readings; metrics: Readings }[];
+  rows: Sample[];
   index: number;
   axes: Axis[];
   reference: number;

@@ -3,21 +3,41 @@
     "error": null,
     "inputs": "d2177101e4184c97a65268f1074d80a3cefa9dfd38bad38debd7aa1f96a03276"
   },
+  "AI accelerator with stacked HBM": {
+    "error": null,
+    "inputs": "2fa8930b8a56b10d6146dfbaababf100a838203fbdec2ca4a2b7d4f592b7cfb1"
+  },
   "Absorbing window": {
     "error": null,
     "inputs": "20bc0f22d94ae4dafc7d8d29820c7904b504cd9fb206a5e21ef727d113dde532"
+  },
+  "Acoustic cavity modes": {
+    "error": null,
+    "inputs": "9cf1d6c59238f220bbe45532496453e29921abcd5dcacc7f75c823094858de66"
   },
   "Actuator pushrod": {
     "error": null,
     "inputs": "cfa0b26c087e7d84626fc2f5b53a8201cd23889a2f1212a1f17e038fe8f02c8d"
   },
+  "Ada robotic hand": {
+    "error": null,
+    "inputs": "4126af81cd4e9f1f62efcc1668e27bac894b6c47a1a848df1f3ef8c5f05e77af"
+  },
   "Air-hole fiber": {
     "error": null,
     "inputs": "6c7c5ea2ba7704b38f769ecc3c78d51ef8d720df1d3635ed4da0b058614988ef"
   },
+  "Aircraft radome laminate": {
+    "error": null,
+    "inputs": "7d04a40b162714457866eec6707897714d4e6f408dcf5cdb1b4354c5aa08d545"
+  },
   "Aircraft wing box": {
     "error": null,
     "inputs": "bb4115eb32332acdd9e523ce4c68f7b08594c51d32b42bfdf97565c1206312a9"
+  },
+  "Alloy wheel spokes": {
+    "error": null,
+    "inputs": "02c783728b3153daaa3df16e68176b1992aa76a94928e95aac017b3fbe66ccc1"
   },
   "Annular heater": {
     "error": null,
@@ -27,13 +47,29 @@
     "error": null,
     "inputs": "21d4b10c481e97626fa371e96558b3c903f86e56eca9dbe8ab5a70b6967d2c92"
   },
+  "Antonius violin plate": {
+    "error": null,
+    "inputs": "a32c8f3783f47654a0224613d42d38927b5b35399c18d31995f08a6bff04c7c4"
+  },
+  "Articulated freight truck": {
+    "error": null,
+    "inputs": "3915c59a61f17a8394c0bd16bb51f69977258a32e75560c072537204ab54794a"
+  },
   "Asymmetric metasurface": {
     "error": null,
     "inputs": "b7a825075d532ce7370d6e9c92f7746bacda70cc7f78ecbb4e4c36528e8e191e"
   },
+  "Battery electrode grains": {
+    "error": null,
+    "inputs": "d86db63503f570781eb39350a83515e5afda62b87d2f4d74c2537cbb62bc23c3"
+  },
   "Biaxial guide": {
     "error": null,
     "inputs": "1a5cc44e673bb983876c1c017bf7af3786a29740a06f1bff9d27e49f2eb8ee2c"
+  },
+  "Bicycle diamond frame": {
+    "error": null,
+    "inputs": "6283f15142db005e1816bbb68c0b7db645b1f06e04cf1d8235488cd349994550"
   },
   "Bimetal thermal actuator": {
     "error": null,
@@ -75,6 +111,10 @@
     "error": null,
     "inputs": "468c4d4c4f8cb6e05667234b037d88a9a314a0be13d766cbc493f26dbfe1d675"
   },
+  "Bush plane landing gear": {
+    "error": null,
+    "inputs": "275517ad05d35dba82b2dc2ac94ba85d5c0dd247ee441822b1b482d65cdc708b"
+  },
   "Bypass perfusion chamber": {
     "error": null,
     "inputs": "dfc2ec4744d44aa16f0fc2e48ddc1d64cc8a317a99d380f5f18e0244d62dfcf1"
@@ -83,9 +123,21 @@
     "error": null,
     "inputs": "d11993ed31e30f8029a82f64ce4b803005f28426c7a683a7e4b4e5990d3e3141"
   },
+  "Capacitive fingerprint pixel": {
+    "error": null,
+    "inputs": "cf73c257b06619cd12f9554e53a47af5bfac4378de5655a60bb8f266f068f32f"
+  },
   "Capacitive wetting sensor": {
     "error": null,
     "inputs": "3643c0ecbca2d73318cd218ee26a1c4b6cefdb8470746c6c5c7bf31f62f1fdad"
+  },
+  "Cartridge heater winding": {
+    "error": null,
+    "inputs": "d0c59755672888ec31a4902966e5377c705ec5e060eb5ec4074ecf36db683276"
+  },
+  "Catalyst honeycomb section": {
+    "error": null,
+    "inputs": "2a9ff40a70cb8d6a436dfe711cbcc8209dad6e13001c29864a924a3349c47c72"
   },
   "Ceramic feedthrough": {
     "error": null,
@@ -95,9 +147,17 @@
     "error": null,
     "inputs": "5ed4cdcab21f001fbde9b2976318b75bb8c5f411efeca265912227446f18f855"
   },
+  "Chiplet interposer": {
+    "error": null,
+    "inputs": "eb7f9061db33e30553cef36e7a0b7e3ae40420a0b581da7a42dd7212df129129"
+  },
   "Chiral rotor lattice": {
     "error": null,
     "inputs": "c7fc67ff7ea0b38fc02647f86b0a780fa40e55392d5c51f303d311a24dda4936"
+  },
+  "Coaxial launch collar": {
+    "error": null,
+    "inputs": "be3ed6281e13762d0523a6e76c9d38269a200d1fc816e33d02a91ab9e1f2a89a"
   },
   "Comb capacitor": {
     "error": null,
@@ -121,7 +181,7 @@
   },
   "Contaminant breakthrough filter": {
     "error": null,
-    "inputs": "8246d9198410d988c6d14261b2b3b67c4fad42acbb7270b7ffbee58d66c61511"
+    "inputs": "0dc29c38b651010d5cc03313235e348f3c50367d9c2186a0740cf98dc6b79f00"
   },
   "Convection cooling": {
     "error": null,
@@ -135,9 +195,21 @@
     "error": null,
     "inputs": "f7b3a836af4041e8901495e80231067e87b7406efaea0d52fb8c749fef325306"
   },
+  "Cooled induction drive": {
+    "error": null,
+    "inputs": "a927141fc0ca1509fa8f78ae3ee3ba74d2f6e98aabc2e76c7edf702ccfcf5840"
+  },
+  "Cooled turbine airfoil": {
+    "error": null,
+    "inputs": "19d68f62eade959f4b5a806cab6de8cd5a3b5d81c9fe873903124d66ddfeb215"
+  },
   "Coplanar signal launch": {
     "error": null,
     "inputs": "aaa3d861f6c1a99434853c4906af519a3c45e62d21d6f3a57b1cb91158d6f24e"
+  },
+  "Corrugated feed horn thermal drift": {
+    "error": null,
+    "inputs": "1afb9f43abaea195d02e37cb8bb266682ace10df9e89fe34e698cf3c569fb140"
   },
   "Crossed bilayer grating": {
     "error": null,
@@ -147,21 +219,45 @@
     "error": null,
     "inputs": "269fa8971f71db9da684a51dd7da4553e902e74fdebf2f069e40a645decd4bf6"
   },
+  "Cutaway turbofan engine": {
+    "error": null,
+    "inputs": "287929818d48a105d42364a975e232cdbe545273bc74aee39b07f0b19e15245c"
+  },
+  "Cyclic fatigue assessment": {
+    "error": null,
+    "inputs": "fa4f36b0dd3a955fc933248f499c021c651ae1a363302e2d57f5f119b6ac271a"
+  },
   "Cylinder wake": {
     "error": null,
     "inputs": "1dd6d3472fcdf7c19d43e7a8f92dc05f265c88a58fee3a465e21d4d92500994b"
+  },
+  "Cylindrical cell pack": {
+    "error": null,
+    "inputs": "a4b76b9386496730f57442e3521e0ec2b1e72c654456114b492903803ee506d1"
   },
   "DC conductivity cell": {
     "error": null,
     "inputs": "f036a93e042bb706e16a4eba1018653b4ab298cbad0dbaf2463490218a7411da"
   },
+  "DC magnetostatics": {
+    "error": null,
+    "inputs": "4241b884f39af6bb1f8cd863ee9b724e9d3ec8fd7de8f1e565984ae840144855"
+  },
   "DC strain gauge bridge": {
     "error": null,
     "inputs": "a1a3059a4e70644634998c6a34eaa49d95da3fe1665b5100f2788ff8f4938e00"
   },
+  "DDR5 server heatsink": {
+    "error": null,
+    "inputs": "47592fa9eccc775ac34550486c598999686a216ff23472112f5db1b878b75e5c"
+  },
   "Defect lattice": {
     "error": null,
     "inputs": "9f8422456d4850ef9b9ac4e7b1072bfbc9dbcc9219e0ab757de87e5ce4b6004c"
+  },
+  "Desalination spacer cell": {
+    "error": null,
+    "inputs": "16b1504b5e6b67ac45e6ee68500c22a68c7b7a786f03bbc5fdbd776486fc38dc"
   },
   "Dielectric bowtie": {
     "error": null,
@@ -174,6 +270,10 @@
   "Dielectric inclusion": {
     "error": null,
     "inputs": "ba50f78998fdfd3a542ca307ce1877458183ee3901d20bedc1483a53424fbc56"
+  },
+  "Dielectric lens antenna": {
+    "error": null,
+    "inputs": "783f318d01f98dff7b14101a1772a22c71620a33057bd0ee78043c4d927c7c1f"
   },
   "Dielectric pillar grating": {
     "error": null,
@@ -207,6 +307,14 @@
     "error": null,
     "inputs": "cfe2d0e3f2f08ae6a998102d6d7e7a87a18ef752d0d0a906b965205e63344e20"
   },
+  "Driven acoustic cavity": {
+    "error": null,
+    "inputs": "870548a46bfd75f092610b661b451848679d490b9581a0352e4ee78151686b62"
+  },
+  "Drug capsule uptake": {
+    "error": null,
+    "inputs": "f1c5006d096191b770bb3e19a0f32c48e6d0c2e653eedc1768ff34d3b77fd5f6"
+  },
   "Dual-path current shunt": {
     "error": null,
     "inputs": "681ce535ea023e5243484d71d44161a226fef4bf1b0ce9cd31e106809fc54b50"
@@ -231,9 +339,29 @@
     "error": null,
     "inputs": "20e87635b9f65040b6c0548a57bd15e224feafe73352259410644a8f2097e8c9"
   },
+  "EV charging contact": {
+    "error": null,
+    "inputs": "8919022f8dec0aa18faaef6bd8badf2a83b301511fa0a7851655a786ab90db4a"
+  },
+  "EV module terminal strip": {
+    "error": null,
+    "inputs": "67d775e11d744eb7e35908895b4415a37803a54ddf8b82ff55e5de1b766508be"
+  },
+  "Eiffel Tower crosswind": {
+    "error": null,
+    "inputs": "c4d4b94a9a6161ec6ec729c1f21d6bee41f92dcc194588f8dc263dbdbdef45a4"
+  },
+  "Eiffel tower lattice": {
+    "error": null,
+    "inputs": "88af8276733629dd4e2c51784a54b7482998db14c9e69517480e74398b721074"
+  },
   "Eight-core fiber ring": {
     "error": null,
     "inputs": "d5c3aac9421c67796680ac9b2df4b9f234448a2a654f47567c33f56cc551c45a"
+  },
+  "Electron drift through a constriction": {
+    "error": null,
+    "inputs": "524c9977e9aa41a1adafe16d612d375219b3ae6de0ae407fc788551a854600cf"
   },
   "Elliptical fiber": {
     "error": null,
@@ -243,6 +371,14 @@
     "error": null,
     "inputs": "39269f82e919983d0886404a54baf117014ab5d4ae14b37d1b0131e507fde35e"
   },
+  "Endurance prototype": {
+    "error": null,
+    "inputs": "b387e1e2a06804f255183122d38aa336a9356ef35f2fd02ed328482cb86e67c8"
+  },
+  "Engine turbine blade root": {
+    "error": null,
+    "inputs": "105672f2b9a7f98cb87debb94af80a5c5f4ed0b859495d96bb53c1eec3d4083d"
+  },
   "Etched foil heater": {
     "error": null,
     "inputs": "3d679f19ba412cb5b520a0a202b58928f55b802646ec8ed331cf38dcc27e0bdb"
@@ -251,9 +387,25 @@
     "error": null,
     "inputs": "34e9b197172c49dbf3aad8e68ab3d8403acffb00ea0c00d68c51c16bb1562514"
   },
+  "Express train and pantograph": {
+    "error": null,
+    "inputs": "1bc30905253f24bd24e8d0a42d5e8f3379ec917d2902176d0b6c5305cf68e095"
+  },
   "Fabry-Perot cavity": {
     "error": null,
     "inputs": "a095ce17d0df8f0de38f2f459954ef8cc3cc74d9f3b77855fc784719e387d2d9"
+  },
+  "Faceted aircraft scatterer": {
+    "error": null,
+    "inputs": "850f2b15c1cbeb841d85bf35f7ad6d42e78a3e3621e2dc51b21120c57f96af70"
+  },
+  "Fiber temperature probe": {
+    "error": null,
+    "inputs": "56b5e9694c7145db50797c4b47ed114202a92d2aa35fd9800a20c8547e98ae72"
+  },
+  "Flexible channel wall": {
+    "error": null,
+    "inputs": "2275e17437eb6881898cab2d9dab80ea925904c28dc179f4b0af0c4a626697b2"
   },
   "Flow past a cylinder": {
     "error": null,
@@ -271,13 +423,53 @@
     "error": null,
     "inputs": "24becba2c4513eaa542f91a7543910fe2ce8dd82a32746dc3d55dedd3a290817"
   },
+  "Formula V6 engine block": {
+    "error": null,
+    "inputs": "7eba74202e5106fd847439875e034461fb7b55685429307020ce3b69867053fe"
+  },
+  "Formula brake vent sector": {
+    "error": null,
+    "inputs": "f25c2820926b3e24154dcef9fd4bf2b70099c3494760aa3fd30bbdcb8ff75567"
+  },
+  "Formula car wind tunnel": {
+    "error": null,
+    "inputs": "9d4dd431aa333d02c06b07d2a7636cd0ea5087cee405bd6c2f71631040325d62"
+  },
+  "Formula suspension wishbone": {
+    "error": null,
+    "inputs": "bbd809f083026ecd7ab8b6c0a3c4389b75cfc04cfa1660b5332f228193ec5e09"
+  },
+  "Four-element high-lift wing": {
+    "error": null,
+    "inputs": "32eb69c0faaf885ef3eebbc33f7219a37457a83f7b2f3a8ab03b65c85f38af83"
+  },
   "Four-port waveguide crossing": {
     "error": null,
-    "inputs": "3a6753cabe76565df0f6e0679f37d47fbd447f52f249ca1c8e35e08772d6949b"
+    "inputs": "990e2742d5753eae3ddb88667c0c4de616e8d655eaa4ac4538747d8a535ef224"
+  },
+  "Francis turbine runner": {
+    "error": null,
+    "inputs": "c2ecfbf2eb200c79a56a204d2852bdfb519dafcc93ea7e0017f0d55a0f64caae"
+  },
+  "Frequency selective screen": {
+    "error": null,
+    "inputs": "df311ead54064e8a33f2ec8281231b9006a1124ccbdae5ed53112c7d4ea4dbe5"
+  },
+  "Fuel pin bundle": {
+    "error": null,
+    "inputs": "877eeffa195c4de6cbaedd41f126971087067b51ccc54bf643d6c1c29bc12253"
   },
   "Fuse link": {
     "error": null,
     "inputs": "87308e8afae430ecf6e135ad3278b358f6f1c27673e69cfcc9dc71edafa1b892"
+  },
+  "Fuselage window belt": {
+    "error": null,
+    "inputs": "d165e1cdd362f3a0089df2b2205243c9b31babe0e9cfd918bb57c4d853912442"
+  },
+  "GPU microfin cold plate": {
+    "error": null,
+    "inputs": "8ab6053918fb037630b42facbb23cde6be8741e1cb57dd362f28ccb54932da64"
   },
   "Graded-index fiber": {
     "error": null,
@@ -285,7 +477,15 @@
   },
   "Guarded plate capacitor": {
     "error": null,
-    "inputs": "a41b240c5c8e127dd0acaa86e3909c8133b31619ece7f5278418093bca418f3e"
+    "inputs": "5ea207c2a256ebdebb65c0c5f5502812f582b9d3b29e9912ede9307b8233d6be"
+  },
+  "Gyroid heat exchanger core": {
+    "error": null,
+    "inputs": "4f3a0dc76f775f5f8255328637923227dfcb2c5ea75ad19ec5b082a7b4bcf932"
+  },
+  "Harmonic response": {
+    "error": null,
+    "inputs": "b0a2d92bf5398388ccaca023dc33d772091202920d1fea5e4b0fa493b1d4d8d2"
   },
   "Heat capacity race": {
     "error": null,
@@ -319,9 +519,25 @@
     "error": null,
     "inputs": "90ca11bbc064ac30deb6d46172e378dbdbb150cb61289ca2f33c23a93815a332"
   },
+  "Horn antenna transition": {
+    "error": null,
+    "inputs": "cb9c3c069d3cb67fa6ae98555065305ea3204f7026bce46629c1ba797d3f7fa2"
+  },
   "Hydrodynamic focusing flow cell": {
     "error": null,
     "inputs": "7db853cebabd6104ac8845c682efa1bfe6046ae84f9eac548ba097295e546f94"
+  },
+  "Hydrogen sensor enclosure": {
+    "error": null,
+    "inputs": "75fdc611283a364627444c6a4b6ad877508bf752cd3f8914e98ec1a7920e20a6"
+  },
+  "Induction rotor at slip": {
+    "error": null,
+    "inputs": "d87e56dafc264854c69f57de60b4982891798d92443ef0bcc97bb1cbfc8c63c1"
+  },
+  "Industrial robot under payload": {
+    "error": null,
+    "inputs": "25ec155f1afe09d5defc2c89880d7309df125149d7662bd1aa0bbc524cdbc306"
   },
   "Insulated microheater": {
     "error": null,
@@ -335,9 +551,17 @@
     "error": null,
     "inputs": "c5c1547b22d7b7301e0e495c4125b9d731be8a3998697fd2a45b5ebbf10b0cc5"
   },
+  "Irrigated soil beds": {
+    "error": null,
+    "inputs": "fee98d3ff798bc8fd48f7a614cca07007f0af2c0bcd773b466da73ef392fea4b"
+  },
   "LED thermal via ring": {
     "error": null,
     "inputs": "186f831e40858174d47f36c30370d3bca054afdce4aa9e11d7fb1e545f46ad5b"
+  },
+  "Laser mirror coating": {
+    "error": null,
+    "inputs": "e6adbc7c1b1829f36855079a1346fd62a24beb7118409242e32535b91f0d44a8"
   },
   "Laser-heated bead": {
     "error": null,
@@ -355,9 +579,25 @@
     "error": null,
     "inputs": "d886d480e8e1aa0b8b2ca764af93d5ae64ef8d8525c0248edb1732aaa048111a"
   },
+  "Lightning rod tip": {
+    "error": null,
+    "inputs": "6b7b89c1c64047170162437a80850ba0a4ac250b40096371392ef72c8e5d0eee"
+  },
   "Lightweight bracket": {
     "error": null,
     "inputs": "cedc9afe8a5b4c25d6ce972cf5f11d38962ffc77902f31818ccbf55835a33f63"
+  },
+  "Linear buckling": {
+    "error": null,
+    "inputs": "146b64d702a6e02b84278c082b0ce9c604ef8eeff3ed30c7ef062863ddd0e800"
+  },
+  "Liquid tank sloshing": {
+    "error": null,
+    "inputs": "5911636d90e615e82e4661a1adb34ec27c2a35b857af43979f808e616576fa53"
+  },
+  "Lithium insertion under load": {
+    "error": null,
+    "inputs": "7c0c3ff3fb0bdf7bbaf8d9952ef50bb54cd2cd57955dfdd13a320131671dce6d"
   },
   "Lossy overlay": {
     "error": null,
@@ -375,9 +615,17 @@
     "error": null,
     "inputs": "eb141abe1cc8cc664d974e2c2f5376db0ad03d2ce79e87c9745009a285110e8e"
   },
+  "MEMS scanning mirror heater": {
+    "error": null,
+    "inputs": "ce196ad9f6b4bd84e3d6b513733f94f63aeb0ce601d7780e888e5dd1d876e889"
+  },
   "Melting fuse film": {
     "error": null,
     "inputs": "d32824310da969bd02fc915808930e6000463714e7f68a793eb703d18fed0ae3"
+  },
+  "Metal beyond yield": {
+    "error": null,
+    "inputs": "8ccf130cf8a4164db92e73e80287add483899501ae28787e4e70fcec92f7b925"
   },
   "Microchip cooling": {
     "error": null,
@@ -385,11 +633,19 @@
   },
   "Microfluidic gradient generator": {
     "error": null,
-    "inputs": "e2e41dcffa3d805a17bca6c6db147f05bda040868c55b3e9a850374fea2aad62"
+    "inputs": "fc3407f82dbdabd95e1e16322f391948551e6b58cd39f74a86675e78921f1df3"
+  },
+  "Microgripper bimorph arms": {
+    "error": null,
+    "inputs": "ff07aa98167949c422735069f333e93c934e31f4c0e8ce41f6e06e10a15f0573"
   },
   "Microwave interference shield": {
     "error": null,
-    "inputs": "a10931fbca9489f555468f66992313023e4497cb39d3bfc2f7ca3a587da89ab8"
+    "inputs": "8b0cac50cfcffc525474124eae773e4d8152cdc92562c4daa2b39404b3246fe0"
+  },
+  "Microwave oven cavity insert": {
+    "error": null,
+    "inputs": "343328f83558e4f9237361679df6af4d6bfc9b21750fce651eb24154d36bf5b4"
   },
   "Microwave post filter": {
     "error": null,
@@ -399,6 +655,10 @@
     "error": null,
     "inputs": "a6ee2a90808aca8f887500d984e8a469cbd01641995fbca0bd56db0539fb3f0a"
   },
+  "Motorcycle wind tunnel": {
+    "error": null,
+    "inputs": "f78d48c4e261a10417a5154652b13d30cfe89ab2f672abf140389b2787e7093d"
+  },
   "Multilayer ceramic chip capacitor": {
     "error": null,
     "inputs": "001807f3c2265882fa35209e3b396f31ba9050ec0b9a79d07fe7b317fffcd3c3"
@@ -407,21 +667,81 @@
     "error": null,
     "inputs": "78e2cd02db3dc31d3af4fb3b8f846eabe58f82c44593b3fd8598c43ff0749e10"
   },
+  "Multiring vortex fiber": {
+    "error": null,
+    "inputs": "5748005a74a93f2567ee228d3cf6ff7d3cee65c4573a27c24d5b4747271217cf"
+  },
+  "Nanobeam defect section": {
+    "error": null,
+    "inputs": "768b8a866bc09da58c156edecf0822de582cb673b936d978b0f400a65ff9cefb"
+  },
+  "Negative curvature fiber": {
+    "error": null,
+    "inputs": "fe9e24d126eb55a6d1d6396c73207cc903d521573353432d3429788577b02725"
+  },
+  "Nested capillary fiber": {
+    "error": null,
+    "inputs": "9366926aed3d5ef72ea619677894805d91a426d00d0b744525bddab648effc45"
+  },
+  "Nineteen core telecom fiber": {
+    "error": null,
+    "inputs": "97617e097b1cc60b03d4cc41aec0ba6e8029509f26faddececd8dd56e05b7a85"
+  },
   "Nitride at 780 nm": {
     "error": null,
     "inputs": "4d8052932c08c209557b944c6a6210b9751ee4cda5044eb8ce00d3b6b2bba6ae"
+  },
+  "Normal shock in a nozzle": {
+    "error": null,
+    "inputs": "bef135c9216a1c6c859d62b903b63487b4ad27a96c86d580fcbaeb015ac9b5c3"
+  },
+  "Notched shear fracture": {
+    "error": null,
+    "inputs": "1a84d6eb262b3398c0cd9242984e09999405f1049514b4fb10b27d8c9a1b5801"
   },
   "Octagonal holey fiber": {
     "error": null,
     "inputs": "9a85e5e8478f1eea3e85833743ef17a5f3573b59b0d41377bba38f06eebf83d0"
   },
+  "Off-axis draw defect": {
+    "error": null,
+    "inputs": "d7e138e0d03ec4791925bb7fcd87f98f66430174d2e403fd2722db46592b9111"
+  },
+  "Offshore jacket platform": {
+    "error": null,
+    "inputs": "c7914dec542f1d6a63d6b212dc57393640972ab33b66904f3fe4790ddd6ad7e8"
+  },
+  "Orbital radiator spreader": {
+    "error": null,
+    "inputs": "3d130e2a33444ce07fc46ae86ff582110266d8bb92601a03a34fe7897e7c4477"
+  },
   "Overmolded dovetail joint": {
     "error": null,
     "inputs": "ffbe04aeb2aaf620bb14610728e882928bff74e4713cad6ba05c927256cf674d"
   },
+  "PCB dogbone routing": {
+    "error": null,
+    "inputs": "3d36aa6c77d7d63d614cdad7e554a161b4931e977ccf394d0b2f237b45f47497"
+  },
+  "PCR preheater channel": {
+    "error": null,
+    "inputs": "02dd4e01b48e4ae082a6186f21d7819e5edea71e1d1857657e9ebff3c4cc9470"
+  },
+  "Parabolic dish facets": {
+    "error": null,
+    "inputs": "7a1e1d2811a2e08ac738609d3c9fbb8e372097d6cbd017c36372214e02ad240f"
+  },
+  "Parallel robotic gripper": {
+    "error": null,
+    "inputs": "729456c3cdc45bf80efd6ed8865e9f1245fdc4a203a46bcf059992f95a3829a3"
+  },
   "Particle flow cell": {
     "error": null,
     "inputs": "d1c61bc431ea4de76bb51ce2d80aa4e38a4459e74be5207b352b5cd3c7f746fa"
+  },
+  "Peltier cooling leg": {
+    "error": null,
+    "inputs": "04859bbdf0efcdf09ccb446ce5af70977adceaca01a7f831080224686f450c3c"
   },
   "Perforated anchor plate": {
     "error": null,
@@ -431,6 +751,10 @@
     "error": null,
     "inputs": "9f41457b794d4e0990adc3fdd317b94b9c39e33d7ca988c2d467cc07d4ac8717"
   },
+  "Phone logic board": {
+    "error": null,
+    "inputs": "b82f8e96d038b2cfac3d0fbe37a694ab97355fea1cda41203ba24e261f23df11"
+  },
   "Photonic crystal cavity": {
     "error": null,
     "inputs": "53c48d809abcb0bdf07f67ee17f09f044b319d7b0581aa2259ab133c1e46e204"
@@ -438,6 +762,10 @@
   "Photonic crystal channel": {
     "error": null,
     "inputs": "3383c228966254fc6777ae55ee7dd0042455bcafb9212488a78bf9d846855c5c"
+  },
+  "Photonic crystal lens": {
+    "error": null,
+    "inputs": "95caee8fe38eb6aa10a8c957ff71252fab7b0f032fe0a3c9b92d28d81caeb6ee"
   },
   "Photonic crystal slab": {
     "error": null,
@@ -451,6 +779,18 @@
     "error": null,
     "inputs": "7e112811685021904702ee2c422da15c99b1dc619f586ae6de662c15453bfcda"
   },
+  "Photonic processor heater bank": {
+    "error": null,
+    "inputs": "cbdf5693400f23d636a0ff0a12184214af6d170494b750cf37740bcef90122ec"
+  },
+  "Piezoelectric bimorph": {
+    "error": null,
+    "inputs": "41684454c895d08f5a038b595a7043d36bbe435bcbd1bbf5ae381c5c46285427"
+  },
+  "Piezoelectric focusing tank": {
+    "error": null,
+    "inputs": "0be879f15bbcf99ec13473472b4bbfdaa3f2325d95f6d5fa521de95e35cb4f56"
+  },
   "Pin-fin heat sink": {
     "error": null,
     "inputs": "e098b4f1a25dc56f57a832ada2a43ed9af61e5ad39ccb23cf8b04d530289cbba"
@@ -458,6 +798,10 @@
   "Pin-fin microchannel cold plate": {
     "error": null,
     "inputs": "27e2a12e65873e0f90165ffb85bcf4f522a581511b21f158caca59a4b5db0344"
+  },
+  "Plasma sheath at a biased wall": {
+    "error": null,
+    "inputs": "ff5cd1d1a1806b12dc705748fe85433cc8ac0d70df4a975abdef9381acfd2fa4"
   },
   "Plasmonic bowtie nanoantenna": {
     "error": null,
@@ -467,21 +811,53 @@
     "error": null,
     "inputs": "b9b59f5eac9b3cd27eec4eb9d305723a2e49bca5190806cd19a9cf52ca7e48ec"
   },
+  "Plasmonic nanostar": {
+    "error": null,
+    "inputs": "c07928a84b1c495badea1f571439dcb2025cef7eb250eede1a621ce5dd5ebe47"
+  },
+  "Pleated filtration membrane": {
+    "error": null,
+    "inputs": "505643dbd7d3aaea594518f03d2be4bb6dbc368df5badfe3823bca20eeab716c"
+  },
   "Pockels strip": {
     "error": null,
     "inputs": "c0bd9fd4d1220b7a5f955b264ba46c06a9a72c8ce2a3c84cd69a3b1d6f2febb1"
+  },
+  "Porous filter cartridge": {
+    "error": null,
+    "inputs": "57320c126f2e075413ebcce34002062a36fd0dc49cd47b5a3981b3098750f81b"
+  },
+  "Porous oxygen scaffold": {
+    "error": null,
+    "inputs": "761132067dde808364bfa2657cf19f12abfcd6498c4da7c8cf78742c3340ae2d"
   },
   "Power connector pulse": {
     "error": null,
     "inputs": "e7a7dd433f338a3f9c6e2dd8ec320fb492acc5a63e6d2da772f36ca92470e395"
   },
+  "Power module coolant manifold": {
+    "error": null,
+    "inputs": "08649270de01a2da785b86b769015e2e67a9b942dfb56959f4500849b2dcf5bf"
+  },
+  "Power package lead frame": {
+    "error": null,
+    "inputs": "15fe7c61f63773a665bde2e64b09ce1f78602be2625f465182e615f5bda1d07d"
+  },
+  "Power transistor trenches": {
+    "error": null,
+    "inputs": "473d40ce2e44f5bd0de624ef19745926c40d8f54bb3fefbd23cc70db50579927"
+  },
   "Processor power burst": {
     "error": null,
     "inputs": "a5e21b36c68a1e47ef91f5d3810398cc49fcb9d1ee4b79bb886513ae57ad7086"
   },
+  "Pulse-loaded cantilever": {
+    "error": null,
+    "inputs": "f8d8857a97afe37294796b62089885ae8fae2e905b720144d95945c3c265251f"
+  },
   "Pulsed hot-spot detector": {
     "error": null,
-    "inputs": "702d46123d49e6c1669b96b1a6a25e8d257288ed358c9726481254968024124e"
+    "inputs": "ca02daaef4bba425743b981b0e09a2b5d8e1234f7c961e96fc68c57d070657ca"
   },
   "Push-pull modulator": {
     "error": null,
@@ -491,6 +867,22 @@
     "error": null,
     "inputs": "b4ad615ae93a6eb96763afc6c0d9ced364314f62ff376ccabf86e575162ac150"
   },
+  "Racing motorcycle and rider": {
+    "error": null,
+    "inputs": "5e97c2e952955be144ca595c02ee163bac4c8ded0e10d279f6cf85a7351bab42"
+  },
+  "Racing yacht sail plan": {
+    "error": null,
+    "inputs": "81343cd70d812985cd10b1d549f707511a449a5fa85a51ef9b4190d706bf23b9"
+  },
+  "Radar corner insert": {
+    "error": null,
+    "inputs": "48df9fc36c87de14bae3dc6cf8e5c8dc6569b77f20147c234c55a65c4b45ff99"
+  },
+  "Raspberry Pi 5 cooler study": {
+    "error": null,
+    "inputs": "64978c95ce1c5b31a21283ffd949b29b6e6023299c2524a7b8ac7a2705ae92ab"
+  },
   "Re-entrant auxetic lattice": {
     "error": null,
     "inputs": "e5b08d01bc6c49baf9adf60b7b6288eda0d6d0aa926d196d7d928f90ef88d73c"
@@ -498,6 +890,18 @@
   "Reactive screen": {
     "error": null,
     "inputs": "6019238e0c8bb3ab04c140f4644d8b84ea7a396917c2ae457745cd03cc01b3e6"
+  },
+  "Reentry shield tile": {
+    "error": null,
+    "inputs": "92e8446dc6bae44ca072492a571b04270be661582c55f8909a2528675dbf99d4"
+  },
+  "Refractory furnace wall": {
+    "error": null,
+    "inputs": "2cc1e4f542d0fdd4ff461d268c6e4da19d61ecda1f12db984a5fc45fd1c56c74"
+  },
+  "Regeneratively cooled rocket nozzle": {
+    "error": null,
+    "inputs": "815d11a30bd83d4845c3eaa6f42d2fb2474fed1dd7b39f92114eeae5be44ff0c"
   },
   "Reinforced sensor support": {
     "error": null,
@@ -523,6 +927,14 @@
     "error": null,
     "inputs": "7001342f6162f6c314db16c4d8c4281f7a57b5f85f45747eb782d6013675653e"
   },
+  "River island plume": {
+    "error": null,
+    "inputs": "ce01e59340ee9d7b566e5ea09d35d491b365e0fc66e702db1c8ddf68d75e524b"
+  },
+  "Rover motor board trace": {
+    "error": null,
+    "inputs": "83fd1d18ddb0ef635011b65232da44d59904f1abc9059ade2ced5912937ae7a6"
+  },
   "SSH waveguide chain": {
     "error": null,
     "inputs": "fb8b1fe9eac347b8ad3e936d68f42e160e54f11a1a4329739d8d2a488e60ad60"
@@ -530,6 +942,10 @@
   "Sandwich radome panel": {
     "error": null,
     "inputs": "129256fa9cabf45cedf794a6dc3bd9eaa1df6b7f0c5ec9956263622ddfaf831a"
+  },
+  "Satellite panel frame": {
+    "error": null,
+    "inputs": "0a1d3236519337f08515f75e439ccda81de72bd41d87be9120e9b1810f457912"
   },
   "Scattering post": {
     "error": null,
@@ -547,13 +963,33 @@
     "error": null,
     "inputs": "26314a2a69c237c5242d3f0cf0522da977e6412af0c2a107b04e5e26ec67924c"
   },
+  "Shielded enclosure vents": {
+    "error": null,
+    "inputs": "d2cb51e4917bc88b7fef3fe316f510aae510583a42b8b98df95b1b412039e0b4"
+  },
   "SiC traction inverter module": {
     "error": null,
     "inputs": "e222e93d09964e1cf0fe00208a3bb7c14675bd7e920e7e9729902401ceb63f2f"
   },
+  "Silicon junction at equilibrium": {
+    "error": null,
+    "inputs": "db3c33d638d8b923b9fdf44702dabc0fac446a1ca53f0231fb0d07ae24d6d453"
+  },
+  "Silicon routing array": {
+    "error": null,
+    "inputs": "bdebcb0e8c22a3f9eaefb635e06b57870c5ae2bff3029177bf4acb9f624aa98e"
+  },
   "Silicon strip": {
     "error": null,
     "inputs": "7ae96fb6a229ee040cc46043334cbc5ac026f8b761a1353b1af741537779bd2c"
+  },
+  "Sliding wall": {
+    "error": null,
+    "inputs": "76fd2770da167d855e2b9eb0d9dd1c46a85f66b890e25d7871a3b6878a4fbb4c"
+  },
+  "Sliding wall with SST": {
+    "error": null,
+    "inputs": "bde27ffea07c7097cb850564b1fcec42bab99ef8323110b05d5f2d5af43f3415"
   },
   "Slot waveguide": {
     "error": null,
@@ -562,6 +998,18 @@
   "Slotted DC busbar": {
     "error": null,
     "inputs": "458b0d74f14964bf3640735d3317ab43a5642e72745db09cdaa75a9488aad0ee"
+  },
+  "Spacecraft radiator panel": {
+    "error": null,
+    "inputs": "4d742d1077794933f46cc01e9fb616057adf0f3e8c31c1edf89524c677f47964"
+  },
+  "Spark plug gap": {
+    "error": null,
+    "inputs": "8f89674bd36069997daa62fceda22e76d7e61820789340cdefc172bacad85914"
+  },
+  "Spider web suspended core": {
+    "error": null,
+    "inputs": "4dc0c63ad72ba7303a1cb25a9b1c586bf517bc14b54b3136044f55ae635b4d21"
   },
   "Split-fin micromixer": {
     "error": null,
@@ -575,17 +1023,45 @@
     "error": null,
     "inputs": "11fa6af7b7be11ca80f8012581b2ab3e25b60e9a00e65f712a3bce2e8e5ae48c"
   },
+  "Staggered finned radiator": {
+    "error": null,
+    "inputs": "734723dd5e41b84e1c021bb80de7bcacc4a5be44cb1ea40400348f08d5ee8b35"
+  },
   "Staggered pillar sieve": {
     "error": null,
     "inputs": "03ac730acb742282a351ae00699f998e55fa89843aa8b4315f32399e0561207c"
+  },
+  "Steered ultrasound array": {
+    "error": null,
+    "inputs": "1a92dec3eb26aab764d69f38161b329b38b763c0ec6f526acf1d8504d28d2120"
+  },
+  "Stellarator blanket cooling": {
+    "error": null,
+    "inputs": "c52850339603d6fcdba0ee5a22999de231f175ad7dad8b0dba7c0331eb316501"
   },
   "Step-index fiber": {
     "error": null,
     "inputs": "fccf17aaaa82de16686bbbb2eb64f7b075678566d41bc68a6cd14ae2bc679b74"
   },
+  "Stepped metalens cell": {
+    "error": null,
+    "inputs": "28df7e74621fc4c567d009ba942c1dd92f4ef188f17df8b501eb99c7c23f9c82"
+  },
+  "Structural vibration modes": {
+    "error": null,
+    "inputs": "e588862f7ae102a3c6202dbd00aa7d82f21a2c0234e7654641f33a56480406e3"
+  },
   "Suspended diamond rib": {
     "error": null,
     "inputs": "1ac1ca8722b9baadc5aa58feee54489057bf70cde3f698f1e530c7543b972462"
+  },
+  "Suspension bridge span": {
+    "error": null,
+    "inputs": "6b31f54494fb8ab219de8c8c6df442247d57d27b8efd0eb0e93d9b4efc9852b6"
+  },
+  "Swept turbine blisk": {
+    "error": null,
+    "inputs": "ac5098cb120373792dd2cdae8bdae3edb2208cf073b10e176e57b9876ee0d7e1"
   },
   "Telecom window coating": {
     "error": null,
@@ -631,6 +1107,10 @@
     "error": null,
     "inputs": "0e5892df04815bafa58bf9d6fc9645ee9a16a2a492fa3e319b20daca8be20162"
   },
+  "Three-core buried cable": {
+    "error": null,
+    "inputs": "b14d21dc1851ac2729d204cebdc785db7faae0f10ef6baec0cdbdf2b244482f9"
+  },
   "Three-guide array": {
     "error": null,
     "inputs": "b27ff30c1cc7ff390ecd3e4164e2e1bcbab6ec756fa59252cbc6eaec77ce90e9"
@@ -643,13 +1123,25 @@
     "error": null,
     "inputs": "c369df4099bce9c1ae9571f17da238ead21d44e38bf0b7de8b2cf2b4da6097ab"
   },
+  "Tokamak divertor cassette": {
+    "error": null,
+    "inputs": "320a6294be9f3e6eeeb85d2a105b7b84dcfa6506d1c3d6142de2e29f3b7f2be1"
+  },
   "Tracer capture wall": {
     "error": null,
     "inputs": "19b91d19fca3c96a68c1bdcda9c2379fa8a2ae7c7d8e266e367e4409824561b6"
   },
+  "Transformer condenser bushing": {
+    "error": null,
+    "inputs": "a199d00a1be716218813128651422a2a0533e249fb747dfb2b83daf92f8a3e90"
+  },
   "Transient microheater": {
     "error": null,
     "inputs": "919d48ec63b65b98a0f197d73e07850eee5618c309b224aeef0a27c2b256b966"
+  },
+  "Transmission tower insulator": {
+    "error": null,
+    "inputs": "5760b68fa908604bf2c727dbec0e54c3a7e2f63c02eadbdb37d4e45e63a0eb17"
   },
   "Trapezoidal strip": {
     "error": null,
@@ -663,9 +1155,17 @@
     "error": null,
     "inputs": "8d413771ca51883b5700b778db2eb46691a787ffbe03dc95c1c1cb2ba07636dc"
   },
+  "Truss bridge crosswind": {
+    "error": null,
+    "inputs": "748b13b5ce53099df125bd8f222549ecd292632db1feaa9b578d871abfff712d"
+  },
   "Tunable air-gap filter": {
     "error": null,
     "inputs": "e5c98e67ec1e8b8e37d01430deb424a74046ba1d0b4db25345a06b24714e1b2d"
+  },
+  "Turbine stator cascade": {
+    "error": null,
+    "inputs": "3c85d226402ae8ac4197fa7aafa2ca8f8174ca69c1dd479b55cf1e967e2435eb"
   },
   "Turbulent channel": {
     "error": null,
@@ -678,6 +1178,10 @@
   "Turning microchannel": {
     "error": null,
     "inputs": "620d397c0a85457edadca7c77be075aa4bedf525d751a8e00350838631634377"
+  },
+  "Twelve-cell cooling jacket": {
+    "error": null,
+    "inputs": "a64745dbad6b2a39cba45209b50b35c46d2bdc6255cce52a792d3104143580c1"
   },
   "Twin bead capacitor": {
     "error": null,
@@ -711,6 +1215,10 @@
     "error": null,
     "inputs": "bdae2c2a80051f428fac37e5cab88162b4e28c02b53dcc2be8729edd1a256982"
   },
+  "Urban aquifer cross section": {
+    "error": null,
+    "inputs": "82aab67a43c289492919f1da8c0839a47b018ba14c2b582f0974fa05f77b5edb"
+  },
   "Vertically coupled nitride guides": {
     "error": null,
     "inputs": "e07591f20c7ce174e2c915a9907095c3b8fb5d4d1672684f22ab2c5257cb7bd7"
@@ -722,5 +1230,13 @@
   "Wavelength demultiplexer": {
     "error": null,
     "inputs": "8e6012ec65f8182228b9814c9f2fb4b10b1568e4662507f72a11835ddfc3ebd5"
+  },
+  "Webb mirror thermal drift": {
+    "error": null,
+    "inputs": "ac6b4ad40190251ceeb2908db973594b128ce8ef651854489c97c52075b55072"
+  },
+  "Wound rotor motor": {
+    "error": null,
+    "inputs": "b13eacddc1f56da908b1ef162cb7cb55c27c112e34cc96e9f5c742af230ac8e3"
   }
 }

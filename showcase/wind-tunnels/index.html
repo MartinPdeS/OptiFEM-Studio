@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind tunnels · OptiFEM Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:3vw;max-width:1340px;background:#111416;color:#f1f3f5;font:16px/1.5 system-ui}
+small{color:#71d8ce;font-weight:650;letter-spacing:.14em}
+h1,h2,p{margin:0}h1{font-size:clamp(34px,5vw,68px);letter-spacing:-.05em}
+p{color:#bcc5cb;max-width:78ch}nav,footer{display:flex;gap:8px;flex-wrap:wrap}
+nav{position:sticky;top:0;padding:16px 0;background:#111416f7;margin:12px 0}
+button,a{color:inherit;font:inherit;border:1px solid #434c53;background:#202529;border-radius:10px;padding:6px 12px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{border-color:#71d8ce}
+[aria-pressed=true]{background:#71d8ce;color:#0c2222}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(465px,100%),1fr));gap:20px}
+article{border:1px solid #34393d;border-radius:18px;overflow:hidden;background:#1a1e21;display:flex;flex-direction:column}
+img{width:100%;aspect-ratio:2;object-fit:contain;background:#151515}
+h2{font-size:21px;padding:16px 20px 4px}article p{font-size:15px;padding:0 20px;flex:1}
+dl{display:flex;gap:6%;margin:16px 20px;font-variant-numeric:tabular-nums}dd{margin:0;font-size:19px}dt{font-size:13px;color:#b1bdc6}
+footer{padding:0 20px 20px}a{font-size:14px}a:first-child{color:#71d8ce}
+</style>
+<small>OPTIFEM STUDIO &nbsp; / &nbsp; FLUID FLOW</small>
+<h1>Wind tunnels</h1>
+<p>Explore eleven 2D sections at a peak inlet speed of 40 mm/s. Each study sweeps eight speeds from 15 to 50 mm/s. Loads are per metre of span in a fixed-wall tunnel. Tracers follow steady flow. These small-scale results cannot predict full-size performance.</p>
+<nav aria-label="Preview">
+<button data-view="thumbnail" aria-pressed="true">Speed</button>
+<button data-view="time" aria-pressed="false">Tracers</button>
+<button data-view="mesh" aria-pressed="false">Mesh</button>
+<button data-view="geometry" aria-pressed="false">Geometry</button>
+<button data-view="study" aria-pressed="false">Speed study</button>
+</nav>
+<main></main>
+<script src="runs.js"></script>
+<script>
+for(const run of runs){
+  const card = document.createElement('article');
+  card.innerHTML = `<a style="display:contents"><img></a><h2></h2><p></p>
+  <dl><div><dt>Triangles</dt><dd>${run.triangles.toLocaleString()}</dd></div>
+  <div><dt>Drag (µN/m)</dt><dd>${run.drag.toFixed(2)}</dd></div>
+  <div><dt>Lift (µN/m)</dt><dd>${run.lift.toFixed(2)}</dd></div></dl>
+  <footer><a download href="${run.slug}.ofem">Studio project ↓</a>
+  <a download href="${run.slug}.vtu">VTU mesh (µm) ↓</a></footer>`;
+  card.querySelector('h2').textContent = run.name;
+  card.querySelector('p').textContent = run.detail;
+  document.querySelector('main').append(card);
+}
+for(const button of document.querySelectorAll('button')){
+  button.onclick = () => {
+    document.querySelector('[aria-pressed=true]').setAttribute('aria-pressed',false);
+    button.setAttribute('aria-pressed',true);
+    document.querySelectorAll('img').forEach((img,i) => {
+      const {slug,name} = runs[i], view = button.dataset.view;
+      img.alt = name + ' · ' + button.textContent;
+      img.src = '../../examples/' + (view === 'study' ? 'studies/'+slug+'-drag' : slug+'/'+view) + '.webp';
+      img.parentElement.href = img.src;
+    });
+  };
+}
+document.querySelector('button').click();
+</script>
+</html>

@@ -1,12 +1,19 @@
+import { formatQuantity } from "./quantities";
+import { Composition } from "./Composition";
+import { Propagation } from "./Propagation";
+import { FieldSolver } from "./FieldGraph";
+import { StudyOverview } from "./StudyOverview";
+import { ResultSlot, ResultsPanel } from "./ResultsPanel";
+import { EngineeringControls, PlanarAnalysisChoice } from "./EngineeringControls";
 import { StreamlineControls } from "./StreamlineControls";
 import { CouplingGraph } from "./CouplingGraph";
-import { MeshSlot } from "./StudioInspector";
+import { LocalRefinement } from "./StudioInspector";
 import { useState, useRef, useEffect } from "react";
 import { ResultCheck } from "./inspector";
 import { LiveDesign, supportsSensitivity } from "./LiveDesign";
 import { StudyModes } from "./StudyModes";
 import { ChannelSettings } from "./ChannelSettings";
-import { download, channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
+import { adaptiveQuantity, download, channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
 import { peakMagnitude } from "./fieldScale";
 import { RegionCoefficients } from "./materials/regions";
 import { SectionAssignment, SectionRegions } from "./materials/section";
@@ -25,7 +32,7 @@ type Props = ReturnType<typeof usePlanarWorkspace>["PlanarInspector"];
 
 export function PlanarInspector({ state }: { state: Props }) {
   const {
-    optics, message, target, go, findings,
+    optics, message, target, setRegion, go, findings,
     active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
     designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution, timeMs,
     timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField, limits, swipe, split,
@@ -59,7 +66,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           ))}
         </div>
       )}
-      {(node === "physics" || node === "boundary") && (
+      {!p.analysis && (node === "physics" || node === "boundary") && (
         <ModelEquations
           model={p}
           editor={
@@ -89,6 +96,10 @@ export function PlanarInspector({ state }: { state: Props }) {
           {node === "physics" && <CouplingGraph model={p} edit={edit}/>}
         </ModelEquations>
       )}
+      {p.composition && (node==="physics" || node==="study" || node==="mesh") && !p.analysis && !p.equations &&
+        <Composition p={p} panel={node} result={result} edit={edit}/>}
+      {node==="physics" && p.analysis &&
+        <EngineeringControls model={p} edit={edit} />}
       {mode === "Materials" && !p.flow && (
         <InspectorCard title="Material regions" className="region-card">
         <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
@@ -108,6 +119,11 @@ export function PlanarInspector({ state }: { state: Props }) {
           {p.items.length > 0 && <div className="tree">{regions}</div>}
         </InspectorCard>
       )}
+      {node==="study" && !p.flow && !p.transient && !p.equations && !p.workbench && (
+        <InspectorCard title="Analysis">
+          <PlanarAnalysisChoice model={p} edit={edit} />
+        </InspectorCard>
+      )}
       {mode === "Study" && !p.flow && time && (
         <InspectorCard title="Study type" className="study-choice">
           <StudyModes choices={{single: "Steady", time: "Transient"}} value={p.transient ? "time" : "single"}
@@ -122,6 +138,19 @@ export function PlanarInspector({ state }: { state: Props }) {
           }}/>
         </InspectorCard>
       )}
+      {node==="study" && p.equations?.length && !p.equations.some(row=>row.expression) ? <InspectorCard title="Field coupling">
+        <FieldSolver rows={p.equations} update={rows=>edit(d=>{d.equations=rows})}/>
+      </InspectorCard> : null}
+      {node==="study" && <StudyOverview stage={state.progress} model={p} preview={result} findings={findings} busy={busy}
+        metric={!p.analysis && !p.layerGrading ? adaptiveQuantity(p) : undefined}
+        target={p.adaptiveMesh ? p.adaptiveTarget ?? 1 : undefined}
+        change={target=>edit(d=>{
+          if (target) {d.adaptiveMesh=true; d.adaptiveTarget=target;}
+          else {delete d.adaptiveMesh; delete d.adaptiveTarget;}
+          delete d.adaptiveStrips;
+          delete d.qualityPasses;
+        })}
+        failure={failure?.title}/>}
       {reference && mode !== "Results" && (
         <div className="stored">
           <Camera />
@@ -136,7 +165,7 @@ export function PlanarInspector({ state }: { state: Props }) {
       {mode === "Materials" && !p.flow && (!p.equations || locked) && (
         <InspectorCard title="Material assignment">
         <div className="region-editor">
-          {ids.length > 1 && <strong>{ids.length} regions</strong>}
+
           {locked ? (
             <p>Unlock the selection in Geometry to assign materials.</p>
           ) : (
@@ -157,10 +186,15 @@ export function PlanarInspector({ state }: { state: Props }) {
         </div>
         </InspectorCard>
       )}
+      {node==="study" && p.physics.optical && !p.equations && !p.flow && <Propagation/>}
       {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
       {node === "result" && result && current ? (
         <>
+          <ResultsPanel>
           <Results optics={optics}
+            series={state.readingCell>=0 ? timeline?.samples[field]?.map(row=>row[state.readingCell]) : undefined}
+            frame={index} probe={state.point?"Probe":undefined}
+            history={()=>{state.display("Map");state.openDrawer("Time history")}}
             streamlineControls={state.flowLines && !state.texture && !state.alternate && state.vector?.planar &&
               <StreamlineControls settings={state.seeding} change={state.setSeeding} probes={state.point?1:0}
                 planar={{name:state.vector.name,unit:state.vector.unit,
@@ -205,7 +239,7 @@ export function PlanarInspector({ state }: { state: Props }) {
             select={setField}
             other={other}
           />
-          <ResultCheck model={solved} data={result} warnings={findings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")} />
+          <ResultSlot name="measure"><ResultCheck model={solved} data={result} warnings={findings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")} />
           <RunInputs project={solved} run={runId} />
           <InspectorCard title="Solver diagnostics" expanded={false}>
             <div className="metric">Nodes<b>{result.points.length.toLocaleString()}</b></div>
@@ -214,19 +248,20 @@ export function PlanarInspector({ state }: { state: Props }) {
               <div className="metric" key={key}>{key}<b>{v}</b></div>)}
           </InspectorCard>
           <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={solved}/></InspectorCard>
-          <InspectorCard title="Export" expanded={false}>
+          </ResultSlot><ResultSlot name="export">
             <button className="fields-export" onClick={()=>download(JSON.stringify({project:solved,...result}), solved.name+"-fields.json")}>Export fields</button>
-          </InspectorCard>
+          </ResultSlot></ResultsPanel>
         </>
       ) : node === "sweep" && sweep ? (
         <Sweep project={p} plan={sweep} change={setSweep} scan={scan} busy={busy} />
       ) : (
         <>
-          {node === "mesh" && !p.layerGrading && target >= 0 && (
-            <MeshSlot>
+          {node === "mesh" && !p.layerGrading && (
+            <LocalRefinement items={p.items} selected={target} select={setRegion}>
+            {target >= 0 && (
             <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
               <h3>{p.items[target].name}</h3>
-              <div className="option-row">Local refinement
+              <div className="option-row">Refinement
                 <div className="row">
                   <button aria-label="Less local refinement" disabled={busy || (p.items[target].refinement ?? 1) <= 1}
                     onClick={() => sizeMesh(d => { const s = d.items[target]; if (s.refinement === 2) delete s.refinement; else s.refinement = (s.refinement ?? 2) - 1; })}><Minus/></button>
@@ -235,12 +270,13 @@ export function PlanarInspector({ state }: { state: Props }) {
                     onClick={() => sizeMesh(d => d.items[target].refinement = (d.items[target].refinement ?? 1) + 1)}><Plus/></button>
                 </div>
               </div>
-            </section></MeshSlot>
+            </section>)}
+            </LocalRefinement>
           )}
           {node === "mesh" && result && cell >= 0 && result.cells[cell] && (
             <InspectorCard className="group" title={"Triangle " + cell}>
               <p>Nodes · {result.cells[cell].join(", ")}</p>
-              <p>Area · {numeric(triangleArea(result, cell), 5)} µm²</p>
+              <p>Area · {formatQuantity(triangleArea(result, cell),"µm²",5)}</p>
               <p>
                 Quality {result.quality[cell].toFixed(5)}
                 {target !== result.labels[cell] - 1 && " · " + (p.items[result.labels[cell] - 1]?.name ?? "Background")}
@@ -251,7 +287,7 @@ export function PlanarInspector({ state }: { state: Props }) {
             <button onClick={() => calculate("mesh")}>Retry mesh</button>
           )}
           <fieldset disabled={locked || (mode === "Mesh" && busy)} className="inspector">
-            {p.flow && (mode==="Physics" || mode==="Study" || mode==="Materials") ? (
+            {p.analysis && mode==="Physics" ? null : p.flow && (mode==="Physics" || mode==="Study" || mode==="Materials") ? (
               <ChannelSettings project={p} panel={mode} edit={edit}/>
             ) : mode === "Materials" && ids.length > 1 ? (
               <p>Select one region to inspect its properties.</p>

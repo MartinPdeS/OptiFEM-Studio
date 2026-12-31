@@ -1,0 +1,310 @@
+schema_version: 2
+catalog_order: 339
+new: true
+name: Transformer condenser bushing
+category: Electrical
+description: Engineering showcase · Inspect a graded dielectric stack around a terminal
+  and a grounded flange.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.52
+      palette: Viridis
+      direction:
+      - 0.27
+      - -0.55
+      - 1.55
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Stored energy (J)
+    expected: 1.5187021597180605e-15
+    tolerance: 1.5187021597180606e-17
+model:
+  project_format_version: 3
+  name: Transformer condenser bushing
+  size_micrometers:
+  - 900
+  - 600
+  - 120
+  grid:
+  - 22
+  - 16
+  - 4
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Anode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -169
+    - 0
+    size_micrometers:
+    - 48
+    - 262
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Cathode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 271
+    - 0
+    size_micrometers:
+    - 810
+    - 50
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Skirt 0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -22
+    - 0
+    size_micrometers:
+    - 375
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Skirt 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 22
+    - 0
+    size_micrometers:
+    - 339
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 3
+    points: []
+  - name: Skirt 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 66
+    - 0
+    size_micrometers:
+    - 303
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Skirt 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 110
+    - 0
+    size_micrometers:
+    - 267
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5
+    points: []
+  - name: Skirt 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 154
+    - 0
+    size_micrometers:
+    - 231
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 6
+    points: []
+  - name: Skirt 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 198
+    - 0
+    size_micrometers:
+    - 195
+    - 24
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 7
+    points: []
+  - name: Core
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 93
+    - 0
+    size_micrometers:
+    - 76
+    - 254
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Anode
+      surface: true
+    ground:
+      body: Cathode
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+studies:
+- id: lab-transformer-condenser-bushing
+  hint: Compare stored energy with peak field as the applied voltage increases.
+  order: 339
+  plan:
+    version: 1
+    title: Transformer condenser bushing · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.25
+      high: 2
+      count: 8
+      spacing: Linear
+    metric: Stored energy (J)
+    monitors:
+    - Peak |Electric field| (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Potential
+        display: Slice
+        axis: 2
+        position: 0.52
+    - kind: Line
+      x: voltage
+      y: Peak |Electric field| (V/m)
+    layout: Grid
+refinement:
+  quantity: Stored energy (J)
+  levels:
+  - grid:
+    - 16
+    - 12
+    - 3
+    cells: 10692
+    value: 1.5224810302005403e-15
+  - grid:
+    - 22
+    - 16
+    - 4
+    cells: 19584
+    value: 1.5187021597180605e-15
+  - grid:
+    - 28
+    - 20
+    - 5
+    cells: 28080
+    value: 1.5172820850035208e-15

@@ -62,6 +62,14 @@ Zero drag leaves the entire volume open.
 The solver uses stabilized linear tetrahedra, an incompressible velocity
 and pressure system and Picard iterations. Choose laminar or mixing length
 for steady or transient flow. WALE and Smagorinsky require time stepping.
+For rectangular volumes, **k–ω SST** advances turbulent energy and
+specific dissipation using fixed time steps and lagged viscosity.
+Enter intensity as a fraction. The initialization uses the drive speed
+and a mixing length of 7% of the smallest span. Resolve the walls and
+check sensitivity to time step, intensity and near-wall spacing. Inspect
+the effective viscosity and flow balance. This implementation has been
+tested on boxes and cavities. Industrial validation remains open.
+
 Transient runs start from rest. Select **Speed** and click **Play time**
 to see the flow develop. For adaptive runs, Studio linearly interpolates
 nodal speed between accepted steps at the requested output times.
@@ -201,7 +209,9 @@ Use load increments for the damped Newton solve. Linear tetrahedra can
 lock near incompressibility. Contact is frictionless against one fixed
 plane with a penalty in MPa/µm. The contact pressure is meaningful on
 exterior nodes. Check penetration while increasing the penalty. Both
-nonlinear 3D models have a 40,000-tetrahedron direct solve limit.
+nonlinear 3D models use the configured RAM share. The direct solver
+estimate grows faster above 40,000 tetrahedra to account for sparse
+factorization. For larger nonlinear solids, consider Schwarz GMRES.
 
 Mesh sensitivity
 ----------------

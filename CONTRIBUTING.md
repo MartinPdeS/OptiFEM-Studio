@@ -14,6 +14,12 @@ Edit React and TypeScript in `frontend/src`. Commit the rebuilt bundle under
 `optifem_studio/assets` so users can install the wheel without Node.js.
 Keep finite element kernels in the separate OptiFEM engine.
 
+Use the shared workspace navigation and inspectors for every example.
+Keep example names and identifiers out of panel selection. Use model
+capabilities to limit individual controls, such as the available mesh
+densities for a fitted domain. Check the catalog with
+`frontend/tests/inspectors.mjs` and test interactions with `make browser`.
+
 Built-in examples live in `examples/<name>/example.yml` (schema version 2).
 The file defines the model, default result plot, field checks and attached
 study plans. See the example catalog section of the developer guide for units
@@ -78,6 +84,34 @@ The solver and browser share `optifem_studio/limits.json`. Change numerical
 budgets there and rebuild the client. Both archive readers use `optifem_studio/archive.json`.
 Test earlier schema rejection and round trips when editing the format. Workspace panels receive their own state and actions
 from `usePlanarWorkspace` or `useVolumeWorkspace`.
+
+### Solver and study boundaries
+
+Keep `builder.calculate` and `volume.calculate_volume` as the entry points.
+A change to numeric input validation belongs in `_inputs.py`. Both editors
+expand resistivity slopes in `_feedback.py` and pass them to OptiFEM.
+Keep the planar text metrics and the volume numeric metrics compatible
+with existing saved projects.
+
+The 3D builder prepares a `VolumeStudy` per mesh. Maxwell and port adapters
+live in `_volume_maxwell.py`, and conduction and heat adapters live in
+`_volume_transport.py`. Pass full solver arrays to `VolumeStudy.display`.
+It removes absorbing layers, preserves cell readings and computes the
+volume-weighted display field. Its node weights belong to one mesh only.
+
+For study previews, `optifem_studio/study_preview.json` lists the result
+properties and companion vectors shared by Python and TypeScript. Keep the
+field selection separate so a request for a single scalar does not retain
+every solved field. Use `resolveStudyView` for cache reuse, playback and
+rendering. A deformation needs displacement data even when the displayed
+scalar is present.
+
+Study editing and tab connections live in `StudyEntry.tsx`. Keep viewer
+preferences in `splitStudyPlan` so changing a plot leaves frozen solver
+inputs intact. The inspector, sample plots and tables live in
+`StudyInspector.tsx` and `StudySamples.tsx`. Run
+`node tests/study-views.mjs` from `frontend` and the focused
+`tests/test_delivery.py` checks after editing preview behavior.
 
 ### Dedicated catalog checkout
 

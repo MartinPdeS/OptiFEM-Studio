@@ -1,3 +1,4 @@
+import { formatQuantity } from "./index";
 export const handleColors=["#ff737d","#4adead","#7cb8ff","#f9cb73"] as const;
 type Hit = {point:number[], label?:string};
 type Picker = {
@@ -43,6 +44,7 @@ type Adapter<P,S>={
   capture:(canvas:HTMLCanvasElement,edge:number)=>HTMLCanvasElement;
   refresh?:()=>void;
   plane?:boolean;
+  renderControls?:string[];
 };
 type History={past:string[],future:string[]};
 const histories=new WeakMap<object,History>();
@@ -75,7 +77,8 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   menu.className="studio-view-menu";
   menu.setAttribute("aria-label","View options");
   root.append(menu);
-  let armed="",pending:Hit|undefined,raf=0,consumed=false;
+  let armed="",raf=0,consumed=false;
+  const pending:Hit[]=[];
   let pinnedOwner:object|undefined,pinnedScope="";
   const status=document.createElement("button");
   status.className="studio-stop-recording";
@@ -83,12 +86,31 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   status.textContent="● Stop recording";
   status.onclick=()=>recorder?.stop();
   let recorder:MediaRecorder|undefined;
-  const pins=new Set<{canvas:HTMLCanvasElement,point:number[],tag:HTMLElement}>();
+  type Pin={canvas:HTMLCanvasElement,point:number[],tag:HTMLButtonElement,tool:string,unit:string,group:number};
+  const pins=new Set<Pin>();
+  let group=0,selected:number|undefined;
+  function selectPin(id?:number){
+    selected=id;
+    for(const pin of pins)pin.tag.setAttribute("aria-pressed",String(pin.group===id));
+  }
+  function removeGroup(id:number){
+    for(const pin of pins)if(pin.group===id){
+      pin.tag.remove();
+      pins.delete(pin);
+    }
+    if(id===group){armed="";pending.length=0;delete stage.dataset.picking}
+    selectPin();
+    if(!pins.size)cancelAnimationFrame(raf);
+  }
+  function stopPicking(){
+    if(armed)removeGroup(group);
+    selectPin();
+  }
   function clear(){
-    armed="";pending=undefined;
+    armed="";pending.length=0;
     delete stage.dataset.picking;
     for(const pin of pins)pin.tag.remove();
-    pins.clear();
+    pins.clear();selected=undefined;
     cancelAnimationFrame(raf);
   }
   function drawPins(){
@@ -96,6 +118,9 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
     const rect=root.getBoundingClientRect();
     for(const pin of pins){
       const {canvas,tag,point}=pin;
+      // Labels can be siblings of the picking stage in a multi-view layout.
+      const pointerEvents=armed?"none":"";
+      if(tag.style.pointerEvents!==pointerEvents)tag.style.pointerEvents=pointerEvents;
       const picker=pickers.get(canvas);
       if(!root.contains(canvas)||!picker){tag.remove();pins.delete(pin);continue}
       const [x,y]=picker.project(point);
@@ -149,23 +174,53 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
   eventHost.addEventListener("pointerdown",e=>{
     if(!stage.clientWidth||menu.contains(e.target as Node))return;
     consumed=false;
+    if((e.target as Element).closest(".studio-view-pin"))return;
+    selectPin();
     if(armed && e.target instanceof HTMLCanvasElement && e.button===0){
       e.preventDefault();e.stopPropagation();consumed=true;
       const canvas=e.target,picker=pickers.get(canvas),hit=picker?.pick(e);
       if(!picker||!hit)return;
-      const tag=document.createElement("span");
+      const tag=document.createElement("button");
+      tag.type="button";
+      tag.title="Select annotation · Delete or Backspace to remove";
+      tag.setAttribute("aria-pressed","false");
+      const id=group;
+      tag.onpointerdown=e=>e.stopPropagation();
+      tag.onclick=e=>{
+        e.stopPropagation();
+        if(armed && group!==id)stopPicking();
+        tag.focus({preventScroll:true});
+        selectPin(id);
+      };
       tag.className="studio-view-pin";
       let text=hit.label||hit.point.map(n=>+n.toPrecision(4)).join(", ")+" "+picker.unit;
-      if(armed==="Note")text=prompt("Annotation",text)?.trim()||text;
-      if(armed==="Distance" && pending)
-        text=+Math.hypot(...hit.point.map((v,i)=>v-pending!.point[i])).toPrecision(5)+" "+picker.unit;
+      if(armed==="Note"){
+        const note=prompt("Annotation",text)?.trim();
+        if(!note){stopPicking();return}
+        text=note;
+      }
+      if(armed==="Distance" && pending.length)
+        text=formatQuantity(Math.hypot(...hit.point.map((v,i)=>v-pending[0].point[i])),picker.unit,5);
+      if(armed==="Angle"){
+        if(pending.length<2)text=pending.length?"B · vertex":"A";
+        else {
+          const a=pending[0].point.map((v,i)=>v-pending[1].point[i]);
+          const b=hit.point.map((v,i)=>v-pending[1].point[i]);
+          const product=Math.hypot(...a)*Math.hypot(...b);
+          const cosine=a.reduce((sum,v,i)=>sum+v*b[i],0)/product;
+          text=Number.isFinite(cosine)?"∠ABC "+(Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI).toFixed(2)+"°":"Undefined angle";
+        }
+      }
       tag.textContent=text;
       pinnedOwner=get().owner;pinnedScope=get().scope;
       root.append(tag);
-      pins.add({canvas,point:hit.point,tag});
+      pins.add({canvas,point:hit.point,tag,tool:armed,unit:picker.unit,group:id});
       if(pins.size===1)drawPins();
-      if(armed==="Distance"&&!pending)pending=hit;
-      else {armed="";pending=undefined;delete stage.dataset.picking}
+      if((armed==="Distance"&&!pending.length)||(armed==="Angle"&&pending.length<2)){
+        pending.push(hit);
+        stage.dataset.picking=armed==="Distance"?"Distance endpoint":pending.length===1?"Angle vertex B":"Angle endpoint C";
+      }
+      else {armed="";pending.length=0;delete stage.dataset.picking}
       return;
     }
     finish();start();
@@ -251,16 +306,85 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
     finish();
     const v=get(),h=history(v.owner);
     menu.replaceChildren();
-    function action(label:string,run:()=>void,disabled=false){
+    function heading(text:string){
+      const label=document.createElement("strong");
+      label.textContent=text;
+      menu.append(label);
+    }
+    function action(label:string,run:()=>void,disabled=false,shortcut=""){
       const button=document.createElement("button");
-      button.type="button";button.textContent=label;button.disabled=disabled;
+      button.type="button";button.disabled=disabled;
+      const name=document.createElement("span");
+      name.textContent=label;
+      button.append(name);
+      if(shortcut){
+        const key=document.createElement("kbd");
+        key.textContent=shortcut;
+        key.setAttribute("aria-hidden","true");
+        button.append(key);
+      }
       button.onclick=()=>{menu.hidePopover();run()};
       menu.append(button);
     }
-    action("Fit selection   F",fit);
+    const appearance=document.createElement("details");
+    appearance.className="render-options";
+    const title=document.createElement("summary");
+    title.textContent="Viewport appearance";
+    appearance.append(title);
+    const defaults={style:"Engineering",quality:"Automatic",labels:"X-ray",edges:true,silhouette:true,transparency:"Automatic",ao:true,wire:true,diagnostics:false};
+    let settings:Record<string,string|boolean>={...defaults};
+    try { Object.assign(settings,JSON.parse(localStorage.getItem("studio.render.1")||"{}")); } catch {}
+    const apply=()=>{
+      try { localStorage.setItem("studio.render.1",JSON.stringify(settings)); } catch {}
+      window.dispatchEvent(new CustomEvent("studio-render",{detail:{...settings}}));
+    };
+    const choices:Record<string,string[]>={
+      style:["Engineering","Scientific","Presentation","Publication"],
+      quality:["Automatic","Interactive","Full","Supersample"],
+      transparency:["Automatic","Standard"],labels:["Visible only","X-ray","Always visible"]
+    };
+    for(const [key,text] of Object.entries({style:"Style",quality:"Quality",labels:"3D labels",transparency:"Shell blending",edges:"Feature edges",
+      silhouette:"Selection outline",ao:"Ambient occlusion",wire:"Element edges",diagnostics:"Render statistics"})){
+      if(v.renderControls && !v.renderControls.includes(key))continue;
+      const row=document.createElement("label");
+      row.textContent=text;
+      const input=choices[key]?document.createElement("select"):document.createElement("input");
+      if(input instanceof HTMLSelectElement){
+        for(const value of choices[key])input.add(new Option(value,value));
+        input.value=String(settings[key]);
+      }else{
+        input.type="checkbox";
+        input.checked=!!settings[key];
+      }
+      input.name=key;
+      input.onchange=()=>{
+        settings[key]=input instanceof HTMLInputElement?input.checked:input.value;
+        apply();
+      };
+      row.append(input);
+      appearance.append(row);
+    }
+    const reset=document.createElement("button");
+    reset.type="button";
+    reset.textContent="Restore defaults";
+    reset.onclick=()=>{
+      for(const field of appearance.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input,select")){
+        settings[field.name]=defaults[field.name as keyof typeof defaults];
+        if(field instanceof HTMLInputElement)field.checked=!!settings[field.name];
+        else field.value=String(settings[field.name]);
+      }
+      apply();
+    };
+    appearance.append(reset);
+    appearance.ontoggle=()=>{
+      if(appearance.open)menu.style.top=Math.max(4,Math.min(innerHeight-menu.offsetHeight-8,parseFloat(menu.style.top)))+"px";
+    };
+    menu.append(appearance);
+    heading("Camera");
+    action("Fit selection",fit,false,"F");
     if(document.fullscreenEnabled)action(document.fullscreenElement?"Exit presentation":"Present fullscreen",fullscreen);
-    action("Previous view   [",()=>step(true),!h.past.length);
-    action("Next view   ]",()=>step(false),!h.future.length);
+    action("Previous view",()=>step(true),!h.past.length,"[");
+    action("Next view",()=>step(false),!h.future.length,"]");
     const key="studio.views.1."+v.scope;
     let saved:{name:string,pose:P,settings:S}[]=[];
     try {
@@ -291,21 +415,58 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       library.append(remove);
     }
     if([...stage.querySelectorAll("canvas")].some(c=>pickers.has(c))){
-      for(const tool of ["Probe","Distance","Note"])action(tool,()=>{
-        armed=tool;pending=undefined;stage.dataset.picking=tool;
-      });
+      heading("Annotations");
+      const tools=document.createElement("div");
+      tools.className="annotation-tools";
+      const paths:Record<string,string>={
+        Probe:"M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
+        Distance:"M3 6v12m18-12v12M3 12h18m-14-4-4 4 4 4m10-8 4 4-4 4",
+        Angle:"M19 3 4 19h17M14 19a10 10 0 0 0-3-7",
+        Note:"M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8M8 12h4"
+      };
+      for(const tool of Object.keys(paths)){
+        action(tool,()=>{
+          stopPicking();group++;armed=tool;stage.dataset.picking=tool;
+        });
+        const button=menu.lastElementChild!;
+        const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        icon.setAttribute("viewBox","0 0 24 24");
+        icon.setAttribute("aria-hidden","true");
+        const path=document.createElementNS(icon.namespaceURI,"path");
+        path.setAttribute("d",paths[tool]);
+        icon.append(path);button.prepend(icon);tools.append(button);
+      }
+      menu.append(tools);
+      if(pins.size){
+        const hint=document.createElement("small");
+        hint.textContent="Select a label, then press Delete or Backspace.";
+        menu.append(hint);
+      }
     }
     if(pins.size||armed)action("Clear annotations",clear);
+    heading("Export");
+    if(pins.size)action("Export probe coordinates",()=>{
+      const rows=["Tool,X,Y,Z,Unit,Label"];
+      for(const pin of pins){
+        const [x,y,z]=pin.point;
+        const label=(pin.tag.textContent??"").replaceAll('"','""').replace(/^(?=[=+@-])/,"'");
+        rows.push([pin.tool,x,y,z??"",pin.unit,'"'+label+'"'].join(","));
+      }
+      save(new Blob([rows.join("\r\n")],{type:"text/csv"}),"csv");
+    });
     action("Export PNG",()=>output("png"));
     action("Export SVG",()=>output("svg"));
     (menu.lastElementChild as HTMLElement).title="Rendered image with vector annotations";
     if(typeof MediaRecorder!=="undefined")action(recorder?"Stop and save video":"Record up to 60 s",()=>recorder?recorder.stop():output("video"));
     const rect=root.getBoundingClientRect();
-    menu.style.top=Math.max(0,Math.min(innerHeight-320,rect.top+48))+"px";
+    menu.style.top="0px";
     menu.style.left=Math.max(0,Math.min(innerWidth-300,rect.left+12))+"px";
     menu.showPopover();
-    menu.querySelector("button")?.focus({preventScroll:true});
+    menu.style.top=Math.max(4,Math.min(innerHeight-menu.offsetHeight-8,rect.top+48))+"px";
+    menu.scrollTop=0;
+    title.focus({preventScroll:true});
   }
+  eventHost.addEventListener("studio-view-options",open,{signal});
   eventHost.addEventListener("click",e=>{
     if(stage.clientWidth&&e.shiftKey&&(e.target as Element).closest('[data-axis="iso"]')){
       e.stopPropagation();open();
@@ -316,10 +477,26 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       e.preventDefault();e.stopPropagation();open();
     }
   },{capture:true,signal});
+  document.addEventListener("focusin",event=>{
+    if(selected!==undefined && !Array.from(pins).some(pin=>pin.tag===event.target))selectPin();
+  },{signal});
+  let deleting=false;
+  window.addEventListener("keyup",()=>{deleting=false},{signal});
+  window.addEventListener("keydown",event=>{
+    if(!["Delete","Backspace"].includes(event.key)||event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return;
+    if((event.target as Element)?.closest?.("input,textarea,select,[contenteditable=true]")||document.querySelector("dialog[open]"))return;
+    if(event.repeat && deleting){event.preventDefault();event.stopImmediatePropagation();return}
+    if(selected===undefined || !stage.clientWidth || !stage.clientHeight ||
+       !Array.from(pins).some(pin=>pin.group===selected && pin.tag===document.activeElement && !pin.tag.hidden))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    deleting=true;
+    removeGroup(selected);
+  },{signal,capture:true});
   document.addEventListener("keydown",e=>{
     if(!stage.clientWidth||!stage.clientHeight||e.ctrlKey||e.metaKey||e.altKey||
        (e.target as Element).closest("input,textarea,select,[contenteditable=true]")||document.querySelector("dialog[open]"))return;
-    if(e.key==="Escape"&&armed){armed="";pending=undefined;delete stage.dataset.picking;return}
+    if(e.key==="Escape"&&(armed||selected!==undefined)){stopPicking();e.preventDefault();e.stopImmediatePropagation();return}
     if(e.shiftKey&&e.key.toLowerCase()==="v")open();
     else if(!e.shiftKey&&e.key==="f")fit();
     else if(e.key==="["||e.key==="]")step(e.key==="[");

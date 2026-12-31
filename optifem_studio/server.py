@@ -125,7 +125,18 @@ def application():
     @app.get("/api/examples")
     async def presets():
         """Use the same preset defaults and reductions as the solver."""
-        return {name: dict(settings=dict(preset=name, **dict(zip(_PARAMETERS, values, strict=True)), wavelength=1550, order=2, symmetry="Full domain", **_COEFFICIENTS), symmetries=_symmetries(preset=name)) for name, values in _PRESETS.items()}
+        geometry = {"EME cavity": "cavity", "Step-index fiber": "fiber", "Directional coupler": "coupler"}
+        coupling = {"Heated strip": "thermal", "Pockels strip": "electrostatic"}
+        return {
+            name: dict(
+                settings=dict(preset=name, **dict(zip(_PARAMETERS, values, strict=True)), wavelength=1550, order=2, symmetry="Full domain", **_COEFFICIENTS),
+                symmetries=_symmetries(preset=name),
+                geometry=geometry.get(name, "strip"),
+                coupling=coupling.get(name, "none"),
+                resolutions=[3, 5, 8, 10] if name == "Step-index fiber" else [6, 12, 24, 36, 48],
+            )
+            for name, values in _PRESETS.items()
+        }
 
     async def heat_stream(payload, options):
         """Forward completed refinement levels, then one final mesh and nodal field."""
@@ -202,7 +213,7 @@ def application():
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse", "propagation") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slot():
@@ -235,6 +246,10 @@ def application():
                     run = await run_in_threadpool(study.run, source)
                     result = run.data
                     result["runtime"] = await runtime()
+                elif action == "propagation":
+                    from .propagation import propagation_report
+
+                    result = await run_in_threadpool(propagation_report, project=project)
                 elif action == "fit":
                     from OptiFEM.devices import fit_circuit
 
@@ -356,9 +371,13 @@ def application():
                                         size = message["binary"]
                                         if size > remaining:
                                             break
-                                        frame_data = await process.stdout.readexactly(size)
                                         await socket.send_text(line.decode())
-                                        await socket.send_bytes(frame_data)
+                                        # Backpressure bounds relay memory, including multi-field histories.
+                                        chunk = 1024 * 1024 if job_data.get("stream") is True else size
+                                        while size:
+                                            part = await process.stdout.readexactly(min(size, chunk))
+                                            await socket.send_bytes(part)
+                                            size -= len(part)
                                         recycle = running and completed < 31
                                         return
                                     await socket.send_text(line.decode())

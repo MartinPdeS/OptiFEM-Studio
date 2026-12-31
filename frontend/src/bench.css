@@ -260,7 +260,7 @@
 .sphere-volumes thead th {color: var(--mute); border-bottom: 1px solid var(--line)}
 .sphere-volumes tbody th {font-weight: 550}
 .sphere-volumes .mesh-note {margin: 6px 0 0}
-.mesh-contacts button {
+.mesh-contacts .contact-summary {
   width: 100%;
   display: flex;
   justify-content: space-between;

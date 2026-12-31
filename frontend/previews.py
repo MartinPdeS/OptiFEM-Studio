@@ -71,12 +71,15 @@ with sync_playwright() as pw:
         guided = item["kind"] == "guided"
         volume = item["kind"] == "volume"
         page = browser.new_page(viewport={"width": 1340, "height": 830})
-        page.set_default_timeout(12000)
+        page.set_default_timeout(60000 if item["model"].get("wind_tunnel") else 12000)
+        if item["model"].get("hardware_design"):
+            # Captures hide the property inspector, so centre the orbit in the full canvas.
+            page.add_init_script("document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.captureHardware='';window.dispatchEvent(new Event('resize'))})")
         page_errors = []
         page.on("pageerror", lambda error, issues=page_errors: issues.append(str(error)))
         try:
             page.goto(
-                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, **({"volume": "1"} if volume else {})})
+                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, "galleryCapture": "1", **({"volume": "1"} if volume else {})})
             )
             images = {}
             auto = not volume and item["model"].get("transient")
@@ -103,12 +106,15 @@ with sync_playwright() as pw:
                             page.get_by_role("button", name="Wavefield", exact=True).click()
                             page.get_by_label("3D wavefield", exact=True).wait_for()
                             page.get_by_label("Isosurface level", exact=True).fill("60")
+                        elif motion == "timeline" and plot["plots"][plot["default"]].get("display") == "Deformation":
+                            page.get_by_role("button", name="Deformation", exact=True).click()
+                            page.get_by_label("Time frame", exact=True).wait_for()
                         elif motion == "deformation":
                             page.get_by_role("button", name="Deformation", exact=True).click()
-                            page.get_by_role("button", name="Animate deformation").wait_for()
-                            page.get_by_role("button", name="Plot settings", exact=True).click()
-                            page.get_by_role("checkbox", name="Mesh overlay", exact=True).uncheck()
-                            page.keyboard.press("Escape")
+                            page.get_by_role("button", name="Play deformation").wait_for()
+                            overlay = page.get_by_role("checkbox", name="Mesh overlay", exact=True)
+                            if overlay.is_visible():
+                                overlay.uncheck()
                             if item["model"].get("physics") == "scattering":
                                 page.get_by_role("button", name="Reset isometric view").click()
                                 page.locator(".plots3 canvas").first.hover()
@@ -146,6 +152,8 @@ with sync_playwright() as pw:
                 if mode == "solution" and motion in ("wavefield", "redistribution"):
                     target = page.get_by_label("3D wavefield", exact=True)
                 target.wait_for()
+                if (item["model"].get("wind_tunnel") and mode in ("geometry", "solution")) or (item["model"].get("hardware_design") and mode == "geometry"):
+                    page.locator('[data-reference="ready"]').first.wait_for()
                 if mode == "solution" and item["kind"] == "section":
                     target.evaluate("""(canvas, show) => {
                         canvas.dataset.thumbnailColorbar = String(show);
@@ -188,7 +196,7 @@ with sync_playwright() as pw:
                         durations = [125] * 30
                     elif motion == "deformation":
                         # The viewport cycles the solved nodal displacement over three seconds.
-                        page.get_by_role("button", name="Animate deformation").click()
+                        page.get_by_role("button", name="Play deformation").click()
                         durations = [100] * 30
                     elif motion == "directions":
                         # Planar direction markers traverse each path in 4.2 seconds.
@@ -214,7 +222,7 @@ with sync_playwright() as pw:
                         else:
                             slider.fill(str(round(i * last / intervals)))
                         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
-                        if rotating or motion == "directions":
+                        if rotating or motion == "directions" or item["model"].get("wind_tunnel"):
                             # Composite only the solved canvas and its registered overlay, excluding controls.
                             pixels = target.evaluate("""(canvas, arrows) => {
                                 const out = document.createElement('canvas');

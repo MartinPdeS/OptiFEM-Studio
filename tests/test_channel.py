@@ -285,3 +285,33 @@ def test_sheath_balance():
     project["flow"]["detector"] = 20
     with pytest.raises(ValueError, match="downstream"):
         calculate(project=project, solve=True)
+
+
+def test_formula_wind_tunnel():
+    """Recover the section force from the coefficient, inlet speed and projected height."""
+    catalog = Path(__file__).parents[1] / "frontend/src/generated-examples.json"
+    model = json.loads(catalog.read_text(encoding="utf-8"))["Formula car wind tunnel"]["model"]
+    result = calculate(project=model, solve=True)
+    values = dict(result["observables"])
+    assert values["Reference height (mm)"] == pytest.approx(9.75)
+    assert values["Drag (µN/m)"] == pytest.approx(57.323, rel=.02)
+    assert values["Flux mismatch (%)"] < .01
+    pressure = .5 * 1.2 * .055**2
+    assert values["Section drag coefficient"] * pressure * .00975 == pytest.approx(values["Drag (µN/m)"] * 1e-6)
+    assert np.isfinite(result["channel"]["positions"]).all()
+    model["flow"].update(speed=30, particles=0)
+    slower = calculate(project=model, solve=True)
+    assert 0 < dict(slower["observables"])["Drag (µN/m)"] < values["Drag (µN/m)"]
+
+
+def test_obstacle_forces(channel):
+    """The centered cylinder has negligible transverse load. Wall baffles are excluded."""
+    channel["flow"].update(bodyForces=True, particles=0)
+    values = dict(calculate(project=channel, solve=True)["observables"])
+    assert abs(values["Lift (µN/m)"]) < .03 * values["Drag (µN/m)"]
+    channel["items"][0].update(kind="rectangle", y=35)
+    with pytest.raises(ValueError, match="clear of every channel wall"):
+        calculate(project=channel, solve=True)
+    channel["flow"]["wake"] = True
+    with pytest.raises(ValueError, match="steady planar"):
+        calculate(project=channel, solve=True)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "OptiFEM-Studio"
-version = "0.42.2"
+version = "0.45.3"
 description = "Local browser workspace for optical and multiphysics simulations with OptiFEM"
 readme = "README.rst"
 requires-python = ">=3.12"
@@ -12,8 +12,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Martin Poinsinet de Sivry-Houle"}]
 dependencies = [
-  "OptiFEM>=0.39.2,<0.40",
+  "OptiFEM>=0.39.7,<0.40",
   "numpy>=1.26",
+  "scipy>=1.12",
   "psutil>=5.9",
   "fastapi>=0.115,<1",
   "uvicorn>=0.35,<1",
@@ -40,7 +41,7 @@ Issues = "https://github.com/MartinPdeS/OptiFEM-Studio/issues"
 packages = ["optifem_studio"]
 
 [tool.setuptools.package-data]
-optifem_studio = ["assets/*", "assets/gallery/*", "materials.json", "limits.json", "archive.json"]
+optifem_studio = ["assets/*", "assets/gallery/*", "physics.json", "materials.json", "limits.json", "archive.json", "hardware.json", "study_preview.json"]
 
 [dependency-groups]
 readme = ["martinpdes-maintenance==0.2.9"]

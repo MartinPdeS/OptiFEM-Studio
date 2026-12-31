@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { ResultSlot } from "./ResultsPanel";
 import { nativePython } from "./nativePython";
 import { RunEvidence } from "./RunEvidence";
 import { WorkspaceActions } from "../vendor/scientific-studio/components";
@@ -6,10 +8,12 @@ import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
 import { auditRun } from "./evaluation";
 import { Tutorial } from "./Tutorial";
-import { flagships } from "./flagships";
+import { engineering, flagships } from "./flagships";
+import { VerificationChecks } from "./VerificationChecks";
+import { SegmentedControl } from "./StudioControls";
 import { Verification, verificationPlan, type VerifiedRun } from "./Verification";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
-import { ShieldCheck, FlaskConical, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
+import { ShieldCheck, X, FlaskConical, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
 import { Modal, NumberBox } from "./controls";
 import { Equations, type Equation } from "./equations";
 import { download, type Project, type Result } from "./model";
@@ -22,7 +26,47 @@ import "./inspector.css";
 import "./verification.css";
 
 export type InspectorPage = "Experiments" | "Quick verify" | "Checks" | "Equations" | "Runs" | "Publish";
+// Keep the results renderer mounted while verification owns the inspector and drawer.
+export function useVerificationDock(results: boolean, solved: boolean, reveal: () => void) {
+  const [sidebar, attachSidebar] = useState<HTMLDivElement | null>(null);
+  const [drawer, attachDrawer] = useState<HTMLDivElement | null>(null);
+  const [destination, show] = useState<InspectorPage | "Verification" | null>(null);
+  const active = destination === "Verification" && solved && results;
+  const page = destination === "Verification" ? (active ? "Checks" : null) : destination;
+  const close = () => show(null);
+  useEffect(()=>{
+    if (destination === "Verification" && !active) show(null);
+  },[destination,active]);
+  useEffect(() => {
+    if (active) {
+      const key = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && !event.defaultPrevented && sidebar?.closest(".work2,.work3")?.getClientRects().length &&
+            !document.querySelector("dialog[open],:popover-open")) close();
+      };
+      window.addEventListener("keydown",key);
+      return () => window.removeEventListener("keydown",key);
+    }
+  },[active,sidebar]);
+  return {page,show,active,close,reveal,sidebar,drawer,attachSidebar,attachDrawer};
+}
+
+type Dock = ReturnType<typeof useVerificationDock>;
+
+function InspectorSurface({dock,heading,children,close}: {
+  dock: Dock; heading:string; children:React.ReactNode; close:()=>void;
+}) {
+  if (!dock.active) return <Modal heading={heading} close={close}>{children}</Modal>;
+  return dock.sidebar && createPortal(<>
+    <div className="verification-header">
+      <ShieldCheck size={17}/><strong>Verification</strong>
+      <button type="button" aria-label="Close verification" onClick={close}><X size={17}/></button>
+    </div>
+    {children}
+  </>,dock.sidebar);
+}
+
 type Props = {
+  dock: Dock;
   configurations?: (close: () => void) => React.ReactNode;
   reviewing: boolean;
   earlier?: boolean;
@@ -31,7 +75,7 @@ type Props = {
   showIndicator:(index:number)=>void;
   onRun?: (i: number) => React.ReactNode;
   archive?: () => void;
-  verified: (run: VerifiedRun) => void;
+  verified: (run: VerifiedRun, preview?: boolean) => void;
   canPublish: boolean;
   figureTitle?: string;
   scale?: import("./publication").FigureScale;
@@ -55,17 +99,23 @@ type Assessment=ReturnType<typeof auditRun>;
 
 function verdict(status:string){
   switch(status){
-    case "Passed": return "Selected checks passed";
-    case "Review": return "Needs review";
-    case "Refine": return "Target not met";
-    case "Mesh unchecked": return "Mesh unchecked";
+    case "Passed": return "Verification passed";
+    case "Inconclusive": return "Verification inconclusive";
+    case "Review": return "Checks need attention";
+    case "Converged with warnings": return "Mesh target met with warnings";
+    case "Mesh warning": return "Solved with mesh warnings";
+    case "Refine": return "Mesh target not met";
+    case "Limited": return "Resource limited";
+    case "Mesh unchecked": return "Solved · mesh check pending";
     case "One refinement": return "One mesh comparison";
     default: return "Incomplete evidence";
   }
 }
 
-function QualityOverview({assessment}:{assessment:Assessment}){
-  const {checks,refinement,missing}=assessment;
+function QualityOverview({assessment,includeMesh=true}:{assessment:Assessment;includeMesh?:boolean}){
+  const {checks,missing}=assessment;
+  const mesh=checks.find(c=>c.label.startsWith("Refinement ·")||c.label==="Frozen mesh change (pp)");
+  const change=assessment.refinement?.history.at(-1)?.change;
   const rows=[
     ["Solver",checks.filter(c=>/residual|solver warnings/i.test(c.label))],
     ["Stability",checks.filter(c=>c.label==="Minimum tangent stiffness")],
@@ -74,8 +124,6 @@ function QualityOverview({assessment}:{assessment:Assessment}){
     ["Reference",checks.filter(c=>c.label.includes("against uniform field"))],
     ["Time steps",checks.filter(c=>c.label==="Time step comparison")],
   ] as const;
-  const mesh=checks.find(c=>c.label.startsWith("Refinement ·")||c.label==="Frozen mesh change (pp)");
-  const change=refinement?.history.at(-1)?.change;
   return <div className="quality-overview">
     {rows.map(([name,group])=>{
       if(!group.length && !(name==="Solver" && missing.includes("solver residual")) &&
@@ -86,34 +134,40 @@ function QualityOverview({assessment}:{assessment:Assessment}){
         <span>{name}</span><b>{!group.length?"Unreported":failure?"Review":group.length===1?group[0].value:"Passed"}</b>
       </div>
     })}
-    <div data-state={!mesh?"pending":mesh.pass?"pass":"fail"}>
+    {includeMesh && <div data-state={!mesh?"pending":mesh.pass?"pass":"fail"}>
       <span>Mesh change</span><b>{!mesh?"Untested":change!=null?+change.toPrecision(3)+"%":mesh.pass?"Checked":"Review"}</b>
-    </div>
+    </div>}
   </div>;
 }
 
 export function ResultCheck({data,warnings,open,model,earlier=false}:{
   data:Result|VolumeResult;warnings:Finding[];model:Project|Volume;earlier?:boolean;open:(quick:boolean)=>void
 }){
-  const assessment=useMemo(()=>auditRun(data,warnings.filter(w=>!w.refinement && w.severity!=="Tip").length,
+  const assessment=useMemo(()=>auditRun(data,warnings,
     model.format===2?model.workbench:undefined),[data,warnings,model]);
   const plan=verificationPlan(model,data);
-  const review=assessment.status==="Review";
+  const review=assessment.displayStatus==="Review";
+  const attention=assessment.status==="Review" || earlier || assessment.displayStatus==="Limited" || assessment.status==="Inconclusive" || assessment.status==="Refine";
   const quick=!earlier && !review && !data.refinement && !plan.unavailable;
-  return <InspectorCard title="Solution quality" tone="quality" className="quality-card"
-    status={<button className="result-check" data-action="checks" aria-label="Checks"
-      onClick={e=>{e.preventDefault();open(false)}}>{earlier?"Earlier inputs":verdict(assessment.status)}</button>}>
+  return <>
+    <ResultSlot name="verdict">
+      <div className="verification-summary" data-warning={attention}>
+        {attention ? <TriangleAlert size={15}/> : <ShieldCheck size={15}/>}
+        <span>{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>
+      </div>
+    </ResultSlot>
+    <InspectorCard title="Solution quality" tone="quality" className="quality-card" expanded={review || earlier}
+    status={<span className="result-check">{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>}>
     <QualityOverview assessment={assessment}/>
     <small>{earlier?"This assessment belongs to an earlier version of the model. Solve again to check your edits." :
       review?warnings.find(w=>!w.refinement && w.severity!=="Tip")?.message ?? assessment.guidance[0] ?? "Open Verification to inspect failed checks." :
       data.refinement?assessment.mesh : plan.unavailable || "Check "+plan.quantity+" against a "+plan.target+"% target on up to "+(model.adaptiveLevels??4)+" meshes."}</small>
-    <button className="verify-link" onClick={()=>open(quick)}><ShieldCheck size={15}/>{quick?"Verify solution":"View verification"}</button>
-    {quick && <button className="verify-more" onClick={()=>open(false)}>Settings and evidence →</button>}
-  </InspectorCard>;
+    {quick && <button className="verify-link" onClick={()=>open(true)}><ShieldCheck size={15}/>Verify solution</button>}
+  </InspectorCard></>;
 }
 
 export function Inspector({
-  configurations, reviewing, runId, history, showIndicator, earlier=false,
+  dock, configurations, reviewing, runId, history, showIndicator, earlier=false,
   verified,
   ref,
   locate,
@@ -137,22 +191,25 @@ export function Inspector({
 }: Props) {
   const [python, setPython] = useState("");
   const [author, setAuthor] = useState(false);
-  const [page, show] = useState<InspectorPage | null>(null),
-    [playing, play] = useState(false);
+  const {page, show} = dock;
+  const [playing, play] = useState(false);
   const [error, fail] = useState(""),
     [layout, setLayout] = useState("field"),
     [font, resize] = useState(20),
     [width, size] = useState(1600),
     [transparent, clear] = useState(false),
     [formula, write] = useState("f1 * 2");
+  const [verificationTab,setVerificationTab]=useState("Checks");
   const [quick,setQuick]=useState(false);
   function open(next: InspectorPage | null) {
+    const verify = (next==="Checks" || next==="Quick verify") && !!data?.fields.length;
+    if (verify) { dock.reveal(); setVerificationTab("Checks"); }
     setQuick(next==="Quick verify");
     fail("");
     play(false);
-    show(next==="Quick verify"?"Checks":next);
+    show(verify ? "Verification" : next==="Quick verify" ? "Checks" : next);
   }
-  useImperativeHandle(ref, () => open, []);
+  useImperativeHandle(ref, () => open);
   useEffect(() => {
     if (!playing || busy || page !== "Runs" || runs.length < 2) return;
     const id = setTimeout(() => restore(current <= 0 ? runs.length - 1 : current - 1), 950);
@@ -166,7 +223,7 @@ export function Inspector({
   const blocked = warnings.some((item) => item.severity === "Error");
   const groups = new Map<string, Finding[]>();
   for (const warning of warnings) {
-    if(warning.refinement && data?.refinement)continue;
+    if ((warning.refinement && data?.refinement) || (warning.meshQuality && data?.fields.length)) continue;
     const target = [warning.mode, warning.item, warning.boundary, warning.resolveGap].join("/");
     const group = groups.get(target);
     if (group) group.push(warning);
@@ -177,7 +234,7 @@ export function Inspector({
   const solvedField = data?.fields[field];
   const channel = data && 'channel' in data ? data.channel : undefined;
   const plan=inspected.format===2?inspected.workbench:undefined;
-  const assessment=useMemo(()=>data?.fields.length ? auditRun(data,warnings.filter(w=>!w.refinement && w.severity!=="Tip").length,plan) : null,[data,warnings,plan]);
+  const assessment=useMemo(()=>data?.fields.length ? auditRun(data,warnings,plan) : null,[data,warnings,plan]);
   const dashboard=page==="Checks" && !!assessment;
   const sourceId=data?.refinement?.sourceRun;
   const baseline=sourceId===undefined ? undefined : history.find(r=>(r.id??r.run)===sourceId)?.data;
@@ -185,9 +242,9 @@ export function Inspector({
     <>
       <WorkspaceActions
         checks={reviewing ? undefined : {
-          open: () => open("Checks"), blocked, count: warnings.length, label: assessment?.status,
-          review: assessment?.status === "Review",
-          help: assessment ? "Solution quality · "+assessment.status+". Open for measured checks and refinement."
+          open: () => open("Checks"), blocked, count: warnings.length, label: assessment?.displayStatus,
+          review: assessment?.displayStatus === "Review",
+          help: assessment ? "Solution quality · "+assessment.displayStatus+". Open for measured checks and refinement."
             : blocked ? "Resolve errors before solving." : warnings.length ? "Review model and numerical warnings."
             : "No model checks flagged. Check convergence before relying on a result.",
         }}
@@ -208,14 +265,14 @@ export function Inspector({
       </Modal>}
       {author && <Application initial={{version:1,model,title:model.name,inputs:[]}} author close={()=>setAuthor(false)}/>}
       {page && (
-        <Modal heading={dashboard ? "Verification" : page === "Runs" ? "Run history" : page} close={() => open(null)}>
+        <InspectorSurface dock={dock} heading={dashboard ? "Verification" : page === "Runs" ? "Run history" : page} close={() => open(null)}>
           <section
             className={"inspector-panel"+(dashboard?" verification-workspace":"")}
             aria-label={page}
-            onKeyDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {if (dock.active && e.key==="Escape") open(null); e.stopPropagation();}}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy} data-verification-tab={dashboard?verificationTab:undefined}>
               {DEMO_TESTS && page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
                 open={entry=>{verified(entry);open(null)}}/>}
               {page === "Equations" && (
@@ -231,33 +288,34 @@ export function Inspector({
               )}
               {page === "Checks" && (
                 <>
-                  {assessment && data ? <>
-                    <section className="verify-heading" aria-label="Solution quality" data-status={assessment.status}>
-                      <div><small>{inspected.name} · Run #{runId} · {model.format}D</small>
-                        <h3>{verdict(assessment.status)}</h3>
-                        <p>{earlier?"Earlier inputs. Solve the edited model before checking it.":assessment.mesh}</p>
-                      </div>
-                      <QualityOverview assessment={assessment}/>
+                  {assessment && data ? (
+                    <>
+                    <section className="verify-heading" aria-label="Solution quality" data-status={earlier?"Earlier":assessment.displayStatus}>
+                      <small>{inspected.name} · Run #{runId} · {model.format}D</small>
+                      <strong className="verify-verdict" role="status">
+                        {earlier?"Earlier inputs":verdict(assessment.displayStatus)}
+                      </strong>
+                      {earlier && <p>Solve the edited model before checking it.</p>}
+                      <SegmentedControl label="Verification views" className="verify-target" value={verificationTab}
+                        options={["Checks","History","Settings"].map(key=>({key,text:key}))} onChange={setVerificationTab}/>
                     </section>
-                    <div className="verify-actions">
-                      {!earlier && assessment.guidance[0] && <p><b>What to do first</b> · {assessment.guidance[0]}</p>}
-                      {assessment.checks.some(c=>!c.pass && c.label.includes("against uniform field")) &&
-                        <p>Check electrode spacing, applied voltage and background material against the uniform-field reference.</p>}
-                      {assessment.checks.some(c=>!c.pass && c.label.startsWith("Elements below")) &&
-                        <p>Inspect low-quality elements in Mesh. Resolve thin gaps or simplify very small features.</p>}
-                    </div>
-                  </> : <h4>Preflight · {model.format}D</h4>}
+                      <Verification restoreRun={id=>{
+                        const index=history.findIndex(entry=>(entry.id??entry.run)===id);
+                        if(index>=0)restore(index);
+                        else fail("This verification run is no longer in Runs.");
+                      }} tab={verificationTab} drawer={dock.drawer}
+                        passed={assessment.checks.some(c=>c.label.startsWith("Refinement ·") && c.pass)} key={runId} model={inspected} data={data} disabled={busy || blocked || earlier}
+                        quick={quick} runId={runId} baseline={baseline}
+                        showIndicator={index=>{showIndicator(index);open(null)}}
+                        complete={(next,preview)=>{setQuick(false);setVerificationTab("Checks");verified(next,preview)}} onSettings={()=>setVerificationTab("Settings")}>
+                        <VerificationChecks assessment={assessment} ports={plan?.kind==="ports"}/>
+                      </Verification>
+                    </>
+                  ) : <h4>Preflight · {model.format}D</h4>}
                   {groups.size ? (
                     Array.from(groups, ([target, group]) => (
-                      <button
-                        key={target}
-                        className="issue"
-                        disabled={!!group[0].resolveGap && busy}
-                        onClick={() => {
-                          open(null);
-                          locate(group[0]);
-                        }}
-                      >
+                      <div key={target}>
+                      <div className="issue">
                         <TriangleAlert />
                         <span>
                           {group.map((w, i) => (
@@ -266,11 +324,15 @@ export function Inspector({
                                 {w.severity} · {w.boundary ? "Boundaries" : modeLabel(w.mode)}
                               </strong>
                               {w.message}
-                              {w.resolveGap && <strong>{inspected === model || JSON.stringify(inspected) === JSON.stringify(model) ? "Resolve fine features →" : "Review current mesh →"}</strong>}
                             </span>
                           ))}
                         </span>
-                      </button>
+                      </div>
+                      {group[0].canFitDomain && !earlier && model.format===2 && group[0].item!==undefined &&
+                        (!solved || JSON.stringify(solved)===JSON.stringify(model)) && <button disabled={busy}
+                          title="Expand the centered domain to include this region. Boundaries move with the domain."
+                          onClick={()=>{open(null);locate({...group[0],fitDomain:true})}}>Expand domain to fit {model.items[group[0].item].name}</button>}
+                      </div>
                     ))
                   ) : !assessment && <p><CircleCheck /> No model checks flagged</p>}
                   {benchmark && (
@@ -279,15 +341,14 @@ export function Inspector({
                       <strong>{benchmark.quantity}</strong>
                       <p>{benchmark.settings}</p>
                       <b>{benchmark.values}</b>
-                      <p>{benchmark.interpretation}</p>
+                      {engineering.has(inspected.name) ? (
+                        <Tutorial key={inspected.name} name={inspected.name}
+                          open={entry => { verified(entry); open(null); }} />
+                      ) : <p>{benchmark.interpretation}</p>}
                     </details>
                   )}
                   {data && (
                     <>
-                      {assessment && <Verification key={runId} model={inspected} data={data} disabled={busy || blocked || earlier}
-                        quick={quick} runId={runId} baseline={baseline}
-                        showIndicator={index=>{showIndicator(index);open(null)}}
-                        complete={next=>{setQuick(false);verified(next)}}/>}
                       <div className="verification-tools">
                         <span>{data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements</span>
                       {data.fields.length>0 && <button data-help="Download inputs, model checks, mesh quality, observables, available balance checks and refinement history." onClick={async()=>{
@@ -316,8 +377,8 @@ export function Inspector({
                       </div>
                       {assessment && <div className="verify-details">
                         <details className="quality-summary">
-                          <summary>Numerical checks · {assessment.checks.filter(c=>!c.pass).length} to review</summary>
-                          {assessment.guidance.slice(1).map(text=><p key={text}>{text}</p>)}
+                          <summary>Check details</summary>
+                          {assessment.guidance.map(text=><p key={text}>{text}</p>)}
                           {assessment.checks.map(check=><div className="verify-row" key={check.label} data-state={check.pass?"pass":"fail"}>
                             <span>{check.label}</span><b>{check.value}</b><span>{check.pass?"Pass":"Review"}</span>
                           </div>)}
@@ -328,7 +389,9 @@ export function Inspector({
                             "Residual ≤ 10⁻⁶. Balance error ≤ 1%. Prescribed temperature or potential within 10⁻⁸ K or V. Network defects ≤ 0.001."}</details>
                           <small>Mesh change measures sensitivity. It does not bound the error.</small>
                         </details>
-                        <RunEvidence key={runId} data={data}/>
+                        <details><summary>Reference and solver data</summary>
+                          <RunEvidence key={runId} data={data} model={inspected}/>
+                        </details>
                       </div>}
                       <details className="verify-raw"><summary>Solver details and measurements</summary>
                       {"ports" in data && data.ports && model.format === 3 && (
@@ -471,6 +534,11 @@ export function Inspector({
                           <img alt={"Panel "+(i+1)} src={panel.image} width={66}/>
                           <div><input aria-label={"Panel "+(i+1)+" title"} value={panel.title} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,title:e.target.value}:v))}/>
                           <input aria-label={"Panel "+(i+1)+" legend"} placeholder="Legend" value={panel.legend} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,legend:e.target.value}:v))}/></div>
+                          {i>0 && <button aria-label={"Move panel "+(i+1)+" earlier"} onClick={()=>{
+                            const next=panels.slice();
+                            [next[i-1],next[i]]=[next[i],next[i-1]];
+                            compose(next);
+                          }}>↑</button>}
                           <button aria-label={"Remove panel "+(i+1)} onClick={()=>compose(panels.filter((_,j)=>j!==i))}><Trash2/></button>
                         </div>)}
                         <button disabled={panels.length>=6} onClick={async()=>{
@@ -530,6 +598,11 @@ export function Inspector({
                           </select>
                         </label>
                       )}
+                      <div className="spread" role="group" aria-label="Figure presets">
+                        <button title="2400 px, 24 px text, transparent background" onClick={()=>{size(2400);resize(24);clear(true)}}>Paper</button>
+                        <button title="1920 px, 36 px text, solid background" onClick={()=>{size(1920);resize(36);clear(false)}}>Slides</button>
+                        <button title="3840 px, 36 px text, solid background" onClick={()=>{size(3840);resize(36);clear(false)}}>4K</button>
+                      </div>
                       <label data-help="Use a transparent background for SVG and PNG figures.">
                         Transparent background<input type="checkbox" checked={transparent} onChange={event=>clear(event.target.checked)}/>
                       </label>
@@ -580,13 +653,13 @@ export function Inspector({
               {error && <p role="alert">{error}</p>}
             </fieldset>
           </section>
-        </Modal>
+        </InspectorSurface>
       )}
     </>
   );
 }
 
 function RunStatus({entry}:{entry:Props["history"][number]}){
-  const status=useMemo(()=>auditRun(entry.data,checks(entry.project,entry.data).filter(w=>!w.refinement && w.severity!=="Tip").length,entry.project.format===2?entry.project.workbench:undefined).status,[entry]);
+  const status=useMemo(()=>auditRun(entry.data,checks(entry.project,entry.data),entry.project.format===2?entry.project.workbench:undefined).displayStatus,[entry]);
   return <small className="verification-state" data-status={status}>{verdict(status)}</small>;
 }

@@ -1,21 +1,388 @@
-.wave-plot {overflow:hidden;background:#0b1019;color:#e5f1ff}
-.wave-plot canvas {position:absolute;inset:0;display:block}
-.wave-key {position:absolute;z-index:1;display:flex;gap:4px;left:14px;bottom:14px;flex-direction:column;align-items:start;pointer-events:none;max-width:95%;font-size:12px;font-variant-numeric:tabular-nums}
-.wave-key div {background:#101927dc;display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:5px}
-.wave-key span {display:flex;align-items:center;gap:4px}
-.wave-key .flux-label {display:inline}
-.wave-key i {width:11px;height:11px;border-radius:50%}
-.wave-key b {width:86px;height:7px;border-radius:4px}
-.wave-cycle {display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
-.wave-cycle input[type=range] {margin-left:auto;width:54%;min-width:0}
-.wave-cycle button svg {width:14px;height:14px}
-body :is(#viewport,.float-host) .studio-results-bar[data-wavefield] .plot-trigger {display:none}
-.wave-controls .wave-modes {display:flex;width:100%;flex-wrap:wrap}
-.wave-controls .wave-modes button {flex:1;padding-inline:4px;white-space:nowrap;font-size:12px}
-.wave-plot {container-type:inline-size}
-@container (max-width: 400px) {
-  .wave-key {left:6px;max-width:calc(100% - 12px);font-size:10px;bottom:7px}
-  .wave-key div {padding:4px;gap:4px;flex-wrap:wrap}
-  .wave-key b {width:40px}
-  .wave-key i {width:7px;height:7px}
+.wave-plot {
+  overflow: hidden;
+  background: #0b1019;
+  color: #e5f1ff;
 }
+.wave-plot canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.wave-key {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  left: 14px;
+  bottom: 14px;
+  flex-direction: column;
+  align-items: start;
+  pointer-events: none;
+  max-width: 95%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wave-key div {
+  background: #101927dc;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 5px;
+}
+.wave-key span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wave-key .flux-label {
+  display: inline;
+}
+.wave-key i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.wave-key b {
+  width: 86px;
+  height: 7px;
+  border-radius: 4px;
+}
+.wave-cycle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.wave-cycle input[type="range"] {
+  margin-left: auto;
+  width: 54%;
+  min-width: 0;
+}
+.wave-cycle button svg {
+  width: 14px;
+  height: 14px;
+}
+body :is(#viewport, .float-host) .studio-results-bar[data-wavefield] .plot-trigger {
+  display: none;
+}
+.wave-controls .wave-modes {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.wave-controls .wave-modes button {
+  flex: 1;
+  padding-inline: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.wave-plot {
+  container-type: inline-size;
+}
+@container (max-width: 400px) {
+  .wave-key {
+    left: 6px;
+    max-width: calc(100% - 12px);
+    font-size: 10px;
+    bottom: 7px;
+  }
+  .wave-key div {
+    padding: 4px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .wave-key b {
+    width: 40px;
+  }
+  .wave-key i {
+    width: 7px;
+    height: 7px;
+  }
+}
+.wave-extra {
+  font-size: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.wave-extra summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 3px 0;
+}
+.wave-extra[open] > * + * {
+  margin-top: 7px;
+}
+.wave-extra input {
+  min-width: 0;
+  max-width: 52%;
+}
+.wave-key .wave-scale {
+  display: grid;
+  gap: 2px;
+  width: 112px;
+}
+.wave-scale svg,
+.wave-scale b {
+  display: block;
+  width: 100%;
+}
+.wave-plot .optical-profile {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  height: var(--probe-size);
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  padding: 6px 10px;
+}
+.wave-plot .probe-chart {
+  height: max(160px, calc(100% - 102px));
+  position: relative;
+}
+.wave-plot:has(.optical-profile) .wave-key {
+  bottom: calc(var(--probe-size) + 10px);
+}
+.optical-scene {
+  position: absolute;
+  inset: 0;
+}
+.wave-plot:has(.optical-profile) .optical-scene {
+  bottom: var(--probe-size);
+}
+dialog.far-dialog {
+  width: min(720px, 94vw);
+  padding: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.far-dialog::backdrop {
+  background: #080e1a98;
+}
+.far-dialog .far-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.far-dialog .far-actions b {
+  margin-right: auto;
+}
+.far-dialog canvas {
+  display: block;
+}
+
+.wave-tools {
+  position: absolute;
+  top: 58px;
+  right: 12px;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+}
+.wave-toolbar,
+.wave-menu {
+  background: #121c2ded;
+  border: 1px solid #35445c;
+  box-shadow: 0 6px 20px #0003;
+  border-radius: 10px;
+  padding: 4px;
+  color: #e5edfc;
+  font-size: 12px;
+}
+.wave-toolbar {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  overflow: auto;
+}
+.wave-tools button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.wave-tools button:hover,
+.wave-tools button[aria-pressed="true"] {
+  background: #354155;
+  color: #ffbe7a;
+}
+.wave-menu {
+  width: 218px;
+  max-width: 100%;
+  padding: 12px;
+  display: grid;
+  gap: 9px;
+  overflow: auto;
+  max-height: 50vh;
+}
+.wave-menu input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+.wave-menu .check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+}
+.wave-menu small {
+  color: #bdcbe2;
+  font-size: 11px;
+}
+.wave-head,
+.probe-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wave-head {
+  justify-content: space-between;
+}
+.probe-summary {
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0 6px;
+}
+.probe-summary select {
+  font-size: 12px;
+  width: auto;
+  min-width: 0;
+  max-width: 155px;
+}
+.probe-resizer {
+  position: absolute;
+  bottom: calc(var(--probe-size) - 5px);
+  height: 10px;
+  width: 100%;
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 6;
+}
+.probe-resizer:after {
+  content: "";
+  display: block;
+  width: 60px;
+  height: 4px;
+  border-radius: 3px;
+  margin: 3px auto;
+  background: #8391a9;
+}
+.probe-resizer:hover:after,
+.probe-resizer:focus:after {
+  background: #ffa850;
+}
+@container (max-width:540px) {
+  .wave-tools {
+    top: 48px;
+    right: 6px;
+  }
+  .wave-tools button {
+    padding: 3px 5px;
+    font-size: 11px;
+  }
+  .wave-menu {
+    max-height: 32vh;
+  }
+  .wave-key {
+    font-size: 10px;
+  }
+}
+@media (min-width: 901px) {
+  .float-host .plots3:not(.twin) .wave-plot:not(:fullscreen) {
+    --wave-reserve: var(--reserve, 0px);
+  }
+  .float-host :fullscreen .wave-plot {
+    --wave-reserve: 0px !important;
+  }
+  .wave-plot .wave-tools {
+    right: calc(var(--wave-reserve, 0px) + 12px);
+    max-width: calc(100% - var(--wave-reserve, 0px) - 24px);
+  }
+  .wave-plot .optical-profile {
+    right: var(--wave-reserve, 0px);
+  }
+  .wave-plot .probe-resizer {
+    width: calc(100% - var(--wave-reserve, 0px));
+  }
+}
+.wave-tools {
+  pointer-events: none;
+}
+.wave-tools > * {
+  pointer-events: auto;
+}
+.wave-toolbar, .wave-menu {
+  margin-right: 92px;
+}
+@container (max-width:1050px) {
+  .wave-tools,
+  .wave-plot .wave-tools {
+    right: auto;
+    left: 12px;
+    top: 106px;
+    justify-items: start;
+  }
+  .wave-toolbar, .wave-menu {
+    margin-right: 0;
+  }
+}
+
+.wave-head input[type="color"] {
+  width: 32px;
+  height: 24px;
+  padding: 1px;
+  border-radius: 4px;
+  cursor: pointer;
+  background: #293448;
+  border: 1px solid #536480;
+}
+.probe-summary button {
+  font-size: 11px;
+  min-height: 24px;
+  padding: 2px 6px;
+}
+
+.wave-opacity-values {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+.wave-opacity-values label {display:grid;gap:3px;font-size:11px;color:#bdcbe2}
+.wave-opacity-values input[type="number"] {
+  width:100%;min-width:0;padding:4px;
+  color:#e5edfc;background:#101724;border:1px solid #536480;border-radius:4px;
+  font-variant-numeric:tabular-nums;
+}
+
+.wave-controls .wave-preset {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.wave-preset span { float: right; color: var(--blue); font-size: 11px; }
+.wave-preset small { color: var(--mute); line-height: 1.4; }
+.wave-preset-picker { display: flex; gap: 6px; }
+.wave-controls .wave-preset .wave-preset-picker select {
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 32px;
+  padding-inline: 8px;
+}
+.wave-preset-picker button { display: grid; place-items: center; width: 32px; border: 1px solid var(--line); }
+.wave-preset-picker button:disabled { opacity: .4; }

@@ -12,7 +12,7 @@ permissions:
 jobs:
   wheels:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 185
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,11 +23,13 @@ jobs:
           VERSIONS: ${{ inputs.versions }}
         run: |
           engine=$(python -c 'import tomllib; print(next(dep for dep in tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"] if dep.startswith("OptiFEM>")))')
+          minimum=${engine#OptiFEM>=}
+          engine="OptiFEM==${minimum%%,*}"
           # A coordinated engine publication can still be building when Studio lands.
           for version in $VERSIONS; do
             until python -m pip install --dry-run --ignore-installed --no-deps --only-binary=:all: --no-cache-dir --python-version "$version" "$engine"; do
-              if (( SECONDS >= 2700 )); then
-                echo "::error::No matching wheel for $engine on Python $version after 45 minutes"
+              if (( SECONDS >= 10800 )); then
+                echo "::error::No matching wheel for $engine on Python $version after 3 hours"
                 exit 1
               fi
               sleep 60

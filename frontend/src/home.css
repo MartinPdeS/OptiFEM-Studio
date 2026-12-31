@@ -488,7 +488,10 @@
 }
 
 .showcases { margin-top: 24px; }
-.showcases h2 { font-size: 16px; margin: 0 0 10px; }
+.showcase-title { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; margin-bottom:10px; gap:8px; }
+.showcases h2 { font-size: 16px; margin: 0; }
+.showcase-title button { font-size:13px; color:var(--accent); background:transparent; border:none; padding:4px 0; }
+.showcase-title button:hover { text-decoration:underline; }
 .showcase-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(200px, 1fr));

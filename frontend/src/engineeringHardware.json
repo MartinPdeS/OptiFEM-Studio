@@ -1,0 +1,281 @@
+{
+  "regen": {
+    "title": "Regeneratively cooled rocket nozzle",
+    "faces": {
+      "z_max": "24 coolant passages"
+    },
+    "cells": [
+      68455,
+      81507,
+      96145,
+      111239,
+      127127
+    ],
+    "eye": [
+      0.75,
+      1.9,
+      -0.85
+    ],
+    "up": "z",
+    "cooling": {
+      "source": "Throat liner",
+      "layers": [
+        [
+          37687,
+          11847375
+        ],
+        [
+          4429,
+          13530946
+        ]
+      ]
+    }
+  },
+  "fanjet": {
+    "title": "Cutaway turbofan engine",
+    "faces": {
+      "z_max": "Shaft bore"
+    },
+    "cells": [
+      112180,
+      123947,
+      139333,
+      156581,
+      178192
+    ],
+    "eye": [
+      0.38,
+      -1.7,
+      -0.85
+    ],
+    "up": "x",
+    "cooling": {
+      "source": "Combustor liner",
+      "layers": [
+        [
+          50528,
+          11847375
+        ],
+        [
+          2076,
+          13530946
+        ]
+      ]
+    }
+  },
+  "vblock": {
+    "title": "Formula V6 engine block",
+    "faces": {
+      "z_max": "Sump flange"
+    },
+    "cells": [
+      26676,
+      38837,
+      54614,
+      70608,
+      86920
+    ],
+    "eye": [
+      0.82,
+      -1.3,
+      2.4
+    ],
+    "up": "z",
+    "cooling": {
+      "source": "Cylinder banks",
+      "layers": [
+        [
+          5559,
+          11847375
+        ],
+        [
+          7891,
+          13530946
+        ]
+      ]
+    }
+  },
+  "lattice": {
+    "title": "Gyroid heat exchanger core",
+    "faces": {
+      "z_max": "Lower rim"
+    },
+    "cells": [
+      38985,
+      54167,
+      71415,
+      89597,
+      106921
+    ],
+    "eye": [
+      1.2,
+      -1.65,
+      1.12
+    ],
+    "up": "z",
+    "cooling": {
+      "source": "Upper layer",
+      "layers": [
+        [
+          23772,
+          11847375
+        ],
+        [
+          3230,
+          13530946
+        ]
+      ]
+    }
+  },
+  "blisk": {
+    "title": "Swept turbine blisk",
+    "faces": {
+      "y_min": "Shaft bore",
+      "z_min": "Blade tips"
+    },
+    "cells": [
+      23918,
+      28958,
+      42728,
+      57735,
+      73149
+    ],
+    "eye": [
+      0.85,
+      -1.32,
+      2.1
+    ],
+    "up": "z"
+  },
+  "hbm": {
+    "title": "AI accelerator with stacked HBM",
+    "faces": {
+      "z_max": "Package underside"
+    },
+    "cells": [
+      17907,
+      25793,
+      38447,
+      51413,
+      64053
+    ],
+    "eye": [
+      0.84,
+      -1.6,
+      1.6
+    ],
+    "up": "z",
+    "cooling": {
+      "source": "Compute die",
+      "layers": [
+        [
+          2966,
+          2713691
+        ],
+        [
+          2617,
+          11573092
+        ],
+        [
+          557,
+          5406640
+        ],
+        [
+          2082,
+          6579845
+        ]
+      ]
+    }
+  },
+  "manipulator": {
+    "title": "Industrial robot under payload",
+    "faces": {
+      "y_min": "Pedestal",
+      "z_min": "Gripper tips"
+    },
+    "cells": [
+      21775,
+      26386,
+      38165,
+      51574,
+      65100
+    ],
+    "eye": [
+      0.67,
+      -1.74,
+      0.56
+    ],
+    "up": "z"
+  },
+  "runner": {
+    "title": "Francis turbine runner",
+    "faces": {
+      "y_min": "Shaft bore",
+      "z_min": "Vane midspans"
+    },
+    "cells": [
+      21253,
+      26100,
+      38438,
+      52266,
+      66377
+    ],
+    "eye": [
+      0.62,
+      -1.4,
+      -1.44
+    ],
+    "up": "z"
+  },
+  "feedhorn": {
+    "title": "Corrugated feed horn thermal drift",
+    "faces": {
+      "y_min": "Cooled flange"
+    },
+    "cells": [
+      13027,
+      21007,
+      32477,
+      45101,
+      56918
+    ],
+    "eye": [
+      0.78,
+      -1.5,
+      1.53
+    ],
+    "up": "z"
+  },
+  "divertor": {
+    "title": "Tokamak divertor cassette",
+    "faces": {
+      "z_max": "Coolant bores"
+    },
+    "cells": [
+      22155,
+      34325,
+      47355,
+      62208,
+      77033
+    ],
+    "eye": [
+      0.94,
+      -1.55,
+      1.22
+    ],
+    "up": "z",
+    "cooling": {
+      "source": "Armour caps",
+      "layers": [
+        [
+          12027,
+          11847375
+        ],
+        [
+          3241,
+          13530946
+        ]
+      ]
+    }
+  }
+}

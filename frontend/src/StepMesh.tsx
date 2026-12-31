@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import { StepPreflight, type Preflight } from "./StepPreflight";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {downloadBlob} from "./archive";
@@ -94,9 +95,9 @@ function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
   return <>
     <canvas aria-label="STEP surface triangles" width="960" height="460" ref={ref}/>
     {field && <>
-      <small className="step-scale">{numeric(lo,6)} {unit} <i/> {numeric(hi,6)} {unit}</small>
+      <small className="step-scale">{formatQuantity(lo,unit,6)} <i/> {formatQuantity(hi,unit,6)}</small>
       <NumberBox label="Probe node" integer min={1} max={field.length} value={node} onChange={pick}/>
-      <small>Node {node} · {numeric(field[node-1],8)} {unit} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
+      <small>Node {node} · {formatQuantity(field[node-1],unit,8)} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
     </>}
     <label>View<select disabled={!!mesh.solution?.part} aria-label="Show STEP solid" value={focus} onChange={e=>select(+e.target.value)}>
       <option value="0">All solids</option>
@@ -169,6 +170,9 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
   const [ports,selectPorts]=useState<number[]>([]);
   const [part,region]=useState(1),[inlet,drive]=useState("x_min"),[outlet,exit]=useState("x_max");
   const [density,rho]=useState(1000),[viscosity,mu]=useState(.001),[speed,velocity]=useState(.001);
+  const [young,setYoung]=useState(210),[poisson,setPoisson]=useState(.3),[traction,setTraction]=useState(1);
+  const [frequency,setFrequency]=useState(1000),[loss,setLoss]=useState(.01),[order,setOrder]=useState(1);
+  const [massDensity,setMassDensity]=useState(7800);
   const patches=mesh?.patches??[];
   const selected=ports.map(i=>patches[i]).filter(Boolean);
   function invalidateMesh(){
@@ -187,7 +191,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       }):[];
       controller.current=new AbortController();
       const physics=solve?(analysis==="ports"?{kind:analysis,faces:selected,wavelength,index,mode}:
-        {kind:analysis,part,inlet,outlet,speed,viscosity,density}):undefined;
+        analysis==="flow"?{kind:analysis,part,inlet,outlet,speed,viscosity,density}:
+        {kind:analysis,part,inlet,outlet,young,poisson,traction,frequency,loss,mode:order,density:massDensity}):undefined;
       const response=await fetch(heat?"/api/cad/heat-step":"/api/cad/mesh-step", {method:"POST",body:file,signal:controller.current.signal,
         headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,analysis:physics,thermal:heat?thermal:undefined})}});
       const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
@@ -241,7 +246,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
           </>}
         </div>
       </details>
-      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {numeric(spacing*250,6)} nm under local sizing and verification.</small>}
+      {!validWitness && <small role="alert">Enter a positive CAD error allowance below {formatQuantity(spacing*250,"nm",6)} under local sizing and verification.</small>}
       {unsafeGap && <small role="alert">This gap target is below 1/32 of the spacing. Use at most {gapLimit} gap intervals or decrease spacing.</small>}
       {preflight && <StepPreflight report={preflight} spacing={spacing} bonds={bonds} apply={value=>{
         pairs(value);invalidateMesh();
@@ -277,8 +282,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
     {result && <strong role="status">{result.status}</strong>}
     {history.map((row,i)=><section key={i} className="step-level">
       <b>{i+1} · {numeric(row.resistance,7)} K/W{row.change!==null && " · Δ "+numeric(row.change,4)+"%"}</b>
-      <small>{row.cells} cells · {row.nodes} nodes · {numeric(row.spacing,4)} µm · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
-      {row.bound!==null && <small>Trimmed face bound {numeric(row.bound,5)} nm</small>}
+      <small>{row.cells} cells · {row.nodes} nodes · {formatQuantity(row.spacing,"µm",4)} · {row.curvature} seg/circle · {row.passes} fit {row.passes===1?"pass":"passes"}</small>
+      {row.bound!==null && <small>Trimmed face bound {formatQuantity(row.bound,"nm",5)}</small>}
       <small>Min mean ratio {numeric(row.minimum,3)} · Worst area or volume error {numeric(row.geometry,3)}%</small>
     </section>)}
     {result && <>
@@ -291,7 +296,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       {mesh.attempts.length>1 && <section className="step-level" aria-label="Geometry fit history">
         <b>Geometry fit · {mesh.attempts.length} passes</b>
         {mesh.attempts.map((a,i)=><small key={i}>
-          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {numeric(a.spacing,5)} µm · {a.curvature} seg/circle · {a.cells} cells<br/>
+          {i+1} · {i+1===mesh.attempts.length?"Accepted":"Retry"} · {formatQuantity(a.spacing,"µm",5)} · {a.curvature} seg/circle · {a.cells} cells<br/>
           {numeric(a.geometry,4)}% worst area or volume error · {a.bound===null ? numeric(a.deviation,5)+" nm sampled" : numeric(a.bound,6)+" nm bound"}
         </small>)}
       </section>}
@@ -301,6 +306,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
         onChangeCapture={()=>{if(mesh.solution)show({...mesh,solution:undefined});fail("")}}>
         <label>Physics on STEP mesh<select aria-label="STEP physics" value={analysis} onChange={e=>selectAnalysis(e.target.value)}>
           <option value="ports">Guided ports</option><option value="flow">Fluid volume</option>
+          <option value="static">Static load</option><option value="modes">Vibration modes</option>
+          <option value="harmonic">Harmonic response</option>
         </select></label>
         {analysis==="ports"?<>
           <small>Select planar apertures in launch order. Orange launches 1 W. Centers in µm and areas in µm². The other walls are conducting. Use uniform lossless leads.</small>
@@ -319,18 +326,29 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
           <NumberBox label="Launch mode" min={1} integer value={mode} onChange={launch}/>
           {mesh.cells.length>6000&&<small>Use at most 6,000 tetrahedra for guided ports.</small>}
         </>:<>
-          <small>Select the closed solid representing the fluid. The inlet and outlet must lie on its bounding planes. The remaining walls have no slip.</small>
-          <label>Fluid volume<select value={part} onChange={e=>region(+e.target.value)}>
+          <small>{analysis==="flow"?"Use planar inlet and outlet faces. Remaining walls have no slip.":
+            "One isolated solid. Clamp and normal loads use flat faces on its bounding planes. Other faces are free."}</small>
+          <label>{analysis==="flow"?"Fluid volume":"Solid body"}<select value={part} onChange={e=>region(+e.target.value)}>
             {mesh.parts.map((_,i)=><option key={i} value={i+1}>Solid {i+1}</option>)}
           </select></label>
-          {["Inlet","Outlet"].map((item,i)=><label key={item}>{item}<select aria-label={"STEP "+item} value={i?outlet:inlet}
+          {(analysis==="flow"?["Inlet","Outlet"]:analysis==="modes"?["Clamp"]:["Clamp","Loaded face"]).map((item,i)=><label key={item}>{item}<select aria-label={"STEP "+item} value={i?outlet:inlet}
             onChange={e=>(i?exit:drive)(e.target.value)}>{Object.entries(planes).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>)}
-          <NumberBox label="Inlet speed" unit="m/s" min={1e-10} value={speed} onChange={velocity}/>
+          {analysis==="flow"?<><NumberBox label="Inlet speed" unit="m/s" min={1e-10} value={speed} onChange={velocity}/>
           <NumberBox label="Density" unit="kg/m³" min={1e-9} value={density} onChange={rho}/>
-          <NumberBox label="Dynamic viscosity" unit="Pa·s" min={1e-10} value={viscosity} onChange={mu}/>
+          <NumberBox label="Dynamic viscosity" unit="Pa·s" min={1e-10} value={viscosity} onChange={mu}/></>:<>
+            <NumberBox label="Young’s modulus" unit="GPa" min={1e-6} value={young} onChange={setYoung}/>
+            <NumberBox label="Poisson ratio" min={-.99} max={.499} value={poisson} onChange={setPoisson}/>
+            {analysis!=="static"&&<NumberBox label="Solid density" unit="kg/m³" min={1e-9} value={massDensity} onChange={setMassDensity}/>}
+            {analysis==="modes"?<NumberBox label="Mode number" integer min={1} max={8} value={order} onChange={setOrder}/>:
+              <NumberBox label="Normal traction" unit="MPa" value={traction} onChange={setTraction}/>}
+            {analysis==="harmonic"&&<>
+              <NumberBox label="Frequency" unit="Hz" min={1e-6} value={frequency} onChange={setFrequency}/>
+              <NumberBox label="Loss factor" min={1e-8} max={1} value={loss} onChange={setLoss}/>
+            </>}
+          </>}
         </>}
-        <button disabled={analysis==="ports"?selected.length<2||mesh.cells.length>6000:inlet===outlet} onClick={()=>generate(true)}>
-          {analysis==="ports"?"Solve STEP ports":"Solve STEP flow"}</button>
+        <button disabled={analysis==="ports"?selected.length<2||mesh.cells.length>6000:analysis!=="modes"&&inlet===outlet} onClick={()=>generate(true)}>
+          {analysis==="ports"?"Solve STEP ports":analysis==="flow"?"Solve STEP flow":"Solve STEP solid"}</button>
         {mesh.solution&&<>
           <strong>{mesh.solution.name} ({mesh.solution.unit})</strong>
           {mesh.solution.metrics.map(([name,v])=><div key={name} className="metric">{name}<b>{numeric(v,6)}</b></div>)}
@@ -341,11 +359,11 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       {!heat&&mesh.cells.length>12000&&<small>Use at most 12,000 tetrahedra for STEP flow or 6,000 for guided ports.</small>}
       <div className="metric">Minimum mean ratio<b>{numeric(mesh.minimum,4)}</b></div>
       {mesh.parts.map((p,i)=><section key={i}>
-        <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {numeric(p.volume,6)} µm³
-        <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {numeric(p.deviation,3)} nm</small>
-        {p.bound!==null && <><br/><small>Trimmed face bound {numeric(p.bound,6)} nm · Limit {numeric(mesh.limit,6)} nm · Assumed CAD error ≤ {numeric(fit.witness,6)} nm</small></>}
+        <b style={{color:color(i)}}>{i+1} · {materials[i]}</b> · {p.cells} cells · {formatQuantity(p.volume,"µm³",6)}
+        <br/><small>Volume error {numeric(p.error,3)}% · Worst face area error {numeric(p.areaError,3)}% · Sampled deviation {formatQuantity(p.deviation,"nm",3)}</small>
+        {p.bound!==null && <><br/><small>Trimmed face bound {formatQuantity(p.bound,"nm",6)} · Limit {formatQuantity(mesh.limit,"nm",6)} · Assumed CAD error ≤ {formatQuantity(fit.witness,"nm",6)}</small></>}
       </section>)}
-      {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {numeric(area,5)} µm²</small>)}
+      {mesh.contacts.map(([a,b,area])=><small key={a+"-"+b}>Bond {a}–{b} · {formatQuantity(area,"µm²",5)}</small>)}
       {result && <button onClick={()=>saveHistory(result.history)}>Download convergence CSV</button>}
       <button className="primary" onClick={()=>save(mesh,materials)}>Download Gmsh mesh</button>
       <small>MSH 2.2 · metres · {result && "nodal temperature (K) · "} linear tetrahedra with named material groups. No property values or boundary conditions.</small>

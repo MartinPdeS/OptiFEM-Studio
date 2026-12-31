@@ -27,7 +27,7 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   for(const [label,check] of Object.entries(physical??{})){
     const {value,limit,unit,step,locationUm}=check;
     const where=locationUm?" · ("+locationUm.map(x=>+x.toPrecision(4)).join(", ")+") µm":"";
-    checks.push({label,value:value.toPrecision(3)+" / "+limit+" "+unit+(value>limit?(step?" · step "+step:"")+where:""),
+    checks.push({label,value:value.toPrecision(3)+" / "+limit+(unit?" "+unit:"")+(value>limit?(step?" · step "+step:"")+where:""),
       pass:Number.isFinite(value)&&value>=0&&value<=limit});
   }
   const relative=data.metrics.find(([name])=>name==="Relative residual");
@@ -80,14 +80,17 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   const ports="volumes" in data && (data.ports || data.modal);
   const fixedValues=!!(data.scaledResidual && Object.keys(data.scaledResidual).length) ||
     data.heatImbalance!==undefined || data.currentImbalance!==undefined || data.chargeImbalance!==undefined;
-  const timed=!!data.timeline || ("channel" in data && !!data.channel?.last);
+  const acousticMode = physical?.["Acoustic mode residual"];
+  const acousticDrive = physical?.["Acoustic pressure residual"];
+  const timed=!!data.timeline && !("harmonic" in data.timeline && data.timeline.harmonic) || ("channel" in data && !!data.channel?.last);
   const missing = [
-    !residuals.length && "solver residual",
+    !residuals.length && !acousticMode && !acousticDrive && "solver residual",
     fixedValues && !boundaries.length && "boundary values",
-    !network && (!eigenmode || fixedValues) && !physical?.["Transient heat balance"] && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
+    !network && !acousticMode && !physical?.["Acoustic energy imbalance"] && (!eigenmode || fixedValues) && !physical?.["Transient heat balance"] && !balances.some(([,v])=>v!==undefined) && (ports?"port power balance":"balance"),
     timed && !time && "time step comparison",
   ].filter((value): value is string => !!value);
-  const status=failed?"Review":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
+  const insufficient = !!study && !study.passed && study.history.length<3;
+  const status=failed?"Review":insufficient?"Inconclusive":study&&(!study.passed||!supported)?"Refine":!study?"Mesh unchecked":missing.length?"Partial":"Passed";
   const mesh = !study ? "No refinement study" : study.passed && !supported ? "Insufficient evidence for the saved mesh target"
     : study.quantity+" · "+(change==null?study.reason:Number(change.toPrecision(3))+"% change · "+study.reason);
   if(study)checks.push({label:"Refinement · "+study.quantity,value:study.reason,pass:!!study.passed && supported});
@@ -105,14 +108,22 @@ export function assessSolution(data:Result|VolumeResult,findings=0,plan?:Project
   for (const check of checks) {
     if (check.pass) continue;
     if(check.label.startsWith("Refinement ·")){
+      if (insufficient && study) {
+        const reading = change == null ? "No mesh comparison was possible."
+          : "The only change was "+Number(change.toPrecision(3))+"%.";
+        guidance.add(reading+" Two consecutive changes at or below "+study.tolerance+"% are required.");
+        continue;
+      }
       guidance.add(study?.reason==="Increase time steps" || study?.reason==="Time check exceeds budget"
         ? "Increase the time step count in Solver and repeat the spatial check."
+        : study?.reason?.startsWith("Finest supplied") ? "The last two changes were "+last.map(row=>row.change==null?"unavailable":Number(row.change.toPrecision(3))+"%").join(" and ")+". Both must be at or below "+study.tolerance+"%. No finer mesh is supplied."
         : study?.reason==="Level limit reached" ? "Increase Maximum meshes in Mesh and repeat the study. Two consecutive changes must meet the "+study.tolerance+"% target."
         : "Review the last changes. Refine the smallest features in Mesh and repeat the check for the same quantity.");
       continue;
     }
     if(check.label==="Time step comparison")continue;
     if (check.label==="Transient heat balance") guidance.add("Compare the change in stored heat with source and sink power. Check the time step and temperature feedback.");
+    else if (check.label.startsWith("Acoustic ")) guidance.add("Check the drive frequency and damping, then refine gaps around the rigid walls.");
     else if (physical?.[check.label] && check.label.startsWith("Temperature ")) guidance.add("Inspect the indicated step and location. Compare lumped heat capacity and refine near the source and sink.");
     else if (physical?.[check.label]) guidance.add("Inspect electrode contacts and refine the mesh at material interfaces. Compare potential bounds and the terminal and volume integrals.");
     else if (check.label==="Minimum tangent stiffness") guidance.add("A nonpositive stiffness was sampled. Inspect the load path and supports before assuming stable equilibrium.");

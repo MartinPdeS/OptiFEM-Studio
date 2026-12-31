@@ -1,0 +1,10 @@
+{
+  "inputs": "0813a3e4cf6852d83a0db8dfcdbc008ad9a978ab1e38470ab0d4ece69db58a7d",
+  "motion": "deformation",
+  "images": {
+    "thumbnail.webp": "98b1f26f3d5397f44d541391602c979f0cf9ffd4aacd9022f82dceb77d626bbb",
+    "time.webp": "a25476c65c911a4ef8b70820a90f711c6c920d03316fa2f38961e451ed59e1b6",
+    "geometry.webp": "c9b273dd5f0a996e52401bae4b8eff98c6404998bad672d8b9a556e18780a5ff",
+    "mesh.webp": "80dbf24cb0885076848b32eb69c72000da92fc9f6b90f1252da913c3c689a5c3"
+  }
+}

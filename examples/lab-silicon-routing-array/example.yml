@@ -1,0 +1,289 @@
+schema_version: 2
+catalog_order: 345
+new: true
+name: Silicon routing array
+category: Photonics
+description: Engineering showcase · Inspect the supermode of a rib bus and unequal
+  branch guides in cross section.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode 1 · |E|²
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.14
+      field: Mode 1 · |E|²
+      display: Map
+      palette: Inferno
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode 1 · |E|²
+  metrics:
+  - name: Mode 1 Re(neff)
+    expected: 2.335718405705245
+    tolerance: 0.02335718405705245
+thumbnail_motion: rotate
+model:
+  project_format_version: 2
+  name: Silicon routing array
+  width_micrometers: 6
+  height_micrometers: 3
+  background_material:
+    refractive_index: 1.444
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: rectangle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 0.54
+    height_micrometers: 0.24
+    points: []
+    operation: layer
+    name: Center
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: -0.65
+    center_y_micrometers: -0.065
+    width_micrometers: 0.41
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib -1.0
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: -1.26
+    center_y_micrometers: -0.065
+    width_micrometers: 0.435
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib -1.1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: -1.87
+    center_y_micrometers: -0.065
+    width_micrometers: 0.46
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib -1.2
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: -2.48
+    center_y_micrometers: -0.065
+    width_micrometers: 0.485
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib -1.3
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: 0.65
+    center_y_micrometers: 0.065
+    width_micrometers: 0.41
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib 1.0
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: 1.26
+    center_y_micrometers: 0.065
+    width_micrometers: 0.435
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib 1.1
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: 1.87
+    center_y_micrometers: 0.065
+    width_micrometers: 0.46
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib 1.2
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: rectangle
+    center_x_micrometers: 2.48
+    center_y_micrometers: 0.065
+    width_micrometers: 0.485
+    height_micrometers: 0.21
+    points: []
+    operation: layer
+    name: Rib 1.3
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    optical: true
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 24
+    order: 2
+    count: 2
+    target: 2.36
+    wavelength_micrometers: 1550
+studies:
+- id: lab-silicon-routing-array
+  hint: Follow both modal indices. A change in eigenvalue order can exchange the plotted
+    mode.
+  order: 345
+  plan:
+    version: 1
+    title: Silicon routing array · Wavelength
+    method: Sweep
+    axes:
+    - key: Wavelength
+      low: 1350
+      high: 1620
+      count: 8
+      spacing: Linear
+    metric: Mode 1 Re(neff)
+    monitors:
+    - Mode 2 Re(neff)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Wavelength
+      y: Mode 1 Re(neff)
+      widget: Model
+    - kind: Line
+      x: Wavelength
+      y: Mode 1 Re(neff)
+    - kind: Line
+      x: Wavelength
+      y: Mode 1 Re(neff)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Mode 1 · |E|²
+        display: Slice
+        axis: 2
+        position: 0.5
+    - kind: Line
+      x: Wavelength
+      y: Mode 2 Re(neff)
+    layout: Grid
+refinement:
+  quantity: Mode 1 Re(neff)
+  levels:
+  - grid:
+    - 18
+    cells: 728
+    value: 2.3892710425253125
+  - grid:
+    - 24
+    cells: 1054
+    value: 2.335718405705245
+  - grid:
+    - 30
+    cells: 1482
+    value: 2.343413028818315

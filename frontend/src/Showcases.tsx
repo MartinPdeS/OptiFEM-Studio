@@ -57,11 +57,14 @@ type Showcase = (typeof showcases)[number];
 type Mesh = Result | VolumeResult;
 type Reading = Refinement["history"][number];
 
-export function Showcases({ open }: { open: (name: string, volume: boolean) => void }) {
+export function Showcases({ open, hardware }: { hardware: () => void; open: (name: string, volume: boolean) => void }) {
   const [selected, select] = useState<Showcase>();
   return (
     <section className="showcases" aria-label="Engineering showcases">
-      <h2>Engineering showcases</h2>
+      <div className="showcase-title">
+        <h2>Engineering showcases</h2>
+        <button onClick={hardware}>Explore real-world engineering →</button>
+      </div>
       <div className="showcase-strip">
         {showcases.map((item) => (
           <article key={item.name}>

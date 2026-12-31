@@ -1,3 +1,8 @@
+import { fittedDomain } from "./solid";
+import { ResultsDock } from "./ResultsPanel";
+import {hardwarePose} from "./hardware";
+import { motorcyclePose } from "./motorBike";
+import { samples as opticalSamples, projectField as opticalProjection } from "./results/electromagnetics";
 import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
 import { waveComponents, temReference } from "./waveLayers";
 import { fieldDefaults, viewportDefaults } from "../vendor/scientific-studio";
@@ -6,8 +11,7 @@ import { useStudioLight } from "../vendor/scientific-studio/components";
 import {SaveExample} from "./PersonalExamples";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
-import { modeLabel } from "./modeLabel";
-import {StudyEntry,useStudyBook} from "./StudyBuilder";
+import {StudyEntry,useStudyBook} from "./StudyEntry";
 import {useEM} from "./results/EMControls";
 import {Application,readApplication,type MiniApp} from "./experiment";
 import { useRunList, useSolverJob, useProbePlacement } from "./useSimulation";
@@ -45,7 +49,7 @@ import { regionStats, sliceIntegral, probeTriangle } from "./inspection";
 import { fieldRange, companionVector } from "./fieldScale";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import type { Crop } from "./tetra";
-import { Inspector, type InspectorPage } from "./inspector";
+import { Inspector, useVerificationDock, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
 import { Dock, useActivityQueue } from "./studies";
 import { StudioBar, useDesktop } from "./StudioBar";
@@ -191,7 +195,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [sweepQueue] = useState(()=>new SweepQueue<VolumeResult>());
   const sweepKey = useMemo(()=>JSON.stringify([draft,study]),[draft,study]);
   const [report, summary] = useState<string[]>(session?.report ?? []);
-  const [meshView, setMeshView] = useState(session?.meshView ?? "Full mesh");
+  const [meshView, setMeshView] = useState(session?.meshView ?? (draft.windTunnel ? "Object" : draft.items.length ? "Solids" : "Full mesh"));
+  const [revealPoor, setRevealPoor] = useState(false);
   const [quality, qualityMode] = useState(meshDisplay(session?.quality));
   const [manual, range] = useState(session?.manual ?? false),
     [low, lower] = useState(session?.low ?? 0),
@@ -217,6 +222,9 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const refTime = timeline && refTimeline ? Math.min(timeline.duration * frame / lastFrame, refTimeline.duration) : undefined;
   // Keep the mesh identity stable so time playback reuses surface and spatial indices.
   const result = run?.data ?? mesh;
+  useEffect(() => {
+    if (mode === "Mesh" && meshView === "Solids" && result && !result.labels.some(Boolean)) setMeshView("Full mesh");
+  }, [mode, meshView, result]);
   const earlierFrame = !!timeline && frame !== lastFrame;
   const trace = useMemo(()=>{
     if(!timeline || !run)return;
@@ -290,6 +298,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [options, configure] = useState<VolumeState["options"]>(
     session?.options ?? {
       ...fieldDefaults,
+      overlay: true,
       animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       arrows: 0,
       grid: viewportDefaults.grid,
@@ -300,7 +309,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       revision: 0,
     },
   );
-  const [rig] = useState(()=>new StudioCamera(options.camera, options.pose));
+  const [rig] = useState(()=>new StudioCamera(options.camera, options.pose ?? (draft.hardware ? hardwarePose(draft.hardware) : draft.windTunnel ? motorcyclePose : undefined)));
   useEffect(()=>rig.dispose,[rig]);
   const [left, toggleLeft] = usePanelState("3d",mode);
   const expanded = !left;
@@ -311,12 +320,16 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const preview = useRef<number | undefined>(undefined);
   const active = useSolverJob(),
     input = useRef<HTMLInputElement>(null);
+  const [derived,setDerived]=useState<{base:typeof activeField;field:import("./solid").Scalar}>();
+  const canDerive=!!activeField&&!reference&&!timeline&&!optics.field&&["Surface","Clip","Slice","Volume","Isosurface"].includes(view);
+  const calculated=canDerive && derived?.base===activeField?derived?.field:undefined;
   const sourceField = useMemo<import("./solid").Scalar|undefined>(()=>{
+    if(calculated)return calculated;
     const native = run?.data.fields[fieldIndex];
     const selected = optics.field && optics.field.name !== native?.name ? optics.field : native;
     if(!selected || !timeline || !earlierFrame) return selected;
     return {...selected,vectors:undefined,cellValues:undefined,values:timeline.samples[fieldIndex][frame]};
-  },[run,fieldIndex,timeline,earlierFrame,frame,optics.field]);
+  },[run,fieldIndex,timeline,earlierFrame,frame,optics.field,calculated]);
   const inspectorData = useMemo(() => {
     if (!result || !sourceField || sourceField === result.fields[fieldIndex]) return result;
     const fields = result.fields.map((item, index) => {
@@ -326,17 +339,27 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     });
     return { ...result, fields };
   }, [result, sourceField, fieldIndex, timeline, frame]);
-  const imaginary = !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
+  const imaginary = !optics.temporal && !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
     ? sourceField.imaginary ?? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
   const [cycling,cycle]=useState(false);
   const [trueScale,actual]=useState(false);
-  const motion=run?.data.displacementNm;
+  const pulse = run?.project.analysis?.kind==="impact" ? timeline : undefined;
+  const wall = run?.project.analysis?.kind==="modalWall" ? timeline : undefined;
+  const motion=useMemo(()=> {
+    if(wall?.samples[2] && earlierFrame)
+      return wall.samples[2][frame].map((z):Vec=>[0,0,z]);
+    const final=run?.data.displacementNm;
+    if(!pulse || pulse.samples.length<4 || !earlierFrame) return final;
+    const [,x,y,z]=pulse.samples;
+    return x[frame].map((v,i):Vec=>[v,y[frame][i],z[frame][i]]);
+  },[run,pulse,wall,earlierFrame,frame]);
   const amplification=useMemo(()=>{
-    const peak=motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
+    const wallPeak=wall?.ranges[2] && Math.max(...wall.ranges[2].map(Math.abs));
+    const peak=wallPeak ?? pulse?.ranges[0]?.[1] ?? motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
     if (!peak) return 1;
     const scale=defaultPlot(run?.project.name ?? "")?.deformation_scale;
     return scale ?? Math.max(1,0.12*Math.min(...p.size)*1000/peak);
-  },[motion,p.size,run]);
+  },[motion,p.size,run,pulse,wall]);
   useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
   useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
   const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
@@ -353,8 +376,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     return { ...other, vectors:undefined, cellValues:undefined, values };
   }, [run, reference, rawField, refTimeline, refTime,refIndex,optics.field,optics.previous]);
   const delta = useMemo(
-    () => (!pair && run && reference && rawField && referenceField ? difference(run, reference, rawField, relative, referenceField) : undefined),
-    [run, reference, rawField, referenceField, relative, pair],
+    () => (!pair && run && reference && rawField && referenceField ? difference(run, reference, rawField, relative, referenceField, options.comparison, options.floorPercent) : undefined),
+    [run, reference, rawField, referenceField, relative, pair, options.comparison, options.floorPercent],
   );
   const [bounds, setBounds] = useState<Crop | undefined>(session?.crop);
   const boxed = view === "Clip" && !!bounds;
@@ -432,10 +455,25 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const webgl = useMemo(() => !!document.createElement("canvas").getContext("webgl2"), []);
   const scattering = !p.equations && p.physics === "scattering",
     wave = !p.equations && p.physics === "wave";
-  const components = useMemo(()=>wave && run && !reference && webgl ? waveComponents(run.data.fields) : [],
-    [wave,run,reference,webgl]);
-  const tem = useMemo(()=>run && components.length && optics.rows?.[0]?.length===12
-    ? temReference(run.project,run.data) : undefined,[run,components,optics.rows]);
+  const opticalSource=options.wavefield?.source??"total";
+  const waveRows=useMemo(()=>{
+    if(!run || reference || !webgl)return;
+    if(scattering && view==="Wavefield")return opticalSamples(run.data,"|E "+opticalSource+"|");
+    if(wave)return optics.rows?.[0]?.length===12 ? optics.rows : opticalSamples(run.data,"|E|");
+  },[run,reference,webgl,scattering,wave,view,opticalSource,optics.rows]);
+  const components=useMemo(()=>{
+    if(!run || reference || !webgl)return [];
+    if(wave)return waveComponents(run.data.fields);
+    if(!scattering || !waveRows)return [];
+    const projected=(["x","y","z"] as const).flatMap(axis=>
+      (["Real","Imaginary"] as const).map(display=>({
+        ...opticalProjection(run.data,waveRows,"|E|",{quantity:"E",axis,display},0),
+        name:(display==="Real"?"Re E":"Im E")+axis
+      })));
+    return waveComponents(projected);
+  },[run,reference,webgl,scattering,wave,waveRows]);
+  const tem = useMemo(()=>run && components.length && waveRows?.[0]?.length===12
+    ? temReference(run.project,run.data) : undefined,[run,components,waveRows]);
   useEffect(()=>{
     if (view==="Wavefield" && !components.length) show("Slice");
   },[view,components]);
@@ -460,7 +498,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
             {
               ...options, useSelectedPalette:options.palette!=="Auto",
               crop, grid:gridVisible, isolines, showMax: view!=="Deformation" && options.showMax,
-              meshView,
+              meshView, revealPoor,
               quality,
               range: extent,
               thresholdRange,
@@ -485,7 +523,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       options,
       probes,
       quality,
-      meshView,
+      meshView, revealPoor,
       thresholdRange,
       earlierFrame,
       extent,
@@ -569,7 +607,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     second(-1);
     set(ready);
     if (mode === "Results") workspace("Geometry");
-    if (!next.items.length && meshView === "Solids") setMeshView("Full mesh");
+    if (next.windTunnel !== draft.windTunnel) setMeshView(next.windTunnel ? "Object" : next.items.length ? "Solids" : "Full mesh");
+    else if (!next.items.length && meshView === "Solids") setMeshView("Full mesh");
     if (next.items.length !== draft.items.length) {
       hide([]);
       changeTool(id >= 0 ? "translate" : "select");
@@ -615,7 +654,10 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     setEditingFaces(false);
     menu(null);
     changeTool(m === "Geometry" && selected >= 0 ? "translate" : "select");
-    if (m === "Materials" && draft.items[selected]?.op !== "layer") select(-1);
+    if (draft.fittedRegions) {
+      select(m === "Materials" ? (draft.fittedRegions[selected] ? selected : 0) : -1);
+      changeTool("select");
+    } else if (m === "Materials" && draft.items[selected]?.op !== "layer") select(-1);
     if (m === "Physics") setPicking(null);
     if(m==="Geometry"){measure(false);present(false)}
     if (m === "Results") {
@@ -627,7 +669,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     activity.restore();
     panel("");
     replace(next, -1);
-    setMeshView("Full mesh");
+    setMeshView(next.windTunnel ? "Object" : next.items.length ? "Solids" : "Full mesh");
     go("Geometry");
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
@@ -638,14 +680,16 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     compareTo(0);
     hide([]);
     setPicking(null);
-    rig.restore("iso");
+    rig.restore("iso",next.hardware ? hardwarePose(next.hardware) : next.windTunnel ? motorcyclePose : undefined);
     configure({ ...options, camera: "iso", pose: undefined, normal: undefined, revision: options.revision + 1 });
   }
   function undo(redo: boolean) {
     const next = edits.step(draft, redo);
     if (next) {
       replace(structuredClone(next), restoredSelection(draft,next,selected), false);
-      if (mode !== "Materials") go("Geometry");
+      const samePhysics = mode==="Physics" && next.physics===draft.physics &&
+        JSON.stringify(next.items)===JSON.stringify(draft.items);
+      if (mode !== "Materials" && !samePhysics) go("Geometry");
     }
   }
   function create(kind: Body["kind"]) {
@@ -708,6 +752,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   function jump(issue: Finding) {
     toggleLeft(true,issue.mode);
+    if(issue.meshQuality){
+      setMeshView("Full mesh");
+      qualityMode("wire");
+      setRevealPoor(true);
+    }
     if (issue.resolveGap && !stale && !solving) {
       if (mode === "Results" || !mesh) edit(d=>{ d.featureSizing = true; });
       else resizeMesh(d=>{ d.featureSizing = true; });
@@ -749,8 +798,13 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
           });
         } else if (plot.camera) rig.focus(plot.camera);
         configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
-          wavefield:scatteringView ? {scattering:true,lineWidth:plot.line_width} : undefined,
-          overlay:plot.mesh ?? options.overlay, meshOpacity:plot.mesh_opacity,
+          ...(out.project.hardware ? {frame:false,resultGrid:false} : {}),
+          ...(out.project.windTunnel ? {seeding:{source:"boundary" as const, face:0},frame:false, resultGrid:false} : {}),
+          wavefield:out.project.physics==="wave" || out.project.physics==="scattering" ? {
+            strength:true, optical:"Intensity", cutoff:12, mid:26, opacity:78, ghost:14,
+            lineWidth:55, material:true, axis:1,
+          } : undefined,
+          overlay:new URLSearchParams(location.search).has("galleryCapture") ? plot.mesh ?? false : options.overlay, meshOpacity:plot.mesh_opacity,
           cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
           paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
         threshold(plot.level ?? 0.45);
@@ -778,8 +832,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       return;
     }
     const candidate = structuredClone(draft);
-    delete candidate.bisections;
     change(candidate);
+    if (candidate.ramPercent === draft.ramPercent) delete candidate.bisections;
     void calculate(false, { sizing: { model: prepare(candidate), region } });
   }
   const meshBoundContacts = hasMeshContacts(draft);
@@ -1084,7 +1138,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     <div className="tree3">
       <button aria-pressed={selected < 0} onClick={() => selectRegion(-1)}>
         <Box />
-        Domain{selected >= 0 && <small>{draft.size.join(" × ")} µm</small>}
+        {fittedDomain(draft)?.title ?? "Domain"}{selected >= 0 && <small>{draft.size.join(" × ")} µm</small>}
       </button>
       {draft.items.map((s, i) => {
         const Icon =
@@ -1141,22 +1195,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   function budgetHelp(reason: string) {
     const guide = budgetGuide(draft, reason);
     if (!guide) return null;
-    const { setting, advice } = guide;
-    const destination = setting === "Linear solver" || setting === "Compute" ? "Study" : "Mesh";
-    return (
-      <>
-        {" "}{advice}
-        {setting && (
-          <button type="button" className="budget-link" onClick={() => {
-            toggleLeft(true,destination);
-            if (mode !== destination) go(destination);
-            requestAnimationFrame(()=>focusSetting("volume-panel",setting));
-          }}>
-            {modeLabel(destination)} → {setting}
-          </button>
-        )}
-      </>
-    );
+    return <> {guide.advice}</>;
   }
   return {
     shell: {
@@ -1182,32 +1221,46 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
       activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
     },
-    VolumeMeshingStudy: {book,
-      inspectContact: (key: Contact) => { go("Physics"); chooseContact(key); setEditingFaces(true); },
+    VolumeMeshingStudy: {book, findings, inspector, panel,
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
       quality, selected, select, qualityMode, draft, scattering, edit, wave, renderedPosition, position,
       figure, meshBoundContacts, calculate, stage, study, setStudy, blocked, replace, fail, configName,
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
-      inspector, displayedFindings, optics, components, tem, options, configure, probes, figure, hasLines,
+      selectMode: (number:number) => {
+        const shape=run?.data.eigenmodes?.[number-1]?.shape;
+        if(!run || !shape)return;
+        const scale=Math.max(...run.project.size)*10;
+        const fields=run.data.fields.map(field=>{
+          if(field.name==="Mode shape")return {...field,values:shape.map(v=>Math.hypot(...v))};
+          const axis=["Mode X","Mode Y","Mode Z"].indexOf(field.name);
+          return axis<0 ? field : {...field,values:shape.map(v=>v[axis])};
+        });
+        const displacementNm=shape.map(([x,y,z]):Vec=>[x*scale,y*scale,z*scale]);
+        const data={...run.data,activeMode:number,fields,displacementNm};
+        store(old=>old.map(item=>item.id===run.id ? {...item,data} : item));
+        range(false);
+      }, trace, frame, openDrawer, canDerive,calculated,setDerived,activeField,
+      inspector, displayedFindings, optics, components, waveRows, tem, options, configure, probes, figure, hasLines,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
       keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
-      light, canWave:components.length>0,
+      meshView, setMeshView, revealPoor, setRevealPoor, move, orient, rig,
+      light, canWave:components.length>0 || !!(scattering && webgl && !reference && run?.data.fields.some(f=>f.name==="Re E total · pol" && f.imaginaryVectors)),
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
       snapping, draft, showAssembly, boundaries, activeContact, layers, scope, quality,
       qualityMode, field, motion, reference, p, flow, view, pick, result, range, logarithm, wave,
       show, viewing, options, areaTool, selectArea, setPlacingProbe, traceSegment, displayStyle,
       direction,setDirection,shade,setShade,inspectPart,setInspectPart,setDimensionLabels,dimensionLabels,setDisplayStyle, spread, separate, opacity, fade, cut, clip, signed, configure, min, max, imaginary,
       phase, playPhase, setPhase, companion, method, isolines, delta, pair, surface,
-      supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, manual, lower, upper, figure
+      supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, figure
     },
     VolumeCanvas: {
-      components, tem, waveRows:optics.rows,
+      toggleLeft, components, tem, waveRows,
       canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
       wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
       mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
@@ -1215,7 +1268,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
       trueScale, amplification, cycling, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
-      error, stage, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
+      error, stage, solving, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail, meshView, setMeshView
     },
     VolumeAnalysis: {
@@ -1247,6 +1300,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
     present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
+  const verification = useVerificationDock(mode==="Results", !!inspectorData?.fields.length, () => {
+    if (mode!=="Results") go("Results");
+    toggleLeft(true,"Results");
+  });
   function snapshot(){
     const pose=rig.pose;
     return {
@@ -1311,6 +1368,8 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     >
       {mini && <Application initial={mini} close={()=>launch(undefined)}/>}
       <StudioBar
+        requested={p.compute?.toUpperCase()}
+        actual={run?.data.compute}
         dimension="3D"
         onCommands={()=>commands(true)}
         onNew={() => {
@@ -1419,15 +1478,27 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         }}
       />
       <div className="studio-body">
-      <Modes verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
+      <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();toggleLeft(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
         <StudyEntry book={book} seriesActive={mode === "Series"}
           openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
           busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
-          <Inspector
+          <Inspector dock={verification}
           locate={jump}
           runId={run?.id}
           earlier={!!run && !!runLabels[runs.indexOf(run)]?.stale}
-          showIndicator={index=>{pick(index);range(false);logarithm(false);show("Slice")}}
+          showIndicator={index=>{
+            const scores=inspectorData?.fields[index]?.cellValues;
+            if(inspectorData && scores?.length) {
+              let peak=0;
+              for(let i=1;i<scores.length;i++) if(scores[i]>scores[peak])peak=i;
+              const cell=inspectorData.cells[peak];
+              const z=cell.reduce((sum,node)=>sum+inspectorData.points[node][2],0)/cell.length;
+              configure({...options,normal:undefined});
+              orient(2);
+              move(Math.max(0,Math.min(1,0.5+z/p.size[2])));
+            }
+            pick(index);range(false);logarithm(false);show("Slice");
+          }}
           history={runs}
           ref={inspector}
           model={draft}
@@ -1436,11 +1507,11 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           data={inspectorData}
           figureTitle={timeline && field ? field.name+" · "+numeric(timeline.duration*frame/lastFrame)+" ns" : field?.name}
           field={fieldIndex}
-          verified={({model,data})=>{
+          verified={({model,data},preview)=>{
             if(model.format!==3 || !("volumes" in data))return;
             const entry={id:++serial.current,project:model,data,time:new Date().toLocaleTimeString()};
             publish([entry],true);
-            if (JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
+            if (!preview && JSON.stringify(model) !== JSON.stringify(draft) && !stale) replace(model,selected,true,data);
             summary([]);
             displayRun(entry);
           }}
@@ -1475,9 +1546,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           }}
         />
       </Modes>
-      <section className="v-layout float-host">
+      <ResultsDock active={mode==="Results"}><section className="v-layout float-host">
         {treeOpen && <ModelTree close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
-          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items})}}
+          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items;d.patterns=next.patterns})}}
           group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
           parameters={()=>showParameters(true)} commands={()=>commands(true)}
           runs={runs.map((r,i)=>({...r,title:runLabels[i].title+(runLabels[i].stale?" · Earlier inputs":"")}))} restore={i=>displayRun(runs[i])}
@@ -1491,7 +1562,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
            }
            d.items[i].name=name;d.items[i].folder=folder;
           })}/>}
-        <StudioInspector panel="volume-panel" mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+        <StudioInspector panel="volume-panel"
+          selection={mode==="Geometry" || mode==="Materials" ? (mode==="Materials" ? draft.fittedRegions?.[selected]?.name : undefined) ?? draft.items[selected]?.name ?? "Domain" : undefined} mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+          ratios={mesh?.ratios} limitReason={mesh?.limitReason} ram={draft.ramPercent ?? 40}
           count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
         <aside className="v-left inspector-scroll" id="volume-panel" key={mode}>
           <VolumeGeometry state={panels.VolumeGeometry} />
@@ -1499,7 +1572,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           <VolumeMeshingStudy state={panels.VolumeMeshingStudy} />
           <VolumeResults state={panels.VolumeResults} />
         </aside>
+          <div className="verification-slot" ref={verification.attachSidebar}/>
         </StudioInspector>
+        <div className="convergence-slot" ref={verification.attachDrawer}/>
         <ScientificViewport className="v-center"
           tools={<VolumeTools state={panels.VolumeTools}/>}
           scene={<VolumeCanvas state={panels.VolumeCanvas}/>}
@@ -1507,12 +1582,18 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           analysis={view!=="Wavefield" && <VolumeAnalysis state={panels.VolumeAnalysis}/>}
         />
         {docked && dock}
-      </section>
+      </section></ResultsDock>
       </div>
       {parameterDialog && <ParameterDialog model={draft} initial={selected} busy={solving}
         close={() => showParameters(false)} apply={next => replace(next)}/>}
       {assembly && <Assembly project={draft} append={(next,preview)=>{replace(next,-1,true,preview);showAssembly(false)}} history={edits.past} restore={model=>{replace(model,-1);showAssembly(false)}} close={()=>showAssembly(false)}/>}
-      {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={copies=>edit(d=>d.items.push(...copies),selected)}/>}
+      {arrayOpen && current && <PatternDialog model={p} index={selected} close={()=>openArray(false)} create={(copies,feature)=>edit(d=>{
+        if(feature){
+          d.items[selected].selectionId=feature.seed;
+          (d.patterns??=[]).push(feature);
+        }
+        d.items.push(...copies);
+      },selected)}/>}
       {surfaceMenu&&<div className="pop3 surface-menu" role="group" aria-label="Assign boundary" style={{left:surfaceMenu.x,top:surfaceMenu.y}}
         onPointerDown={e=>e.stopPropagation()}>
         <strong>{typeof surfaceMenu.target==="string"?"Domain · "+surfaceMenu.target.replace("_"," "):
@@ -1574,6 +1655,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         )}
         mode={mode}
         kind={modelKind}
+        elements={result?.cells.length} seconds={result?.resources?.elapsedSeconds}
         status={stage || activity.stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
         busy={!!stage||!!activity.stage}
         issue={!!warning}

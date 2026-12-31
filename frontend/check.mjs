@@ -1,4 +1,6 @@
 import "./sync-shared.mjs";
+import "./tests/inspectors.mjs";
+import "./tests/engineering-additions.mjs";
 import "./tests/engineering-workflows.mjs";
 import "./tests/diagnostics.mjs";
 import { OrthographicCamera, Vector3 } from "three";
@@ -23,11 +25,19 @@ import {
   curvedSurface, roundLayers,
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
+import "./tests/study-views.mjs";
 
 // A zoomed model stays centered in the space beside the floating inspector.
 {
   globalThis.innerWidth = 1340;
-  const host = { clientWidth: 1186, clientHeight: 723, closest: selector => selector === ".float-host" };
+  const panel = {offsetWidth:325,getBoundingClientRect:()=>({left:1186-panel.offsetWidth,right:1186})};
+  const drawer = {offsetHeight:0,getBoundingClientRect:()=>({top:723-drawer.offsetHeight})};
+  const host = {
+    clientWidth:1186, clientHeight:723,
+    getBoundingClientRect:()=>({left:0,right:1186,width:1186,height:723,bottom:723}),
+    closest: selector => selector === ".float-host" ? host : null,
+    querySelector: selector => selector === ".studio-inspector" ? panel : selector === ".results-drawer" ? drawer : null
+  };
   const camera = new OrthographicCamera();
   frameVolume(host, camera, 4);
   for (const zoom of [1, 1.4, 2.65]) {
@@ -36,6 +46,12 @@ import "./tests/playback.mjs";
     const center = new Vector3().project(camera);
     assert.ok(Math.abs((center.x + 1) * host.clientWidth - (host.clientWidth - 325)) < 1e-6);
   }
+  panel.offsetWidth = 0;
+  drawer.offsetHeight = 180;
+  frameVolume(host, camera, 4);
+  const center = new Vector3().project(camera);
+  assert.ok(Math.abs(center.x) < 1e-6);
+  assert.ok(Math.abs(center.y * host.clientHeight - 180) < 1e-6);
   delete globalThis.innerWidth;
 }
 
@@ -275,7 +291,8 @@ assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(linked))), linked);
 assert.deepEqual(validate(linked), []);
 assert.deepEqual(validate({ ...linked, grid: [48, 48, 48] }), []);
 assert.deepEqual(validate({ ...linked, grid: [56, 56, 56] }), []);
-assert.equal(validate({ ...linked, compute: "direct", grid: [56, 56, 56] })[0].mode, "Mesh");
+// The server checks fitted nodes and RAM for direct solves as well as CG.
+assert.deepEqual(validate({ ...linked, compute: "direct", grid: [56, 56, 56] }), []);
 assert.throws(() => parseVolume({ ...linked, contacts: { sink: { meshId: "x", faces: [[0, 1, -1]] } } }));
 const local = structuredClone(linked);
 assign(local, 1, "");
@@ -658,6 +675,17 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
    assert.equal(figure.marks.some(mark=>mark.text.startsWith("Max ·")),expected);
  }
  const inclusion = {...flagged,labels:mesh.cells.map((_,i)=>i===0?1:0),displacementNm:mesh.points.map(()=>[0,0,1])};
+ for (const revealPoor of [false,true]) {
+   const figure=volumeFigure({...preview,items:[{name:"Part",op:"layer"}]},inclusion,"Mesh",undefined,2,.5,.5,false,-1,
+     {quality:"wire",meshView:"Solids",revealPoor},[]);
+   assert.equal(figure.data.find(layer=>layer.meta===0).opacity,1);
+   assert.equal(figure.meshEdges,true);
+   assert.equal(figure.revealPoor,revealPoor);
+   assert.deepEqual(figure.flaggedCells,[0]);
+ }
+ assert.equal(sliced.meshEdges,false);
+ assert.equal(sliced.data.filter(layer=>layer.type==="surface").length,1);
+ assert.ok(sliced.data.find(layer=>layer.type==="surface").facecolor.every(c=>c==="#ff4056"));
  const joined = {...flagged,fields:[],labels:mesh.cells.map((_,i)=>i===0?1:2)};
  const exteriorFaces = meshFaces(joined,()=>1);
  for (const view of ["Slice","Isosurface","Streamlines","Wavefield"]) {

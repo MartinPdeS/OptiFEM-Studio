@@ -56,6 +56,14 @@ const starters = studyExamples.map((study) => ({
 }));
 
 const featured = [
+  "Ada robotic hand",
+  "Stellarator blanket cooling",
+  "Motorcycle wind tunnel",
+  "DDR5 server heatsink",
+  "Webb mirror thermal drift",
+  "Raspberry Pi 5 cooler study",
+  "Antonius violin plate",
+  "Rover motor board trace",
   "Eight-core fiber ring",
   "Terahertz cross resonator",
   "Slotted DC busbar",
@@ -95,7 +103,7 @@ const featured = [
   "Quadrupole electrodes",
   "Pin-fin heat sink",
   "Photonic crystal slab",
-  ...flagships.keys(),
+  ...[...flagships.keys()].filter(name=>name!=="Motorcycle wind tunnel"),
   "Photonic crystal channel",
   "Photonic crystal vacancy",
   "Via array",
@@ -168,7 +176,6 @@ export function Home({
         ? galleryTab
         : "All",
   );
-  const library = useLibrary(dimension !== "Studies");
   const home = useRef<HTMLDivElement>(null),
     scroll = useRef(0),
     last = useRef("");
@@ -187,7 +194,11 @@ export function Home({
     setDimension(value);
     if (topic.startsWith("method:")) setTopic("");
   }
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(galleryTab==="HARDWARE" ? "Real-world engineering" : galleryTab==="CAD" ? "Engineering CAD" : "");
+  const library = useLibrary(dimension !== "Studies", topic==="Engineering CAD");
+  useLayoutEffect(()=>{
+    if (topic==="Real-world engineering" || topic==="Engineering CAD") home.current?.querySelector(".discover")?.scrollIntoView();
+  },[topic]);
   const method = topic.startsWith("method:") ? topic.slice(7) : "";
   const terms = query
     .toLowerCase()
@@ -600,7 +611,13 @@ export function Home({
             apply={createProject}
           />
         )}
-        <Showcases open={(name,isVolume)=>isVolume?volume(name):launch(name)} />
+        <Showcases hardware={()=>{
+          search("");
+          filterDimension("All");
+          setTopic("Real-world engineering");
+          history.replaceState(history.state,"","?gallery=hardware");
+          home.current?.querySelector(".discover")?.scrollIntoView();
+        }} open={(name,isVolume)=>isVolume?volume(name):launch(name)} />
         <section className="discover">
           <div className="home-tools">
             <h1>
@@ -657,10 +674,19 @@ export function Home({
           <div className="catalog-layout">
             <aside className="physics-topics" aria-label="Filter by physics">
               <h2>Physics</h2>
-              {["", ...filters].map((value) => (
+              {["", "Real-world engineering", "Engineering CAD", ...filters.filter(t=>t!=="Real-world engineering" && t!=="Engineering CAD")].map((value) => (
                 <button key={value} aria-pressed={topic === value}
                   disabled={!!value && value !== topic && !topicCounts.has(value)}
-                  onClick={() => setTopic(value)}>
+                  onClick={() => {
+                    setTopic(value);
+                    if(value==="Real-world engineering" || value==="Engineering CAD" || galleryTab==="HARDWARE" || galleryTab==="CAD"){
+                      const target=new URL(location.href);
+                      if(value==="Real-world engineering" && dimension==="All") target.searchParams.set("gallery","hardware");
+                      else if(value==="Engineering CAD" && dimension==="All") target.searchParams.set("gallery","cad");
+                      else target.searchParams.delete("gallery");
+                      history.replaceState(history.state,"",target);
+                    }
+                  }}>
                   {value || "All physics"}
                   <span>{value ? topicCounts.get(value) ?? 0 : allCount}</span>
                 </button>

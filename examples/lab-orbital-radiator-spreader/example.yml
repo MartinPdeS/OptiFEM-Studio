@@ -1,0 +1,315 @@
+schema_version: 2
+catalog_order: 318
+new: true
+name: Orbital radiator spreader
+category: Thermal
+description: Engineering showcase · Compare heat spreading along conductive straps
+  to a prescribed cold backing. Radiation is omitted.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.67
+      palette: Inferno
+      direction:
+      - 0.36
+      - -0.85
+      - 1.58
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 313.79932938357365
+    tolerance: 3.1379932938357364
+model:
+  project_format_version: 3
+  name: Orbital radiator spreader
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.6
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2700.0
+    - 0.0
+    - 562.5
+    size_micrometers:
+    - 2100.0
+    - 2400.0
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 45
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Strap 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -2475.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -1650.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -825.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 0.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 5
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 825.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 6
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 1650.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Strap 7
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 2475.0
+    - 187.5
+    size_micrometers:
+    - 8850.0
+    - 337.5
+    - 375.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 370
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Collector
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2700.0
+    - 0.0
+    - -75.0
+    size_micrometers:
+    - 1350.0
+    - 5700.0
+    - 150.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 255
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-orbital-radiator-spreader
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 318
+  plan:
+    version: 1
+    title: Orbital radiator spreader · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.67
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 10830
+    value: 313.6328972657026
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 17556
+    value: 313.79932938357365
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 27600
+    value: 314.35369986153273

@@ -10,7 +10,12 @@ permissions:
 jobs:
   quality:
     uses: ./.github/workflows/quality.yml
+  engine:
+    uses: ./.github/workflows/engine.yml
+    with:
+      versions: "3.12 3.13 3.14"
   wheel:
+    needs: engine
     uses: ./.github/workflows/wheel.yml
   tests:
     needs: wheel

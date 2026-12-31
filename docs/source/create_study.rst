@@ -239,6 +239,66 @@ plotted value remains the original reading. This check assesses local
 mesh sensitivity. For port design use the frozen-layout check in
 :doc:`workbench` to separate discretization from reoptimization.
 
+Explore and refine a run
+------------------------
+
+Open **Voltage and bridge temperature**, choose **Edit study**, set
+**Samples** to five, then choose **Open study** and **Start run**.
+In **Design space**, drag a rectangle around the three points nearest
+zero bias. Choose **Lasso** for irregular groups. Shift adds points to
+the selection. Click a point to inspect it, or use the arrow keys while
+the workspace has focus. Sample numbers always refer to the original run.
+
+* **Samples** highlights the selected rows. Shift-click a row to add or
+  remove it. **Selection only** filters the table. **Detach readings**
+  opens a second window linked to the same selection.
+* Pin a sample as the reference and open **Compare**. The first column
+  stays fixed while you inspect other candidates. Relative changes use
+  the magnitude of the reference as denominator and are unavailable for
+  a zero reference. Overlay geometry only for matching domain dimensions.
+  Select a common saved field for a shared scale. Subtraction requires
+  matching units, mesh points and cells. Inspect phase separately.
+* **Verify sample** or **Verify selection** runs up to two finer solves
+  at the displayed tolerance. Local checks appear in the inspector and
+  report for this session. They leave the saved run unchanged. Use
+  **Mesh check per sample** in the designer for repeatable checks in a run.
+* For a one-input optical section, **Track optical modes** reruns the
+  selection in ascending input order. Inspect the overlap and degeneracy
+  warnings before interpreting the tracked branch. These results are
+  separate from the original solver ordering.
+
+Under **Refine region**, **Uniform** inserts midpoints inside the selected
+input bounds. For the three central voltage samples the new inputs are
+−1, −0.5, 0, 0.5 and 1 V. The bounding box can include points outside
+a lasso. One-dimensional studies can instead refine the steepest change,
+a peak or dip, a limit crossing, the cursor neighborhood, the widest gap
+or the largest leave-one-out interpolation error. **Review refined study**
+opens a new draft. Check the sample count before running it. Compatible
+completed results can be reused. Restore previous results from **Runs**.
+
+Interpreting the response
+-------------------------
+
+The correlation bars use visible samples. The response analysis below
+uses the full recorded data. On a complete Cartesian grid, each distinct
+level of each input receives equal probability. The first-order contribution
+is the variance of the conditional mean divided by total variance. The
+remaining fraction accounts for interactions. These fractions describe the
+discrete grid and need not represent manufacturing variability.
+
+The response sliders interpolate between grid points. Only values marked
+**Recorded** come directly from samples. The response slice holds other
+inputs at the selected sample. Robust ranking compares the worst reading
+over an equal number of neighboring samples on either side of each candidate.
+Check the reported physical interval, especially for nonuniform spacing.
+The estimated yield of filtered Monte Carlo draws is conditional on the filter.
+
+Use **Study commands** or Ctrl/Command + K to save and restore named
+dashboard layouts in this browser. Drag the side panel edges to resize
+them and double-click to reset. In **Report**, select figures and optionally
+limit the HTML or printed table to your selection. JSON preserves every
+reading, the sample numbers, reference, local checks and tracked results.
+
 Help and solver activity
 ------------------------
 
@@ -285,10 +345,10 @@ Runs and recovery
   your current draft before confirming the replacement. Review the
   original inputs, seed and checks. Choose **Open study** and then **Start run** for a new
   evaluation. The original run and its readings stay unchanged.
-* **Reuse matching readings** looks up the latest completed run with the
-  same source, fixed settings, measurements, checks and runtime versions.
+* **Reuse matching readings** searches up to four completed runs, newest first,
+  with the same source, fixed settings, measurements, checks and runtime versions.
   Reuse requires identical sample inputs and all requested views.
-  Studio solves samples missing a requested view. Leave reuse off for timing measurements.
+  Studio solves a sample if no match contains every requested view. Leave reuse off for timing measurements.
 * Under **Files**, **Export setup** saves the original definition as an
   ``.ofstudy`` file. **Export readings** saves the run and its completed
   samples as JSON. Export important results before clearing site data

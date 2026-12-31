@@ -1,0 +1,341 @@
+name: Four-element high-lift wing
+category: Fluid flow
+description: Wind tunnel · Inspect the three slot jets between the leading slat, main
+  section and two deployed flaps. Low-speed 2D air flow with fixed walls.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Four-element high-lift wing
+  width_micrometers: 90000
+  height_micrometers: 40000
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Leading slat
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -26125
+    center_y_micrometers: 875
+    width_micrometers: 7750
+    height_micrometers: 3250
+    points:
+    - - 0.5
+      - 0.19230769230769232
+    - - 0.46774193548387094
+      - 0.5
+    - - -0.14516129032258066
+      - 0.19230769230769232
+    - - -0.3387096774193548
+      - 0.038461538461538464
+    - - -0.43548387096774194
+      - -0.11538461538461539
+    - - -0.5
+      - -0.2692307692307692
+    - - -0.5
+      - -0.4230769230769231
+    - - -0.46774193548387094
+      - -0.5
+    - - -0.3387096774193548
+      - -0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Main airfoil
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8500
+    center_y_micrometers: -125
+    width_micrometers: 25000
+    height_micrometers: 4750
+    points:
+    - - -0.34
+      - 0.5
+    - - -0.45
+      - 0.39473684210526316
+    - - -0.48
+      - 0.34210526315789475
+    - - -0.5
+      - 0.23684210526315788
+    - - -0.49
+      - 0.13157894736842105
+    - - -0.45
+      - 0.02631578947368421
+    - - -0.31
+      - -0.13157894736842105
+    - - 0.49
+      - -0.5
+    - - 0.5
+      - -0.2894736842105263
+    - - 0.2
+      - 0.07894736842105263
+    - - -0.09
+      - 0.39473684210526316
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Inboard flap
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 8250
+    center_y_micrometers: -4875
+    width_micrometers: 8500
+    height_micrometers: 4750
+    points:
+    - - 0.4411764705882353
+      - -0.5
+    - - 0.5
+      - -0.2894736842105263
+    - - 0.11764705882352941
+      - 0.13157894736842105
+    - - -0.14705882352941177
+      - 0.39473684210526316
+    - - -0.23529411764705882
+      - 0.4473684210526316
+    - - -0.35294117647058826
+      - 0.5
+    - - -0.4411764705882353
+      - 0.4473684210526316
+    - - -0.5
+      - 0.39473684210526316
+    - - -0.5
+      - 0.34210526315789475
+    - - -0.47058823529411764
+      - 0.23684210526315788
+    - - -0.38235294117647056
+      - 0.13157894736842105
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Trailing flap
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 16000
+    center_y_micrometers: -9250
+    width_micrometers: 6000
+    height_micrometers: 5000
+    points:
+    - - 0.375
+      - -0.5
+    - - 0.5
+      - -0.3
+    - - -0.16666666666666666
+      - 0.4
+    - - -0.375
+      - 0.5
+    - - -0.4583333333333333
+      - 0.5
+    - - -0.5
+      - 0.45
+    - - -0.5
+      - 0.35
+    - - -0.375
+      - 0.2
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 66
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 40
+    density: 1.2
+    viscosity: 0.0182
+    particles: 35
+    spread: 90
+    offset: 0
+    steps: 0
+    duration: 5600
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+    body_forces: true
+schema_version: 2
+catalog_order: 285
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Magma
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0
+    tolerance: 0.01
+  - name: Drag (µN/m)
+    expected: 47.8543249
+    tolerance: 0.47854
+studies:
+- id: slotted-flaps-drag
+  hint: Compare the speed through the slat gap and between the flaps. The low Reynolds
+    number limits comparison with aircraft in flight. Compare drag and signed lift
+    per metre of span over eight peak inlet speeds. Check mesh sensitivity before
+    interpreting lift.
+  order: 83
+  plan:
+    version: 1
+    title: Four-element high-lift wing · air loads
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 15
+      high: 50
+      count: 8
+      spacing: Linear
+    metric: Drag (µN/m)
+    monitors:
+    - Lift (µN/m)
+    - Section drag coefficient
+    - Pressure drop (Pa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Speed
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Pressure
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+    layout: Grid
+mesh_reference:
+- resolution: 63
+  triangles: 7959
+  drag: 47.933731
+  lift: 124.9418758
+- resolution: 66
+  triangles: 8413
+  drag: 47.8543249
+  lift: 124.3674448
+- resolution: 78
+  triangles: 10261
+  drag: 47.7654914
+  lift: 124.1944626

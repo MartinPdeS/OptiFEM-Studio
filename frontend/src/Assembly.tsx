@@ -1,3 +1,4 @@
+import { formatQuantity } from "./quantities";
 import type { Preflight } from "./StepPreflight";
 import { useState, useEffect, useRef } from "react";
 import limits from "../../optifem_studio/limits.json";
@@ -44,13 +45,13 @@ export function Assembly({project,append,close,history,restore}:ImportProps & {c
       {report && <>
         <strong>{report.names.length} {report.names.length===1?"part":"parts"} · {report.overlaps.length?report.overlaps.length+" overlaps":"No volume overlaps"}</strong>
         {report.overlaps.map(([i,j,value])=><div key={i+"-"+j} className="assembly-hit">
-          <span>{report.names[i]} × {report.names[j]}</span><b>{numeric(value,5)} µm³</b>
+          <span>{report.names[i]} × {report.names[j]}</span><b>{formatQuantity(value,"µm³",5)}</b>
         </div>)}
         {report.contacts?.map(([i,j,area])=><div key={"contact-"+i+"-"+j} data-help="Shared face area. Edge and point contacts have no area.">
-          <span>{report.names[i]} ↔ {report.names[j]}</span><b>{numeric(area,5)} µm²</b>
+          <span>{report.names[i]} ↔ {report.names[j]}</span><b>{formatQuantity(area,"µm²",5)}</b>
         </div>)}
         {!!report.contacts?.length && !report.overlaps.length && <ContactStudy items={items} report={report}/>}
-        {report.names.map((name,i)=><div key={i}><span>{name}</span><b>{numeric(report.volumes[i],5)} µm³</b></div>)}
+        {report.names.map((name,i)=><div key={i}><span>{name}</span><b>{formatQuantity(report.volumes[i],"µm³",5)}</b></div>)}
         <small>STEP exports solid geometry only. Studio names, background, materials and boundary assignments stay in this project.</small>
         <button className="primary" disabled={writing} onClick={async()=>{
           save(true); fail("");
@@ -137,8 +138,8 @@ function ContactStudy({items,report}:{items:Body[];report:Report}) {
       }}>{busy?"Solving…":"Run interface test"}</button>
     </fieldset>
     {error&&<p role="alert">{error}</p>}
-    {answer&&<section role="status"><b>{numeric(answer.reaction,5)} {solid?"N":heat?"W":"A"}</b> · {answer.cells} tetrahedra
-      {answer.flux.map((value,i)=>value!==null&&<p key={i}>{pairs[i].slice(0,2).map(j=>report.names[j]).join(" → ")} · {solid?"Mean pressure ":""}{numeric(value,5)} {solid?"Pa":heat?"W/m²":"A/m²"}</p>)}
+    {answer&&<section role="status"><b>{formatQuantity(answer.reaction,solid?"N":heat?"W":"A",5)}</b> · {answer.cells} tetrahedra
+      {answer.flux.map((value,i)=>value!==null&&<p key={i}>{pairs[i].slice(0,2).map(j=>report.names[j]).join(" → ")} · {solid?"Mean pressure ":""}{formatQuantity(value,solid?"Pa":heat?"W/m²":"A/m²",5)}</p>)}
     </section>}
   </details>
 }
@@ -226,7 +227,7 @@ function StepInspection({project, append}:ImportProps) {
         <span>Solid {i+1} · {solid.faces} faces<br/>
           <small title={solid.name}>{solid.name.split("/").at(-1) || "Unnamed solid"}</small>
         </span>
-        <b>{numeric(solid.volume, 6)} µm³</b>
+        <b>{formatQuantity(solid.volume,"µm³",6)}</b>
       </div>)}
       {!!unsupported.length && <p className="warn">Editable import is unavailable for solids {unsupported.join(", ")}. Use the original surfaces to generate a mesh below.</p>}
       {solids.length > 24 ? <p>Inspect up to 24 solids at a time for meshing or editable import.</p> : <>

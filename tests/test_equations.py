@@ -197,7 +197,7 @@ def test_eight_equations(model):
         np.testing.assert_allclose(field["values"], result["fields"][0]["values"])
 
 
-@pytest.mark.parametrize("method", ["anderson", "segregated"])
+@pytest.mark.parametrize("method", ["anderson", "segregated", "newton_krylov"])
 def test_feedback_graph(model, method):
     """Reproduce the full mixed solve with two-way heat transfer and a regional link."""
     hot = model["equations"][0]
@@ -216,6 +216,19 @@ def test_feedback_graph(model, method):
     assert 1 < metrics["Field iterations"] <= 80
     assert metrics["Worst normalized field defect"] <= 1
     assert metrics["Relative residual"] < 1e-8
+    controls = hot.pop("iteration")
+    hot.update(initial=1, evolution=dict(steps=4, duration=4e-12))
+    cold.update(initial=.5)
+    reference = calculate(project=model, solve=True)
+    hot["iteration"] = controls
+    transient = calculate(project=model, solve=True)
+    np.testing.assert_allclose(transient["timeline"]["samples"], reference["timeline"]["samples"], atol=1e-8)
+    hot["iteration"]["refined"] = ["coolant"]
+    refined = calculate(project=model, solve=True)
+    stats = dict(refined["metrics"])
+    assert float(stats["Nodes for coolant"]) > len(refined["points"])
+    assert float(stats["Relative residual"]) < 1e-8
+    assert np.shape(transient["timeline"]["samples"]) == np.shape(refined["timeline"]["samples"])
     hot["iteration"]["iterations"] = 201
     with pytest.raises(ValueError, match="iterations"):
         calculate(project=model, solve=True)

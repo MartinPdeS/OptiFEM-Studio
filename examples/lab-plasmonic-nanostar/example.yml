@@ -1,0 +1,174 @@
+schema_version: 2
+catalog_order: 347
+new: true
+name: Plasmonic nanostar
+category: Photonics
+description: Engineering showcase · Inspect scattering by a gold star with optical
+  constants frozen at the center wavelength.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E scattered|'
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: '|E scattered|'
+      display: Slice
+      axis: 2
+      position: 0.5
+      camera: z
+      palette: Inferno
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E scattered|'
+  metrics:
+  - name: Scattering (µm²)
+    expected: 0.03382306689488659
+    tolerance: 0.0003382306689488659
+model:
+  project_format_version: 3
+  name: Plasmonic nanostar
+  size_micrometers:
+  - 0.8
+  - 0.8
+  - 0.8
+  grid:
+  - 6
+  - 6
+  - 6
+  physics: scattering
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Gold star
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 0.32
+    - 0.32
+    - 0.1
+    material:
+      refractive_index: 0.153517665
+      loss: 4.90765
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.0
+    - - 0.164544827
+      - 0.095
+    - - 0.25
+      - 0.433012702
+    - - 1.1634144591899856e-17
+      - 0.19
+    - - -0.25
+      - 0.433012702
+    - - -0.164544827
+      - 0.095
+    - - -0.5
+      - 6.123233995736766e-17
+    - - -0.164544827
+      - -0.095
+    - - -0.25
+      - -0.433012702
+    - - -3.490243377569956e-17
+      - -0.19
+    - - 0.25
+      - -0.433012702
+    - - 0.164544827
+      - -0.095
+    mesh_size_micrometers: 0.085
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  angles:
+  - 0
+  - 0
+  - 0
+  shell: 2
+  order: 1
+  wavelength_micrometers: 0.8
+  linear_solver: direct
+studies:
+- id: lab-plasmonic-nanostar
+  hint: Inspect the cross sections over a narrow band for fixed material coefficients.
+  order: 347
+  plan:
+    version: 1
+    title: Plasmonic nanostar · wavelength
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 0.76
+      high: 0.84
+      count: 8
+      spacing: Linear
+    metric: Scattering (µm²)
+    monitors:
+    - Absorption (µm²)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Scattering (µm²)
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Scattering (µm²)
+    - kind: Line
+      x: wavelength
+      y: Scattering (µm²)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: '|E scattered|'
+        display: Slice
+        axis: 2
+        position: 0.5
+    - kind: Line
+      x: wavelength
+      y: Absorption (µm²)
+    layout: Grid
+refinement:
+  quantity: Scattering (µm²)
+  levels:
+  - grid:
+    - 4
+    - 4
+    - 4
+    cells: 3920
+    value: 0.06913481552339341
+  - grid:
+    - 6
+    - 6
+    - 6
+    cells: 4212
+    value: 0.03382306689488659
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 6728
+    value: 0.18556526405931287

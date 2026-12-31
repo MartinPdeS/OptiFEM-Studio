@@ -114,3 +114,81 @@ def test_uniform_reference(physics, quantity):
     report = run.verify()
     assert not report["passed"]
     assert report["checks"][label]["value"] == pytest.approx(0.01, abs=1e-7)
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_index_frame(compact):
+    """Odd-length packed rows preserve alignment for the next field."""
+    from io import BytesIO
+    from optifem_studio.delivery import write_frame
+
+    stream = BytesIO()
+    cells = np.arange(195).reshape(-1, 3)
+    write_frame(stream, dict(cells=cells.tolist(), labels=list(range(65)), values=list(range(65))), {}, compact=compact)
+    stream.seek(0)
+    size = json.loads(stream.readline())["binary"]
+    data = stream.read()
+    assert len(data) == size
+    end = 8 + int.from_bytes(data[:8], "little")
+    meta = json.loads(data[8:end])
+    assert meta["arrays"][0][3:] == (["u32"] if compact else [])
+    dtype = "<u4" if compact else "<f8"
+    np.testing.assert_array_equal(np.frombuffer(data, dtype, 195, end), cells.ravel())
+    np.testing.assert_array_equal(np.frombuffer(data[-65*8:], "<f8"), np.arange(65))
+
+
+def test_study_preview_preserves_feedback_and_companion():
+    """Selecting the primary thermal field keeps its arrows and feedback history without the full timeline."""
+    from types import SimpleNamespace
+    from optifem_studio.delivery import project_result
+
+    data = {
+        "cells": [[0, 1, 2]],
+        "fields": [
+            {"name": "Temperature", "unit": "K", "values": [302]},
+            {"name": "Heat flux", "unit": "W/m²", "values": [10], "planar": [[10, 0]]},
+            {"name": "Potential", "unit": "V", "values": [1]},
+        ],
+        "metrics": [],
+        "temperatureDefects": [0.7, 0.00001],
+        "timeline": {"samples": []},
+    }
+    run = SimpleNamespace(data=data, verify=lambda: {"passed": True})
+    view = project_result(run, "preview", [""])["view"]
+    assert view["fields"] == data["fields"][:2]
+    assert view["fieldNames"] == ["Temperature", "Heat flux", "Potential"]
+    assert view["temperatureDefects"] == data["temperatureDefects"]
+    assert "timeline" not in view
+
+
+def test_volume_projection_keeps_physical_samples_and_node_order():
+    """Two unequal cells share a face. An absorbing cell and its extra node stay out of the viewer."""
+    from optifem_studio._volume_context import VolumeStudy
+
+    context = VolumeStudy(
+        project={},
+        mesh=None,
+        labels=np.array([0, 1, 0]),
+        cells=np.array([[0, 1, 2, 3], [0, 1, 2, 4]]),
+        points=np.zeros((6, 3)),
+        keep=np.array([True, False, True, True, True, True]),
+        centers=np.zeros((3, 3)),
+        physical=np.array([True, False, True]),
+        volumes=np.array([1.0, 3.0]),
+        size=np.ones(3),
+        spacing=np.ones(3),
+        media=[{"k": 3}, {"k": 1}],
+        progress=None,
+        result={"fields": []},
+    )
+    np.testing.assert_array_equal(context.coefficient(key="k"), [3, 1, 3])
+    context.display(name="Heat flux", unit="W/m²", values=[2, 900, 6], vectors=np.eye(3))
+    context.display(name="Current", unit="A", values=[4, 800, 8])
+    context.display(name="Temperature", unit="K", values=[300, 999, 301, 302, 303, 304], nodal=True)
+    flux, current, temperature = context.result["fields"]
+    assert flux["values"] == [5, 5, 5, 2, 6]
+    assert flux["cellValues"] == [2, 6]
+    assert flux["vectors"] == [[1, 0, 0], [0, 0, 1]]
+    assert current["values"] == [7, 7, 7, 4, 8]
+    assert temperature["values"] == [300, 301, 302, 303, 304]
+    assert "cellValues" not in temperature

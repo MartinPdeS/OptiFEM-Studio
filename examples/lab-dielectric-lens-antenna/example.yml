@@ -1,0 +1,263 @@
+schema_version: 2
+catalog_order: 328
+new: true
+name: Dielectric lens antenna
+category: Maxwell
+description: Engineering showcase · Inspect the phase delay through unequal dielectric
+  thicknesses. Matched guide test, without free-space radiation.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      field: '|E|'
+      palette: Inferno
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: x
+      zoom: 1.38
+      opacity: 0.32
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  metrics:
+  - name: Transmission
+    expected: 0.9014271075660473
+    tolerance: 0.009014271075660473
+model:
+  project_format_version: 3
+  name: Dielectric lens antenna
+  size_micrometers:
+  - 600
+  - 240
+  - 1800
+  grid:
+  - 14
+  - 3
+  - 24
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Facet -3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -252
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 128
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet -2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -168
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 252
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -84
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 376
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 500
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 84
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 376
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 168
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 252
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 252
+    - 0
+    - 0
+    size_micrometers:
+    - 84
+    - 240
+    - 128
+    material:
+      refractive_index: 2.64
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1550
+  linear_solver: direct
+studies:
+- id: lab-dielectric-lens-antenna
+  hint: Compare transmitted and reflected power at the two guide ports.
+  order: 328
+  plan:
+    version: 1
+    title: Dielectric lens antenna · wavelength
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 1380
+      high: 1720
+      count: 8
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        display: Slice
+        field: '|E|'
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid
+refinement:
+  quantity: Transmission
+  levels:
+  - grid:
+    - 10
+    - 2
+    - 18
+    cells: 4224
+    value: 0.8759158275141078
+  - grid:
+    - 14
+    - 3
+    - 24
+    cells: 7488
+    value: 0.9014271075660473
+  - grid:
+    - 15
+    - 3
+    - 26
+    cells: 11592
+    value: 0.9003241682915416

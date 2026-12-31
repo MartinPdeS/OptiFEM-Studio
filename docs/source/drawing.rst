@@ -194,7 +194,7 @@ in the footer and a marker on the scale. In 2D the reading comes from
 the solved cell, even when smoothing is on. The default palette uses
 Inferno for temperature, Magma for intensity and Balance for signed fields.
 
-Open **Twin heaters** and solve. In **Plot settings**, switch off
+Open **Twin heaters** and solve. In **Plot**, switch off
 **Smooth within materials** to see individual cells. Turn on **Streamlines**
 to follow the heat flux. **Whole domain** places starting points in gaps
 between existing paths. Color shows vector magnitude and moving arrowheads
@@ -221,7 +221,7 @@ Choose **Publish** for an SVG, PNG or printable figure. Select
 SVG and PNG support transparent backgrounds. Use **Print / PDF** to
 save a PDF through the browser.
 
-Open **Profile** below the plot. Move across the graph to locate the
+Open **Measure → Profile**. Move across the graph to locate the
 sample on the field. Hover over the field to track the nearest position
 along the cut. Choose **Probes → Place probe** and click once to move a straight cut.
 For transient studies, **Time history** plots the probe across frames.
@@ -649,6 +649,27 @@ In **Heat pulses**, open **Probes** and click **Probe maximum** to probe the hot
 the displayed frame. Play the study to track that fixed location through
 time. Video export requires a browser with canvas recording support.
 
+
+Formula car wind tunnel
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Formula car wind tunnel** and solve to follow air around a miniature
+open-wheel car. Play the tracers to see the velocity distribution in the
+steady solution. In **Studies**, open **Formula car drag and lift** to
+compare eight peak inlet speeds from 20 to 90 mm/s.
+
+In **Physics**, **Measure drag and lift** enables the symmetric viscous
+stress formulation and sums the fluid forces on all internal obstacle
+boundaries. Keep every obstacle clear of the tunnel walls. Positive drag
+acts downstream and positive lift acts upward. The forces are in µN per
+metre of out-of-plane span. The section drag coefficient divides drag per
+span by half the air density times peak inlet speed squared times the
+overall projected height.
+
+This confined 2D experiment uses a parabolic inlet, stationary wheels and
+fixed walls. Its coefficient does not predict full-scale racing drag.
+Use **Checks** to compare meshes, especially before interpreting lift
+or changing the gap below the car.
 
 Channel viscosity
 ^^^^^^^^^^^^^^^^^

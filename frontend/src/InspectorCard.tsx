@@ -1,1 +1,1 @@
-export { InspectorCard } from "../vendor/scientific-studio/components";
+export { InspectorSection as InspectorCard } from "./StudioControls";

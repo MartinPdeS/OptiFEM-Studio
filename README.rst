@@ -20,7 +20,7 @@ photonics, electromagnetics, heat transfer, mechanics and fluid flow. Start with
 a parameter study. The open-source
 `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ runs on your machine.
 
-`Documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ · `Example gallery <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `Capabilities and limits <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/capabilities.html>`__ · `Study builder <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
+`Documentation <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/>`__ · `Example gallery <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html>`__ · `Capabilities and limits <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/capabilities.html>`__ · `Architecture <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/architecture.html>`__ · `Study builder <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html>`__ · `Validation checklist <https://github.com/MartinPdeS/OptiFEM-Benchmarks/blob/main/STATUS.md>`__ · `Benchmarks <https://github.com/MartinPdeS/OptiFEM-Benchmarks>`__
 
 |mps-docs| |mps-python|
 
@@ -332,6 +332,21 @@ change in power when the mesh is refined with permittivity held fixed.
 See the `two-mode design guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/workbench.html#design-a-two-mode-device>`__
 for port assumptions and size limits.
 
+How Studio runs a study
+-----------------------
+
+The browser schedules samples and saves checkpoints locally. A Python
+worker sends each new solve to OptiFEM. Reopen a saved run to compare
+fields without rerunning the solver. Samples on the same mesh can share
+coordinates and connectivity while keeping separate field values.
+
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/studio-architecture.svg
+   :alt: Browser scheduler and storage connected to the local server, Python worker and OptiFEM engine
+   :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/architecture.html
+
+See the `architecture guide <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/architecture.html>`__
+for reuse rules and a reproducible playback benchmark.
+
 Check accuracy and performance
 ------------------------------
 
@@ -417,7 +432,7 @@ Explore the `optical feedback examples <https://martinpdes.github.io/OptiFEM-Stu
 
 **STEP requirements.** Install the engine's CAD extra in the same
 environment as Studio with
-``python -m pip install "OptiFEM[cad]>=0.39.2,<0.40"``.
+``python -m pip install "OptiFEM[cad]>=0.39.7,<0.40"``.
 
 **Check a STEP assembly.** In the 3D editor, choose **Geometry →
 Assembly → Choose STEP file**. Use trusted, self-contained text

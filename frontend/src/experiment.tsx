@@ -1,3 +1,5 @@
+import {fittedDomain} from "./solid";
+import { analyses, controls } from "./physicsRegistry";
 import { studyScale, studyLabels } from "./studyScale";
 import studyLimits from "../../optifem_studio/limits.json";
 import {openArchive, runtime} from "./archive";
@@ -20,8 +22,12 @@ export function changePercent(a: number, b: number) {
 }
 export function refined(base: Model, step: number) {
   const model = structuredClone(base);
+  const domain = model.format === 3 ? fittedDomain(model) : undefined;
   if (model.format === 2) model.study.res = Math.min(model.physics.optical && !model.equations ? studyLimits.opticalResolutionMax : studyLimits.scalarResolutionMax, Math.max(4, Math.round(model.study.res * step)));
-  else {
+  else if(domain) {
+    if(!Number.isInteger(step) || step<1 || step>3) throw Error("Choose mesh level 1, 2 or 3.");
+    model.grid=[...domain.levels[step-1].grid];
+  } else {
     delete model.bisections;
     rescaleGrid(
       model,
@@ -183,6 +189,19 @@ export function Experiment({ close, ...props }: LabProps & { close: () => void }
 }
 
 export function studyInputs(base: Model) {
+  const analysis=base.analysis;
+  if (analysis) {
+    const inputs=analyses[analysis.kind].controls.flatMap((id):Axis[]=>{
+      const [key,unit,initial,,,integer]=controls[id];
+      if(integer)return [];
+      return [{key,unit,value:analysis.options[id]??initial,set:(p,n)=>{p.analysis!.options[id]=n}}];
+    });
+    if(base.format===3 && base.physics==="solid"){
+      inputs.push({key:"Young modulus",unit:"GPa",value:base.solid!.young,set:(p,v)=>{if(p.format===3)p.solid!.young=v}});
+      if(analysis.kind!=="modes" && analysis.kind!=="piezo") inputs.push({key:"Traction",unit:"MPa",value:base.solid!.traction,set:(p,v)=>{if(p.format===3)p.solid!.traction=v}});
+    }
+    return inputs;
+  }
   if(base.format===3&&base.topology){
     const design=base.topology;
     return (["fill","radius"] as const).map((key):Axis=>({key:key==="fill"?"Material budget":"Filter radius",
@@ -207,6 +226,8 @@ export function studyInputs(base: Model) {
       axes.push({key:label,unit,value:base.fluid[key],set:(p,n)=>{(p as Volume).fluid![key]=n}});
     }
   }
+  if (base.format===3 && !base.equations && ["heat", "joule"].includes(base.physics) && base.bg.q)
+    axes.unshift({key:"Internal heating",unit:"W/m³",value:base.bg.q,set:(p,n)=>{(p as Volume).bg.q=n}});
   if (base.format===3 && base.structural?.regionExpansion !== undefined)
     axes.push({key:"Region expansion",unit:"µm/(m·K)",value:base.structural.regionExpansion,set:(p,n)=>{(p as Volume).structural!.regionExpansion=n}});
   if (base.format===3 && !base.equations && base.physics==="solid" && base.solid) {
@@ -267,6 +288,7 @@ export function studyInputs(base: Model) {
 }
 
 export function studyMetrics(base: Model) {
+  if(base.analysis)return [...analyses[base.analysis.kind].metrics];
   if(base.format===3&&base.topology)return ["Compliance reduction (%)","Material fraction (%)","Seed gradient max absolute error",
     ...(base.physics==="heat"?["Peak temperature (K)","Thermal compliance (W K)"]:["Peak displacement (nm)","Compliance (J)"])];
   const known: string[] = [];
@@ -306,6 +328,7 @@ export function studyMetrics(base: Model) {
         known.push("Ideal transfer at 50 µm");
       known.push("Mode 1 Re(neff)");
     }
+    if (base.flow?.bodyForces) known.push("Drag (µN/m)", "Lift (µN/m)", "Section drag coefficient", "Pressure drop (Pa)");
     if (base.flow?.focusing) {
       known.push("Outlet flow (nL/s)", "Maximum inlet drop (Pa)", "Pressure drop (Pa)", "Flux mismatch (%)", "Sheath flow (nL/s)");
       if(base.flow.particles) known.push("Detector count");
@@ -323,6 +346,7 @@ export function studyMetrics(base: Model) {
 
 function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
   const axes=studyInputs(base);
+  const fitted=base.format===3 && !!fittedDomain(base);
   if (
     base.format === 2 &&
     base.items.length === 2 &&
@@ -442,7 +466,7 @@ function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
     let objective = label;
     const plan = grid
       ? search ? [nextDesign(lists,[],0)] : random ? tolerancePairs(lists,draws,seed) : lists[1].flatMap((y) => lists[0].map((x) => [x, y]))
-      : [0.5, 0.7, 0.85, 1, 1.2, 1.45, 1.75, 2.1].map((x) => [x, 0]);
+      : (fitted ? [1,2,3] : [0.5, 0.7, 0.85, 1, 1.2, 1.45, 1.75, 2.1]).map((x) => [x, 0]);
     const seen = new Set<string>();
     try {
       for (const [x, y] of plan) {
@@ -622,7 +646,7 @@ function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
             <>
               <NumberBox label="Tolerance" unit="%" value={tolerance} min={0.001} max={100} onChange={limit} />
               <p>
-                Stop after two successive changes meet tolerance, or at the mesh limit. Start at half resolution. Mode
+                Stop after two successive changes meet tolerance, or at the mesh limit. {fitted ? "Use the three supplied meshes." : "Start at half resolution."} Mode
                 numbers follow solver rank.
               </p>
             </>
@@ -719,7 +743,7 @@ function StudyLab({ base, apply, refinement, onSensitivity }: LabProps) {
                 download(
                   [
                     [
-                      grid ? active[0].key + " (" + active[0].unit + ")" : "resolution factor",
+                      grid ? active[0].key + " (" + active[0].unit + ")" : fitted ? "mesh level" : "resolution factor",
                       grid && !one ? active[1].key + " (" + active[1].unit + ")" : "unused",
                       "case",
                       "nominal elements",

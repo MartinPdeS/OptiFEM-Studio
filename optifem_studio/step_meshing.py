@@ -1,6 +1,6 @@
 """STEP geometry budgets, pair diagnostics and bounded mesh settings."""
 
-from .builder import _number
+from ._inputs import _number
 
 
 def minimum_spacing(model):

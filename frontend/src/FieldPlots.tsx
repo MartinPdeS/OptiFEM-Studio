@@ -1,4 +1,5 @@
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ScientificPlot } from "../vendor/scientific-studio/plots";
+import { ViewportToolbar } from "./StudioControls";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { SceneView, type SceneData } from "./SceneView";
@@ -42,77 +43,15 @@ function usePlotSize(surface = false) {
   return { ref, w, h };
 }
 const ticks = [0, 0.25, 0.5, 0.75, 1];
-export function Profile({ profile, reference = [] }: { profile: ProfileData; reference?: Curve[] }) {
-  const { ref, w, h } = usePlotSize();
-  const curves = [...profile.curves, ...reference];
-  const x = curves.flatMap((c) => c.x),
-    y = curves.flatMap((c) => c.y).filter((v): v is number => v !== null && Number.isFinite(v));
-  const left = Math.min(...x),
-    right = Math.max(...x),
-    low = Math.min(...y),
-    high = Math.max(...y);
-  const X = (x: number) => 72 + ((w - 92) * (x - left)) / (right - left || 1),
-    Y = (y: number) => h - 38 - (h - 64) * (high > low ? (y - low) / (high - low) : 0.5);
-  return (
-    <div ref={ref} className="chart profile-plot">
-      <svg viewBox={`0 0 ${w} ${h}`} fill="currentColor" fontSize="11">
-        <text x="5" y="13">
-          {profile.vertical}
-        </text>
-        <text x={w / 2} y={h - 3}>
-          {profile.horizontal}
-        </text>
-        {ticks.map((t) => {
-          const a = left + t * (right - left),
-            b = low + t * (high - low);
-          return (
-            <g key={t}>
-              <path stroke="currentColor" opacity=".14" d={`M${X(a)},26V${h - 38}M72,${Y(b)}H${w - 20}`} />
-              <text x={X(a)} y={h - 21} textAnchor="middle">
-                {numeric(a)}
-              </text>
-              {high > low || t === 0.5 ? (
-                <text x={66} y={Y(b) + 4} textAnchor="end">
-                  {numeric(b)}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-        {curves.map((c, i) => {
-          const color = ["#429ce2", "#e48a42", "#47bda7", "#bf83ec"][i % 4];
-          const points = c.y
-            .map((v, j) =>
-              v === null || !Number.isFinite(v) ? "" : (!j || c.y[j - 1] === null ? "M" : "L") + X(c.x[j]) + "," + Y(v),
-            )
-            .join("");
-          return (
-            <g key={i} fill={color}>
-              {i < profile.curves.length && (
-                <text x={w - 12 - i * 110} y="14" textAnchor="end">
-                  {c.name}
-                </text>
-              )}
-              <path
-                d={points}
-                fill="none"
-                stroke={color}
-                strokeWidth={2}
-                strokeDasharray={i >= profile.curves.length ? "5 4" : undefined}
-              />
-              {c.y.map((v, j) =>
-                v === null ? null : (
-                  <circle key={j} cx={X(c.x[j])} cy={Y(v)} r="5" fill="transparent">
-                    <title>{c.name + " · " + numeric(c.x[j]) + " · " + numeric(v) + " " + profile.vertical}</title>
-                  </circle>
-                ),
-              )}
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
+export function Profile({ profile, reference }: { profile: ProfileData; reference?: Curve[] }) {
+  const series = useMemo(() => [
+    ...profile.curves,
+    ...(reference??[]).map((curve,i) => ({...curve, dashed:true, name:curve.name+" · reference",
+      color:["#358ad4", "#d87a35", "#269d89", "#ae75d1", "#c85c7c"][i%5]})),
+  ], [profile,reference]);
+  return <div className="chart profile-plot">
+    <ScientificPlot series={series} horizontal={profile.horizontal} vertical={profile.vertical}/>
+  </div>;
 }
 
 export function FieldMap({ field, click, cameraTools }: { cameraTools?: React.ReactNode; field: FieldMapData; click?: (p: { x: number; y: number }) => void }) {

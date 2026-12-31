@@ -1,11 +1,12 @@
+import { ResultsDock } from "./ResultsPanel";
 import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
 import { HistoryButtons } from "../vendor/scientific-studio/components";
 import {attachedStudies,defaultPlot} from "./exampleData";
 import {ModelTree} from "./ModelTree";
-import {StudyEntry,useStudyBook} from "./StudyBuilder";
+import {StudyEntry,useStudyBook} from "./StudyEntry";
 import { appendReading } from "./measureStudy";
 import { Workbench } from "./Workbench";
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ViewportToolbar } from "./StudioControls";
 import {useEM} from "./results/EMControls";
 import { restoredSelection } from "./geometry";
 import { exportLayout } from "./layoutImport";
@@ -38,7 +39,7 @@ import { checks, type Finding } from "./checks";
 import { automaticPalette, companionVector, fieldRange, peakMagnitude } from "./fieldScale";
 import { createPortal } from "react-dom";
 import { Modal } from "./controls";
-import { Inspector, type InspectorPage } from "./inspector";
+import { Inspector, useVerificationDock, type InspectorPage } from "./inspector";
 import type { SectionState } from "./archive";
 import { Mode, Modes, SolveAction, physicsKind, StudioFooter } from "./modes";
 import { ArrayTool } from "./design";
@@ -47,7 +48,7 @@ import { Dock, useStudies, pythonScript } from "./studies";
 import { Lab } from "./lab";
 import { resolve } from "./parameters";
 import {
-  Eye, EyeOff, Lock, Unlock, Box, MousePointer2, RectangleHorizontal, Circle, Hexagon, Hand,
+  Shapes, Eye, EyeOff, Lock, Unlock, Box, MousePointer2, RectangleHorizontal, Circle, Hexagon, Hand,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo, ReactNode } from "react";
 import { cellAt, Reference, Palette } from "./analysis";
@@ -117,12 +118,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [seeding,setSeeding]=useState<import("./streamlines").SeedOptions>(session?.seeding ?? {});
   const [meshStyle, styleMesh] = useState<import("./MeshStyle").MeshStyle>(session?.meshStyle ?? {});
   const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
+  const [mapLayers, styleLayers] = useState({interfaces:1, contours:1, contoursFirst:true});
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
   const [scaleBar, showBar] = useState(session?.scaleBar ?? true);
   const [bounds, limits] = useState<[number, number] | null>(session?.bounds ?? null);
   const [vertical, direction] = useState(session?.vertical ?? false),
     [snap, snapping] = useState(true),
-    [overlay, setOverlay] = useState(session?.overlay ?? false),
+    [overlay, setOverlay] = useState(session?.overlay ?? true),
     [zoom, zoomTo] = useState(1),
     [fit, reset] = useState(0);
   const [progress, setProgress] = useState(""),
@@ -206,6 +208,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [panelOpen, setPanelOpen] = usePanelState("2d",mode);
   const focus = !panelOpen;
   const expand = (value:boolean) => setPanelOpen(!value);
+  const [partEdges, showPartEdges] = useState(true);
   const [grid, showGrid] = mode === "Geometry" ? designGrid : otherGrid;
   const [labels, label] = mode === "Geometry" ? designLabels : otherLabels;
   const inspector = useRef<(page: InspectorPage) => void>(null);
@@ -514,6 +517,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     multi([]);
     measure(false);
     if (!restoring) studies.set(old=>old.filter((r,i)=>i===0||r.run===storedReference?.run));
+    if(next.composition && (!next.physics.heat || !next.physics.optical || next.physics.electric==="static" || next.equations || next.analysis || next.flow)) delete next.composition;
     const snapshot = JSON.stringify(next);
     const saved = studies.runs.find(r => r.run === storedReference?.run && JSON.stringify(r.project) === snapshot);
     data(saved?.data ?? null);
@@ -536,7 +540,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     studies.log(title + " · See Diagnostics");
     panel("Diagnostics");
   }
-  async function sizeMesh(fn: (draft: Project) => void) {
+  async function sizeMesh(fn: (draft: Project) => void, fit=false) {
     if (worker.current) return;
     const candidate = structuredClone(p);
     fn(candidate);
@@ -546,11 +550,12 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       if (result && !result.fields.length) data(result);
       return;
     }
+    if (fit) candidate.study.res = Math.max(4,Math.floor(candidate.study.res*0.8));
     const job = worker.start();
     message("");
     setProgress("Checking mesh");
     try {
-      const fitDensity = candidate.study.res !== p.study.res || candidate.ramPercent !== p.ramPercent || (candidate.adaptiveMesh && !p.adaptiveMesh);
+      const fitDensity = fit || candidate.study.res !== p.study.res || candidate.ramPercent !== p.ramPercent || (candidate.adaptiveMesh && !p.adaptiveMesh);
       const preview = await runJob<Result>({...resolve(structuredClone(candidate)), fitDensity}, "mesh", job.signal, setProgress);
       if (job.signal.aborted) return;
       if (candidate.transient && preview.cells.length * (candidate.transient.steps + 1) > studyLimits.historySamples)
@@ -580,7 +585,9 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     const next = edits.step(p, redo);
     if (next) {
       const match=typeof node==="number"?restoredSelection(p,next,node):-1;
-      update({ ...structuredClone(next), name: p.name }, match<0?"domain":match, false);
+      const samePhysics=(node==="physics" || node==="boundary") &&
+        JSON.stringify(next.physics)===JSON.stringify(p.physics) && JSON.stringify(next.items)===JSON.stringify(p.items);
+      update({ ...structuredClone(next), name: p.name }, samePhysics?node:match<0?"domain":match, false);
     }
   }
   function remove() {
@@ -669,7 +676,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       const plot = defaultPlot(p.name);
       const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
       if (!lastField.current && retained >= 0 && plot) {
-        if (plot.mesh !== undefined) setOverlay(plot.mesh);
+        if (new URLSearchParams(location.search).has("galleryCapture")) setOverlay(plot.mesh ?? false);
         if (plot.mesh_opacity !== undefined) styleMesh({meshOpacity:plot.mesh_opacity});
         recolor(plot.palette ?? "Auto");
         limits(plot.range ?? null);
@@ -715,6 +722,20 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     const timer = setTimeout(() => calculate("mesh"), 400);
     return () => clearTimeout(timer);
   }, [active, p, view, result, error, failure, busy]);
+  useEffect(() => {
+    if (!active || node !== "study" || result || busy || error || failure) return;
+    // A planning request must never navigate away from Solver or replace a new run.
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const preview = await planarSolver.run(p, "mesh", controller.signal, () => {});
+        if (!controller.signal.aborted) data(preview);
+      } catch (cause) {
+        if (!controller.signal.aborted) reportFailure("mesh", cause);
+      }
+    }, 400);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [active, p, node, result, busy, error, failure]);
   function choose(n: Selection) {
     if (singleSolve.current) singleSolve.current.background = true;
     if (n === "sweep") setSweep(sweepPlan(parameterList(p)[0]));
@@ -884,6 +905,13 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   }, [active, mode, busy, reviewTarget]);
   function locate(issue: Finding) {
     setPanelOpen(true,issue.mode);
+    if (issue.fitDomain && issue.item!==undefined && !p.domainBindings?.w && !p.domainBindings?.h) {
+      const item=p.items[issue.item];
+      if(item)edit(d=>{
+        d.w=Math.max(d.w,2*Math.abs(item.x)+item.w);
+        d.h=Math.max(d.h,2*Math.abs(item.y)+item.h);
+      });
+    }
     if (issue.resolveGap) {
       void sizeMesh(d=>{ d.featureResolution = 2; });
       return;
@@ -952,6 +980,9 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     <ViewportToolbar floating zoom={{value:zoom,set:zoomTo,fit:fitView}}
       grid={view==="design" ? {active:grid,run:()=>showGrid(!grid)} : undefined}
       labels={view==="design" ? {active:labels,run:()=>label(!labels)} : undefined}>
+      {view==="design" && <button type="button" aria-pressed={partEdges} aria-label="Toggle part outlines"
+        title="Toggle part outlines" data-help="Trace visible part boundaries, including adjacent regions of the same material."
+        onClick={()=>showPartEdges(!partEdges)}><Shapes/></button>}
       <ExportMenu exportIndex={exportIndex} exportCount={exportCount} cancel={() => setExportIndex(null)} png={exportPNG}>
         {animated && <AnimationOptions frames={frames} filename={p.name + "-result"} fail={message} capture={() => {
           const caption = timeNs !== undefined ? numeric(timeNs, 5) + " ns"
@@ -974,17 +1005,17 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
-      sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
+      sweepKey, cancel, runStudy, expand, setPanelOpen, docked, activity, dialog, open, actions, locked, ids, multi, extra,
       pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
-      panel, issues
+      panel, issues, sizeMesh
     },
-    PlanarInspector: {book, seeding, setSeeding, vector, flowLines, texture, point, alternate,
+    PlanarInspector: {panel, probe, openDrawer, display, readingCell, book, seeding, setSeeding, vector, flowLines, texture, point, alternate,
       optics, go, findings,
       active, mode, p, node, choose, edge, highlight, edit, inspector, ids, pick, open, regions,
       designListener, busy, reference, keep, locked, multi, extra, result, current, previous, solution,
       message, timeMs, timeline, field, index, last, refMs, setSolution, studies, runId, pair, setField,
-      limits, swipe, split, timeNs, compare, other, sweep, setSweep, scan, target, sizeMesh, cell, error,
-      failure, calculate, duplicate, remove, blocked, update
+      limits, swipe, split, timeNs, compare, other, sweep, setSweep, scan, target, setRegion, sizeMesh, cell, error,
+      failure, progress, calculate, duplicate, remove, blocked, update
     },
     PlanarTools: {
       meshStyle, styleMesh,
@@ -993,19 +1024,20 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       focus, field, setField, compare, surfaceSupport, phaseAvailable, alternate, display, representation,
       vector, current, vectors, arrows, texture, flowLines, showFlow, overlay, setOverlay, setTexture, map,
       palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
-      contour, contourLabels, showLabels, scaleBar, showBar
+      mapLayers, styleLayers, contour, contourLabels, showLabels, scaleBar, showBar
     },
-    PlanarCanvas: {frames, animated, seeding,vectorField:optics.vectorField,
+    PlanarCanvas: {setPanelOpen, edit, frames, animated, seeding,vectorField:optics.vectorField,
       locked, tools, measure, meshStyle,
       alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
       focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
-      smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
+      mapLayers, smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
       ids, pick, edge, choose, highlight, inspect, target, setRegion, measuring, read, node, setDimension, fit, tool,
-      snap, light, zoom, other, low, high, useLog, grid, labels, outlines, vectors, texture, flowLines, vector,
-      setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
+      snap, light, zoom, other, low, high, useLog, grid, labels, outlines:view==="design"?partEdges:outlines, vectors, texture, flowLines, vector,
+      measurement, setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
       message, setTool, previous, limits
     },
     PlanarAnalysis: {
+      focus,
       alternate, view, result, current, viewportTools, drawer, openDrawer, path, drawPath, p,
       field, compare, reference, other, point, probe, vertical, direction, pin, setPin, placingProbe,
       setPlacingProbe, timeline, readingCell, index, seek, measurement, runId, setMeasurement,
@@ -1027,19 +1059,23 @@ export function Workspace(props: Props) {
     book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
-    sweepKey, cancel, runStudy, expand, docked, activity, dialog, open, actions, locked, ids, multi, extra,
+    sweepKey, cancel, runStudy, expand, setPanelOpen, docked, activity, dialog, open, actions, locked, ids, multi, extra,
     pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
-    panel, issues
+    panel, issues, sizeMesh
   } = panels.shell;
+  const verification = useVerificationDock(mode==="Results", !!result?.fields.length, () => {
+    if (mode!=="Results") go("Results");
+    setPanelOpen(true,"Results");
+  });
   return (
-    <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap ? "swapped " : "") + (focus ? "left-off " : "")}>
+    <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap || verification.active ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="studio-body">
       <div className="workflow">
-        <Modes verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
+        <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();setPanelOpen(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <StudyEntry book={book} seriesActive={node === "sweep"}
             openSeries={!p.flow && parameterList(p).length ? () => { choose("sweep"); expand(false); } : undefined}
             busy={busy||locked} source={p} apply={m=>{if(m.format===2)update(m,"study")}}/>
-          <Inspector
+          <Inspector dock={verification}
             locate={locate}
             runId={runId}
             history={studies.runs}
@@ -1099,7 +1135,7 @@ export function Workspace(props: Props) {
           />
         </>, toolbar)}
       </div>
-      <main className="float-host">
+      <ResultsDock active={mode==="Results"}><main className="float-host">
         {treeOpen && <ModelTree close={()=>showTree(false)} model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
             commit={next=>{if(next.format===2)edit(d=>{d.items=next.items})}}
             group={indices=>pick(indices,false,false)}
@@ -1110,17 +1146,20 @@ export function Workspace(props: Props) {
              if(d.workbench?.region===d.items[i].name)d.workbench.region=name;
              d.items[i].name=name;d.items[i].folder=folder;
             })}/>}
-        <StudioInspector panel="section-panel" mode={mode} open={!focus} toggle={()=>expand(!focus)}
-          count={result?.cells.length} limit={result?.triangleLimit} left={!swap} busy={busy || locked}>
+        <StudioInspector panel="section-panel"
+          selection={mode==="Geometry" || mode==="Materials" ? ids.length>1 ? ids.length+" regions" : p.items[ids[0]]?.name ?? (mode==="Materials" ? "Background" : "Domain") : undefined} mode={mode} open={!focus} toggle={()=>expand(!focus)}
+          ratios={result?.quality} ram={p.ramPercent ?? 40} count={result?.cells.length} limit={result?.triangleLimit} left={!swap && !verification.active} busy={busy || locked}>
           <PlanarInspector state={panels.PlanarInspector} />
+          <div className="verification-slot" ref={verification.attachSidebar}/>
         </StudioInspector>
+        <div className="convergence-slot" ref={verification.attachDrawer}/>
         <div className="stage">
           <PlanarTools state={panels.PlanarTools} />
           <PlanarCanvas state={panels.PlanarCanvas} />
           <PlanarAnalysis state={panels.PlanarAnalysis} />
         </div>
         {docked && activity}
-      </main>
+      </main></ResultsDock>
       </div>
       {dialog === "Commands" ? <Commands close={()=>open("")} actions={{
         "Model tree": () => showTree(true),
@@ -1186,11 +1225,15 @@ export function Workspace(props: Props) {
       )}
       <StudioFooter
         activity={{tab,open:panel,count:studies.jobs.length,running:!!studies.stage,issue:!!failure||!!studies.queueError||issues.length>0}}
-        notice={error}
-        noticeAction={<button aria-label="Dismiss message" onClick={() => message("")}>×</button>}
+        notice={error || failure?.title}
+        noticeAction={failure && p.study.res>4 && (failure.parameter==="resolution" || /RAM budget|triangles|memory allowance/i.test(failure.detail)) ?
+          <button disabled={busy} onClick={()=>sizeMesh(d=>{delete d.qualityPasses; delete d.adaptiveStrips;},true)}>Fit mesh to budget</button>
+          : failure ? <button onClick={()=>panel("Diagnostics")}>How to fix</button> :
+          <button aria-label="Dismiss message" onClick={() => message("")}>×</button>}
         mode={mode}
         kind={modelKind}
         issue={!!error || !!failure}
+        elements={result?.cells.length} seconds={result?.seconds}
         status={progress || studies.stage || (failure || error ? "Check model" : result?.fields.length ? "Solved" : result ? "Mesh ready" : "Ready")}
         busy={busy||!!studies.stage}
         detail={failure ? "Open Diagnostics to review the last failed calculation." : progress || (result?.seconds ? "Solve time " + result.seconds.toFixed(2) + " s" : undefined)}

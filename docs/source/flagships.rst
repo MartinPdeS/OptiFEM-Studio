@@ -1,5 +1,5 @@
-Eight engineering studies
-=========================
+Engineering flagship studies
+============================
 
 Search **flagship** on the home screen. Open a model and choose
 **Studies** to compare inputs and measurements. For changes to
@@ -15,6 +15,304 @@ scale. The 3D views cut through tetrahedra. Outlines mark geometry, and
 the mesh counts exclude absorbing layers. A smaller change between meshes
 measures sensitivity to that particular refinement. It cannot establish
 the accuracy of a material law, boundary treatment or geometry approximation.
+
+Engineering showcase
+--------------------
+
+Search **engineering showcase** in the model gallery. Each of the 70 models
+has a saved field, an eight-sample study and a separate experiment that
+varies the mesh with the physical inputs held fixed. Try one of these
+starting points.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 23 30 47
+
+   * - Collection
+     - Model
+     - Question
+   * - Mechanics
+     - Eiffel tower lattice
+     - Where does the scaled section shorten under a mast load?
+   * - Thermal
+     - GPU microfin cold plate
+     - How does the peak temperature change with die power density?
+   * - Maxwell
+     - Aircraft radome laminate
+     - How much power reaches the second port of the test guide?
+   * - Electrical
+     - Spark plug gap
+     - How does stored energy vary with voltage before discharge?
+   * - Photonics and fibers
+     - Nested capillary fiber
+     - Does the selected mode stay in the hollow core as wavelength changes?
+   * - Transport
+     - Urban aquifer cross section
+     - How does the tracer front pass offset layers in a microscale analogue?
+   * - Coupled
+     - EV module terminal strip
+     - How much does the bonded assembly move when current heats the tabs?
+
+The gallery describes what each model resolves. The structural examples
+use extruded sections and prescribed loads. The guide examples describe
+transmission between ports. Temperature boundary conditions can stand in for
+an external cooling system. The transport demonstrations use prescribed
+drift, diffusion and local reactions. Read the assumptions before comparing
+with a particular device.
+
+**Mesh sensitivity.** The middle level is the supplied model. The gallery
+flags differences greater than 5% relative to the finer result as a prompt
+for further refinement. This is a display threshold, not an accuracy
+guarantee. In particular, use **Plasmonic nanostar** to investigate how
+poorly resolved tips affect the scattering cross section. Check the
+spatial field as well as the eigenvalue in optical studies. Distinct modes
+can exchange order.
+
+The source checkout includes an offline browser at
+``showcase/engineering/index.html``. Each model folder includes an editable
+``.ofem`` project, its ``.vtu`` grid with coordinates in micrometres and
+``refinement.json`` with the three computed values. To reproduce a single
+model in a fresh directory, run the following command after building Studio.
+
+.. code-block:: console
+
+   python tools/save_showcase.py --example "Eiffel tower lattice" --output build/reproduced
+
+Omit the example filter to recompute the full collection. Run
+``python tools/package_showcase.py`` to bundle the checked-in projects
+and their native previews in ``build/engineering-showcase.zip``.
+
+Real-world engineering · what can a design tell us?
+-----------------------------------------------------
+
+On the home page choose **Real-world engineering**. Select a model, open
+**Physics** to change the load, then **Solve**. **Create study** opens the
+study workspace. Each example also has a parameter sweep in **Studies**.
+Under **Mesh**, expand **Advanced** and use **Compare three grids** to inspect sensitivity to the
+supplied resolutions. **Geometry** on the hand, Webb and cooling models lets you
+switch between a detailed reference and the medium solver surface.
+
+.. list-table:: Reference runs at the default settings
+   :header-rows: 1
+
+   * - Example and observable
+     - Coarse
+     - Medium
+     - Fine
+   * - DDR5, peak rise (K)
+     - 8.562
+     - 8.571
+     - 8.578
+   * - Raspberry Pi cooler, peak rise (K)
+     - 15.087
+     - 15.412
+     - 15.543
+   * - Stellarator blanket, peak rise (K)
+     - 152.917
+     - 154.612
+     - 155.310
+   * - Ada, peak displacement (mm)
+     - 0.924
+     - 1.100
+     - 1.139
+   * - Webb, peak displacement (µm)
+     - 3.994
+     - 4.203
+     - 4.231
+   * - Antonius, first frequency (Hz)
+     - 387.45
+     - 322.13
+     - 295.17
+   * - Rover, current (mA)
+     - 192.44
+     - 192.26
+     - 192.10
+
+**Ada robotic hand** applies 1 kPa to the middle fingertip of the
+`Open Bionics hand <https://github.com/Open-Bionics/Ada_3D_model_files>`_.
+The medium model transfers 0.262 N to the fixed wrist. Its sealed
+neo-Hookean envelope omits the tendon system. Check the clamp reaction
+alongside displacement since the loaded patch changes slightly with the mesh.
+
+**Webb mirror thermal drift** uses part 11 of the
+`NASA printable model <https://science.nasa.gov/asset/webb/webb-telescope-model-for-3d-printing-detailed-version/>`_.
+The fixed rear support stays at 293.15 K. Heating the simplified aluminium
+assembly at 80 kW/m³ raises peak temperature by 2.60 K on the medium mesh.
+The calculation describes a print-scale demonstrator. Predicting optical
+performance of the flight telescope is outside its scope.
+
+**Antonius violin plate** uses an outline estimated from a
+`Met photograph <https://www.metmuseum.org/art/collection/search/503008>`_.
+It approximates the top as a flat, isotropic 4 mm plate clamped across the
+neck and tail ends. Compare normalized mode shapes. The first frequency
+drops 8.4% from medium to fine and remains unresolved. The model omits
+arching, strings, the sound post and air loading.
+
+**Rover motor board trace** uses one branch of the
+`JPL Open Source Rover board <https://github.com/nasa-jpl/open-source-rover/tree/master/electrical/pcb/control_board>`_.
+The two terminals span an assumed 35 µm copper layer. Grey background
+routes show where this branch sits. Only the highlighted conductor is
+solved. Halving the 10 mV drop quarters the Joule power. The left contact
+provides the only cooling path.
+
+**DDR5 server heatsink** uses the
+`four-module assembly <https://github.com/martona/ddr5-rdimm-heatsink>`_.
+Four modules generate a combined 33.57 W. Each module has an assumed
+1.6 mm board between two 0.4 mm thermal pads and two 2.5 mm spreaders. The fitted model bonds the
+parts and omits the screw holes and slots. Inspect a slice through the
+rails and compare it with the original nine parts in **Geometry**.
+
+**Raspberry Pi 5 cooler study** reconstructs the nominal envelope from
+the `mechanical drawing <https://datasheets.raspberrypi.com/cooling/raspberry-pi-active-cooler-mechanical-drawing.pdf>`_.
+The processor footprint releases 7.68 W into a 2 mm plate. The pin bank
+and fan are illustrative. Both cooler examples fix the fin or pin tips
+at 293.15 K and omit airflow and interface resistance.
+
+**Stellarator blanket cooling** uses
+`Proxima Fusion's scaled stellarator <https://github.com/proximafusion/open_stellarator_models>`_.
+Compare the reference coils with the fitted blanket. The miniature uses
+the file's millimetre dimensions. Heat is generated throughout the blanket
+and removed through five outer bands. This is a conduction study only.
+The model does not simulate plasma confinement or predict reactor loads.
+
+In **Materials**, select a part on the fitted mesh or in the region list.
+Edit **Thermal k** or assign a library material. The heatsink has separate
+assignments for fins, base plate, spreaders, pads and boards. Each assignment
+covers all repeated parts of that type. The Pi cooler separates pins and
+plate. The blanket separates the five cooled strips from the surrounding
+wall. The fan and coils appear only in the reference geometry.
+
+In **Studies**, vary the internal heating across five samples. With constant
+conductivity and fixed sink temperatures, doubling the heating doubles the
+temperature rise. Use **Peak above sink** to check this relationship.
+
+In the checkout, **showcase/hardware** contains solved Studio projects and
+VTU grids. Regenerate them with
+``python tools/save_hardware.py --output build/hardware-runs``.
+For source attribution, dimensions and file names, see
+``optifem_studio/assets/hardware.txt``. To regenerate the meshes, place the
+four source files in a directory and run
+``python tools/mesh_hardware.py --source inputs --output build/hardware-meshes``.
+Both commands require fresh output directories. For the three cooling models,
+use the four STEP files listed in the same attribution file and run
+``python tools/mesh_cooling.py --source inputs --output build/cooling``.
+The reference surface groups in ``frontend/src/hardware.ts`` use the triangle
+counts printed by the generator (Gmsh 4.15.2).
+
+Wind tunnels · where does the air go?
+--------------------------------------
+
+Search **flagship wind tunnel** in the model gallery. Start with the
+**Four-element high-lift wing**. Switch between speed and pressure, then
+zoom into the three slots in the mesh. Run the eight inlet speeds from
+15 to 50 mm/s. Compare drag and signed lift per metre of span. Move one
+flap and repeat the study with the same inlet speeds.
+
+Other sections show the roof and wheel wakes of an endurance prototype,
+a freight truck, an express train, a motorcycle and a bush plane. Compare
+the slot between two yacht sails with the turning passages of a turbine
+stator. The bridge and finned radiator show how air bypasses obstructions.
+
+In **Eiffel Tower crosswind**, compare the jet through the arch with the
+wake behind the observation deck. The piers and tapered shaft are solid
+sections. The lattice is drawn on their faces. Likewise, the aircraft
+landing gear and motorcycle wheels affect the flow, while windows, spokes
+and panel lines are visual details. Use **Mesh** to inspect the boundaries.
+
+Profile sources and simplifications
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The gallery stores editable solids and runs offline. Colour represents
+the computed field. Grey tones distinguish parts.
+
+* The motorcycle follows the side projection of the
+  `OpenFOAM motorBike mesh <https://github.com/OpenFOAM/OpenFOAM-2.2.x/blob/master/tutorials/resources/geometry/motorBike.obj.gz>`_.
+  Projecting the triangles onto the x–z plane gives a silhouette for each
+  component. The model uses simplified convex outlines on a half-millimetre
+  grid, circular tyres and an elliptical helmet. The wheelbase is 25 mm.
+* The plane follows the side elevation of the
+  `U-6A Beaver <https://commons.wikimedia.org/wiki/File:De_Havilland_Canada_U-6A_Beaver_3-view_line_drawing.png>`_.
+  The tower follows the arch and deck proportions in
+  `GDJ's silhouette <https://commons.wikimedia.org/wiki/File:Eiffel_Tower_Silhouette.svg>`_.
+* The tractor and trailer follow a
+  `conventional truck diagram <https://commons.wikimedia.org/wiki/File:Conventional_18-wheeler_truck_diagram.svg>`_.
+  The train shortens the
+  `Class 407 formation <https://commons.wikimedia.org/wiki/File:Deutsche_Bahn_Class_407_w-pantograph.png>`_
+  to two cars. Side photographs of a
+  `Formula car <https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2022_Nr._1_Verstappen_(side).jpg>`_
+  and a
+  `Porsche 919 <https://commons.wikimedia.org/wiki/File:Porsche_919_20_at_LM.jpg>`_
+  give approximate proportions. Camera perspective limits their accuracy.
+* The wing uses
+  `NACA 2412 coordinates <https://m-selig.ae.illinois.edu/ads/coord/naca2412.dat>`_
+  from the UIUC database. The element positions and angles are illustrative.
+  The slat and flaps have increased thickness and blunt trailing edges.
+  The stator divides the
+  `T106 profile <https://how5.cenaero.be/node/20>`_
+  into overlapping sections with a thickened trailing edge.
+* The sail sections use a 40% draft position and depths of 12% and 10%
+  of chord, following the
+  `sail trim diagram <https://sailmagazine.com/diy/mainsail-trim-101/>`_.
+  The panels have finite thickness to preserve continuous mesh boundaries.
+  The bridge adapts the alternating diagonals of a
+  `Warren truss <https://commons.wikimedia.org/wiki/File:Warren_truss.svg>`_
+  with openings between the lower chord segments.
+* The cooler uses half the tube diameter and pitches from
+  `a fin-and-tube study <https://researchportal.tuni.fi/files/21090494/Deposition_of_dry_particles_on_a_fin_and_tube_heat_exchanger_by_a_coupled_soft_sphere_DEM_and_CFD.pdf#page=8>`_.
+  The resulting diameter is 4.88 mm and the pitches are 11 and 12.7 mm.
+  The fins are simplified planar obstructions.
+
+The eleven archived models use a peak inlet speed of 40 mm/s and fixed
+tunnel walls. The separate Formula car preset uses 55 mm/s. Tracers move through a steady velocity field. These are small,
+two-dimensional demonstrations. Wall confinement, scale and the missing
+third dimension limit comparisons with full-size vehicles or machinery.
+
+In the source checkout, open ``showcase/wind-tunnels/index.html`` to browse
+the saved runs. Open an ``.ofem`` file in Studio to inspect the solved mesh
+and fields. Each matching ``.vtu`` file contains the same triangles with
+coordinates in micrometres, speed and velocity in mm/s and pressure in Pa.
+To reproduce the files in a fresh directory, run
+``python tools/save_wind_tunnels.py --output build/tunnels``.
+
+Motorcycle wind tunnel · how much detail does the mesh resolve?
+------------------------------------------------------------------
+
+Open **Motorcycle wind tunnel**. Rotate the model to inspect the rider,
+fairing and wheels of the `OpenFOAM motorBike benchmark
+<https://github.com/OpenFOAM/OpenFOAM-2.2.x/blob/master/tutorials/resources/geometry/motorBike.obj.gz>`_.
+Click **Solve** and switch **Reference geometry** to **Flow boundary**.
+The streamlines stay in place as you switch. They come from the same
+three-dimensional velocity solution. Small gaps visible in the original
+design are sealed in the calculation. Use **Surface** and **Pressure** to
+inspect the computed wall pressure, or **Slice** to look through the wake.
+
+The model uses a 1:500 scale in a 10 × 4 × 4 mm tunnel. The stationary
+wheels clear the floor. The peak inlet speed is 0.05 m/s. Air density is
+1.2 kg/m³ and dynamic viscosity is 1.82 × 10⁻⁵ Pa·s. The side walls,
+floor, ceiling and rider assembly impose no slip. The four-speed study
+compares pressure span and outflow under steady laminar conditions.
+
+================  ============  ===================  ===============
+Wall triangles    Tetrahedra    Pressure span (mPa)  Inflow (mm³/s)
+================  ============  ===================  ===============
+1,200             4,884         19.030               342.27
+2,400             10,738        19.121               348.01
+4,400             21,861        20.662               351.00
+================  ============  ===================  ===============
+
+Both surface fidelity and air mesh density change with refinement.
+Inlet and outlet flow balance to within 0.001% on each mesh, while
+pressure span increases by 8.1% from medium to fine. Pressure convergence
+remains unresolved. The span measures the difference between extreme
+pressures in the domain. Full-scale drag would require a separate force
+calculation, appropriate road and wheel conditions and validation.
+
+To regenerate the meshes from the bundled OBJ, run
+``python tools/mesh_motorbike.py --output build/motorbike`` with a fresh
+output directory. The script samples the surface, closes gaps, fills
+enclosed cavities, smooths and simplifies the envelope, then meshes the
+surrounding air with Gmsh. See ``optifem_studio/assets/motorBike.txt``
+for attribution and licensing.
 
 Gold nanorods · which polarization drives the gap?
 ---------------------------------------------------

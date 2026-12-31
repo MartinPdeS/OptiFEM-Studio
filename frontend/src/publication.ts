@@ -33,13 +33,34 @@ export function volumeFrame(width:number,height:number,light:boolean) {
     {
       const source=panel.querySelector("canvas");
       if(!source || !source.width || !source.height) throw Error("Wait for the field to render.");
-      const scale=Math.min(span/source.width,(height-3*font)/source.height);
-      const w=source.width*scale,h=source.height*scale;
-      ctx.drawImage(captureScene(source,Math.ceil(Math.max(w,h))),x+(span-w)/2,(height-h)/2-font,w,h);
+      // The desktop inspector overlays the canvas. Crop its reserved strip
+      // when composing an optical panel so the unobscured camera is centered.
+      const hidden=panel.classList.contains("wave-plot")?parseFloat(getComputedStyle(panel).getPropertyValue("--wave-reserve"))||0:0;
+      const visible=hidden>0 && source.clientWidth>hidden?1-hidden/source.clientWidth:1;
+      const scale=Math.min(span/(source.width*visible),(height-3*font)/source.height);
+      const w=source.width*scale*visible,h=source.height*scale;
+      const image=captureScene(source,Math.ceil(Math.max(w/visible,h)));
+      ctx.drawImage(image,0,0,image.width*visible,image.height,x+(span-w)/2,(height-h)/2-font,w,h);
       const rect=source.getBoundingClientRect();
       for(const tag of panel.querySelectorAll<HTMLElement>(".flow-pin,.iso-tag:not([hidden])")){
         const box=tag.getBoundingClientRect();
         ctx.fillText(tag.textContent??"",x+(span-w)/2+(box.left-rect.left)*w/rect.width,(height-h)/2-font+(box.bottom-rect.top)*h/rect.height);
+      }
+      const key=panel.querySelector<HTMLElement>(".wave-key");
+      if(key){
+        const scale=key.querySelector<HTMLElement>("[data-ramp]")?.dataset.ramp;
+        ctx.save();
+        ctx.font=font*1.1+"px system-ui";
+        const text=Array.from(key.children,child=>child.getAttribute("data-grid-quality")===null?child.textContent?.trim():null).filter(Boolean).join("   ·   ");
+        ctx.fillText(text,x+font,height-.45*font,span-2*font);
+        if(scale){
+          const gradient=ctx.createLinearGradient(x+font,0,x+span-font,0);
+          const colors=scale.split(",");
+          colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color));
+          ctx.fillStyle=gradient;
+          ctx.fillRect(x+font,height-1.85*font,span-2*font,font*.35);
+        }
+        ctx.restore();
       }
       const legend=panel.querySelector<HTMLElement>(".flow-scale");
       if(legend){

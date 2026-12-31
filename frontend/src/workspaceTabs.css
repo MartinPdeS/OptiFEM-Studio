@@ -196,6 +196,6 @@
   color:var(--fg);
   background:transparent;
 }
-:is(.work2 .model2, .work3 .v-left) :is(.result-check,.study-link):hover { background:var(--tint) }
+:is(.work2 .model2, .work3 .v-left) .study-link:hover { background:var(--tint) }
 .result-check strong {margin-left:auto;color:var(--accent)}
 .study-modes button {min-width:0}

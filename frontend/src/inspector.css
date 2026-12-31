@@ -13,7 +13,7 @@
 .inspector-panel .branch {
   flex-wrap: wrap;
 }
-.studio-navigation .inspector-panel button.issue {
+.studio-navigation .inspector-panel .issue {
   width: 100%;
   align-items: flex-start;
   line-height: 1.55;

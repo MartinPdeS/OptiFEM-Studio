@@ -15,7 +15,7 @@ def preview_motion(item):
         return "streamlines"
     flow = model.get("flow") or {}
     equations = model.get("equations")
-    if (model.get("transient") or (model.get("fluid") or {}).get("duration")
+    if ((model.get("analysis") or {}).get("kind") in ("impact", "acoustic", "resonance", "induction", "electrode", "sloshing", "ultrasound", "pack", "sonication") or model.get("transient") or (model.get("fluid") or {}).get("duration")
             or flow.get("steps") or flow.get("wake") or flow.get("particles")
             or (equations and item["kind"] == "volume" and equations[0].get("evolution"))):
         return "timeline"

@@ -27,7 +27,8 @@ import { NumberBox } from "./controls";
 import { derive } from "./derived";
 import { defaultView, studyAdapter, type Axis, type Plan } from "./studyPlan";
 import { layouts, plots, passes, type Plot, type Sample } from "./studyAlgorithms";
-import type { Run } from "./studyRuns";
+import type { Run, RunSamples } from "./studyRuns";
+import { readingLabel } from "./studyPresentation";
 import { palettes } from "./fieldScale";
 import { gridAxis, studyLabels, studyScale } from "./studyScale";
 
@@ -57,20 +58,16 @@ export function Sheet({ title, children, close }: { title: string; children: Rea
   );
 }
 
-type Comparison = { run: Run; rows: Sample[] };
 type Data = {
   plan: Plan;
   rows: Sample[];
   index: number;
   pick: (i: number) => void;
   axes: Axis[];
-  other?: Comparison;
+  other?: RunSamples;
+  marked?: Set<number>;
 };
 export const gridKinds = ["Heatmap", "Surface", "Contour"];
-
-function readingLabel(plan: Plan, key: string) {
-  return key === "Field monitor" && plan.field?.unit ? key + " (" + plan.field.unit + ")" : key;
-}
 
 // The card supplies the title on screen. Keep it with standalone figures too.
 function exportChart(svg: SVGSVGElement) {
@@ -145,6 +142,7 @@ export function Dashboard({
   pick,
   axes,
   other,
+  marked,
   clear,
   grid,
   playback,
@@ -639,7 +637,7 @@ export function Dashboard({
                   {designing && open && (inspector ? createPortal(properties, inspector) : properties)}
                   {plot.widget === "Objective" ? (
                     <Panel
-                      {...{ plan, index, pick, axes, plot, pairs, coordinates, shared, patch }}
+                      {...{ plan, index, pick, axes, marked, plot, pairs, coordinates, shared, patch }}
                       rows={history}
                       y="Objective score"
                       keys={["Objective score"]}
@@ -656,6 +654,7 @@ export function Dashboard({
                         pick,
                         axes,
                         other,
+                        marked,
                         plot,
                         keys,
                         y,
@@ -685,6 +684,7 @@ function Panel({
   pick,
   axes,
   other,
+  marked,
   shared,
   plot,
   keys,
@@ -1158,7 +1158,7 @@ function Panel({
                     (236 - 193 * domain.fraction(transform(p.y)))
                   }
                   stroke={color(p.y)}
-                  strokeWidth={index === p.i ? 4 : 1}
+                  strokeWidth={index === p.i ? 4 : marked?.has(p.i)?3:1}
                   opacity={index === p.i ? 1 : 0.5}
                   fill="none"
                   onClick={() => pick(p.i)}
@@ -1262,13 +1262,13 @@ function Panel({
                             ) : null;
                           }),
                         )}
-                      {(!heatmap || p.i === index) && <circle
+                      {(!heatmap || p.i === index || marked?.has(p.i)) && <circle
                         cx={cx}
                         cy={cy}
                         r={p.i === index ? 6 : 4}
                         strokeWidth={p.i === index ? 2 : 1}
                         fill={p.i === index ? "#142130" : color(p.y)}
-                        stroke={index === p.i ? "#fff" : "#182333"}
+                        stroke={index === p.i ? "#fff" : marked?.has(p.i)?"#29b994":"#182333"}
                       />}
                     </g>
                   );
@@ -1419,7 +1419,7 @@ function Panel({
                     cy={Y(p.y)}
                     fill="#ffad72"
                     r={selected >= 0 ? 6 : group.length > 1 ? 5 : 3}
-                    stroke={selected >= 0 ? "white" : "none"}
+                    strokeWidth={2} stroke={selected >= 0 ? "white" : group.some(p=>marked?.has(p.i))?"#29b994":"none"}
                     onClick={() => pick(group[(selected + 1) % group.length].i)}
                   >
                     <title>
@@ -1547,15 +1547,24 @@ export function Report({
   rows,
   run,
   close,
-  dashboard,
+  dashboard, description, edit, selection, baseline, verification, tracked,
 }: {
   plan: Plan;
   rows: Sample[];
   run?: Run;
   close: () => void;
   dashboard: HTMLDivElement | null;
+  description:string;
+  edit:(text:string)=>void;
+  selection:number[];
+  baseline?:number;
+  verification:Record<number,Sample["metrics"]>;
+  tracked:{index:number;metrics:Sample["metrics"]}[];
 }) {
-  const [description, edit] = useState("");
+  const [hideFigures,hide]=useState<number[]>([]);
+  const [short,condense]=useState(false);
+  const chosen=new Set(selection);
+  const selectedSamples=selection.map(i=>i+1);
   const ref = useRef<HTMLDivElement>(null);
   const keys = [...new Set(rows.flatMap((r) => Object.keys(r.metrics)))];
   const inputs = Object.keys(rows[0].point);
@@ -1581,7 +1590,8 @@ export function Report({
   const units = plan.source.format === "preset" ? [] : studyAdapter(plan.source,undefined,plan).axes;
 
   const filename = plan.title;
-  const snapshot = { description, plan, run, rows };
+  const snapshot = { description, plan, run, rows, tracked, selectedSamples, referenceSample:baseline===undefined?undefined:baseline+1,
+    localChecks:Object.entries(verification).map(([i,metrics])=>({sample:Number(i)+1,metrics})) };
   const source = plan.source;
   return (
     <Sheet title="Study report" close={close}>
@@ -1688,9 +1698,17 @@ export function Report({
           LaTeX
         </button>
       </div>
+      <div className="lab-actions">
+        {figures.map((_,i)=><label key={i}><input type="checkbox" checked={!hideFigures.includes(i)}
+          onChange={()=>hide(hideFigures.includes(i)?hideFigures.filter(j=>i!==j):[...hideFigures,i])}/> Figure {i+1}</label>)}
+        {!!selection.length&&<label><input type="checkbox" checked={short} onChange={()=>condense(!short)}/> Only selected rows in HTML and PDF</label>}
+      </div>
       <div ref={ref}>
         <h2>{plan.title}</h2>
-        <p>{description}</p>
+        <p style={{whiteSpace:"pre-wrap"}}>{description}</p>
+        {baseline!==undefined&&<p>Reference sample · #{baseline+1}</p>}
+        {!!selection.length&&<p>Selected samples · {selectedSamples.join(", ")}</p>}
+        {Object.entries(verification).map(([i,m])=><p key={i}>Local mesh check #{Number(i)+1} · {m["Mesh check"]===1?"Passed":m["Mesh check"]===0?"Failed":"Unchecked"} · change {m["Mesh change (%)"]??"—"}% at {m["Tolerance (%)"]}% tolerance</p>)}
         <p>
           {source.name} · {plan.method} · {rows.length} readings · {run?.state ?? "Single sample"}
         </p>
@@ -1720,9 +1738,10 @@ export function Report({
             sensitivity.
           </p>
         )}
-        {figures.map((svg, i) => (
+        {figures.map((svg, i) => !hideFigures.includes(i)&&(
           <div key={i} dangerouslySetInnerHTML={{ __html: svg }} />
         ))}
+        {!!tracked.length&&<><h3>Tracked optical modes</h3>{tracked.map(t=><p key={t.index}>#{t.index+1} · {Object.entries(t.metrics).filter(([k])=>k.includes("neff")).map(([k,v])=>k+" "+numeric(v,7)).join(" · ")}</p>)}</>}
         <h3>Study inputs</h3>
         <ul>
           {plan.axes.map((a) => (
@@ -1758,7 +1777,7 @@ export function Report({
               </tr>
             </thead>
             <tbody>
-              {table.map((row, i) => (
+              {table.map((row, i) => (!short||chosen.has(i))&&(
                 <tr key={i}>
                   <td>{i + 1}</td>
                   {row.map((v, j) => (

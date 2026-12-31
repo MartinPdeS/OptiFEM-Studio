@@ -8,6 +8,7 @@ from OptiFEM import __version__ as engine_version
 from ._version import __version__ as studio_version
 import numpy as np
 from .builder import calculate
+from .verification_plan import grid_estimate, uniform_scalar
 from .limits import OPTICAL_RESOLUTION_MAX, SCALAR_RESOLUTION_MAX, REFINEMENT_MAX
 
 
@@ -143,7 +144,7 @@ class _RefinementTarget:
     stochastic: bool
 
 
-def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, on_level=None):
+def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, on_level=None, plan=None):
     """Track a selected observable across successive fitted meshes.
 
     Parameters
@@ -161,6 +162,8 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         Receives solver stages as keyword arguments.
     on_level : callable, optional
         Receives a compact reading for each accepted spatial mesh.
+    plan : VerificationPlan, optional
+        Local interactive session for replay, solver fallback and uniform studies.
 
     Returns
     -------
@@ -192,6 +195,9 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
     if any(isinstance(target, dict) and "meshId" in target for target in project.get("contacts", {}).values()):
         raise ValueError("Use named surfaces before refining. Triangle IDs change with the mesh.")
     model = deepcopy(project)
+    uniform = plan is not None and plan.uniform
+    if uniform and (not uniform_scalar(project) or levels != 4):
+        raise ValueError("Use four uniform grids for a steady, unpartitioned scalar model.")
     flow = project.get("flow") if not volume else None
     transient = project.get("transient")
     optical = not volume and not project.get("equations") and project["physics"]["optical"]
@@ -199,8 +205,15 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
     branch = OptiFEM.ModeTracker(minimum_overlap=0.6) if optical else None
     particles = flow and flow.get("particles", 0) > 0
     stochastic = particles and flow.get("diameter") and flow.get("brownian")
-    if flow and quantity not in ("Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"):
-        raise ValueError("Monitor pressure drop or peak speed for channel refinement.")
+    if flow and quantity not in (
+        "Pressure drop (Pa)",
+        "Peak speed (mm/s)",
+        "Peak midplane speed (mm/s)",
+        "Drag (µN/m)",
+        "Lift (µN/m)",
+        "Section drag coefficient",
+    ):
+        raise ValueError("Monitor pressure drop, peak speed or an enabled obstacle force for channel refinement.")
     evolution = project["equations"][0].get("evolution") if project.get("equations") else None
     time_study = evolution or transient or (flow if flow and flow["steps"] else None)
     if not volume and model.get("adaptiveMesh"):
@@ -224,15 +237,24 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         if progress:
             progress(stage=f"Mesh {level + 1}/{levels} · {step}")
         proposed_grid = model.get("grid")
-        result, stop = _solve_level(
-            model=model,
-            accepted=accepted,
-            level=level,
-            levels=levels,
-            target=target,
-            progress=progress,
-            branch=branch,
-        )
+        result = plan.lookup(model) if plan is not None else None
+        reused = result is not None
+        if reused:
+            stop = stop_detail = None
+            if progress:
+                progress(stage="Reusing matching solution")
+        else:
+            result, stop, stop_detail = _solve_level(
+                model=model,
+                accepted=accepted,
+                level=level,
+                levels=levels,
+                target=target,
+                progress=progress,
+                branch=branch,
+                automatic=plan is not None,
+                uniform=uniform,
+            )
         if stop:
             reason = stop
             break
@@ -250,6 +272,11 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         if stop:
             reason = stop
             break
+        if plan is not None:
+            row["reused"] = reused
+            if wave or scattering:
+                row["solver"] = model.get("linearSolver", "auto")
+            plan.record(model, result, row)
         history.append(row)
         if on_level is not None:
             on_level({key: row[key] for key in ("step", "value", "elements", "change")})
@@ -268,7 +295,7 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
             indicators = indicators * (0.05 + 0.95 * weights)
             history[-1]["marking"] = "Peak temperature adjoint"
         if (
-            len(history) >= 3
+            len(history) >= (4 if uniform else 3)
             and (not scattering or history[-3]["order"] == row["order"])
             and all(row["change"] is not None and row["change"] <= tolerance for row in history[-2:])
         ):
@@ -289,6 +316,18 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         if level == levels - 1:
             break
         model = deepcopy(model)
+        if uniform:
+            step = "Global"
+            if (volume and max(model["grid"]) > 24) or (
+                not volume and model["study"]["res"] * 2 > SCALAR_RESOLUTION_MAX
+            ):
+                reason = "Axis limit reached"
+                break
+            if volume:
+                model["grid"] = [2 * n for n in model["grid"]]
+            else:
+                model["study"]["res"] *= 2
+            continue
         if scattering:
             if model.get("hp") and row["order"] == 1 and row["mismatch"] > tolerance:
                 model["order"] = 2
@@ -415,6 +454,12 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
                 )
             )
             axis_limit = 2**31 - 1 if dynamic or scattering else 48
+            if model.get("hardware") and model["grid"] == [22, 22, 22]:
+                reason = "Finest supplied hardware mesh reached"
+                break
+            if model.get("windTunnel") == "motorBike" and model["grid"] == [40, 17, 17]:
+                reason = "Finest supplied motorcycle mesh reached"
+                break
             if any(n >= axis_limit for n in model["grid"]):
                 reason = "Axis limit reached"
                 break
@@ -524,6 +569,10 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
         versions=dict(engine=engine_version, studio=studio_version),
         passed=reason == "Target met",
     )
+    if uniform:
+        accepted["data"]["refinement"]["estimate"] = grid_estimate(history)
+    if stop_detail:
+        accepted["data"]["refinement"]["stopDetail"] = stop_detail
     return accepted
 
 
@@ -619,7 +668,7 @@ def _check_time_grid(*, accepted, particles, progress, quantity, stochastic, tim
     return temporal, reason
 
 
-def _solve_level(*, model, accepted, level, levels, target, progress, branch):
+def _solve_level(*, model, accepted, level, levels, target, progress, branch, automatic=False, uniform=False):
     """Retry a proposed mesh within budget while leaving the accepted mesh intact."""
     volume, wave, scattering = target.volume, target.wave, target.scattering
     optical, quantity = target.optical, target.quantity
@@ -643,12 +692,26 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                 result = calculate(project=model, solve=True, progress=progress, branch=branch)
             else:
                 result = calculate(project=model, solve=True, progress=progress)
-            return result, None
+            return result, None, None
         except OptiFEM.ModeSweepError:
             if accepted and optical:
-                return None, "Optical mode changed"
+                return None, "Optical mode changed", None
             raise
         except (ValueError, OptiFEM.ConvergenceError) as error:
+            # A rejected direct allocation has not started the linear solve.
+            # Replan the same physical grid with GMRES under the same budgets.
+            if (
+                automatic
+                and scattering
+                and attempt == 0
+                and model.get("linearSolver", "auto") in ("auto", "direct")
+                and "RAM estimate" in str(error)
+                and "Choose GMRES" in str(error)
+            ):
+                model["linearSolver"] = "iterative"
+                if progress:
+                    progress(stage="Direct solve exceeds RAM budget · checking GMRES")
+                continue
             if accepted is None:
                 raise
             newton = isinstance(error, OptiFEM.ConvergenceError)
@@ -673,8 +736,16 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
             if newton and getattr(error, "history", None):
                 accepted["data"]["failedNewtonHistory"] = error.history
             reason = str(error) if newton else "Mesh limit reached"
-            if scattering or (wave and model.get("pml")) or model.get("bisections") or attempt == 2:
-                return None, reason
+            if (
+                uniform
+                or scattering
+                or (wave and model.get("pml"))
+                or model.get("bisections")
+                or model.get("hardware")
+                or model.get("windTunnel")
+                or attempt == 2
+            ):
+                return None, reason, None if newton else str(error)
             previous_model = accepted["model"]
             if volume:
                 model["grid"] = [(old + new) // 2 for old, new in zip(previous_model["grid"], model["grid"])]
@@ -692,7 +763,7 @@ def _solve_level(*, model, accepted, level, levels, target, progress, branch):
                     if item.get("refinement", 1) != old.get("refinement", 1):
                         item["refinement"] = old.get("refinement", 1)
             if model == previous_model or (not volume and model["study"]["res"] == previous_model["study"]["res"]):
-                return None, reason
+                return None, reason, None if newton else str(error)
             if progress:
                 message = "Retrying intermediate mesh after Newton failure" if newton else "Reducing refinement to fit"
                 progress(stage=f"Mesh {level + 1}/{levels} · {message}")
