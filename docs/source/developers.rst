@@ -5,6 +5,9 @@ The Studio repository contains the browser editor, local server and
 Python adapters. Numerical kernels live in the
 `OptiFEM engine <https://martinpdes.github.io/OptiFEM/docs/latest/developers.html>`__.
 
+See :doc:`architecture` for the execution path, storage boundaries and
+playback benchmark.
+
 Run from source
 ---------------
 

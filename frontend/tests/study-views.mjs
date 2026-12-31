@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan } from "./api.mjs";
+import { StudyReuse, projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan } from "./api.mjs";
 
 const heat = { name: "Temperature", unit: "K", values: [302] };
 const flux = { name: "Heat flux", unit: "W/m²", values: [10], planar: [[10, 0]] };
@@ -85,4 +85,50 @@ import { assessment, refineStudy, correlation, insideBrush, gridEffects, interpo
   assert.equal(gridEffects(square.slice(0,3),dimensions,"y"),undefined);
   assert.deepEqual(interpolateGrid(grid,[.25,.5]),{value:1.25,exact:false});
   assert.equal(interpolateGrid(grid,[2,1]),undefined);
+}
+
+// Only read another history entry on a miss. Concurrent workers share each scan.
+{
+  const runtime = { fingerprint: "mesh-v1", engine: "1", studio: "2" };
+  const plan = { reuse: true, source: { format: 2 }, fixed: { z: 1 }, metric: "T", monitors: ["T"] };
+  const current = { id: "current", runtime, plan, state: "Completed" };
+  const history = [
+    current, { ...current, id: "import", imported: true }, { ...current, id: "paused", state: "Paused" },
+    { ...current, id: "other", runtime: { ...runtime, engine: "3" } },
+    { ...current, id: "changed", plan: { ...plan, fixed: {z:2} } },
+    ...["latest", "older", "third", "fourth", "fifth"].map(id => ({ ...current, id })),
+  ];
+  const scanned = [];
+  let lists = 0, loads = 0;
+  const store = {
+    runs: async () => { lists++; return history; },
+    readings: async id => {
+      scanned.push(id);
+      return id === "latest" ? [
+        {point:{x:1}, metrics:{T:300}}, {point:{x:2}, metrics:{T:NaN}},
+      ] : [{point:{x:1}, metrics:{T:299}}, {point:{x:2}, metrics:{T:310}}];
+    },
+    savedView: async id => { loads++; return id === "latest" ? {...section, fields:[]} : saved; },
+  };
+  const controller = new AbortController();
+  const reuse = new StudyReuse(current, [], store, controller.signal);
+  const hits = await Promise.all([reuse.find({x:1}), reuse.find({x:2})]);
+  assert.deepEqual(hits.map(hit => hit.metrics.T), [300,310]);
+  assert.deepEqual(scanned, ["latest","older"]);
+  assert.equal(lists,1);
+  assert.equal(loads,0);
+  assert.equal(await reuse.find({x:1.00001}), undefined);
+  assert.deepEqual(scanned, ["latest","older","third","fourth"]);
+  const withField = new StudyReuse(current,[field],store,controller.signal);
+  assert.equal((await withField.find({x:1})).id, "older");
+  assert.equal(loads,2);
+  for (const run of [{...current, plan:{...plan,reuse:false}}, {...current, runtime:{}}, {...current,memoryOnly:true}]) {
+    const local = new StudyReuse(run,[],store,controller.signal);
+    assert.equal(await local.find({x:1}), undefined);
+    local.remember({point:{x:1},metrics:{T:305}},0);
+    assert.equal((await local.find({x:1})).metrics.T,305);
+  }
+  assert.equal(lists,2);
+  controller.abort();
+  await assert.rejects(reuse.find({x:1}), {name:"AbortError"});
 }

@@ -51,6 +51,7 @@ const built = await build({
       export * from "./src/solid";
       export * from "./src/surfaces";
       export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra";
+      export { StudyReuse } from "./src/studyReuse";
       export { projectView, requestedViews, resolveStudyView, viewBytes } from "./src/studyStorage";
       export { readingLabel, splitStudyPlan } from "./src/studyPresentation";
     `,
@@ -64,7 +65,7 @@ const built = await build({
 });
 export const {
   assessment, refineStudy, correlation, insideBrush, gridEffects, interpolateGrid, robustCandidate,
-  projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
+  StudyReuse, projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
   compareMeasurements, ResultStream, resolveGeometry, describeFailure, guidanceText, SolverError, importStudyYaml, exportStudyYaml, readPlan, compareModes, auditRun, integrateField, lineReadings, selectionDraft, designFront,
   frameVolume, studyLabels, studyScale, gridAxis, studySamples, propose, customList, linkInputs, passes,
   apertureArea, phaseZero, waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,

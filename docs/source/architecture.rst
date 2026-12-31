@@ -1,0 +1,157 @@
+How Studio runs a study
+=======================
+
+A voltage sweep can reuse a previous solution, solve a new point or reload a
+field for inspection. These paths have different costs. Open **Voltage and
+bridge temperature** in the study gallery and follow one sample through the
+diagram. The green path is playback.
+
+.. figure:: _static/studio-architecture.svg
+   :alt: The browser checks local storage, sends missing samples to Python and OptiFEM, then loads saved views for display.
+   :width: 100%
+
+   The browser owns the interactive queue and saved runs. Python owns worker
+   processes. The OptiFEM engine owns numerical kernels.
+
+From input to result
+--------------------
+
+#. **Plan.** The editor resolves model parameters with the study adapter.
+   Starting a run copies the plan and initial sample points. Layout changes
+   stay separate from the frozen inputs. The editor subscribes to the selected
+   run so a progress update for another job can leave its view unchanged.
+#. **Schedule.** The browser processes jobs in order. Within a job it can
+   evaluate independent points concurrently. Sequential optimizers wait for
+   the previous readings before proposing the next point. A paused or failed
+   run retains its completed prefix. Keep the tab open during execution.
+#. **Check prior work.** With **Reuse matching readings** enabled, the scheduler
+   searches up to four compatible completed runs, newest first. It loads the
+   next table of readings only on a miss. Workers share each lookup. See the
+   eligibility rules below.
+#. **Solve.** On a miss, the browser sends a job over the local WebSocket.
+   The server allocates a worker subject to resource limits. The worker routes
+   planar and volume models through the Python adapters to OptiFEM. It can
+   return measurements alone or include mesh and field previews. See
+   :doc:`resources` for memory limits.
+#. **Checkpoint.** A browser transaction records the run revision, readings
+   and requested views. A revision mismatch prevents a stale writer from
+   overwriting newer results. If storage fills up, Studio can retain readings
+   without views or continue in the current tab. Export before closing when
+   Studio reports a storage warning.
+#. **Inspect.** Select another sample or pin a reference. Studio loads the
+   saved field on demand. A missing view can be computed explicitly without
+   changing the saved readings. See :doc:`create_study` for the controls.
+
+Python automation uses its own execution and storage path. It can run without
+the browser. See :doc:`automation` and :doc:`binary_studies` for those formats.
+
+What can be reused?
+-------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 23 43 34
+
+   * - Operation
+     - Required match
+     - Example
+   * - Reuse a completed sample
+     - Same runtime record including solver fingerprint, engine and Studio
+       versions. Same source, topology, fixed inputs, field monitor, formulas,
+       checks, verification setup, primary metric and sample coordinates.
+       Required readings must be finite and requested views available.
+     - A finer voltage sweep can reuse matching voltages. Imported tables
+       and incomplete runs are excluded from cross-run reuse.
+   * - Share a saved mesh
+     - Same run ID and geometry fingerprint computed from point coordinates
+       and cell connectivity. Only these arrays are shared.
+     - Two voltages can share the mesh but have different temperatures,
+       material labels and verification evidence.
+   * - Change the presentation
+     - The requested field and any companion data are already available.
+     - Adjust the palette or color limits without a new solve. A deformation
+       view still needs displacement data.
+
+A matching mesh alone says nothing about whether an assembled equation or a
+factorization remains valid. Changes to materials and boundary conditions can
+change the system on the same grid. Solver-specific reuse belongs in OptiFEM.
+
+Code boundaries
+---------------
+
+* ``frontend/src/StudyBuilder.tsx`` connects the editor and active run.
+  ``studyRuns.ts`` owns scheduling, cancellation, verification and progress.
+* ``studyReuse.ts`` decides which samples can supply a result.
+  ``studyRunTypes.ts`` defines the persisted run metadata.
+* ``studyRepository.ts`` owns IndexedDB transactions and the in-memory mesh
+  cache. ``studyStorage.ts`` selects the field data required by a saved view.
+  The database stays at version 2. Earlier views with inline geometry still
+  load without conversion.
+* ``optifem_studio/server.py`` manages local processes. ``worker.py`` executes
+  requests, ``execution.py`` dispatches model calculations and ``delivery.py``
+  packs the response. The public planar and volume calculation entry points
+  remain unchanged.
+
+The browser retains up to four recently used meshes with at most 16 MiB of
+estimated numeric payload in total. Array overhead, active plots and field
+values use additional memory. Larger meshes load directly from storage.
+Treat shared coordinates and connectivity as read-only. Removing a run or
+changing the database version clears the cache in that tab.
+
+Read run timings
+----------------
+
+Open **Queue** and expand **Performance** after a study. The panel adds up
+solver execution, result reduction, binary packing and browser decoding for
+newly profiled samples. It also reports received bytes, mesh transfers
+avoided and solver reuse reported by the worker. A reused reading retains
+its original evidence but adds no timing to the current run. Refinement
+solves are outside these totals. Parallel sample times can overlap, so use
+elapsed time for the duration of a run. The report JSON includes these
+totals under ``run.performance`` when profiles are available.
+
+Measure playback
+----------------
+
+After :doc:`setting up the development environment <developers>`, run
+
+.. code-block:: console
+
+   make benchmark-study PYTHON=python
+   python tools/benchmark_study.py --side 201 --samples 12 --repeats 7
+
+The benchmark uses a disposable Chromium profile and a synthetic triangular
+grid. It writes one distinct scalar field per sample. Each trial alternates
+the order of two passes. One clears the mesh cache before every sample and
+the other clears it once before the pass. The benchmark checks field values,
+coordinates and connectivity outside the timed reads. Both passes read each
+sample's own field from IndexedDB.
+
+Compare the median and range of complete passes on the same machine and
+browser. For the default 12 samples on one mesh, expect 12 mesh reads per
+uncached pass and one per cached pass. The report separates initial writes
+and the first read from the pass statistics. Timings exclude rendering,
+network transfer and numerical solves. Use the browser test
+``test_study_saved_views`` to check the real solver and playback together.
+
+Future decisions
+----------------
+
+Measure solver, transfer, storage and rendering costs separately before
+changing backends. Remote scheduling would require durable job ownership and
+cancellation outside the tab. A new GPU or WebAssembly kernel would need a
+representative workload and numerical comparison with the CPU path. These
+are possible extensions to the diagram.
+
+Browser-based delivery
+----------------------
+
+Studio runs in the browser. The Python wheel includes the compiled frontend,
+so users can launch the local server without installing Node.js or a desktop
+runtime. The optional PyInstaller launcher for an individual ``.ofapp``
+simulation also opens the browser.
+
+A browser tab currently owns its interactive queue. Keeping a job running
+after the tab closes would require a server-owned queue, durable checkpoints
+and a way to reconnect to a run by ID. The browser could then display
+progress or request cancellation after reconnecting.

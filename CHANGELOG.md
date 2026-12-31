@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Reload saved study fields with a bounded mesh cache and search up to four compatible runs for reusable samples.
+- Inspect solver, packing and decoding costs in Queue. Reproduce storage timings with `make benchmark-study` and follow the study architecture diagram in the developer guide.
+
 ## [0.45.0] - 2026-12-31
 
 - Select samples across plots and tables, compare fields against a reference, inspect sensitivity and refine a region in a new study. Export selections, verification evidence and annotated reports.

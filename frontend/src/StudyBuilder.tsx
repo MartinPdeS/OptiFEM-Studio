@@ -151,9 +151,10 @@ export function StudyBuilder({
   const [tool, openTool] = useState<"Analyze samples" | "Python exchange">();
   const [managing, history] = useState(false);
   const [selected, select] = useState<RunSamples>();
-  const snapshots = useSyncExternalStore(subscribeRuns, runSnapshot);
-  const live = snapshots.find(
-    (item) => item.run.id === selected?.run.id && (item.run.revision ?? 0) >= (selected.run.revision ?? 0),
+  const live = useSyncExternalStore(subscribeRuns, () =>
+    selected && runSnapshot().find(item =>
+      item.run.id === selected.run.id && (item.run.revision ?? 0) >= (selected.run.revision ?? 0)
+    )
   );
   const execution = defining ? undefined : (live?.run ?? selected?.run);
   const batchRun = !!execution;
@@ -1575,7 +1576,7 @@ export function StudyBuilder({
                       </select>
                     </label>
                   )}
-                  <label data-help="Reuse samples with identical inputs and settings. Leave this off for timing measurements.">
+                  <label data-help="Look in the four latest compatible runs for samples with identical inputs and settings. Leave this off for timing measurements.">
                     <input
                       type="checkbox"
                       checked={!!plan.reuse}

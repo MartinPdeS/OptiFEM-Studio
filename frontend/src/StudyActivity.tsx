@@ -154,6 +154,17 @@ export function StudyActivity({
                 <strong>{run.plan.title} · {run.state}</strong>
                 <p>{run.count} / {run.total} · {run.plan.workers??1} requested workers · {run.reused??0} reused · {numeric(run.elapsed/1000,4)} s elapsed</p>
                 {run.error&&<p role="alert">{run.error}</p>}
+                {run.performance && <details>
+                  <summary>Performance · {run.performance.profiled} profiled samples</summary>
+                  <p>Solver {numeric(run.performance.executionMs, 5)} ms ·
+                    Reduction {numeric(run.performance.reductionMs, 4)} ms ·
+                    Packing {numeric(run.performance.packingMs, 4)} ms ·
+                    Decoding {numeric(run.performance.decodeMs, 4)} ms</p>
+                  <p>{numeric(run.performance.bytes / 1048576, 4)} MiB received ·
+                    Shared meshes {run.performance.sharedMeshes} ·
+                    Solver reuse {run.performance.reusedSystems}</p>
+                  <small>Totals for new sample solves. Parallel work can overlap. Excludes refinement and replay.</small>
+                </details>}
                 {!!rows.length&&<details><summary>Recent sample timings</summary>
                   {rows.slice(-50).map(({evidence},j)=>{
                     const i=Math.max(0,rows.length-50)+j;

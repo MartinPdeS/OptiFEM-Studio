@@ -345,10 +345,10 @@ Runs and recovery
   your current draft before confirming the replacement. Review the
   original inputs, seed and checks. Choose **Open study** and then **Start run** for a new
   evaluation. The original run and its readings stay unchanged.
-* **Reuse matching readings** looks up the latest completed run with the
-  same source, fixed settings, measurements, checks and runtime versions.
+* **Reuse matching readings** searches up to four completed runs, newest first,
+  with the same source, fixed settings, measurements, checks and runtime versions.
   Reuse requires identical sample inputs and all requested views.
-  Studio solves samples missing a requested view. Leave reuse off for timing measurements.
+  Studio solves a sample if no match contains every requested view. Leave reuse off for timing measurements.
 * Under **Files**, **Export setup** saves the original definition as an
   ``.ofstudy`` file. **Export readings** saves the run and its completed
   samples as JSON. Export important results before clearing site data

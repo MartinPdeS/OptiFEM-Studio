@@ -10,6 +10,7 @@ OptiFEM Studio
    Coupled waveguide studies <guided_feedback>
    Theory <theory>
    Examples <examples>
+   Architecture <architecture>
    Reference <developers>
 
 Choose a starting point

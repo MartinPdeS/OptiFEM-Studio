@@ -4,10 +4,10 @@ INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
 RELEASE_KIND := $(filter major minor patch,$(MAKECMDGOALS))
 PORT ?= 8050
 
-.PHONY: frontend-fast browser-studies help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
+.PHONY: frontend-fast browser-studies benchmark-study help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
 
 help:
-	@echo "Development: editable quality test coverage check docs build clean frontend-fast browser-studies"
+	@echo "Development: editable quality test coverage check docs build clean frontend-fast browser-studies benchmark-study"
 	@echo "Maintenance: readme readme-check release-check tag release"
 	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
 
@@ -43,6 +43,9 @@ test:
 
 browser:
 	$(PYTHON) tests/browser_smoke.py
+
+benchmark-study:
+	$(PYTHON) tools/benchmark_study.py
 
 check: frontend-check quality test release-check
 	$(PYTHON) tools/check_examples.py

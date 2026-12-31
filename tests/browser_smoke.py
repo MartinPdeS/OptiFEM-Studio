@@ -620,6 +620,9 @@ def test_study_activity(*, page):
     builder.get_by_role("button", name="Start run").click()
     builder.get_by_text("Completed 3 samples", exact=True).wait_for(timeout=60000)
     assert builder.locator(".study-inspector").is_visible()
+    footer.get_by_role("button", name="Queue", exact=True).click()
+    footer.get_by_text("Performance · 3 profiled samples", exact=True).click()
+    assert "MiB received" in footer.get_by_role("region", name="Queue").inner_text()
     footer.get_by_role("button", name="Console").click()
     console = footer.get_by_role("region", name="Console")
     assert "Completed 3 samples" in console.inner_text()
@@ -5516,6 +5519,14 @@ def test_study_saved_views(*, page):
     assert stored == [1, 3, 2]
     sockets.clear()
     page.reload()
+    page.evaluate("""() => {
+        window.meshReads = 0;
+        const get = IDBObjectStore.prototype.get;
+        IDBObjectStore.prototype.get = function(key) {
+            if (this.name === "views" && typeof key[1] === "string") window.meshReads++;
+            return get.call(this, key);
+        };
+    }""")
     builder.get_by_role("button", name="Runs", exact=True).click()
     builder.locator(".study-runs-main").get_by_role("button", name="Analyze", exact=True).first.click()
     slots.last.locator(".study-legend").wait_for()
@@ -5532,6 +5543,7 @@ def test_study_saved_views(*, page):
     builder.get_by_text("Sample 1 / 3").wait_for()
     builder.get_by_role("button", name="Pause playback").click()
     slots.last.locator(".study-legend").wait_for()
+    assert page.evaluate("window.meshReads") == 1
     assert not sockets
     slots.last.get_by_label("Fixed range").check()
     with page.expect_download() as exported:
