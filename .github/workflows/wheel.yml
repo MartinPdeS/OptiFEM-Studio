@@ -73,7 +73,7 @@ jobs:
           python -m pip check
           cd "$RUNNER_TEMP"
           OptiFEM-Studio --help
-          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
+          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/frontend/tests/test_catalog.py"
       - run: python tools/check_examples.py
       - name: Solve all gallery defaults
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'

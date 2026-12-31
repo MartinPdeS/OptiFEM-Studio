@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Inspect memory budgets, residuals and load attempts in Solver, export solver reports and select Newton–Krylov for coupled scalar fields.
+- Resize fitted hardware along each axis while retaining its mesh patches. Use fixed-step SST for transient rectangular flow volumes.
+- Compare pulse spectra with higher-order dispersion or study pump depletion in a single-mode second-harmonic calculation.
+
 - Compare reference geometry and fitted heat conduction models for a DDR5 heatsink, a Raspberry Pi 5 cooler reconstruction and a miniature stellarator blanket. Each includes three meshes and a five-point heating study. Pick a fitted region in Materials to edit its conductivity or assign a library material.
 
 - Add a Real-world engineering collection with an Open Bionics hand, Webb printable mirror assembly, Stradivari plate study and JPL rover copper route. Each includes three fitted meshes, an animated result and a four-point study.
@@ -25,6 +29,10 @@
 - Add 70 engineering examples across seven collections, with editable models, eight-sample studies, three mesh levels and downloadable source-checkout projects.
 - Add ten wind tunnel flagship models with three mesh resolutions, eight-speed studies, solved Studio projects and VTU exports.
 - Add a Formula car wind tunnel with animated tracers, obstacle drag and lift measurements and an eight-speed study.
+
+## [0.44.1] - 2026-12-30
+
+- Run the photonic crystal integration test with the frontend dependencies in development and wheel checks so Python source builds can run without Node.js.
 
 ## [0.44.0] - 2026-12-30
 
@@ -509,7 +517,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.44.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.44.1...HEAD
+[0.44.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.1
 [0.44.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.44.0
 [0.43.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.43.0
 [0.42.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.42.2
